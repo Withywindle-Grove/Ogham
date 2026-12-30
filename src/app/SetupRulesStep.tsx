@@ -176,7 +176,8 @@ export function SetupRulesStep({
         </button>
       }
       hint={total === 0 ? 'No rules changed' : `${total} ${total === 1 ? 'rule' : 'rules'} changed`}
-      nextLabel={busy ? 'Creating…' : 'Create campaign'}
+      nextLabel="Create campaign"
+      waitWords={busy ? 'Creating…' : undefined}
       onNext={onCreate}
       busy={busy}
     >

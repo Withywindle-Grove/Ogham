@@ -16,6 +16,7 @@ import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange, undoLatest, type CameBack, type ChangeTarget } from '../core/undo.ts';
+import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { activityModifierWords } from '../modules/expedition/activities.ts';
 import { depthWords } from '../modules/expedition/dungeonExit.ts';
@@ -227,6 +228,8 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
   const shown = mine(requests, player).filter((r) => !(r.kind === 'lodging' && r.answer?.kind === 'stay')).filter((r) => r.status === 'waiting' || waitsForReply(r) || !seen.includes(r.id));
   if (shown.length === 0) return sheets;
   // One accent on the screen (sitting C, C8; hard rule 7): only the first "For you" card's Buy it takes it.
+  // Two answers or more that stand together are a list: their Got it stays plain (std-26).
+  const answers = shown.filter((r) => r.status === 'answered').length;
   const accentBuy = shown.find((r) => waitsForReply(r) && r.answer?.kind === 'buy')?.id;
   return (
     <>
@@ -242,9 +245,9 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
             {answerWords(request) && <p className="request__answer">{answerWords(request)}</p>}
             {request.answer && 'note' in request.answer && request.answer.note && <p className="request__note">{request.answer.note}</p>}
             {request.text && <p className="request__text">{`“${request.text}”`}</p>}
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setSeen((s) => [...s, request.id])}>
+            <TurnButton wants={answers === 1} onClick={() => setSeen((s) => [...s, request.id])}>
               Got it
-            </button>
+            </TurnButton>
           </article>
         ) : request.kind === 'escapeRoll' ? (
           <EscapeRollCard key={request.id} request={request} onEnter={(entry) => run(enterRequest, { request, entry })} />
@@ -370,11 +373,11 @@ export function EscapeRollCard({ request, onEnter, forName, bare = false }: { re
             // card's whole width.
             <StackedButton icon="rolling-dices" label="Enter roll" wide onClick={() => void enterRoll()} />
           ) : (
-            <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
+            <TurnButton wants={!forName} onClick={() => void enterRoll()}>
               {/* The dice, as the Urgent pop-up's Enter roll (#1133 C-17). */}
               <Icon name="rolling-dices" size={24} />
               Enter roll
-            </button>
+            </TurnButton>
           )}
         </>
       )}

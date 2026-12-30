@@ -1,7 +1,7 @@
 // The level notice's words (the level-up loop, LU9, #831; docs/specs/level-up-loop.md, "The screens", LU9; page 75,
 // frames 75-C1, C2, C3 and G4, approved 2026-12-08; rulings lu-13 to lu-15, lu-29). Pure: from the gate reader's
 // answer (`levelGateOf`), the notice's bold words and its one action, and its pop-up: the heading, the lead, a row a
-// need (ticked or not, with Rules › where the gate has words), the rule's own words and page, and which accent ends it.
+// need (ticked or not, with an open book where the gate has words), the rule's own words and page, and which accent ends it.
 // LU10 (#832; 75-D5, lu-18): while a training runs, "Training · Week 1 of 3", its pop-up the mentor and the week, the
 // weeks as segments, and that no XP comes meanwhile where the pack says so, in the pack's words.
 import type { LevelGateRead, LevelNeed } from '../modules/characters/levelGate.ts';
@@ -15,7 +15,7 @@ export interface NeedRow {
   words: string;
   sub: string;
   met: boolean;
-  /** The gate's own words and page for Rules ›; null: no Rules ›. */
+  /** The gate's own words and page, behind the open book; null: no book. */
   rules: { title: string; note: string; source: string | null } | null;
 }
 

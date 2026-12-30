@@ -35,6 +35,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `companies` | members read | GM creates | GM updates | GM deletes empty |
 | `company_invitations` | campaign members read | — | — | — |
 | `door_states` | the GM reads | — | an undo by the GM | — |
+| `earlier_rolls` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
 | `events` | only if: a sprung trap waits for its row; read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |

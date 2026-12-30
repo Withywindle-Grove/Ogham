@@ -7,7 +7,9 @@
 //     the level still offers them (#2607).
 //   levelToastWords, levelToastGains: the toast's words after Confirm (75-F1).
 // The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
+import { languageList, languageText } from '../modules/characters/creationGuide.ts';
 import type { Expertise } from '../modules/characters/expertise.ts';
+import type { LevelRollStep } from '../modules/characters/levelRoll.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { LevelLeft } from '../modules/characters/levelConfirm.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
@@ -111,6 +113,8 @@ export function levelConfirmOf({
   trainingId,
   figures = {},
   garb = [],
+  rolled = [],
+  book = [],
   left,
 }: {
   who: LevellingCharacter;
@@ -123,15 +127,25 @@ export function levelConfirmOf({
   figures?: Record<string, string>;
   /** The garb's library entry ids (`levelGarbOf`); left out, none. */
   garb?: readonly string[];
+  /** The spells the class's roll gave (#2569; `levelRolled`); left out, none. */
+  rolled?: readonly string[];
+  /** The spells the character has: the database keeps each once, so one rolled again stays in the level's record alone. */
+  book?: unknown;
   /** What the sheet's foot and the gate say is left (lu-25): the command refuses while any is. */
   left?: LevelLeft;
 }): LevelConfirm {
   const hp = hpGainOf(preview, picks);
+  const fresh = [...new Set(rolled)].filter((id) => ![...strings(book), ...picks.spells, ...picks.cantrips].includes(id));
   const kept: Record<string, unknown> = {
     ...(preview.hp.kind === 'roll' ? { hp: picks.hp.text.trim() } : {}),
     traits: picks.traits,
-    spells: [...picks.spells],
+    // The database adds these to the character's spells, the roll's new ones too (#2569); `roll` tells them apart again.
+    spells: [...picks.spells, ...fresh],
     cantrips: [...picks.cantrips],
+    ...(picks.roll ? { roll: { steps: picks.roll, spells: [...rolled], added: fresh } } : {}),
+    ...(picks.language ? { language: picks.language } : {}),
+    // The database adds it to the growths in the character's details.
+    ...(picks.growth ? { growth: [picks.growth] } : {}),
     ...(picks.expertise ? { expertise: picks.expertise } : {}),
     words: [...gains],
   };
@@ -181,6 +195,23 @@ function traitPicksOf(value: unknown): TraitPick[] {
   });
 }
 
+/** The class's roll as the record kept it (#2569): the rows tapped, and the spells they added to the character's. */
+function rollOf(value: unknown): { steps: LevelRollStep[]; added: string[] } | null {
+  if (!isRecord(value) || !Array.isArray(value.steps)) return null;
+  const steps = value.steps.flatMap((s): LevelRollStep[] => (isRecord(s) && typeof s.table === 'string' && typeof s.row === 'string' ? [{ table: s.table, row: s.row }] : []));
+  return steps.length > 0 ? { steps, added: strings(value.added) } : null;
+}
+
+/**
+ * The languages field with the level's language after those it holds (#2569), by the field's key; nothing where the
+ * campaign has no such field, or none was picked. `name` says a pick in words.
+ */
+export function languageField(key: string | undefined, fields: unknown, language: string | null): Record<string, string> {
+  if (!key || !language) return {};
+  const held = isRecord(fields) ? languageList(fields[key]) : [];
+  return { [key]: languageText([...held, language]) };
+}
+
 /** The spells and known powers a level offers, by id (the pickers' plans, `levelUpFor`). */
 export interface OfferedSpells {
   spells: readonly string[];
@@ -199,13 +230,20 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
       .slice(0, preview.choices.find((c) => c.kind === kind)?.count ?? 0);
   const picks = record.picks;
   const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
+  const roll = rollOf(picks.roll);
+  const language = traitPicksOf(picks.language);
+  // Only where the level still asks for one (the kindred may have changed since).
+  const growth = preview.choices.some((c) => c.kind === 'growth') ? strings(picks.growth)[0] : undefined;
   const hpText = typeof picks.hp === 'string' ? picks.hp : null;
   return {
     hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
     traits,
-    spells: still('spell', picks.spells, offered.spells),
+    spells: still('spell', strings(picks.spells).filter((id) => !roll?.added.includes(id)), offered.spells),
     cantrips: still('known', picks.cantrips, offered.cantrips),
     expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
+    ...(roll ? { roll: roll.steps } : {}),
+    ...(language.length > 0 ? { language } : {}),
+    ...(growth ? { growth } : {}),
   };
 }
 
@@ -226,4 +264,10 @@ export interface LevelUpPicks {
   cantrips: string[];
   /** The expertise points, all of them (the saved ones with the new); null until spent. */
   expertise: Expertise | null;
+  /** The rows tapped of the class's roll (#2569), table by table; left out, not rolled yet. */
+  roll?: LevelRollStep[];
+  /** The language picked (#2569); left out, none yet. */
+  language?: TraitPick[];
+  /** The growth rolled, in its table's words (#2569); left out, not rolled yet. */
+  growth?: string;
 }

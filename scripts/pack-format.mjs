@@ -37,6 +37,7 @@ import { monsterOverlayNotes } from './pack-monster-overlay.mjs';
 import { todayShapeNotes } from './pack-today-shapes.mjs';
 import { descriptionNotes } from './pack-descriptions.mjs';
 import { gmReferenceNotes } from './pack-reference.mjs';
+import { stepWordNotes } from './pack-step-words.mjs';
 import { explorationCounts, explorationNotes, tableOptionNotes } from './pack-exploration.mjs';
 import { dungeonTurnNotes, weatherIconNote } from './pack-dungeon-turn.mjs';
 import { dungeonMapNotes } from './pack-dungeon-maps.mjs';
@@ -78,6 +79,9 @@ export { FORMAT_ONLY_PARTS } from '../src/modules/library/expectedNotes.ts';
 /** Guided creation's steps, as `creationGuide` and `creation.require` name them (07). */
 export const CREATION_STEPS = ['method', 'scores', 'race', 'class', 'who', 'spells', 'gear', 'languages', 'weaponSkills', 'expertise', 'traits', 'details'];
 
+/** The steps the mark `step` names (#2500): those, and Adjust scores, which a pack neither orders nor requires. */
+const WORD_STEPS = [...CREATION_STEPS, 'adjust'];
+
 /** When spells come back (`spellcasting.recover`). */
 export const RECOVER = ['rest', 'restAndStudy', 'prayer'];
 
@@ -106,7 +110,7 @@ export const ARMOUR_TYPES = ['light', 'medium', 'heavy'];
 export const BLURB_MAX_WORDS = 14;
 
 /** Fields named in meta.proposedExtensions that the format now has. */
-const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
+const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|runeRoll|languagesAtLevels|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -204,6 +208,9 @@ function traitListNotes(file) {
         notes.push(`${at}: min and max should be whole numbers, min no more than max.`);
       }
       if (hasRange && raw.die === undefined) notes.push(`${at} has a roll range but the list has no die.`);
+      // #2675: an entry of a `distinct` list that may be taken again; the app reads only `true`.
+      if (entry.repeats !== undefined && typeof entry.repeats !== 'boolean') notes.push(`${at}: repeats should be true or false (true: it may be taken again).`);
+      else if (entry.repeats === true && raw.distinct !== true) notes.push(`${at}: repeats does nothing here, because the list isn't distinct: any entry may be taken again.`);
       notes.push(...blurbNotes(at, entry));
     }
   }
@@ -879,7 +886,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...stepWordNotes(file, WORD_STEPS), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));

@@ -90,7 +90,8 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await expect(h1(page)).toHaveText('First spells');
   await page.getByRole('checkbox', { name: 'Pick Reed whisper' }).click();
   await page.getByRole('checkbox', { name: 'Pick Mire grip' }).click();
-  await page.getByRole('radio', { name: /Damp wick/ }).click();
+  // On its number: on a phone the middle of a short row is the ⓘ after its name (#2404).
+  await page.getByRole('radio', { name: /Damp wick/ }).click({ position: { x: 20, y: 20 } });
   await page.getByRole('checkbox', { name: 'Pick Frog chorus' }).click();
   await page.getByRole('checkbox', { name: 'Pick Dry boots' }).click();
   await next(page);
@@ -299,24 +300,29 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
       const back = foot.locator('.creation-step__foot-back');
       await expect(back).toHaveAccessibleName('Back to review');
       await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
-      // What the Back shows: the arrow alone on a phone, the whole words wider; "From the review" at the top either way.
-      const word = back.locator('.creation-step__foot-word');
-      if (width === 375) await expect(word).toBeHidden();
-      else {
-        await expect(word).toBeVisible();
-        await expect(word).toHaveText('Back to review');
-      }
+      // The Back shows its whole words at every width (#2492); "From the review" at the top too.
+      await expect(back).toHaveText('Back to review', { useInnerText: true });
       const fromReview = page.getByText('From the review', { exact: true });
       await expect(fromReview).toBeVisible();
       // The step's top, "From the review" where the step counter would be.
       await page.evaluate(() => window.scrollTo(0, 0));
       if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-top-${width}-light.png` });
-      // Decide later, Back and the forward button on one line through their middles.
-      const middles = await foot.locator(':scope > .creation-step__later, .creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
-      expect(middles.length).toBe(3);
+      // Decide later, Back and the forward button on one line through their middles; on a phone and an upright tablet the
+      // last two, in equal halves under the first, as "Back to review" is long (#2492).
+      const oneLine = width === 1180;
+      const boxes = await foot.locator(oneLine ? '.creation-step__later, .creation-step__actions > button' : '.creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { middle: (r.top + r.bottom) / 2, top: r.top, width: r.width }; }));
+      expect(boxes.length).toBe(oneLine ? 3 : 2);
+      const middles = boxes.map((b) => b.middle);
       expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
+      if (!oneLine) {
+        expect(boxes[0]!.width + boxes[1]!.width + 8, 'the pair fills its row').toBeCloseTo((await foot.boundingBox())!.width, 0);
+        expect(Math.abs(boxes[0]!.width - boxes[1]!.width), 'in halves').toBeLessThan(1);
+        const later = (await foot.locator('.creation-step__later').boundingBox())!;
+        const [first] = await foot.locator('.creation-step__actions > button').all();
+        expect((await first!.boundingBox())!.y - (later.y + later.height), 'the row under Decide later').toBeGreaterThanOrEqual(7.5);
+      }
       await foot.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-      if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
+      await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
     });
   }
 

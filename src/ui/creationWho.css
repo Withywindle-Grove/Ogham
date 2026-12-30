@@ -1,0 +1,136 @@
+/* Who they are: its tiles, hit points and the name (docs/06, Who they are tiles, Name table sheet). Loaded by creation.css, in its order. Tokens only. */
+/* The step's tiles (106-3): every tile 12 px from the next, two in a row on a tablet, one on a phone. */
+.who-step,
+.who-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* The page's gap sets its parts apart, so a group has no margin of its own: 24 px over a heading. */
+.who-step > .pick-group {
+  margin-block-start: 0;
+}
+
+.who-step > * > .section-heading:first-child {
+  margin-block-start: var(--space-3);
+}
+
+@media (min-width: 700px) {
+  .who-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* A tile alone in its row takes the whole of it. */
+  .who-pair > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.who-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+}
+
+.who-tile > * {
+  margin: 0;
+}
+
+/* A label round a small name takes the small name's own line, so every tile's name starts at one height. */
+.who-tile :is(label, span):has(> .small-name) {
+  display: grid;
+}
+
+.who-tile > .stepper {
+  align-self: flex-start;
+}
+
+/* A toggle takes the whole height of its tile, so its name and track stand in the middle beside a taller tile. */
+.who-tile > :is(.switch, .campaign-fields__toggle) {
+  flex: 1;
+}
+
+/* 88 px, four lines at the reading size; the corner still pulls it longer. */
+.who-tile .field__textarea {
+  block-size: calc(2 * var(--tap));
+  min-block-size: calc(2 * var(--tap));
+}
+
+/* Three choices three in a row (106-3) where each has 280 px, room for a name, its ⓘ and
+   Picked in one row; else two, one on a phone. Two, four or more stand in two. */
+.creation-step .pick-rows--three.pick-rows:has(> .pick-row) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
+}
+
+/* A given tile among them is as high as one with a Pick, its name on the same line (a given spell, #2501). */
+.creation-step .pick-rows--three .pick-row--given .pick-row__body {
+  align-self: stretch;
+  justify-content: center;
+  min-block-size: var(--tap-step);
+}
+
+/* The hit points: the roll typed beside what it gives. */
+.hp-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.hp-roll__worked {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Roll for a name (R3-1, mockup creation/final/10): the Name field and the button on one row where the row has room
+   (a tablet's 65ch column), the button under the field on a phone; 8 px between. */
+.name-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.name-roll > .field__input {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+.name-roll__button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Roll for a name and Add a portrait, then Change and Remove under them: one height, equal widths, side by side, or one
+   over the other on a phone. */
+.name-roll__buttons,
+.who-tile .portrait-picker__actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.name-roll__buttons > .portrait-picker {
+  display: grid;
+}
+
+@media (min-width: 700px) {
+  .name-roll__buttons,
+  .who-tile .portrait-picker__actions {
+    grid-auto-flow: column;
+  }
+}
+
+/* Where the name came from (R3-1): one quiet line under the field while it holds that name. */
+.name-roll__from {
+  margin-block-start: var(--space-1);
+}

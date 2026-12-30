@@ -58,10 +58,11 @@ for (const size of SIZES) {
     test(`the preview, nothing made yet (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
       await expect(sheet.getByRole('textbox', { name: 'Hit points rolled' })).toHaveValue('4');
-      await expect(sheet.getByText(/^Average\. Type what you rolled\./)).toBeVisible();
+      await expect(sheet.getByText(/Type what you rolled/)).toHaveCount(0);
       await expect(sheet.getByRole('table', { name: 'What changes at level 4' })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Read Beacon call' })).toBeVisible();
-      await expect(sheet.getByText('6+ on d6 → 5+ on d6')).toBeVisible();
+      // The change, its rolls each with a die (#2514).
+      await expect(sheet.locator('.list-row__value', { hasText: '6+ on d6 → 5+ on d6' })).toBeVisible();
       await expect(sheet.getByText('Still to do: your roll and 1 choice')).toBeVisible();
       await targetsAndAccent(sheet);
       await checked(page, `75-${size.width === 375 ? 'P2' : 'E1'}-preview-${shot(size.width)}-${scheme}`);
@@ -92,6 +93,21 @@ for (const size of SIZES) {
       await sheet.getByRole('button', { name: 'Confirm level 4' }).click();
       await expect(sheet).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    // Purpose (#2404): in a choice's pop-up only the foot says that nothing is picked, and Other opened comes into view
+    // whole: its Add stands above the foot, with no scroll of the player's own.
+    test(`Other opened in a choice's pop-up (${at})`, async ({ page }) => {
+      const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
+      await sheet.getByRole('button', { name: 'Fen knack, choose' }).click();
+      const picker = page.getByRole('dialog', { name: 'Fen knack' });
+      await expect(picker.getByText('Pick one', { exact: true })).toBeVisible();
+      await expect(picker.getByText('Nothing picked yet')).toHaveCount(0);
+      await picker.getByRole('button', { name: /^Other/ }).click();
+      const add = picker.getByRole('button', { name: 'Add', exact: true });
+      const foot = picker.locator('.dialog__actions').last();
+      await expect.poll(async () => (await foot.boundingBox())!.y - ((await add.boundingBox())!.y + (await add.boundingBox())!.height)).toBeGreaterThanOrEqual(8);
+      await checked(page, `2404-other-open-${shot(size.width)}-${scheme}`);
     });
 
     // Purpose (review 5 of the level-up loop, Important 2; 92-8): − past the die's lowest face says the die's range in

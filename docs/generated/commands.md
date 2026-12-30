@@ -146,6 +146,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
 | `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
 | `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |
+| `level.rollEarlier` | simple | Player A: a player can keep the roll of an earlier level of their own character<br>GM: the GM can keep the roll of an earlier level of a character | Player B: a player can't keep the roll of an earlier level of another player's character<br>Outsider: an outsider can't keep the roll of an earlier level |
 | `library.addPicture` | none | GM: you can keep a map's picture with your own pack | Player A: you can't keep a picture with someone else's pack |
 | `library.copyHomebrew` | none | GM: the GM can copy the campaign's homebrew to their Rules library | Outsider: an outsider can't copy a campaign's homebrew |
 | `library.delete` | simple | GM: you can delete your own setting rules, even ones a campaign uses (each campaign logs it) | Player A: you can't delete someone else's setting rules |

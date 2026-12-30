@@ -5,7 +5,8 @@
 //   Outside creation (New campaign) the shell keeps its ‹ Back, untouched until its own mockup.
 //   In creation, Back sits in the foot on every step after the first, on a step opened on its own (no counter), and on
 //     a first step that asks for it (a redo from the review); never on an ordinary first step, where Leave is the way out.
-//   Help me choose is a small button with ⓘ, not a quiet link, and still unfolds the help in place.
+//   Help me choose is a button with ⓘ in a creation step's foot, beside Decide later, and opens the help in a pop-up
+//     (#2492); on a New campaign step it unfolds in place.
 //   The fold shows a plus while folded and a minus once open, and its label carries no "›".
 //   The typed stepper takes typing and steps with − and +, each named for a screen reader.
 //   Pick sits beside the name on every pick row; only a long name lets it wrap under (after-test A6).
@@ -145,15 +146,47 @@ describe('the shell outside creation (New campaign)', () => {
 });
 
 describe('Help me choose (cw-11)', () => {
-  it('is a small button with ⓘ that unfolds the help in place', async () => {
+  // Purpose (#2492, Francis 2026-12-29): the button stands in the foot, before Back and Next, with its ⓘ; it says that it
+  // opens a pop-up, which holds the help and no button but the ✕, and focus comes back to it.
+  it('is a button with ⓘ in the foot that opens the help in a pop-up', async () => {
     const user = userEvent.setup();
     render(<CreationLeave onLeave={() => {}}>{step(2)}</CreationLeave>);
     const help = screen.getByRole('button', { name: 'Help me choose' });
-    expect(help.className).toContain('button-secondary--small');
-    expect(help.className).not.toContain('button-quiet');
+    const foot = help.closest('.creation-step__foot') as HTMLElement;
+    expect(within(foot).getAllByRole('button').map((b) => b.textContent)).toEqual(['Help me choose', 'Back', 'Next']);
+    expect(help.className).toContain('button-secondary');
+    expect(help.getAttribute('aria-haspopup')).toBe('dialog');
     expect(help.querySelector('svg')).not.toBeNull();
     await user.click(help);
-    expect(screen.getByText('Your class is your trade.')).toBeTruthy();
+    const card = screen.getByRole('dialog', { name: 'Help me choose' });
+    expect(within(card).getByText('Your class is your trade.')).toBeTruthy();
+    expect(within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+    await user.click(within(card).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Your class is your trade.')).toBeNull();
+    expect(document.activeElement).toBe(help);
+  });
+
+  // Purpose (#2492): Decide later stands before it; with nothing to say there is no button and no empty row; New
+  // campaign's steps, whose foot has a button of its own, keep it at the top, unfolding in place.
+  it('stands after Decide later; is not there with nothing to say; stays at the top of a New campaign step', async () => {
+    const shell = (more: Partial<Parameters<typeof CreationStep>[0]>) => (
+      <CreationStep title="Class" why="Pick one." help="Your trade." onBack={() => {}} hint="" onNext={() => {}} {...more}>
+        <p>Rows</p>
+      </CreationStep>
+    );
+    const { rerender } = render(shell({ decideLater: { onPick: () => {} } }));
+    const aside = () => document.querySelector('.dialog__actions--aside');
+    expect([...aside()!.children].map((b) => b.textContent)).toEqual(['Decide later', 'Help me choose']);
+    rerender(shell({ help: null, helpChoices: [{ name: 'Reed Witch', blurb: ' ' }] }));
+    expect(aside()).toBeNull();
+    expect(document.querySelector('.creation-step__why')!.querySelector('button')).toBeNull();
+    rerender(shell({ footExtra: <button type="button">Import a file…</button> }));
+    expect(aside()).toBeNull();
+    const top = screen.getByRole('button', { name: 'Help me choose' });
+    expect(top.closest('.creation-step__why')).not.toBeNull();
+    await userEvent.setup().click(top);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Your trade.')).toBeTruthy();
   });
 });
 

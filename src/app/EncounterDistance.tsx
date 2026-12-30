@@ -42,7 +42,7 @@ export function DistanceAnswer({ step, words, opening, onNext }: { step: Extract
     <form className="encounter-run__foot encounter-run__distance" onSubmit={submit}>
       {roll && <RollLine>{`Roll ${roll} ${unit}`}</RollLine>}
       <div className="encounter-run__stepper">
-        <AverageStepper id="encounter-distance" label={`Distance in ${unit}`} text={field.text} touched={field.touched} caption={atZero ? DISTANCE_AT_ZERO : ''} untouchedLine={atZero ? DISTANCE_AT_ZERO : ''} onChange={set} onStep={stepBy} wide />
+        <AverageStepper id="encounter-distance" label={`Distance in ${unit}`} text={field.text} touched={field.touched || opening.average === null} untouchedLine={atZero ? DISTANCE_AT_ZERO : ''} caption={atZero ? DISTANCE_AT_ZERO : ''} onChange={set} onStep={stepBy} wide />
         {!roll && <span>{unit}</span>}
       </div>
       <button type="submit" className="button-primary encounter-run__set">

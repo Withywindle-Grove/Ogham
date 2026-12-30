@@ -5,13 +5,16 @@
 // folded (Francis, 2026-11-18: twelve tables, two with long names; and a kindred with one) (the typed
 // box for a kindred with no usual is unchanged: the app's sign-in styles it, which the gallery doesn't load). Invented names and numbers only.
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { WhoTile } from '../app/WhoFields.tsx';
 import { DetailsStep, NameRoll, NameTableSheet } from '../app/KindredTables.tsx';
 import { physicalOf, tableOf, type CreationTable } from '../modules/characters/kindredTables.ts';
 import { hpAskLine, hpAverageLine, hpWorkedLine, type HpRoll } from '../modules/characters/whoTheyAre.ts';
-import { AVERAGE_LINE, ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel, PickGroup, PickRow } from '../ui/creation.tsx';
+import { ApprovalFold, AverageStepper, CreationLeave, DerivedFields, EntryPanel, PickGroup, PickRow } from '../ui/creation.tsx';
 import { SPECIMEN_ENTRY } from './specimenEntry.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { HelpMeChoose } from '../ui/parts.tsx';
+import { RulesTile, RulesTiles } from '../ui/RulesTile.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -32,10 +35,21 @@ const HOUSES = [
   { name: 'House Lanternfall-under-the-Weir of the Nine Drowned Bells', alignment: 'Lantern', roll: '8 on the d8' }, // words: names
 ];
 const PICKED = HOUSES[1]!.name;
+/** The rules beside the two ways, a short name and a long one. */
+const WAY_RULES = ['Which Way to Take', 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It']; // words: names
+/** Two ways to make a character in a book's words, as a pack marks them for creation's first step (#2492). */
+const WAYS = [
+  { name: 'Calling as kindred', words: { blocks: [{ kind: 'p' as const, text: 'By this way a marsher is one thing: the calling. The rest follows from it.' }] }, fit: [{ text: 'about 7 steps' }] },
+  {
+    name: 'Kindred, then calling',
+    words: { blocks: [{ kind: 'p' as const, text: 'The player picks both, one after the other.' }, { kind: 'h' as const, text: 'Kindred and Calling Apart' }, { kind: 'p' as const, text: 'The player picks a kindred [[mark:i|and]] a calling.' }] }, // words: names
+    fit: [{ text: 'about 8 steps' }, { text: 'needs approval: marsh chaplain', warn: true }],
+  },
+];
 
 /**
  * Hit points as on Who they are (final drafts C): the Roll row with the class's die, the average stepper holding the
- * die roll, and the sum in words; untouched, the average's line and what it gives.
+ * die roll, and the sum in words; untouched, only what the average gives (std-25).
  */
 function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll; start?: string; heading?: boolean }) {
   const average = 2;
@@ -49,12 +63,12 @@ function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll
           text={text}
           touched={touched}
           caption={hpWorkedLine(text, rule)}
-          untouchedLine={[AVERAGE_LINE, hpAverageLine(average, rule)].filter(Boolean).join('. ')}
+          untouchedLine={hpAverageLine(average, rule)}
           onChange={setHp}
           onStep={(by) => setHp(String((Number(text) || average) + by))}
         />
   );
-  // Under its heading on Who they are, the stepper has no label of its own; alone (no heading), the label beside it.
+  // In its tile on Who they are, the stepper has no label of its own; alone (no heading), the label beside it.
   if (!heading)
     return (
       <div className="hp-roll">
@@ -65,10 +79,10 @@ function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll
       </div>
     );
   return (
-    <PickGroup title="Hit points">
+    <WhoTile label="Hit points">
       <RollRow die={dieOf(rule.dice)}>{hpAskLine(rule)}</RollRow>
       <div className="hp-roll">{stepper}</div>
-    </PickGroup>
+    </WhoTile>
   );
 }
 
@@ -85,7 +99,7 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <NameRoll table={NAMES} name="" onName={() => {}} />
         <NameRoll table={OFFERED} name="" onName={() => {}} />
       </Specimen>
-      <Specimen name="Hit points (final drafts C): the Roll row with the class's die; untouched at the average with what it gives; rolled 3 with +1; rolled 1 with −2, never below 1; 999">
+      <Specimen name="Hit points (final drafts C): the Roll row with the class's die; untouched at the average, which nothing says, with what it gives; rolled 3 with +1; rolled 1 with −2, never below 1; 999">
         <HpField id="hp-average" rule={GRIT(1, 13)} />
         <HpField id="hp-rolled" rule={GRIT(1, 13)} start="3" />
         <HpField id="hp-floor" rule={GRIT(-2, 5)} start="1" />
@@ -119,6 +133,39 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             <PickRow key={h.name} name={h.name} blurb={`${h.alignment}, ${h.roll}`} picked={h.name === PICKED} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
           ))}
         </PickGroup>
+      </Specimen>
+      <Specimen name="The book's words on the first step (#2492; std-40): two ways to pick with the book's text, a block's name and the app's line under a thin rule, one picked; under them two rules tiles, pale blue, one with a long name">
+        <CreationLeave onLeave={() => {}}>
+          <div className="pick-rows">
+            {WAYS.map((way, i) => (
+              <PickRow key={way.name} name={way.name} words={way.words} fit={way.fit} picked={i === 0} onPick={() => {}} />
+            ))}
+          </div>
+        </CreationLeave>
+        <RulesTiles label="Rules">
+          {WAY_RULES.map((name) => (
+            <RulesTile key={name} name={name}>
+              <StepWords text={{ blocks: [{ kind: 'p', text: 'The table picks one way, and all its marshers are made by it.' }] }} />
+            </RulesTile>
+          ))}
+        </RulesTiles>
+      </Specimen>
+      <Specimen name="The alignments in the book's words (#2500; std-40): the chapter's heading in red and its opening words, three tiles to pick with a name and Pick alone, one picked, one with a long name; under them one rules tile, the full width">
+        <CreationLeave onLeave={() => {}}>
+          <PickGroup title="Leaning" book three>
+            <div className="pick-group__words">
+              <StepWords text={{ blocks: [{ kind: 'p', text: 'Everybody in the fens leans [[mark:i|one]] of three ways when the lights go out.' }] }} />
+            </div>
+            {['Lantern', 'Reed', 'Keeper of the drowned abbey'].map((name) => (
+              <PickRow key={name} name={name} tile picked={name === 'Reed'} onPick={() => {}} onOpen={() => {}} entry={SPECIMEN_ENTRY} />
+            ))}
+            <RulesTiles label="Rules on leanings">
+              <RulesTile name="Telling your leaning">
+                <StepWords text={{ blocks: [{ kind: 'lead', lead: 'To the GM.', text: 'A leaning is told to the GM alone.' }] }} />
+              </RulesTile>
+            </RulesTiles>
+          </PickGroup>
+        </CreationLeave>
       </Specimen>
       <Specimen name="Help me choose, open (#526, P5): one plain paragraph, the full width, ending with 'or ask your GM'">
         <HelpMeChoose

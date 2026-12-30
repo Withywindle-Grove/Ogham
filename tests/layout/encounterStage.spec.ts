@@ -5,7 +5,8 @@
 //   1. Before a run (97-G13, 97-H3): the panel over the place's card, its full width, the name with the closed eye and the
 //      open book on its line; the creature's box, a row for each treasure; the table line and "Change ›" over Start
 //      encounter (the accent) and Done (plain), side by side on a tablet, one under the other on a phone. The place's card is
-//      shrunk under it. The panel is as tall as its words, at every width (#2358). Move on keeps its accent.
+//      shrunk under it. The panel is as tall as its words, at every width (#2358). Move on is quiet
+//      while the panel has the main button (std-26, #2457).
 //   2. After a run (97-G81, 97-H36): the results in their box, then Reroll (plain) and Resolve encounter (the accent), of one
 //      width; on a phone Reroll over Resolve. A long name and a long reaction wrap inside the panel. In a numbered room too.
 //   3. The head stays in view, under the top row, while the page scrolls the panel's words (97-G82, 97-H36); at 1024 and
@@ -101,7 +102,7 @@ for (const size of SIZES) {
       };
 
       // Purpose 1 (97-G13, 97-H3).
-      test('before a run: the name, the creature, the treasure, then Done and Start encounter', async ({ page }) => {
+      test('before a run: the name, the creature, the treasure, then Done and Start encounter, Move on quiet', async ({ page }) => {
         await openPage(page, '&encounter=before&give=1');
         const panel = stage(page);
         await expect(panel).toHaveCount(1);
@@ -142,7 +143,7 @@ for (const size of SIZES) {
         if (phone) expect(s.y).toBeGreaterThanOrEqual(d.y + d.height + 7.5);
         else expect(Math.abs(s.y - d.y)).toBeLessThanOrEqual(1);
         if (!phone) expect(s.x).toBeGreaterThanOrEqual(d.x + d.width);
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
+        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--quiet/);
         await page.evaluate(() => window.scrollTo(0, 0));
         await shot(page, phone ? '97-H3-panel' : '97-G13-panel');
         expect(await layoutProblems(page)).toEqual([]);

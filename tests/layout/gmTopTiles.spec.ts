@@ -112,7 +112,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
         await due.click();
         const popUp = sheet(page, 'Weather');
-        await expect(popUp.getByText('Roll 1d6, then tap the row.')).toBeVisible();
+        await expect(popUp.getByText('Roll 1d6', { exact: true })).toBeVisible();
         await noTitle(popUp);
         const heads = popUp.locator('.book-tap-head__row > span');
         await expect(heads).toHaveText(['1d6', 'Weather', 'Effect']);

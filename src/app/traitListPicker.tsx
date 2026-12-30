@@ -7,6 +7,10 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
   addTraitOther,
+  picksToKeep,
+  picksToOpen,
+  rolledAgain,
+  tapRollAgain,
   chooseAsk,
   choiceMissing,
   tapTraitPick,
@@ -38,7 +42,7 @@ export type TraitListPickerProps = {
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
   chosen: readonly TraitPick[];
-  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107). */
+  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107), nor an entry of a `distinct` list (#2675). */
   held?: readonly TraitPick[];
   /** An item's name in the setting, for the gear an entry grants. */
   itemName?: (itemId: string) => string | undefined;
@@ -50,6 +54,8 @@ export type TraitListPickerProps = {
   rolled?: RolledSpell | null;
   /** Told of every change, so Back keeps the picks and the roll (cr-2). */
   onPicks?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
+  /** In a pop-up (level up): with nothing picked the foot's "Pick one" says it, so the fold's row does not say it too. */
+  inPopUp?: boolean;
   /** Done: hands out the picks and the spell rolled under one; resolves false when it couldn't (the caller says why). */
   onDone: (picks: TraitPick[], rolled: RolledSpell | null) => Promise<boolean>;
   /**
@@ -68,7 +74,7 @@ export type TraitListPickerProps = {
 export type TraitListPicker = { body: ReactNode; hint: ReactNode; busy: boolean; done: () => void; later?: () => void };
 
 export function useTraitListPicker({
-  list,
+  list: given,
   chosen,
   held,
   itemName = () => undefined,
@@ -76,13 +82,16 @@ export function useTraitListPicker({
   powerSpell = () => null,
   rolled: rolledBefore = null,
   onPicks,
+  inPopUp,
   onDone,
   onLater,
   tables,
 }: TraitListPickerProps): TraitListPicker {
   // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
   const { tip, refuse } = useRefusal();
-  const [picks, setLocal] = useState<TraitPick[]>([...chosen]);
+  const [picks, setLocal] = useState<TraitPick[]>(() => picksToOpen(given, chosen));
+  // A row that says to roll again (#2571) stays among the picks while its rolls are made; `made` are the results alone.
+  const { list, made, asked } = rolledAgain(given, picks);
   const pickedIds = (all: readonly TraitPick[]) => all.flatMap((p) => ('entryId' in p ? [p.entryId] : []));
   const [rolled, setRolledLocal] = useState<RolledSpell | null>(rolledBefore && pickedIds(chosen).includes(rolledBefore.entryId) ? rolledBefore : null);
   const [typed, setTyped] = useState(rolled ? String(rolled.roll) : '');
@@ -104,9 +113,11 @@ export function useTraitListPicker({
   const [castFrom, setCastFrom] = useState<TraitEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const tap = (entryId: string) => {
-    const out = tapTraitPick(list, picks, entryId);
-    if ('problem' in out) return refuse(out.problem);
-    setPicks(out.picks);
+    const again = !!list.entries.find((e) => e.id === entryId)?.again;
+    const out = again ? tapRollAgain(given, picks, entryId) : tapTraitPick(list, made, entryId, held);
+    if ('problem' in out) refuse(out.problem);
+    else setPicks(again ? out.picks : [...asked, ...out.picks]);
+    return !('problem' in out);
   };
   const pickedEntry = rollEntryOf(picks);
   const plan = pickedEntry?.spellRoll ? rollPlan(pickedEntry) : null;
@@ -129,13 +140,13 @@ export function useTraitListPicker({
   async function done() {
     if (busy) return;
     // Next stays tappable and says what's missing (cr-2): one pick, or how many are left (pf-16).
-    const missing = traitPicksProblem(list, picks, !!onLater);
+    const missing = traitPicksProblem(list, made, !!onLater);
     if (missing) return refuse(missing);
     if (rollDue) return refuse(rollDue);
     const choice = traitChoicesProblem(list, picks, { held });
     if (choice) return refuse(choice);
     setBusy(true);
-    await onDone(picks, rollToSave);
+    await onDone(picksToKeep(given, picks), rollToSave);
     setBusy(false);
   }
 
@@ -225,9 +236,9 @@ export function useTraitListPicker({
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
       onPick={() => {
-        // Unpick takes one take off (pf-16); Pick is the ✓'s tap.
-        if (takesOf(picks, open.id) > 0) setPicks(withoutTake(picks, open.id));
-        else tap(open.id);
+        // Unpick takes one take off (pf-16); Pick is the ✓'s tap. Refused, the entry stays open: the words stand at its button.
+        if (takesOf(picks, open.id) > 0 && !open.again) setPicks(withoutTake(picks, open.id));
+        else if (!tap(open.id)) return;
         setOpened(null);
       }}
       onClose={() => setOpened(null)}
@@ -237,11 +248,11 @@ export function useTraitListPicker({
   ) : null;
   const panel = spellPanel ?? castPanel ?? entryPanel;
   // The fold's "Picked: …" names the list's own entries (a typed one shows in its own row below).
-  const entryNames = picks.flatMap((p) => ('entryId' in p ? [traitPickName(list, p)] : []));
+  const entryNames = made.flatMap((p) => ('entryId' in p ? [traitPickName(list, p)] : []));
   // Each entry once, with its ticks when taken more than once, as on its row (ruled 2026-11-13); the ticks are hidden
   // from a screen reader, which hears the count instead ("Heron, picked twice, Frog in frost picked"); when the last
   // entry carries the count, the closing "picked" is not said again.
-  const once = traitPicksOnce(list, picks);
+  const once = traitPicksOnce(list, made);
   const lastTwice = (once.at(-1)?.takes ?? 0) > 1;
   const pickedWords: ReactNode =
     once.length > 0 ? (
@@ -263,14 +274,14 @@ export function useTraitListPicker({
     ) : (
       ''
     );
-  const countLine = traitCountLine(list, picks);
-  const left = list.rolls - picks.length;
+  const countLine = traitCountLine(list, made);
+  const left = list.rolls - made.length;
   const choiceDue = picks.find((p) => choiceMissing(list, p));
   const dueEntry = choiceDue && 'entryId' in choiceDue ? list.entries.find((e) => e.id === choiceDue.entryId) : undefined;
   const hint =
     list.rolls > 1 && left > 0
       ? `${countLine}. Pick ${left} more${onLater ? ', or Decide later' : ''}`
-      : picks.length > 0
+      : made.length > 0
         ? rollDue && plan
           ? (
               <>
@@ -315,10 +326,10 @@ export function useTraitListPicker({
   return {
     body: (
       <>
-        <div role="group" aria-label={list.name}>
+        <div className="pick-rows" role="group" aria-label={list.name}>
           {/* The step's one list, so it starts open (m5b-one-table-open, 2026-11-09: a step that is only one table or
               trait list is never collapsed); its fold row names the count and the pick, or "1 of 2 picked" (pf-16). */}
-          <TableFold alone count={list.entries.length} picked={entryNames.length > 0 ? entryNames.join(', ') : null} {...(countLine ? { note: countLine } : {})}>
+          <TableFold alone count={list.entries.length} picked={entryNames.length > 0 ? entryNames.join(', ') : null} {...(countLine ? { note: countLine } : inPopUp && picks.length === 0 ? { note: '' } : {})}>
           {list.entries.map((entry) => {
             const takes = takesOf(picks, entry.id);
             return (
@@ -351,9 +362,12 @@ export function useTraitListPicker({
             withNote
             max={60}
             onAdd={(name, note) => {
-              const out = addTraitOther(list, picks, name, note);
-              if ('problem' in out) return refuse(out.problem);
-              setPicks(out.picks);
+              const out = addTraitOther(list, made, name, note, held);
+              if ('problem' in out) {
+                refuse(out.problem);
+                return false;
+              }
+              setPicks([...asked, ...out.picks]);
             }}
             onEmpty={() => refuse('Type a name first, then tap Add.')}
           />
@@ -371,7 +385,7 @@ export function useTraitListPicker({
             // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
             const choice = traitChoicesProblem(list, picks, { later: true, held });
             if (choice) return refuse(choice);
-            onLater(picks, rollToSave);
+            onLater(picksToKeep(given, picks), rollToSave);
           },
         }
       : {}),

@@ -1,10 +1,12 @@
 // The level-up preview's smaller parts (split from LevelUpPreview.tsx for cs-10): a made choice's words and its
 // description line (75-E2), what changes at the level, and Read on an ability (75-E1).
+import { levelRolled } from '../modules/characters/levelRoll.ts';
 import type { PreviewAbility, PreviewChange, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { traitPickWords } from '../modules/characters/traitLists.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
 
@@ -16,13 +18,36 @@ export function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: L
     return list && chosen.length >= choice.count ? `${choice.name}: ${chosen.map((p) => traitPickWords(list, p)).join(', ')}` : null;
   }
   if (choice.kind === 'spell') return picks.spells.length >= choice.count ? `${choice.name}: ${picks.spells.map(names).join(', ')}` : null;
+  if (choice.kind === 'roll') {
+    // A miss is a made choice too (#2569): the row's own words.
+    const rolled = pickers.roll && levelRolled(pickers.roll, picks.roll ?? []);
+    return rolled?.done ? `${choice.name}: ${rolled.words}` : null;
+  }
+  if (choice.kind === 'growth') return picks.growth ? `${choice.name}: ${picks.growth}` : null;
+  if (choice.kind === 'language') {
+    const said = languagePicked(picks, pickers);
+    return said ? `${choice.name}: ${said}` : null;
+  }
   if (choice.kind === 'known') return picks.cantrips.length >= choice.count ? `${choice.name}: ${picks.cantrips.map(names).join(', ')}` : null;
   return picks.expertise ? `${choice.name}: ${choice.count === 1 ? '1 point' : `${choice.count} points`} spent` : null;
 }
 
+/** The language picked, in words; null until one is. */
+export function languagePicked(picks: LevelUpPicks, pickers: LevelUpPickers): string | null {
+  const pick = picks.language?.[0];
+  return pick && pickers.languages ? traitPickWords(pickers.languages, pick) : null;
+}
+
+/** The word at a choice's right: Roll for a power rolled on its class's own table (106-7) and for a roll of its own (#2569), else Choose; Change once made. */
+export function choiceAct(choice: PreviewChoice, made: boolean): 'Change' | 'Roll' | 'Choose' {
+  if (made) return 'Change';
+  return choice.kind === 'roll' || choice.kind === 'growth' || (choice.kind === 'known' && choice.rolled) ? 'Roll' : 'Choose';
+}
+
 /**
  * A made choice's description line (75-E2): one picked entry with words of its own gives them ("Walk the soft fen at
- * full speed"); else the choice keeps its own line.
+ * full speed"); a roll that led to a second table gives the first one's words ("One bright sign"); else the choice keeps
+ * its own line, which a roll, a growth and a language made do not need (#2569).
  */
 export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpPickers): string | undefined {
   if (choice.kind === 'trait') {
@@ -31,17 +56,24 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
     const blurb = only && 'entryId' in only ? pickers.traitList(choice.listId)?.entries.find((e) => e.id === only.entryId)?.blurb : undefined;
     if (blurb) return blurb;
   }
+  if (choice.kind === 'language' || choice.kind === 'growth') return undefined;
+  if (choice.kind === 'roll') return (pickers.roll && levelRolled(pickers.roll, picks.roll ?? []).before) || undefined;
   return choice.sub || undefined;
 }
 
-/** The figures that change, and where they come from behind the ⓘ after the table's title, or after the one line that says none do. */
+/** The figures that change, and where they come from behind the ⓘ after the table's heading, or after the one line that says none do. */
 export function WhatChanges({ changes, to, source }: { changes: readonly PreviewChange[]; to: number; source: string | null }) {
   const info = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   const title = `What changes at level ${to}`;
   return (
     <section className="level-up__group" aria-label={title}>
       {changes.length > 0 ? (
-        <BookTable title={title} titleInfo={info} head={['What', 'Now', `Level ${to}`]} rows={changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} titleStart />
+        <>
+          <SectionHeading level={3}>
+            <WithInfo info={info}>{title}</WithInfo>
+          </SectionHeading>
+          <BookTable tile title={title} head={['What', 'Now', `Level ${to}`]} rows={changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} className="level-up__figures" />
+        </>
       ) : (
         <p className="reading">
           <WithInfo info={info}>{`No figure on your sheet changes at level ${to}.`}</WithInfo>

@@ -3,7 +3,7 @@
 // (the headers rule, #1745), so its first line stands on the ✕'s row and "Weather" is its spoken name alone.
 //   * The weather is in: each effect in plain words, how long it lasts, what was rolled, and **Change weather**, which
 //     turns the sheet to the table. A change is logged as a correction.
-//   * A roll is due, while the day has no weather: the table at once, "Roll 1d6, then tap the row.". A tap enters the
+//   * A roll is due, while the day has no weather: the table at once, "Roll 1d6". A tap enters the
 //     row's roll (`rowRoll`, through `enterWeather`).
 //   * The table is the shared Tapped table (`BookTapTable`, its Effect column) in the book's type. Several tables (the
 //     season not known yet) are picked first.
@@ -12,6 +12,7 @@
 import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { rollWords } from '../modules/characters/kindredTables.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { currentRollFor, entryForRow, weatherTableRows, withStop } from '../modules/expedition/weatherSheet.ts';
 import type { SpecialSeason } from '../modules/expedition/modes.ts';
@@ -172,7 +173,7 @@ export function GmWeatherSheet({
             <p className="weather__quiet">{rollLine(at)}</p>
           </div>
           <div className="dialog__actions">
-            <button type="button" className="button-secondary" onClick={() => setChanging(true)}>
+            <button type="button" className="button-primary" onClick={() => setChanging(true)}>
               <DieGlyph die={die ?? 6} size={20} />
               Change weather
             </button>
@@ -202,7 +203,7 @@ export function GmWeatherSheet({
       <p className="weather__quiet">{`The weather table (${missing.join(', ') || 'none'}) isn't in your setting rules. Read it from your book.`}</p>
     ) : (
       <div className="weather-sheet__roll">
-        <RollRow die={table.die ? dieOf(table.die) : null}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+        <RollRow die={table.die ? dieOf(table.die) : null}>{rollWords({ die: table.die ?? '' })}</RollRow>
         {at.kind === 'due' && at.rolledBy === 'players' && <InfoWords title="Today's roll" words={WEATHER_SHEET_WORDS.playersRoll} />}
         {!season && noSeason}
       </div>

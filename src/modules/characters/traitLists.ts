@@ -44,6 +44,8 @@ export interface TraitEntry {
   items: KitItem[];
   /** Coins the entry adds to starting money (rc-2 `money`, a whole number in the money's coin); 0 without. */
   money?: number;
+  /** The row is no result: it asks for two in its own place ("Roll for two skills"; the pack's `instruction: true`, #2571). */
+  again?: true;
   /** `money` given as dice (rc-2: rolled at the table); '' without. Not read yet: see the plan's Departures. */
   moneyDice?: string;
   /** A spell rolled when the entry is picked (rc-2 `spells.roll`; bq3-18: under the pick, on this step); absent without. */
@@ -71,6 +73,8 @@ export interface TraitEntry {
   grantsTempHp?: Record<string, unknown>;
   /** The second choice asked for each take of the entry (07 `choose`, G-207, #2107); absent without. */
   choose?: TraitChoose;
+  /** May be taken again on a `distinct` list (07 `repeats`, #2675); absent without. */
+  repeats?: true;
 }
 
 /** A pick's second choice (07 `entries[].choose`): what it is called ("Kind of foe"), typed by the player, or picked from `options`. */
@@ -143,8 +147,10 @@ export interface TraitList {
    * the pack leaves it out or gives anything but a whole number of 1 or more.
    */
   rolls: number;
-  /** No result twice (07 `distinct`, pf-16): a second take of an entry already picked is refused. */
+  /** No result twice (07 `distinct`, pf-16), but for an entry that `repeats`: a second take is refused, also of one an earlier level gave (#2675). */
   distinct: boolean;
+  /** What the character has already (#2569, the languages at a level): Other… refuses these names, and a comma. */
+  yours?: readonly string[];
   /** Picks at set levels, for the classes named (07 `atLevels` with `forClasses`, ZS-F5); absent without. */
   levels?: { atLevels: number[]; forClasses: string[] };
   entries: TraitEntry[];
@@ -233,6 +239,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             source: text(raw.source),
             items,
             ...(money > 0 ? { money } : {}),
+            ...(raw.instruction === true ? { again: true as const } : {}),
             ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}),
             ...(spellRoll ? { spellRoll } : {}),
             ...(abilities.length > 0 ? { abilities } : {}),
@@ -243,6 +250,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
             ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
             ...(choose ? { choose } : {}),
+            ...(raw.repeats === true ? { repeats: true as const } : {}),
           },
         ];
       }),
@@ -550,14 +558,20 @@ function entryWithChoice(list: TraitList, value: string): { entry: TraitEntry; c
   return found && choice && !choice.includes(';') ? { entry: found.entry, choice } : null;
 }
 
+/** The list's entry that words name, by its id or its name, with its second choice; null for any other words. */
+function entryPickOf(list: TraitList, value: string): { entryId: string; choice?: string } | null {
+  const entry = list.entries.find((e) => e.id === value || e.name.toLowerCase() === value.toLowerCase());
+  if (entry) return { entryId: entry.id };
+  const chosen = entryWithChoice(list, value);
+  return chosen && { entryId: chosen.entry.id, choice: chosen.choice };
+}
+
 /** The pick a saved value holds (Back, the To finish card): an entry by id or by name, else a typed Other…. */
 export function traitPickOf(step: TraitStep, saved: unknown): TraitPick | null {
   if (typeof saved !== 'string' || !saved.trim()) return null;
   const value = saved.trim();
-  const entry = step.list.entries.find((e) => e.id === value || e.name.toLowerCase() === value.toLowerCase());
-  if (entry) return { entryId: entry.id };
-  const chosen = entryWithChoice(step.list, value);
-  if (chosen) return { entryId: chosen.entry.id, choice: chosen.choice };
+  const entry = entryPickOf(step.list, value);
+  if (entry) return entry;
   const [other, ...note] = value.split(' — ');
   return { other: other!.trim(), note: note.join(' — ').trim() };
 }
@@ -573,8 +587,11 @@ export function traitValues(step: TraitStep, picks: readonly TraitPick[]): strin
   return picks.map((p) => traitValue(step, p)).join(TRAIT_PICKS_JOIN);
 }
 
-/** Whether the field may hold more than one pick: a list rolled more than once, or one with set levels, whose count grows. */
-const holdsSeveral = (list: TraitList): boolean => list.rolls > 1 || !!list.levels;
+/**
+ * Whether the field may hold more than one pick: a list rolled more than once, one with set levels, whose count grows,
+ * or one with a row that asks for two (#2571).
+ */
+export const holdsSeveral = (list: TraitList): boolean => list.rolls > 1 || !!list.levels || list.entries.some((e) => e.again);
 
 /**
  * The picks a saved value holds (pf-16): one pick, or several joined by "; " (a list rolled more often, or a list rolled
@@ -603,15 +620,17 @@ export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps
   const step = steps.find((s) => s.id === id);
   if (!step) return true;
   const picks = traitPicksOf(step, values[step.field.key]);
-  return picks.length >= step.list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+  const { list, made } = rolledAgain(step.list, picks);
+  return made.length >= list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
 }
 
 /**
  * The lists with set levels that hold more picks than the character may have (#2102): the level was lowered after they
- * were made. `every` the steps read without a taker, `now` those for the character as it is.
+ * were made; a row that asks for two (#2571) may have given one more. `every` the steps read without a taker, `now` those for the character as it is.
  */
 export function overPicked(every: readonly TraitStep[], now: readonly TraitStep[], values: Readonly<Record<string, unknown>>): TraitStep[] {
-  return every.filter((s) => s.list.levels && traitPicksOf(s, values[s.field.key]).length > (now.find((n) => n.id === s.id)?.list.rolls ?? 0));
+  const may = (list: TraitList | undefined) => (list ? list.rolls + (list.entries.some((e) => e.again) ? 1 : 0) : 0);
+  return every.filter((s) => s.list.levels && traitPicksOf(s, values[s.field.key]).length > may(now.find((n) => n.id === s.id)?.list));
 }
 
 /** A creation record without what these lists' picks granted: gear, coins and the spell rolled (traitGear.ts keeps them; #2102). */
@@ -668,33 +687,93 @@ export function withoutTake(picks: readonly TraitPick[], entryId: string): Trait
 /** "1 of 2 picked" (the app's group count words, firstSpells `groupCount`). */
 const countWords = (picked: number, of: number) => `${picked} of ${of} picked`;
 
+/** Whether a `distinct` list refuses the entry once it is taken: one marked `repeats` may be taken again (#2675). */
+const onceOnly = (list: TraitList, entryId: string): boolean => list.distinct && !list.entries.find((e) => e.id === entryId)?.repeats;
+
 /**
  * A tap on an entry's ✓ (pf-16). Rolled once: picks it, or unpicks it (as before). Rolled N times: an entry not yet
  * picked is added while there's room ("2 of 2 picked: take one off to pick another." when not); one already picked is taken again
  * while there's room, unless the list is `distinct` ("Already yours: roll again." on a list with a die, "pick another."
- * without; the entry's pop-up unpicks it); with no room left, the tap takes one take of it off.
+ * without; the entry's pop-up unpicks it), and with no room left, the tap takes one take of it off. An entry `held` from
+ * an earlier level counts as taken (#2675).
  */
-export function tapTraitPick(list: TraitList, picks: readonly TraitPick[], entryId: string): { picks: TraitPick[] } | { problem: string } {
+export function tapTraitPick(list: TraitList, picks: readonly TraitPick[], entryId: string, held: readonly TraitPick[] = []): { picks: TraitPick[] } | { problem: string } {
   const taken = takesOf(picks, entryId);
+  const again = { problem: `Already yours: ${list.die ? 'roll again' : 'pick another'}.` };
+  if (taken === 0 && takesOf(held, entryId) > 0 && onceOnly(list, entryId)) return again;
   if (list.rolls <= 1) return { picks: taken > 0 ? [] : [{ entryId }] };
   const full = picks.length >= list.rolls;
   if (taken > 0 && full) return { picks: withoutTake(picks, entryId) };
   if (full) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };
-  if (taken > 0 && list.distinct) return { problem: `Already yours: ${list.die ? 'roll again' : 'pick another'}.` };
+  if (taken > 0 && onceOnly(list, entryId)) return again;
   return { picks: [...picks, { entryId }] };
 }
 
 /**
  * Other…: a typed entry joins the picks (rolled once: replaces the pick), unless the count is full or, on a `distinct`
- * list, it's already there. On a list rolled more than once a semicolon is refused in the name or note: the field
- * joins the picks with "; ", so one would read back as two picks.
+ * list, it's already there or `held` from an earlier level. On a list rolled more than once a semicolon is refused in the
+ * name or note: the field joins the picks with "; ", so one would read back as two picks. A list that knows what the character has (`yours`)
+ * refuses those names, and a comma, which would read back as two.
  */
-export function addTraitOther(list: TraitList, picks: readonly TraitPick[], other: string, note: string): { picks: TraitPick[] } | { problem: string } {
+export function addTraitOther(list: TraitList, picks: readonly TraitPick[], other: string, note: string, held: readonly TraitPick[] = []): { picks: TraitPick[] } | { problem: string } {
   if (holdsSeveral(list) && `${other}${note}`.includes(';')) return { problem: "A name or note can't hold a semicolon on this list. Use a comma instead." };
+  if (list.yours?.some((name) => name.trim().toLowerCase() === other.trim().toLowerCase())) return { problem: `${other.trim()} is already yours.` };
+  if (list.yours && other.includes(',')) return { problem: "Add one at a time: a name can't hold a comma." };
+  // Rolled once, a new pick replaces the one made: only what an earlier level gave counts.
+  const mine = list.rolls <= 1 ? held : [...held, ...picks];
+  // Read as the field will read it back: an entry's id, or its name with a choice, is that entry.
+  const named = entryPickOf(list, other.trim());
+  const same = (p: TraitPick) =>
+    'other' in p ? list.distinct && p.other.toLowerCase() === other.toLowerCase() : p.entryId === named?.entryId && (onceOnly(list, p.entryId) || (!!named.choice && isChoice(p, named.choice)));
+  if (mine.some(same)) return { problem: `${other} is already yours.` };
   if (list.rolls <= 1) return { picks: [{ other, note }] };
-  if (list.distinct && picks.some((p) => ('other' in p ? p.other : (list.entries.find((e) => e.id === p.entryId)?.name ?? '')).toLowerCase() === other.toLowerCase())) return { problem: `${other} is already yours.` };
   if (picks.length >= list.rolls) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };
   return { picks: [...picks, { other, note }] };
+}
+
+const asksAgain = (list: TraitList, pick: TraitPick): boolean => 'entryId' in pick && !!list.entries.find((e) => e.id === pick.entryId)?.again;
+
+/**
+ * A list as the picks stand (#2571). A row that says to roll again ("Roll for two skills") is no result: tapped, it stays
+ * among the picks while its rolls are made, and the list asks for two in its place. `made` are the results alone,
+ * `asked` the rows. A list that holds more results than it asks for (two saved that way) asks for as many as it holds; a
+ * `distinct` one never asks for more than it has.
+ */
+export function rolledAgain(list: TraitList, picks: readonly TraitPick[]): { list: TraitList; made: TraitPick[]; asked: TraitPick[] } {
+  const asked = picks.filter((p) => asksAgain(list, p));
+  const made = picks.filter((p) => !asksAgain(list, p));
+  const results = list.entries.filter((e) => !e.again);
+  if (results.length === list.entries.length) return { list, made, asked };
+  const wanted = list.rolls + asked.length;
+  const rolls = Math.max(list.distinct ? Math.min(wanted, Math.max(list.rolls, results.length)) : wanted, made.length);
+  return { list: rolls === list.rolls ? list : { ...list, rolls }, made, asked };
+}
+
+/**
+ * The picks as the step opens on them (#2571): two results made by the row that asks for two are saved without it, so it
+ * is put back beside them; without it, one taken off would leave a list that asks for one.
+ */
+export function picksToOpen(list: TraitList, saved: readonly TraitPick[]): TraitPick[] {
+  const row = list.entries.find((e) => e.again);
+  return row && saved.length > list.rolls && !saved.some((p) => asksAgain(list, p)) ? [{ entryId: row.id }, ...saved] : [...saved];
+}
+
+/** What is saved of the picks: the results alone once all are made; until then the row that asks for them too. */
+export function picksToKeep(list: TraitList, picks: readonly TraitPick[]): TraitPick[] {
+  const { list: now, made } = rolledAgain(list, picks);
+  return made.length >= now.rolls ? made : [...picks];
+}
+
+/**
+ * A tap on a row that says to roll again: it asks for its rolls, or, tapped again, no longer does (the first results
+ * stay). It takes the place of the one result of a list rolled once; on a list rolled more often it stands for one of
+ * the rolls, so it needs room as any pick does.
+ */
+export function tapRollAgain(list: TraitList, picks: readonly TraitPick[], entryId: string): { picks: TraitPick[] } | { problem: string } {
+  if (takesOf(picks, entryId) > 0) return { picks: withoutTake(picks, entryId).slice(0, list.rolls) };
+  if (list.rolls <= 1) return { picks: [{ entryId }] };
+  if (picks.length >= list.rolls) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };
+  return { picks: [{ entryId }, ...picks] };
 }
 
 /** The group's count line (pf-16): "1 of 2 picked" on a list rolled more than once; null on one rolled once. */
@@ -722,7 +801,7 @@ const askedOf = (list: TraitList, pick: TraitPick): TraitChoose | undefined => (
 export const choiceMissing = (list: TraitList, pick: TraitPick): boolean => !!askedOf(list, pick) && !('entryId' in pick && pick.choice?.trim());
 
 /** Whether Decide later keeps the picks made so far: several to make (pf-16), or one with a second choice (#2107). */
-export const laterKeepsPicks = (list: TraitList, picks: readonly TraitPick[]): boolean => picks.length > 0 && (list.rolls > 1 || picks.some((p) => !!askedOf(list, p)));
+export const laterKeepsPicks = (list: TraitList, picks: readonly TraitPick[]): boolean => picks.length > 0 && (list.rolls > 1 || picks.some((p) => !!askedOf(list, p) || asksAgain(list, p)));
 
 /** What a second choice is called inside a sentence: "kind of foe"; a label that starts with capitals stays ("NPC ally"). */
 export const chooseWord = ({ label }: TraitChoose): string => (/^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
@@ -847,7 +926,7 @@ export function pickedTraitEntries(steps: readonly TraitStep[], values: Readonly
   return steps.flatMap((step) => {
     const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
     return ids.flatMap((id) => {
-      const entry = step.list.entries.find((e) => e.id === id);
+      const entry = step.list.entries.find((e) => e.id === id && !e.again);
       return entry ? [{ list: step.list, entry }] : [];
     });
   });

@@ -15,7 +15,7 @@ afterEach(cleanup);
 const field = () => screen.getByRole('textbox') as HTMLInputElement;
 
 describe('the weather’s roll field', () => {
-  // Purpose: + goes up by one from the average to the highest the dice show, and there says why in a pop-up.
+  // Purpose: + goes up by one from the average to the highest the dice show, and there says why once in a pop-up (#2457).
   it('goes up to the highest roll, and there says why', async () => {
     const user = userEvent.setup();
     render(<RollForm die="d4" onEnter={async () => true} />);
@@ -24,15 +24,15 @@ describe('the weather’s roll field', () => {
     await user.click(more);
     await user.click(more);
     expect(field().value).toBe('4');
-    expect(screen.queryByText('1d4 shows no more.')).toBeNull();
+    expect(screen.queryByText('4 is the highest roll.')).toBeNull();
     await user.click(more);
     expect(field().value).toBe('4');
     expect(screen.getByText('4 is the highest roll.')).toBeTruthy();
-    expect(screen.getByText('1d4 shows no more.')).toBeTruthy();
+    expect(screen.queryByText(/shows no more/)).toBeNull();
     expect(more.hasAttribute('disabled')).toBe(false);
   });
 
-  // Purpose: the lowest of two dice is 2, not 1: − stops there and says why.
+  // Purpose: the lowest of two dice is 2, not 1: − stops there and says why, once (#2457).
   it('goes down to the lowest roll of two dice, and there says why', async () => {
     const user = userEvent.setup();
     render(<RollForm die="2d4" typed="3" onEnter={async () => true} />);
@@ -42,7 +42,7 @@ describe('the weather’s roll field', () => {
     await user.click(less);
     expect(field().value).toBe('2');
     expect(screen.getByText('2 is the lowest roll.')).toBeTruthy();
-    expect(screen.getByText('2d4 shows no less.')).toBeTruthy();
+    expect(screen.queryByText(/shows no less/)).toBeNull();
   });
 
   // Purpose: a number typed past the dice comes back inside them on the next tap.

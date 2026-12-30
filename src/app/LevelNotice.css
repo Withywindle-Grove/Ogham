@@ -5,6 +5,10 @@
   gap: var(--space-2);
 }
 
+.level-notice .reading {
+  font-size: var(--text-weather-line);
+}
+
 /* The pack's own words and the GM's reason, in italics (page 75's standard). */
 .level-notice__quote {
   font-style: italic;
@@ -13,24 +17,28 @@
 .level-notice__needs {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: var(--space-1) var(--space-4);
 }
 
-/* One need (75-C1): the mark, its words over where it stands, Rules › at the right; a dotted rule under each. */
+/* The needs stand on a raised tile, a thin line between them (#2514). */
+.level-notice__need + .level-notice__need {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* One need (75-C1): the mark, its words over where it stands, the open book at the right. */
 .level-need {
   display: grid;
   grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap);
-  padding: var(--space-1) 0;
-  border-bottom: var(--line-hair) dotted var(--rule);
+  padding: var(--space-2) 0;
 }
 
 /* The experience's row as one tap (#1842): the row's own look, the press tint while pressed. */
 .level-need--opens {
   inline-size: 100%;
-  border-width: 0 0 var(--line-hair);
+  border: 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -66,13 +74,15 @@
   overflow-wrap: anywhere;
 }
 
-.level-need__sub {
-  color: var(--muted);
-  font-size: var(--text-meta);
+.level-need__name {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }
 
-.level-need__rules {
-  min-height: var(--tap);
+.level-need__sub {
+  color: var(--muted);
+  font-size: var(--text-16);
 }
 
 /* A training's weeks as segments (LU10, #832; 75-D5): one a week, those passed filled in ink. */

@@ -183,6 +183,30 @@ describe('a minors-only class at level-up (#688; mg-3, mg-11)', () => {
     expect(pickers.spellPlan).toBeNull();
   });
 
+  // Purpose (#2404; crs-15, tsr-48): where the class's roll table holds the same powers, the level's choice says Roll, and
+  // its picker has the whole table with the powers the character has marked as theirs; with too few left to roll, or a
+  // table of other powers, the choice keeps the rows to pick.
+  it('rolls the next one on the class’s table where the table holds the powers', () => {
+    const tableOf = (ids: string[]) => ({ kind: 'table', packId: 'fen', packEntryId: 'first-charm', name: 'First charm', data: { id: 'first-charm', name: 'First charm', die: 'd3', gmOnly: false, rows: ids.map((id, i) => ({ min: i + 1, max: i + 1, result: id, spells: [id] })) } });
+    const rolls = (count = 3) => {
+      const klass = patched({ byLevel: [{ level: 1, count: 2 }, { level: 2, count }], listLevel: 0, listId: 'reed-charms' });
+      return { ...klass, data: { ...klass.data, spellcasting: { ...(klass.data.spellcasting as Record<string, unknown>), firstSpells: { rollTable: 'first-charm' } } } };
+    };
+    const at = (ids: string[], count?: number) => {
+      const setting = campaign(rolls(count));
+      return levelUpFor({ ...setting, all: [...setting.all, tableOf(ids)] } as unknown as CampaignSetting, wren(), 2);
+    };
+    const { preview, pickers } = at(['frog-chorus', 'dry-boots', 'knot-charm']);
+    expect(preview.choices).toEqual([expect.objectContaining({ kind: 'known', rolled: true, sub: 'Roll 1 more' })]);
+    expect(offered(pickers.cantripPlan?.cantrips?.options)).toEqual(['frog-chorus', 'dry-boots', 'knot-charm']);
+    expect(pickers.cantripPlan?.rollAgain?.held).toEqual(['frog-chorus', 'knot-charm']);
+    for (const other of [at(['frog-chorus', 'dry-boots']), at(['frog-chorus', 'dry-boots', 'knot-charm'], 4)]) {
+      expect(other.preview.choices[0]!.sub).toMatch(/^Pick/);
+      expect(offered(other.pickers.cantripPlan?.cantrips?.options)).toEqual(['dry-boots']);
+      expect(other.pickers.cantripPlan?.rollAgain).toBeUndefined();
+    }
+  });
+
   // Purpose: a level where the known count stays the same asks for nothing.
   it('is offered nothing at a level where the count stays the same', () => {
     const same = patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0, listId: 'reed-charms' });

@@ -1,9 +1,10 @@
 // The level-up preview (the level-up loop, LU11, #833; spec docs/specs/level-up-loop.md, "The level-up preview" and
 // "The screens", LU11; rulings lu-20 to lu-27; page 75, frames 75-E1, E2, E3, RA and P2, approved 2026-12-08):
 // a whole-screen sheet, as Share party XP and Prepare are built. Left: Hit points (dice entry A: the Roll row, then the
-// average stepper opening on the average and saying so; or the set gain and why), and What changes as a book table, old
-// to new, with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
-// Choices as rows opening creation's pickers (LU8), keeping the pick; "Read your class's level rules ›". The foot says
+// average stepper opening on the average; or the set gain and why), and What changes as a table on a tile, old to new,
+// with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
+// Choices as rows opening creation's pickers (LU8), keeping the pick. The class's level rules are the open book beside the
+// ✕. The standard look since #2514 (sheets level-up-…, approved 2026-12-29): red headings, each list on a tile. The foot says
 // what is left; Confirm level N stays tappable (hard rule 10): with something left it says what, and when everything is
 // made it hands the picks to `onConfirm`, or, with no command to run, says in a pop-up that it comes next.
 //   LevelUpSheet: the sheet for one level, from the reader's preview and the pickers' data.
@@ -21,7 +22,8 @@ import { undoLatest } from '../core/undo.ts';
 import { confirmLevel, type LevellingCharacter } from '../modules/characters/levelUpData.ts';
 import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
-import { classEntry } from '../modules/characters/listEntries.ts';
+import { levelRolled } from '../modules/characters/levelRoll.ts';
+import { classEntry, raceEntry } from '../modules/characters/listEntries.ts';
 import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
@@ -29,20 +31,22 @@ import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { AVERAGE_LINE, AverageStepper, EntryPanel } from '../ui/creation.tsx';
+import { AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { dieOf, RollRow } from '../ui/dice.tsx';
+import { DiceWords, dieOf, RollRow } from '../ui/dice.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { Embers } from '../ui/Embers.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { heldTraits, hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
+import { heldTraits, hpChangeWords, hpGainOf, languageField, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
-import { madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
+import { choiceAct, languagePicked, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -66,6 +70,7 @@ export function LevelUpSheet({
   initial,
   sourceOf,
   onRules,
+  onKindred,
   onConfirm,
   onClose,
   drawn = false,
@@ -77,8 +82,10 @@ export function LevelUpSheet({
   initial?: LevelUpPicks;
   /** A source ("p. 20") as its pack and page ("Fen sample, p. 20"); null when it can't say. */
   sourceOf: (source: string | null) => string | null;
-  /** "Read your class's level rules ›" (lu-21): the class's entry; left out, no link. */
+  /** The open book beside the ✕, your class's level rules (lu-21): the class's entry; left out, no book. */
   onRules?: () => void;
+  /** The open book beside the ✕ of a growth: the kindred's entry (#2569); left out, no book. */
+  onKindred?: () => void;
   /**
    * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
    * says it comes next. A refusal it answers with (the database's reason) is said in the pop-up from Confirm (92-8).
@@ -117,7 +124,7 @@ export function LevelUpSheet({
             text={picks.hp.text}
             touched={picks.hp.touched}
             caption={hpWorkedLine(picks.hp.text, hp.rule)}
-            untouchedLine={[`${AVERAGE_LINE}. Type what you rolled.`, hpAverageLine(hp.average, hp.rule)].filter(Boolean).join(' ')}
+            untouchedLine={hpAverageLine(hp.average, hp.rule)}
             onChange={setHp}
             onStep={(by) => {
               const range = diceRange(hp.rule.dice) ?? { min: 1, max: 999 };
@@ -144,10 +151,10 @@ export function LevelUpSheet({
   const left = (
     <div className="level-up__col">
       <section className="level-up__group" aria-labelledby={`level-up-hp-head-${to}`}>
-        <h3 id={`level-up-hp-head-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-hp-head-${to}`}>
           Hit points
-        </h3>
-        {hitPoints}
+        </SectionHeading>
+        <div className="tile-surface level-up__tile">{hitPoints}</div>
       </section>
       <WhatChanges changes={preview.changes} to={to} source={source} />
     </div>
@@ -160,10 +167,12 @@ export function LevelUpSheet({
       <ListRow
         key={a.key}
         title={
-          <>
+          <span>
             {a.name} <span className="level-up__tag">{a.tag}</span>
-          </>
+          </span>
         }
+        // At the row's right where it fits, else on a line of its own under the words (#2514); each roll with its die.
+        value={a.change ? <DiceWords>{a.change}</DiceWords> : undefined}
         sub={
           a.uses && !a.sub ? (
             <>
@@ -173,7 +182,6 @@ export function LevelUpSheet({
             sub
           )
         }
-        {...(a.change ? { value: a.change } : {})}
         onOpen={() => setReading(a)}
         openLabel={`${a.name}, ${a.tag.toLowerCase()}${a.change ? `, ${a.change}` : ''}`}
         action="Read"
@@ -186,28 +194,23 @@ export function LevelUpSheet({
   const right = (
     <div className="level-up__col">
       <section className="level-up__group" aria-labelledby={`level-up-abilities-${to}`}>
-        <h3 id={`level-up-abilities-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-abilities-${to}`}>
           Abilities and traits
-        </h3>
-        {preview.abilities.length > 0 ? <RowList>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
+        </SectionHeading>
+        {preview.abilities.length > 0 ? <RowList tile>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
       </section>
       <section className="level-up__group" aria-labelledby={`level-up-choices-${to}`}>
-        <h3 id={`level-up-choices-${to}`} className="level-up__heading">
+        <SectionHeading level={3} id={`level-up-choices-${to}`}>
           Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
-        </h3>
+        </SectionHeading>
         {preview.choices.length > 0 ? (
-          <RowList>
+          <RowList tile>
             {preview.choices.map((c, i) => (
-              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
+              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={choiceAct(c, !!made[i])} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${choiceAct(c, !!made[i]).toLowerCase()}`} />
             ))}
           </RowList>
         ) : (
           <p className="reading level-up__quiet">{`Nothing to choose at level ${to}.`}</p>
-        )}
-        {onRules && (
-          <button type="button" className="button-quiet level-up__rules" onClick={onRules}>
-            Read your class’s level rules ›
-          </button>
         )}
       </section>
     </div>
@@ -222,7 +225,7 @@ export function LevelUpSheet({
   };
 
   return (
-    <Dialog label={`${name} reaches level ${to}`} full onClose={onClose} preview={drawn}>
+    <Dialog label={`${name} reaches level ${to}`} full onClose={onClose} preview={drawn} headAction={onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}>
       <div className="level-up">
         <div className="level-up__cols">
           {left}
@@ -246,6 +249,7 @@ export function LevelUpSheet({
             level={to}
             picks={picks}
             pickers={pickers}
+            rules={picking.kind === 'growth' ? onKindred && <RuleBookButton label="Your kindred’s rules" onOpen={onKindred} /> : onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}
             onPicks={(next) => {
               setPicks(next);
               setPicking(null);
@@ -299,7 +303,7 @@ export function LevelUpPreview({
   // With `taking`, the level is pinned as the preview opens (review of #1049 delta, nit 1).
   const [pinned] = useState(character.level + 1);
   const moved = !!taking && character.level + 1 !== pinned;
-  const [rules, setRules] = useState(false);
+  const [rules, setRules] = useState<'class' | 'kindred' | null>(null);
   // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
   const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
   const toast = useToast();
@@ -332,9 +336,11 @@ export function LevelUpPreview({
     ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
         const preview = built.preview;
         const gains = levelGains(preview, made);
-        const figures = traitFields(steps, character.fields, picks.traits);
+        const tongues = (taking.fieldDefs ?? []).find((f) => f.key.toLowerCase() === 'languages' && !f.hidden)?.key;
+        const figures = { ...traitFields(steps, character.fields, picks.traits), ...languageField(tongues, character.fields, languagePicked(picks, built.pickers)) };
+        const rolled = built.pickers.roll ? levelRolled(built.pickers.roll, picks.roll ?? []).spells : [];
         const done = await sendWithGarb(preview, setting.items ?? [], (garb) =>
-          runCommand(registry, taking.db, taking.user, confirmLevel, levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } })),
+          runCommand(registry, taking.db, taking.user, confirmLevel, levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, rolled, book: character.spellBook, left: { ...foot, needsMet: taking.needsMet } })),
         );
         // Refused (lu-25): the sheet stays, and the reason is said from Confirm (92-8; #1406).
         if (!done.ok) return done.message;
@@ -359,7 +365,7 @@ export function LevelUpPreview({
   const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
   const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
   const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
-  const entry = rules ? classEntry(built.entryCtx, character.classRef) : null;
+  const entry = rules === 'class' ? classEntry(built.entryCtx, character.classRef) : rules ? raceEntry(built.entryCtx, character.raceRef) : null;
   return (
     <>
       <LevelUpSheet
@@ -369,7 +375,8 @@ export function LevelUpPreview({
         pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
         {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(built.pickers)) } : {})}
         sourceOf={sourceOf}
-        {...(character.classRef ? { onRules: () => setRules(true) } : {})}
+        {...(character.classRef ? { onRules: () => setRules('class') } : {})}
+        {...(character.raceRef ? { onKindred: () => setRules('kindred') } : {})}
         {...(take
           ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => take(picks, made, foot) }
           : onConfirm
@@ -384,7 +391,7 @@ export function LevelUpPreview({
       />
       {entry && (
         <SheetScope.Provider value={false}>
-          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} asSheet />
+          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(null)} asSheet />
         </SheetScope.Provider>
       )}
     </>

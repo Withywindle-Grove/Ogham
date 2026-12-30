@@ -229,6 +229,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (std-40, #2492): the name on a book's rules tile is ink, at least 4.5:1 on its pale blue, which is the info
+    // blue over the raised tile's fill: 14% in light, 24% in dark, in both of the dark theme's places.
+    it(`${theme}: ink is at least 4.5:1 on a rules tile`, () => {
+      const shares = [...tokensCss.matchAll(/--tile-rule: color-mix\(in srgb, var\(--info\) (\d+)%, var\(--tile-fill\)\);/g)].map((m) => Number(m[1]));
+      expect(shares).toEqual([14, 24, 24]);
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      expect(contrast(c.ink!, mix(c.info!, tile, shares[theme === 'light' ? 0 : 1]! / 100))).toBeGreaterThanOrEqual(4.5);
+    });
+
     // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.
     it(`${theme}: ink and muted words are at least 4.5:1 on the open book’s band`, () => {
       expect(['ink', 'muted'].filter((fg) => contrast(c[fg]!, c['open-book-band']!) < 4.5)).toEqual([]);

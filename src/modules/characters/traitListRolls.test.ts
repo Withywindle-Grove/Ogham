@@ -62,6 +62,56 @@ describe('two picks on a list rolled twice', () => {
     expect(tapTraitPick({ ...list, die: '' }, [{ entryId: 'heron' }], 'heron')).toEqual({ problem: 'Already yours: pick another.' });
   });
 
+  // Purpose (#2675): what a character has from an earlier level counts at a level's one pick, tapped or typed; without
+  // distinct it does not.
+  it('distinct refuses what an earlier level gave', () => {
+    const once = marks({ distinct: true });
+    const held = [{ entryId: 'heron' }, { other: 'Frog bone', note: 'from a well' }];
+    expect(tapTraitPick(once, [], 'heron', held)).toEqual({ problem: 'Already yours: roll again.' });
+    expect(tapTraitPick(once, [], 'eel', held)).toEqual({ picks: [{ entryId: 'eel' }] });
+    expect(tapTraitPick(marks({}), [], 'heron', held)).toEqual({ picks: [{ entryId: 'heron' }] });
+    // A pick made before it was refused can still be taken off.
+    expect(tapTraitPick(once, [{ entryId: 'heron' }], 'heron', held)).toEqual({ picks: [] });
+    expect(addTraitOther(once, [{ entryId: 'eel' }], 'Heron Feather', '', held)).toEqual({ problem: 'Heron Feather is already yours.' });
+    expect(addTraitOther(once, [], 'frog bone', '', held)).toEqual({ problem: 'frog bone is already yours.' });
+    expect(addTraitOther(marks({}), [], 'frog bone', '', held)).toEqual({ picks: [{ other: 'frog bone', note: '' }] });
+    // Rolled once, a typed name takes the place of the pick made now, also its own.
+    expect(addTraitOther(once, [{ entryId: 'eel' }], 'Eel scale', '', held)).toEqual({ picks: [{ other: 'Eel scale', note: '' }] });
+  });
+
+  // Purpose (#2675): an entry marked `repeats` (true alone) may be taken again on a distinct list, here and from an
+  // earlier level; the others may not.
+  it('lets an entry that repeats be taken again', () => {
+    const list = marks({ rolls: 2, distinct: true, entries: [{ id: 'bane', name: 'Bane', repeats: true }, { id: 'swift', name: 'Swift', repeats: 'yes' }] });
+    const bane = { entryId: 'bane' };
+    expect(list.entries.map((e) => e.repeats)).toEqual([true, undefined]);
+    expect(tapTraitPick(list, [bane], 'bane')).toEqual({ picks: [bane, bane] });
+    expect(tapTraitPick(list, [], 'bane', [bane])).toEqual({ picks: [bane] });
+    expect(addTraitOther(list, [bane], 'Bane', '')).toEqual({ picks: [bane, { other: 'Bane', note: '' }] });
+    expect(tapTraitPick(list, [{ entryId: 'swift' }], 'swift')).toEqual({ problem: 'Already yours: roll again.' });
+    expect(tapTraitPick(list, [], 'swift', [{ entryId: 'swift' }])).toEqual({ problem: 'Already yours: roll again.' });
+  });
+
+  // Purpose (#2675): typed words are read as the field reads them back, so an entry's id, or its name with a choice it
+  // has, is no way round the rule.
+  it('reads a typed id, or a name with its choice, as the entry', () => {
+    const list = marks({ distinct: true, entries: [{ id: 'bane', name: 'Bane', repeats: true, choose: { label: 'Kind of foe', free: true } }, { id: 'eel-grip', name: 'Eel grip' }] });
+    const held = [{ entryId: 'bane', choice: 'toads' }, { entryId: 'eel-grip' }];
+    expect(addTraitOther(list, [], 'eel-grip', '', held)).toEqual({ problem: 'eel-grip is already yours.' });
+    expect(addTraitOther(list, [], 'bane (Toads)', '', held)).toEqual({ problem: 'bane (Toads) is already yours.' });
+    expect(addTraitOther(list, [], 'Bane (herons)', '', held)).toEqual({ picks: [{ other: 'Bane (herons)', note: '' }] });
+  });
+
+  // Purpose (#2675; two refusals in order): with no room left, an entry from an earlier level is still said to be the
+  // character's, not that one must come off.
+  it('says an earlier level’s entry is yours before it says there is no room', () => {
+    const list = marks({ rolls: 2, distinct: true, entries: [{ id: 'a', name: 'Ash' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar' }] });
+    const full = [{ entryId: 'a' }, { entryId: 'b' }];
+    expect(tapTraitPick(list, full, 'c')).toEqual({ problem: '2 of 2 picked: take one off to pick another.' });
+    expect(tapTraitPick(list, full, 'c', [{ entryId: 'c' }])).toEqual({ problem: 'Already yours: roll again.' });
+    expect(addTraitOther(list, full, 'Cedar', '', [{ entryId: 'c' }])).toEqual({ problem: 'Cedar is already yours.' });
+  });
+
   // Purpose: a typed Other… on a list rolled more than once can never split into two picks: a semicolon in its name or
   // note is refused in plain words; on a list rolled once it is kept as typed (that field is never split).
   it('refuses a semicolon in a typed entry on a list rolled more than once', () => {

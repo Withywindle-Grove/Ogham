@@ -191,7 +191,6 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
         label={`Defeated ${r.name}`}
         text={texts[i] ?? ''}
         touched={touched[i] === true || !r.dice}
-        untouchedLine={r.dice ? `Average of ${r.dice}. Set it to how many.` : ''}
         caption=""
         onChange={(text) => set(i, text)}
         onStep={(by) => {
@@ -206,7 +205,6 @@ function useXpTab({ ask, busy, onSkip, onAdd }: { ask: FoesXpAsk; busy: boolean;
   const extraRow = [
     <span key="foe" className="foes-xp__foe">
       <span className="resolve__name">{ADDITIONAL}</span>
-      <span className="foes-xp__each">For clever play, a parley, a ruse.</span>
     </span>,
     <AverageStepper
       key="count"

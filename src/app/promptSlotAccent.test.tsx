@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-// One accent a screen on the players' Scene (hard rule 7; review of PR 1056, finding 2). The tests, purpose first:
-//   - The prompt slot says whether a prompt in it holds an accent button now, and again when that changes.
-//   - The players' Move on is the accent by default, and plain when told another part holds the accent.
+// One accent a screen where the cards change places (hard rule 7; review of PR 1056, finding 2; std-26, #2457). The rule
+// itself is accentTurn.test.tsx's. The tests, purpose first:
+//   - The prompt slot puts its newest prompt on top; the main color goes with the top one.
+//   - The GM's main button (Move on, or Resume with no session) is quiet while a card on the page has the main color.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { PlayersBottomTiles } from './PlayersSceneTiles.tsx';
-import { PlayersSuggestionsContext, type PlayersSuggestionsView } from './playersSuggestions.ts';
+import { AccentTurns, TurnButton } from './accentTurn.tsx';
+import { GmBottomTiles } from './GmScenePage.tsx';
 import { PromptSlot } from './PromptSlot.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -18,54 +20,49 @@ vi.mock('./services.ts', async () => {
 
 afterEach(() => cleanup());
 
-// The props as the fix gives them, read loosely so this file builds before the fix.
-const Slot = PromptSlot as unknown as (props: { children: ReactNode; onAccent?: (held: boolean) => void; settleMs?: number }) => ReactElement;
+const inColor = () => [...document.querySelectorAll('.button-primary, .raised-tile--accent')].map((b) => b.textContent);
 
 describe('the prompt slot’s accent (finding 2)', () => {
-  // Purpose: a prompt with an accent button makes the slot say so; with none it says not; the change is told again.
-  it('says whether a prompt holds the accent', async () => {
-    const onAccent = vi.fn();
-    const { rerender } = render(
-      <Slot onAccent={onAccent} settleMs={0}>
-        <div key="rest">
-          <button type="button" className="button-primary">
-            Rest
-          </button>
-        </div>
-      </Slot>,
-    );
-    expect(onAccent).toHaveBeenLastCalledWith(true);
-    rerender(
-      <Slot onAccent={onAccent} settleMs={0}>
-        <div key="rest">
-          <button type="button" className="button-secondary">
-            Got it
-          </button>
-        </div>
-      </Slot>,
-    );
-    // The slot watches its prompts as they change (a mutation is told after the render).
-    await waitFor(() => expect(onAccent).toHaveBeenLastCalledWith(false));
+  const Prompt = ({ name, there = true }: { name: string; there?: boolean }) => (there ? <TurnButton>{name}</TurnButton> : null);
+  const slot = (late: boolean): ReactElement => (
+    <AccentTurns>
+      <PromptSlot settleMs={0}>
+        <Prompt key="old" name="Old" />
+        <Prompt key="new" name="New" there={late} />
+      </PromptSlot>
+    </AccentTurns>
+  );
+
+  // Purpose: a prompt that comes later goes on top of the slot, and takes the main color from the one that had it.
+  it('goes with the prompt on top', async () => {
+    const { rerender } = render(slot(false));
+    expect(inColor()).toEqual(['Old']);
+    // The slot orders by the time each prompt came.
+    await new Promise((done) => setTimeout(done, 5));
+    rerender(slot(true));
+    await waitFor(() => expect([...document.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['New', 'Old']));
+    expect(inColor()).toEqual(['New']);
   });
 });
 
-describe('the players’ Move on (finding 2)', () => {
-  const suggestions = { choosing: false, asked: [] } as unknown as PlayersSuggestionsView;
-  const tiles = (accent: boolean) => (
+describe('the GM’s Move on (std-26)', () => {
+  const page = (card: boolean) => (
     <ToastHost>
-      <PlayersSuggestionsContext.Provider value={suggestions}>
-        <PlayersBottomTiles db={null as unknown as Db} userId="sam" campaignId="c1" initials={new Map()} accent={accent} />
-      </PlayersSuggestionsContext.Provider>
+      <AccentTurns>
+        {card && <TurnButton>Eat</TurnButton>}
+        <GmBottomTiles db={null as unknown as Db} user={{ id: 'gm', roles: {} } as CurrentUser} campaignId="c1" party={[]} onRegion={() => undefined} accent step="Next turn" onStep={() => undefined} onMoveOn={() => undefined} />
+      </AccentTurns>
     </ToastHost>
   );
 
-  // Purpose: Move on is the accent unless told another part holds it; then it is plain.
-  it('is plain when another part holds the accent', () => {
-    const { rerender } = render(tiles(true));
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--accent');
-    rerender(tiles(false));
-    const plain = screen.getByRole('button', { name: 'Move on' });
-    expect(plain.className).toContain('raised-tile--quiet');
-    expect(plain.className).not.toContain('raised-tile--accent');
+  // Purpose: Move on has the main color, is quiet while a card has it, and has it again when the card goes.
+  it('is quiet while a card has the main color', () => {
+    const { rerender } = render(page(false));
+    expect(inColor()).toEqual(['Move on']);
+    rerender(page(true));
+    expect(inColor()).toEqual(['Eat']);
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--quiet');
+    rerender(page(false));
+    expect(inColor()).toEqual(['Move on']);
   });
 });
