@@ -87,7 +87,8 @@ describe('gear in hand, and a magic twin follows its base (pp-5, pp-6)', () => {
   it('a torch with a weapon block goes in hand though the class list lacks it, and its attack line shows', async () => {
     wardenWorld([line('Pitch torch', 'pitch-torch', 'gear', { slot: 'hand', hands: 1, weapon: { damage: '1d4' }, weaponTags: ['Melee'] })]);
     const { user, pinned } = await openPinned();
-    await user.click(await pinned.findByRole('button', { name: 'Wield Pitch torch' }));
+    // Gear says Hold, not Wield (#2579).
+    await user.click(await pinned.findByRole('button', { name: 'Hold Pitch torch' }));
     // In hand shows on the row: no toast (page 92 part 2, 92-7).
     await waitFor(() => expect(equipped('pitch-torch')).toBe(true));
     expect(screen.queryByRole('dialog', { name: /can't use Pitch torch/ })).toBeNull();

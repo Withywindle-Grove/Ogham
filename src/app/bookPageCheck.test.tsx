@@ -25,6 +25,12 @@ describe('the check at the top of a skill’s page (#2532)', () => {
     expect(chanceOf({ shown: '2-in-6', chance: { hits: 2, sides: 6 } })).toBe('2-in-6');
   });
 
+  // Purpose: a percent has its two dice before it, as every other check has its die (#2555).
+  it('draws the two dice of a percent', () => {
+    chanceOf({ shown: '35%', chance: { hits: 35, sides: 100 } });
+    expect(document.querySelector('.book-page__chance .die-glyph--d100')).not.toBeNull();
+  });
+
   // Purpose: a screen reader hears a target as the whole roll in words, as in the lists.
   it('says a target in words to a screen reader', () => {
     chanceOf({ shown: '6+', chance: { hits: 1, sides: 6 } });

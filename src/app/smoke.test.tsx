@@ -4334,7 +4334,9 @@ describe('Campaign → Setting rules', () => {
     expect(world.tables.events.some((e) => e.type === 'rules.setOptions')).toBe(true);
   });
 
-  it('setting rules with a sheet layout offer it after adding; using it adds the fields and keeps the GM’s own', async () => {
+  // Purpose: a pack added to a campaign brings its character fields by itself, with no step to answer (#2572); the GM's
+  // own field of the same name stays as it was.
+  it('setting rules with a sheet layout bring its fields once added, and keep the GM’s own', async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'text', choices: [], field_group: '', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
@@ -4352,13 +4354,9 @@ describe('Campaign → Setting rules', () => {
     await user.click(await screen.findByRole('button', { name: 'From your library' }));
     await user.click(screen.getByRole('button', { name: 'Add River Rules to this campaign' }));
     await user.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
-    const offer = within(await screen.findByRole('group', { name: 'Sheet layout of River Rules' }));
-    expect(offer.getByText('Luck')).toBeTruthy();
-    expect(offer.getByText(/already here/)).toBeTruthy();
-    await user.click(offer.getByRole('button', { name: 'Use this sheet layout' }));
-    expect(await screen.findByText("One field was added from River Rules’ sheet layout.")).toBeTruthy();
-    expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']);
+    await waitFor(() => expect(world.tables.field_definitions.map((f) => [f.label, f.type])).toEqual([['Grit', 'text'], ['Luck', 'number']]));
     expect(world.tables.events.filter((e) => e.type === 'field.useLayout')).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Sheet layout of River Rules' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sheet layout' })).toBeTruthy();
   });
 
@@ -4466,7 +4464,8 @@ describe('starting a campaign', () => {
   });
 
   // Gate test 3 (2026-10-25): the starting settings were saved after the layout and wiped its "HP is asked".
-  it('setting rules with a sheet layout offer it on the last step; left on, the campaign starts with its fields, and its required HP is asked', async () => {
+  // Nothing asks for it since #2572: the fields come when the new campaign opens.
+  it('a new campaign takes the fields of its setting rules’ sheet layout by itself, and its required HP is asked', async () => {
     gmWithPack();
     world.tables.library_entries.push({
       id: 'entry-river-sheet',
@@ -4482,9 +4481,7 @@ describe('starting a campaign', () => {
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
     await user.click(await screen.findByRole('checkbox', { name: 'Pick River Rules' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    const offer = screen.getByRole('checkbox', { name: 'Use the sheet layout from River Rules for characters' }) as HTMLInputElement;
-    expect(offer.checked).toBe(true);
-    expect(screen.getByText('Grit, Luck, Hit points')).toBeTruthy();
+    expect(screen.queryByText(/sheet layout/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     await waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']));
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.name === 'The Lantern Road')?.settings).toMatchObject({ hpRequired: true }));
@@ -5008,6 +5005,8 @@ describe('stacking setting rules', () => {
       { id: 'entry-fen-sheet', pack_id: 'pack-fen', kind: 'fieldTemplate', pack_entry_id: 'fen-sheet', name: 'fen-sheet', data: { id: 'fen-sheet', appliesTo: 'pc', fields: [{ key: 'LUCK', label: 'Luck', type: 'number', group: 'Abilities' }] } },
     );
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'number', choices: [], field_group: 'Abilities', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
+    // The GM deleted Luck before, so it does not come back by itself (#2572): "Use this sheet layout" brings it back.
+    world.tables.events.push({ id: 'event-luck-gone', campaign_id: campaign, type: 'field.delete', level: 'simple', actor_user_id: gm, target_table: 'field_definitions', target_id: 'field-luck', before: { key: 'luck', label: 'Luck' }, after: null, audience: 'campaign', seq: 1, created_at: '2026-10-18T12:00:00Z' });
     world.signInAs(gm);
     const user = openApp();
     await openRules(user);

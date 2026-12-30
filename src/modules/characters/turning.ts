@@ -48,6 +48,13 @@ export interface Turning {
   note: string;
 }
 
+/**
+ * The uses the app counts: none for a turning allowed once a turn. The app does not see a turn or a round pass for one
+ * ability, so a count would never come back, and a rule may allow a second roll in the next round. Its limit stays in
+ * the pack's words, for the table.
+ */
+export const countedUses = (turning: Pick<Turning, 'uses'>): Turning['uses'] => (turning.uses?.per.toLowerCase() === 'turn' ? null : turning.uses);
+
 /** A table by id, as the setting holds it: its name and data; null when the setting has none of that id. */
 export type TableOf = (id: string) => { name: string; data: Record<string, unknown> } | null;
 
@@ -64,7 +71,7 @@ const NO_CHANCE = /^[-–—\s]*$/u;
 
 /** One cell: a number ("7", "7+") to reach, no chance ("—", blank), else the pack's automatic result. */
 function kindOf(column: string, cell: string): TurnTarget | TurnNever {
-  const plain = cell.trim();
+  const plain = plainTrimmed(cell);
   if (NO_CHANCE.test(plain)) return { column, never: true };
   const n = /^(\d+)\s*\+?$/.exec(plain);
   return n ? { column, roll: Number(n[1]) } : { column, auto: plain };
@@ -100,7 +107,8 @@ export function turningOf(klass: Record<string, unknown> | null, level: number, 
   });
   const kinds = matrix ? matrix.columns.map((column, i) => kindOf(column, row?.results[i] ?? '')) : null;
   const targets = kinds?.filter((k): k is TurnTarget => !('never' in k)) ?? null;
-  const ownUses = limitedAbilities({ abilities: [ability] }, null, level)[0];
+  // Read as any ability's, or a limit of once a turn, which is not counted, would not be read here either.
+  const ownUses = limitedAbilities({ abilities: [{ ...ability, turning: null, turningTableId: null }] }, null, level)[0];
   return {
     name,
     words,

@@ -50,9 +50,9 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
   /** A single spell's own level, as its row starts: "Glimmer", else "Level 1" (lv-1). */
   const levelLine = (level: number) => levelWord(nameOf(level), level, 'spell');
-  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. A rune's is the class's list of runes (#2521). */
-  const powerLine = (level: number, rune = false) => {
-    const list = entryByRef(setting.all, 'spellList', rune ? runesListIdOf(casting) : knownListId(casting)) ?? null;
+  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. A rune's is the class's list of runes (#2521), a kindred's power's the list it is on (`on`). */
+  const powerLine = (level: number, rune = false, on?: string) => {
+    const list = entryByRef(setting.all, 'spellList', on ?? (rune ? runesListIdOf(casting) : knownListId(casting))) ?? null;
     const name = levelNameOf(list, level);
     return name || !list ? levelWord(name, level, 'spell') : list.name;
   };

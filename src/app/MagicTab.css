@@ -164,3 +164,11 @@
   white-space: nowrap;
   vertical-align: middle;
 }
+
+/* The dice alone in the pop-up, at the right of the line of uses (#2536). */
+.turn-die {
+  font-weight: var(--weight-heading);
+  color: var(--ink);
+  font-size: var(--text-20);
+  line-height: 1;
+}

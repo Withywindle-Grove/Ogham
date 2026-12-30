@@ -6,7 +6,7 @@
 //     choice it needs (A1; choosing the parent off sets it back too), a pack's presets first in its group (A8); a setting
 //     with parts in the book's chapters, the first open, its core rules left out (57-3); the Encumbrance row; Reset to
 //     the books' defaults (quiet, with Undo); Create campaign the one accent.
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { possessive } from '../core/nameWords.ts';
 import { changeRule, type Choices } from '../modules/library/options.ts';
 import {
@@ -78,7 +78,6 @@ export function SetupRulesStep({
   onCreate,
   busy,
   counter,
-  after,
   app,
 }: {
   /** The picked packs, in the order picked, each with its rules and choices. */
@@ -110,8 +109,6 @@ export function SetupRulesStep({
   onCreate: () => void;
   busy: boolean;
   counter: { at: number; of: number };
-  /** After the rules: the sheet layout offer. */
-  after?: ReactNode;
   /**
    * The app's own rules (tf-7): the App section at the top, folded like a pack, with the same rows as Rules for this
    * campaign (its topic groups' rules in one group).
@@ -284,7 +281,6 @@ export function SetupRulesStep({
           />
         </section>
       )}
-      {after}
     </CreationStep>
   );
 }

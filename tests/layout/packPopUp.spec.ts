@@ -7,6 +7,7 @@
 //   3. The foot's buttons share the whole width.
 //   4. Long names, 999, a bag past its most, many places and larger text keep inside the screen.
 //   5. The GM's rows stand over the places, and the form they open is a card, from a phone's foot.
+//   6. A flask of oil stands as gear: its row, and its pop-up with the die before each roll (`&packPage=flask`; #2579).
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1875-*).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -115,6 +116,18 @@ for (const scheme of ['light', 'dark'] as const) {
         await placesStand(popup, perLine);
         const look = (tile: Locator) => tile.evaluate((el) => getComputedStyle(el).backgroundColor);
         expect(await look(popup.locator('.place-tile--current'))).not.toBe(await look(popup.locator('.place-tile').first()));
+        await sound(page, popup);
+      });
+
+      // Purpose 6: a flask of oil, in its row and in its pop-up (#2579).
+      test('gear that can be thrown stands as gear', async ({ page }) => {
+        await openPage(page, 'flask');
+        await page.locator('.pack-page .thing-row__open').filter({ hasText: 'Oil flask' }).scrollIntoViewIfNeeded();
+        await shot(page, 'flask-row');
+        const popup = await openThing(page, 'Oil flask');
+        await expect(popup.locator('.item-popup__roll .die-glyph')).toHaveCount(2);
+        await expect(popup.locator('.item-popup__figure').last()).toContainText('fire damage, if lit');
+        await shot(page, 'flask');
         await sound(page, popup);
       });
 

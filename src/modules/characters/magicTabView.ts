@@ -6,6 +6,7 @@ import type { Filled } from '../library/fills.ts';
 import type { RuleText } from '../library/ruleText.ts';
 import { forClass, ruleTextFor } from './firstSpells.ts';
 import { nextReady } from './magicState.ts';
+import { withKindred, type KindredPower } from './kindredPowers.ts';
 import { countSpells, magicTabLevels, type MagicTabRow, type SpellCount, type TabCantrips } from './magicView.ts';
 import { patronOf, type Patron, type PatronEntry } from './patrons.ts';
 import type { PatronStanding } from './patronStanding.ts';
@@ -81,6 +82,8 @@ export interface MagicTabViewInput {
   play: Pick<CharacterPlay, 'prepared' | 'spellsCast' | 'chosen'>;
   packSpells?: ReadonlySet<string>;
   cantrips?: TabCantrips | null;
+  /** The powers the kindred gave (`kindredPowersOf`), after the class's own. */
+  kindred?: readonly KindredPower[];
   /** The character's stored books, or its one old list (`booksOf` reads either). */
   spellBook: unknown;
   /** The character's creation record and the setting's patrons (`patronOf` reads them). */
@@ -194,7 +197,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const served = servedPatronOf(input.klass, input.creation, input.patrons);
   const withheld = withheldLevels(served, standing);
 
-  const rows = magicTabLevels(input.play, slots, input.packSpells, input.cantrips).flatMap((l) =>
+  const rows = withKindred(magicTabLevels(input.play, slots, input.packSpells, input.cantrips), input.kindred, input.packSpells).flatMap((l) =>
     l.rows.map((r): MagicTabViewRow => {
       const always = l.group === 'always';
       const held = heldBack(r, withheld);
