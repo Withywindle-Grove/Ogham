@@ -22,3 +22,4 @@
 - 2026-12-29 — [expedition] A new day of weather starts at dawn, in a town and on the road; the travel day does not change (twn-73; widens twn-59) — Why: one rule everywhere; Francis chose it over "one day after the party left" — Francis — #2421, and the road's own ticket
 - 2026-12-29 — [ui] One night's rest is called "Sleep" in a town too, in place of "Until morning" (twn-74) — Why: a player learns one word — Francis — #2273, #2274
 - 2026-12-29 — [expedition] The end of a full day of rest, a room with no answer, and stored coins with no fee stand as drafted (twn-75 to twn-77) — Why: Francis's yes to each — Francis — #2273, #2272, #2268
+- 2026-12-30 — [testing] The type check and the build run `tsc` with a 6 GB heap — Why: the town's tables and tests take the check to 4.6 GB, and it ran out of Node's 4 GB on GitHub; no single file is the cause — Claude (technical) — `package.json`, `docs/testing.md`
