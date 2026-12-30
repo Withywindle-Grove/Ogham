@@ -148,6 +148,7 @@ export const allOf = async (ctx: ScenarioContext, who: Who, m: Inns, more: reado
     for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('lifestyles_for_players', { campaign, who: c.id })).data);
     inns.push((await db.rpc('lifestyles_for_gm', { campaign })).data, (await db.rpc('lifestyle_days_due', { campaign })).data);
     for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('town_rest_for_players', { campaign, who: c.id })).data);
+    for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('town_waking', { campaign, who: c.id })).data);
     inns.push((await db.rpc('town_rests_for_gm', { campaign })).data);
     return readText([tables, inns]);
   }),

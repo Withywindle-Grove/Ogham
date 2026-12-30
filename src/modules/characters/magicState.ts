@@ -101,7 +101,7 @@ export function trimCasts(spellsCast: Record<string, number>, ready: PreparedSpe
 }
 
 /** Why a spell list can't be stored, or null when it can: every entry a spell id and a whole-number level. */
-function listProblem(list: PreparedSpell[]): string | null {
+export function listProblem(list: PreparedSpell[]): string | null {
   const bad = list.find((p) => !p.spell.trim() || p.spell.length > SPELL_ID_LIMIT || !Number.isInteger(p.level) || p.level < 0 || p.level > SPELL_LEVEL_LIMIT);
   return bad ? 'One of those spells is missing its name or level.' : null;
 }

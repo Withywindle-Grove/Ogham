@@ -1056,6 +1056,14 @@ beforeAll(async () => {
       const rest = { campaign_id: payer.campaignId, actor_id: payer.id, town_id, kind: 'day', began_seconds: 0, ends_seconds: 5 * 24 * 3600 };
       return { campaignId: payer.campaignId, restId: must(await world.admin.from('town_rests').insert(rest).select('id').single()).id as string };
     },
+    async freshWaking(who) {
+      // #2274: a night in that town is over, and the character has a wound.
+      const { campaignId: campaign_id, restId } = await this.freshRest(who);
+      const { actor_id, town_id } = must(await world.admin.from('town_rests').select('actor_id, town_id').eq('id', restId).single());
+      const { owner_user_id } = must(await world.admin.from('actors').update({ hp_current: 1, hp_max: 6 }).eq('id', actor_id).select('owner_user_id').single());
+      const gain = { campaign_id, rest_id: restId, actor_id, town_id, at_seconds: 0, what: 'night', heal: 1 };
+      return { guest: { id: actor_id, campaignId: campaign_id, ownerUserId: owner_user_id }, gainId: must(await world.admin.from('town_rest_gains').insert(gain).select('id').single()).id as string };
+    },
     async freshItemToLeave(of) {
       // #2265: a torn map in that person's pack, at the inn where a page is mended for nothing.
       const at = await this.freshAtInn(of, 'mend');

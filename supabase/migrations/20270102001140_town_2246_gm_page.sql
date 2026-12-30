@@ -141,7 +141,8 @@ $$;
 -- 2. The lights --------------------------------------------------------------------------------------------------------
 
 -- The lit lights that burn nothing: a character's in a town (private.characters_in_towns), and those of a group that
--- stands in one, on an expedition too, its hirelings' with them. A move of the party writes its place before it moves the
+-- stands in one, on an expedition too, its hirelings' with them. One who stays behind stays in a town: also a hireling, which
+-- private.characters_in_towns does not list. A move of the party writes its place before it moves the
 -- clock, so a group whose place this transaction wrote (its created_at is now()) was on its way there: those lights burn.
 create function private.lights_kept_in_town(campaign uuid) returns uuid[]
 language plpgsql stable security definer set search_path = '' as $$
@@ -165,7 +166,7 @@ begin
     )
     select array_agg(l.id) from lit l
     where exists (select 1 from in_town t where t.group_number = l.group_number)
-      and not private.stays_behind(l.actor_id)
+      or private.stays_behind(l.actor_id)
       or l.actor_id in (select c.actor_id from private.characters_in_towns(lights_kept_in_town.campaign) c)
   ), '{}');
 end;

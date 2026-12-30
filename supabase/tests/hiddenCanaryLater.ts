@@ -24,6 +24,7 @@
 // the service, and words that the GM changed before anyone could read them.
 // And 129 to 131 (#2268): a coin that Wren stored in the market, the one that Wren's request to the GM is for, and Ash's.
 // And 132 and 133 (#2254): the place that Wren leaves for while Ash stays in that town, and what is shown there.
+// And 134 and 135 (#2274): what a night in that town gave Wren and still waits, and what another gave, healed since.
 // And 142 and 143 (#2255): the place that Wren comes to by Fast travel while Ash stays, and the GM's name of one that Wren
 // suggests.
 // And 144 to 146 (#2262): the words in which Wren asked that merchant for a thing, what the GM made for it, and a thing that
@@ -66,6 +67,7 @@ import { loadStoredCoins } from '../../src/modules/requests/storedCoins.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
+import { healInTown, loadWaking } from '../../src/modules/requests/townHeal.ts';
 import { loadRest } from '../../src/modules/requests/townRest.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { answerShopAsk, askInShop, orderShopAsk } from '../../src/modules/requests/townOrders.ts';
@@ -187,6 +189,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   126: { what: 'a full day of rest that the pack keeps for the GM (#2273)', told: [], gm: 'table library_entry_secrets, column data' },
   127: { what: 'what a rest gave Wren, open until they heal (#2273)', told: ['A'], tells: 'table town_rest_gains, column heal', gm: 'table town_rest_gains, column heal' },
   128: { what: 'when the rest that Wren is in ends (#2273)', told: ['A'], tells: 'table town_rests, column ends_seconds', gm: 'table town_rests, column ends_seconds' },
+  // What the nights there gave Wren (#2274).
+  134: { what: 'what a night gave Wren, which waits for them (#2274)', told: ['A'], tells: 'function town_waking', gm: 'function town_waking' },
+  135: { what: 'what a night gave Wren, who healed by it (#2274)', told: ['A'], tells: 'table town_rest_gains, column heal', gm: 'table town_rest_gains, column heal' },
   // The merchants' lines at both (#2264).
   110: { what: 'a hidden line that names an item, its eye shut (#2264)', told: [], gm: 'function town_services_for_gm' },
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
@@ -674,6 +679,12 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const inTown = { campaign_id: campaignId, actor_id: wren.id, town_id };
   const restId = must(await world.admin.from('town_rests').insert({ ...inTown, kind: 'day', began_seconds: 0, ends_seconds: numberMark(128) }).select('id').single()).id as string;
   must(await world.admin.from('town_rest_gains').insert({ ...inTown, rest_id: restId, at_seconds: 0, what: 'day', heal: `1d4 ${mark(127)}` }).select('id').single());
+  // Wren, wounded, heals by one night there, and another waits (#2274).
+  must(await world.admin.from('actors').update({ hp_current: 1, hp_max: 90 }).eq('id', wren.id).select('id').single());
+  const nightThere = async (n: number) => must(await world.admin.from('town_rest_gains').insert({ ...inTown, rest_id: restId, at_seconds: n, what: 'night', heal: `1d4 ${mark(n)}` }).select('id').single()).id as string;
+  expect((await did(world.playerA, healInTown, { guest: wren, rolls: { [await nightThere(135)]: 2 } })).done, 'Wren healed').toBe(true);
+  await nightThere(134);
+  expect((await loadWaking(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id }))?.waking?.heals.length, 'the night and the day that wait').toBe(2);
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
   const clock = (await loadScene(db, campaignId))!.clock!;

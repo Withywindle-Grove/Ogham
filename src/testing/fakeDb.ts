@@ -62,6 +62,7 @@ import { shareLineReaders, shareReadable } from './fakeDb/townShare.ts';
 import { townLeftItems } from './fakeDb/townLeftItems.ts';
 import { askUndoRefusal, isTownRequest, townOrders, townRequestReadable } from './fakeDb/townOrders.ts';
 import { lifestylesIn, townLifestyle } from './fakeDb/townLifestyle.ts';
+import { townHeal } from './fakeDb/townHeal.ts';
 import { townRest, type TownRest } from './fakeDb/townRest.ts';
 import { townNights, type LineAs } from './fakeDb/townNights.ts';
 import { townServices } from './fakeDb/townServices.ts';
@@ -869,6 +870,7 @@ export function createFakeDb(): FakeWorld {
         : // Like private.log_audience (M13 of the Scene build): what a character got in a night, and every Undo of it.
           // And every line of a character's own trade, such as a purchase, and of its Undo (#2259, #2266, #2269).
           // mirrors: private.log_audience from 20270102000480_town_2259_buy.sql
+          // mirrors: private.log_audience_actors from 20270102001180_town_2274_heal.sql
           (table === 'actors' || carried) && (!approved || isOwnTrade(tag?.type) || isOwnTrade(reverting?.type) || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
           ? (table === 'actors' ? row.owner_type : carrier?.owner_type) === 'user'
             ? 'owner'
@@ -1370,7 +1372,7 @@ export function createFakeDb(): FakeWorld {
     if (waitsAgain) return refused(waitsAgain);
     // A night stays paid after its dusk, and the clock goes back over a dawn only while what it did stands (#2271).
     const clockLine = changes.find((e) => e.target_table === 'campaign_clocks' && e.before && e.after);
-    const nightStands = nights.payUndoRefusal(changes) ?? rest.restUndoRefusal(changes, madeRows) ?? (clockLine && nights.undoRefusal(picked.campaign_id, Number((clockLine.before as Row).seconds)));
+    const nightStands = nights.payUndoRefusal(changes) ?? rest.restUndoRefusal(changes, madeRows) ?? waking.undoRefusal(changes) ?? (clockLine && nights.undoRefusal(picked.campaign_id, Number((clockLine.before as Row).seconds)));
     if (nightStands) return refused(nightStands);
     // Like private.scene_vote_rules (M8 of the Scene build): a call is taken back by its caller alone, while it is open.
     for (const change of changes.filter((e) => e.target_table === 'scene_votes')) {
@@ -2134,9 +2136,9 @@ export function createFakeDb(): FakeWorld {
   // mirrors: private.burn_lights from 20270102001140_town_2246_gm_page.sql
   // mirrors: private.lights_kept_in_town from 20270102001140_town_2246_gm_page.sql
   const keptInTown = (campaign: unknown, tag: Tag) => (light: Row): boolean => {
-    if (inTowns.isInTown(campaign, light.actor_id)) return true;
+    if (inTowns.isInTown(campaign, light.actor_id) || staysBehind(tables, light.actor_id)) return true;
     const group = groupNumberOf(light.actor_id);
-    if (staysBehind(tables, light.actor_id) || !names.townOfGroup(campaign, group)) return false;
+    if (!names.townOfGroup(campaign, group)) return false;
     // A move writes its place before it moves the clock: a group whose visit this request made was on its way there.
     const visit = townVisit(campaign, group);
     return !tables.events.some((e) => tag?.requestId && e.request_id === tag.requestId && e.target_id === visit?.id && e.before === null);
@@ -3024,6 +3026,22 @@ export function createFakeDb(): FakeWorld {
     dayOf: (campaign) => campaignUnits(campaign).day!,
     dawnAfter: nights.dawnAfter,
     before: (tag) => requestTargets('town_rests', tag)[0],
+    untagged: (tag, command) => {
+      const action = coinAction(tag, command);
+      return 'refusal' in action ? action.refusal : null;
+    },
+    write: (table, row, patch, tag, as) => {
+      const was = patch ? structuredClone(row) : null;
+      if (patch) Object.assign(row, patch);
+      else tables[table].push(row);
+      log(table, was, structuredClone(row), linedAs(tag, as), as.reverting);
+    },
+    allOrNothing,
+  });
+  // Healing at dawn there, and Prepare spells after a night (#2274).
+  const waking = townHeal<Tag>(tables, {
+    guestOf: inns.guestOf,
+    before: (tag) => requestTargets('town_rest_gains', tag),
     untagged: (tag, command) => {
       const action = coinAction(tag, command);
       return 'refusal' in action ? action.refusal : null;
@@ -4234,6 +4252,7 @@ export function createFakeDb(): FakeWorld {
     ...nights.rpcs,
     ...lifestyle.rpcs,
     ...rest.rpcs,
+    ...waking.rpcs,
     ...services.rpcs,
     ...stored.rpcs,
     ...leftItems.rpcs,

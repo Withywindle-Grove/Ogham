@@ -89,6 +89,20 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "a hireling that stays in the town with its player's character burns no light there while the party is away; one that goes with the party does",
+    mirrors: mirrors('private.lights_kept_in_town'),
+    async run(ctx) {
+      const m = await inTown(ctx);
+      const stays = await ctx.build.character(m.h.campaign, { owner: 'playerB', name: 'Tob the Porter', kind: 'hireling' });
+      const goes = await ctx.build.character(m.h.campaign, { owner: 'playerA', name: 'Nell the Porter', kind: 'hireling' });
+      await light(ctx, stays);
+      await light(ctx, goes);
+      await leaveWithout(ctx, m, m.h.ash, m.hut);
+      await pass(ctx, m, 2 * HOUR);
+      expect([await hoursLeft(ctx, m, stays), await hoursLeft(ctx, m, goes)], ctx.side).toEqual([6, 4]);
+    },
+  },
+  {
     says: 'a party on an expedition that stands in a town burns no light there; the walk out of the town and the walk back to it burn theirs',
     mirrors: mirrors('private.burn_lights and private.lights_kept_in_town'),
     async run(ctx) {
