@@ -2512,7 +2512,7 @@ export function createFakeDb(): FakeWorld {
     change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
     placeShown: (campaign, group, place) => placeShown(campaign, group, place),
     rulesOf: (campaign, group, place, byGroup, knownAs) => rulesOfPlace(campaign, group, place, byGroup, knownAs),
-    // mirrors: private.town_part_orders from 20270102009990_town_2680_service_asks.sql
+    // mirrors: private.town_part_orders from 20270102001400_town_2680_service_asks.sql
     ordersOf: (campaign, reader) => [...orders.read(campaign, reader), ...sales.read(campaign, reader).map((ask) => ({ ...ask, sale: true })), ...serviceAsks.read(campaign, reader).map((ask) => ({ ...ask, service: true }))],
     rowsOf: (campaign, reader, places) => townRows(tables, campaign, groupsRead(campaign, reader === me() ? null : reader), places, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })),
   });

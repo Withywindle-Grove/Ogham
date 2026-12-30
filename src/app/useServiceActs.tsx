@@ -23,9 +23,9 @@ export interface ServiceActs {
   busy: string | null;
   /**
    * Sends the tap `key` unless another one waits. `done` hears its answer with the tapped button, and gives the toast's
-   * words, or null for none (an answer that changed nothing).
+   * words, or null for none (an answer that changed nothing). `offline`: this tap's own words with no connection.
    */
-  act: <T>(key: string, type: string, send: () => Promise<Sent<T>>, done: (value: T, button: Element | null) => string | null) => Promise<void>;
+  act: <T>(key: string, type: string, send: () => Promise<Sent<T>>, done: (value: T, button: Element | null) => string | null, offline?: string) => Promise<void>;
 }
 
 /** `offline`: what a tap says with no connection ("You're offline. Pay when you're back."). */
@@ -35,9 +35,9 @@ export function useServiceActs({ db, user, campaignId, explain, offline, onRefus
   const [busy, setBusy] = useState<string | null>(null);
   const last = useRef<{ key: string; at: number } | null>(null);
 
-  async function act<T>(key: string, type: string, send: () => Promise<Sent<T>>, done: (value: T, button: Element | null) => string | null) {
+  async function act<T>(key: string, type: string, send: () => Promise<Sent<T>>, done: (value: T, button: Element | null) => string | null, offlineHere = offline) {
     const button = tappedButton();
-    if (isOffline()) return explain(offline, '', button);
+    if (isOffline()) return explain(offlineHere, '', button);
     const at = performance.now();
     if (last.current?.key === key && at - last.current.at < DOUBLE_TAP) return;
     last.current = { key, at };

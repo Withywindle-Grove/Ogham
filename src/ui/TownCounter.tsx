@@ -16,13 +16,15 @@ import type { SetIconName } from './iconSet.ts';
 import { TextLink } from './LinkInText.tsx';
 import './TownCounter.css';
 
-export function TownCounter({ title, place, words, children, purse, acts, eye, noFoot = false, onLeave, over }: {
+export function TownCounter({ title, place, words, children, under, purse, acts, eye, noFoot = false, onLeave, over }: {
   title: string;
   /** The place in the town: its icon, and who else is here ('' for nobody). Null for a common shop. */
   place: { icon: SetIconName; here: string; /** Who has it, by name (the GM's). */ keeper?: string } | null;
   /** The words over the table: the place's shown rows, or the town's rule. */
   words?: ReactNode;
   children: ReactNode;
+  /** A button under the table, at the left; the purse then stands at the right of it (services, #2680). */
+  under?: ReactNode;
   /** The reader's coins in words; null until they are read. */
   purse: string | null;
   /** More buttons at the foot, after Leave. */
@@ -35,6 +37,7 @@ export function TownCounter({ title, place, words, children, purse, acts, eye, n
   /** The pop-ups that open over this one. */
   over?: ReactNode;
 }) {
+  const purseLine = purse !== null && <p className="town-counter__purse">Purse: {purse}</p>;
   return (
     <BookTypeScope.Provider value>
       {/* On a phone it comes up from the foot; what opens over it keeps its own form. */}
@@ -53,7 +56,14 @@ export function TownCounter({ title, place, words, children, purse, acts, eye, n
             <div className="town-counter__main">
               {words}
               {children}
-              {purse !== null && <p className="town-counter__purse">Purse: {purse}</p>}
+              {under ? (
+                <div className="town-counter__under">
+                  {under}
+                  {purseLine}
+                </div>
+              ) : (
+                purseLine
+              )}
             </div>
           </div>
           {!noFoot && (

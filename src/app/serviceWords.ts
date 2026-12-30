@@ -7,6 +7,10 @@ export const SERVICE_WORDS = {
   reading: 'Reading the services',
   none: 'No services today.',
   paid: (name: string) => `Paid for ${name}`,
+  /** An ask (#2680), beside the words of a shop's (askWords.ts); `one`: a service that nobody named. */
+  another: 'Ask for another service',
+  one: 'a service',
+  bookPrice: (price: string) => `The book’s price: ${price}`,
 } as const;
 
 /** A number never parts from its coin where the words wrap (as PriceWords). */

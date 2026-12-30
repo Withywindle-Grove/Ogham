@@ -119,6 +119,35 @@
   }
 }
 
+/* A service (#2680; picture 3): narrower, and no line over the numbers. With no title, who asks stands on the ✕'s line. */
+@media (min-width: 700px) {
+  .dialog:has(> .gm-answer--service) {
+    inline-size: min(var(--popup-width-answer), 100%);
+  }
+}
+
+.gm-answer--service > .answer-price {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.gm-answer--service .answer-price__row {
+  display: contents;
+}
+
+.gm-answer--service .answer-price__row > label {
+  min-inline-size: 0;
+}
+
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .gm-answer__who) {
+  align-items: center;
+  padding-block-start: var(--dialog-pad);
+}
+
 .gm-answer__words {
   margin: 0;
   overflow-wrap: anywhere;
@@ -196,6 +225,16 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-block: var(--space-3);
+}
+
+.answer-price__row > .answer-price__long {
+  inline-size: calc(var(--tap) * 4);
+  max-inline-size: 100%;
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
 }
 
 /* An empty number reads as the figure that it stands for (3-ask of #2264), in its middle. */

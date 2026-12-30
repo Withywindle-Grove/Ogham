@@ -15,9 +15,13 @@ import './ShopAsk.css';
 /** As the price in the GM's shop. */
 const MOST_COINS = 999_999;
 const MOST_DAYS = 999;
+/** Four digits or more is a long number. */
+const LONG = 1000;
 
 export interface TypedPrice {
   typed: Readonly<Record<string, string>>;
+  /** The coins whose number is long when the form opens: a plain box, without − and + (std-38). */
+  long: ReadonlySet<string>;
   type: (coin: string, words: string) => void;
   /** The price as it stands, or what is wrong with it. */
   read: () => { price: Coins } | { problem: string };
@@ -26,8 +30,10 @@ export interface TypedPrice {
 /** `usual`: what the numbers start at; null: empty. */
 export function useTypedPrice(coins: readonly Denomination[], usual: Coins | null, onType: () => void = () => undefined): TypedPrice {
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(coins.map(({ key }) => [key, usual ? String(usual[key] ?? 0) : ''])));
+  const [long] = useState(() => new Set(coins.flatMap(({ key }) => ((usual?.[key] ?? 0) >= LONG ? [key] : []))));
   return {
     typed,
+    long,
     type: (coin, words) => {
       onType();
       setTyped((now) => ({ ...now, [coin]: words }));
@@ -52,7 +58,11 @@ export function PriceFields({ coins, price }: { coins: readonly Denomination[]; 
         return (
           <div key={coin.key} className="answer-price__row">
             <label htmlFor={`${id}-${coin.key}`}>{label}</label>
-            <TypedStepper id={`${id}-${coin.key}`} label={label} placeholder="0" wide value={price.typed[coin.key] ?? ''} onChange={(words) => price.type(coin.key, words)} onStep={(by) => price.type(coin.key, bump(price.typed[coin.key] ?? '', by, 0, MOST_COINS))} />
+            {price.long.has(coin.key) ? (
+              <input id={`${id}-${coin.key}`} className="field__input answer-price__long" inputMode="numeric" autoComplete="off" aria-label={label} placeholder="0" value={price.typed[coin.key] ?? ''} onChange={(event) => price.type(coin.key, event.target.value)} />
+            ) : (
+              <TypedStepper id={`${id}-${coin.key}`} label={label} placeholder="0" wide value={price.typed[coin.key] ?? ''} onChange={(words) => price.type(coin.key, words)} onStep={(by) => price.type(coin.key, bump(price.typed[coin.key] ?? '', by, 0, MOST_COINS))} />
+            )}
           </div>
         );
       })}

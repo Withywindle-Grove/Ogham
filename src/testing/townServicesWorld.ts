@@ -3,12 +3,13 @@
 // setting. Every name is invented (hard rule 2).
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
-import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { serviceRowId, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { toPlace } from '../modules/expedition/placePlay.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { leaveItem, setReady } from '../modules/requests/townLeftItems.ts';
+import { answerServiceAsk, askForService } from '../modules/requests/townServiceAsks.ts';
 import { loadOpenServices } from '../modules/requests/townServices.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { addTownShops, type TownShopOptions, type TownShopWorld } from './townShopWorld.ts';
@@ -19,6 +20,23 @@ export const BONES = 'service:bones';
 /** What no player may read: the hidden lines and their prices. */
 export const SERVICE_SECRETS = ['Ferry pass, forged', '551', 'A name for the drowned', '662'];
 export const LONG_SERVICE = 'A letter of passage written, sealed and carried by hand to the ferry road before the morning bell';
+
+const OWN_WORDS = 'A letter in the hand of the old weir keeper, good enough to pass at the ferry road.';
+const LONG_WORDS = `${'I want a copy of the ledger that the ferry house keeps under the counter, with every name in it since the flood, and the marks beside the names copied as they stand. '.repeat(2)}I also want to know who has read it before me, how long the copying takes, and whether the ferry house may ever learn of it. Tell nobody.`;
+/** What Wren asked for at the scribe's (#2680), in the order asked, and the GM's answer: a price, `null` for Not available, none while it waits. */
+type Asked = ({ ref: string } | { words: string }) & { price?: Record<string, number> | null };
+export type AskedState = 'waiting' | 'offer' | 'no' | 'deed' | 'atlas' | 'own' | 'long' | 'ledger' | 'each';
+const ASKED: Record<AskedState, Asked[]> = {
+  waiting: [{ ref: 'copy' }],
+  offer: [{ ref: 'copy', price: { gp: 24 } }],
+  no: [{ ref: 'copy', price: null }],
+  deed: [{ ref: 'deed' }],
+  atlas: [{ ref: 'atlas' }],
+  own: [{ words: OWN_WORDS }],
+  long: [{ words: LONG_WORDS, price: { gp: 999, sp: 99, cp: 99 } }, { ref: 'deed' }],
+  ledger: [{ words: LONG_WORDS }],
+  each: [{ ref: 'copy', price: { gp: 24 } }, { ref: 'deed' }, { words: OWN_WORDS, price: null }],
+};
 
 type Line = Record<string, unknown> & { id: string; name: string };
 /** `long`: longer names and prices; `none`: the hidden lines alone. */
@@ -37,11 +55,13 @@ const LINES: Line[] = [
   { id: 'letter', name: 'Letter, written', price: { gp: 1 }, per: 'page', note: 'In a fair hand, on paper made from reeds.' },
   { id: 'reading', name: 'Letter, read aloud', price: { sp: 5 }, per: 'page' },
   { id: 'look', name: 'Item, looked over', price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
-  { id: 'copy', name: 'Map, copied', price: { from: { gp: 20 }, to: { gp: 60 } } },
-  { id: 'deed', name: 'Deed, drawn up', price: 'By the length and the haste' },
+  { id: 'copy', name: 'Map, copied', price: { from: { gp: 20 }, to: { gp: 60 } }, note: 'On vellum, with the roads as they were before the flood.' },
+  { id: 'deed', name: 'Deed, drawn up', price: 'By the length and the haste', note: 'With two witnesses, who sign it at the desk.' },
   { id: 'advice', name: 'A word of advice', price: { gp: 0 }, note: 'Keep off the weir after dark.' },
   { id: 'rope', name: 'Cord for a bundle', itemId: 'rope', price: { sp: 1 }, per: 'yard' },
 ];
+/** A price that opens with four digits (std-38). */
+const ATLAS: Line = { id: 'atlas', name: 'Atlas of the marsh', price: { from: { gp: 1500 }, to: { gp: 4000 } } };
 const LONG: Line[] = [
   { id: 'look', name: LONG_LOOK, price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
   { id: 'letter', name: LONG_SERVICE, price: { gp: 999, sp: 99, cp: 99 }, per: 'page of close writing, with the seal and the ribbon', note: 'In a fair hand.' },
@@ -50,7 +70,7 @@ const LONG: Line[] = [
 ];
 
 /** Adds the town and its services, by the GM's and the players' own commands. The caller signs in again. */
-export async function addTownServices(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, lines: ServiceLines, options: TownShopOptions & { left?: LeftState; noItems?: boolean } = {}): Promise<TownShopWorld> {
+export async function addTownServices(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, lines: ServiceLines, options: TownShopOptions & { asked?: AskedState | null; left?: LeftState; noItems?: boolean } = {}): Promise<TownShopWorld> {
   const { campaign, gm, sam, jo, wren } = people;
   const made = await addTownShops(world, people, options);
   const entry = (kind: string, data: Line) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
@@ -59,7 +79,7 @@ export async function addTownServices(world: FakeWorld, people: { campaign: stri
     gm: { text: { blocks: [{ id: 'desks', p: 'Three desks stand by the window, and only one of them is in use.' }] } },
   };
   entry('location', house);
-  entry('shop', { id: 'old-ink', name: 'Old Ink', locationId: house.id, services: [...(lines === 'none' ? [] : lines === 'long' ? LONG : LINES), ...HIDDEN] });
+  entry('shop', { id: 'old-ink', name: 'Old Ink', locationId: house.id, services: [...(lines === 'none' ? [] : lines === 'long' ? LONG : LINES), ...(options.asked === 'atlas' ? [ATLAS] : []), ...HIDDEN] });
   const rules = world.tables.library_entries.find((e) => e.pack_entry_id === 'eel-rules')!.data as { settlement: { services: Line[] } };
   rules.settlement.services.push({ id: 'bones', name: 'Bone reading', kind: 'identify', price: { gp: 3 }, per: 'item', note: 'She throws the bones, and says what she sees.' });
 
@@ -97,6 +117,13 @@ export async function addTownServices(world: FakeWorld, people: { campaign: stri
     const item = world.tables.town_left_items.at(-1)!;
     const set = { waiting: null, day: { days: 2, answer: EARLY_ANSWER }, ready: { days: 0, answer: ANSWER }, silent: { days: 0, answer: '' } }[state];
     if (set) await run(theGm, setReady, { item: { id: String(item.id), campaignId: campaign, ownerUserId: sam }, ...set });
+  }
+  for (const one of options.asked ? ASKED[options.asked] : []) {
+    const { price } = one;
+    const what = 'words' in one ? { words: one.words } : { ref: serviceRowId('old-ink', one.ref) };
+    await run(as(sam, 'player'), askForService, { buyer: { id: wren, campaignId: campaign, ownerUserId: sam }, key: SCRIBE, ...what });
+    const { id, version } = world.tables.requests.at(-1)!;
+    if (price !== undefined) await run(theGm, answerServiceAsk, { ask: { id: String(id), version: Number(version), campaignId: campaign, ownerUserId: null }, price });
   }
   return made;
 }
