@@ -60,8 +60,8 @@ export function placeKit<T>(
     }
     on.push(piece);
     if (slot === 'armour') armour = true;
-    if (slot === 'shield') shield = true;
     else if (!wearable) hands += handsOf(piece.data);
+    if (slot === 'shield') shield = true;
     placed.push({ ...piece, place: wearable ? 'worn' : 'hand' });
   }
   return placed;

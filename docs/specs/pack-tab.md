@@ -247,6 +247,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
   | One thing that fills both hands | needs one hand | That thing goes to Loose |
   | Two things | needs one hand | "Both hands full. Which do you replace?", with a button for each |
 
+- **A row of the pack in hand counts as one thing,** also one that holds several ("Reed shield ×2").
 - **This changes the built rule** (`src/modules/inventory/wieldHands.ts`), which counts weapons only. From now on everything in hand counts: a weapon, a held shield, a light. A thing takes the pack's `hands`, or 1. Worn things take no hand.
 - **Readers of that rule,** which all change with it: this pop-up, Wield on the Player tab, the gear check's "anyway" and "Stow the shield", the toast's words. The ticket searches for more and lists each one.
 - **A pack already past two hands** on the first day stays as it is. The rule runs when a thing goes in hand. When more than two things are in hand, the question has a button for each, and the one picked goes.

@@ -71,6 +71,21 @@ describe('placing a kit', () => {
     ]);
   });
 
+  // Purpose (#2686's review): a kit's shield takes a hand as any held thing does, so what comes after it is stowed once the
+  // hands are full.
+  it('counts the hand its shield takes', () => {
+    const shield = piece('Round shield', { slot: 'shield' });
+    expect(where(placeKit([piece('Eel spear', { slot: 'hand' }), shield, piece('Eel knife', { slot: 'hand' })], anything))).toEqual([
+      ['Eel spear', 'hand', ''],
+      ['Round shield', 'hand', ''],
+      ['Eel knife', 'carried', ''],
+    ]);
+    expect(where(placeKit([shield, piece('Hooked staff', { slot: 'hand', hands: 2 })], anything))).toEqual([
+      ['Round shield', 'hand', ''],
+      ['Hooked staff', 'carried', ''],
+    ]);
+  });
+
   // Purpose (#2686): a shield the class can't use takes no place: the next one still goes in hand.
   it('counts no shield that was not put in hand', () => {
     const check = (p: KitPiece<string>) => (p.name === 'Wall shield' ? 'Too heavy.' : null);

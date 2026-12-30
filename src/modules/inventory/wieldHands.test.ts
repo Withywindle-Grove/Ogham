@@ -180,6 +180,9 @@ describe('the equip plan and two hands (PKT5, LR-12)', () => {
     expect(outcome(equipPlan(coat, [reed, round, coat]))).toEqual({ away: [], ask: [] });
     expect(outcome(equipPlan(knife, [reed, round, knife]))).toEqual({ away: [], ask: ['Reed shield', 'Round shield'] });
     expect(outcome(equipPlan(knife, [reed, round, knife], [], round.id))).toEqual({ away: ['Round shield'], ask: [] });
+    // Over-full, only the one picked goes (purpose 7), a weapon too: the two shields stay.
+    const hook = weapon('Boat hook', 1, true);
+    expect(outcome(equipPlan(knife, [hook, reed, round, knife], [], hook.id))).toEqual({ away: ['Boat hook'], ask: [] });
     const third = line('Oak shield', { category: 'armour', details: { slot: 'shield' } });
     expect(outcome(equipPlan(third, [reed, round, third]))).toEqual({ away: ['Reed shield', 'Round shield'], ask: [] });
   });
