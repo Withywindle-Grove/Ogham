@@ -4,7 +4,11 @@
 // speed and charge, finding 1: a tip red only from these sections' pictures blocked every merge).
 
 /** Section id to its reason. */
-export const WAITING = {};
+export const WAITING = {
+  'book-rows': 'grew with the Place page specimens; drawn again by the run after main is joined',
+  'map-parts': 'grew with the Place page specimens; drawn again by the run after main is joined',
+  'move-on-parts': 'grew with the Place page specimens; drawn again by the run after main is joined',
+};
 
 /** The four views each gallery section is drawn in. */
 export const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];
