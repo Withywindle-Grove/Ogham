@@ -145,9 +145,14 @@ export function patchIds(match: unknown): string[] {
   return ids.flatMap((id) => (id === null || id === undefined ? [] : [(typeof id === 'string' ? id : JSON.stringify(id)).trim()])).filter(Boolean);
 }
 
-/** The first key of each path a patch changes ("armour.ac" -> "armour"), trimmed (private.patch_heads). */
+/**
+ * The first key of each path a patch changes ("armour.ac" -> "armour"), trimmed (private.patch_heads). A step that names
+ * a member of a list gives the list's name too ("strings[id=low].name" -> "strings", ZS-T1): the app changes that list.
+ */
 export function patchHeads(change: unknown): string[] {
-  return isRecordValue(change) ? [...new Set(Object.keys(change).map((path) => (path.trim().split('.')[0] ?? '').trim()))] : [];
+  if (!isRecordValue(change)) return [];
+  const steps = Object.keys(change).map((path) => path.trim().split('.')[0] ?? '');
+  return [...new Set(steps.flatMap((step) => [step.trim(), (step.split('[')[0] ?? '').trim()]))];
 }
 
 /**
@@ -177,16 +182,21 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   const category = typeof match.category === 'string' ? match.category.trim() : '';
   // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
   // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
-  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids }).map(pathSteps);
+  // The app reads only the ids that are words: with none of those, the patch is on every entry of the kind (#1267).
+  const wholeKind = !(Array.isArray(match.ids) && match.ids.some((id) => typeof id === 'string' && id.trim() !== ''));
+  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids: wholeKind ? [] : ids }).flatMap(pathForms);
   return !patchPaths(patch.change).some((path) => hidden.some((key) => startsWithSteps(path, key) || startsWithSteps(key, path)));
 }
 
 /** A dotted path's steps, each trimmed, as the app reads a patch's path ("armour.ac" -> ["armour", "ac"]). */
-const pathSteps = (path: string): string[] => path.trim().split('.').map((step) => step.trim());
+const pathSteps = (path: string): string[] => path.split('.').map((step) => step.trim());
+
+/** The same, and once more without its brackets ("fields.Parts[id=low].name" -> ["fields", "Parts", "name"], ZS-T1): the app changes that list. */
+const pathForms = (path: string): string[][] => [pathSteps(path), pathSteps(path.replace(/\[[^\]]*\]/g, ''))];
 
 /** The paths a patch changes, as steps (private.patch_paths in the database). */
 function patchPaths(change: unknown): string[][] {
-  return isRecordValue(change) ? Object.keys(change).map(pathSteps) : [];
+  return isRecordValue(change) ? Object.keys(change).flatMap(pathForms) : [];
 }
 
 /** Whether `path` starts with every step of `start`. */
