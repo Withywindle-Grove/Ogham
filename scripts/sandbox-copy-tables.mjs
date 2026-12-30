@@ -83,6 +83,9 @@ export const COPY_TABLES = [
   // #2275: how a character lives in a town, and what each dawn asked for it.
   'lifestyle_picks',
   'lifestyle_days',
+  // #2273: who rests in a town, and what each night and each full day gave.
+  'town_rests',
+  'town_rest_gains',
   'weather_rolls',
   'group_lost',
   'camps',

@@ -1049,6 +1049,13 @@ beforeAll(async () => {
       must(await world.admin.from('lifestyle_days').insert({ campaign_id: payer.campaignId, actor_id: payer.id, town_id, way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
       return { buyer: payer, price: { heron: 0 } };
     },
+    async freshRest(who) {
+      // #2273: a full day of rest in that town, under way.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      const rest = { campaign_id: payer.campaignId, actor_id: payer.id, town_id, kind: 'day', began_seconds: 0, ends_seconds: 5 * 24 * 3600 };
+      return { campaignId: payer.campaignId, restId: must(await world.admin.from('town_rests').insert(rest).select('id').single()).id as string };
+    },
     async freshItemToLeave(of) {
       // #2265: a torn map in that person's pack, at the inn where a page is mended for nothing.
       const at = await this.freshAtInn(of, 'mend');

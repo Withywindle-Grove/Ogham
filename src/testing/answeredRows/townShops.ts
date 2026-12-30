@@ -7,6 +7,7 @@ import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
+import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
@@ -99,6 +100,12 @@ function owesDay(w: RowWorld) {
   w.fake.tables.lifestyle_days.push({ id: 'day-modest', campaign_id: buyer.campaignId, actor_id: buyer.id, town_id: 'place-market', way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 1 }, room_id: null, undone: false });
   return { buyer, price: { heron: 1 } };
 }
+/** Wren, with a room in that inn, is in the middle of a full day of rest (#2273). */
+function resting(w: RowWorld) {
+  const { payer } = sharedBunk(w, false);
+  w.fake.tables.town_rests.push({ id: 'rest-wren', campaign_id: payer.campaignId, actor_id: payer.id, town_id: 'place-market', kind: 'day', began_seconds: 0, ends_seconds: 5 * 86400, ended_by: null, ended_seconds: null, undone: false });
+  return { campaignId: payer.campaignId, restId: 'rest-wren' };
+}
 /** At that inn a page is mended too, and Wren has a torn map (#2265); `left`: it is there already. */
 function mapToLeave(w: RowWorld, left: string | null = null): LeaveAsk {
   const { buyer, key, price } = atInn(w, 'stew');
@@ -169,6 +176,9 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   }, { table: 'town_nights' }),
   rowCase('a player picks a way of living', pickLifestyle, 'player', (w) => ({ buyer: owesDay(w).buyer, ref: 'modest' }), { table: 'lifestyle_picks' }),
   rowCase('a player pays the day of living due', payDay, 'player', owesDay, { table: 'lifestyle_days' }),
+  rowCase('a player puts a character to rest', restHere, 'player', (w) => ({ guest: sharedBunk(w, false).payer, kind: 'sleep' as const }), { table: 'town_rests' }),
+  rowCase('the GM changes when a full day of rest ends', setRestEnd, 'gm', (w) => ({ ...resting(w), ends: 9 * 86400 }), { table: 'town_rests' }),
+  rowCase('the GM ends a rest early', endRest, 'gm', resting, { table: 'town_rests' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
   rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),

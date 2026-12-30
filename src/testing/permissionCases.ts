@@ -61,6 +61,7 @@ import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/reques
 import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAsk, type StoredRequestRef } from '../modules/requests/storedCoins.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
 import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
+import { endRest, restHere, setRestEnd } from '../modules/requests/townRest.ts';
 import { payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
@@ -315,6 +316,8 @@ export interface CaseWorld {
   freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A character in a town whose setting has the way of living 'modest', with a day of it due (#2275). */
   freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
+  /** A character in the middle of a full day of rest in that town (#2273). */
+  freshRest(who: 'wren' | 'ash'): Promise<{ campaignId: string; restId: string }>;
   /** A torn map of Wren's or Ash's to leave at that inn, for a page mended (#2265). */
   freshItemToLeave(of: 'wren' | 'ash'): Promise<LeaveAsk>;
   /** That map, left there and ready (#2265). */
@@ -2098,6 +2101,12 @@ export const permissionCases: PermissionCase[] = [
   ] as const).flatMap(([may, who, of, whose, allowed]) => [
     rule(`${may} pick a way of living for ${whose}`, who, pickLifestyle, async (w) => ({ buyer: (await w.freshDueDay(of)).buyer, ref: 'modest' }), allowed),
     rule(`${may} pay the day of living due for ${whose}`, who, payDay, (w) => w.freshDueDay(of), allowed),
+    // A rest there (#2273) begins as they pay; its end is the GM's.
+    rule(`${may} put ${whose} to rest`, who, restHere, async (w) => ({ guest: (await w.freshSharedRoom(of, false)).payer, kind: 'sleep' as const }), allowed),
+  ]),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
+    rule(`${may} change when a full day of rest ends`, who, setRestEnd, async (w) => ({ ...(await w.freshRest('wren')), ends: 9 * 24 * 3600 }), who === 'gm'),
+    rule(`${may} end a rest early`, who, endRest, (w) => w.freshRest('wren'), who === 'gm'),
   ]),
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).map(([who, may]) =>
     rule(`${may} set the hours of dawn and dusk`, who, setDawnAndDusk, async (w) => ({ campaignId: (await w.freshCaller()).caller.campaignId, hours: { dawn: 5 * 3600, dusk: 20 * 3600 } }), who === 'gm'),

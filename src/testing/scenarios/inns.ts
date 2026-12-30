@@ -70,8 +70,8 @@ export interface Inns extends Buying {
   tavern: TownPlaceRef;
 }
 
-/** Everyone in town, Wren in the Heron Rest with these coins. `pay`: the setting's ways to pay; null: it gives none. `time`: its parts of the day; `lifestyles`, `items` and `options`: more of the setting (living.ts). */
-export async function atTheInn(ctx: ScenarioContext, { coins = { crown: 2, heron: 5 } as Coins, pay = ALL_WAYS as unknown, rooms = [] as Row[], time = null as Row | null, lifestyles = [] as Row[], items = [] as Row[], options = [] as Row[] } = {}): Promise<Inns> {
+/** Everyone in town, Wren in the Heron Rest with these coins. `pay`: the setting's ways to pay; null: it gives none. `time`: its parts of the day; `lifestyles`, `items` and `options`: more of the setting (living.ts); `rules` and `between`: more fields of its rules set and of `betweenAdventures` (rests.ts). */
+export async function atTheInn(ctx: ScenarioContext, { coins = { crown: 2, heron: 5 } as Coins, pay = ALL_WAYS as unknown, rooms = [] as Row[], time = null as Row | null, lifestyles = [] as Row[], items = [] as Row[], options = [] as Row[], rules = {} as Row, between = {} as Row } = {}): Promise<Inns> {
   const h = await atTheHeron(ctx, [...heron(), ...PLACES], {
     items: [...ITEMS, ...items],
     // `rooms`: more lines of the Heron Rest's host.
@@ -79,7 +79,8 @@ export async function atTheInn(ctx: ScenarioContext, { coins = { crown: 2, heron
     rulesSets: [
       {
         id: 'fen-rules', name: 'Fen rules', currency: CURRENCY,
-        ...(pay === null ? {} : { betweenAdventures: { lodging: { pay }, ...(time ? { time } : {}) } }),
+        ...(pay === null ? {} : { betweenAdventures: { lodging: { pay }, ...(time ? { time } : {}), ...between } }),
+        ...rules,
         // A room of the rules set that names an inn, as old packs have it: players never read it there.
         downtime: { lodgings: [{ name: 'Old room', rate: { heron: 1 }, placeId: 'heron-rest' }], ...(lifestyles.length > 0 ? { lifestyles } : {}) },
       },
@@ -137,7 +138,7 @@ export const allOf = async (ctx: ScenarioContext, who: Who, m: Inns, more: reado
   (await logRead(ctx, who, m.h.campaign.id)).all,
   await ctx.read(who, async (db) => {
     const campaign = m.h.campaign.id;
-    const tables = await Promise.all((['town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days','town_room_shares', 'events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
+    const tables = await Promise.all((['town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days', 'town_rests', 'town_rest_gains', 'town_room_shares', 'events', 'purses', 'messages', 'requests', 'place_row_shows', 'campaign_clocks'] as const).map(async (table) => (await db.from(table as 'events').select('*').eq('campaign_id', campaign)).data));
     const inns: unknown[] = [];
     for (const at of [REST, TAVERN, TOAD]) {
       for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('town_inn_for_players', { campaign, who: c.id, entry_key: at.key })).data);
@@ -146,6 +147,8 @@ export const allOf = async (ctx: ScenarioContext, who: Who, m: Inns, more: reado
     }
     for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('lifestyles_for_players', { campaign, who: c.id })).data);
     inns.push((await db.rpc('lifestyles_for_gm', { campaign })).data, (await db.rpc('lifestyle_days_due', { campaign })).data);
+    for (const c of [m.h.wren, m.h.ash, ...more]) inns.push((await db.rpc('town_rest_for_players', { campaign, who: c.id })).data);
+    inns.push((await db.rpc('town_rests_for_gm', { campaign })).data);
     return readText([tables, inns]);
   }),
 ];

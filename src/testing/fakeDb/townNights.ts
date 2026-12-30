@@ -16,7 +16,7 @@
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.town_dawn from 20270102000570_town_2271_dawn.sql
+// mirrors: private.town_dawn from 20270102001120_town_2273_rest.sql
 // mirrors: public.pay_town_night from 20270102000570_town_2271_dawn.sql
 // mirrors: private.town_night_sum from 20270102000570_town_2271_dawn.sql
 // mirrors: public.town_nights_due from 20270102000570_town_2271_dawn.sql
@@ -26,6 +26,7 @@ import { roomIsFree, type WayOfLiving } from '../../modules/expedition/lifestyle
 import { dawnAndDusk, dawnsAndDusks, hoursToKeep, nextDawnOrDusk, type DawnAndDusk, type Hours } from '../../modules/expedition/dawnAndDusk.ts';
 
 import type { LifestylesIn } from './townLifestyle.ts';
+import type { TownRest } from './townRest.ts';
 
 type Row = Record<string, unknown>;
 type Tables = Record<string, Row[]>;
@@ -51,6 +52,8 @@ export interface NightParts<Tag> {
   clock(campaign: unknown): number;
   sharersOf(room: Row): unknown[];
   living: LifestylesIn;
+  /** The rests of its characters (#2273): asked as the clock moves, when both are made. */
+  resting(): Pick<TownRest<Tag>, 'live' | 'stops' | 'pass' | 'takeBack' | 'undoRefusal'>;
   /** private.pay_price, with its line of the log. */
   pay(campaign: unknown, actor: unknown, sum: Coins, name: string, tag: Tag, reason: string, as: LineAs): { purse: unknown } | { refusal: Result };
   /** private.pay_service. */
@@ -172,7 +175,7 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       if ([...live].some((r) => r.actor_id === night.actor_id && r.id !== night.room_id)) return CHANGED;
       live.add(tables.town_rooms!.find((r) => r.id === night.room_id)!);
     }
-    return null;
+    return parts.resting().undoRefusal(campaign, backTo);
   };
 
   /** private.take_back_town_nights. An Undo was let through by `undoRefusal`, so here both ways are one. */
@@ -199,9 +202,18 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
 
   /** private.town_dawn: the clock moved; `undo`: by an Undo, which `undoRefusal` let through. */
   const moved = (campaign: unknown, from: number, to: number, undo: boolean, tag: Tag) => {
-    if (to < from) return takeBack(campaign, to, tag);
+    const rests = parts.resting();
+    if (to < from) {
+      takeBack(campaign, to, tag);
+      return rests.takeBack(campaign, to, undo, tag);
+    }
     const units = parts.units(campaign);
-    if (to > from && (liveRooms(campaign).length > 0 || parts.living.livePicks(campaign).length > 0)) for (const passed of dawnsAndDusks(from, to, hoursOf(campaign), units)) pass(campaign, passed, undo, units.day!, tag);
+    if (to === from || (liveRooms(campaign).length === 0 && parts.living.livePicks(campaign).length === 0 && rests.live(campaign).length === 0)) return;
+    const stops = [...dawnsAndDusks(from, to, hoursOf(campaign), units), ...rests.stops(campaign, from, to)].sort((a, b) => a.at - b.at || (a.what < b.what ? -1 : 1));
+    for (const { at, what } of stops) {
+      if (what !== 'rest') pass(campaign, { at, what }, undo, units.day!, tag);
+      if (what !== 'dusk') rests.pass(campaign, { at, what }, undo, tag);
+    }
   };
 
   /** Why the Undo of a payment does not open a night or a day again, if it does not (private.town_night_rules, private.lifestyle_day_rules). */
@@ -262,5 +274,5 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       return { data: structuredClone(told), error: null };
     },
   };
-  return { rpcs, moved, undoRefusal, payUndoRefusal, duskAfter: (campaign: unknown, at: number) => next(campaign, at, 'dusk') };
+  return { rpcs, moved, undoRefusal, payUndoRefusal, duskAfter: (campaign: unknown, at: number) => next(campaign, at, 'dusk'), dawnAfter: (campaign: unknown, at: number) => next(campaign, at, 'dawn') };
 }
