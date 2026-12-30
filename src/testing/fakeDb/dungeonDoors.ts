@@ -25,7 +25,7 @@ import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packW
 import { marksNow } from '../../modules/expedition/renamedWays.ts';
 import { wayType } from '../../modules/library/routes.ts';
 import { placeInDoubt } from './bookRowShows.ts';
-import { wallEdges } from './dungeonWalls.ts';
+import { playersWalls } from './dungeonWalls.ts';
 
 type Row = Record<string, unknown>;
 type Refusal = { message: string; code?: string };
@@ -247,7 +247,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     const doors = doorsOf(level).flatMap((d, i) => (!hid.has(i) && touches(d) ? [{ d, i }] : []));
     return {
       held,
-      walls: wallEdges([...((level.walls as Row[] | undefined) ?? []), ...doorsOf(level).filter((_, i) => hid.has(i))], level, known),
+      walls: playersWalls(level, (i) => hid.has(i), known),
       doors: doors.filter(({ d }) => d.secret !== true).map(({ d }) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
       looks: tiesRow(level) ? doors.map(({ d, i }) => ({ line: d.line, squares: d.squares, open: lookOf(level, i, groups) ?? lookOf(level, i, [null]) ?? false })) : [],
       // None: a room's number is the GM's (sfm-3, #2045).
