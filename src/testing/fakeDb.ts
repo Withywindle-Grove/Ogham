@@ -26,7 +26,7 @@ import { timerRpcs } from './fakeDb/timers.ts';
 import { moneyChangers } from './fakeDb/moneyChanger.ts';
 import { townShops } from './fakeDb/townShops.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
-import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
+import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, suggestionsKnowTowns, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
 import { entryInPlay } from './fakeDb/entriesInPlay.ts';
@@ -2428,6 +2428,7 @@ export function createFakeDb(): FakeWorld {
     rulesOf: (campaign, group, place, byGroup, knownAs) => rulesOfPlace(campaign, group, place, byGroup, knownAs),
     rowsOf: (campaign, reader, places) => townRows(tables, campaign, groupsRead(campaign, reader === me() ? null : reader), places, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })),
   });
+  suggestionsKnowTowns(tables, inTowns.isInTown);
   // The last place shown to a group, on the expedition under way (mc-39b).
   const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
     visitsOf(campaign, group)
@@ -4104,6 +4105,7 @@ export function createFakeDb(): FakeWorld {
       waysOn: (campaign) => (campRpcs.campaign_ways_on!({ campaign }, null).data ?? []) as Row[],
       gridKnown,
       onExpedition: (campaign) => tripOf(campaign) !== undefined,
+      placesToSuggest: (campaign) => visitedPlaceNames(campaign, null, false),
     }),
     // Switching characters (PM4 of the Player tab, #1827): at once, or a request to the GM on an expedition.
     ...characterSwitchRpcs<Tag>(tables, {
@@ -4129,6 +4131,7 @@ export function createFakeDb(): FakeWorld {
       change: (row, patch, tag) => changeRow('exploration_choices', row, patch, tag),
     }),
     visited_place_names: ({ campaign, as_player }) => ({ data: visitedPlaceNames(campaign, as_player), error: null }),
+    places_to_suggest: ({ campaign, as_player }) => ({ data: visitedPlaceNames(campaign, as_player, false), error: null }),
     // Each group's open night and its morning (M13 of the Scene build): one call of the built functions too.
     ...groupNightRpcs<Tag>(tables, {
       me,
@@ -6865,6 +6868,17 @@ export function createFakeDb(): FakeWorld {
   function latestSession(rows: Row[]): Row | undefined {
     return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
   }
+  /** The start's own line of where it goes: the GM's alone. */
+  function keepStart(campaign: unknown, trip: Row, name: string, tag: Tag): void {
+    const place: Row = { id: newId('place'), campaign_id: campaign, expedition_id: trip.id, name, mode: trip.mode, undone: false, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString() };
+    tables.expedition_places.push(place);
+    log('expedition_places', null, structuredClone(place), tag);
+  }
+  // mirrors: private.travelling_groups from 20270102000500_town_2251_end_expedition_at.sql
+  function travellingGroups(campaign: unknown): number[] {
+    const party = activeIn(campaign).filter((a) => (a.kind ?? 'pc') === 'pc');
+    return [...new Set(party.length > 0 ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1])].sort((a, b) => a - b);
+  }
   // mirrors: private.begin_expedition from 20270102001090_town_2254_start_with_who_goes.sql
   function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, who: unknown, tag: Tag): Result {
     {
@@ -6913,12 +6927,10 @@ export function createFakeDb(): FakeWorld {
       }
       // Like the database (M5 step 10, DG1): the optional place, the GM's alone.
       if (typeof place_name === 'string' && place_name.trim()) {
-        const place: Row = { id: newId('place'), campaign_id: campaign, expedition_id: row.id, name: place_name.trim(), mode: row.mode, undone: false, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString() };
-        tables.expedition_places.push(place);
-        log('expedition_places', null, structuredClone(place), tag);
+        keepStart(campaign, row, place_name.trim(), tag);
         // Like the database (M5 step 11): the place is named for the campaign, and each group is there, hidden; with a
         // list of who goes, each group that one of them is in.
-        const known = picked ?? namePlace(campaign, String(place.name), tag);
+        const known = picked ?? namePlace(campaign, place_name.trim(), tag);
         const party = activeIn(campaign).filter((a) => (a.kind ?? 'pc') === 'pc');
         const groups = going ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1, ...tables.party_group_members.filter((m) => m.campaign_id === campaign).map((m) => Number(m.group_number))];
         for (const group of [...new Set(groups)].sort((a, b) => a - b)) putGroupAt(campaign, row.id, group, known.id, tag);
@@ -6941,9 +6953,30 @@ export function createFakeDb(): FakeWorld {
       // M5b step 6a (dt-2): the campaign stays in Adventure; Start downtime is its own tap.
       return copy(row);
     },
+    // Fast travel (#2255), held to the database by knownRoad.scenario.ts: the party is at no place while the clock moves.
+    // mirrors: public.fast_travel from 20270102001150_town_2255_known_road.sql
+    fast_travel: ({ campaign, mode_id, place, travel_seconds, who }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (madeBy('expeditions', tag)) return beginExpedition(campaign, mode_id, null, null, who, tag);
+      const by = travel_seconds === null || travel_seconds === undefined ? -1 : Number(travel_seconds);
+      if (by < 0) return raised("The travel time can't be below 0.");
+      const there = placeInCampaign(campaign, place);
+      if (!there) return raised("That place isn't in this campaign.");
+      return allOrNothing(() => {
+        const started = beginExpedition(campaign, mode_id, null, null, who, tag);
+        if (started.error) return started;
+        const trip = started.data as Row;
+        keepStart(campaign, trip, String(there.name), tag);
+        if (by > 0) {
+          const moved = moveClock(campaign, null, tag, (seconds) => seconds + by);
+          if (moved.error) return moved;
+        }
+        for (const group of travellingGroups(campaign)) putGroupAt(campaign, trip.id, group, there.id, tag);
+        return started;
+      });
+    },
     // End expedition at a town (#2251), held to the database by endExpeditionAt.scenario.ts.
     // mirrors: public.end_expedition_at from 20270102000500_town_2251_end_expedition_at.sql
-    // mirrors: private.travelling_groups from 20270102000500_town_2251_end_expedition_at.sql
     end_expedition_at: ({ expedition, place, place_name, transit_seconds, seen_version }, tag) => {
       const row = tables.expeditions.find((x) => x.id === expedition);
       if (!row || !isGmOf(row.campaign_id)) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
@@ -6962,9 +6995,7 @@ export function createFakeDb(): FakeWorld {
           const moved = moveClock(row.campaign_id, null, tag, (seconds) => seconds + transit);
           if (moved.error) return moved;
         }
-        const party = activeIn(row.campaign_id).filter((a) => (a.kind ?? 'pc') === 'pc');
-        const travelling = new Set(party.length > 0 ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1]);
-        for (const group of [...travelling].sort((a, b) => a - b)) {
+        for (const group of travellingGroups(row.campaign_id)) {
           const here = tables.group_places.find((g) => g.expedition_id === row.id && g.group_number === group && !g.moved_on && !g.undone);
           if (!here || here.place_id !== there.id) putGroupAt(row.campaign_id, row.id, group, there.id, tag);
         }
@@ -10146,7 +10177,7 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'places' || this.table === 'group_places' || this.table === 'place_notes') {
       const mine = (campaignId: unknown) =>
         this.tables.actors
-          .filter((a) => a.campaign_id === campaignId && a.owner_user_id === this.me())
+          .filter((a) => a.campaign_id === campaignId && a.owner_user_id === this.me() && !staysBehind(this.tables, a.id))
           .map((a) => Number(this.tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1));
       rows = rows.filter((row) => {
         if (this.isGm(row.campaign_id)) return true;

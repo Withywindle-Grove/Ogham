@@ -1,13 +1,13 @@
 // The stand-in's copy of a player's suggestions (M8 part 2 of the Scene build, #1661; …_m8s_1661_suggestions.sql). Held to
 // the database by src/testing/scenarios/sceneSuggestions.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.scene_player_group from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.scene_caller from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.scene_caller from 20270102001150_town_2255_known_road.sql
 // mirrors: private.suggested_travel from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261226021550_m8s_1661_suggestions.sql
-// mirrors: public.send_scene_suggestion from 20270102000900_db_2487_repeated_request_check.sql
+// mirrors: public.send_scene_suggestion from 20270102001150_town_2255_known_road.sql
 // mirrors: public.pass_on_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.put_away_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.scene_suggestions_now from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: public.scene_suggestions_now from 20270102001150_town_2255_known_road.sql
 // mirrors: private.end_scene_suggestions from 20261226021550_m8s_1661_suggestions.sql
 import { staysBehind, type WhereTables } from './townWhere.ts';
 
@@ -22,6 +22,7 @@ export interface SceneSuggestionTables extends WhereTables {
   campaigns: Row[];
   party_group_members: Row[];
   level_grids: Row[];
+  places: Row[];
 }
 
 /** The two tables, which only the database's own functions (and Undo) write. */
@@ -44,11 +45,17 @@ const playerGroup = (tables: SceneSuggestionTables, actor: unknown): number | nu
   return Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
 };
 
-/** private.scene_caller: the player who is the caller of a group now; null while it has none. */
+/** Who is in a town between expeditions, by the tables asked: townWhere.ts's, given once by the stand-in (#2255). */
+const inATown = new WeakMap<object, (campaign: unknown, actor: unknown) => boolean>();
+export const suggestionsKnowTowns = (tables: SceneSuggestionTables, isInTown: (campaign: unknown, actor: unknown) => boolean): void => void inATown.set(tables, isInTown);
+
+/** private.scene_caller: the player who is the caller of a group now; null while it has none, as in a town between expeditions. */
 export const callerOf =(tables: SceneSuggestionTables, campaign: unknown, group: number | null): unknown => {
   const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
   const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === settings?.caller);
-  return caller && group !== null && playerGroup(tables, caller.id) === group ? caller.owner_user_id : null;
+  if (!caller || group === null || playerGroup(tables, caller.id) !== group) return null;
+  const away = tables.expeditions.some((x) => x.campaign_id === campaign && (x.ended_at ?? null) === null && x.undone !== true);
+  return away || !inATown.get(tables)?.(campaign, caller.id) ? caller.owner_user_id : null;
 };
 const isCallerFor = (tables: SceneSuggestionTables, row: Row, me: unknown) => me !== null && callerOf(tables, row.campaign_id, playerGroup(tables, row.actor_id)) === me;
 
@@ -95,6 +102,8 @@ export interface SceneSuggestionParts<Tag> {
   /** private.grid_known, as the person asking. */
   gridKnown(level: Row, group: number): boolean;
   onExpedition(campaign: unknown): boolean;
+  /** public.places_to_suggest, as the person asking. */
+  placesToSuggest(campaign: unknown): Row[];
 }
 
 /** private.end_scene_suggestions: a group's (every group's for null), or only those with a path. */
@@ -136,6 +145,11 @@ export function sceneSuggestionRpcs<Tag>(tables: SceneSuggestionTables, parts: S
 
   /** private.suggested_travel: one answer for a way or a map not shown, and for one that isn't there. */
   const travelOf = (campaign: unknown, group: number, what: Row): Row | string => {
+    if ('place' in what) {
+      if (['way', 'by', 'grid', 'path', 'doors'].some((key) => key in what)) return UNSURE;
+      const place = parts.placesToSuggest(campaign).find((p) => p.group_number === group && p.place_id === what.place);
+      return place ? { place_id: place.place_id } : "You don't know that place.";
+    }
     let sent: Row = {};
     if ('way' in what) {
       const by = typeof what.by === 'string' ? what.by : '';
@@ -173,7 +187,7 @@ export function sceneSuggestionRpcs<Tag>(tables: SceneSuggestionTables, parts: S
       const caller = callerOf(tables, campaign, group);
       const row: Row = {
         id: parts.newId(), campaign_id: campaign, player_user_id: parts.me(), actor_id: actor, kind: what.kind, rest_length: what.kind === 'rest' ? what.rest : null, wait_for: what.kind === 'wait' ? what.wait : null,
-        route_id: null, way_by: null, grid_id: null, path: null, doors: null, feet: null, ...travel, to_gm: caller === null || caller === parts.me(), passed_by: null, passed_at: null, ended_at: null, ended_by: null,
+        route_id: null, way_by: null, grid_id: null, path: null, doors: null, feet: null, place_id: null, ...travel, to_gm: caller === null || caller === parts.me(), passed_by: null, passed_at: null, ended_at: null, ended_by: null,
         undone: false, created_at: at, updated_at: at,
       };
       tables.scene_suggestions.push(row);
@@ -222,10 +236,11 @@ export function sceneSuggestionRpcs<Tag>(tables: SceneSuggestionTables, parts: S
         .sort((a, b) => saidAt(b).localeCompare(saidAt(a)))
         .map((s) => {
           const group = playerGroup(tables, s.actor_id);
+          const name = !s.place_id ? null : gm ? tables.places.find((p) => p.id === s.place_id && !p.undone)?.name : parts.placesToSuggest(campaign).find((p) => p.group_number === group && p.place_id === s.place_id)?.place_name;
           return {
             suggestion_id: s.id, group_number: group, actor_id: s.actor_id, mine: s.player_user_id === me, to_gm: s.to_gm === true || callerOf(tables, campaign, group) === null,
             passed: s.to_gm === true && s.passed_at !== null, kind: s.kind, rest_length: s.rest_length, wait_for: s.wait_for, route_id: s.route_id, way_by: s.way_by, grid_id: s.grid_id, path: s.path,
-            doors: s.doors, feet: s.feet, said_at: saidAt(s),
+            doors: s.doors, feet: s.feet, said_at: saidAt(s), place_id: name ? s.place_id : null, place_name: name ?? null,
           };
         });
       return { data, error: null };

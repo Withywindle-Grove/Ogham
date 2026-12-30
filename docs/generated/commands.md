@@ -91,6 +91,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `event.undo` | simple | Player A: a player can undo their own change<br>GM: the GM can undo a player's change<br>Player A: a player can undo their own forced march<br>GM: the GM can undo a player's forced march | Player B: a player can't undo another player's change<br>Outsider: an outsider can't undo anything<br>Player B: a player can't undo another player's forced march |
 | `expedition.end` | simple | GM: the GM can end the expedition | Player B: a player can't end the expedition |
 | `expedition.endAt` | simple | GM: the GM can end the expedition at a place | Player B: a player can't end the expedition at a place |
+| `expedition.fastTravel` | simple | GM: the GM can travel fast to a place | Player A: a player can't travel fast to a place<br>Outsider: an outsider can't travel fast to a place |
 | `expedition.fullRest` | simple | GM: the GM can give the party a full rest | Player A: a player can't give the party a full rest |
 | `expedition.method` | simple | GM: the GM can change the exploration method | Player A: a player can't change the exploration method<br>Outsider: an outsider can't change the exploration method |
 | `expedition.safePaths` | simple | GM: the GM can lead the party out by safe paths | Player A: a player can't lead the party out by safe paths |

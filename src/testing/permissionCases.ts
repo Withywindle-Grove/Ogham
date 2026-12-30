@@ -86,6 +86,7 @@ import {
   endExpedition,
   endExpeditionAt,
   endDowntime,
+  fastTravel,
   nextPartOfDay,
   startDowntime,
   endSession,
@@ -1815,6 +1816,19 @@ export const permissionCases: PermissionCase[] = [
     const { campaignId, placeId } = await w.freshIdlePlace();
     return { campaignId, mode: 'dungeon', placeId };
   }, true),
+  // Fast travel (#2255): a start, so the GM's.
+  rule('the GM can travel fast to a place', 'gm', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 3600 };
+  }, true),
+  rule("a player can't travel fast to a place", 'playerA', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 3600 };
+  }, false),
+  rule("an outsider can't travel fast to a place", 'outsider', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 0 };
+  }, false),
   rule('the GM can move a group to a place picked by id (Where now?)', 'gm', setPlace, async (w) => {
     const row = await w.freshPlace();
     return { campaignId: w.campaignId, group: 1, name: '', placeId: row.placeId };

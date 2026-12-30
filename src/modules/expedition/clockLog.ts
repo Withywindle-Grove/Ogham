@@ -208,6 +208,13 @@ export const startExpeditionSentence: LogSentence = (entry, { by }) => {
   const place = entry.events.find((e) => e.targetTable === 'expedition_places' && e.before === null)?.after?.name;
   return by(`started an expedition${typeof place === 'string' && place ? ` at ${place}` : ''}${went > 0 ? ` (${went === 1 ? '1 character' : `${went} characters`} went)` : ''}`);
 };
+// Fast travel (#2255): Start's own line, then the time on the road, from the clock's change in the same request.
+export const fastTravelSentence: LogSentence = (entry, told) => {
+  const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks');
+  const seconds = Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0);
+  const started = startExpeditionSentence(entry, told);
+  return started && seconds > 0 ? started.replace(/\.$/, `, after ${timeWords(seconds)} on the road.`) : started;
+};
 const endedSentence = (entry: LogEntry, { by, names }: Parameters<LogSentence>[1], at = '') => {
   const change = entry.events.find((e) => e.targetTable === 'expeditions');
   const ended = change?.after ?? changeOf(entry).after;

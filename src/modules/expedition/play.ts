@@ -24,7 +24,7 @@ import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from 
 import type { TurnClock } from './placeKnowledge.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
-import { advanceSentence, endDowntimeSentence, endExpeditionAtSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
+import { advanceSentence, endDowntimeSentence, endExpeditionAtSentence, endExpeditionSentence, endSessionSentence, fastTravelSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
 import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
@@ -503,6 +503,44 @@ export function shownAgainWords(count: number): string {
   return `, ${count === 1 ? '1 piece' : `${count} pieces`} shown again`;
 }
 
+/** Who goes, where and how: what both starts take. */
+type StartInput = { campaignId: string; mode: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null; who?: readonly string[] | null };
+
+/** A place picked from a pack (pull request 2) is made (or found) in this same request, one line and one Undo; else the place picked. */
+async function startPlaceOf(db: Db, input: StartInput): Promise<CommandResult<string | null>> {
+  if (!input.packEntry) return ok(input.placeId ?? null);
+  const made = await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables);
+  return made.ok ? ok(made.value.id) : made;
+}
+
+/** What follows a start at a place: the GM's way of exploring there in the start's own request, then what was shown there last time. */
+async function settleAtStart(db: Db, user: CurrentUser, input: StartInput, started: Expedition): Promise<CommandResult<Started>> {
+  const visits = await db
+    .from('group_places')
+    .select('id, group_number, place_id')
+    .eq('campaign_id', input.campaignId)
+    .eq('expedition_id', started.id)
+    .eq('undone', false)
+    .eq('moved_on', false)
+    .order('group_number');
+  // The expedition stands either way; a failed seeding says so rather than hiding the start.
+  const notBack = (message: string) => failed<Started>(`The expedition started, but the pieces shown last time couldn't be brought back: ${message}`);
+  if (visits.error) return notBack(visits.error.message);
+  // The expedition stands and its place's pieces still come back if the choice couldn't be kept; it is said at the end.
+  const startedAt = (visits.data ?? []).find((v) => v.place_id)?.place_id;
+  const chosen = input.exploration && startedAt ? await chooseWayInRequest(db, String(startedAt), input.exploration) : null;
+  let backShown = 0;
+  for (const visit of visits.data ?? []) {
+    if (!visit.place_id) continue;
+    // Its own request (a new id and name), as after Where now?: the shows are one line of their own, undone on their own.
+    const back = await backAtPlace.run(taggedDb(db, { type: backAtPlace.name, level: 'verbose' }), user, { campaignId: input.campaignId, row: { id: String(visit.id) } });
+    if (!back.ok) return notBack(back.message);
+    backShown = Math.max(backShown, back.value);
+  }
+  if (chosen && !chosen.ok) return failed(`The expedition started, but the way of exploring couldn't be kept: ${chosen.message}`);
+  return ok({ ...started, backShown });
+}
+
 /**
  * Start expedition: one tap plus a mode (D21) and an optional Where? (DG1: a recent place or a typed name); the
  * database keeps the clock's time and who went, and the place for the GM only (DG9), and the campaign goes into
@@ -518,15 +556,14 @@ export const startExpedition = defineCommand({
   describe: startExpeditionSentence,
   // Undo marks the expedition it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
   undo: ['making'],
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
+  target: (input: StartInput & { place?: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
     const place = input.place?.trim() ?? '';
-    // A place picked from a pack (pull request 2): made (or found) in this same request, one line and one Undo.
-    const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
-    if (made && !made.ok) return made;
-    const placeId = made ? made.value.id : input.placeId;
+    const picked = await startPlaceOf(db, input);
+    if (!picked.ok) return picked;
+    const placeId = picked.value;
     const who = input.who ? { who: [...input.who] } : {};
     // With a place id (M8b slice 0: a place picked from a pack, which may share its name with another), that place.
     const started = await rpcRow(
@@ -536,31 +573,32 @@ export const startExpedition = defineCommand({
       toExpedition,
     );
     if (!started.ok) return started;
-    if (!place && !placeId) return ok({ ...started.value, backShown: 0 });
-    const visits = await db
-      .from('group_places')
-      .select('id, group_number, place_id')
-      .eq('campaign_id', input.campaignId)
-      .eq('expedition_id', started.value.id)
-      .eq('undone', false)
-      .eq('moved_on', false)
-      .order('group_number');
-    // The expedition stands either way; a failed seeding says so rather than hiding the start.
-    const notBack = (message: string) => failed<Started>(`The expedition started, but the pieces shown last time couldn't be brought back: ${message}`);
-    if (visits.error) return notBack(visits.error.message);
-    // The expedition stands and its place's pieces still come back if the choice couldn't be kept; it is said at the end.
-    const startedAt = (visits.data ?? []).find((v) => v.place_id)?.place_id;
-    const chosen = input.exploration && startedAt ? await chooseWayInRequest(db, String(startedAt), input.exploration) : null;
-    let backShown = 0;
-    for (const visit of visits.data ?? []) {
-      if (!visit.place_id) continue;
-      // Its own request (a new id and name), as after Where now?: the shows are one line of their own, undone on their own.
-      const back = await backAtPlace.run(taggedDb(db, { type: backAtPlace.name, level: 'verbose' }), user, { campaignId: input.campaignId, row: { id: String(visit.id) } });
-      if (!back.ok) return notBack(back.message);
-      backShown = Math.max(backShown, back.value);
-    }
-    if (chosen && !chosen.ok) return failed(`The expedition started, but the way of exploring couldn't be kept: ${chosen.message}`);
-    return ok({ ...started.value, backShown });
+    return place || placeId ? settleAtStart(db, user, input, started.value) : ok({ ...started.value, backShown: 0 });
+  },
+});
+
+/**
+ * Fast travel (#2255; TWN14): Start expedition on a known road. In one request those who go leave, the clock moves by the
+ * GM's travel time (0 or more; every dawn on the road counts, for those who stay too), and the party stands at the place:
+ * one line, one Undo. The place is one of the campaign's, or one from a pack; the rest is as in `startExpedition`.
+ */
+export const fastTravel = defineCommand({
+  name: 'expedition.fastTravel',
+  describe: fastTravelSentence,
+  // Undo marks the expedition and the visits it made undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
+  target: (input: StartInput & { travelSeconds: number }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, started: Started) => expeditionRow(started),
+  run: async (db, user, input): Promise<CommandResult<Started>> => {
+    const picked = await startPlaceOf(db, input);
+    if (!picked.ok) return picked;
+    if (!picked.value) return failed('Pick where the party goes.');
+    const started = await rpcRow(
+      db.rpc('fast_travel', { campaign: input.campaignId, mode_id: input.mode, place: picked.value, travel_seconds: input.travelSeconds, ...(input.who ? { who: [...input.who] } : {}) }),
+      toExpedition,
+    );
+    return started.ok ? settleAtStart(db, user, input, started.value) : started;
   },
 });
 
@@ -914,7 +952,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, endExpeditionAt, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, fastTravel, endExpedition, endExpeditionAt, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

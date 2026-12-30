@@ -21,6 +21,8 @@
 // And 122 to 125 (#2265): the GM's words on an item that Wren left at a service there, before its day and after it came back,
 // the service, and words that the GM changed before anyone could read them.
 // And 132 and 133 (#2254): the place that Wren leaves for while Ash stays in that town, and what is shown there.
+// And 142 and 143 (#2255): the place that Wren comes to by Fast travel while Ash stays, and the GM's name of one that Wren
+// suggests.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -43,7 +45,8 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
-import { advanceTimeBy, endExpedition, endExpeditionAt, loadScene, startExpedition } from '../../src/modules/expedition/play.ts';
+import { advanceTimeBy, endExpedition, endExpeditionAt, fastTravel, loadScene, startExpedition } from '../../src/modules/expedition/play.ts';
+import { sendSceneSuggestion } from '../../src/modules/expedition/sceneSuggestions.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
@@ -175,6 +178,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   // Ash stays in the market while Wren goes (#2254).
   132: { what: 'the name of the place where the party went without Ash (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table places, column name' },
   133: { what: 'an open paragraph of that place (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
+  // Then Wren travels fast, without Ash, by two places (#2255).
+  142: { what: 'the name of the place where Wren came by Fast travel, without Ash (#2255)', told: ['A'], tells: 'function places_to_suggest', gm: 'table places, column name' },
+  143: { what: "the GM's name of the place that Wren suggested by its name for players (#2255)", told: [], gm: 'table places, column name' },
 };
 
 /**
@@ -600,6 +606,18 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   await sweepHere('the weir, without Ash');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.showRow', world.gm.id, { table: 'place_row_shows', id: foam! })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.start', world.gm.id, { table: 'expeditions', id: without.id })), authorUserId: world.gm.id });
+  // Fast travel, again without Ash (#2255): to a place, and on to one with a name for players, which Wren then suggests.
+  const byRoad = { pack_id: null, pack_entry_id: null };
+  const ford = await placeRow(`The ${mark(142)} ford`, '', byRoad);
+  const kiln = await placeRow(`The ${mark(143)} kiln`, '', { ...byRoad, players_name: 'The old kiln' });
+  const fast = await gm(fastTravel, { campaignId, mode: 'wilderness', placeId: ford, travelSeconds: 0, who: [world.wrenId] });
+  const there = await goTo(kiln, '');
+  const wrenPlays: CharacterRef = { id: world.wrenId, campaignId, ownerType: 'user', ownerUserId: world.playerA.id, approval: 'approved', archived: false };
+  const asked = await did(world.playerA, sendSceneSuggestion, { character: wrenPlays, what: { kind: 'travel', place: kiln } });
+  await sweepHere('the kiln, without Ash');
+  await did(world.playerA, undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'sceneSuggestion.send', world.playerA.id, { table: 'scene_suggestions', id: asked })), authorUserId: world.playerA.id });
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.set', world.gm.id, { table: 'group_places', id: there })), authorUserId: world.gm.id });
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.fastTravel', world.gm.id, { table: 'expeditions', id: fast.id })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // The expedition ends at a place a day away whose name the GM keeps (#2251), and is taken back too.

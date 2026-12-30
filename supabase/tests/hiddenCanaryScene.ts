@@ -100,6 +100,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
       ...['visited_place_names', 'place_card_for_players'].flatMap((read) => [`function ${read}`, `function scene_for_players, part ${read}`]),
       'function scene_now_for_players, part place_card_for_players', // The players' two small reads (#2318, #2336).
       'function scene_ways_for_players, part visited_place_names',
+      'function places_to_suggest', // The same list, for a player's Suggest in a town (#2255).
     ],
     gm: 'table places, column players_name',
   },

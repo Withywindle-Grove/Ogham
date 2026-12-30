@@ -339,5 +339,8 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       return { data: made, error: null };
     },
   };
-  return { rpcs, placesKnown, townParts, whereOf, namesTo, keyNow, stayInTowns };
+  /** Whether private.characters_in_towns has this character: in a town, with no expedition under way for them. */
+  const isInTown = (campaign: unknown, actor: unknown): boolean => inTowns(campaign).some((c) => c.actor.id === actor);
+
+  return { rpcs, placesKnown, townParts, isInTown, whereOf, namesTo, keyNow, stayInTowns };
 }

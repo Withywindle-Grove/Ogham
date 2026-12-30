@@ -6739,6 +6739,7 @@ export type Database = {
           passed_at: string | null
           passed_by: string | null
           path: Json | null
+          place_id: string | null
           player_user_id: string | null
           rest_length: string | null
           route_id: string | null
@@ -6762,6 +6763,7 @@ export type Database = {
           passed_at?: string | null
           passed_by?: string | null
           path?: Json | null
+          place_id?: string | null
           player_user_id?: string | null
           rest_length?: string | null
           route_id?: string | null
@@ -6785,6 +6787,7 @@ export type Database = {
           passed_at?: string | null
           passed_by?: string | null
           path?: Json | null
+          place_id?: string | null
           player_user_id?: string | null
           rest_length?: string | null
           route_id?: string | null
@@ -6821,6 +6824,13 @@ export type Database = {
             columns: ["passed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
             referencedColumns: ["id"]
           },
           {
@@ -9332,6 +9342,8 @@ export type Database = {
           mine: boolean
           passed: boolean
           path: Json
+          place_id: string
+          place_name: string
           rest_length: string
           route_id: string
           said_at: string
@@ -9357,6 +9369,7 @@ export type Database = {
           passed_at: string | null
           passed_by: string | null
           path: Json | null
+          place_id: string | null
           player_user_id: string | null
           rest_length: string | null
           route_id: string | null
@@ -9389,6 +9402,7 @@ export type Database = {
           passed_at: string | null
           passed_by: string | null
           path: Json | null
+          place_id: string | null
           player_user_id: string | null
           rest_length: string | null
           route_id: string | null
@@ -9421,6 +9435,7 @@ export type Database = {
           passed_at: string | null
           passed_by: string | null
           path: Json | null
+          place_id: string | null
           player_user_id: string | null
           rest_length: string | null
           route_id: string | null
@@ -9574,6 +9589,18 @@ export type Database = {
         Returns: Json
       }
       visited_place_names: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          above: Json
+          at: number
+          group_number: number
+          kind: string
+          place_id: string
+          place_name: string
+          place_number: string
+        }[]
+      }
+      places_to_suggest: {
         Args: { as_player?: string; campaign: string }
         Returns: {
           above: Json
@@ -11549,6 +11576,39 @@ export type Database = {
           place_name?: string
           seen_version?: number
           transit_seconds?: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          ended_at: number | null
+          ended_safe: boolean | null
+          id: string
+          mode: string
+          safe_paths: boolean
+          session_id: string | null
+          started_at: number
+          started_by: string | null
+          steps_from: number | null
+          summary: Json | null
+          undone: boolean
+          updated_at: string
+          version: number
+          who_went: string[]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fast_travel: {
+        Args: {
+          campaign: string
+          mode_id: string
+          place: string
+          travel_seconds: number
+          who?: string[]
         }
         Returns: {
           campaign_id: string
