@@ -1,5 +1,6 @@
 // For the database tests of a request that arrives twice at the same moment under one request id (#1607, #1092, #2030):
-// a client that carries a request's id, and two copies of a request made to overlap.
+// a client that carries a request's id, and two copies of a request made to overlap. And for those of two saves that block
+// each other (#2183, #1512, #2185): a change made to lose a deadlock, and the database's count of them.
 import { expect } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -41,6 +42,25 @@ export async function holdWhile(steps: string, until?: string, last = ''): Promi
   }
   return { ended };
 }
+
+/**
+ * Another session that makes the next change of the campaign a deadlock's loser: it holds the campaign's tick until the
+ * change waits for it at its commit, then asks for `changed`, a row that the change holds. The change has waited longer,
+ * so it is the one that the database stops. `ended` fails when this session was stopped in its place.
+ */
+export const stopTheNextChange = (campaignId: string, changed: string) =>
+  holdWhile(
+    `perform 1 from public.campaign_ticks where campaign_id = '${campaignId}' and user_id is null for update;`,
+    `count(*) filter (where s.wait_event_type = 'Lock' and s.query = 'COMMIT') >= 1`,
+    `perform pg_sleep(0.3); perform 1 from ${changed} for update;`,
+  );
+
+/**
+ * How many deadlocks the database has counted. It counts late, so poll for one that must come; on a shared database
+ * another run's deadlock counts too, so ask for "at least".
+ */
+export const deadlocks = () =>
+  (JSON.parse(runSql(sqlTarget(), 'select deadlocks::int as n from pg_stat_database where datname = current_database()')) as { n: number }[])[0]!.n;
 
 /**
  * Sends two copies of one request while another session holds a row both need to finish their first write, so neither
