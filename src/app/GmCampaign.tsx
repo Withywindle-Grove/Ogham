@@ -98,6 +98,8 @@ import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingPopUps, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { PlayerPageHeader, type HeaderData } from './playerPage/PlayerPageHeader.tsx';
+import { QuietGuard, TabGuard } from './TabGuard.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
@@ -109,6 +111,7 @@ import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { SwitchedOffLines, useSwitchedOffFlags, type SwitchedOffFlags } from './SwitchedOffFlag.tsx';
 
@@ -219,6 +222,8 @@ export function GmCampaign({
   // The Scene's header (scene-build SB2, #1670): the top row leaves its places while Scene is open, and SceneTime fills them.
   const sceneHeader = useSceneHeaderHost();
   const scene = section === 'scene' ? sceneHeader : undefined;
+  // What the top row says while the Scene is broken (#2694): the Scene fills it otherwise.
+  const faultHeader: HeaderData = { db, campaignId: campaign.id, header: sceneHeader, stored: undefined, setting, units: campaignUnits(settings, setting?.rulesSets ?? []), settings, inMore: null };
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -526,6 +531,8 @@ export function GmCampaign({
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
+    // A broken Scene leaves this strip out, and never takes the other sections with it (#2694); each section tries it.
+    <QuietGuard key={section}>
     <WithoutWaiting>
     <SceneTime
       db={db}
@@ -540,6 +547,7 @@ export function GmCampaign({
       }}
     />
     </WithoutWaiting>
+    </QuietGuard>
   );
 
   if (stashOpen) {
@@ -767,6 +775,8 @@ export function GmCampaign({
         </div>
       )}
       <div className="gm__main">
+        {/* A fault in a section stays in it (#2694); leaving it lets the fault go. */}
+        <TabGuard key={section} header={section === 'scene' ? <PlayerPageHeader data={faultHeader} /> : undefined}>
         {section === 'scene' ? (
           <>
             {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
@@ -993,6 +1003,7 @@ export function GmCampaign({
           </div>
           </BookFaces>
         )}
+        </TabGuard>
       </div>
     </section>
           </BelowTopRowProvider>

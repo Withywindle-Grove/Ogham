@@ -5,8 +5,7 @@
 // CampaignLog wraps a campaign's screens: the TopRow finds it and shows the button. Live updates (2026-10-24):
 // any new log entry this person may see, from another device, bumps `version` (once per burst), and so does each
 // command of this device when it answers (its own lines then bump nothing, 2026-12-06), so the screens
-// behind reload their data in place (useLogVersion); a change to the campaign's setting rules also forgets the
-// kept copy of them.
+// behind reload their data in place (useLogVersion); changed setting rules also make it forget the kept copy.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
@@ -17,6 +16,7 @@ import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
+import { TabGuard } from './TabGuard.tsx';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
@@ -295,7 +295,7 @@ export function LogSheet({ onClose, above = null }: { onClose: () => void; /** W
   return (
     <LogPanel onClose={onClose}>
       {above}
-      <LogView db={log.db} user={log.user} campaignId={log.campaignId} onChanged={log.changed} />
+      <TabGuard><LogView db={log.db} user={log.user} campaignId={log.campaignId} onChanged={log.changed} /></TabGuard>
     </LogPanel>
   );
 }

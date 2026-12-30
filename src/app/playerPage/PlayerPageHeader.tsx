@@ -89,7 +89,8 @@ export function PlayerPageHeader({ data: { db, campaignId, header, stored, setti
   );
 }
 
-export type OwnMenu = { onEdit: () => void; onYourCharacters: () => void };
+/** `onEdit` is left out where there is nothing to open: an approved character's broken tab (#2694). */
+export type OwnMenu = { onEdit?: () => void; onYourCharacters: () => void };
 
 /** ⋯ on a player's own tab (#1844; 99-P27, Q16): Edit and Your characters. Every other row is under ≡, Messages with them. */
 function OwnPageMenu({ onEdit, onYourCharacters }: OwnMenu) {
@@ -97,9 +98,11 @@ function OwnPageMenu({ onEdit, onYourCharacters }: OwnMenu) {
     <div className="own-page-menu book-faces">
       <MoreMenu label="Character options">
         <MenuItems>
-          <MenuItem icon="edit" onClick={onEdit}>
-            Edit
-          </MenuItem>
+          {onEdit && (
+            <MenuItem icon="edit" onClick={onEdit}>
+              Edit
+            </MenuItem>
+          )}
           <MenuItem icon="players" onClick={onYourCharacters}>
             Your characters
           </MenuItem>
