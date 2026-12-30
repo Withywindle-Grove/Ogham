@@ -272,7 +272,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardBox = useRef<HTMLElement>(null);
   const fromKey = useRef(false);
   useEffect(() => {
-    if (reading && fromKey.current) scrollIntoViewOwn(cardBox.current?.firstElementChild, { block: 'nearest' });
+    if (reading && fromKey.current) scrollIntoViewOwn(cardBox.current?.querySelector('.read-ahead'), { block: 'nearest' });
     fromKey.current = false;
   }, [aheadAt, reading]);
   const readFromKey = (entryId: string) => {

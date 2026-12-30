@@ -208,9 +208,9 @@ for (const size of SIZES) {
         await key.getByRole('button', { name: '3 The breakwater' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('region', { name: /^Reading ahead: 3\. The breakwater/ })).toBeVisible();
-        // Both buttons are on the screen, the top row not over them.
+        // Both buttons are on the screen, the card's inset over them clear of the top row.
         const back = page.getByRole('button', { name: 'Back to the Scene' });
-        await expect.poll(() => back.evaluate((el) => { const b = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + 2)); })).toBe(true);
+        await expect.poll(() => back.evaluate((el) => { const b = el.getBoundingClientRect(); return el.closest('.place-page__card')!.contains(document.elementFromPoint(b.x + b.width / 2, b.y - 12)); })).toBe(true);
         await page.screenshot({ path: shot('2387-from-the-key') });
       });
     });

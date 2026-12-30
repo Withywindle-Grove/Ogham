@@ -43,6 +43,16 @@
   max-inline-size: 100%;
 }
 
+/* Brought into view after a tap on the map's key (#2387), it keeps the card's inset under the top row. */
+.read-ahead {
+  scroll-margin-top: var(--space-4);
+}
+
+/* While the strip shows, the top row's room is this margin too (TopRow.css). */
+html:has(.top-row__fold-next) .gm__main .read-ahead {
+  scroll-margin-top: calc(var(--top-row-h, 0px) + var(--space-4));
+}
+
 .read-ahead > :is(.button-primary, .button-secondary) {
   min-block-size: var(--tap-hp);
   font-family: var(--font-heading);
