@@ -7,11 +7,12 @@ import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from './purse.ts';
 import { putAddedAway, takeBackAdded } from './addedNotes.ts';
 import { divideStash } from './stashDivide.ts';
 import { loadTierSentence, showAllSentence } from './itemLog.ts';
-import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem } from './inventory.ts';
+import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, takeBackItem, tellItem, untellItem, useItem } from './inventory.ts';
 
 export function registerInventory(registry: CommandRegistry): void {
   registry.register(addItem);
   registry.register(removeItem);
+  registry.register(takeBackItem);
   registry.register(setItemQty);
   registry.register(useItem);
   registry.register(setWeaponMode);
