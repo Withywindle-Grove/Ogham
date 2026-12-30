@@ -10,7 +10,7 @@ const PARTY_XP_TABLES = new Set(['party_xp_lines']);
 // The rows the level notice's gate reads (LU9; review of #1049, nit 3): a character's given levels, trainings and level
 // records, the mentors, the requests a training is asked in, and the campaign's mode and clock (an expedition or a
 // session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
-const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions'];
+const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'earlier_rolls', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions'];
 // Counts of their own, each going up once after a burst of log lines about its tables: a part that reads by one reads
 // nothing for any other line. `levelScene`: the level's tile on the Scene, which leaves the clock's own moves out, so
 // Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689).

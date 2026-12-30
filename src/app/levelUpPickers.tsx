@@ -7,7 +7,7 @@ import { readExpertise, type Expertise } from '../modules/characters/expertise.t
 import { firstSpellsPlan, knownOnTable, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
-import { levelRollPlan, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
+import { growthSteps, levelRolled, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -19,6 +19,7 @@ import { characterFigures } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import type { LevelUpPicks } from './levelUpConfirm.ts';
+import { classRoll, growthRoll, type GrowthRoll } from './levelRolls.ts';
 import { levelLanguages } from './moreLanguages.ts';
 import { useLevelRollPicker } from './LevelRollPicker.tsx';
 import { useTraitListPicker } from './traitListPicker.tsx';
@@ -40,6 +41,8 @@ export interface LevelUpPickers {
   itemName: (itemId: string) => string | undefined;
   /** The class's roll at each level (#2569); null without, or when this device can't read its table. */
   roll?: LevelRollPlan | null;
+  /** The kindred's growth (#2569); null without, its `plan` null when this device can't read its table. */
+  growth?: GrowthRoll | null;
   /** The languages the class may pick one of (#2569), as a list to pick from; null without. */
   languages?: TraitList | null;
 }
@@ -50,6 +53,11 @@ export function ChoicePicker({ choice, level, picks, pickers, rules, onPicks, on
   if (choice.kind === 'roll') {
     if (!pickers.roll) return <Missing name={choice.name} onClose={onClose} />;
     return <RollPicker title={title} plan={pickers.roll} start={picks.roll ?? []} level={level} rules={rules} onDone={(roll) => onPicks({ ...picks, roll })} onClose={onClose} />;
+  }
+  if (choice.kind === 'growth') {
+    const plan = pickers.growth?.plan;
+    if (!plan) return <Missing name={choice.name} onClose={onClose} />;
+    return <RollPicker title={title} plan={plan} start={growthSteps(plan, picks.growth)} level={level} rules={rules} onDone={(steps) => onPicks({ ...picks, growth: levelRolled(plan, steps).words })} onClose={onClose} />;
   }
   if (choice.kind === 'language') {
     if (!pickers.languages) return <Missing name={choice.name} onClose={onClose} />;
@@ -88,7 +96,8 @@ function PickerPopUp({ title, body, hint, rules, onDone, onClose }: { title: str
   );
 }
 
-function RollPicker({ title, plan, start, level, rules, onDone, onClose }: { title: string; plan: LevelRollPlan; start: readonly LevelRollStep[]; level: number; rules?: ReactNode; onDone: (steps: LevelRollStep[]) => void; onClose: () => void }) {
+/** The pop-up of a roll (the class's, or a growth), for the level taken now or, from Experience, for one before it (#2569). */
+export function RollPicker({ title, plan, start, level, rules, onDone, onClose }: { title: string; plan: LevelRollPlan; start: readonly LevelRollStep[]; level: number; rules?: ReactNode; onDone: (steps: LevelRollStep[]) => void; onClose: () => void }) {
   const picker = useLevelRollPicker({ plan, start, level, onDone });
   return <PickerPopUp title={title} body={picker.body} hint={null} rules={rules} onDone={picker.done} onClose={onClose} />;
 }
@@ -155,7 +164,7 @@ function ExpertisePicker({ title, level, setup, saved, chosen, onDone, onClose }
   );
 }
 
-function Missing({ name, onClose }: { name: string; onClose: () => void }) {
+export function Missing({ name, onClose }: { name: string; onClose: () => void }) {
   return (
     <Dialog label={name} onClose={onClose}>
       <p className="reading">{`The choices for ${name} aren't in the setting rules this device can read. Ask your GM.`}</p>
@@ -174,6 +183,25 @@ export interface LevelUpCharacter {
   raceRef: string | null;
   expertise?: unknown;
   spellBook: unknown;
+}
+
+/** What the class's and the kindred's entries read (the open books), for a character at a level. */
+export function entryContextOf(setting: CampaignSetting, character: LevelUpCharacter, level: number): EntryContext {
+  const now = characterFigures(setting, { ...character, level }, []);
+  return {
+    all: setting.all,
+    rulesSets: setting.rulesSets,
+    packName: (id) => {
+      const pack = setting.packs.find((p) => p.packId === id);
+      return pack?.shortName ?? pack?.name ?? '';
+    },
+    packTitles: (id) => setting.packs.find((p) => p.packId === id)?.sourceTitles ?? {},
+    scores: {},
+    label: (key) => now.abilityName(key).short,
+    raceRef: character.raceRef,
+    classRef: character.classRef,
+    level,
+  };
 }
 
 /** The preview's reader and the pickers' data, for one level of a character in the campaign's setting. */
@@ -232,17 +260,18 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const cantripPlan: FirstSpellsPlan | null =
     full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : newPowers }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) } : null;
   // The class's roll at each level (#2569): the class's list names it, and its word for one says what the roll is for.
-  const inPlay = entriesInPlay(setting.all);
   const roll = read.choices.some((c) => c.kind === 'roll')
-    ? levelRollPlan(now.klass, to, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: inPlay.filter((e) => e.kind === 'spellList'), tables: inPlay.filter((e) => e.kind === 'table') }, [...book])
+    ? classRoll(setting, now.klass, to, [...book])
     : null;
+  const growth = growthRoll(setting, now.race, character);
   // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
   const named = (c: PreviewChoice): PreviewChoice => {
     if (c.kind === 'known' && full) return { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) };
     if (c.kind === 'roll' && roll) return { ...c, name: roll.name, ...(roll.one ? { sub: `A roll for a new ${roll.one}` } : {}) };
+    if (c.kind === 'growth' && growth) return { ...c, name: growth.name };
     return c;
   };
-  const preview: LevelUpPreview = { ...read, choices: read.choices.map(named) };
+  const preview: LevelUpPreview = { ...read, choices: read.choices.filter((c) => c.kind !== 'growth' || growth).map(named) };
   const setup = expertiseSetup(now.klass, setting.rulesSets);
   const pickers: LevelUpPickers = {
     traitList: (id) => traitLists.find((l) => l.id === id),
@@ -251,21 +280,8 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     expertise: setup ? { setup, saved: readExpertise(character.expertise) } : null,
     itemName,
     roll,
+    growth,
     languages: read.choices.some((c) => c.kind === 'language') ? levelLanguages(setting, character, now.klass) : null,
   };
-  const entryCtx: EntryContext = {
-    all: setting.all,
-    rulesSets: setting.rulesSets,
-    packName: (id) => {
-      const pack = setting.packs.find((p) => p.packId === id);
-      return pack?.shortName ?? pack?.name ?? '';
-    },
-    packTitles: (id) => setting.packs.find((p) => p.packId === id)?.sourceTitles ?? {},
-    scores: {},
-    label: (key) => now.abilityName(key).short,
-    raceRef: character.raceRef,
-    classRef: character.classRef,
-    level: to,
-  };
-  return { preview, pickers, entryCtx };
+  return { preview, pickers, entryCtx: entryContextOf(setting, character, to) };
 }

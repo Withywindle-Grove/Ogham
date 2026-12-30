@@ -1,4 +1,4 @@
-// The pop-up of a class's roll at each level (#2569, part 1; sheets 2-a-roll-that-can-miss, approved 30 Dec 2026): the
+// The pop-up of a class's roll at each level, and of a kindred's growth (#2569; sheets 2-a-roll-that-can-miss, approved 30 Dec 2026): the
 // roll to make, the table's own note, the tapped table; a row that leads to a second table opens it under the first, in
 // the same pop-up. "Already yours" stands under a row the character has, which can be tapped all the same. A miss is a
 // made choice. Done stands alone, the whole foot wide (#2404), and says what to roll while a table waits.
@@ -41,7 +41,7 @@ export function useLevelRollPicker({ plan, start, level, onDone }: { plan: Level
                 key: row.key,
                 range: row.range,
                 name: rowWords(row),
-                line: row.spells.length > 0 && row.spells.every((s) => plan.held.includes(s.id)) ? 'Already yours' : undefined,
+                line: row.yours ? 'Already yours' : undefined,
                 warn: row.lacks ? `Not among your setting's ${row.lacks === 'spell' ? 'spells' : 'tables'}` : undefined,
                 picked: picked?.key === row.key,
                 onPick: () => {

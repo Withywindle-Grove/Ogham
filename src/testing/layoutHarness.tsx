@@ -3003,25 +3003,7 @@ if (p1Page && p1Head) {
         });
     }
     if (signs) {
-      const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-pack-p1-fen-${kind}-${String(found.id)}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
-      const bright = [['herons-eye', 'Heron’s Eye'], ['cold-wick', 'Cold Wick'], ['marsh-door', 'Marsh Door'], ['quiet-oar', 'Quiet Oar']] as const;
-      const others = [['small-sign', 'Damp Thumb'], ['deep-sign', 'The Drowned Bell']] as const;
-      warden.data = { ...(warden.data as Record<string, unknown>), languagesAtLevels: { levels: [4, 8, 12] }, spellcasting: { listId: 'fen-signs', runeRoll: 'new-sign' } };
-      for (const [id, name] of [...bright, ...others]) add('spell', { id, name, blurb: 'Drawn once a day in wet ash.', range: '30 feet' });
-      add('spellList', { id: 'fen-signs', name: 'Fen signs', levelNames: { 1: { one: 'sign', many: 'signs' } }, levels: [{ level: 1, spells: [...bright, ...others].map(([id]) => id) }] });
-      if (levelUpFlag !== 'previewsignsnone') add('table', {
-        id: 'new-sign', name: 'A new sign', die: '2d4', gmOnly: false, columns: ['2d4', 'What comes'],
-        note: 'Wardens of levels 4 to 7 add 1 to the roll, and from level 8 they add 2.',
-        rows: [
-          { roll: '2-3', result: 'The lamps stay dark: no sign' },
-          { roll: '4-6', result: 'One small sign', tableId: 'small-signs' },
-          { roll: '7-8', result: 'One bright sign', tableId: 'bright-signs' },
-          { roll: '9+', result: 'One deep sign', tableId: 'deep-signs' },
-        ],
-      });
-      add('table', { id: 'bright-signs', name: 'Bright signs', die: 'd4', gmOnly: false, rows: bright.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
-      if (levelUpFlag !== 'previewsignslack') add('table', { id: 'small-signs', name: 'Small signs', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 4, result: 'Damp Thumb', spells: ['small-sign'] }] });
-      add('table', { id: 'deep-signs', name: 'Deep signs', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 4, result: 'The Drowned Bell', spells: ['deep-sign'] }] });
+      (await import('./layoutLevelRolls.ts')).addSigns(world, levelUpFlag === 'previewsignsnone' ? { lacks: 'first' } : levelUpFlag === 'previewsignslack' ? { lacks: 'small' } : {});
       rules.data = { ...(rules.data as Record<string, unknown>), languages: { common: ['Common'], list: [{ id: 'eelish', name: 'Eelish' }, { id: 'heronspeech', name: 'Heronspeech' }, { id: 'low-marsh', name: 'Low Marsh' }] } };
       Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { spell_book: ['cold-wick'] });
       if (levelUpFlag === 'previewsignsnone') {
@@ -3041,6 +3023,10 @@ if (p1Page && p1Head) {
       },
     });
   }
+  // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels
+  // (layoutLevelRolls.ts), alone or with &levelUp=previewsigns.
+  const rollsFlag = new URLSearchParams(window.location.search).get('rolls');
+  if (rollsFlag) (await import('./layoutLevelRolls.ts')).addRolls(world, { character: p1Id, flag: rollsFlag, signs });
   // &levelUp=logged (LU12b, #834; page 75, 75-F2): the log holds Wren's level 4, taken by Sam with Dame Orrin's
   // training, and the GM's Undo of it on top. Invented names and figures.
   if (levelUpFlag === 'logged') {

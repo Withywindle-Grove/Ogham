@@ -143,6 +143,8 @@ export function levelConfirmOf({
     cantrips: [...picks.cantrips],
     ...(picks.roll ? { roll: { steps: picks.roll, spells: [...rolled], added: fresh } } : {}),
     ...(picks.language ? { language: picks.language } : {}),
+    // The database adds it to the growths in the character's details.
+    ...(picks.growth ? { growth: [picks.growth] } : {}),
     ...(picks.expertise ? { expertise: picks.expertise } : {}),
     words: [...gains],
   };
@@ -215,6 +217,8 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
   const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
   const roll = rollOf(picks.roll);
   const language = traitPicksOf(picks.language);
+  // Only where the level still asks for one (the kindred may have changed since).
+  const growth = preview.choices.some((c) => c.kind === 'growth') ? strings(picks.growth)[0] : undefined;
   const hpText = typeof picks.hp === 'string' ? picks.hp : null;
   return {
     hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
@@ -224,6 +228,7 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
     expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
     ...(roll ? { roll: roll.steps } : {}),
     ...(language.length > 0 ? { language } : {}),
+    ...(growth ? { growth } : {}),
   };
 }
 
@@ -248,4 +253,6 @@ export interface LevelUpPicks {
   roll?: LevelRollStep[];
   /** The language picked (#2569); left out, none yet. */
   language?: TraitPick[];
+  /** The growth rolled, in its table's words (#2569); left out, not rolled yet. */
+  growth?: string;
 }

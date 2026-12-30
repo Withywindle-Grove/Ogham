@@ -23,7 +23,7 @@ import { confirmLevel, type LevellingCharacter } from '../modules/characters/lev
 import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { levelRolled } from '../modules/characters/levelRoll.ts';
-import { classEntry } from '../modules/characters/listEntries.ts';
+import { classEntry, raceEntry } from '../modules/characters/listEntries.ts';
 import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
@@ -70,6 +70,7 @@ export function LevelUpSheet({
   initial,
   sourceOf,
   onRules,
+  onKindred,
   onConfirm,
   onClose,
   drawn = false,
@@ -83,6 +84,8 @@ export function LevelUpSheet({
   sourceOf: (source: string | null) => string | null;
   /** The open book beside the ✕, your class's level rules (lu-21): the class's entry; left out, no book. */
   onRules?: () => void;
+  /** The open book beside the ✕ of a growth: the kindred's entry (#2569); left out, no book. */
+  onKindred?: () => void;
   /**
    * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
    * says it comes next. A refusal it answers with (the database's reason) is said in the pop-up from Confirm (92-8).
@@ -246,7 +249,7 @@ export function LevelUpSheet({
             level={to}
             picks={picks}
             pickers={pickers}
-            rules={onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}
+            rules={picking.kind === 'growth' ? onKindred && <RuleBookButton label="Your kindred’s rules" onOpen={onKindred} /> : onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}
             onPicks={(next) => {
               setPicks(next);
               setPicking(null);
@@ -300,7 +303,7 @@ export function LevelUpPreview({
   // With `taking`, the level is pinned as the preview opens (review of #1049 delta, nit 1).
   const [pinned] = useState(character.level + 1);
   const moved = !!taking && character.level + 1 !== pinned;
-  const [rules, setRules] = useState(false);
+  const [rules, setRules] = useState<'class' | 'kindred' | null>(null);
   // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
   const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
   const toast = useToast();
@@ -362,7 +365,7 @@ export function LevelUpPreview({
   const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
   const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
   const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
-  const entry = rules ? classEntry(built.entryCtx, character.classRef) : null;
+  const entry = rules === 'class' ? classEntry(built.entryCtx, character.classRef) : rules ? raceEntry(built.entryCtx, character.raceRef) : null;
   return (
     <>
       <LevelUpSheet
@@ -372,7 +375,8 @@ export function LevelUpPreview({
         pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
         {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
         sourceOf={sourceOf}
-        {...(character.classRef ? { onRules: () => setRules(true) } : {})}
+        {...(character.classRef ? { onRules: () => setRules('class') } : {})}
+        {...(character.raceRef ? { onKindred: () => setRules('kindred') } : {})}
         {...(take
           ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => take(picks, made, foot) }
           : onConfirm
@@ -387,7 +391,7 @@ export function LevelUpPreview({
       />
       {entry && (
         <SheetScope.Provider value={false}>
-          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} asSheet />
+          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(null)} asSheet />
         </SheetScope.Provider>
       )}
     </>

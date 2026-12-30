@@ -23,6 +23,7 @@ export function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: L
     const rolled = pickers.roll && levelRolled(pickers.roll, picks.roll ?? []);
     return rolled?.done ? `${choice.name}: ${rolled.words}` : null;
   }
+  if (choice.kind === 'growth') return picks.growth ? `${choice.name}: ${picks.growth}` : null;
   if (choice.kind === 'language') {
     const said = languagePicked(picks, pickers);
     return said ? `${choice.name}: ${said}` : null;
@@ -40,13 +41,13 @@ export function languagePicked(picks: LevelUpPicks, pickers: LevelUpPickers): st
 /** The word at a choice's right: Roll for a power rolled on its class's own table (106-7) and for a roll of its own (#2569), else Choose; Change once made. */
 export function choiceAct(choice: PreviewChoice, made: boolean): 'Change' | 'Roll' | 'Choose' {
   if (made) return 'Change';
-  return choice.kind === 'roll' || (choice.kind === 'known' && choice.rolled) ? 'Roll' : 'Choose';
+  return choice.kind === 'roll' || choice.kind === 'growth' || (choice.kind === 'known' && choice.rolled) ? 'Roll' : 'Choose';
 }
 
 /**
  * A made choice's description line (75-E2): one picked entry with words of its own gives them ("Walk the soft fen at
  * full speed"); a roll that led to a second table gives the first one's words ("One bright sign"); else the choice keeps
- * its own line, which a roll and a language made do not need (#2569).
+ * its own line, which a roll, a growth and a language made do not need (#2569).
  */
 export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: LevelUpPickers): string | undefined {
   if (choice.kind === 'trait') {
@@ -55,7 +56,7 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
     const blurb = only && 'entryId' in only ? pickers.traitList(choice.listId)?.entries.find((e) => e.id === only.entryId)?.blurb : undefined;
     if (blurb) return blurb;
   }
-  if (choice.kind === 'language') return undefined;
+  if (choice.kind === 'language' || choice.kind === 'growth') return undefined;
   if (choice.kind === 'roll') return (pickers.roll && levelRolled(pickers.roll, picks.roll ?? []).before) || undefined;
   return choice.sub || undefined;
 }

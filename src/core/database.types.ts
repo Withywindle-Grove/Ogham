@@ -14,6 +14,76 @@ export type Database = {
   }
   public: {
     Tables: {
+      earlier_rolls: {
+        Row: {
+          actor_event_id: string | null
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          level: number
+          picks: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_event_id?: string | null
+          actor_id: string
+          campaign_id: string
+          class_index?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          level: number
+          picks?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_event_id?: string | null
+          actor_id?: string
+          campaign_id?: string
+          class_index?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          level?: number
+          picks?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "earlier_rolls_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "earlier_rolls_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "earlier_rolls_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       grid_moves: {
         Row: {
           at_col: number
@@ -8442,6 +8512,37 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      roll_earlier_level: {
+        Args: {
+          actor: string
+          at_level: number
+          campaign: string
+          class_at: number
+          kind: string
+          picks: Json
+        }
+        Returns: {
+          actor_event_id: string | null
+          actor_id: string
+          campaign_id: string
+          class_index: number
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          level: number
+          picks: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "earlier_rolls"
           isOneToOne: true
           isSetofReturn: false
         }

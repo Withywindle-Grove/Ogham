@@ -1,10 +1,11 @@
 // A roll a class makes at each level after the first (#2569, part 1; drawing approved 30 Dec 2026): `spellcasting.runeRoll`
 // names a table; the row tapped may lead to a second table, and a row that leads nowhere and gives no spell is a miss,
 // which is a made choice too. The player rolls at the table and taps: nothing is added up, and a row the character has
-// already may come again. Pure.
+// already may come again. A kindred's growth (part 2) is the same roll, on one table that gives words. Pure.
 import { levelNameOf } from './levelNames.ts';
 import { resultColumn, rowRange, spellChoice, type SpellChoice, type SpellEntry } from './firstSpells.ts';
 import { readRow, readTable, rowLeadsTo, tableLookup } from '../expedition/tables.ts';
+import { rangeOf, type CreationTable } from './kindredTables.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { knownListId } from '../library/minorCaster.ts';
 
@@ -19,6 +20,8 @@ export interface LevelRollRow {
   /** The row's words, else the name of the table it opens. */
   result: string;
   spells: SpellChoice[];
+  /** The character has what it gives: the row says so, and can be tapped all the same. */
+  yours: boolean;
   next: string | null;
   /** What the setting rules on this device lack, so the row can't be taken: one of its spells, or the table it names. */
   lacks: 'spell' | 'table' | null;
@@ -44,8 +47,6 @@ export interface LevelRollPlan {
   tables: Record<string, LevelRollTable>;
   /** The class's id and its list's, for a spell's words by class. */
   keys: string[];
-  /** The spells the character has: such a row says so, and can be tapped all the same. */
-  held: string[];
 }
 
 /** A row tapped, by its table. */
@@ -112,13 +113,31 @@ export function levelRollPlan(
       const second = opens(named);
       const next = second ? named : null;
       const range = rowRange(raw);
-      return { key: range || String(at + 1), range, result: text(raw.result) || (second?.name ?? ''), spells, next, lacks: spells.some((s) => !s.entry) ? 'spell' : (linked || named) && !next && spells.length === 0 ? 'table' : null };
+      return { key: range || String(at + 1), range, result: text(raw.result) || (second?.name ?? ''), spells, yours: spells.length > 0 && spells.every((s) => held.includes(s.id)), next, lacks: spells.some((s) => !s.entry) ? 'spell' : (linked || named) && !next && spells.length === 0 ? 'table' : null };
     });
     tables[id] = { id, name: found.name, die: text(found.data.die), column: resultColumn(found.data.columns), note: text(found.data.note), rows };
     for (const row of rows) if (row.next) add(row.next);
   };
   add(wanted);
-  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWord(list), first: wanted, tables, keys, held: [...held] } : null;
+  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWord(list), first: wanted, tables, keys } : null;
+}
+
+/** The words a growth's row puts on the sheet, as the character's details keep them (`cleanDetails`: 200 letters at most). */
+const growthWords = (row: { text: string }): string => row.text.trim().slice(0, 200).trim();
+
+/** The roll of a kindred's growth on its one table (#2569, part 2): each row gives its words. `held`: the growths on the sheet. */
+export function growthPlan(table: CreationTable, name: string, held: readonly string[]): LevelRollPlan {
+  const rows = table.rows.map((row): LevelRollRow => {
+    const result = growthWords(row);
+    return { key: rangeOf(row), range: rangeOf(row), result, spells: [], yours: held.includes(result), next: null, lacks: null };
+  });
+  return { name, one: null, first: table.id, tables: { [table.id]: { id: table.id, name: table.name, die: table.die, column: resultColumn(table.columns), note: table.description, rows } }, keys: [] };
+}
+
+/** The step that marks a growth already chosen, so its pop-up opens on it; none when its table no longer has it. */
+export function growthSteps(plan: LevelRollPlan, words: string | undefined): LevelRollStep[] {
+  const row = plan.tables[plan.first]?.rows.find((r) => r.result === words);
+  return row ? [{ table: plan.first, row: row.key }] : [];
 }
 
 /** The roll so far: the tables on show, each with the row tapped in it, and what it came to. */

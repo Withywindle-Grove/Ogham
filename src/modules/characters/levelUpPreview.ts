@@ -9,7 +9,7 @@
 //     own table change (Changed), and a patron's garb tier reached with the new spell level (New, given free; lu-27).
 //   Choices: a trait list whose `atLevels` holds the new level, for the class (G-263, lu-23); Learn a spell from
 //     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); the class's roll at each
-//     level (`runeRoll`, #2569); new expertise points; a language (`languagesAtLevels`, #2569). In the book's order: the
+//     level (`runeRoll`, #2569); new expertise points; a language (`languagesAtLevels`, #2569); the kindred's growth (`tables.growth`, #2569). In the book's order: the
 //     spells and the skills, then the other traits.
 // The figures come in worked out at each level by the caller (the sheet's own `characterFigures`), so the preview reads
 // exactly what the sheet will. Pure.
@@ -101,7 +101,9 @@ export type PreviewChoice =
   | { kind: 'roll'; key: string; name: string; count: number; sub: string }
   | { kind: 'expertise'; key: string; name: string; count: number; sub: string }
   /** One more language (`languagesAtLevels`, #2569). */
-  | { kind: 'language'; key: string; name: string; count: number; sub: string };
+  | { kind: 'language'; key: string; name: string; count: number; sub: string }
+  /** The kindred's growth, one roll at each level (`tables.growth`, #2569); the sheet names it by its table. */
+  | { kind: 'growth'; key: string; name: string; count: number; sub: string };
 
 export interface LevelUpPreview {
   from: number;
@@ -116,7 +118,7 @@ export interface LevelUpPreview {
 
 const andList = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : (words[0] ?? ''));
 /** "levels 4, 8 and 12"; a long run without a gap is said short: "each level from 3 to 14". */
-const levelsInWords = (levels: readonly number[]) =>
+export const levelsInWords = (levels: readonly number[]) =>
   levels.length > 3 && levels.every((level, at) => level === levels[0]! + at) ? `each level from ${levels[0]} to ${levels[levels.length - 1]}` : `${levels.length === 1 ? 'level' : 'levels'} ${andList(levels.map(String))}`;
 /** What a roll made at every level says of itself, where the pack has no word for one of what it gives. */
 export const ROLL_EACH_LEVEL = 'A roll, as at every level';
@@ -289,6 +291,8 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   // One more language at the class's levels (#2569).
   const tongues = languageLevelsOf(klass);
   if (tongues?.levels.includes(to)) out.push({ kind: 'language', key: 'language', name: 'Languages', count: 1, sub: `Pick 1 more. You pick at ${levelsInWords(tongues.levels)}` });
+  // The kindred's growth at each level, whatever the class (#2569).
+  if (isRecord(input.race?.tables) && text(input.race.tables.growth)) out.push({ kind: 'growth', key: 'growth', name: 'Growth', count: 1, sub: ROLL_EACH_LEVEL });
   return out;
 }
 
