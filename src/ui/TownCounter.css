@@ -34,8 +34,13 @@
   color: var(--muted);
 }
 
-.town-counter__here {
+.town-counter__here,
+.town-counter__keeper {
   overflow-wrap: anywhere;
+}
+
+.town-counter__keeper {
+  font-weight: var(--weight-book-name);
 }
 
 @media (min-width: 900px) {
@@ -86,6 +91,10 @@
 
 .counter-table .counter-table__act {
   inline-size: calc(var(--tap) * 3 + var(--space-4));
+}
+
+.counter-table--gm th:last-child {
+  text-align: center;
 }
 
 .counter-words {
@@ -144,5 +153,12 @@
 
   .counter-table td:empty {
     display: none;
+  }
+
+  /* The GM's (M50): the name, then the switch at the left and the price at the right. */
+  .counter-table--gm.book-table--stack td:first-child {
+    grid-column: 1 / -1;
+    min-block-size: 0;
+    padding-block-start: var(--space-2);
   }
 }
