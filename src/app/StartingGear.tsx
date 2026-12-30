@@ -81,7 +81,8 @@ import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem } from './AddItem.tsx';
-import { bundleOf, copyOf, forSale } from './itemCopy.ts';
+import { forSale } from '../modules/library/forSale.ts';
+import { bundleOf, copyOf } from './itemCopy.ts';
 import { garb, garbDue, give, idsOnce, notBoughtWords, picks as picksTo, putBack, take, trinket as trinketTo } from './gearChanges.ts';
 import { gearOf } from './gearOf.ts';
 import { packWith, type OwedGroup, type Rec } from './gearOwed.ts';
@@ -408,7 +409,7 @@ export function StartingGear({
         const said = [...check.blocked, ...check.warnings.map((w) => w.message || 'Your setting warns about this.'), ...(check.stopsCasting ? [check.stopsCasting.reason] : [])];
         return said.length > 0 ? said.join(' ') : null;
       },
-      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), hands: handsOn, container: hasBackpack !== null },
+      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), shield: mine.some((l) => l.equipped && l.details.slot === 'shield'), hands: handsOn, container: hasBackpack !== null },
     );
   }
   /**

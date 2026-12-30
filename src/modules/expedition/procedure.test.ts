@@ -292,15 +292,18 @@ describe('point to point (p2p-6)', () => {
   });
 
   // Purpose (the plan's flag 10, ruled 2026-11-18, "Day weather"): in point to point the setting's day weather runs,
-  // rolled once a day whatever the step's unit: by turns it comes once in a day's turns, not every turn and not never,
-  // where the setting's own turn mode has no weather at all.
-  it('rolls the setting’s day weather once a day, even by turns', () => {
+  // rolled once a day whatever the step's unit: by turns it comes at dawn (#2464), once in a day's turns, not every turn
+  // and not never, where the setting's own turn mode has no weather at all.
+  it('rolls the setting’s day weather once a day, at dawn, even by turns', () => {
     const wet = { ...byTurn, situation: { choices: on } };
+    const dawn = DAY / 4;
     expect(weatherFor(wet)).toMatchObject({ rollEvery: { value: 1, unit: 'day' }, tables: { any: 'weather-any' } });
-    expect(weatherNow(wet)).toMatchObject({ period: 0, startsAt: 0, endsAt: DAY, tableId: 'weather-any' });
-    expect(weatherNow({ ...wet, now: DAY + TURN })).toMatchObject({ period: 1, startsAt: DAY, endsAt: 2 * DAY });
+    expect(weatherNow(wet)).toMatchObject({ period: 0, startsAt: 0, endsAt: dawn, tableId: 'weather-any' });
+    expect(weatherNow({ ...wet, now: DAY + TURN })).toMatchObject({ period: 1, startsAt: dawn, endsAt: DAY + dawn });
     const turnsInDay = DAY / TURN;
-    expect(pressNext(wet, turnsInDay - 1).flatMap((t) => t.prompts.filter((p) => p.kind === 'weather'))).toEqual([]);
+    // The one turn that asks is the one that reaches dawn; the last turn before the next dawn has not asked again.
+    const asked = pressNext(wet, turnsInDay + dawn / TURN - 1).flatMap((t) => t.prompts.filter((p) => p.kind === 'weather').map(() => t.to));
+    expect(asked).toEqual([dawn]);
     const day = nextSteps(wet, turnsInDay)!;
     expect(day.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ tableId: 'weather-any', count: 1 }]);
     expect(nextSteps(wet, 2 * turnsInDay)!.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ count: 2 }]);
@@ -395,6 +398,14 @@ describe('a day-by-day mode from a pack', () => {
     expect(gloam.prompts.find((p) => p.kind === 'weather')).toMatchObject({ kind: 'weather', tableId: 'gloam-weather' });
     const mist = nextStep({ ...roam, situation: { ...roam.situation, specialSeasons: ['mistwane'] } })!;
     expect(mist.prompts.find((p) => p.kind === 'weather')).toMatchObject({ kind: 'weather', tableId: 'step-weather-wet' });
+  });
+
+  // Purpose (#2432): a special season that borrows a season with no table of its own takes the table of any season, as that
+  // season itself does in the calendar.
+  it('a special season borrows the weather of a season that has only the table of any season', () => {
+    const rules = { ...roam.rules, specialSeasons: [{ id: 'dusk', name: 'Dusk', weatherTableId: null, weatherFrom: 'midwinter', encounterSwap: null, effects: null }] };
+    const dusk = nextStep({ ...roam, rules, situation: { ...roam.situation, season: 'wet', specialSeasons: ['dusk'] } })!;
+    expect(dusk.prompts.find((p) => p.kind === 'weather')).toMatchObject({ kind: 'weather', tableId: 'weather-any' });
   });
 
   it('weather: the step’s table by season wins, then the rules set’s by season; with its option off, the weather step is skipped entirely', () => {

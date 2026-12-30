@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { timeUnits } from './clock.ts';
 import { readExploration, readWeather } from './modes.ts';
 import { weatherNow, type Expedition } from './procedure.ts';
-import { budgetNameOf, mayEnterWeather, sessionRollDue, weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
+import { WEATHER_ICON_CASES, WEATHER_ICON_TAGS } from '../../testing/weatherIconCases.ts';
+import { budgetNameOf, mayEnterWeather, toWeatherRoll, weatherIconOf, weatherRolledByOf, weatherTagLines } from './weatherPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const DAY = 86400;
@@ -17,29 +18,22 @@ function wading(mode: Record<string, unknown> = {}, rules: Record<string, unknow
 }
 
 describe("which step's weather is due (A12: it lasts until the next rollEvery step)", () => {
-  it('the first day of an expedition is step 0; each day after is the next step; rollEvery of 2 days spans two', () => {
+  // Purpose: rolled once a day, the first step ends at the next dawn and each later one begins at dawn (#2464; all the
+  // cases: weatherDay.test.ts); rolled every two days, the steps count from the expedition's start.
+  it('the first day of an expedition is step 0; each dawn after begins the next step; rollEvery of 2 days spans two', () => {
     const daily = wading({}, { weather: { tables: { any: 'fen-sky' }, tags } });
-    expect(weatherNow(daily)).toMatchObject({ period: 0, startsAt: 2 * DAY, endsAt: 3 * DAY, tableId: 'fen-sky', waitingForSeason: false });
-    expect(weatherNow({ ...daily, now: 3 * DAY + 5 })).toMatchObject({ period: 1, startsAt: 3 * DAY });
+    expect(weatherNow(daily)).toMatchObject({ period: 0, startsAt: 2 * DAY, endsAt: 2.25 * DAY, tableId: 'fen-sky', waitingForSeason: false });
+    expect(weatherNow({ ...daily, now: 3 * DAY + 5 })).toMatchObject({ period: 1, startsAt: 2.25 * DAY, endsAt: 3.25 * DAY });
     const every2 = wading({}, { weather: { tables: { any: 'fen-sky' }, rollEvery: { value: 2, unit: 'day' } } });
     expect(weatherNow({ ...every2, now: 3 * DAY + 5 })).toMatchObject({ period: 0, endsAt: 4 * DAY });
     expect(weatherNow({ ...every2, now: 4 * DAY })).toMatchObject({ period: 1 });
   });
 
-  // Purpose (SB6, "at the start of each day and each session unless the pack says otherwise"): a day's weather is asked
-  // for again when a session starts after its roll, and not once it is rolled in that session; no roll yet, no session,
-  // or a pack that rolls on its own beat asks for nothing more.
-  it('a new session asks for the day’s weather again, unless the pack rolls on another beat', () => {
+  // Purpose: the sheet says "Rolled at the start of each day." only for a pack that rolls once a day.
+  it('says whether the weather is rolled once a day, or on another beat of the pack’s', () => {
     const daily = weatherNow(wading({}, { weather: { tables: { any: 'fen-sky' } } }))!;
     const every2 = weatherNow(wading({}, { weather: { tables: { any: 'fen-sky' }, rollEvery: { value: 2, unit: 'day' } } }))!;
     expect([daily.daily, every2.daily]).toEqual([true, false]);
-    const session = { startedAt: '2026-12-02T19:00:00+00:00' };
-    const before = { rolledAt: '2026-12-01T21:00:00Z' };
-    expect(sessionRollDue(daily, before, session)).toBe(true);
-    expect(sessionRollDue(daily, { rolledAt: '2026-12-02T19:05:00Z' }, session)).toBe(false);
-    expect(sessionRollDue(every2, before, session)).toBe(false);
-    expect(sessionRollDue(daily, null, session)).toBe(false);
-    expect(sessionRollDue(daily, before, null)).toBe(false);
   });
 
   it('a season-keyed table waits for the season ("Waiting for the GM to set the season"), offering the tables to pick from; a season reads its own', () => {
@@ -90,25 +84,29 @@ describe('each tag in plain words (A11)', () => {
   });
 });
 
-describe("the weather state's icon (DT2: an optional `icon` on a weather tag, from a fixed set)", () => {
-  const known = readWeather({
-    tables: {},
-    tags: { drizzle: { name: 'Drizzle', icon: 'rain' }, gale: { name: 'Gale', icon: 'wind' }, murk: { name: 'Murk', icon: 'lantern' }, damp: { name: 'Damp' } },
-  })!.tags;
+describe("the weather's icon (std-29, #2459; DT2: from a fixed set, on the row and on a tag)", () => {
+  const known = readWeather({ tables: {}, tags: WEATHER_ICON_TAGS })!.tags;
 
-  // Purpose: a tag's icon is read only from the fixed set (clear, cloudy, rain, storm, snow, fog, wind); another word
-  // or none reads as none, so the tile falls back to the built cloud.
+  // Purpose: a tag's icon is read only from the fixed set (WEATHER_ICONS); another word or none reads as none, so the
+  // tile falls back to the cloud.
   it('reads an icon from the fixed set, and none for another word or none', () => {
     expect(known.drizzle!.icon).toBe('rain');
+    expect(known.rime!.icon).toBe('cold');
     expect(known.murk!.icon).toBeNull();
     expect(known.damp!.icon).toBeNull();
   });
 
-  // Purpose: today's weather shows the icon of the first of its tags that carries one; none of them: null (the cloud).
-  it("today's icon is the first of its tags with one", () => {
-    expect(weatherIconOf(['damp', 'gale', 'drizzle'], known)).toBe('wind');
-    expect(weatherIconOf(['damp', 'murk', 'unknown-tag'], known)).toBeNull();
-    expect(weatherIconOf([], known)).toBeNull();
+  // Purpose: the row's own icon wins; without it the first of the tags that carries one; none: null (the cloud). A word
+  // the app does not know, should a roll ever hold one, reads as none.
+  it.each(WEATHER_ICON_CASES)('$what', ({ row, kept, shows }) => {
+    const roll = toWeatherRoll({ id: 'w', result: row.result, tags: row.tags ?? [], icon: row.icon });
+    expect([roll.icon, weatherIconOf(roll, known)]).toEqual([kept, shows]);
+  });
+
+  // Purpose: a roll from a database with no such column yet, or from before it, shows as before: its tag's icon.
+  it('a roll with no icon field shows its tag’s icon', () => {
+    const roll = toWeatherRoll({ id: 'w', result: 'Wet gusts', tags: ['gale'] });
+    expect([roll.icon, weatherIconOf(roll, known)]).toEqual([null, 'wind']);
   });
 });
 

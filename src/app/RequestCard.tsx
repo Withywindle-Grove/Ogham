@@ -47,7 +47,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
+import { ButtonRow, Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -69,6 +69,8 @@ import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
+import '../ui/RaisedTile.css';
+import { SmallName } from '../ui/SmallName.tsx';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -334,7 +336,8 @@ export function EscapeRollCard({ request, onEnter, forName, bare = false }: { re
     if (done) setChanging(false);
   }
   return (
-    <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
+    // On the page, until the roll is in, it is to be resolved before the party moves on (std-28): not in Urgent, nor the GM's own form.
+    <article className={`request request--waiting${!sent && !bare && !forName ? ' request--due raised-tile--glowing' : ''}`} aria-label={`Leave the dungeon: ${whose} escape roll`}>
       {!bare && <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>}
       <p className="request__text">{escapeRollWords(prompt)}</p>
       {sent ? (
@@ -601,17 +604,10 @@ function GmRequestCardBody({
           </button>
         )}
         {entering && <EscapeRollCard request={request} forName={who === 'The party' ? 'the party' : who} onEnter={enterFor} />}
-        <div className="request__chips" role="group" aria-label="Outcome">
-          <Chip pressed={out} onClick={() => setOut(true)}>
-            Out safely
-          </Chip>
-          <Chip pressed={!out} onClick={() => setOut(false)}>
-            Lost below
-          </Chip>
-        </div>
+        <ButtonRow<'out' | 'lost'> label="Outcome" options={[{ value: 'out', label: 'Out safely' }, { value: 'lost', label: 'Lost below' }]} value={out ? 'out' : 'lost'} onChange={(picked) => setOut(picked === 'out')} />
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
@@ -626,6 +622,7 @@ function GmRequestCardBody({
               })
             }
           >
+            <Icon name="messages" size={20} />
             Send
           </button>
         </div>
@@ -693,14 +690,18 @@ function GmRequestCardBody({
           </>
         )}
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="pack__actions">
           {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
           <ButtonGroup>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              <Icon name="cancel" size={24} />
+              No
+            </button>
             <button
               type="button"
               className="button-secondary"
@@ -713,10 +714,6 @@ function GmRequestCardBody({
               <Icon name="check-mark" size={24} />
               Yes
             </button>
-            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-              <Icon name="cancel" size={24} />
-              No
-            </button>
           </ButtonGroup>
         </div>
       </li>
@@ -728,14 +725,18 @@ function GmRequestCardBody({
       <p className="pack__name">{`${who} asks`}</p>
       <p className="request__text">{`“${request.text}”`}</p>
       <div className="field">
-        <label className="label" htmlFor={noteId}>
-          A note for them
+        <label htmlFor={noteId}>
+          <SmallName>A note for them</SmallName>
         </label>
         <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="pack__actions">
         {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
         <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={24} />
+            No
+          </button>
           <button
             type="button"
             className="button-secondary"
@@ -743,10 +744,6 @@ function GmRequestCardBody({
           >
             <Icon name="check-mark" size={24} />
             Yes
-          </button>
-          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            <Icon name="cancel" size={24} />
-            No
           </button>
         </ButtonGroup>
       </div>

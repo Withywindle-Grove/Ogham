@@ -22,7 +22,7 @@ const SCHEMES = ['light', 'dark'] as const;
 
 async function openGallery(page: Page, theme: string, row: number) {
   await page.goto(`/gallery.html?theme=${theme}`);
-  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(8);
+  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(9);
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));

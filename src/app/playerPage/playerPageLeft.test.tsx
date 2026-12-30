@@ -12,6 +12,7 @@ import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER, type P1Head } from '../../testing/layoutP1Character.ts';
 import { addLeft, ITEM_POWER, TURNING, type LeftFlag } from '../../testing/layoutPlayerLeft.ts';
 import { openTab } from '../../testing/playerTabs.ts';
+import { ICON_SET } from '../../ui/iconSet.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { createAppRegistry } from '../commandRegistry.ts';
@@ -109,14 +110,46 @@ describe('what stands at the left of the new Player tab (#1835)', () => {
   });
 
   // Purpose: the kinds stand in their order, spells, abilities, items, each with its quiet line; a torch that can't be
-  // lit, because another light burns, is still a weapon to wield.
+  // lit, because another light burns, is gear to hold (Francis, 30 Dec 2026; it said Wield before).
   it('draws the ten pinned things of 99-P2 in order, with their lines and buttons', async () => {
     await open({ left: 'ten' });
     expect(names()).toEqual(['Marsh light', 'Hush', 'Reed whisper', 'Steady flame', 'Heron thoughts', 'Eel knife', 'Wand of reeds', 'Moss draught', 'Reed torch', 'Heron oil']);
     expect(names().map((n) => line(n!))).toEqual([
       'd6 +2 turns, 30 paces', 'Ready', 'Not ready today', 'Back each day', 'Back each day', expect.stringMatching(/^d20 \+\d to hit, d4 damage$/), '3 charges left', '2 left', expect.stringMatching(/d4 damage$/), '1 left',
     ]);
-    expect(texts('.hand-row__act')).toEqual(['Cast', 'Cast', 'Cast', 'Use', 'Use', 'Wield', 'Use', 'Drink', 'Wield', 'Use']);
+    expect(texts('.hand-row__act')).toEqual(['Cast', 'Cast', 'Cast', 'Use', 'Use', 'Wield', 'Use', 'Drink', 'Hold', 'Use']);
+  });
+
+  // Purpose (Francis, 30 Dec 2026): a flask of oil is gear, in hand or pinned: no sword, Hold and not Wield, and its
+  // damage is the fire's; a vial that no light burns says plain damage. Each roll has its die before it, a weapon's too.
+  it('draws gear that can be thrown as gear, with the die before each roll', async () => {
+    await open({ left: 'flask' });
+    const paths = (el: Element | null | undefined) => el?.querySelector('path')?.getAttribute('d');
+    const flask = ICON_SET['round-bottom-flask'].d;
+    const held = [...document.querySelectorAll('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Oil flask'));
+    expect(paths(held?.querySelector('.weapon-tile__icon'))).toBe(flask);
+    expect(held?.textContent).toMatch(/d8 fire damage, if lit/);
+    expect(paths(row('Oil flask').querySelector('.hand-row__icon'))).toBe(flask);
+    expect(line('Oil flask')).toMatch(/^d20 \+\d to hit, d8 fire damage, if lit$/);
+    expect(line('Blessed water')).toMatch(/^d20 \+\d to hit, d8 damage$/);
+    expect(['Eel knife', 'Oil flask', 'Blessed water'].map((n) => row(n).querySelector('.hand-row__act')?.textContent?.trim())).toEqual(['Wield', 'Hold', 'Hold']);
+    const dice = (el: Element | undefined) => [...(el?.querySelectorAll('.die-glyph') ?? [])].map((g) => g.getAttribute('data-die'));
+    expect([dice(held), dice(row('Oil flask')), dice(row('Eel knife')), dice(row('Marsh light'))]).toEqual([['20', '8'], ['20', '8'], ['20', '4'], ['6']]);
+    expect(within(row('Oil flask')).getByRole('button', { name: 'Hold Oil flask' })).toBeTruthy();
+    const torch = [...document.querySelectorAll('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Reed torch'));
+    expect(paths(torch?.querySelector('.weapon-tile__icon'))).toBe(ICON_SET.torch.d);
+  });
+
+  // Purpose (#2579): the pop-up of a held flask has the flask in the quiet ink of gear, the die before each roll, and
+  // names the fire, not the flask, as what does the damage.
+  it('says in the pop-up that the fire does the damage', async () => {
+    const user = await open({ left: 'flask' });
+    await user.click([...document.querySelectorAll<HTMLElement>('.player-page .weapon-tile')].find((t) => t.textContent?.startsWith('Oil flask'))!);
+    const popup = await screen.findByRole('dialog');
+    const damage = within(popup).getByRole('region', { name: 'Roll 1d8 for fire damage, if lit' });
+    expect(damage.textContent).toMatch(/^d8 fire damage, if litFired8$/);
+    expect(damage.querySelector('.die-glyph')?.getAttribute('data-die')).toBe('8');
+    expect(popup.textContent).not.toMatch(/weapon/i);
   });
 
   // Purpose: up to five uses are marks, one each; more are one mark and a count. The words say the count aloud.
@@ -241,36 +274,53 @@ it('follows the GM’s inventory setting when nothing else changes', async () =>
 describe('the player’s own order', () => {
   const pins = () => (play().pins as { key: string }[]).map((p) => p.key);
 
-  // Purpose: Move up and Move down keep to their kind, and step over a pin that does not show (its spell is gone).
+  /** An arrow key on a row's hidden slider: the way to move it without dragging. */
+  const press = async (user: Awaited<ReturnType<typeof open>>, name: string, key: 'ArrowUp' | 'ArrowDown') => {
+    act(() => screen.getByRole('slider', { name: `Move ${name}` }).focus());
+    await user.keyboard(`{${key}}`);
+  };
+
+  // Purpose: the arrow keys move a spell among the spells, and step over a pin that does not show (its spell is gone).
   it('moves a spell down among the spells, over a pin that does not show', async () => {
     const user = await open();
     expect(names().slice(0, 4)).toEqual(['Marsh light', 'The Lady of the Lanterns’ light on drowned stone', 'Hush', 'Reed whisper']);
-    await user.click(tap('Marsh light'));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).queryByRole('button', { name: /^Move Marsh light up/ })).toBeNull();
-    await user.click(within(sheet).getByRole('button', { name: /^Move Marsh light down/ }));
+    await press(user, 'Marsh light', 'ArrowDown');
     await waitFor(() => expect(pins()).toEqual(['gone-spell', 'lady-lanterns', 'marsh-light', 'hush', 'reed-whisper']));
     await waitFor(() => expect(names()[1]).toBe('Marsh light'));
   });
 
-  // Purpose: an ability moves up among the abilities; the last has no Move down, though items stand under it.
+  // Purpose: the arrow keys move an ability among the abilities; the last goes no further down, though items stand under it.
   it('moves an ability up among the abilities only', async () => {
     const user = await open({ left: 'ten' });
-    await user.click(tap('Heron thoughts'));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).queryByRole('button', { name: /^Move Heron thoughts down/ })).toBeNull();
-    await user.click(within(sheet).getByRole('button', { name: /^Move Heron thoughts up/ }));
+    // The last of its kind, with items under it: down changes nothing, at once (a move shows before it is saved).
+    const shown = names();
+    expect(shown.indexOf('Heron thoughts')).toBeLessThan(shown.length - 1);
+    await press(user, 'Heron thoughts', 'ArrowDown');
+    expect(names()).toEqual(shown);
+    await press(user, 'Heron thoughts', 'ArrowUp');
     await waitFor(() => expect(pins().slice(3)).toEqual(['Heron thoughts', 'Steady flame']));
     expect(names().slice(3, 5)).toEqual(['Heron thoughts', 'Steady flame']);
+  });
+
+  // Purpose: the pop-up of a pinned spell and of a pinned ability has no way to move it (#2528): its row in the list has.
+  it('has no moves in a pinned one’s pop-up', async () => {
+    const user = await open({ left: 'ten' });
+    for (const name of ['Hush', 'Heron thoughts']) {
+      await user.click(tap(name));
+      const sheet = within(await screen.findByRole('dialog', { name: new RegExp(name) }));
+      expect(sheet.getByRole('button', { name: 'Unpin' })).toBeTruthy();
+      expect(sheet.queryByText('Order')).toBeNull();
+      expect(sheet.queryByRole('button', { name: /^Move / })).toBeNull();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 
   // Purpose: a move that did not save goes back to where it was, and says so.
   it('puts a move back when it did not save', async () => {
     const user = await open({ left: 'ten' });
-    await user.click(tap('Hush'));
-    const sheet = await screen.findByRole('dialog');
     world.failTable('character_play', 'Failed to fetch');
-    await user.click(within(sheet).getByRole('button', { name: /^Move Hush up/ }));
+    await press(user, 'Hush', 'ArrowUp');
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(pins().slice(0, 2)).toEqual(['marsh-light', 'hush']);
     expect(names().slice(0, 2)).toEqual(['Marsh light', 'Hush']);

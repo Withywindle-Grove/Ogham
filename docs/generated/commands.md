@@ -96,6 +96,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
 | `exploration.choose` | simple | GM: the GM can choose how a place is explored | Player A: a player can't choose how a place is explored<br>Outsider: an outsider can't choose how a place is explored |
+| `exploration.outdoors` | simple | GM: the GM can mark a place outdoors | Player A: a player can't mark a place outdoors<br>Outsider: an outsider can't mark a place outdoors |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
@@ -159,6 +160,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `map.reveal` | simple | GM: the GM can reveal a room to the players | Player A: a player can't reveal part of the map<br>Outsider: an outsider can't reveal part of the map |
 | `map.sendDoors` | none | GM: the GM can send which door of a level is which way | Player A: a player can't send which door of a level is which way<br>Outsider: an outsider can't send which door of a level is which way |
 | `map.sendDoorsOfLevels` | none | GM: the GM can send the doors of several levels at once | Player A: a player can't send the doors of several levels at once<br>Outsider: an outsider can't send the doors of several levels at once |
+| `map.sendDrawing` | none | GM: the GM can send a group a level's drawing | Player A: a player can't send a level's drawing<br>Outsider: an outsider can't send a level's drawing |
 | `map.sendView` | none | GM: the GM can send players a level's copy of its map | Player A: a player can't send players a level's copy of its map |
 | `map.setView` | verbose | GM: the GM can send a group a level's fogged view | Player A: a player can't change a level's fogged view |
 | `marching.deletePreset` | verbose | Player A: a player can delete a saved order | Player B: a player can't delete a saved order when players can't reorder it |
@@ -166,6 +168,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `marching.savePreset` | verbose | Player A: a player can save the marching order as a preset | Player B: a player can't save a preset when players can't reorder it |
 | `marching.set` | simple | Player A: a player can move the marching order<br>GM: the GM can move the marching order<br>Player B: a player can still move it in a campaign locked before the lock went<br>GM: the GM can move it in a campaign locked before the lock went<br>GM: the GM can move it when players can't reorder it | Outsider: an outsider can't move the marching order<br>Player A: a player can't move it when players can't reorder it<br>Player B: a player can't move it when players can't reorder it, locked or not |
 | `marching.usePreset` | simple | Player B: a player can use a saved preset | Outsider: an outsider can't use a preset |
+| `member.remove` | simple | GM: the GM can remove a player | GM: the GM can't remove themselves<br>Player A: a player can't remove another player<br>Player A: a player can't remove themselves<br>Outsider: an outsider can't remove a player |
 | `member.setActiveCharacter` | simple | Player A: a player can make their own character active | Player A: a player can't make someone else's character active<br>Outsider: an outsider can't pick an active character<br>GM: the GM can't make a player's character that player's active one<br>Player A: a player can't make their waiting character active |
 | `mentor.hide` | simple | GM: the GM can hide a mentor from players | Player B: a player can't hide a mentor |
 | `mentor.mark` | simple | GM: the GM can mark a person a mentor | Player A: a player can't mark a person a mentor |
@@ -193,6 +196,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |
 | `place.addPiece` | verbose | GM: the GM can add a piece to a place | Player A: a player can't add a piece to a place |
 | `place.backAt` | verbose | GM: the GM can bring back what was shown on the last visit | Player B: a player can't bring back a visit's shows |
+| `place.drawGrid` | none | GM: the GM can keep a grid with no map file | Player A: a player can't keep a grid with no map file<br>Outsider: an outsider can't keep a grid with no map file |
 | `place.edit` | verbose | GM: the GM can write the place's description and notes | Player A: a player can't write a place's description |
 | `place.editPiece` | verbose | GM: the GM can edit a piece's kind and text | Player A: a player can't edit a piece |
 | `place.fromPack` | simple | GM: the GM can make a place from an attached pack's location | Player A: a player can't make a place from a pack |
@@ -250,7 +254,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `sceneSuggestion.passOn` | verbose | Player A: the caller can pass a player's suggestion on to the GM | Player B: a player who isn't the caller can't pass one on<br>GM: the GM can't pass one on<br>Outsider: an outsider can't pass one on |
 | `sceneSuggestion.putAway` | verbose | Player B: its writer can take a suggestion back<br>Player A: the caller can put a suggestion away<br>GM: the GM can put a suggestion away | Outsider: an outsider can't put a suggestion away |
 | `sceneSuggestion.send` | verbose | Player B: a player can suggest a wait to the caller<br>Player A: the caller can suggest a wait to the GM | Player B: a player can't suggest as another player's character<br>GM: the GM can't suggest<br>Outsider: an outsider can't suggest |
-| `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
+| `sceneVote.call` | simple | Player A: the caller can call a vote<br>Player B: a player who isn't the caller can call a vote | Player B: a player can't call a vote as another's character<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
 | `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
 | `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
@@ -269,10 +273,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `stash.divide` | simple | Player A: a player can divide the Party stash among the party<br>GM: the GM can divide the Party stash | Outsider: an outsider can't divide the Party stash |
 | `status.add` | simple | GM: the GM can put a status on a player's character<br>GM: the GM can put a status on any character, with a secret timer<br>GM: the GM can put a status on with its caster and the figures of its length<br>GM: the GM can end one status and put another on in one request | Player A: a player can't put a status on their own character<br>Player B: a player can't put a status on someone else's character<br>Player A: a player can't keep a status's timer secret<br>Outsider: an outsider can't put a status on anyone<br>Player A: a player can't put a status on with a caster<br>Player A: a player can't end a status by putting another on |
 | `status.hide` | simple | GM: the GM can hide a shown part of a secret status again | Player A: a player can't hide a part of their own character's secret status<br>Outsider: an outsider can't hide a part of a secret status |
-| `status.remove` | simple | Player A: a player can remove a status from their own character<br>GM: the GM can remove any character's status | Player B: a player can't remove a status from someone else's character |
+| `status.remove` | simple | Player A: a player can remove a status from their own character<br>GM: the GM can remove any character's status<br>GM: the GM can remove a secret condition's status<br>Player A: a player can remove a status whose secret condition is wholly shown | Player B: a player can't remove a status from someone else's character<br>Player A: a player can't remove a secret condition's status from their own character |
 | `status.setTime` | simple | GM: the GM can change a status's time left | Player A: a player can't change the time left of their own character's status<br>Outsider: an outsider can't change a status's time left |
 | `status.show` | simple | GM: the GM can show a secret status's name to the party | Player A: a player can't show their own character's secret status<br>Outsider: an outsider can't show a secret status |
-| `status.step` | simple | Player A: a player can step their own character's status up a level | Player B: a player can't step someone else's status |
+| `status.step` | simple | Player A: a player can step their own character's status up a level<br>Player A: a player can step a secret condition's status up a level<br>GM: the GM can end a secret condition's status by its last step down | Player B: a player can't step someone else's status<br>Player A: a player can't end a secret condition's status by its last step down |
 | `stock.reset` | simple | GM: the GM can reset a shop's stock | Player A: a player can't reset a shop's stock |
 | `stock.set` | simple | GM: the GM can set a thing in stock for the day | Player A: a player can't set a thing in stock<br>Outsider: an outsider can't set a thing in stock |
 | `tables.pin` | verbose | GM: the GM can pin a table for this session | Player A: a player can't pin a table |

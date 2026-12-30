@@ -65,6 +65,18 @@ export async function allOf(locator: Locator, { atLeast }: { atLeast: number }):
   return locator.all();
 }
 
+/** The words and boxes under `root` in an old typeface, by the browser's computed style: the look has Bitter, and Alegreya
+ *  Sans SC for a tile's small name (docs/design/look.md, Typeface). An empty box counts too: its first word has its face. */
+export const oldTypefaces = (root: Locator): Promise<string[]> =>
+  root.evaluate((top) =>
+    [top, ...top.querySelectorAll('*')].flatMap((el) => {
+      const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\p{L}|\d/u.test(n.textContent ?? ''));
+      if ((!own && !el.matches('input, textarea')) || el.getClientRects().length === 0) return [];
+      const face = getComputedStyle(el).fontFamily.split(',')[0]!.replace(/["']/g, '');
+      return /^(Bitter|Alegreya Sans SC)$/.test(face) ? [] : [`${face}: ${el.getAttribute('aria-label') ?? el.textContent}`];
+    }),
+  );
+
 /** Problems with the page as it stands: sideways scrolling, small tap targets, small text. It first waits for the
  *  page to settle (waitForSettled), so each box is measured where it comes to rest. */
 export async function layoutProblems(page: Page): Promise<string[]> {
@@ -116,9 +128,25 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       }
     }
 
-    // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25), but the one named
-    // exception, let through by its selector: a Save tile's and the Armour class tile's at-times line, down to 12 px
-    // and never under (pp-24; 06, Type; `--text-save-line`).
+    // A − + pill stands whole (#2477): −, the number and + wholly inside it, within a pixel, and a typed number inside
+    // its box. The pill cuts off what is wider than it (`overflow: hidden`), so a + that is cut makes nothing scroll.
+    for (const pill of document.querySelectorAll('.stepper')) {
+      if (!visible(pill)) continue;
+      const room = pill.getBoundingClientRect();
+      for (const part of pill.children) {
+        if (!visible(part)) continue; // words for a screen reader alone
+        const at = part.getBoundingClientRect();
+        const over = Math.max(room.left - at.left, at.right - room.right, room.top - at.top, at.bottom - room.bottom);
+        const name = part.getAttribute('aria-label') ?? part.textContent?.trim() ?? '';
+        if (over > 1) problems.push(`− + pill cut off (${Math.round(over)}px past its edge): ${part.tagName.toLowerCase()} "${name}"`);
+        if (part instanceof HTMLInputElement && part.value !== '' && part.scrollWidth > part.clientWidth + 1) {
+          problems.push(`number cut off in its pill (${part.scrollWidth}px in ${part.clientWidth}px): "${part.value}" in "${name}"`);
+        }
+      }
+    }
+
+    // Text sizes: body at least 16px; nothing under 14px (the type scale's floor, ruled 2026-10-25; no
+    // exception since #2574; 06, Type).
     const body = parseFloat(getComputedStyle(document.body).fontSize);
     if (body < 16) problems.push(`body text is ${body}px`);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -128,9 +156,7 @@ export async function layoutProblems(page: Page): Promise<string[]> {
       if (!el || seen.has(el) || !node.textContent?.trim() || !visible(el)) continue;
       seen.add(el);
       const size = parseFloat(getComputedStyle(el).fontSize);
-      if (el.closest('.stat-tile__at-times')) {
-        if (size < 11.95) problems.push(`at-times line under 12px (${size}px): ${describe(el)}`);
-      } else if (size < 13.95) problems.push(`text under 14px (${size}px): ${describe(el)}`);
+      if (size < 13.95) problems.push(`text under 14px (${size}px): ${describe(el)}`);
     }
     return problems;
   });

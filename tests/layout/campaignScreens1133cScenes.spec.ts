@@ -15,7 +15,6 @@
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
 //   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
 //     opens what picking does (R4-6);
-//   * What we know with nothing shared: the fact, and the ⓘ beside it, with no title (R4-60; #1745);
 //   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
 //     sheet's head (a town place's part) (R3-52, both forms).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
@@ -100,7 +99,7 @@ for (const size of [
       await card.getByRole('button', { name: 'Refuse', exact: true }).click();
       await iconFirst(card, 'Refuse');
       await iconFirst(card, 'Cancel');
-      const marks = await card.locator('.gm__actions button svg.icon').evaluateAll((s) => s.map((e) => e.innerHTML));
+      const marks = await card.locator('.gm-players__foot button svg.icon').evaluateAll((s) => s.map((e) => e.innerHTML));
       expect(marks[0]).not.toBe(marks[1]);
       await card.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await clean(page);
@@ -248,24 +247,6 @@ for (const size of [
       await info.click();
       await expect(page.getByRole('dialog').last()).toBeVisible();
       await shot(page, 'which-season-info', size.width);
-    });
-
-    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside it (R4-60).
-    test('What we know with nothing shared: the fact, and the ⓘ', async ({ page }) => {
-      await page.goto('/layout.html?as=player&g1133c=unshown');
-      await page.getByRole('button', { name: /The Long Fen Road/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      const known = page.getByRole('dialog', { name: 'What we know' });
-      await expect(known.getByText('Nothing shared yet.', { exact: true })).toBeVisible();
-      const info = known.getByRole('button', { name: 'About What we know' });
-      const box = (await info.boundingBox())!;
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-      await clean(page);
-      await shot(page, 'what-we-know-empty', size.width);
-      await info.click();
-      await expect(page.getByRole('dialog', { name: 'What we know' })).toHaveCount(2);
-      await shot(page, 'what-we-know-info', size.width);
     });
 
     // Purpose: a full pop-up's bar draws its back mark as the back icon, not "‹" (R3-52, the bar form): a table opened

@@ -13,6 +13,7 @@ import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
+import { useCastRisk } from '../SpellRisk.tsx';
 import type { ServedPatron } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -36,9 +37,10 @@ export interface PinnedSpellsInput {
  * A pinned spell's state line (frame M4g; psb-5): "Ready, 1 of 2 left" while ready today, every level together
  * (psb-6), "Ready, 0 of 2 left" with none left; "Not ready today" for a spell in the book not ready today. The Magic tab's
  * words (ruled 2026-11-28, "6b"): its "N of M left" count and its "ready today". An always-ready glimmer
- * with no uses a day reads "At will", the tab's word, with no count (sitting C, M6).
+ * with no uses a day reads "At will", the tab's word, with no count (sitting C, M6), or its limit in the book's words (#2520);
+ * a rune's line has those words or none, never "At will" (#2521).
  */
-const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
+const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? (block.limitWords ?? (block.rune ? '' : 'At will')) : `Ready, ${block.left} of ${block.times} left`);
 
 /** Why Cast can't cast (hard rule 10, psb-5): the blocked-action pop-up's line. */
 function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean, where: string): string {
@@ -56,7 +58,7 @@ export function pinnedSpellsOf({ setting, figures, character, play, served }: Om
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld, source.kindred.held).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
@@ -66,13 +68,14 @@ export interface PinnedSpellView {
   block: ReturnType<typeof pinnedSpellsOf>[number];
   /** The reversed name while the casting Cast spends is memorised that way. */
   name: string;
-  /** "Ready, 1 of 2 left", "At will", "Not ready today". */
+  /** "Ready, 1 of 2 left", "At will", "Not ready today"; '' for a rune with no words for its limit. */
   state: string;
   kind: EmberKind;
   /** The roll, then the range, each where the spell has one. */
   faces: { key: string; face: RollFace }[];
   onOpen: () => void;
-  onCast: () => void;
+  /** Null for a rune (#2521): it is there to read. */
+  onCast: (() => void) | null;
 }
 
 /** The pinned spells' views, their cast and their pop-ups, for whichever shape draws them. */
@@ -87,12 +90,9 @@ export function usePinnedSpells({
   blocks,
   lightUnits = null,
   served,
-  moves,
-}: PinnedSpellsProps & {
-  /** What ends a spell's pop-up: its moves in the player's order (the Player tab's left, #1835). */
-  moves?: ((spell: string, name: string) => ReactNode) | undefined;
-}): { views: PinnedSpellView[]; popUps: ReactNode } {
+}: PinnedSpellsProps): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
+  const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
   const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
@@ -141,7 +141,7 @@ export function usePinnedSpells({
         ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
       ],
       onOpen: () => setOpen(b.spell),
-      onCast: () => cast(b, { fromBlock: true }),
+      onCast: b.ready && b.rune ? null : () => cast(b, { fromBlock: true }),
     };
   });
   const popUps = (
@@ -156,11 +156,10 @@ export function usePinnedSpells({
           choice={choiceOf(shown)}
           spell={shown.spell}
           // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
-          cast={shown.ready ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }) } : null}
+          cast={shown.ready && !shown.rune ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
           countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
-          moves={moves?.(shown.spell, nameOf(shown))}
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />

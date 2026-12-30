@@ -1,6 +1,6 @@
 // What a tap on a row of a place's book text is called, and whether the row begins with a name (BookRows.tsx).
 import type { BookTap } from '../modules/expedition/bookRows.ts';
-import { linkParts } from '../modules/library/linkMarks.ts';
+import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 
 /** An entry a box names, as its button says it. */
@@ -23,7 +23,7 @@ export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
     case 'rule':
       return `Open the rule: ${tap.rule?.name ?? title}`;
     case 'hoard':
-      return `Open the treasure: ${tap.name}`;
+      return `Open the treasure: ${plainLinks(tap.name)}`;
   }
 }
 

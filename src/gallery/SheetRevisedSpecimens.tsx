@@ -13,10 +13,12 @@ import type { SheetChange } from '../modules/characters/sheetChanges.ts';
 import { HpBox } from '../ui/HpBox.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { DieGlyph } from '../ui/dice.tsx';
+import { BookType } from '../ui/creation.tsx';
 import { SheetChangeCard } from '../app/SheetChangeCards.tsx';
 import { DetailsLedger, LanguageBoxes, NotesSheet, SheetChangeLines } from '../app/SheetParts.tsx';
 import '../app/CharacterSheet.css';
 import '../app/GmCampaign.css';
+import '../app/GmPlayersPage.css';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactNode;
 
@@ -103,7 +105,9 @@ export function SheetRevisedSpecimens({ Specimen }: { Specimen: SpecimenPart }) 
       </Specimen>
       <Specimen name="The GM's sheet change card: who asks, what, Approve and Refuse">
         <div className="gallery__col gallery__col--full">
-          <SheetChangeCard db={noDb} user={gm} waiting={{ change: change({}), character: 'Wren of the long name that runs on past the edge', player: 'Priya' }} onAnswered={none} />
+          <BookType>
+            <SheetChangeCard db={noDb} user={gm} waiting={{ change: change({}), character: 'Wren of the long name that runs on past the edge', player: 'Priya' }} onAnswered={none} />
+          </BookType>
         </div>
       </Specimen>
       <Specimen name="The Notes sheet: newest first, when and who, then a field and Add">

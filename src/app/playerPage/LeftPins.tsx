@@ -7,6 +7,7 @@ import type { Db } from '../../core/supabase.ts';
 import { itemPowerUsesWords } from '../../modules/characters/itemPowers.ts';
 import { placePins } from '../../modules/characters/pinPlaces.ts';
 import { noPlayRow, type LimitedAbility } from '../../modules/characters/playState.ts';
+import { countedUses } from '../../modules/characters/turning.ts';
 import { blocksOfRead, tablesOf } from '../../modules/expedition/placeRules.ts';
 import { ABILITY_ROLL_LINE, AbilityRollWords, RollFigure } from '../../ui/AbilityRoll.tsx';
 import { Embers } from '../../ui/Embers.tsx';
@@ -17,7 +18,7 @@ import { pinnedSpellsOf, usePinnedSpells, type PinnedSpellsInput, type PinnedSpe
 import { EntryPinStar, traitsWithUses } from '../player/PlayerTraits.tsx';
 import { PowerSheet } from '../SpellSheet.tsx';
 import { turningFor, TurnSheet, TurnTargets } from '../turnUndead.tsx';
-import { faceWords } from '../WeaponInHand.tsx';
+import { QuietLine } from '../WeaponInHand.tsx';
 import { useAbilityUses } from './abilityUses.tsx';
 import { usePinOrder } from './usePinOrder.tsx';
 
@@ -39,6 +40,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
   const turning = turningFor(setting, figures, character.level);
   // The turning ability is its own act, with uses or not.
   const powers = traitsWithUses(figures, character.level, abilities.more).filter((a) => a.name !== turning?.name);
+  const turnUses = turning && countedUses(turning);
   const { left } = placePins(play.pins, {
     spell: (id) => blocks.some((b) => b.spell === id),
     abilities: [...powers, ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
@@ -48,9 +50,9 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
   });
   const spellOrder = usePinOrder({ db, user, character, play, onChanged, shown: left.spells });
   const abilityOrder = usePinOrder({ db, user, character, play, onChanged, shown: left.abilities });
-  const { views, popUps } = usePinnedSpells({ db, user, ...spells, blocks, moves: spellOrder.moves });
+  const { views, popUps } = usePinnedSpells({ db, user, ...spells, blocks });
   const spell = new Map(views.map((v) => [v.block.spell, v]));
-  const power = useLeftPowers({ db, user, spells, abilities, moves: abilityOrder.moves });
+  const power = useLeftPowers({ db, user, spells, abilities });
   const [turnOpen, setTurnOpen] = useState(false);
   const openTurn = () => setTurnOpen(true);
 
@@ -80,7 +82,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
                 icon={turning.icon}
                 name={turning.name}
                 line={<TurnTargets turning={turning} />}
-                {...(turning.uses ? usesMarks({ uses: turning.uses.count, refill: turning.uses.per }, play.usesSpent[key] ?? 0) : {})}
+                {...(turnUses ? usesMarks({ uses: turnUses.count, refill: turnUses.per }, play.usesSpent[key] ?? 0) : {})}
                 act={{ icon: 'sun', word: 'Turn', name: `Turn ${turning.name}`, onAct: openTurn, opens: true }}
                 onOpen={openTurn}
               />
@@ -94,7 +96,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
       {popUps}
       {power.popUps}
       {turning && turnOpen && (
-        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords moves={abilityOrder.moves(turning.name, turning.name)} onClose={() => setTurnOpen(false)} />
+        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords onClose={() => setTurnOpen(false)} />
       )}
     </>
   );
@@ -108,9 +110,19 @@ const usesMarks = (power: Pick<LimitedAbility, 'uses' | 'refill'>, spentNow: num
 
 function SpellRow({ view }: { view: PinnedSpellView }) {
   const { block, name, state, kind, faces, onOpen, onCast } = view;
-  const figures = faces.map((f) => (f.key === 'range' ? f.face.figure : faceWords(f.face))).join(', ');
+  const figures = faces.length > 0 && <QuietLine faces={faces.map((f) => (f.key === 'range' ? { ...f.face, label: '' } : f.face))} />;
   // At will has no count, so its line says so; one not ready today keeps one cold mark (99-P2).
-  const line = !block.ready ? state : block.atWill ? [state, figures].filter(Boolean).join(', ') : figures || 'Ready';
+  const line = !block.ready ? (
+    state
+  ) : block.atWill ? (
+    <>
+      {state}
+      {state && figures && ', '}
+      {figures}
+    </>
+  ) : (
+    figures || 'Ready'
+  );
   const marks = !block.ready ? <Embers left={0} spent={1} kind={kind} /> : block.atWill ? null : <Embers left={block.left} spent={block.times - block.left} kind={kind} />;
   return (
     <HandRow
@@ -119,8 +131,8 @@ function SpellRow({ view }: { view: PinnedSpellView }) {
       name={name}
       line={line}
       marks={marks}
-      said={line.startsWith(state) ? '' : state}
-      act={{ icon: 'magic-palm', word: 'Cast', name: `Cast ${name}`, onAct: onCast }}
+      said={!block.ready || block.atWill || (!figures && state === 'Ready') ? '' : state}
+      act={onCast && { icon: 'magic-palm', word: 'Cast', name: `Cast ${name}`, onAct: onCast }}
       onOpen={onOpen}
     />
   );
@@ -149,7 +161,7 @@ function PowerRow({ power, spent, onUse, onOpen }: { power: LimitedAbility; spen
 }
 
 /** An ability's Use, from its row and its pop-up alike, and that pop-up (the Magic tab's one for a power). */
-function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: ReturnType<typeof usePinOrder>['moves'] }) {
+function useLeftPowers({ db, user, spells, abilities }: Props) {
   const { setting, figures, character, play, onChanged } = spells;
   const uses = useAbilityUses({ db, user, character, play, onChanged });
   const [shown, setShown] = useState<{ name: string; from: LimitedAbility['from'] } | null>(null);
@@ -191,7 +203,6 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
             : {})}
           countInWords
           back={power.refill.trim() ? `back each ${power.refill.trim()}` : ''}
-          moves={moves(power.name, power.name)}
           onUse={() => use(power)}
           onClose={() => setShown(null)}
         />

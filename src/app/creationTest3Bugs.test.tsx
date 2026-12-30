@@ -208,11 +208,11 @@ describe('the kindred’s skill target and spell ward, and movement, from the pa
     expect(derived('Movement')).toBe('125');
   });
 
-  it('a bog folk’s Hark stays at the default 6 (their 4 when wading beside it), with no kindred bonus to the spell ward', async () => {
+  it('a bog folk’s Hark stays at the default 6 (their 4+ when wading beside it), with no kindred bonus to the spell ward', async () => {
     fenWorld();
     const user = openApp();
     await toWho(user, { race: 'Bog folk' });
-    expect(derived('Hark')).toBe('6, 4 when wading');
+    expect(derived('Hark')).toBe('6, 4+ when wading');
     expect(derived('Spell ward')).toBe('0');
   });
 });

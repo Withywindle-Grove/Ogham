@@ -2,6 +2,7 @@
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
+import { runesListIdOf } from '../modules/characters/powers.ts';
 import { listIdsOf } from '../modules/characters/spellListPick.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
@@ -49,9 +50,9 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
   /** A single spell's own level, as its row starts: "Glimmer", else "Level 1" (lv-1). */
   const levelLine = (level: number) => levelWord(nameOf(level), level, 'spell');
-  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. */
-  const powerLine = (level: number) => {
-    const list = entryByRef(setting.all, 'spellList', knownListId(casting)) ?? null;
+  /** A power's list, as its row starts (104-A8): the list's name for one of the level ("Moss knack"), else the list's own. A rune's is the class's list of runes (#2521), a kindred's power's the list it is on (`on`). */
+  const powerLine = (level: number, rune = false, on?: string) => {
+    const list = entryByRef(setting.all, 'spellList', on ?? (rune ? runesListIdOf(casting) : knownListId(casting))) ?? null;
     const name = levelNameOf(list, level);
     return name || !list ? levelWord(name, level, 'spell') : list.name;
   };

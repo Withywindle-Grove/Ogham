@@ -210,13 +210,9 @@
   box-shadow: 0 0 var(--space-3) var(--line-hair) color-mix(in srgb, var(--glow-favoured) 70%, transparent);
 }
 
-/* The boxed switch (#1680; page 97, 97-G24): the row in a box, its name bold at the reading size, for switches side by
-   side. */
-.switch--boxed {
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+/* The strong switch (#1680, #2452): its name bold at the reading size, for switches side by side. */
+.switch--strong {
+  padding-block: var(--space-3);
   font-size: var(--text-20);
   font-weight: var(--weight-heading);
 }
@@ -504,18 +500,17 @@
   text-indent: calc(var(--space-3) * -1);
 }
 
-/* The at-times line, the caption's named variant (pp-24; frames 42-29, 64-A1; 06, Type): a Save tile's and the Armour
-   class tile's, under the figure and any caption, last. The one rule that uses `--text-save-line`, 06's one exception
-   under 14 px (a guard test in designSystem.test.ts holds it here). A line a bonus; each wraps at its spaces, and a word
-   too wide for the tile breaks inside itself as a last resort (ruling 7), so the row stays five across. The number is in
-   ink and held to "vs" by a no-break space; the words are muted. */
+/* The at-times line, the caption's named variant (pp-24; frames 42-29, 64-A1; 06, Type): the Armour class tile's
+   alone (a Save tile has none, #2568), under the figure and any caption, last. A line a
+   bonus; each wraps at its spaces, and a word too wide for the tile breaks inside itself as a last resort. The number
+   is in ink and held to its words by a no-break space; the words are muted. */
 .stat-tile__at-times {
   display: flex;
   flex-direction: column;
   align-self: stretch;
   min-inline-size: 0;
   color: var(--muted);
-  font-size: var(--text-save-line);
+  font-size: var(--text-14);
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
@@ -931,7 +926,7 @@
   }
 }
 
-/* Open card (What we know, the location view on a phone): a card that opens its panel or sheet. On a phone the ›
+/* Open card (the location view on a phone): a card that opens its panel or sheet. On a phone the ›
    sits at the right edge, centred, and the title and summary wrap in their own column; from 600 px it follows the
    summary's last word. */
 .open-card {
@@ -2208,7 +2203,7 @@ details[open] > summary > .disclosure::before {
 
 /* A list row set apart below its list (plan m5b-players-screens-standard C): the destructive last row of an item's
    sheet (Drop), as its own card. */
-/* The Sheet row (the full sheet's Skills, Abilities, Traits; plan m5b-sheet-revised A2): a dotted rule, the figure
+/* The Sheet row (the full sheet's Skills, Abilities, Traits; plan m5b-sheet-revised A2): a thin rule, the figure
    large in Garamond (a word figure a size down); a chevron where the row opens something (ch-1). */
 .row-list--dotted {
   border-block-start: none;
@@ -2216,7 +2211,7 @@ details[open] > summary > .disclosure::before {
 
 .row-list--dotted > .list-row {
   min-block-size: var(--tap);
-  border-block-end: var(--line-hair) dotted var(--rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 .list-row__value--figure {
@@ -2375,31 +2370,6 @@ details[open] > summary > .disclosure::before {
 .pin-star--plain[aria-pressed='true'] {
   background: none;
   color: var(--accent);
-}
-
-/* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
-   "Order" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
-.pin-moves {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: var(--line-hair) solid var(--rule);
-}
-
-.pin-moves__words {
-  margin-inline-end: auto;
-  color: var(--muted);
-  font-size: var(--text-16);
-}
-
-.pin-moves__button {
-  align-self: auto;
-  width: var(--tap);
-  min-width: var(--tap);
-  height: var(--tap);
-  padding: 0;
 }
 
 /* Pinned block and Pinned row (row P3; page 28, M4c, pg28-6): a pinned ability's or trait's box in the Player tab's

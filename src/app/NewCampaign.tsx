@@ -12,27 +12,24 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
-import { applySheetLayout } from '../modules/characters/fields.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { campaignPresets, defaultChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { setupKindredReading } from '../modules/library/kindredLines.ts';
-import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
-import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
+import { storedGroups, storedOptionOrder, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
 import { attachedPacksOf, ruleSourcesOf, type RuleSourcePack } from '../modules/library/settingInPlay.ts';
 import { storedPrefers } from '../modules/library/supplementList.ts';
 import { readSourceTitles } from '../modules/library/sourceTitles.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
-import { picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, type ChosenBundle } from './packImport.ts';
+import { leftPages, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, type ChosenBundle, type LeftPicture } from './packImport.ts';
 import { onlyPictures, savePackPictures } from './importPictures.ts';
 import { useNotInPictures } from './useNotInPictures.tsx';
-import type { PackMap } from '../modules/library/packMaps.ts';
 import { PackPreview } from './PackPreview.tsx';
 import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
@@ -76,17 +73,15 @@ export function NewCampaign({
   const [aboutCompanies, setAboutCompanies] = useState(false);
   const [importing, setImporting] = useState<ReadPack | null>(null);
   const [busy, setBusy] = useState(false);
-  // "Use this sheet layout" for picked setting rules that have one: offered on the last step, on by default there.
-  const [useLayout, setUseLayout] = useState(true);
   const [halfDone, setHalfDone] = useState<{ campaign: OpenCampaign; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const firstStep = useRef(true);
   /** The bundle the file being imported came in, when it is one (B14). */
   const bundle = useRef<ChosenBundle | undefined>(undefined);
-  // Packs imported here from a file that was not a .zip, with the maps whose pictures did not come (fxl-9; page 67,
-  // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
-  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; maps: PackMap[] }>>({});
+  // Packs imported here from a file that was not a .zip, with the pictures that did not come (fxl-9; page 67,
+  // frame 67-9), or in a .zip (`zip`) that lacks pages of its printed sheet (page 101, 101-11): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
+  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; pictures: LeftPicture[]; zip: boolean }>>({});
   // The packs whose .zip did not bring every picture (#2015; page 103, 103-2): the row under each, and the sheet it opens.
   const notIn = useNotInPictures(db, user);
   // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
@@ -136,6 +131,7 @@ export function NewCampaign({
     const pack = packs.find((l) => l.id === p.id);
     const parts = pack ? storedParts(pack.extraMeta) : undefined;
     const groups = pack ? storedGroups(pack.extraMeta) : undefined;
+    const optionOrder = pack ? storedOptionOrder(pack.extraMeta) : undefined;
     const prefers = pack ? storedPrefers(pack.extraMeta) : undefined;
     const metaId = pack ? metaIdOf(pack) : null;
     return {
@@ -149,6 +145,7 @@ export function NewCampaign({
       ...(pack ? { refId: packRefId(pack.extraMeta, pack.name), sourceTitles: readSourceTitles(pack.extraMeta) } : {}),
       ...(parts ? { parts } : {}),
       ...(groups ? { groups } : {}),
+      ...(optionOrder ? { optionOrder } : {}),
       ...(prefers ? { prefers } : {}),
       ...(pack?.requires ? { requires: pack.requires } : {}),
       ...(pack?.formatVersion !== undefined ? { formatVersion: pack.formatVersion } : {}),
@@ -267,13 +264,14 @@ export function NewCampaign({
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
     // A bundle's pictures are kept with the pack (B14); those that did not go in are named under its row (#2015).
-    if (made.ok && bundle.current) await bringPictures(made.value, importing, importing, bundle.current);
+    const zip = bundle.current;
+    const missing = made.ok && zip ? await bringPictures(made.value, importing, importing, zip) : [];
     setBusy(false);
     if (!made.ok) return failed(made.message, button);
     const packId = made.value;
-    // A file that was not a .zip keeps no picture yet: the maps it names are left behind (SB-1).
-    const maps = picturesLeftBehind(importing, new Set(), !!bundle.current);
-    if (maps.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, maps } }));
+    // A file that was not a .zip keeps no picture yet: those it names are left behind (SB-1).
+    const pictures = [...missing, ...picturesLeftBehind(importing, new Set(), !!zip)];
+    if (pictures.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, pictures, zip: !!zip } }));
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
     setEntries((all) => ({ ...all, [packId]: importing.entries }));
@@ -282,16 +280,22 @@ export function NewCampaign({
     setImporting(null);
   }
 
-  /** Keeps the .zip's `wanted` pictures with the pack just saved, and what did not go in for the row under it. */
-  async function bringPictures(packId: string, pack: ReadPack, wanted: ReadPack, zip: ChosenBundle) {
+  /**
+   * Keeps the .zip's `wanted` pictures with the pack just saved, and what did not go in for the row under it. Gives back
+   * the pages of its printed sheet that the .zip lacks: the row that asks for the .zip is theirs (PRS2).
+   */
+  async function bringPictures(packId: string, pack: ReadPack, wanted: ReadPack, zip: ChosenBundle): Promise<LeftPicture[]> {
     const saved = { id: packId, ownerUserId: user.id };
-    notIn.keep({ saved, pack, bundle: zip, ...(await savePackPictures(db, user, saved, wanted, zip)) });
+    const brought = await savePackPictures(db, user, saved, wanted, zip);
+    notIn.keep({ saved, pack, bundle: zip, ...brought, found: [...(notIn.of(packId)?.found ?? []), ...brought.found] });
+    return leftPages(brought.missingSheet);
   }
 
   /**
    * "Import the .zip…" under a pack imported without its pictures (fxl-9, SB-3): the .zip's pictures are kept with that
    * pack, its words not read in again, and the row goes. A picture that did not go in is named under the pack
-   * in its place (#2015). A file that is not the pack's .zip is said in plain words, and the row stays.
+   * in its place (#2015); for a page of the printed sheet that the .zip lacks, the row stays (PRS2). A file that is
+   * not the pack's .zip is said in plain words, and the row stays.
    */
   async function importZip(packId: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -301,10 +305,12 @@ export function NewCampaign({
     if (busy) return refuse('One moment: the last pack is still opening.');
     setBusy(true);
     const read = await readPackZip(file, left.pack);
-    if (read.ok) await bringPictures(packId, left.pack, onlyPictures(left.pack, [...left.maps, ...(left.pack.art ?? [])]), read.bundle);
+    // Asked of this .zip: what the row counts, the pack's art, and what an earlier .zip did not bring.
+    const wanted = onlyPictures(left.pack, [...left.pictures, ...(left.pack.art ?? []), ...(notIn.of(packId)?.out ?? [])]);
+    const pictures = read.ok ? await bringPictures(packId, left.pack, wanted, read.bundle) : [];
     setBusy(false);
     if (!read.ok) return failed(read.message, null);
-    setLeftBehind((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)));
+    setLeftBehind((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)), ...(pictures.length > 0 ? { [packId]: { ...left, pictures } } : {}) }));
   }
 
   async function create(event?: FormEvent) {
@@ -331,7 +337,7 @@ export function NewCampaign({
       const attached = await runCommand(registry, db, gm, attachPack, { campaignId: campaign.id, packId: pack.id, optionChoices: choices[pack.id] ?? {} });
       if (!attached.ok) missed.push(pack.name);
     }
-    // The starting settings first: they replace the settings, and the sheet layout may add to them ("HP is asked").
+    // The starting settings first: they replace the settings, and a pack's fields may add to them later ("HP is asked").
     // With the GM's picks for the ruleKey groups (one choice per group, 07), kept by pack id.
     const picksMade = Object.fromEntries(Object.entries(groupPicks).filter(([, packId]) => picked.includes(packId)));
     const saved = await runCommand(registry, db, gm, updateCampaign, {
@@ -342,12 +348,7 @@ export function NewCampaign({
         ...(Object.keys(picksMade).length > 0 ? { ruleGroups: picksMade } : {}),
       },
     });
-    // Only if the GM saw the offer (the last step) and left it on.
-    const layout = step === STEPS.length - 1 && useLayout ? chosen.flatMap((pack) => layoutFields(entries[pack.id] ?? [])) : [];
-    if (layout.length > 0) {
-      const laidOut = await runCommand(registry, db, gm, applySheetLayout, { campaignId: campaign.id, fields: layout });
-      if (!laidOut.ok) missed.push('the sheet layout');
-    }
+    // The packs' character fields come when the campaign opens (`useFieldsFromPacks`, #2572).
     setBusy(false);
     if (missed.length === 0 && saved.ok) return onCreated(campaign);
     const parts = [
@@ -389,7 +390,6 @@ export function NewCampaign({
     );
   }
 
-  const withLayout = chosen.filter((pack) => layoutFields(entries[pack.id] ?? []).length > 0);
   const counter = (at: number) => ({ at, of: STEPS.length });
 
   if (step === 1) {
@@ -410,7 +410,7 @@ export function NewCampaign({
           onPick={(pack) => void pick(pack)}
           loadEntries={entriesOf}
           onImport={(event) => void readFile(event)}
-          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.maps.length]))}
+          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, { pictures, zip }]) => [id, { count: pictures.length, zip }]))}
           onImportZip={(packId, event) => void importZip(packId, event)}
           notIn={notIn.counts}
           onSeeNotIn={notIn.see}
@@ -457,23 +457,6 @@ export function NewCampaign({
           onCreate={() => void create()}
           busy={busy}
           counter={counter(3)}
-          after={
-            withLayout.length > 0 && (
-              <div className="field">
-                <label className="new-campaign__layout">
-                  <input type="checkbox" checked={useLayout} onChange={(event) => setUseLayout(event.target.checked)} />
-                  <span>Use the sheet layout from {withLayout.map((pack) => pack.name).join(', ')} for characters</span>
-                </label>
-                <p className="auth__meta">
-                  {withLayout
-                    .flatMap((pack) => layoutFields(entries[pack.id] ?? []))
-                    .map((field) => (field.label ?? field.key ?? '').trim())
-                    .filter(Boolean)
-                    .join(', ')}
-                </p>
-              </div>
-            )
-          }
         />
         {aboutCompanies && <CompaniesAbout onClose={() => setAboutCompanies(false)} />}
         {tip}

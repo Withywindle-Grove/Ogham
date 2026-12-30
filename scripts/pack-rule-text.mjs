@@ -187,8 +187,9 @@ export function spreadTextFields(file) {
 }
 
 const STYLE_START = `[[${STYLE_KIND}`;
-/** The fields that hold a name, a title, a heading, a lead or an id: words with one look of their own, or words the app compares. */
-const NO_STYLE = /^(?:name|names|title|lead|h|heading|hoard|key|id|ids)$|[a-z](?:Name|Title|Id|Ids|Ref|Refs)$/;
+/** The fields that hold a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id: words
+ * with one look of their own, or words the app compares. The app sends players such words with no mark. */
+const NO_STYLE = /^(?:name|names|title|label|lead|h|heading|group|source|columns|die|hoard|key|id|ids)$|[a-z](?:Name|Title|Id|Ids|Ref|Refs)$/;
 /** The field a path ends in ("locations[0].gm.text.blocks[2].list[1]" gives "list"). */
 const fieldOf = (path) => path.replace(/(?:\[\d+\])+$/, '').replace(/^.*\./, '');
 
@@ -253,16 +254,29 @@ export function styleMarkErrors(file) {
   if (marked.length === 0) return [];
   const names = trueNames(file);
   return marked.flatMap(([path, text]) => [
-    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead or an id; write the words alone.`] : []),
+    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id; write the words alone.`] : []),
     ...styleFaults(text, names).map((fault) => `${path}: ${fault}`),
   ]);
 }
 
-/** Every rule text in the file, and every style mark, checked: `{ errors, warnings }`. */
+const BROKEN_LINK = /\[\[(?!mark:)[A-Za-z]+:/;
+
+/** The warnings for a link that is typed wrongly, in every text of the pack: what is left once the whole links are read.
+ *  A broken mark for bold, italic or underline is styleMarkErrors'. */
+export function brokenLinkNotes(file) {
+  if (!isObject(file)) return [];
+  return Object.entries(file).flatMap(([part, value]) => stringsIn(value, part)).flatMap(([path, text]) => {
+    const left = plainLinks(text);
+    const at = left.search(BROKEN_LINK);
+    return at < 0 ? [] : [`${path}: "${left.slice(at, at + 40)}" isn't a whole link; write [[kind:id|words]]. Players could read a part of it.`];
+  });
+}
+
+/** Every rule text in the file, and every style mark and broken link, checked: `{ errors, warnings }`. */
 export function ruleTextFileCheck(file) {
   const ctx = ruleTextContext(file);
   const errors = styleMarkErrors(file);
-  const warnings = [];
+  const warnings = brokenLinkNotes(file);
   for (const [path, value] of ruleTextFields(file)) {
     const found = ruleTextCheck(value, path, ctx);
     errors.push(...found.errors);

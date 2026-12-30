@@ -1,8 +1,8 @@
 // The pack checker's rules for an ability's `roll` (ruled 2026-11-29, plf-5 to plf-7,
-// docs/design/rulings/player-feedback-2026-11-29.md; G-236): `roll: { die, target, rollMode? }` on the abilities of
+// docs/design/rulings/player-feedback-2026-11-29.md; G-236): `roll: { die, target, rollMode?, when? }` on the abilities of
 // classes, races and trait-list entries, read as the app reads it (src/modules/library/abilityRoll.ts).
 //   errors    a `roll` that isn't that shape: a die other than "d6" or "%", a target that isn't a whole number from 1
-//             to the die's faces (100 for "%"), an unknown rollMode (each names the entry and the ability)
+//             to the die's faces (100 for "%"), an unknown rollMode, a `when` with no words (#2555; each names the entry and the ability)
 //   notes     (1) an ability whose `note` or `blurb` names a chance ("N-in-6", "N %", "N+ on dN") and has no `roll`:
 //             the audit (plf-6); (2) one whose words name a chance its `roll` doesn't give (plf-7); (3) a class skill an
 //             everyone's skill names in `fill.best` whose value can't be compared, so both rows show (plf-2)
@@ -13,7 +13,7 @@
 // scripts/pack-ability-rolls.test.mjs.
 import { abilityRollChance, abilityRollOf, abilityRollProblems, facesOf } from '../src/modules/library/abilityRoll.ts';
 import { traitNoteWords } from '../src/modules/library/ruleText.ts';
-import { compareChance, onScale, successChance } from '../src/modules/library/skillChance.ts';
+import { classSkillScale, compareChance, onScale, successChance } from '../src/modules/library/skillChance.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -85,7 +85,8 @@ function uncomparedClassSkillNotes(file) {
       for (const code of codes) {
         classes.forEach((klass, c) => {
           const own = isObject(klass.skills) ? klass.skills : {};
-          const classScale = { die: own.die, rollMode: own.rollMode };
+          // The skill's own die where the class gives it one (`skills.dice`, F11), as the app reads it.
+          const classScale = classSkillScale(own, code);
           const rows = (Array.isArray(own.byLevel) ? own.byLevel : []).filter((row) => isObject(row) && row[code] !== undefined && row[code] !== null);
           const odd = rows.filter((row) => {
             const chance = successChance(row[code], classScale);

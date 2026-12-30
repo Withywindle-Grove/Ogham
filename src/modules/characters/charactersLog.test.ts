@@ -143,4 +143,10 @@ describe('the character lines no test read before LW9', () => {
     expect(say(event('field.update', { ...field, before: { label: 'Might' }, after: { label: 'Brawn' } }))).toBe('Priya changed the field Brawn.');
     expect(say(event('field.useLayout', { ...field, targetId: 'field-oath', after: { label: 'Oath' } }))).toBe('Priya added a field from a sheet layout.');
   });
+
+  // Purpose: a layout whose only news is that HP is asked adds no field, and the log doesn't say "0 fields" (#2572).
+  it('a layout that only asks for hit points', () => {
+    const asks = { targetTable: 'campaigns', targetId: 'camp', before: { settings: {} }, after: { settings: { hpRequired: true } } };
+    expect(say(event('field.useLayout', asks))).toBe('Priya set character creation to ask for hit points.');
+  });
 });

@@ -325,17 +325,6 @@
   white-space: normal;
 }
 
-/* An explanation one tap away. */
-.pack__info {
-  min-width: var(--tap);
-  min-height: var(--tap);
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-
 /* Carrying treasure or not: the same place and size, in the ink colour and bold. */
 .pack__treasure {
   color: var(--ink);

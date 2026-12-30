@@ -26,6 +26,10 @@ vi.mock('./image.ts', async (original) => {
       if (shrink.fail) throw new real.PhotoError(shrink.fail);
       return new Blob(['a shrunk picture'], { type: 'image/jpeg' });
     },
+    shrinkPortrait: async () => {
+      if (shrink.fail) throw new real.PhotoError(shrink.fail);
+      return { image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: new Blob(['its larger copy'], { type: 'image/jpeg' }) };
+    },
   };
 });
 
@@ -394,7 +398,7 @@ describe("the GM's Campaign screen", () => {
     expect(row.querySelector('.gm__row-main')!.textContent).toMatch(/^Wren, level 1Sam, joined /);
     expect(screen.queryByText(/\(active\)/)).toBeNull();
     expect(screen.queryByText(/Hollis \(waiting for approval\)/)).toBeNull();
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
   });
 
   function waitingCharacter(hpMax: number | null = 5) {
@@ -417,11 +421,13 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
 
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(screen.getByText('Raised by lock-keepers.')).toBeTruthy();
-    // A6: the review card reads like the player's review: who they are (with the level) first, then the rest.
+    // A6: the review card reads like the player's review: the name and the level first, then the rest. With no class and
+    // no kindred "Who they are" would only say them again, so it is not there (#2461).
+    expect(screen.getByText('Hollis, level 2')).toBeTruthy();
     expect(screen.getByText('From Sam, freeform')).toBeTruthy();
-    expect(screen.getByText('Level 2')).toBeTruthy();
+    expect(screen.queryByText('Who they are')).toBeNull();
     // HP isn't asked at approval (ruled 2026-10-24).
     expect(screen.queryByLabelText('HP max')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
@@ -470,10 +476,23 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
-    await user.selectOptions(screen.getByLabelText('Ask for level'), '1');
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {
@@ -1599,10 +1618,10 @@ describe('invites', () => {
     expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
-    // The Skills book says the odds as a percent (ptb-3): 2 of the 6 faces.
+    // The Skills book says the odds in the pack's form (#2532).
     const skills = await openBook(user, 'Skills');
     await user.click(skills.getByRole('button', { name: 'Hide in reeds' }));
-    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('33% or lower');
+    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('2-in-6');
     await user.click(skills.getByRole('button', { name: 'Back to Skills' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water' }));
     expect(skills.getByRole('article', { name: 'Listen at water' }).textContent).toContain('Your GM rolls this one secretly and tells you what happens.');
@@ -2806,7 +2825,7 @@ describe('character fields', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Hide Might' }));
-    expect(await screen.findByText('Hidden fields (1)')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Hidden fields (1)' }));
     // A save says itself in the quiet "Saved" beside the heading, never a toast (review Important 4; ⚑ 11).
     await user.click(screen.getByRole('button', { name: 'Delete Might' }));
     await vi.waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Path']));
@@ -2895,6 +2914,8 @@ describe('portraits', () => {
     const hollis = world.tables.actors.find((a) => a.name === 'Hollis')!;
     const path = `${String(hollis.campaign_id)}/${String(hollis.portrait_asset_id)}`;
     expect(world.files.has(path)).toBe(true);
+    // Its larger copy, for the Portrait pop-up, goes with it.
+    expect(world.files.has(`${path}-large`)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Back to The Ash Barrows' }));
     const card = (await screen.findByText("Level 1, waiting for your GM's approval.")).closest('.character-card') as HTMLElement;
@@ -3127,7 +3148,7 @@ describe('companies', () => {
     await user.click(screen.getByRole('button', { name: 'Party' }));
     const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
-    await user.click(found.getByRole('checkbox', { name: 'Ash' }));
+    await user.click(found.getByRole('switch', { name: 'Ash' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
     expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
     expect(world.tables.company_invitations).toMatchObject([{ kind: 'cofounder', status: 'open' }]);
@@ -3485,7 +3506,7 @@ describe('the Player screen', () => {
     await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openTab(user, 'Player');
@@ -3656,7 +3677,7 @@ describe('the log', () => {
 
     await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
-    await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
   });
 
@@ -3709,7 +3730,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(10));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     expect(await screen.findByText('Undone.')).toBeTruthy();
@@ -3757,7 +3778,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).
@@ -4324,7 +4345,9 @@ describe('Campaign → Setting rules', () => {
     expect(world.tables.events.some((e) => e.type === 'rules.setOptions')).toBe(true);
   });
 
-  it('setting rules with a sheet layout offer it after adding; using it adds the fields and keeps the GM’s own', async () => {
+  // Purpose: a pack added to a campaign brings its character fields by itself, with no step to answer (#2572); the GM's
+  // own field of the same name stays as it was.
+  it('setting rules with a sheet layout bring its fields once added, and keep the GM’s own', async () => {
     const gm = gmWithLibrary();
     const campaign = world.tables.members.find((m) => m.user_id === gm)!.campaign_id;
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'text', choices: [], field_group: '', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
@@ -4342,13 +4365,9 @@ describe('Campaign → Setting rules', () => {
     await user.click(await screen.findByRole('button', { name: 'From your library' }));
     await user.click(screen.getByRole('button', { name: 'Add River Rules to this campaign' }));
     await user.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
-    const offer = within(await screen.findByRole('group', { name: 'Sheet layout of River Rules' }));
-    expect(offer.getByText('Luck')).toBeTruthy();
-    expect(offer.getByText(/already here/)).toBeTruthy();
-    await user.click(offer.getByRole('button', { name: 'Use this sheet layout' }));
-    expect(await screen.findByText("One field was added from River Rules’ sheet layout.")).toBeTruthy();
-    expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']);
+    await waitFor(() => expect(world.tables.field_definitions.map((f) => [f.label, f.type])).toEqual([['Grit', 'text'], ['Luck', 'number']]));
     expect(world.tables.events.filter((e) => e.type === 'field.useLayout')).toHaveLength(1);
+    expect(screen.queryByRole('group', { name: 'Sheet layout of River Rules' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Sheet layout' })).toBeTruthy();
   });
 
@@ -4456,7 +4475,8 @@ describe('starting a campaign', () => {
   });
 
   // Gate test 3 (2026-10-25): the starting settings were saved after the layout and wiped its "HP is asked".
-  it('setting rules with a sheet layout offer it on the last step; left on, the campaign starts with its fields, and its required HP is asked', async () => {
+  // Nothing asks for it since #2572: the fields come when the new campaign opens.
+  it('a new campaign takes the fields of its setting rules’ sheet layout by itself, and its required HP is asked', async () => {
     gmWithPack();
     world.tables.library_entries.push({
       id: 'entry-river-sheet',
@@ -4472,9 +4492,7 @@ describe('starting a campaign', () => {
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
     await user.click(await screen.findByRole('checkbox', { name: 'Pick River Rules' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    const offer = screen.getByRole('checkbox', { name: 'Use the sheet layout from River Rules for characters' }) as HTMLInputElement;
-    expect(offer.checked).toBe(true);
-    expect(screen.getByText('Grit, Luck, Hit points')).toBeTruthy();
+    expect(screen.queryByText(/sheet layout/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Create campaign' }));
     await waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Grit', 'Luck']));
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.name === 'The Lantern Road')?.settings).toMatchObject({ hpRequired: true }));
@@ -4789,7 +4807,7 @@ describe('browsing setting rules', () => {
     expect(detail.getByText('Hit die').nextSibling?.textContent).toBe('d8');
     expect(detail.getByText('XP table').nextSibling?.textContent).toBe('Warden XP');
 
-    await user.click(detail.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.type(screen.getByLabelText('Search these rules'), 'rope');
     expect(groups()).toEqual(['Items: 1']);
     expect(screen.getByRole('button', { name: 'Rope, 50 ft' })).toBeTruthy();
@@ -4998,6 +5016,8 @@ describe('stacking setting rules', () => {
       { id: 'entry-fen-sheet', pack_id: 'pack-fen', kind: 'fieldTemplate', pack_entry_id: 'fen-sheet', name: 'fen-sheet', data: { id: 'fen-sheet', appliesTo: 'pc', fields: [{ key: 'LUCK', label: 'Luck', type: 'number', group: 'Abilities' }] } },
     );
     world.tables.field_definitions.push({ id: 'field-grit', campaign_id: campaign, applies_to: 'pc', key: 'grit', label: 'Grit', type: 'number', choices: [], field_group: 'Abilities', sort_order: 0, show_on_card: false, hidden: false, created_at: '2026-10-18T12:00:00Z' });
+    // The GM deleted Luck before, so it does not come back by itself (#2572): "Use this sheet layout" brings it back.
+    world.tables.events.push({ id: 'event-luck-gone', campaign_id: campaign, type: 'field.delete', level: 'simple', actor_user_id: gm, target_table: 'field_definitions', target_id: 'field-luck', before: { key: 'luck', label: 'Luck' }, after: null, audience: 'campaign', seq: 1, created_at: '2026-10-18T12:00:00Z' });
     world.signInAs(gm);
     const user = openApp();
     await openRules(user);
@@ -5090,7 +5110,7 @@ describe('formulas in the browser', () => {
     await user.click(article.getByRole('button', { name: 'Higher level' }));
     expect(article.getByText('Duration').nextSibling?.textContent).toBe('2 + level turns → 6 turns');
 
-    await user.click(article.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.click(screen.getByText('Items: 1'));
     await user.click(screen.getByRole('button', { name: 'Rope' }));
     expect(within(await screen.findByRole('article', { name: 'Rope' })).queryByRole('group', { name: 'Work out at level' })).toBeNull();

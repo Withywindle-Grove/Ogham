@@ -67,9 +67,12 @@ export function ReviewScreen({
   onExplain,
   onBack,
   layout = 'auto',
+  rows = false,
 }: {
   /** "phone" shows the phone version at any width (the gallery). */
   layout?: 'auto' | 'phone';
+  /** On the GM's approval card (#2461): each section a row under a thin line, its title beside its lines; the heading is only spoken. */
+  rows?: boolean;
   /**
    * The sent-back foot (clo-2): given, the action sits in a foot at the end at every width, under a rule:
    * how many parts the GM ticked ("1 part marked", none when none are), then Back (plain) and the action (accent).
@@ -96,11 +99,13 @@ export function ReviewScreen({
   const foot = useRef<HTMLDivElement>(null);
   useStackedFeet(foot);
   return (
-    <section className={`review${layout === 'phone' ? ' review--phone' : ''}`} aria-label={heading}>
+    <section className={`review${layout === 'phone' ? ' review--phone' : ''}${rows ? ' review--rows' : ''}`} aria-label={heading}>
+      {!rows && (
       <div className="review__head">
         <h2 className="review__heading">{heading}</h2>
         {main && !onBack && <div className="top-action">{main}</div>}
       </div>
+      )}
       {note}
       {sections.map((s) => {
         // Sent back (clo-2, 22-G5): each card keeps its Change, the one tap that opens its step; the card is read.
@@ -197,6 +202,8 @@ export interface RuleGroup {
    */
   body?: ReactNode;
   summary?: string;
+  /** The ⓘ after the fold's words, outside its tap (std-21, #2456). */
+  info?: ReactNode;
   /**
    * One source's optional rules (lr-7, ruled 2026-11-02): drawn by `RuleSourceGroup` (the set-up's step 3 rows),
    * folded with "23 rules · 2 changed", sharing the screen's open groups; every row, in an order that holds while
@@ -280,6 +287,9 @@ export function RulesForThisCampaign({
     opened.current = opening ? id : null;
     setOpen(opening ? (single ? [id] : [...open, id]) : open.filter((g) => g !== id));
   };
+  const fold = (g: RuleGroup, isOpen: boolean) => (
+    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+  );
   useLayoutEffect(() => {
     const id = opened.current;
     if (id === null || !open.includes(id)) return;
@@ -307,7 +317,14 @@ export function RulesForThisCampaign({
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>
-                  <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+                  {g.info ? (
+                    <div className="rule-card__head rule-card__head--group">
+                      {fold(g, isOpen)}
+                      {g.info}
+                    </div>
+                  ) : (
+                    fold(g, isOpen)
+                  )}
                   {isOpen && g.body}
                   {isOpen && g.rules.map((r) => <Rule key={r.id} rule={r} onChange={onChange} />)}
                 </>

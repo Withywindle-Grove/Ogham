@@ -222,4 +222,25 @@ describe('the GM’s place page in a dungeon', () => {
     expect(document.body.textContent).not.toContain('Waiting for you');
     expect(within(area()).queryByText('Player Actions')).toBeNull();
   });
+
+  // Purpose (#2438; tsr-12): the GM's Weather tile goes by the sky, not by the way of exploring: at a Dungeon place the
+  // pack marks outdoors it stands, and the room keeps its turn; with no mark, or marked indoors, it does not stand.
+  it.each([
+    ['marked outdoors', { outdoors: true }, true],
+    ['with no mark', {}, false],
+    ['marked indoors', { outdoors: false }, false],
+  ])('at a Dungeon place %s, says whether the Weather tile stands', async (_, mark, stands) => {
+    const t = await table({ ...mark, playerView: { text: ROOM_WORDS } });
+    const now: GmSceneNow = { ...STEP_NOW, weather: { id: 'weather', label: 'Weather', value: 'Drizzle' } as GmSceneNow['weather'] };
+    page(t, {
+      around: (children) => (
+        <GmScenePageProvider>
+          <GmSceneNowOffer now={now} />
+          {children}
+        </GmScenePageProvider>
+      ),
+    });
+    expect(await within(area()).findByText('Dungeon, turn 14')).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Weather: Drizzle/ })).toHaveLength(stands ? 1 : 0);
+  });
 });

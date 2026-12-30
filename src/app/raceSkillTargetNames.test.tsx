@@ -58,6 +58,16 @@ describe("a kindred's skill targets in the rules browser", () => {
     expect(row).not.toContain('mud-trap');
   });
 
+  // Purpose (#2532): a class's target for a situation names its skill as a kindred's does.
+  it("a class's target that holds in a situation names its skill", async () => {
+    render(<RulesBrowser gm entries={[fenRules, entry('fen', 'class', 'reed-hand', 'Reed Hand', { skillTargets: { 'mud-trap': { value: 3, when: 'wading' } } })]} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Reed Hand/ }));
+    const row = screen.getByText('Skill targets').nextElementSibling?.textContent ?? '';
+    expect(row).toContain('Find mud traps');
+    expect(row).toContain('wading');
+    expect(row).not.toContain('mud-trap');
+  });
+
   // Purpose: the skill's name wins over an entry that has the same id (here a spell), which is another thing.
   it("a skill whose id is also a spell's reads the skill's name", async () => {
     render(<RulesBrowser gm entries={[fenRules, entry('fen', 'spell', 'hark', 'Harken to the reeds'), bogFolk({ hark: 3 })]} />);

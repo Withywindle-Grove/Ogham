@@ -8,7 +8,7 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
@@ -17,6 +17,7 @@ import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
+import { neverSetOut } from '../modules/expedition/sceneTop.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
@@ -34,7 +35,6 @@ import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
 import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
-import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
 import { PlacesYouKnow } from './PlayersTown.tsx';
 import { loadTownsHere } from '../modules/expedition/playersTown.ts';
@@ -79,7 +79,7 @@ import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -246,6 +246,28 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
     : null;
 }
 
+/** Change groups or Join up, side by side. `unavailable`: why the night holds it (#2466); the tap still runs, and says it. */
+function PairButton({ icon, words, unavailable, onClick }: { icon: 'split-arrows' | 'campfire'; words: string; unavailable: string | undefined; onClick: () => void }) {
+  const why = useId();
+  return (
+    <button
+      type="button"
+      className={`button-secondary button-secondary--small${unavailable ? ' button--unavailable' : ''}`}
+      aria-disabled={unavailable ? true : undefined}
+      aria-describedby={unavailable ? why : undefined}
+      onClick={onClick}
+    >
+      <Icon name={icon} size={20} />
+      {words}
+      {unavailable && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function PartyGroups({
   db,
   user,
@@ -256,6 +278,7 @@ export function PartyGroups({
   player,
   errorLine = false,
   openTab,
+  onInvite,
   menuPlace = null,
   light = null,
 }: {
@@ -285,6 +308,8 @@ export function PartyGroups({
   errorLine?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview (SB12): the GM's, that character's Player tab; a player's own, theirs; null keeps the overview. */
   openTab?: (marcher: Marcher) => (() => void) | null;
+  /** The GM's: opens Players' "Invite a player", offered while the marching order is empty (#2381). */
+  onInvite?: () => void;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;
   /** The players' Scene: the character's own light, which the page's Light tile lights and puts out (SB17). */
@@ -462,7 +487,7 @@ export function PartyGroups({
 
   const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
   // The weather is one for the whole party: the first group's way.
-  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
+  const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, wayInTheOpen(firstWay(gmWays), firstWay(gmScene.value?.place.time?.skies))) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -512,10 +537,10 @@ export function PartyGroups({
   const shownFocus = (open.find((g) => g.number === focus) ?? (gm ? undefined : open.find((g) => actor && g.ids.includes(actor.id))) ?? open[0]!).number;
 
   /** The group on the page sleeps (SB26, #1805): nobody joins or leaves it, and the tap says why. */
+  const nightHolds = strip?.nights.includes(shownFocus) ? NIGHT_WORDS.open : undefined;
   const heldByNight = (): boolean => {
-    const held = strip?.nights.includes(shownFocus) === true;
-    if (held) refusal.refuse(NIGHT_WORDS.open);
-    return held;
+    if (nightHolds !== undefined) refusal.refuse(nightHolds);
+    return nightHolds !== undefined;
   };
 
   /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
@@ -625,11 +650,11 @@ export function PartyGroups({
       menuPlace={gm ? null : menuPlace}
       callerApart={callerApart}
       openTab={openTab}
+      onInvite={onInvite}
     />
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
   const callerId = callerOf(settings, callersOf(marchers));
-  const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
   const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
@@ -644,17 +669,11 @@ export function PartyGroups({
               beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
           {split && pairs.length > 0 ? (
             <ButtonGroup>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && setSplitting(true)}>
-                <Icon name="split-arrows" size={20} />
-                Change groups
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
-                <Icon name="campfire" size={20} />
-                Join up
-              </button>
+              <PairButton icon="split-arrows" words="Change groups" unavailable={nightHolds} onClick={() => !heldByNight() && setSplitting(true)} />
+              <PairButton icon="campfire" words="Join up" unavailable={nightHolds} onClick={() => !heldByNight() && (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))} />
             </ButtonGroup>
           ) : (
-            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => !heldByNight() && setSplitting(true)} />
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} unavailable={nightHolds} onClick={() => !heldByNight() && setSplitting(true)} />
           )}
         </div>
       )}
@@ -663,7 +682,8 @@ export function PartyGroups({
   // The last things under the GM's card: his Mentors list in downtime (LU10, #832; 75-D4), and Split party.
   const gmFootOf = () => (
     <>
-      {!adventure && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
+      {/* None before the party has set out once: the first card stands alone (#2381). */}
+      {!adventure && !neverSetOut({ expedition, campaignMode: 'downtime', lastMode: townMode }) && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
       {groupActions}
     </>
   );
@@ -714,6 +734,7 @@ export function PartyGroups({
         searching={searching}
         mode={expedition ? tripMode : null}
         way={gmWays && (gmWays.get(n) ?? null)}
+        sky={gmScene.value?.place.time?.skies?.get(n) ?? null}
         units={units}
         callerNow={callerNow}
         onChanged={changed}
@@ -725,7 +746,7 @@ export function PartyGroups({
     const notNow = (tile: Element) => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN, tile);
     return (
       <BookFaces>
-        <ExploringOffer now={{ placeId: null, way: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
+        <ExploringOffer now={{ placeId: null, way: null, outdoors: null, expeditionId: null, settlement: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
           top={<GmTopTiles db={db} user={user} campaignId={campaign.id} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
           bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} onMoveOn={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
@@ -826,7 +847,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
-            callerRow={callerRow ?? null}
+            own={marchers.find((m) => m.kind === 'pc' && !m.archived && m.ownerUserId === user.id && groupOf(members, m.id) === n) ?? null}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}
@@ -850,11 +871,10 @@ export function PartyGroups({
           <>
             {placeCard}
             <PlayersSceneFacts view={pageFacts} />
-            {/* A day's travel, its activities and its camp (M5b steps 1, 4), and what we know (S4-4). */}
+            {/* A day's travel, its activities and its camp (M5b steps 1, 4). */}
             {travel && (
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
-                <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
               </div>
             )}
             {/* "In town" (K2, l5b-4; 54-1, 54-7): its three tiles the town's actions. */}

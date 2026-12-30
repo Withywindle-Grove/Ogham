@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
+import { WithInfo } from './WithInfo.tsx';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import './Dialog.css';
 import './bookFaces.css';
@@ -311,6 +312,7 @@ export function Dialog({
   headAction,
   titleIcon,
   titleMark,
+  titleInfo,
   said,
   picture = false,
   over,
@@ -377,6 +379,8 @@ export function Dialog({
    * (the patron's icon, read "Patron, favoured"); a long title wraps before it.
    */
   titleMark?: ReactNode;
+  /** The ⓘ after the title's last word, on its line (std-21, #2456). Not with an icon, a mark or `full`. */
+  titleInfo?: ReactNode;
   /**
    * Words after the title in the pop-up's spoken name only, for what its title mark draws ("1 of 2 left today" for a
    * spell's embers; specs/magic-tab.md, MGT5).
@@ -518,7 +522,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} icon={titleIcon} mark={titleMark} />}
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} icon={titleIcon} mark={titleMark} info={titleInfo} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -606,7 +610,7 @@ export function Dialog({
             : {})}
         >
           {onBack && <BackButton to={backTo} onBack={onBack} />}
-          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} icon={titleIcon} mark={titleMark} />}
+          {firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} icon={titleIcon} mark={titleMark} info={titleInfo} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -630,8 +634,15 @@ export function BackButton({ to, onBack }: { to?: string | undefined; onBack: ()
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, icon, mark }: { label: string; over?: ReactNode; icon?: ReactNode; mark?: ReactNode }) {
-  const title = (
+function Title({ label, over, icon, mark, info }: { label: string; over?: ReactNode; icon?: ReactNode; mark?: ReactNode; info?: ReactNode }) {
+  // With an ⓘ the heading holds the title's words alone, so a screen reader hears the ⓘ as its own button.
+  const title = info ? (
+    <div className="dialog__title">
+      <WithInfo info={info}>
+        <h2 className="dialog__title-text">{label}</h2>
+      </WithInfo>
+    </div>
+  ) : (
     <h2 className={`dialog__title${icon || mark ? ' dialog__title--icon' : ''}`}>
       {icon}
       {/* With an icon too, the mark stands right after the name's last word, on the line where a long name ends (104-B1). */}

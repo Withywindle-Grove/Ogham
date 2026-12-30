@@ -10,8 +10,9 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { SUGGEST_ICONS } from '../modules/expedition/suggestionRows.ts';
-import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
+import { callSceneVote } from '../modules/expedition/sceneVotes.ts';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { WeatherDice } from './WeatherCard.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
@@ -56,7 +57,7 @@ export function PlayersTopTiles({
   campaignId,
   people,
   caller,
-  callerRow,
+  own,
   gm,
   view,
   ownLight = null,
@@ -68,8 +69,8 @@ export function PlayersTopTiles({
   campaignId: string;
   people: readonly CallerChoice[];
   caller: string | null;
-  /** The caller with their player, who alone calls a vote; null for no caller. */
-  callerRow: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
+  /** The player's own character in this page's group, for whose group they call a vote (#2495); null for none. */
+  own: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
@@ -108,16 +109,15 @@ export function PlayersTopTiles({
     tapOwnLight(ownLight);
   }
 
-  // The tap on Vote (SB15): the caller's player calls one of their group; anyone else hears why not.
+  // The tap on Vote (SB15; #2495): any player calls one of their group, with a caller or without.
   async function callVote() {
     if (playerOnly.blocked('callVote')) return;
-    if (!callerRow) return refusal.refuse(ONLY_THE_CALLER, 'The GM chooses a caller.');
-    if (callerRow.ownerUserId !== user.id) return refusal.refuse(ONLY_THE_CALLER);
+    if (!own) return refusal.refuse(PLAYERS_VOTE_WORDS.noCharacter);
     if (votes?.vote) return refusal.refuse(PLAYERS_VOTE_WORDS.openAlready);
     if (calling.current) return;
     calling.current = true;
-    // The party's row of the caller: marching with it, so approved and not archived. The database decides.
-    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: callerRow.id, campaignId, ownerType: 'user', ownerUserId: callerRow.ownerUserId, approval: 'approved', archived: false } });
+    // The party's row of their character: marching with it, so approved and not archived. The database decides.
+    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: own.id, campaignId, ownerType: 'user', ownerUserId: own.ownerUserId, approval: 'approved', archived: false } });
     calling.current = false;
     if (!result.ok) return refusal.failed(result.message);
     votes?.refresh();
@@ -154,7 +154,7 @@ export function PlayersTopTiles({
           wide={count === 1}
           onClick={() => setOpen((on) => !on)}
         />
-        {weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
+        {weather && <RaisedTile icon={weather.state === 'due' ? <WeatherDice die={weather.die} size={TILE_ICON} /> : <WeatherSymbol name={weather.icon} size={TILE_ICON} />} word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
         {light && <RaisedTile icon={<LightRing dark={light.state === 'dark'} />} word="Light" name={ownLight ? `${factName(light)}. ${lit ? `Put out your ${lit.name.trim() || 'light'}` : 'Light which?'}` : factName(light)} className="scene-fact--light" onClick={onLight} />}
       </RaisedTiles>
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}

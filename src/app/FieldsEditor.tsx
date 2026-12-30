@@ -54,6 +54,7 @@ export function FieldsEditor({
   const [used, setUsed] = useState<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const logVersion = useLogVersion();
+  const [hiddenOpen, setHiddenOpen] = useState(false);
   const [editing, setEditing] = useState<FieldDefinition | 'new' | null>(null);
   // A save says itself in the quiet "Saved" beside the screen's heading (`onChanged`; page 92 part 2, ⚑ 11; review
   // Important 4): no toast. A refusal is the pop-up from the tapped button, else the error toast (table 92-T).
@@ -104,15 +105,8 @@ export function FieldsEditor({
 
   return (
     <div className="fields">
-      <div className="fields__head">
-        {/* Setting rules → the homebrew's "Edit character fields" brings the GM here. */}
-        {/* The group's toggle names it ("Character fields"), so no heading here. "Hold to move" lives behind an ⓘ
-            (ruled 2026-10-25: reorderable lists explain it there). */}
-        {/* #1133 c, R4-20: the line moved into the ⓘ that held "Hold to move". */}
-        <div className="campaign-fields__label">
-          <InfoButton label="character fields" onOpen={() => blocked.explain('Character fields', `${FIELDS_WORDS.about} ${FIELDS_WORDS.move}`, tappedButton())} />
-        </div>
-      </div>
+      {/* Setting rules → the homebrew's "Edit character fields" brings the GM here. The group's toggle names it, and its ⓘ
+          (`FIELDS_WORDS.about` and `.move`, #1133 c, R4-20) stands after that name (RulesForCampaign; #2456). */}
       {fields === null && <p role="status">Opening…</p>}
       {fields === 'error' && (
         <>
@@ -206,12 +200,16 @@ export function FieldsEditor({
       )}
 
       {hidden.length > 0 && (
-        // The ⓘ stands beside the fold, never inside its summary: a tap there would also open or close it (review of
-        // PR 1446, nit 6).
-        <div className="fields__hidden">
-        <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
-        <details className="archived">
-          <summary className="archived__summary">Hidden fields ({hidden.length})</summary>
+        // The ⓘ stands after the fold's words, never inside its tap: a tap there would also open or close it (review of
+        // PR 1446, nit 6; #2456).
+        <div className="archived">
+          <div className="fields__hidden">
+            <button type="button" className="archived__summary fields__hidden-fold" aria-expanded={hiddenOpen} onClick={() => setHiddenOpen((o) => !o)}>
+              Hidden fields ({hidden.length})
+            </button>
+            <InfoButton label="hidden fields" onOpen={() => blocked.explain('Hidden fields', FIELDS_WORDS.hidden, tappedButton())} />
+          </div>
+          {hiddenOpen && (
           <ul className="gm__list">
             {hidden.map((field) => (
               <li key={field.id} className="gm__row">
@@ -234,7 +232,7 @@ export function FieldsEditor({
               </li>
             ))}
           </ul>
-        </details>
+          )}
         </div>
       )}
     </div>

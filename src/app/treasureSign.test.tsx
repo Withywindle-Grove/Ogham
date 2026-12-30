@@ -120,6 +120,15 @@ describe('the sign on a row that gives treasure (#2383)', () => {
     expect([...document.querySelectorAll('.book-rows__hand')].every((hand) => hand.closest('[aria-hidden="true"]') && !hand.closest('button'))).toBe(true);
   });
 
+  // Purpose: a hoard's name that holds a mark or a link is said in plain words by the row's button.
+  it('says a hoard’s name in plain words', async () => {
+    const name = 'Under the [[item:tin-bell|bed]]';
+    const { gm: words, ...room } = ROOM;
+    const blocks = words.text.blocks.map((block) => (block.id === 'under' ? { ...block, tap: { hoard: name } } : block));
+    await page(undefined, { ...room, gm: { text: { blocks } }, hoards: [{ name, text: '40 herons.' }], treasure: [{ text: '40 herons', coins: { heron: 40 }, hoard: name }] });
+    expect(await screen.findByRole('button', { name: 'Open the treasure: Under the bed' })).toBeTruthy();
+  });
+
   // Purpose (Francis, 29 Dec 2026: no text that gives stands without its hand): at a place with no treasure of its own,
   // where only the book's text names the person, the thing they hold has the hand, and the give from it says Given.
   it('stands on a thing whose holder only the book’s text names', async () => {

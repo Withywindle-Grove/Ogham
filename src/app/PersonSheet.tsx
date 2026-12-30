@@ -118,7 +118,8 @@ export function usePersonThings({
   keyOf: (packId: string, entryId: string) => string | null;
   /** What the sheet's buttons and its picture's eye say in place of acting now, whatever stood when it opened (#2302). */
   hands: Pick<EntrySheetAt, 'held' | 'eyeHeld'>;
-  onEdit: (piece: Piece) => void;
+  /** Opens Edit piece; false when it says why not, and the sheet stays. */
+  onEdit: (piece: Piece) => boolean;
   onChanged: () => void;
 }) {
   const show = useToast();
@@ -328,8 +329,7 @@ export function usePersonThings({
           onEdit={
             piece
               ? () => {
-                  setOpen(null);
-                  onEdit(piece);
+                  if (onEdit(piece)) setOpen(null);
                 }
               : null
           }

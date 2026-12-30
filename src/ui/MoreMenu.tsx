@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { TextSizeToggle } from './TextSizeToggle.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import './MoreMenu.css';
+
+/** How near the screen's side the panel may stand (px). */
+const EDGE = 8;
 
 // The ⋯ button and the small panel it opens. Closes on Escape, a tap outside, or choosing an action in it
 // (a setting you switch, like the theme or text size, leaves it open).
@@ -24,6 +27,19 @@ export function MoreMenu({
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // The panel opens to the left from its button. Where that runs off the screen's left edge (a phone's row), it opens to
+  // the right from it, moved back as far as the right edge needs (#2453).
+  useLayoutEffect(() => {
+    const box = panel.current?.getBoundingClientRect();
+    if (!open || !panel.current || !root.current || !box?.width || box.left >= EDGE) return;
+    const from = root.current.getBoundingClientRect().left;
+    // The Scene's bar hangs the panel from its own right group, not from ⋯ (TopRow.css), so `left` counts from there.
+    const hung = (panel.current.offsetParent ?? root.current).getBoundingClientRect().left;
+    const left = Math.max(EDGE, Math.min(from, document.documentElement.clientWidth - EDGE - box.width));
+    panel.current.style.right = 'auto';
+    panel.current.style.left = `${left - hung}px`;
+  }, [open]);
   // Opened from the keyboard (Enter or Space: a click with no pointer), focus goes into the menu, to its first item
   // (audit fix 3c, 2026-11-24); Escape puts it back on ⋯. A tap leaves focus where it was, as before.
   const byKeyboard = useRef(false);
@@ -97,6 +113,7 @@ export function MoreMenu({
       {open && (
         <div
           id={panelId}
+          ref={panel}
           className="more-menu__panel"
           onClick={(event) => {
             const chosen = (event.target as HTMLElement).closest('button');
@@ -155,6 +172,7 @@ export function MenuItem({
   onClick,
   children,
   sub,
+  unavailable,
 }: {
   /** The item's symbol; or, instead, `avatar`: a letter in a ring (a character in the phone's drawer, slice E). */
   icon?: IconName | SetIconName;
@@ -164,15 +182,19 @@ export function MenuItem({
   onClick: () => void;
   children: ReactNode;
   sub?: string;
+  /** Why it can't be used now (#2466): the words muted, the icon grey. The tap still runs, so the caller says why; a screen reader hears it here. */
+  unavailable?: string;
 }) {
   const subId = useId();
+  const whyId = useId();
   return (
     <button
       type="button"
-      className={current ? 'more-menu__item more-menu__item--current' : 'more-menu__item'}
+      className={['more-menu__item', current && 'more-menu__item--current', unavailable && 'more-menu__item--unavailable'].filter(Boolean).join(' ')}
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      aria-describedby={sub ? subId : undefined}
+      aria-disabled={unavailable ? true : undefined}
+      aria-describedby={[sub && subId, unavailable && whyId].filter(Boolean).join(' ') || undefined}
     >
       {avatar !== undefined ? (
         <span className="more-menu__avatar" aria-hidden="true">
@@ -190,6 +212,12 @@ export function MenuItem({
         </span>
       ) : (
         children
+      )}
+      {/* `hidden`: no part of the row's name, and the description may still point at it. */}
+      {unavailable && (
+        <span id={whyId} hidden>
+          {unavailable}
+        </span>
       )}
     </button>
   );

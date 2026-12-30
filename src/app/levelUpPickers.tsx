@@ -4,8 +4,8 @@
 // bodies: trait list, spells, cantrips, expertise) in a pop-up of its own with Done. The sheet is LevelUpPreview.tsx.
 import { useState, type ReactNode } from 'react';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { firstSpellsPlan, knownOnTable, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
-import { levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+import { firstSpellsPlan, knownOnTable, NO_PICKS, spellIdNow, type FirstSpellsPicks, type FirstSpellsPlan, type SpellChoice } from '../modules/characters/firstSpells.ts';
+import { choiceFrom, levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
@@ -17,7 +17,7 @@ import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './Exper
 import { characterFigures } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
-import type { LevelUpPicks } from './levelUpConfirm.ts';
+import type { LevelUpPicks, OfferedSpells } from './levelUpConfirm.ts';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -37,6 +37,11 @@ export interface LevelUpPickers {
   itemName: (itemId: string) => string | undefined;
 }
 
+/** The spells and known powers the pickers offer, by id. */
+export const offeredSpells = (pickers: LevelUpPickers): OfferedSpells => ({
+  spells: pickers.spellPlan?.learned.flatMap((g) => g.options.map((o) => o.id)) ?? [],
+  cantrips: pickers.cantripPlan?.cantrips?.options.map((o) => o.id) ?? [],
+});
 
 /** A choice's picker (LU8's bodies), in a pop-up of its own with Done. */
 export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }: { choice: PreviewChoice; level: number; picks: LevelUpPicks; pickers: LevelUpPickers; onPicks: (picks: LevelUpPicks) => void; onClose: () => void }) {
@@ -88,7 +93,8 @@ function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: 
   return <PickerPopUp title={list.name} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
 }
 
-function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; onDone: (book: string[]) => void; onClose: () => void }) {
+/** The First spells picker in a pop-up: a level's new spells, and the powers a kindred still owes (the Magic tab). */
+export function SpellPicker({ title, plan, start, level, tables, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; tables?: Parameters<typeof useFirstSpellsPicker>[0]['tables']; onDone: (book: string[]) => void; onClose: () => void }) {
   const [picks, setPicks] = useState<FirstSpellsPicks>(start);
   const picker = useFirstSpellsPicker({
     plan,
@@ -96,6 +102,7 @@ function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: st
     onPicks: setPicks,
     title,
     level,
+    tables,
     onDone: async (book) => {
       onDone(book);
       return true;
@@ -182,37 +189,53 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     itemName,
   });
   const traitLists = traitListsOf(setting.all);
-  const book = new Set(Array.isArray(character.spellBook) ? character.spellBook.map(String) : []);
+  // The spells the character has, each by the id it has now: one renamed since it was learned is the same spell (#365).
+  const spells = setting.all.filter((e) => e.kind === 'spell');
+  const book = new Set(Array.isArray(character.spellBook) ? character.spellBook.map((id) => spellIdNow(spells, String(id))) : []);
   const classEntryFound = entryByRef(setting.all, 'class', character.classRef);
-  const learn = read.choices.find((c) => c.kind === 'spell');
-  const known = read.choices.find((c) => c.kind === 'known');
   const full =
-    (learn || known) && classEntryFound
+    read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
           { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: now.klass ?? classEntryFound.data },
           to,
-          { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
+          { spells, lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
           null,
           patron,
           classListOf(setting, character),
         )
       : null;
   const bare = (plan: FirstSpellsPlan): FirstSpellsPlan => ({ ...plan, given: [], kindredGiven: [], choose: null, rolls: [], cantrips: null, learned: [], lists: [], listPicked: null });
-  const spellPlan =
-    full && learn
-      ? {
-          ...bare(full),
-          learned: full.learned.filter((g) => g.level === to).map((g) => ({ ...g, count: learn.count, options: g.options.filter((o) => !book.has(o.id)) })),
-        }
-      : null;
-  const newPowers = full?.cantrips?.options.filter((o) => !book.has(o.id)) ?? [];
+  // What is left to pick: the class's spells less those the character has. Null when creation's reader gives no group for
+  // the choice (new spells by level on a class with no first spells and no known powers, or below its `fromLevel`):
+  // then the choice stays as the class has it.
+  const unheld = (options: readonly SpellChoice[] | undefined) => options?.filter((o) => !book.has(o.id)) ?? null;
+  const group = full?.learned.find((g) => g.level === to);
+  const toLearn = unheld(group?.options);
+  const toKnow = unheld(full?.cantrips?.options);
   // A class that rolls its powers rolls each later one on the same table (#2404; crs-15), the ones it has on it too. With
   // fewer left than the level gives, no roll could end it: the rows, as for a class that chooses.
-  const table = full && known && newPowers.length >= known.count ? knownOnTable(full) : null;
+  const wantedKnown = read.choices.find((c) => c.kind === 'known')?.count ?? 0;
+  const table = full && toKnow && wantedKnown > 0 && toKnow.length >= wantedKnown ? knownOnTable(full) : null;
+  // No choice asks for more than is left (#2607), and with none left it goes. New level-0 spells take the pack's own
+  // word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
+  const preview: LevelUpPreview = {
+    ...read,
+    choices: read.choices.flatMap((c) => {
+      const left = c.kind === 'spell' ? toLearn : c.kind === 'known' ? toKnow : null;
+      const asked = left ? choiceFrom(c, left.length) : c;
+      return asked ? [asked.kind === 'known' && full ? { ...asked, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${asked.count} more` } : {}) } : asked] : [];
+    }),
+  };
+  const learn = preview.choices.find((c) => c.kind === 'spell');
+  const known = preview.choices.find((c) => c.kind === 'known');
+  // The class's own count is said ("Only 1 spell at this level in your packs…") only when the packs are short, not the
+  // spells left.
+  const short = group?.wanted !== undefined && group.options.length === toLearn?.length ? { wanted: group.wanted } : {};
+  const spellPlan = full && learn ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn, ...short }] : [] } : null;
   const cantripPlan: FirstSpellsPlan | null =
-    full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : newPowers }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) } : null;
-  // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
-  const preview: LevelUpPreview = full ? { ...read, choices: read.choices.map((c) => (c.kind === 'known' ? { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) } : c)) } : read;
+    full?.cantrips && known && toKnow
+      ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : toKnow }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) }
+      : null;
   const setup = expertiseSetup(now.klass, setting.rulesSets);
   const pickers: LevelUpPickers = {
     traitList: (id) => traitLists.find((l) => l.id === id),

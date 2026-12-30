@@ -109,7 +109,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // The watches' + Add with everyone on a watch (C-39, C-40): the fact with its ⓘ, and the cap's ⓘ at the right.
+    // The watches' + Add with everyone on a watch (C-39, C-40): the fact with its ⓘ, and the cap's ⓘ after the title.
     name: 'camp-watch',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Reed Camp/);
@@ -180,10 +180,27 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // Move the party (C-14): Move with the footprints, Cancel with its icon.
+    // Move the party (C-14): Move with the footprints, Cancel with its icon. Behind it, the "Lost" mark's ground is as
+    // tall as its words, not a line through them (#2452).
     name: 'move',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Long Fen Road/);
+      expect((await page.locator('.travel__lost').boundingBox())!.height).toBeGreaterThan(20);
+      // The day's road runs the card's whole width, and its parts stay inside it (#2452).
+      const road = (await page.locator('.travel__road').boundingBox())!;
+      const card = (await page.locator('.travel').boundingBox())!;
+      const [first, last] = [(await page.locator('.travel__stop').first().boundingBox())!, (await page.locator('.travel__stop').last().boundingBox())!];
+      expect(Math.abs(road.width - card.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(first.x - road.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(last.x + last.width - road.x - road.width)).toBeLessThanOrEqual(1);
+      // Where the encounter's panel is on the page (a tablet), its Done, alone, ends at the right of its foot (#2452).
+      const foot = page.locator('.encounter-panel__foot');
+      if (await foot.isVisible()) {
+        const [row, done] = [(await foot.boundingBox())!, (await foot.getByRole('button', { name: 'Done' }).boundingBox())!];
+        expect(Math.abs(row.x + row.width - (done.x + done.width))).toBeLessThanOrEqual(1);
+        // On a phone's page it fills the foot.
+        if (page.viewportSize()!.width >= 600) expect(done.width).toBeLessThan(row.width / 2);
+      }
       await page.getByRole('button', { name: 'Move', exact: true }).click();
       const pop = page.getByRole('dialog', { name: 'Move the party' });
       for (const name of ['Move', 'Cancel']) await expect(pop.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);

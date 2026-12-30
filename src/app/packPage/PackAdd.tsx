@@ -22,7 +22,8 @@ import { searchDone } from '../../ui/searchDone.ts';
 import { ThingRow } from '../../ui/ThingRow.tsx';
 import { BaseArmourChoice } from '../BaseArmour.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
-import { bundleOf, copyOf, forSale } from '../itemCopy.ts';
+import { forSale } from '../../modules/library/forSale.ts';
+import { bundleOf, copyOf } from '../itemCopy.ts';
 import { ItemEntry } from '../ItemEntry.tsx';
 import { itemKindIcon } from '../itemKindIcon.ts';
 import { TypeStrip, type TypeTile } from './TypeStrip.tsx';
@@ -34,7 +35,7 @@ const MOST = 999;
 
 const iconOf = (entry: ResolvedEntry, rules: EncumbranceRules) => {
   const item = copyOf(entry);
-  return itemKindIcon({ category: item.category, details: entry.data, stack: item.stack, qty: 1, equipped: false }, { rules });
+  return itemKindIcon({ name: item.name, category: item.category, details: entry.data, stack: item.stack, qty: 1, equipped: false }, { rules });
 };
 
 /** The icon that most of these things have. */

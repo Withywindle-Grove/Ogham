@@ -7,8 +7,8 @@ import { weaponBreakdown, weaponMagic, workOutAc } from '../modules/characters/p
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { settingInPlay } from '../modules/library/settingInPlay.ts';
-import { wornGearOf } from './EquipWarning.tsx';
 import { lineInPlay } from './lineInPlay.ts';
+import { wornGearOf } from './wornGear.ts';
 
 type Block = Record<string, unknown>;
 type Style = 'ascending' | 'descending';

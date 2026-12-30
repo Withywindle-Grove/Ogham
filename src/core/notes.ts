@@ -55,11 +55,32 @@ export async function loadNotes(db: Db, campaignId: string): Promise<Note[] | nu
   return error ? null : (data as NoteRow[]).map(toNote);
 }
 
+/**
+ * The words of the notes about a character that everyone reads, newest first; those on a log line left out, as on the
+ * sheet. For a paper that says the same whoever prints it: the GM's read of the notes holds every one. Null if they
+ * couldn't be loaded.
+ */
+export async function loadOpenNotesAbout(db: Db, campaignId: string, actorId: string): Promise<string[] | null> {
+  const { data, error } = await db
+    .from('notes')
+    .select('text')
+    .eq('campaign_id', campaignId)
+    .eq('about_actor_id', actorId)
+    .eq('audience', 'all')
+    .is('annotates_event_id', null)
+    .order('created_at', { ascending: false });
+  return error ? null : data.map(({ text }) => text);
+}
+
 /** The campaign's people by name, and which of them are its GM: who wrote each note ("by Priya", "from your GM"). */
 export async function loadNoteAuthors(db: Db, campaignId: string): Promise<{ names: Map<string, string>; gms: Set<string> }> {
-  const { data } = await db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId);
+  const [{ data }, removed] = await Promise.all([
+    db.from('members').select('user_id, base_role, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId),
+    // One the GM removed keeps the name of that day (#2453).
+    db.from('removed_players').select('user_id, name').eq('campaign_id', campaignId).eq('undone', false).order('removed_at'),
+  ]);
   const rows = (data ?? []) as unknown as { user_id: string; base_role: string; profiles: { display_name: string | null } | null }[];
-  return { names: new Map(rows.map((m) => [m.user_id, m.profiles?.display_name ?? 'someone'])), gms: new Set(rows.filter((m) => m.base_role === 'gm').map((m) => m.user_id)) };
+  return { names: new Map([...(removed.data ?? []).map((r) => [r.user_id, r.name] as const), ...rows.map((m) => [m.user_id, m.profiles?.display_name ?? 'someone'] as const)]), gms: new Set(rows.filter((m) => m.base_role === 'gm').map((m) => m.user_id)) };
 }
 
 export const addNote = defineCommand({

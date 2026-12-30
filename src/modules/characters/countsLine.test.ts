@@ -27,6 +27,8 @@ describe('the Counts line', () => {
     expect(countsSentences({ acBonus: { value: 1, when: 'in the dark' } }, ctx)).toEqual(['+1 to armour class, in the dark only (shown on your Armour class tile).']);
     expect(countsSentences({ acBonus: { value: 2, when: 'unarmoured or light armour' } }, ctx)).toEqual(['+2 to armour class, unarmoured or light armour only.']);
     expect(countsSentences({ acBonus: -1 }, ctx)).toEqual(['−1 to armour class.']);
+    // A list (#2583): a sentence for each part.
+    expect(countsSentences({ acBonus: [1, { value: -2, when: 'in deep water' }] }, ctx)).toEqual(['+1 to armour class.', '−2 to armour class, in deep water only (shown on your Armour class tile).']);
   });
 
   // Purpose 3.
@@ -34,9 +36,11 @@ describe('the Counts line', () => {
     expect(countsSentences({ saveBonus: 1 }, ctx)).toEqual(['+1 to every save.']);
     expect(countsSentences({ saveBonus: { bonus: 1, saves: ['fever'] } }, ctx)).toEqual(['+1 to your Fever save.']);
     expect(countsSentences({ saveBonus: { bonus: 1, saves: ['doom', 'fever', 'mire'] } }, ctx)).toEqual(['+1 to your Doom, Fever and Mire saves.']);
-    expect(countsSentences({ saveBonus: { bonus: 2, vs: 'rot', saves: ['doom'] } }, ctx)).toEqual(['+2 to your Doom save, vs rot only (shown on your Doom tile).']);
-    expect(countsSentences({ saveBonus: [{ bonus: 2, vs: 'venom' }, { bonus: 1, vs: 'all other' }] }, ctx)).toEqual([
-      '+2 to every save, vs venom only (shown on your save tiles).',
+    expect(countsSentences({ saveBonus: { bonus: 2, vs: 'rot', saves: ['doom'] } }, ctx)).toEqual(['+2 to your Doom save, vs rot only (tap your Doom tile to see it).']);
+    // Two named saves: their own tiles, never any tile, as another save's pop-up doesn't say it.
+    expect(countsSentences({ saveBonus: { bonus: 2, vs: 'rot', saves: ['doom', 'fever'] } }, ctx)).toEqual(['+2 to your Doom and Fever saves, vs rot only (tap one of those tiles to see it).']);
+    expect(countsSentences({ saveBonus: [{ bonus: 2, vs: 'venom' },{ bonus: 1, vs: 'all other' }] }, ctx)).toEqual([
+      '+2 to every save, vs venom only (tap a save tile to see it).',
       '+1 to every save otherwise.',
     ]);
   });

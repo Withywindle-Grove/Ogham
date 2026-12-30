@@ -18,6 +18,7 @@
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { layoutProblems } from './checks.ts';
 
 /** Couldn't send / offline: the review's foot after a send that didn't go (CreationReview.tsx). */
 const SEND_FAILED = "Couldn't send it to your GM. Nothing is lost.";
@@ -45,7 +46,7 @@ async function openSheet(page: Page, button: RegExp, sheet: RegExp) {
 }
 
 /** From the campaign list to the review, through every step; each step's heading checked as it opens. */
-async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'looks') => Promise<void> } = {}) {
+async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'languages' | 'looks') => Promise<void> } = {}) {
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -102,6 +103,7 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await next(page);
 
   await expect(h1(page)).toHaveText('Languages');
+  await snap?.('languages');
   await page.getByRole('checkbox', { name: 'Pick Reedspeak' }).click();
   await next(page);
 
@@ -243,11 +245,38 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
           if (at === 'toast-undo') await expect(page.locator('.toast').getByRole('button', { name: 'Undo' }).locator('svg.icon:first-child')).toHaveCount(1);
           if (at === 'who') for (const name of ['Lower Hit points', 'Raise Hit points']) await iconFirst(name);
           if (at === 'looks') await iconFirst('Take it');
-          await shot(at);
+          if (at !== 'languages') await shot(at);
         },
       });
     });
   }
+
+  // #2594: with a class that cannot read (&cannotRead=1), the Languages step's literacy line names the class, not the
+  // score; on the review, the Literacy figure's pop-up says the same. Pictured at 375 and 1180, light and dark.
+  for (const width of [375, 1180] as const)
+    for (const scheme of ['light', 'dark'] as const)
+      test(`#2594: a class that cannot read is named as the reason in creation (${width} px, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/layout.html?as=new&creation=full&cannotRead=1');
+        const shot = (at: string) => `test-results/layout-screens/class-facts-creation-${at}-${width === 375 ? 'phone' : 'tablet'}-${scheme}.png`;
+        await walkToReview(page, {
+          snap: async (at) => {
+            if (at !== 'languages') return;
+            const line = page.locator('.derived-line');
+            await expect(line).toHaveText('Literacy: Cannot read, from Reed Witch (Derived values)');
+            await line.scrollIntoViewIfNeeded();
+            expect(await layoutProblems(page)).toEqual([]);
+            await page.screenshot({ path: shot('languages') });
+          },
+        });
+        await page.getByRole('region', { name: 'Derived values' }).locator('summary').click();
+        await page.getByRole('region', { name: 'Derived values' }).getByRole('button', { name: /Literacy/ }).click({ timeout: 5_000 });
+        const pop = page.getByRole('dialog', { name: 'Literacy' });
+        await expect(pop.getByText('Cannot read: Reed Witch’s own at level 1.')).toBeVisible();
+        expect(await layoutProblems(page)).toEqual([]);
+        await pop.screenshot({ path: shot('literacy') });
+      });
 
   // #1133 R3-11 on a phone (review 14 of PR 1439, the driver's ruling): a step opened from the review says where its
   // Back goes (P22). At 820 and 1180 the Back reads "Back to review". Under 700 px, in a foot with Decide later, its

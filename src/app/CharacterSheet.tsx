@@ -92,7 +92,7 @@ import {
   explainLevel,
   skillRollOf,
 } from "../modules/characters/explain.ts";
-import { columnKinds } from "../modules/characters/modifierColumns.ts";
+import { scoreModifier } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
   countsContext,
@@ -171,10 +171,6 @@ import {
 import { namesakeSource } from "../modules/library/namesakes.ts";
 import { BreakdownSheet } from "../ui/BreakdownSheet.tsx";
 import { DieGlyph, isDieSize } from "../ui/dice.tsx";
-import {
-  modifierCells,
-  signedNumber,
-} from "../modules/characters/modifierColumns.ts";
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import {
   classAtLevel,
@@ -187,7 +183,7 @@ import {
 } from "./FigureSheets.tsx";
 import { tierWords } from "./packHelpers.ts";
 import { savesLine, savesShortLine, scoresLine, scoresShortLine, skillsLine, type RollLine } from "../modules/library/rolls.ts";
-import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
+import { rollWhen, saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
 import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
@@ -196,6 +192,7 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
+import { classLiteracyAt, literacyFollowsRules, ownLiteracyWords } from "../modules/characters/literacy.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -217,7 +214,8 @@ import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
 import { STEP_TITLES } from "../modules/characters/creationSteps.ts";
-import { useWornGear, weaponRulesIn } from "./EquipWarning.tsx";
+import { useWornGear } from "./EquipWarning.tsx";
+import { weaponRulesIn } from "../modules/inventory/equipWarnings.ts";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
@@ -359,13 +357,10 @@ type FootRow = {
 };
 
 /**
- * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the names pinned, which leave
- * the sheet's own lines (pg28-3), and the Move up and Move down rows for a pinned one's own pop-up (pg28-7), given the
- * names of every ability and trait the sheet has.
+ * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the star of an ability's or
+ * a trait's pop-up.
  */
 export type SheetPins = {
-  names: readonly string[];
-  moves: (name: string, all: readonly string[]) => ReactNode;
   /** The Pin star for an ability's or a trait's entry, beside its ✕ (row P4; euf-2, page 26's fix 1). */
   star: (name: string) => ReactNode;
 };
@@ -580,7 +575,7 @@ export function CharacterSheet({
       )
     : null;
   const weaponsApply =
-    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.level);
+    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.raceRef, sheetOf.level);
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOff).filter(
     (f) => !ownedByWeaponSkills(f.key, weaponsApply),
   );
@@ -1139,6 +1134,7 @@ export function CharacterSheet({
             <WeaponSkillsLine
               setting={setting}
               classRef={character.classRef}
+              raceRef={character.raceRef}
               level={character.level}
               weaponSkills={character.weaponSkills}
             />
@@ -1520,7 +1516,7 @@ function SheetView({
   const skills = skillsOf(
     figures.filled,
     figures.klass,
-    figures.notes,
+    figures.skillTargets,
     rulesSets,
     { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
   );
@@ -1532,7 +1528,10 @@ function SheetView({
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
     // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
-    const handWritten = isTypedOverFill(f.fill) ? figures.typed[f.fill.trim()] !== undefined : own !== undefined && own !== null && own !== "";
+    // So does the literacy of a class with one of its own (#2594).
+    const handWritten = isTypedOverFill(f.fill)
+      ? figures.typed[f.fill.trim()] !== undefined
+      : own !== undefined && own !== null && own !== "" && !literacyFollowsRules(f, own, character.editedFields ?? [], figures.klass, rulesSets);
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [
@@ -1829,47 +1828,13 @@ function SheetView({
         s.name !== "Hidden fields",
     )
     .flatMap((s) => s.rows);
-  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07): the first modifier its row gives, and "+0"
-  // where it is nothing (tfr-3, 19 Nov 2026, which reversed dec-13 C15's "none"): a row of plain figures and words
-  // only, or no row for that score, reads "+0" too (Francis, 29 Nov 2026). A setting with no modifier table at all
-  // shows none (row C11). The breakdown names each.
-  const kinds = columnKinds(rulesSets);
-  const hasModifierTable = rulesSets.some(
-    (r) =>
-      !!r.abilityModifiers &&
-      typeof r.abilityModifiers === "object" &&
-      Object.keys(r.abilityModifiers).length > 0,
-  );
+  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07), heard with its column's words ("+0 save
+  // bonus"); nothing in a setting with no modifier table (row C11). The breakdown names each.
   const modifierOf = (key: string): { shown: string; said: string } => {
-    if (!hasModifierTable) return { shown: "", said: "" };
-    const filled = figures.filled[`abilityModifiers.${key}`];
-    const row: Record<string, unknown> =
-      filled && typeof filled === "object" && !Array.isArray(filled)
-        ? (filled as Record<string, unknown>)
-        : {};
-    const first = modifierCells(row, kinds).find(
-      (c) => c.kind === "modifier" && typeof c.value === "number",
-    );
-    // A score that changes nothing reads "+0", on the Player tab and the full sheet's page alike (tfr-3; page M1), and
-    // is heard with its first modifier column's words, as the others are ("+0 save bonus").
-    if (!first) {
-      const zero = Object.keys(row).find(
-        (column) =>
-          column !== "range" &&
-          typeof row[column] === "number" &&
-          (kinds[column] ?? "modifier") === "modifier",
-      );
-      const shownZero = signedNumber(0);
-      return {
-        shown: shownZero,
-        said: zero ? `${shownZero} ${columnWords(zero)}` : shownZero,
-      };
-    }
-    const shownMod = signedNumber(first.value as number);
-    return {
-      shown: shownMod,
-      said: `${shownMod} ${columnWords(first.column)}`,
-    };
+    const modifier = scoreModifier(rulesSets, figures.filled[`abilityModifiers.${key}`]);
+    if (!modifier) return { shown: "", said: "" };
+    const { shown: figure, column } = modifier;
+    return { shown: figure, said: column ? `${figure} ${columnWords(column)}` : figure };
   };
   const scoreValue = (k: string) => {
     const field = abilityField(k);
@@ -2234,10 +2199,10 @@ function SheetView({
       {skillsNote && <p className="reading auth__meta">{skillsNote}</p>}
       <RowList dotted>
         {skills.map((s) => {
-          const tag = s.byRace ? raceWord : s.raceNote || undefined;
+          const tag = s.byRace ? raceWord : s.atTimes?.map((t) => `${t.shown} when ${t.when}`).join("; ");
           // ch-1 (frame P1 of december/14): the chevron, as the row opens the skill's sheet, and the die's glyph
           // beside the odds when the odds say which die (2-in-6 on a d6; a percentage on d100). A skill rolled the
-          // target or higher on one die reads "5+ on", the glyph, "d6", the glyph inside the figure (tfs-3; row C14).
+          // target or higher on one die reads "5+ on", the glyph, "1d6", the glyph inside the figure (tfs-3; row C14).
           const sides = s.chance?.sides;
           const target = targetFigure(s.shown, sides);
           return (
@@ -2447,8 +2412,6 @@ function SheetView({
         onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
       />
     ) : null;
-  // The abilities and traits pinned to the Player tab (row P3; pg28-3).
-  const pinnedHere = new Set(hosted && pins ? pins.names : []);
   // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
   // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
   // none (B1).
@@ -2483,6 +2446,7 @@ function SheetView({
             )
           }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
+          {...(r.roll?.when ? { sub: rollWhen(r.roll) } : {})}
           openLabel={r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
         />
@@ -2707,11 +2671,17 @@ function SheetView({
     const blurb = abilityBlurb(rulesSets, key);
     const row = figures.filled[`abilityModifiers.${key}`];
     const score = scores[key];
+    const ownLiteracy = classLiteracyAt(figures.klass, character.level);
     const effects = modifierEffects(
       rulesSets,
       key,
       typeof score === "number" ? score : null,
       row,
+      ownLiteracy === null
+        ? {}
+        : {
+            literacy: `${ownLiteracy}, ${ownLiteracyWords(figures.className, character.level)}`,
+          },
     );
     const affects = effects.length === 0 ? captionOf(key) : undefined;
     const others =
@@ -2845,7 +2815,6 @@ function SheetView({
         skill={skill}
         roll={skillRoll(skill.code)}
         classAt={classAt}
-        raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
         expertise={expertiseOf(skill)}
         source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
       />
@@ -2958,12 +2927,8 @@ function SheetView({
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           asSheet
-          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with the moves, "Order" (pg28-7; fx2-1 item 4, frame 72-B1).
+          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
-          {...(pins && pinnedHere.has(entry.name)
-            ? { extra: pins.moves(entry.name, [...pinnableNames]) }
-            : {})}
         />
       )}
       {askingBonus &&

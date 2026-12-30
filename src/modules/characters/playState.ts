@@ -10,6 +10,7 @@ import { workOut } from '../library/formula.ts';
 import { spellIdNow } from './firstSpells.ts';
 import { nextPlayEvent, READ_SENT, type PlayRead } from './playRead.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { nightLengthWords } from '../expedition/nightLength.ts';
 import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
 import { wearLines } from './wearLines.ts';
 
@@ -219,16 +220,6 @@ export function pinnedTraits<T extends { name: string }>(all: readonly T[], pins
   return { pinned, rest: all.filter((a) => !keys.has(a.name)) };
 }
 
-/**
- * The names of the abilities and traits pinned, in the player's order (euf-4), among `names` (every ability and trait
- * the character has): a pin whose thing is gone, and a spell's, are left out. The order Move up and Move down step
- * through, and the one hold to move rearranges. Pure.
- */
-export function pinnedNames(pins: readonly Pin[], names: readonly string[]): string[] {
-  const has = new Set(names);
-  return livePins(pins, { spell: () => false, trait: (key) => has.has(key) }).map((p) => p.key);
-}
-
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character: Target) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);
@@ -345,7 +336,9 @@ export function spellLine(name: string, data: Record<string, unknown>, level: nu
 function spellParts(data: Record<string, unknown>, level: number): string[] {
   const d = data.duration;
   let duration = typeof d === 'string' ? d.trim() : '';
-  if (isRecord(d)) {
+  const night = nightLengthWords(d);
+  if (night) duration = night;
+  else if (isRecord(d)) {
     const unit = text(d.unit);
     const formula = typeof d.formula === 'number' ? String(d.formula) : text(d.formula);
     const worked = formula ? workOut(formula, level) : null;

@@ -24,6 +24,7 @@ import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
@@ -116,7 +117,7 @@ export function SettingRules({
   const [editing, setEditing] = useState<{ kind: EntryKind; entry?: PackEntry; fromBrowser: boolean } | null>(null);
   // After editing from the browser, the entry it shows again.
   const [reselect, setReselect] = useState<string | undefined>(undefined);
-  // "Use this sheet layout": offered right after adding setting rules that have one, from the pack's row, and
+  // "Use this sheet layout": offered from the pack's row and
   // from the homebrew's contents (which show the character fields; fieldsVersion reloads them once it's used).
   const [layoutFor, setLayoutFor] = useState<LayoutOffer | null>(null);
   const [fieldsVersion, setFieldsVersion] = useState(0);
@@ -211,13 +212,13 @@ export function SettingRules({
   }
 
   /** The add itself, once there is nothing (more) to ask. */
-  async function finishAdd({ packId, name, imported, entries: found, choices }: Adding, load?: LoadAnswer) {
+  async function finishAdd({ packId, name, imported, choices }: Adding, load?: LoadAnswer) {
     setAskingLoad(null);
     // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
     // of sight, so the toast stays.
     const added = await run(attach(packId, choices, load), imported ? `${name} was added to your library and this campaign.` : null);
-    if (added) await offerLayout(packId, name, found);
-    else if (imported) keptInLibrary({ name, imported });
+    // Its character fields come by themselves (`useFieldsFromPacks`, #2572): nothing to offer.
+    if (!added && imported) keptInLibrary({ name, imported });
   }
 
   /** Not added to the campaign: a pack from a file is in the library all the same, so its list is read again and, with
@@ -295,7 +296,8 @@ export function SettingRules({
     setBusy(false);
     if (!found) return setProblem(`Couldn't open ${name}. Check your connection and try again.`);
     // An option extending another (of-1) has no choice of its own: it shows on its base's row in Rules for this campaign.
-    const options = readOptions(found).filter((o) => !o.extends);
+    const inOrder = inOptionOrder(found, storedOptionOrder(library.find((pack) => pack.id === packId)?.extraMeta));
+    const options = readOptions(inOrder).filter((o) => !o.extends);
     if (options.length > 0) {
       setProblem(null);
       setPreview(null);

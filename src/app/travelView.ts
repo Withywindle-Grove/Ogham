@@ -20,8 +20,8 @@ import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type Wea
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
-import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadTravelWay, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayInTheOpen, wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
@@ -48,6 +48,11 @@ export interface TravelView {
   dayCount?: { startedAt: number; step: number | null };
   /** Today's weather tags (ids), and the mode's tags by id. */
   weatherTags: string[];
+  /**
+   * The tags that the travel day's budget counts: those of the weather at the day's start. A new weather at a dawn in the
+   * middle of a travel day leaves the day's points as they were (#2464). Absent: today's.
+   */
+  budgetTags?: string[];
   tags: WeatherTags;
   rows: Map<number, TravelGroup>;
   lost: Map<number, GroupLost>;
@@ -178,14 +183,14 @@ export async function loadTravelView(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680); a player's is read here. */
+  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680; `wayInTheOpen`); a player's is read here. */
   viewer?: { userId: string; gm: boolean; way?: WayOfExploring | null },
   /**
    * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
    * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
-   * `exploring`: each group's way; absent, the expedition's method says it.
+   * `exploring` and `skies`: each group's way, and the way as the weather goes by it; absent, the expedition's method says it.
    */
-  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays },
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays; skies?: GroupWays },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -201,20 +206,26 @@ export async function loadTravelView(
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
   // The weather is one for the whole party: the first group's way.
-  const known = stored ? firstWay(stored.exploring) : viewer?.gm ? viewer.way : viewer ? firstWay(await loadGroupWays(db, campaignId)) : null;
+  const known = stored ? wayInTheOpen(firstWay(stored.exploring), firstWay(stored.skies ?? stored.exploring)) : viewer?.gm ? viewer.way : viewer ? await loadTravelWay(db, campaignId) : null;
   const way = wayOfExploring({ chain: [], known: known ?? null, method: mode });
-  const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  const weatherAt = (at: number) => weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: at, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  const now = weatherAt(clock.seconds);
+  // The budget's weather, where a dawn has passed since the travel day began; on another beat than a day, as today's.
+  const begun = now?.daily && step ? weatherAt(expedition.startedAt + day * step) : now;
+  const earlier = now && begun && begun.period !== now.period ? begun.period : null;
   const ids = marchers.map((m) => m.id);
-  const [rows, lost, weather, loads, switches] = stored
-    ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
+  const rolledFor = (period: number) => stored?.weather.find((w) => w.period === period) ?? null;
+  const [rows, lost, weather, loads, switches, atStart] = stored
+    ? [stored.travel, stored.lost, now && rolledFor(now.period), new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches, earlier === null ? null : rolledFor(earlier)]
     : await Promise.all([
         loadTravelGroups(db, campaignId, expedition.id),
         loadLost(db, campaignId, expedition.id),
         now ? loadWeather(db, expedition.id, now.period) : Promise.resolve(null),
         loadLoadTiers(db, ids),
         loadTownSwitches(db, campaignId),
+        earlier === null ? Promise.resolve(null) : loadWeather(db, expedition.id, earlier),
       ]);
-  if (!rows || !lost || weather === undefined) return null;
+  if (!rows || !lost || weather === undefined || atStart === undefined) return null;
   const tierOf = loads;
   const encumbranceMode = encumbranceModeOf(settings);
   const banded = encumbranceMode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
@@ -233,6 +244,7 @@ export async function loadTravelView(
     day,
     dayCount: { startedAt: expedition.startedAt, step },
     weatherTags: weather?.tags ?? [],
+    budgetTags: (earlier === null ? weather : atStart)?.tags ?? [],
     tags: weatherTagsFor(mode, exploration, way),
     rows,
     lost,
@@ -251,11 +263,11 @@ export async function loadTravelView(
  * the pace and the GM's number kept from the day before, and the day's weather. One sum for the two places a day
  * starts: with the clock's move (the strip, below) and the travel card's own start (a first day, and the fallback).
  */
-export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'rows' | 'travellers' | 'day'>, group: number): TravelDayStart {
+export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'budgetTags' | 'rows' | 'travellers' | 'day'>, group: number): TravelDayStart {
   const row = view.rows.get(group) ?? null;
   const pace = row?.pace ?? 'foot';
   const gmPerDay = row?.gmPerDay ?? null;
-  const total = dayBudget(view.travel, view.tags, { travellers: view.travellers.get(group) ?? [], pace, weatherTags: view.weatherTags, forced: 0, gmPerDay }).total;
+  const total = dayBudget(view.travel, view.tags, { travellers: view.travellers.get(group) ?? [], pace, weatherTags: view.budgetTags ?? view.weatherTags, forced: 0, gmPerDay }).total;
   return { group, day: view.day, total, pace, gmPerDay };
 }
 
@@ -264,7 +276,7 @@ export function dayStartFor(view: Pick<TravelView, 'travel' | 'tags' | 'weatherT
  * the view's (the view read at the time the move reaches). A group with no row yet (its first day) isn't listed: the
  * travel card makes it, and Undo of a move never takes a first day back (review of #617).
  */
-export function travelDayStarts(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'rows' | 'travellers' | 'day'>): TravelDayStart[] {
+export function travelDayStarts(view: Pick<TravelView, 'travel' | 'tags' | 'weatherTags' | 'budgetTags' | 'rows' | 'travellers' | 'day'>): TravelDayStart[] {
   return [...view.rows.values()].filter((row) => row.day < view.day).map((row) => dayStartFor(view, row.group)).sort((a, b) => a.group - b.group);
 }
 
@@ -284,10 +296,10 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
 
 /**
  * The GM's view where the party explores its place as a Dungeon (SB1; #1680): the day's weather does not count, as on a
- * player's device, whose read already knows the way. His read takes the expedition's method's way.
+ * player's device, whose read already knows the way. His read takes the expedition's method's way. `way`: `wayInTheOpen`'s.
  */
 export function travelAsExplored(view: TravelView, way: WayOfExploring | null): TravelView {
-  return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [] } : view;
+  return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [], budgetTags: [] } : view;
 }
 
 /**

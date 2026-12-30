@@ -18,7 +18,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
-import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
+import { cantripsOf, fullGroup, kindredMagic, nothingInBook, powersFrom } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
 import { saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
@@ -98,8 +98,9 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
   // A class with powers and no slots (#1998) has nothing to prepare: its powers are its always-ready group.
   const known = spellsKnown(character.spellBook);
-  const powers = powersOf({ klass: figures.klass, classRef: character.classRef, level: character.level, choices: settledChoices(setting), all: setting.all }, known);
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: powers ?? cantripsOf(casting, swapped.list, known, character.level, settledChoices(setting)) };
+  const powers = powersOf(powersFrom(setting, figures, character), known);
+  const cantrips = powers ?? cantripsOf(casting, swapped.list, known, character.level, settledChoices(setting));
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, kindred: kindredMagic(setting, figures, character) };
 }
 
 /**

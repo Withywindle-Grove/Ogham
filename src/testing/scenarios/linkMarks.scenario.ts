@@ -22,7 +22,7 @@ const spellMirrors = {
   test: 'supabase/tests/mgt3-2143-spell-links.test.ts K1 to K3',
 };
 const weatherMirrors = {
-  rule: 'private.weather_reading (supabase/migrations/20261226021540_fix_2103_link_marks_for_players.sql)',
+  rule: 'private.weather_reading (supabase/migrations/20270102000980_scene_2459_weather_icon.sql)',
   test: 'supabase/tests/fix-2103-link-marks-for-players.test.ts L9',
 };
 
@@ -79,9 +79,43 @@ const PACK = {
   ],
 };
 
+const styleMirrors = {
+  rule: 'private.player_marked_text, private.player_marked_data and private.library_read (supabase/migrations/20270102000580_text_2505_setting_keeps_marks.sql)',
+  test: 'supabase/tests/text-2505-setting-keeps-marks.test.ts',
+};
+const WAND_NAME = 'Wand of the Red Tree';
+/** A text with each style; links to a spell players read, to a person and to an unidentified thing; a broken mark. */
+const STYLED = `[[mark:b|Low hall.]] By [[mark:i|night]] see [[mark:bu|[[spell:lull|the lull]]]], [[mark:b|not [[npc:${ABBOT}|a monk]]]], [[item:red-wand|the [[mark:i|bent]] stick]] or [[mark:x|her]]; it is [[mark:u|wet]].`;
+const STYLED_READ = '[[mark:b|Low hall.]] By [[mark:i|night]] see [[mark:bu|[[spell:lull|the lull]]]], [[mark:b|not a monk]], the bent stick or her; it is [[mark:u|wet]].';
+/** The pack above with the book's marks: in a spell, a class, a chapter of the rules, a creation step and an unidentified thing. */
+const STYLED_PACK = {
+  ...PACK,
+  meta: { name: 'Fen Styles', version: '1.0.0' },
+  items: [
+    {
+      id: 'red-wand',
+      name: `[[mark:i|${WAND_NAME}]]`,
+      category: 'gear',
+      startsUnidentified: true,
+      appearsAs: '[[mark:b|Bent]] stick',
+      noticed: `[[mark:i|Warm]], says [[npc:${ABBOT}|a monk]].`,
+      notes: `The [[mark:b|Wand of]] the [[mark:i|Red]] Tree hums.`,
+    },
+  ],
+  spells: [LULL, { id: 'styled', name: '[[mark:b|Styled]] word', notes: { blocks: [{ h: 'Plain' }, { p: STYLED }, { lead: '[[mark:b|Cold]]', text: STYLED }, { list: [STYLED, 'Plain.'] }] } }],
+  classes: [{ id: 'warden', name: 'Lantern Warden', description: STYLED, abilities: [{ name: '[[mark:b|Watch]]', note: STYLED }] }],
+  rulesSets: [
+    {
+      ...PACK.rulesSets[0]!,
+      creationGuide: { class: { why: 'Pick one.', help: STYLED } },
+      gmReference: [{ id: 'silence', title: '[[mark:b|Silence]]', entries: [{ heading: '[[mark:i|Low]]', text: STYLED }] }],
+    },
+  ],
+};
+
 /** A campaign using the pack, and Player A's character in it. */
-async function marked(ctx: ScenarioContext): Promise<{ campaignId: string; packId: string; carrier: CarrierRef }> {
-  const read = readPackJson(JSON.stringify(PACK));
+async function marked(ctx: ScenarioContext, pack: object = PACK): Promise<{ campaignId: string; packId: string; carrier: CarrierRef }> {
+  const read = readPackJson(JSON.stringify(pack));
   if (!read.ok) throw new Error(read.message);
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
@@ -130,6 +164,38 @@ export const scenarios: Scenario[] = [
         expect(leaksIn(read.all, ['lost-word', 'abbots-truth', LULL.secret]), `${who} (${ctx.side})`).toEqual([]);
       }
       expect((await poem('gm')).notes, `the GM (${ctx.side})`).toBe(POEM.notes);
+    },
+  },
+  {
+    // Purpose: the leak first. No id of a link a player may not open and no true name of an unidentified thing is in what
+    // a player's device is sent, with a mark round it, inside it or across it. Then: a spell, a class, a chapter of the
+    // rules and a creation step keep their bold, italic and underline, and names and titles are plain words.
+    says: "a player's read of the setting keeps the book's bold, italic and underline in a spell, a class, a chapter of the rules and a creation step, with the link they may open; a name, a title and an unidentified thing are plain words, and the GM reads all as written",
+    mirrors: styleMirrors,
+    async run(ctx) {
+      const { campaignId, packId, carrier } = await marked(ctx, STYLED_PACK);
+      const [wand] = await ctx.stored('library_entries', { pack_id: packId, pack_entry_id: 'red-wand' });
+      await ctx.as('gm', addItem, { carrier, item: { libraryEntryId: String(wand!.id), name: 'Bent stick', category: 'gear', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+      const setting = async (who: Who) => {
+        const rules = await ctx.read(who, (db) => loadCampaignRules(db, campaignId, []));
+        if (!rules || rules === 'unreached') throw new Error(`${who} could not read the setting (${ctx.side})`);
+        const of = (kind: Parameters<typeof entryByRef>[1], id: string) => entryByRef(rules.entries, kind, id);
+        const panel = of('gmReferencePanel', 'silence')?.data ?? (of('rulesSet', 'fen-rules')?.data.gmReference as Record<string, unknown>[] | undefined)?.[0];
+        return { all: JSON.stringify(rules), spell: of('spell', 'styled'), kind: of('class', 'warden')?.data, guide: of('rulesSet', 'fen-rules')?.data.creationGuide, panel, wand: of('item', 'red-wand') };
+      };
+      for (const who of PLAYERS) {
+        const read = await setting(who);
+        const at = `${who} (${ctx.side})`;
+        expect(leaksIn(read.all, [ABBOT, 'item:red-wand', 'Red Tree', 'Red]]', 'Wand of', LULL.secret]), at).toEqual([]);
+        expect(read.spell?.name, at).toBe('Styled word');
+        expect(read.spell?.data.notes, at).toEqual({ blocks: [{ h: 'Plain' }, { p: STYLED_READ }, { lead: 'Cold', text: STYLED_READ }, { list: [STYLED_READ, 'Plain.'] }] });
+        expect(read.kind, at).toMatchObject({ description: STYLED_READ, abilities: [{ name: 'Watch', note: STYLED_READ }] });
+        expect(read.guide, at).toMatchObject({ class: { why: 'Pick one.', help: STYLED_READ } });
+        expect(read.panel, at).toMatchObject({ title: 'Silence', entries: [{ heading: 'Low', text: STYLED_READ }] });
+        expect([read.wand?.name, read.wand?.data.appearsAs, read.wand?.data.noticed], at).toEqual(['Bent stick', 'Bent stick', 'Warm, says a monk.']);
+      }
+      const gm = await setting('gm');
+      expect([gm.spell?.name, gm.spell?.data.notes, gm.kind?.description, gm.wand?.name], `the GM (${ctx.side})`).toEqual(['[[mark:b|Styled]] word', STYLED_PACK.spells[1]!.notes, STYLED, `[[mark:i|${WAND_NAME}]]`]);
     },
   },
   {

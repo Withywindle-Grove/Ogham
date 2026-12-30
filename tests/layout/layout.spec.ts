@@ -643,7 +643,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Start expedition shows only while a session runs
       await openDepart(page);
-      await expect(page.getByRole('button', { name: /^Where: / })).toBeVisible();
+      await expect(page.getByRole('dialog').getByRole('button', { name: /^Where: / })).toBeVisible();
     },
   },
   {
@@ -803,7 +803,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       // The phone's tab bar; on a tablet the drawer's Sections (mpd-2).
       await openTab(page, 'Log');
-      await page.getByLabel('Verbose: every change, like each HP tick').check();
+      await page.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }).click();
       await expect(page.getByText("You set Wren of the Lantern Wardens’ HP to 11 (was 14).")).toBeVisible();
     },
   },
@@ -1261,7 +1261,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByLabel('Roll d6 for the weather')).toBeVisible();
+      await expect(page.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
     },
   },
   {
@@ -1274,7 +1274,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
       const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'The GM asks' });
-      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
       await expect(item.getByRole('button', { name: 'Enter roll' })).toBeVisible();
     },
   },
@@ -1296,14 +1296,14 @@ const SCENES: Scene[] = [
   ...(['light', 'dark'] as const).flatMap((theme): Scene[] => [
     {
       // The players' wilderness screen: the budget card's points, Around you, the button group (Cut reeds, Scout
-      // ahead · 3 points, Force march), What we know; a long character name.
+      // ahead · 3 points, Force march), with no What we know under them (#2452); a long character name.
       name: `player-wilderness${theme === 'dark' ? '-dark' : ''}`,
       open: async (page) => {
         if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
         await openFenTrek(page, 'player', /The Long Fen Road/);
         await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Cut reeds/ })).toBeVisible();
-        await expect(page.getByRole('button', { name: /^What we know/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^What we know/ })).toHaveCount(0);
       },
     },
   ]),
@@ -1314,15 +1314,6 @@ const SCENES: Scene[] = [
       await larger(page);
       await openFenTrek(page, 'player', /The Long Fen Road/);
       await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
-    },
-  },
-  {
-    // What we know, popped out: the place shown with its description.
-    name: 'player-what-we-know',
-    open: async (page) => {
-      await openFenTrek(page, 'player', /The Long Fen Road/);
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      await expect(page.getByRole('dialog', { name: 'What we know' }).getByText('Heron Rise')).toBeVisible();
     },
   },
   {
@@ -1496,7 +1487,7 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // tf-9: New message's Attach and Send sit together, their bottoms level with the field's, inside the screen. Opened
+    // #2507: New message's Attach and Send sit together under the field, their bottoms level, inside the screen. Opened
     // from Players: the Scene's bar has no Messages (#1670).
     name: 'gm-message-compose',
     open: async (page) => {
@@ -1511,9 +1502,7 @@ const SCENES: Scene[] = [
       const width = page.viewportSize()!.width;
       expect(Math.abs(attach.y + attach.height - (send.y + send.height))).toBeLessThanOrEqual(1);
       expect(send.x + send.width).toBeLessThanOrEqual(width);
-      // Beside the field on a wide screen: level with its foot; under it on a phone.
-      if (send.y < field.y + field.height) expect(Math.abs(send.y + send.height - (field.y + field.height))).toBeLessThanOrEqual(1);
-      else expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
+      expect(send.y).toBeGreaterThanOrEqual(field.y + field.height);
     },
   },
   {

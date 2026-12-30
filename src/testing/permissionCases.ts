@@ -20,6 +20,7 @@ import {
   renameProfile,
   restoreCampaign,
   retireCampaign,
+  removePlayer,
   revokeInvite,
   setActiveCharacter,
   setSigil,
@@ -134,11 +135,12 @@ import { addPiece, backAtPlace, editPiece, editPlace, hideAllPieces, hidePiece, 
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { addPlaceMap, setPlaceMap, shareMap } from '../modules/expedition/placeMap.ts';
 import { placeFromPack, type PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { chooseExploration } from '../modules/expedition/exploration.ts';
+import { chooseExploration, markOutdoors } from '../modules/expedition/exploration.ts';
 import { setCheckInForce, setRegionSwitch, setRuleEye } from '../modules/expedition/placeRules.ts';
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { drawLevelGrid, sendLevelDrawing } from '../modules/expedition/drawnGrid.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
@@ -222,6 +224,9 @@ const SMALL_GRID = {
   walls: [{ line: [[0, 3], [4, 3]] as [number, number][], squares: [[0, 2], [1, 2], [2, 2], [3, 2]] as [number, number][] }],
   doors: [{ line: [[4, 3], [5, 3]] as [number, number][], squares: [[4, 2], [4, 3]] as [number, number][], closed: true }],
 };
+
+/** The same grid as made from a pack's squares, with no picture and so no pixels (#1862). */
+const DRAWN_GRID = { width: SMALL_GRID.width, height: SMALL_GRID.height, feet: SMALL_GRID.feet, walls: SMALL_GRID.walls, doors: SMALL_GRID.doors };
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
 /** A new character of Player A's that carries a fresh line: a draft, one at 0 hit points, a dead one or an archived one. */
@@ -509,7 +514,7 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791; map.sendDoorsOfLevels, #2105), sent again each time the GM
+ * not the command's (fix-959-db-red). Nor is the app's own drawing of a level (map.sendDrawing, #1863), for the same reason. Nor is which door is which way (map.sendDoors, #1791; map.sendDoorsOfLevels, #2105), sent again each time the GM
  * opens the map: nothing in the game changes. A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
  * and a ballot is its own player's secret.
  */
@@ -523,8 +528,10 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'rule.skipped',
   'library.addPicture',
   'map.sendView',
+  'map.sendDrawing',
   'map.sendDoors',
   'map.sendDoorsOfLevels',
+  'place.drawGrid',
   'sceneVote.cast',
 ]);
 
@@ -594,6 +601,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
 /** Player A's request to switch characters, waiting for the GM (#1827). */
 const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
 
+/** The drawing of a level of which nothing is known (map.sendDrawing). */
+const NO_DRAWING = { floor: [], walls: [], caves: [], rounds: [], ends: [], stairs: [], features: [] };
+
 /** One level with no doors to send, as map.sendDoorsOfLevels takes it. */
 const doorsOfOne = ({ campaignId, gridId }: { campaignId: string; gridId: string }) => ({ campaignId, levels: [{ gridId, ties: [], ways: {} }] });
 
@@ -652,6 +662,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't create an invite", 'playerA', createInvite, (w) => ({ campaignId: w.campaignId }), false),
   rule('the GM can revoke an invite', 'gm', revokeInvite, async (w) => ({ campaignId: w.campaignId, inviteId: (await w.freshInvite()).id }), true),
   rule("a player can't revoke an invite", 'playerA', revokeInvite, async (w) => ({ campaignId: w.campaignId, inviteId: (await w.freshInvite()).id }), false),
+  // The GM removes a player (#2453).
+  rule('the GM can remove a player', 'gm', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), true),
+  rule("the GM can't remove themselves", 'gm', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('gm'), closeLinks: true }), false),
+  rule("a player can't remove another player", 'playerA', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerB'), closeLinks: true }), false),
+  rule("a player can't remove themselves", 'playerA', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), false),
+  rule("an outsider can't remove a player", 'outsider', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), false),
+
   rule('a newcomer with a valid code can join', 'newcomer', redeemInvite, async (w) => ({ code: (await w.freshInvite()).code }), true),
 
   rule('a player can make their own character active', 'playerA', setActiveCharacter, (w) => ({ campaignId: w.campaignId, character: w.wren }), true),
@@ -1542,6 +1559,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),
   rule("a player can step their own character's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), true),
   rule("a player can't step someone else's status", 'playerB', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), false),
+  // A secret condition's status is the GM's alone to end (kpgc-2, #1273), until every part of it is shown.
+  rule("a player can't remove a secret condition's status from their own character", 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), false),
+  rule("the GM can remove a secret condition's status", 'gm', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), true),
+  rule("a player can't end a secret condition's status by its last step down", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), false),
+  rule("a player can step a secret condition's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: 1 as const }), true),
+  rule("the GM can end a secret condition's status by its last step down", 'gm', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), true),
+  rule('a player can remove a status whose secret condition is wholly shown', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown') }), true),
   // The time left (the GM's stepper, follow-up to the status rings): the GM's only, not even the character's player.
   rule("the GM can change a status's time left", 'gm', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), true),
   rule("a player can't change the time left of their own character's status", 'playerA', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
@@ -1639,6 +1663,10 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change the feet in one square of a level's map", 'gm', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), true),
   rule("a player can't change the feet in one square of a level's map", 'playerA', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
   rule("an outsider can't change the feet in one square of a level's map", 'outsider', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
+  // place.drawGrid (#1862): a level with no map file keeps a grid made from the pack's squares.
+  rule('the GM can keep a grid with no map file', 'gm', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), true),
+  rule("a player can't keep a grid with no map file", 'playerA', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), false),
+  rule("an outsider can't keep a grid with no map file", 'outsider', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
     return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
@@ -1650,6 +1678,10 @@ export const permissionCases: PermissionCase[] = [
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
   rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
   rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  // map.sendDrawing (#1863): what a group's players may know of a level that the app draws, sent by the GM's device alone.
+  rule("the GM can send a group a level's drawing", 'gm', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), true),
+  rule("a player can't send a level's drawing", 'playerA', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), false),
+  rule("an outsider can't send a level's drawing", 'outsider', sendLevelDrawing, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, drawing: NO_DRAWING, asOf: 0 }), false),
   // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
   rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
   rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
@@ -1749,6 +1781,9 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can choose how a place is explored', 'gm', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, true),
   rule("a player can't choose how a place is explored", 'playerA', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, false),
   rule("an outsider can't choose how a place is explored", 'outsider', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, false),
+  rule('the GM can mark a place outdoors', 'gm', markOutdoors, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, outdoors: true }; }, true),
+  rule("a player can't mark a place outdoors", 'playerA', markOutdoors, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, outdoors: true }; }, false),
+  rule("an outsider can't mark a place outdoors", 'outsider', markOutdoors, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, outdoors: true }; }, false),
   rule("the GM can turn a region's encounters off", 'gm', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'encounters' as const, on: false }; }, true),
   rule("a player can't turn a region's encounters off", 'playerB', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'encounters' as const, on: false }; }, false),
   rule("an outsider can't turn a region's resting off", 'outsider', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'resting' as const, on: false }; }, false),
@@ -1880,9 +1915,14 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can say no to a switch', 'gm', refuseCharacterSwitch, askedSwitch, true),
   rule("a player can't say no to a switch", 'playerA', refuseCharacterSwitch, askedSwitch, false),
   rule("an outsider can't say no to a switch", 'outsider', refuseCharacterSwitch, askedSwitch, false),
-  // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
+  // Votes and secret ballots (M8 of the Scene build, #1660; #2495): any player calls as their own character, a player votes,
+  // whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
-  rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),
+  rule("a player who isn't the caller can call a vote", 'playerB', callSceneVote, async (w) => {
+    const { other } = await w.freshCaller();
+    return { campaignId: other.campaignId, caller: other };
+  }, true),
+  rule("a player can't call a vote as another's character", 'playerB', callSceneVote, askTheParty, false),
   rule("the GM can't call a vote", 'gm', callSceneVote, askTheParty, false),
   rule("an outsider can't call a vote", 'outsider', callSceneVote, askTheParty, false),
   rule('a player can give their ballot', 'playerB', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), true),

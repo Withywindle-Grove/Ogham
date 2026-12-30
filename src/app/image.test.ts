@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitWithin, MAP_SIZE, MAP_TOO_LARGE, messagePicture, PhotoError, shrinkImage, shrinkMap } from './image.ts';
+import { fitWithin, MAP_SIZE, MAP_TOO_LARGE, messagePicture, PhotoError, shrinkImage, shrinkMap, shrinkPortrait } from './image.ts';
 
 describe('shrinking a photo', () => {
   it('fits the longest side within the limit, keeping the shape', () => {
@@ -13,6 +13,52 @@ describe('shrinking a photo', () => {
 
   it('refuses a file that is not a picture, in plain words', async () => {
     await expect(shrinkImage(new Blob(['notes'], { type: 'text/plain' }))).rejects.toBeInstanceOf(PhotoError);
+  });
+});
+
+describe("a portrait's two copies", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** The sizes drawn for a picture of this size. */
+  async function drawnFor(width: number, height: number) {
+    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => undefined }));
+    const drawn: number[][] = [];
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        getContext: () => ({ drawImage: (_: unknown, __: number, ___: number, w: number, h: number) => drawn.push([w, h]) }),
+        toBlob: (done: (blob: Blob) => void) => done(new Blob(['x'], { type: 'image/jpeg' })),
+      }),
+    });
+    const copies = await shrinkPortrait(new Blob(['a face'], { type: 'image/png' }));
+    return { drawn, large: copies.large !== null };
+  }
+
+  // Purpose: a large photo makes the circles' 512 px copy and the pop-up's 1600 px one.
+  it('keeps a 512 px copy and a 1600 px copy of a large photo', async () => {
+    expect(await drawnFor(4032, 3024)).toEqual({ drawn: [[512, 384], [1600, 1200]], large: true });
+  });
+
+  // Purpose: a photo between the two sizes keeps its own size in the larger copy: it is never enlarged.
+  it('never enlarges the larger copy', async () => {
+    expect(await drawnFor(900, 600)).toEqual({ drawn: [[512, 341], [900, 600]], large: true });
+  });
+
+  // Purpose: a device that can't draw the larger copy still has the portrait: its 512 px copy, with no larger one.
+  it('keeps the small copy when the larger one can not be drawn', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 4032, height: 3024, close: () => undefined }));
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const canvas = { width: 0, getContext: () => ({ drawImage: () => undefined }), toBlob: (done: (blob: Blob | null) => void) => done(canvas.width > 512 ? null : new Blob(['x'], { type: 'image/jpeg' })) };
+        return canvas;
+      },
+    });
+    const copies = await shrinkPortrait(new Blob(['a face'], { type: 'image/png' }));
+    expect(copies.image.size).toBe(1);
+    expect(copies.large).toBeNull();
+  });
+
+  // Purpose: a photo that already fits the small copy has no larger one.
+  it('makes no larger copy of a small picture', async () => {
+    expect(await drawnFor(512, 300)).toEqual({ drawn: [[512, 300]], large: false });
   });
 });
 

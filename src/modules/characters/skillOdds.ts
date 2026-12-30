@@ -37,11 +37,11 @@ export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { sho
 
 /** A skill's figure when it is rolled the target or higher on one die (tfs-3): its words and the die for the glyph. */
 export interface TargetFigure {
-  /** What is heard and measured: "5+ on d6". */
+  /** What is measured: "5+ on 1d6" (Francis, 29 Dec 2026: "6+ on (icon) 1d6"; #2532). */
   words: string;
   /** What comes before the glyph: "5+ on". */
   target: string;
-  /** What comes after it: "d6". */
+  /** What comes after it: "1d6". */
   die: string;
   /** The die's sides, for the glyph. */
   sides: RollSides;
@@ -56,7 +56,7 @@ export interface TargetFigure {
 
 /**
  * The figure of a skill rolled the target or higher on one die (tfs-3, 2026-11-19; plan test-feedback-2026-11-19 row
- * C14): "5+ on", the die's glyph, "d6". `shown` is the skill's value in the pack's style (skillOdds: "5+" for a target)
+ * C14): "5+ on", the die's glyph, "1d6". `shown` is the skill's value in the pack's style (skillOdds: "5+" for a target)
  * and `sides` the die its chance is read on (Skill.chance). Null for a skill rolled another way ("2-in-6", "35%", a
  * value in words), or on a die the glyph can't draw: that skill keeps the pack's style.
  */
@@ -65,7 +65,7 @@ export function targetFigure(shown: string, sides: number | undefined): TargetFi
   const die = sides === undefined ? null : rollDie(`d${sides}`);
   if (!target || die === null) return null;
   const before = `${target[1]}+ on `;
-  return { words: `${before}d${die}`, target: before.trimEnd(), die: `d${die}`, sides: die, markAt: before.length, said: `${target[1]} or more on d${die}` };
+  return { words: `${before}1d${die}`, target: before.trimEnd(), die: `1d${die}`, sides: die, markAt: before.length, said: `${target[1]} or more on d${die}` };
 }
 
 /** A chance as a row's figure: its words, the die's sides for the glyph, where the glyph sits (0: before), what is heard. */
@@ -74,13 +74,13 @@ export interface ChanceFigure {
   sides: RollSides;
   /** The List row's `valueMarkAt`: 0 puts the glyph before the words, as "2-in-6" and "35%" have it. */
   markAt: number;
-  /** What a screen reader hears: the words, but "5 or more on d6" for "5+ on d6" (plf-8; finding 6's walk). */
+  /** What a screen reader hears: the words, but "5 or more on d6" for "5+ on 1d6" (plf-8; finding 6's walk). */
   said: string;
 }
 
 /**
  * An ability's `roll` as the skill row's figure (plf-8, 2026-11-29; page 53, frame 53-1): the chance in a skill's style
- * (skillOdds: "2-in-6", "35%"; a target, targetFigure: "5+ on d6"), composed from the same two functions the Skills
+ * (skillOdds: "2-in-6", "35%"; a target, targetFigure: "5+ on 1d6"), composed from the same two functions the Skills
  * list's rows are drawn from, so every chance on the sheet reads one way.
  */
 export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {
@@ -91,11 +91,17 @@ export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {
   return { words: shown, sides, markAt: 0, said: shown };
 }
 
+/** The words for the one situation an ability's roll holds in, after its number (#2555): "when wading"; '' when it always holds. */
+export const rollWhen = (roll: AbilityRoll): string => (roll.when ? `when ${roll.when}` : '');
+
+/** What is heard of an ability's roll: its figure and the situation it holds in, "5 or more on d6 when wading". */
+export const rollSaid = (roll: AbilityRoll): string => [abilityRollFigure(roll).said, rollWhen(roll)].filter(Boolean).join(' ');
+
 /**
  * What a row for an ability says to a screen reader (plf-8; pfb-3): its name, then its roll's chance when it has one
  * ("5 or more on d6"), then the rest of what the row says; the one order for every such row. Where the roll takes the
  * figure's place, the figure is still heard among the rest.
  */
 export function saidWithRoll(name: string, roll: AbilityRoll | undefined, rest: readonly string[] = []): string {
-  return [name, roll ? abilityRollFigure(roll).said : '', ...rest].filter(Boolean).join(', ');
+  return [name, roll ? rollSaid(roll) : '', ...rest].filter(Boolean).join(', ');
 }

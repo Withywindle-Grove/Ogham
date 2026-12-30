@@ -62,6 +62,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
 | `level_door_ties` | the GM reads | — | — | — |
+| `level_drawings` | the GM reads | — | — | — |
 | `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
 | `level_grids` | the GM reads | — | an undo by the GM | — |
 | `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
@@ -98,6 +99,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `profiles` | read own and fellow members | — | edit own | — |
 | `purses` | owner and GM, all for the stash and the Down or dead | — | — | — |
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
+| `removed_players` | members read | — | — | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
 | `rule_hits` | the GM reads | — | an undo by the GM | — |
@@ -110,6 +112,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `shop_stock` | the GM reads | — | an undo by the GM | — |
 | `spell_books` | the GM and the character's player read | — | a copy's Undo, by who made it | — |
 | `spell_failures` | read while a copy's Undo marks it; the GM and the character's player read | — | a copy's Undo, by who made it | — |
+| `spell_risks` | the GM and the character's player read | — | — | — |
 | `status_hidden_parts` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `status_secrets` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `table_pins` | the GM reads | the GM pins | the GM unpins | — |

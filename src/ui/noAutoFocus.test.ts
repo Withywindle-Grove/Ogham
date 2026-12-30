@@ -22,7 +22,8 @@ function tagAt(source: string, at: number): string {
  * on open, then add it.
  */
 const FOCUS_CALLS: Record<string, number> = {
-  '/src/app/campaignLog.tsx': 5,
+  '/src/app/campaignLog.tsx': 1,
+  '/src/app/LogPanel.tsx': 4,
   // The GM's view's heading, the character's name (a span, tabindex -1), as the view opens from a door (audit fix 3b
   // on #85): never a field. (Back to ≡ as the drawer closes is the Dialog's own rule now.)
   '/src/app/TopRow.tsx': 1,
@@ -34,6 +35,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
   // announcement; never a field.
   '/src/app/player/PlayerStates.tsx': 1,
+  // The Print pop-up's Try again goes away with its tap (#1979): the pop-up's own card, never a field.
+  '/src/app/PrintSheet.tsx': 1,
   // Back to the GM's Log tab when the log closes (Design on #549): a button.
   '/src/app/GmCampaign.tsx': 1,
   // Back to the Reference button on close; a phone's panel heading on open (never the search field).

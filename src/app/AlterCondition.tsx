@@ -197,7 +197,9 @@ export function AlterCondition({ line, rules, setting, links, busy, onMark, onEn
             })}
           </ConditionRows>
         </div>
-        <StackedButton icon="plus" label="Custom condition" className="condition-list__custom" aria-haspopup="dialog" onClick={() => setStep('custom')} />
+        <div className="dialog__actions dialog__actions--near">
+          <StackedButton icon="plus" label="Custom condition" aria-haspopup="dialog" onClick={() => setStep('custom')} />
+        </div>
       </div>
       {blocked.sheet}
       {popUp}

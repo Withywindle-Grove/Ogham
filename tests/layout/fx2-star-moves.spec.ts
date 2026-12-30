@@ -1,12 +1,12 @@
-// FX2-6 (#747): the star in the player's own view, and the moves, as page 72 draws them (docs/design/mockups/december/
+// FX2-6 (#747): the star in the player's own view, as page 72 draws it (docs/design/mockups/december/
 // 72-fixes-loop-2-sitting-a.html, frame 72-B1, approved 2026-12-07; the PC does not differ; B1: the star on abilities
 // and traits only), on the shared P1-like character (src/testing/layoutP1Character.ts, heads abilitybookmessy, starmoves
 // and starfull), at 1180 × 820, the PC and 375, light and dark. On the new Player tab the pinned rows with an act keep
 // their order at the left (99-P2), and a trait's star is in the Abilities book (99-P10). Purposes, each a plain sentence:
-//   1. 72-B1: a pinned one's pop-up has one row, "Order" at its left (the drawing's "in At hand" went with that list, PR
-//      2201's PT-12) and two 44 px square icon buttons at its right, 8 px apart, named for the entry; the star in its head is pressed. The messy case: a 48-letter ability, in
-//      the middle of three, so both buttons show beside its long name.
-//   2. A tap on the down button moves it at once, the pop-up stays open, and the last one has no down button.
+//   1. #2528: a pinned one's pop-up has no "Order" and no moves (72-B1 drew them; Francis took them out on 2026-12-29);
+//      the star in its head is pressed. The messy case: a 48-letter ability, the first of three.
+//   2. The Tab key reaches the row's hidden slider, and its row is framed; the down key moves the row at once, and the
+//      focus and the frame go with it.
 //   3. Item 8: a picked trait carries the star in the Abilities book, a 44 px target.
 //   4. At the limit of pins the star stays a button, and a tap says why in the pop-up from the star (92-8).
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
@@ -53,7 +53,7 @@ const square = async (button: Locator) => {
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
     // Purposes 1, 2.
-    test(`72-B1: "Order" and two 44 px icon buttons, the long name in the middle (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`#2528: no moves in the pop-up; the arrow keys move the framed row (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, 'abilitybookmessy', size, scheme);
       // Two more abilities with uses pinned after the long one, so three stand in its list.
       const book = await openAbilities(page);
@@ -69,29 +69,31 @@ for (const size of SIZES) {
       const dialog = page.getByRole('dialog', { name: LONG_QUELL });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Unpin' })).toHaveAttribute('aria-pressed', 'true');
-      const moves = dialog.getByRole('group', { name: 'Order', exact: true });
-      const [upButton, downButton] = [moves.getByRole('button', { name: `Move ${LONG_QUELL} up`, exact: true }), moves.getByRole('button', { name: `Move ${LONG_QUELL} down`, exact: true })];
-      // First of the three, it has no up button; down puts it in the middle.
-      await expect(upButton).toHaveCount(0);
-      await downButton.click();
-      await expect(upButton).toBeVisible();
-      await expect(rows.nth(1)).toContainText(LONG_QUELL);
-      await moves.scrollIntoViewIfNeeded();
-      const words = (await moves.getByText('Order', { exact: true }).boundingBox())!;
-      const [up, down] = [await square(upButton), await square(downButton)];
-      // The words at the left, the buttons at the right, up then down, 8 px apart, on one line.
-      expect(words.x + words.width).toBeLessThanOrEqual(up.x);
-      expect(Math.round(down.x - (up.x + up.width))).toBe(8);
-      expect(Math.abs(up.y - down.y)).toBeLessThanOrEqual(1);
+      await expect(dialog.getByText('Order', { exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: /^Move / })).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/72-B1-pinned-moves-${size.name}-${scheme}.png` });
-      // Down: it moves at once, the pop-up stays open, and now last it has no down button.
-      await downButton.click();
-      await expect(downButton).toHaveCount(0);
-      await expect(dialog).toBeVisible();
-      await expect(upButton).toBeVisible();
-      await expect(rows.last()).toContainText(LONG_QUELL);
+      await page.screenshot({ path: `test-results/layout-screens/2528-pop-up-${size.name}-${scheme}.png` });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      // The keyboard reaches the row's hidden slider with Tab from the row's last button: its row is framed.
+      const row = page.getByRole('list', { name: 'Pinned abilities' }).locator('.sortable__row').filter({ hasText: LONG_QUELL });
+      const frame = () => row.evaluate((el) => getComputedStyle(el).outlineStyle);
+      expect(await frame()).toBe('none');
+      await row.getByRole('button').last().focus();
+      await page.keyboard.press('Tab');
+      const slider = page.getByRole('slider', { name: `Move ${LONG_QUELL}`, exact: true });
+      await expect(slider).toBeFocused();
+      expect(await frame()).toBe('solid');
+      // Down twice: first to the middle, then last; the frame and the focus stay on it.
+      for (const at of [1, 2]) {
+        await page.keyboard.press('ArrowDown');
+        await expect(rows.nth(at)).toContainText(LONG_QUELL);
+        await expect(slider).toBeFocused();
+        expect(await frame()).toBe('solid');
+      }
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/2528-framed-row-${size.name}-${scheme}.png` });
     });
 
     // Purpose 3.

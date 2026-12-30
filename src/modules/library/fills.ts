@@ -5,8 +5,9 @@
 // the rest show in "From your setting". Creation runs the level-up fills from level 0 to the starting level, plus
 // the ability fills. A hook whose test can't run is skipped, never guessed. Pure.
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
-import { bestSkill, classSkillScale, compareChance, isOtherFaces, onScale, successChance } from './skillChance.ts';
+import { bestSkill, classSkillScale, compareChance, isOtherFaces, onScale, successChance, type SkillScale } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
+import { everyonesScale, targetNotes, type SituationScale, type Targets } from './skillTargets.ts';
 import { rowAtLevel } from './byLevel.ts';
 
 export type Filled = Record<string, Value>;
@@ -246,17 +247,17 @@ export interface BestFill {
  * A skill's `fill: { best: ["base", { classSkill: "<code>" }] }` (ga-4, ruled 2026-11-03): the better of the
  * general chance (`base`, as the rules, race and class numbers give it) and the class's own skill at the character's
  * level (`classValue`, its `skills.byLevel` value), compared as chances (skillChance.ts) and written on the skill's
- * scale; on a tie the one listed first. Null when the skill has no `best`, or nothing in it can be compared.
+ * scale (`scale`: its own, else the class's); on a tie the one listed first. Null when the skill has no `best`, or nothing in it can be compared.
  */
 export function bestFill(
   skill: Record<string, unknown>,
   base: number | null,
   klass: Record<string, unknown> | null,
   classValue: (code: string) => Value | undefined,
+  scale: SkillScale,
 ): BestFill | null {
   const fill = isRecord(skill.fill) ? skill.fill : {};
   if (!Array.isArray(fill.best)) return null;
-  const scale = { die: skill.die, rollMode: skill.rollMode };
   const own = klass && isRecord(klass.skills) ? klass.skills : {};
   const names = isRecord(own.names) ? own.names : {};
   const classSkills: BestFill['classSkills'] = [];
@@ -332,9 +333,10 @@ function saysMore(value: unknown, level: number | undefined): boolean {
 export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: 'race' | 'class' | null; unread: boolean } {
   const id = typeof skill.id === 'string' ? skill.id : '';
   const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
-  const lowerIsBetter = skill.rollMode === 'equal-or-over';
   const fill = isRecord(skill.fill) ? skill.fill : {};
-  const scale = { die: skill.die, rollMode: skill.rollMode };
+  // As the Skills list reads it, so the number that counts is the best one shown. An action with no id has only its own.
+  const scale = id ? everyonesScale(skill, character.klass) : { die: skill.die, rollMode: skill.rollMode };
+  const lowerIsBetter = scale.rollMode === 'equal-or-over';
   const own = (value: unknown) => skillNumber(value, scale, character.level);
   const raceEntry = isRecord(fill.races) && character.raceRef ? fill.races[character.raceRef] : null;
   const classEntry = isRecord(fill.classes) && character.classRef ? fill.classes[character.classRef] : null;
@@ -347,7 +349,7 @@ export function skillFigure(skill: Record<string, unknown>, character: SkillsFor
   const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
   const from = base === null || base === everyones ? null : ofRace.includes(base) ? 'race' : 'class';
   // A class's own skill standing in (ga-4): the better of the two counts.
-  const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
+  const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`], scale);
   const value = best ? best.value : base;
   return { value, best, from, unread: value === null && [skill.default, raceEntry, classEntry].some((entry) => saysMore(entry, character.level)) };
 }
@@ -378,7 +380,7 @@ export function skillBests(rules: readonly Record<string, unknown>[], character:
  *  - skills (`skills.<id>` for each of the rules set's `skills`): the better of the skill's `default`, the class's
  *    value (already filled), the race's `skillTargets` (a plain number; a target `when` something is a situation, not
  *    the skill's number), and the skill's own `fill.races` / `fill.classes`. Better is lower when the skill rolls
- *    `equal-or-over`, else higher; with `fill.best`, the better of that and the class's own skill (bestFill, ga-4);
+ *    `equal-or-over` (its own `rollMode`, else the class's), else higher; with `fill.best`, the better of that and the class's own skill (bestFill, ga-4);
  *  - save modifiers (`saveModifiers.<id>`): a `fill` path, or an ability's modifier (`from`; the row's column named by
  *    `plusRaceField`, else its one number) plus the race's field (`plusRaceField`), or the race's field alone
  *    (`raceField`, pf-21: a whole number other than nought, else no line).
@@ -466,10 +468,16 @@ export function conSaveBonus(race: Record<string, unknown> | null, scores: Recor
  * the rules set's `rolls.save`; characters/saveWorking.ts counts it, and the screens read that from batch B on.
  *  - `saves.<key>`: the race's `saveBonusByCon` {saves, byCon [{con, bonus}]}, the row for the CON score: "+3 to the
  *    roll", or "+3 to the roll vs poison" for a save named "D(poison)". A 0 bonus says nothing;
- *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation ({value, when}): "5 when foraging". The
- *    skill's own number stays as `ruleFills` works it out.
+ *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation (`skillTargetsAtTimes`): "5+ when foraging".
+ *    The skill's own number stays as `ruleFills` works it out. `targets`: the ones that are the kindred's to say
+ *    (a class's better number for the same situation leaves it out; skillTargetsBySource).
  */
-export function raceNotes(race: Record<string, unknown> | null, scores: Record<string, number>): Record<string, string> {
+export function raceNotes(
+  race: Record<string, unknown> | null,
+  scores: Record<string, number>,
+  targets: Targets = {},
+  scaleOf: SituationScale = () => ({}),
+): Record<string, string> {
   const notes: Record<string, string> = {};
   const add = (name: string, text: string) => {
     notes[name] = notes[name] ? `${notes[name]}; ${text}` : text;
@@ -483,13 +491,7 @@ export function raceNotes(race: Record<string, unknown> | null, scores: Record<s
       add(`saves.${key}`, against ? `${shown} to the roll vs ${against}` : `${shown} to the roll`);
     }
   }
-  const targets = isRecord(race?.skillTargets) ? race.skillTargets : {};
-  for (const [id, target] of Object.entries(targets)) {
-    if (!isRecord(target)) continue;
-    const value = whole(target.value);
-    const when = typeof target.when === 'string' ? target.when.trim() : '';
-    if (value !== null && when) add(`skills.${id}`, `${value} when ${when}`);
-  }
+  for (const [name, note] of Object.entries(targetNotes(targets, scaleOf))) add(name, note);
   return notes;
 }
 

@@ -6,11 +6,11 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterChanges } from '../modules/characters/commands.ts';
 import { fieldInputsFrom, readFieldInput, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
 import { detailLines, detailsOf, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
+import { literacyFollowsRules } from '../modules/characters/literacy.ts';
 import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
-import { skillPercent } from '../modules/characters/skillPercent.ts';
 import { isTypedOverFill, type TypedFigures } from '../modules/characters/typedFigures.ts';
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { showFilled } from '../modules/library/fills.ts';
@@ -37,8 +37,8 @@ export type DetailRow = {
   given?: number | null;
   /** That figure, or one typed over it, in the sheet's words ("2-in-6"). */
   words?: (figure: number) => string;
-  /** A skill as the Player tab says it, a percent (99-P4): the one the sheet shows now, and one for a figure. */
-  percent?: { now: string; of: (figure: number) => string };
+  /** A skill's figure without its die ("5+"), for the narrow place between − and +. */
+  brief?: (figure: number) => string;
 };
 
 /** What the sheet has read beside the character, for the figures it works out (#1046, #1050). */
@@ -130,7 +130,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
   const skillFor = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
-    const skills = setting ? skillsOf(filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed }) : [];
+    const skills = setting ? skillsOf(filled, figures.klass, figures.skillTargets, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed }) : [];
     // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
     return everySkill(skills).find((s) => s.code === code);
   };
@@ -142,9 +142,10 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
   const readers = setting ? saveReaders(setting, character, figures) : null;
   const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
   // Creation stores what the rules filled for a save, a skill or the title: with no mark it is nobody's typing, and the
-  // setting's figure stands (#1846). A hidden field's value is the GM's own.
+  // setting's figure stands (#1846), and so does the literacy of a class with one of its own (#2594). A hidden field's value is the GM's own.
   const followsRules = (f: FieldDefinition) => {
     const fill = f.fill?.trim() ?? '';
+    if (literacyFollowsRules(f, saved[f.key], character.editedFields ?? [], figures.klass, setting?.rulesSets ?? [])) return true;
     return !f.hidden && isTypedOverFill(fill) && figures.filled[fill] !== undefined && !(character.editedFields ?? []).includes(f.key);
   };
   /** A save, a skill or the title as the sheet shows it, typed or not. */
@@ -167,13 +168,14 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     if (/^movement(\.|$)/.test(fill)) return movementShown(fill, f.key);
     const over = !f.hidden && isTypedOverFill(fill) ? overShown(fill) : '';
     if (over) return over;
+    if (followsRules(f)) return shownField(figures.values[f.key]);
     const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
     if (typed) return typed;
     if (f.key === attackField?.key) return attackWith(saved[f.key]) ?? '';
     return shownField(figures.values[f.key]);
   };
   /** A number field's figure with nothing typed in it, and its words. */
-  const givenOf = (f: FieldDefinition): Pick<DetailRow, 'given' | 'words' | 'percent'> => {
+  const givenOf = (f: FieldDefinition): Pick<DetailRow, 'given' | 'words' | 'brief'> => {
     const fill = f.fill?.trim() ?? '';
     if (f.type !== 'number' || /^movement(\.|$)/.test(fill)) return {};
     const raw = fill ? figures.filled[fill] : undefined;
@@ -183,15 +185,10 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     const shown = isAc(f) ? acShown(filled, figures.ac(worn, seesHidden)) : f.key === attackField?.key ? attackWith(null) : filled;
     const signed = shown?.trim().startsWith('+') ?? false;
     const code = fill.startsWith('skills.') ? fill.slice('skills.'.length) : null;
-    const percentOf = (...of: Parameters<typeof skillFor>) => {
-      const skill = skillFor(...of);
-      return skill ? skillPercent(skill) : null;
-    };
-    const now = code === null || f.hidden ? null : percentOf(code, figures.filled, figures.typed);
     return {
       given: wholeFigure(shown),
       words: (figure) => (code !== null ? skillShown(code, { ...figures.filled, [fill]: figure }) : '') || `${signed && figure >= 0 ? '+' : ''}${showFilled(figure)}`,
-      ...(code !== null && now !== null ? { percent: { now, of: (figure: number) => percentOf(code, { ...figures.filled, [fill]: figure }) ?? showFilled(figure) } } : {}),
+      ...(code !== null && !f.hidden ? { brief: (figure) => skillFor(code, { ...figures.filled, [fill]: figure })?.shown ?? showFilled(figure) } : {}),
     };
   };
 

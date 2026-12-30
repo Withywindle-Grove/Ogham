@@ -29,10 +29,9 @@ import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { AVERAGE_LINE, AverageStepper, BookTable, EntryPanel } from '../ui/creation.tsx';
+import { AVERAGE_LINE, AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
-import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -42,8 +41,8 @@ import { heldTraits, hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelT
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
-import { choiceAct, madeSub, madeWords, ReadAbility } from './levelUpPreviewParts.tsx';
+import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
+import { choiceAct, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -150,14 +149,7 @@ export function LevelUpSheet({
         </h3>
         {hitPoints}
       </section>
-      <section className="level-up__group" aria-label={`What changes at level ${to}`}>
-        {preview.changes.length > 0 ? (
-          <BookTable title={`What changes at level ${to}`} head={['What', 'Now', `Level ${to}`]} rows={preview.changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} titleStart />
-        ) : (
-          <p className="reading">{`No figure on your sheet changes at level ${to}.`}</p>
-        )}
-        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
-      </section>
+      <WhatChanges changes={preview.changes} to={to} source={source} />
     </div>
   );
 
@@ -375,7 +367,7 @@ export function LevelUpPreview({
         name={character.name}
         preview={built.preview}
         pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
-        {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(built.pickers)) } : {})}
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
         {...(take

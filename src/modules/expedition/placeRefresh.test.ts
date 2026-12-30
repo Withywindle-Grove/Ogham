@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
+import { shownLineFirst } from './pieceNames.ts';
 import { placeRefresh, placesRefreshed, type StoredPackPlace, type StoredPackPiece } from './placeRefresh.ts';
 
 /** The invented mill as one version of its pack wrote it. */
@@ -334,6 +335,36 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     const result = placeRefresh(made, withClues([FLOUR, ROPE]), withClues([FLOUR, ROPE, BELL]));
     if (result.outcome !== 'refresh') throw new Error(result.outcome);
     expect(result.pieces.filter((p) => p.piece.body === FLOUR)).toEqual([{ id: 'place-1-piece-2', shown: true, piece: expect.objectContaining({ kind: 'other', body: FLOUR }) }]);
+  });
+
+  // Purpose (#2468): a person has a line shown to the group now and the book's new line, hidden and first. The line the
+  // sheet edits is the shown one, so after the GM's edit the next Update still reaches the place's other lines; the same
+  // edit on the hidden line would keep the whole place.
+  it('after the GM edits the line of a person that players see, the next Update still reaches the place', () => {
+    const farmers = 'Two farmers by the well.';
+    const named = 'Osk and Hild, who keep the well.';
+    const osk = (description: string) => ({ npcId: 'osk', description });
+    // The new version adds a second person too: a shown line alone against one new line would stand for it (above).
+    const wren = { npcId: 'wren', description: 'A miller asleep in the loft.' };
+    const version = (people: object[], clues: string[]) =>
+      mill('', { playerView: { name: 'A drowned mill', text: 'Black water.', people }, clues: clues.map((text) => ({ text })) });
+    const [v1, v2, v3] = [version([osk(farmers)], [FLOUR]), version([osk(named), wren], [FLOUR]), version([osk(named), wren], [FLOUR, BELL])];
+    const made = madeFrom(v1);
+    const first = placeRefresh(withPiece(made, made.pieces.findIndex((p) => p.text === farmers), { shown: true }), v1, v2);
+    if (first.outcome !== 'refresh') throw new Error(first.outcome);
+    // As the database stores that refresh.
+    const stored: StoredPackPlace = {
+      ...made,
+      pieces: first.pieces.map(({ id, shown, piece }, at) => ({ id: id ?? `new-${at}`, kind: piece.kind, text: piece.body, gm: { value: piece.gm_value, trigger: piece.gm_trigger, statLine: piece.gm_stat_line }, shown })),
+    };
+    const lines = stored.pieces.filter((p) => p.gm.statLine === 'NPC: osk');
+    expect(lines.map((p) => [p.text, p.shown])).toEqual([[named, false], [farmers, true]]);
+    const editedAt = (id: string) => placeRefresh(withPiece(stored, stored.pieces.findIndex((p) => p.id === id), { text: 'Two tired farmers by the well.' }), v2, v3);
+    const second = editedAt(shownLineFirst(lines)!.id);
+    if (second.outcome !== 'refresh') throw new Error(second.outcome);
+    expect(second.pieces.filter((p) => p.piece.kind === 'clue').map((p) => p.piece.body)).toEqual([FLOUR, BELL]);
+    expect(second.pieces.filter((p) => p.shown).map((p) => p.piece.body)).toEqual(['Two tired farmers by the well.']);
+    expect(editedAt(lines[0]!.id)).toEqual({ outcome: 'kept-edited' });
   });
 
   // Purpose (#2423): a shown line rewritten in full by an earlier version still stands for that line, so its new words are

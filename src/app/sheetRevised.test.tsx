@@ -475,8 +475,8 @@ describe("rows open their text", () => {
   });
 
   // Purpose: a skill rolled the target or higher on a d6 shows the d6's glyph inside its figure, "6+ on", the glyph,
-  // "d6" (tfs-3, page M1; it sat before the odds, ch-1), and a screen reader hears it as an ability's roll is heard,
-  // "6 or more on d6" (sitting C, F2), while the screen still reads "6+ on d6".
+  // "1d6" (tfs-3, page M1; #2532), and a screen reader hears it as an ability's roll is heard, "6 or more on d6" (sitting
+  // C, F2), while the screen reads "6+ on 1d6".
   it("a skill on a d6 shows the d6's glyph beside its odds", async () => {
     const { me } = fenWorld();
     await openSheet(me);
@@ -487,8 +487,8 @@ describe("rows open their text", () => {
     const glyph = value.querySelector(".die-glyph");
     expect(glyph?.getAttribute("data-die")).toBe("6");
     expect(glyph?.getAttribute("aria-hidden")).toBe("true");
-    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "d6"]);
-    expect(value.textContent).toBe("6+ on d6");
+    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "1d6"]);
+    expect(value.textContent).toBe("6+ on 1d6");
     expect(hark.getAttribute("aria-label")).toMatch(/^Hark.* 6 or more on d6: where it comes from$/);
   });
 
@@ -630,6 +630,23 @@ describe("the saves rule line and the literacy line", () => {
   it("says the literacy under Languages in the pack’s word, as a sentence", () => {
     expect(["Reads and writes", "cannot read", "Reads slowly."].map(literacySentence)).toEqual(["Reads and writes.", "Cannot read.", "Reads slowly."]);
     expect(["—", "  "].map(literacySentence)).toEqual(["", ""]);
+  });
+
+  // Purpose (#2594): a class that cannot read at level 1 says so under Languages and in the score's pop-up, though the
+  // score gives better and creation had saved the score's word, and the pop-up names the class; at level 2 both say what the score gives.
+  it.each([
+    [1, "Cannot read", ", Lantern Warden’s own at level 1"],
+    [2, "Reads", ""],
+  ])("says the class’s own literacy at level %i: %s", async (level, words, whose) => {
+    const { me, wren } = fenWorld({ literacyNote: { Reads: "Reads the languages above.", "Cannot read": "Needs a reader." } });
+    const klass = world.tables.library_entries.find((e) => e.kind === "class" && e.pack_entry_id === "lantern-warden")!;
+    klass.data = { ...(klass.data as Record<string, unknown>), literacy: { value: "Cannot read", toLevel: 1 } };
+    Object.assign(actorOf(wren), { level, classes: [{ classRef: "lantern-warden", level, xp: 1600 }] });
+    fieldsOf(wren).literacy = "Reads";
+    const user = await openSheet(me);
+    expect(within(screen.getByRole("region", { name: "Languages" })).getByText(new RegExp(`^Literacy: ${words},`))).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Wit\w* 14/ }));
+    expect(within(await screen.findByRole("dialog")).getByText(`Literacy: ${words}${whose}.`)).toBeTruthy();
   });
 
   // Purpose: a checkbox or a number is no word to say, so it gives no line.
@@ -799,7 +816,7 @@ describe("Edit", () => {
       ["Movement", "30"],
       ["Save vs mire", "12"],
       ["Title", "Lamplighter"],
-      ["Hark", "6+ on d6"],
+      ["Hark", "6+ on 1d6"],
     ] as const) {
       expect(form.getByRole("button", { name: `${label}: ${shown}. Change it` })).toBeTruthy();
       expect(form.queryByRole("button", { name: `${label}: not written yet. Change it` })).toBeNull();

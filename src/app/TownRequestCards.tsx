@@ -9,6 +9,7 @@
 //   Somewhere else… (GM): Yes with what it costs, in words, or Not available.
 //   Priced answer (player): Buy it / Leave it, or Accept / Decline. A buy answer is TW4a step 3's card (TC13 piece
 //   C, sb5-7); Buy it's toast and its Spend are the caller's (RequestCard's PlayerRequests). Costs are text.
+import { SmallName } from '../ui/SmallName.tsx';
 import { useId, useState } from 'react';
 import type { Answer, Request } from '../modules/requests/requests.ts';
 import { readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
@@ -18,6 +19,7 @@ import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
@@ -38,13 +40,16 @@ export interface TradeView {
 
 type Answering = (answer: Answer, words: string, costText?: string) => void;
 
-function NoteField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** `about`: what happens with the note, behind the ⓘ after its label (#1133 rule 4, R4-51; #2456). */
+function NoteField({ value, onChange, about }: { value: string; onChange: (v: string) => void; about?: string }) {
   const id = useId();
   return (
     <div className="field">
-      <label className="label" htmlFor={id}>
-        A note for them
-      </label>
+      <WithInfo info={about && <InfoWords title="A note for them" words={about} />}>
+        <label htmlFor={id}>
+          <SmallName>A note for them</SmallName>
+        </label>
+      </WithInfo>
       <input id={id} className="field__input" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
@@ -87,8 +92,8 @@ function PricePopUp({ heading, packPrice, onSend, onClose }: { heading: string; 
     <Dialog label={heading} onClose={onClose}>
       {packPrice && <p className="auth__meta">{`The pack's price: ${packPrice}`}</p>}
       <div className="field">
-        <label className="label" htmlFor={priceId}>
-          Your price, in words
+        <label htmlFor={priceId}>
+          <SmallName>Your price, in words</SmallName>
         </label>
         <input id={priceId} className="field__input field__input--short" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} />
         {problem && (
@@ -171,8 +176,8 @@ export function GmSellCard({ request, who, trade, onAnswer }: { request: Request
         {trade?.suggested ? `The pack's rule suggests ${trade.suggested}${trade.share !== null ? ` (${percent(trade.share)} of the price)` : ''}.` : 'The pack suggests no price for this.'}
       </p>
       <div className="field">
-        <label className="label" htmlFor={offerId}>
-          Your offer, in words
+        <label htmlFor={offerId}>
+          <SmallName>Your offer, in words</SmallName>
         </label>
         <input id={offerId} className="field__input field__input--short" autoComplete="off" value={offer} onChange={(e) => setOffer(e.target.value)} />
       </div>
@@ -192,6 +197,7 @@ export function GmSellCard({ request, who, trade, onAnswer }: { request: Request
             onAnswer({ kind: 'offer', price: offer.trim(), note: note.trim() }, `Offered ${who} ${offer.trim()}`);
           }}
         >
+          <Icon name="two-coins" size={20} />
           Offer
         </button>
       </div>
@@ -210,21 +216,21 @@ export function GmStayCard({ request, who, onAnswer }: { request: Request; who: 
       <p className="pack__name">{`${who} asks to stay: ${prompt?.name ?? request.text}`}</p>
       {prompt?.town && <p className="auth__meta">{`In ${prompt.town}`}</p>}
       <div className="field">
-        <label className="label" htmlFor={costId}>
-          What it costs, in words
+        <label htmlFor={costId}>
+          <SmallName>What it costs, in words</SmallName>
         </label>
         <input id={costId} className="field__input field__input--short" autoComplete="off" placeholder="free" value={cost} onChange={(e) => setCost(e.target.value)} />
       </div>
       <NoteField value={note} onChange={setNote} />
       <div className="pack__actions">
         <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
+            <Icon name="cancel" size={20} />
+            Not available
+          </button>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`, cost.trim())}>
             <Icon name="check-mark" size={20} />
             Yes
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
-            <Icon name="cancel" size={20} />
-            Not available
           </button>
         </ButtonGroup>
       </div>
@@ -242,18 +248,16 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       <p className="pack__name">{`${who}: ${prompt?.name || request.text}${request.costText ? `, ${request.costText}` : ''}`}</p>
       {prompt?.townActivity === null && <p className="request__text">{`“${request.text}”`}</p>}
       {rule && <p className="request__note">{rule}</p>}
-      <NoteField value={note} onChange={setNote} />
-      {/* The note's how-to behind ⓘ beside the note field; "Money is in words until purses" removed (#1133 rule 4, R4-51). */}
-      <InfoWords title="A note for them" words={NOTE_GOES_WITH_ANSWER} end />
+      <NoteField value={note} onChange={setNote} about={NOTE_GOES_WITH_ANSWER} />
       <div className="pack__actions">
         <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={20} />
+            No
+          </button>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}>
             <Icon name="check-mark" size={20} />
             Yes
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            <Icon name="cancel" size={20} />
-            No
           </button>
         </ButtonGroup>
       </div>

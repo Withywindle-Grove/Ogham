@@ -22,7 +22,7 @@ export async function applyPortrait(db: Db, user: CurrentUser, character: Charac
   const result =
     choice === 'remove'
       ? await runCommand(registry, db, user, clearPortrait, { character })
-      : await runCommand(registry, db, user, setPortrait, { character, image: choice.blob });
+      : await runCommand(registry, db, user, setPortrait, { character, image: choice.blob, large: choice.large });
   forgetFileLinks();
   return result.ok ? null : result.message;
 }
@@ -79,7 +79,7 @@ export function PortraitTap({
       {blocked.sheet}
       {open && (
         <Dialog label="Portrait" onClose={() => setOpen(false)}>
-          <PortraitPicker db={db} campaignId={character.campaignId} name={character.name} currentAssetId={character.portraitAssetId} choice={choice} onChoice={setChoice} />
+          <PortraitPicker db={db} campaignId={character.campaignId} name={character.name} currentAssetId={character.portraitAssetId} choice={choice} onChoice={setChoice} opensLarge />
           {choice !== null && (
             <div className="dialog__actions">
               <button type="button" className="button-primary" aria-busy={saving} onClick={() => void save()}>

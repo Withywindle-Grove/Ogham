@@ -39,6 +39,7 @@ export function ItemEntry({
   picked,
   pickedLabel,
   onPick,
+  closed,
   onClose,
   asSheet = true,
   extra,
@@ -55,6 +56,8 @@ export function ItemEntry({
   picked?: boolean;
   pickedLabel?: string;
   onPick?: () => void;
+  /** The item can't be picked: why, at the entry's top, in place of the Pick (#2638). */
+  closed?: { why: string; note: string };
   onClose: () => void;
   asSheet?: boolean;
   extra?: ReactNode;
@@ -94,6 +97,7 @@ export function ItemEntry({
       pickedLabel={pickedLabel}
       price={price}
       onPick={onPick}
+      closed={closed}
       onClose={onClose}
       asSheet={asSheet}
     />

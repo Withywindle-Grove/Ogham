@@ -18,12 +18,15 @@ import { rememberRoles } from './rolesKept.ts';
 import { registry } from './services.ts';
 import { CampaignLog } from './campaignLog.tsx';
 import { Messaging } from './Messages.tsx';
+import { StillIn } from './StillIn.tsx';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, PersonProvider } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
-import '../ui/ErrorLine.css';
 import './SignIn.css';
-import { ErrorToast } from '../ui/ToastHost.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { BookToasts, ErrorToast } from '../ui/ToastHost.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoButton } from '../ui/parts.tsx';
@@ -112,28 +115,46 @@ export function SignedIn({
 
   if (failed) {
     return (
-      <section className="auth">
-        <p className="form-error" role="alert">
-          Couldn't load your account. Check your connection and try again.
-        </p>
-        {/* #1133 R3-47 (Francis, 2026-12-19): icon left of each word. */}
-        <button type="button" className="button-primary" onClick={reload}>
-          <Icon name="refresh" size={20} />
-          Try again
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => {
-          // cw-13: picks kept on this device go with the session.
-          forgetAllKept();
-          void signOut(db);
-        }}>
-          <Icon name="sign-out" size={20} />
-          Sign out
-        </button>
-      </section>
+      <BookFaces>
+        <section className="auth auth--book">
+          <ErrorLine>Couldn't load your account. Check your connection and try again.</ErrorLine>
+          <ButtonGroup>
+            {/* #1133 R3-47 (Francis, 2026-12-19): icon left of each word. */}
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                // cw-13: picks kept on this device go with the session.
+                forgetAllKept();
+                void signOut(db);
+              }}
+            >
+              <Icon name="sign-out" size={20} />
+              Sign out
+            </button>
+            <button type="button" className="button-primary" onClick={reload}>
+              <Icon name="refresh" size={20} />
+              Try again
+            </button>
+          </ButtonGroup>
+        </section>
+      </BookFaces>
     );
   }
-  if (!loaded) return <p role="status">Opening…</p>;
-  if (!loaded.profile.named) return <ChooseName db={db} {...loaded} onDone={reload} />;
+  if (!loaded) {
+    return (
+      <BookFaces>
+        <p role="status">Opening…</p>
+      </BookFaces>
+    );
+  }
+  if (!loaded.profile.named) {
+    return (
+      <BookFaces>
+        <ChooseName db={db} {...loaded} onDone={reload} />
+      </BookFaces>
+    );
+  }
   return (
     // Who is signed in, for the phone drawer's foot (slice E).
     <PersonProvider name={loaded.profile.displayName}>
@@ -229,7 +250,7 @@ function Home({
       );
     case 'join':
       return (
-        <>
+        <BookFaces>
           <TopRow back="Your campaigns" backShort="Campaigns" onBack={toPicker} />
           <JoinCampaign
             db={db}
@@ -239,11 +260,12 @@ function Home({
             onOpen={(campaign) => void open(campaign)}
             onCancel={toPicker}
           />
-        </>
+        </BookFaces>
       );
     case 'create':
       return (
         <CampaignLog db={db} user={user} campaignId={view.campaign.id}>
+          <StillIn db={db} user={user} campaignId={view.campaign.id} onGo={toPicker}>
           <TopRow campaign={{ db, campaign: view.campaign }} onBack={toPicker} />
           {/* The campaign's ⋯ items inside creation (final draft 9): each saves the picks first, then opens its screen. */}
           <CampaignMenuProvider
@@ -260,6 +282,7 @@ function Home({
           >
             <CreateCharacter db={db} user={user} campaign={view.campaign} onDone={() => setView({ kind: 'campaign', campaign: view.campaign })} />
           </CampaignMenuProvider>
+          </StillIn>
         </CampaignLog>
       );
     case 'campaign':
@@ -292,13 +315,15 @@ function Home({
       return <LibraryScreen db={db} user={user} onBack={toPicker} />;
     case 'picker':
       return (
-        <CampaignPicker
-          db={db}
-          userId={user.id}
-          onOpen={(campaign) => void open(campaign)}
-          onNew={() => setView({ kind: 'new' })}
-          onInviteCode={(code) => setView({ kind: 'join', code })}
-        />
+        <BookFaces>
+          <CampaignPicker
+            db={db}
+            userId={user.id}
+            onOpen={(campaign) => void open(campaign)}
+            onNew={() => setView({ kind: 'new' })}
+            onInviteCode={(code) => setView({ kind: 'join', code })}
+          />
+        </BookFaces>
       );
   }
 }
@@ -328,12 +353,12 @@ function ChooseName({ db, user, profile, onDone }: Loaded & { db: Db; onDone: ()
   }
 
   return (
-    <form className="auth" onSubmit={save} noValidate>
+    <form className="auth auth--book" onSubmit={save} noValidate>
       <h1 className="auth__title">What should we call you?</h1>
       <div className="field">
         {/* #1133 R4-59 (Francis, 2026-12-19): who sees the name went behind an ⓘ beside the label. */}
         <span className="auth__label-row">
-          <label className="label" htmlFor="your-name">
+          <label className="field__label" htmlFor="your-name">
             Your name
           </label>
           <InfoButton label="Your name" onOpen={() => setAbout(true)} />
@@ -356,7 +381,9 @@ function ChooseName({ db, user, profile, onDone }: Loaded & { db: Db; onDone: ()
           <p className="reading">{NAME_SHOWN}</p>
         </Dialog>
       )}
-      <ErrorToast message={error} />
+      <BookToasts>
+        <ErrorToast message={error} />
+      </BookToasts>
       <button type="submit" className="button-primary" aria-busy={busy}>
         {busy ? 'Saving…' : 'Continue'}
       </button>

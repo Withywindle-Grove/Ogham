@@ -5,12 +5,16 @@
 //   2. Two weapons in hand, marks up to five and counts past it, long names, 999 and larger text keep inside the screen:
 //      no sideways scroll, targets of 44 px, nothing cut, axe clean. Each is saved as a picture.
 //   3. With nothing in hand and nothing pinned, no gap is left for them.
-//   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has Move up and Move down.
+//   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has no moves (#2528).
 //   5. In an ability's pop-up the star of a pinned one is the accent red with no ground, as a spell's (99-P20).
 //   6. A worn thing the class may not use says "Not allowed" with the warning sign on a line of its own, a weapon in hand
 //      in its line; with no light burning, a pinned light's button is Light, and its tap lights it.
+//   7. A turning with no numbers by kind is one short row (its die and its limit). Its pop-up has the die at the right of
+//      the limit's line and red labels, with nothing cut.
+//   8. Gear that can be thrown (a flask of oil) stands as gear, in hand and pinned; each roll has its die before it and
+//      keeps to one line where it has room.
 import { expect, type Page } from '@playwright/test';
-import { NOTED } from '../../src/testing/layoutPlayerLeft.ts';
+import { NOTED, TURNING } from '../../src/testing/layoutPlayerLeft.ts';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook } from './checks.ts';
 
@@ -88,6 +92,17 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 8: no roll of a pinned thing is broken over two lines where it has room on one.
+      test('gear that can be thrown, with the die before each roll', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=flask');
+        const oil = page.locator('.player-page .hand-row').filter({ hasText: 'Oil flask' });
+        await expect(oil.locator('.die-glyph')).toHaveCount(2);
+        const knife = page.locator('.player-page .hand-row').filter({ hasText: 'Eel knife' });
+        for (const roll of await allOf(knife.locator('.quiet-roll'), { atLeast: 2 })) expect((await roll.boundingBox())!.height).toBeLessThanOrEqual(24);
+        await save(page, `player-left-flask-${at}`);
+        await clean(page);
+      });
+
       // Purpose 2: long names, 999 of a thing.
       test('long names and 999', async ({ page }) => {
         await openPage(page, 'p1=spells&left=long');
@@ -145,8 +160,33 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect.poll(() => pinStarLook(sheet.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
       });
 
-      // Purpose 4: hold to move, and the pop-up's Move up and Move down.
-      test('a held row lifts, and its pop-up moves it', async ({ page }) => {
+      // Purpose 7: a turning's short row, and its whole text in the pop-up.
+      test('a turning is one short row, its text behind the tap', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=turning');
+        const row = page.locator('.player-page .hand-row').filter({ hasText: TURNING });
+        await expect(row.locator('.hand-row__line')).toHaveText('3d8, once a turn');
+        // One line of words under the name, at every width.
+        expect(await row.locator('.hand-row__line').evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)))).toBe(1);
+        await clean(page);
+        await save(page, `player-left-turning-${at}`);
+        await row.locator('.hand-row__open').click();
+        const sheet = page.getByRole('dialog', { name: new RegExp(TURNING) });
+        await expect(sheet.locator('.turn-die')).toHaveCount(1);
+        // The die ends where the line ends, once the pop-up stands still.
+        await expect
+          .poll(async () => {
+            const [line, die] = [await sheet.locator('.thing-popup__now').boundingBox(), await sheet.locator('.turn-die').boundingBox()];
+            return line && die && Math.round(die.x + die.width - line.x - line.width);
+          })
+          .toBe(0);
+        const label = sheet.locator('.rule-text .book-label').first();
+        expect(await label.evaluate((e) => getComputedStyle(e).color)).toBe(await sheet.locator('.dialog__title').evaluate((e) => getComputedStyle(e).color));
+        await clean(page);
+        await save(page, `player-left-turning-open-${at}`, false);
+      });
+
+      // Purpose 4: hold to move, and no moves in a pop-up.
+      test('a held row lifts, and its pop-up has no moves', async ({ page }) => {
         await openPage(page, 'p1=spells&left=ten');
         const first = page.locator('.player-page .hand-row').first();
         await first.scrollIntoViewIfNeeded();
@@ -161,12 +201,15 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('.player-page .hand-row__name').first()).toContainText('Hush');
         await page.locator('.player-page .hand-row__open').first().click();
         const sheet = page.getByRole('dialog', { name: /Hush/ });
-        await expect(sheet.getByRole('button', { name: /^Move Hush down/ })).toBeVisible();
+        await expect(sheet).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^Move / })).toHaveCount(0);
         await save(page, `player-left-spell-${at}`, false);
         await clean(page);
         await page.keyboard.press('Escape');
         await page.locator('.player-page .hand-row__open').filter({ hasText: 'Heron thoughts' }).click();
-        await expect(page.getByRole('dialog', { name: /Heron thoughts/ }).getByRole('button', { name: /^Move Heron thoughts up/ })).toBeVisible();
+        const ability = page.getByRole('dialog', { name: /Heron thoughts/ });
+        await expect(ability).toBeVisible();
+        await expect(ability.getByRole('button', { name: /^Move / })).toHaveCount(0);
         await save(page, `player-left-ability-${at}`, false);
         await clean(page);
       });

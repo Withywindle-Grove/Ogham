@@ -8,6 +8,7 @@
 // words (P-3), marked `secret` so the status sheet draws that track whole in the tone (#1272).
 import { inUnit, type TimeUnits } from '../modules/expedition/clock.ts';
 import { fromSecretCondition, shownName, timerOf, type CharacterStatus, type Condition, type StatusSecret } from '../modules/expedition/statusPlay.ts';
+import { DAWN_UNIT, UNTIL_DAWN } from '../modules/expedition/nightLength.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { isDown } from '../modules/characters/hp.ts';
 
@@ -62,6 +63,9 @@ export function ringView(
   // A secret timer seen by a player (or one this device doesn't hold): it has an end, but not one they get.
   if (timer.remaining === null || (timer.secret && viewer === 'player')) return { ...base, fraction: null, endless: false, words: 'time hidden', count: "Time left is the GM's" };
   const hidden = timer.secret && hiddenNote ? ', hidden from players' : '';
+  if (timer.unit === DAWN_UNIT && timer.remaining > 0) {
+    return { ...base, fraction: timer.total === null ? 1 : ringFraction(timer.remaining, timer.total), endless: false, words: UNTIL_DAWN, count: `Until dawn${hidden}` };
+  }
   const left = inUnit(timer.remaining, timer.unit, book.units);
   if (!left) {
     // ⚑ 1 (proposed answer): no unit the ring can read: dashed, and the words in minutes where the clock has them.

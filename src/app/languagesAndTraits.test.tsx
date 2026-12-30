@@ -153,6 +153,17 @@ describe('Languages on the shell (cr-15)', () => {
     expect((tam().fields as { languages: string }).languages).toBe('Fen common, Reed, Deep croak, Old lantern, Reedspeak');
   });
 
+  // Purpose (#2594): for a class that cannot read, the literacy line says the class, never the score.
+  it('names the class on the literacy line where the class gives its own', async () => {
+    fenWorld({ background: true });
+    const warden = world.tables.library_entries.find((e) => e.kind === 'class' && e.name === 'Lantern Warden')!;
+    warden.data = { ...(warden.data as Record<string, unknown>), literacy: { value: 'Cannot read', toLevel: 3 } };
+    const user = openApp();
+    await pastWho(user);
+    await screen.findByRole('heading', { name: 'Languages' });
+    expect(screen.getByText('Cannot read').closest('p')!.textContent).toBe('Literacy: Cannot read, from Lantern Warden (Derived values)');
+  });
+
   it('a WIT giving 0 extra skips the step; the given languages still go on the sheet', async () => {
     fenWorld({ background: true });
     const user = openApp();

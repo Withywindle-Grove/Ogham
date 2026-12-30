@@ -166,9 +166,9 @@ describe('no Something else… and no Describe (A5)', () => {
     expect(waiting.getByText('Wren asks')).toBeTruthy();
     expect(waiting.queryByText('Cost in turns')).toBeNull();
     const before = Number(t.clock().seconds);
-    // la-4 (79-4 G2; #1121): Yes and No are one button group.
+    // la-4 (79-4 G2; #1121): No and Yes are one button group, Yes at the right (std-6; #2461).
     const group = waiting.getByRole('button', { name: 'Yes' }).closest('.button-group');
-    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Yes', 'No']);
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['No', 'Yes']);
     await user.click(waiting.getByRole('button', { name: 'Yes' }));
     await user.click(await toastUndo('Yes to Wren'));
     expect(t.clock().seconds).toBe(before);
@@ -253,6 +253,9 @@ describe('Leaving a dungeon', () => {
 
     const user = await open(t.sam, false);
     const roll = within(await screen.findByRole('article', { name: 'Leave the dungeon: your escape roll' }));
+    // On the page it glows until the roll is in (#2452; std-28).
+    const glows = () => screen.getByRole('article', { name: 'Leave the dungeon: your escape roll' }).classList.contains('raised-tile--glowing');
+    expect(glows()).toBe(true);
     expect(roll.getByText('1 level below the first: −1')).toBeTruthy();
     await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
     await user.type(roll.getByLabelText('What did you roll?'), '14');
@@ -261,6 +264,7 @@ describe('Leaving a dungeon', () => {
     iconFirst(roll.getByRole('button', { name: 'Enter roll' }));
     await user.click(roll.getByRole('button', { name: 'Enter roll' }));
     expect(await screen.findByText(/Sent to the GM, rolled 14/)).toBeTruthy();
+    expect(glows()).toBe(false);
     iconFirst(roll.getByRole('button', { name: 'Change roll' }));
 
     const gm2 = await switchTo(t.gm, true, 'Players');
@@ -360,10 +364,10 @@ describe('Leaving a dungeon', () => {
   });
 });
 
-describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
-  // Purpose: the secret ask's Yes and No are one button group whose two buttons share one class, so one size of words,
-  // as on the plain ask (the layout page has no secret ask to draw).
-  it('Yes and No are one group, in order, with one class', () => {
+describe("the GM's No and Yes on a secret activity (la-4; #1121)", () => {
+  // Purpose: the secret ask's No and Yes are one button group, Yes at the right (#2461), whose two buttons share one
+  // class, so one size of words, as on the plain ask (the layout page has no secret ask to draw).
+  it('No and Yes are one group, Yes at the right, with one class', () => {
     const t = table();
     const request: Request = {
       id: 'request-sing', campaignId: t.campaign, expeditionId: null, group: 1, requesterId: t.sam, actorId: t.wren, kind: 'secretActivity', direction: 'playerAsks',
@@ -375,7 +379,7 @@ describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
     render(<GmRequestCard db={world.db} user={user} campaign={campaign} request={request} who="Wren" doomTable={null} onChanged={() => undefined} onLost={() => undefined} secret={null} />);
     const group = screen.getByRole('button', { name: 'Yes' }).closest('.button-group');
     const buttons = [...(group?.querySelectorAll('button') ?? [])];
-    expect(buttons.map((b) => b.textContent)).toEqual(['Yes', 'No']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['No', 'Yes']);
     expect(buttons.map((b) => b.className)).toEqual(['button-secondary', 'button-secondary']);
   });
 

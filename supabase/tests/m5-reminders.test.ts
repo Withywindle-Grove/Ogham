@@ -241,6 +241,37 @@ describe("a reminder's table (the Scene's final review, N3)", () => {
     expect(ask(world.gm)).toContain(`answer: ${entry}`);
     expect(ask(world.playerA)).toContain('answer: nothing');
   });
+
+  // Purpose: an older reminder that holds its table by the pack's own id keeps it through an edit of another field while
+  // that pack is not attached, and is put right once it is again; an edit that names a table still settles it (#2209).
+  it('an edit that names no table keeps the table of a pack that is not attached', async () => {
+    const campaignId = await freshTable();
+    const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Weir tables' }).select('id').single()).id;
+    const entry = must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'table', pack_entry_id: 'isolde-at-the-weir', name: 'At the weir', data: { id: 'isolde-at-the-weir', name: 'At the weir' } }).select('id').single()).id;
+    const row = { campaign_id: campaignId, label: 'An old one', kind: 'check', every_value: 2, every_unit: 'turn', is_public: false, table_id: 'isolde-at-the-weir' };
+    must(await world.admin.from('reminders').insert(row).select());
+    const old = (await loadReminders(asDb(world.gm), campaignId))![0]!;
+    const edit = (reminder: typeof old, changes: Partial<ReminderFields>) => ok(as(world.gm, editReminder, { campaignId, reminder, changes }));
+    const renamed = await edit(old, { label: 'Listen at the weir' });
+    expect(renamed).toMatchObject({ label: 'Listen at the weir', tableId: 'isolde-at-the-weir' });
+    must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, option_choices: {}, priority: 1 }).select('id'));
+    const settled = await edit(renamed, { label: 'Listen again' });
+    expect(settled.tableId).toBe(entry);
+    expect((await edit(settled, { tableId: 'in-no-pack' })).tableId).toBeNull();
+  });
+
+  // Purpose: the pack's own id is often its printed title, so an edit that leaves a reminder open to players clears one
+  // whose pack is not attached: made public by the edit, or public before it (hard rule 5; #2209).
+  it("an edit leaves no pack's own table id on a reminder that players read", async () => {
+    const campaignId = await freshTable();
+    const row = { campaign_id: campaignId, kind: 'check', every_value: 2, every_unit: 'turn', table_id: 'isolde-at-the-weir' };
+    must(await world.admin.from('reminders').insert([{ ...row, label: 'Was the GM’s', is_public: false }, { ...row, label: 'Was public', is_public: true }]).select());
+    for (const reminder of (await loadReminders(asDb(world.gm), campaignId))!) {
+      await ok(as(world.gm, editReminder, { campaignId, reminder, changes: reminder.isPublic ? { active: false } : { isPublic: true } }));
+    }
+    const read = must(await world.playerA.db.from('reminders').select('label, table_id').eq('campaign_id', campaignId));
+    expect(read.map((r) => r.table_id)).toEqual([null, null]);
+  });
 });
 
 describe('intents', () => {

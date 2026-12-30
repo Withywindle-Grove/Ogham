@@ -1,43 +1,43 @@
-// The guards for the one exception under 14 px (pp-24; row 4 of docs/plans/dec-15-save-bonus.md; frames 42-29 and
-// 42-28's third picture of december/42, approved 2026-11-25), in WebKit and in Chromium: this is the one spec file
-// Chromium runs (ruling 5; playwright.config.ts). On the shared P1-like character with the widest figures, on the new
-// Player tab (layout.html?as=player&new=player&p1=saves20: Barrow 15 with "20 vs venom", Mire 11 with "1 vs venom"; page
-// 99). Its at-times line is 14 px, so it no longer uses the exception. Purposes, in plain words:
-//   1. "20 vs venom" is one line, or breaks "20 vs" / "venom", and nothing else, the number never alone on a line: at
-//      1,024 px (the narrowest tile, 73 px in the right column), 1,180 px (86 px) and on a phone (three and two across,
-//      99-Q2: 168 px in the second row).
-//   2. The at-times line is 14 px, and with Larger text it grows with everything else (17.5 px), inside its tile.
+// The Save tiles with a bonus that holds in one situation (#2568; Francis, 2026-12-30: the situation is "in the detail
+// view of the save but not displayed 5 times one after the other"), and the guards for the at-times line, which is the
+// Armour class tile's alone since then (pp-24). In WebKit and in Chromium (playwright.config.ts), on the shared P1-like
+// character's new Player tab (layout.html?as=player&new=player&p1=savesall, saves; page 99). Purposes, in plain words:
+//   1. A bonus on every save in one situation shows on no tile: five tiles with a name and a number, one height per
+//      row, at 1,024 px, at 1,180 px and on a phone (three and two across, 99-Q2). Each tile's pop-up says it.
+//   2. The Armour class tile's at-times line is 14 px, and with Larger text it grows with everything else (17.5 px),
+//      inside its tile.
 //   3. Nothing on the page is under 14 px, and nothing runs past the screen; light and dark.
-//   4. The size check still lets the at-times line through by name, never under 12 px (layoutProblems).
+//   4. The size check finds text under 14 px everywhere, the at-times line too (layoutProblems; no exception, #2574).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
-import { drawnLines, openNewP1 } from './atTimesLines.ts';
+import { openNewP1 } from './atTimesLines.ts';
 
 const SIZES = [
-  // `tile`: how wide Barrow's tile may be. Five across in the right column; on a phone it is the second of two.
-  { width: 1024, height: 768, across: 5, tile: [70, 76] },
-  { width: 1180, height: 820, across: 5, tile: [83, 89] },
-  { width: 375, height: 812, across: 3, tile: [164, 171] },
+  { name: 'tablet-1024', width: 1024, height: 768, across: 5 },
+  { name: 'tablet', width: 1180, height: 820, across: 5 },
+  { name: 'phone', width: 375, height: 812, across: 3 },
+] as const;
+
+/** Brannoch's five saves, and the number of each against bog spores or venom (+2, so 2 lower). */
+const SAVES = [
+  ['Mire', 11, 9],
+  ['Drowning', 12, 10],
+  ['Fever', 13, 11],
+  ['Wisps', 14, 12],
+  ['Barrow', 15, 13],
 ] as const;
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`"20 vs venom" on one line or broken after "vs", the number never alone (${size.width} px, ${scheme})`, async ({ page }) => {
-      await openNewP1(page, 'saves20', size.width, size.height, scheme);
-      const barrow = page.getByRole('button', { name: 'Barrow 15, 20 against venom: where it comes from' });
-      const width = (await barrow.boundingBox())!.width;
-      expect(width).toBeGreaterThanOrEqual(size.tile[0]);
-      expect(width).toBeLessThanOrEqual(size.tile[1]);
-      const lines = await drawnLines(barrow.locator('.stat-tile__at-line'));
-      expect([['20 vs venom'], ['20 vs', 'venom']]).toContainEqual(lines);
-      // The other end of the die: "1 vs venom" keeps its number with "vs" too.
-      const mire = await drawnLines(page.getByRole('button', { name: /^Mire 11, 1 against venom/ }).locator('.stat-tile__at-line'));
-      expect([['1 vs venom'], ['1 vs', 'venom']]).toContainEqual(mire);
-      // 14 px, as every small line; the figure keeps its own size.
-      expect(await barrow.locator('.stat-tile__at-times').evaluate((el) => getComputedStyle(el).fontSize)).toBe('14px');
+    test(`a bonus on every save in one situation is on no tile, and in each pop-up (${size.width} px, ${scheme})`, async ({ page }) => {
+      await openNewP1(page, 'savesall', size.width, size.height, scheme);
+      const row = page.locator('.save-tiles');
+      await expect(row.locator('.stat-tile')).toHaveCount(5);
+      await expect(row.locator('.stat-tile__at-times')).toHaveCount(0);
+      await expect(row).not.toContainText('venom');
       // Rows of `across`, one height in each.
-      const tiles = await page.locator('.save-tiles .stat-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+      const tiles = await row.locator('.stat-tile').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
       expect(tiles).toHaveLength(5);
       tiles.forEach((t, i) => {
         const first = tiles[i - (i % size.across)]!;
@@ -45,28 +45,41 @@ for (const size of SIZES) {
         expect(Math.abs(t.height - first.height)).toBeLessThanOrEqual(0.5);
       });
       expect(await layoutProblems(page)).toEqual([]);
+      const saves = page.getByRole('region', { name: 'Saves' });
+      await saves.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await saves.screenshot({ path: `test-results/layout-screens/2568-saves-${size.name}-${scheme}.png` });
+      for (const [name, number, then] of SAVES) {
+        await page.getByRole('button', { name: `${name} ${number}: where it comes from` }).click();
+        const sheet = page.getByRole('dialog', { name });
+        await expect(sheet.locator('.roll-row')).toHaveText([`Roll d20: ${number} or higher succeeds.`, `Vs bog spores or venom: ${then} or higher succeeds.`]);
+        await expect(sheet.locator('.breakdown-sheet__row--at-times')).toContainText('Vs bog spores or venom: +2 from Bog folk');
+        if (name === 'Mire') {
+          expect(await layoutProblems(page)).toEqual([]);
+          await page.screenshot({ path: `test-results/layout-screens/2568-pop-up-${size.name}-${scheme}.png` });
+        }
+        await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+      }
     });
   }
 }
 
-test('with Larger text the at-times line is 17.5 px and stays inside its tile, nothing under 14', async ({ page }) => {
-  await openNewP1(page, 'saves20', 1180, 820, 'light');
+test('the Armour class tile’s at-times line is 14 px, and 17.5 px with Larger text, inside its tile, nothing under 14', async ({ page }) => {
+  await openNewP1(page, 'saves', 1180, 820, 'light');
+  const line = page.getByRole('button', { name: /^Armour class 13, 14 in the dark/ }).locator('.stat-tile__at-times');
+  await expect(line).toHaveCSS('font-size', '14px');
   await page.evaluate(() => document.documentElement.style.setProperty('--text-scale', '1.25'));
-  const barrow = page.getByRole('button', { name: /^Barrow 15, 20 against venom/ });
-  await expect.poll(() => barrow.locator('.stat-tile__at-times').evaluate((el) => getComputedStyle(el).fontSize)).toBe('17.5px');
-  const lines = await drawnLines(barrow.locator('.stat-tile__at-line'));
-  expect([['20 vs venom'], ['20 vs', 'venom']]).toContainEqual(lines);
-  const inside = await barrow.locator('.stat-tile__at-times').evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('.stat-tile')!.getBoundingClientRect().right);
+  await expect(line).toHaveCSS('font-size', '17.5px');
+  const inside = await line.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= el.closest('.stat-tile')!.getBoundingClientRect().right);
   expect(inside).toBe(true);
   expect(await layoutProblems(page)).toEqual([]);
 });
 
-test('the size check lets the at-times line through by name, down to 12 px and no further', async ({ page }) => {
-  // Purpose: the check that finds text under 14 px still finds it everywhere else, and the exception has a floor.
-  await openNewP1(page, 'saves20', 1180, 820, 'light');
+test('the size check finds text under 14 px on a tile’s name and on the at-times line alike', async ({ page }) => {
+  // Purpose: the check that finds text under 14 px finds it everywhere; the at-times line has no exception (#2574).
+  await openNewP1(page, 'saves', 1180, 820, 'light');
   await page.locator('.save-tiles .stat-tile__label').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '13px'));
-  await page.locator('.stat-tile__at-times').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '11px'));
+  await page.locator('.stat-tile__at-times').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '12px'));
   const problems = await layoutProblems(page);
   expect(problems.some((p) => p.startsWith('text under 14px (13px)'))).toBe(true);
-  expect(problems.some((p) => p.startsWith('at-times line under 12px (11px)'))).toBe(true);
+  expect(problems.some((p) => p.startsWith('text under 14px (12px)'))).toBe(true);
 });

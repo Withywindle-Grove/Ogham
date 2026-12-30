@@ -20,9 +20,6 @@
   inline-size: 100%;
   min-block-size: var(--space-8);
   padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
   color: var(--ink);
   text-align: start;
 }

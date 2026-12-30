@@ -22,7 +22,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
-import { closePopUp, notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
+import { closePopUp,notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -230,7 +231,7 @@ describe('the reminder card (M5 step 6)', () => {
     await openWaiting(user, /^Bog lurkers/);
     const card = within(await screen.findByRole('region', { name: 'Encounter waiting, Wandering things, Shallow things: Bog lurkers, 1d4' }));
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
-    expect(card.getByText('Bog lurkers, 1d4')).toBeTruthy();
+    expect(document.querySelector('.encounter-panel__words')!.textContent).toBe('Bog lurkers, 1d4');
     // A secret result: the GM shows the players the words in "Reveal to players" (sf-4, EN6), and nothing of the check:
     // the result itself stays unrevealed (sf-7a; its own lines open at the next Downtime, sf-22).
     // The reveal is the eye beside the card's title (F-059).
@@ -247,6 +248,7 @@ describe('the reminder card (M5 step 6)', () => {
   // is for reading. (On an expedition the tables open from a check's Hit and from the Encounter tile.)
   it('Table library › opens the table library full screen: every table by name with a pin button; one opened is for reading', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
@@ -432,7 +434,9 @@ describe('what players see (M5 step 6)', () => {
     expect(await read()).toEqual(['Open roll', 'Secret roll', 'Downtime roll']);
   });
 
-  it('a GM-only reminder never reaches a player; a public one is in their reference list', async () => {
+  // Purpose (#2452): a player's device is sent the public reminder and never the GM's own, and their Scene draws neither:
+  // it has no Reference.
+  it('a GM-only reminder never reaches a player; their Scene lists no reminder and has no Reference', async () => {
     const { gm, sam, campaign } = table();
     await madeReminder(campaign, gm);
     await madeReminder(campaign, gm, { label: 'Check the lamps', kind: 'reminder', is_public: true, every_value: 3 });
@@ -440,9 +444,10 @@ describe('what players see (M5 step 6)', () => {
     const read = await world.db.from('reminders').select('*').eq('campaign_id', campaign);
     expect((read.data as { label: string }[]).map((r) => r.label)).toEqual(['Check the lamps']);
     await openScene(sam, false);
-    const reference = within(await screen.findByRole('region', { name: 'Reference' }));
-    expect(reference.getByText('Check the lamps')).toBeTruthy();
-    expect(reference.getByText('Every 3 turns')).toBeTruthy();
+    await screen.findByRole('region', { name: 'Time' });
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    expect(screen.queryByRole('region', { name: 'Reference' })).toBeNull();
+    expect(screen.queryByText('Check the lamps')).toBeNull();
     expect(screen.queryByText('Wandering check')).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Reminder' })).toBeNull();
   });
@@ -450,9 +455,9 @@ describe('what players see (M5 step 6)', () => {
   // Purpose (review of #855): the GM's hour track went with the strip (S7), but a player's Scene keeps "This hour" with
   // its public marks until the players' top (S15), and never a GM-only one, so the pips can't vanish silently.
   // Purpose (S18, changed by that ruling: page 16 draws no pips, so the hour track went from the players' Scene with
-  // their top, S15): a player's Scene shows no hour track; what this test guarded stays guarded: a public reminder still
-  // reaches the player, the GM's own never does.
-  it("a player's Scene shows no hour track; the public reminder reaches the player and the GM's own never does", async () => {
+  // their top, S15; the Reference went with #2452): on an expedition a player's Scene shows no hour track and no
+  // Reference; the public reminder still reaches the player's device, and the GM's own never does.
+  it("a player's Scene shows no hour track and no Reference; the public reminder reaches the player and the GM's own never does", async () => {
     const { gm, sam, campaign } = table();
     await madeReminder(campaign, gm);
     await madeReminder(campaign, gm, { label: 'Check the lamps', kind: 'reminder', is_public: true, every_value: 3 });
@@ -463,8 +468,10 @@ describe('what players see (M5 step 6)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
-    const reference = within(await screen.findByRole('region', { name: 'Reference' }));
-    expect(reference.getByText('Check the lamps')).toBeTruthy();
+    await screen.findByRole('region', { name: 'Time' });
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    expect(((await world.db.from('reminders').select('*').eq('campaign_id', campaign)).data as { label: string }[]).map((r) => r.label)).toEqual(['Check the lamps']);
+    expect(screen.queryByRole('region', { name: 'Reference' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     expect(screen.queryByText(/Wandering check/)).toBeNull();
   });

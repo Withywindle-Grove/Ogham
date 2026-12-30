@@ -56,7 +56,7 @@ const storedOrder = async () => (await loadCharacterPlay(world.db, wren.id))!.pi
 it('gives an entry’s pop-up the plain star', async () => {
   world.tables.character_play.push({ actor_id: wren.id, campaign_id: campaign, pins: [{ kind: 'trait', key: 'Fen sight' }], uses_spent: {} });
   const play = (await loadCharacterPlay(world.db, wren.id))!;
-  const pins = sheetPinsOf({ db: world.db, user, character: wren, play, withUses: [], onChanged: () => undefined, onRefused: () => undefined });
+  const pins = sheetPinsOf({ db: world.db, user, character: wren, play, onChanged: () => undefined });
   render(<ToastHost>{pins.star('Fen sight')}</ToastHost>);
   const star = screen.getByRole('button', { name: 'Unpin' });
   expect(star.getAttribute('aria-pressed')).toBe('true');

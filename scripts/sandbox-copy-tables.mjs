@@ -34,6 +34,7 @@ export const COPY_TABLES = [
   'patron_standings',
   'spell_books',
   'spell_failures',
+  'spell_risks',
   'character_rests',
   'character_statuses',
   'status_secrets',
@@ -88,6 +89,8 @@ export const COPY_TABLES = [
   'grid_reveals',
   // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
   'level_grid_views',
+  // #1863: each group's drawing of a level that the app draws.
+  'level_drawings',
   'way_reveals',
   'door_states',
   // M11 of the Scene build (#1791): which door of a level is which way, and the doors and rooms each group saw.
@@ -139,6 +142,8 @@ export const SKIP_TABLES = [
   'table_reads',
   'requests',
   'invites',
+  // Those the GM removed (#2453): history, each of a person the copy has no row for.
+  'removed_players',
   'campaign_ticks',
   // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
   'xp_shares',

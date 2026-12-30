@@ -36,8 +36,8 @@
   outline: none;
 }
 
-/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene
-   alone, so every other pop-up keeps `--pad`. */
+/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene,
+   and on 2026-12-29 the built "Remove Sam?" of the Players page with it (#2453); every other pop-up keeps `--pad`. */
 .dialog--scene {
   --dialog-pad: calc(var(--space-4) + var(--space-1));
   --dialog-pad-side: var(--space-5);
@@ -204,6 +204,13 @@
   flex: none;
   /* In ink beside a red title, as 85-B2 draws the backpack's icon. */
   color: var(--ink);
+}
+
+/* The heading inside a title that has an ⓘ after it (`titleInfo`; std-21, #2456): the title's own type, in its line. */
+.dialog__title-text {
+  display: inline;
+  margin: 0;
+  font: inherit;
 }
 
 /* The title mark after an icon and a name (104-B1): 8 px after the name's last word. */

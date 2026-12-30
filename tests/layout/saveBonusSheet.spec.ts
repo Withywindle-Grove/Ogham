@@ -3,8 +3,8 @@
 // (layout.html?as=player&new=player&p1=saves, savesstop, savesmessy; src/testing/layoutSaveBonuses.ts). Purposes, in plain words:
 //   1. 42-26's sheets: Fever opens with the pack's line, its two roll lines, "Modifiers" with the class's number, then
 //      the quiet "Only at times" label over "Vs venom: +2 from Bog folk → 11"; Wisps' counted row ends on the head's 12.
-//      Each row's number sits at the right, on the words' first line, in bold; nothing under 14 px but the tiles'
-//      at-times line; nothing runs past the screen.
+//      Each row's number sits at the right, on the words' first line, in bold; nothing under 14 px;
+//      nothing runs past the screen. The tile itself says no situation (#2568).
 //   2. 42-25 and 42-26's fifth sheet: a row the stop held back says "no lower than 1" in quiet 14 px words under its
 //      words; an at-times row past the hard end ends "→ 21".
 //   3. The messy data (42-20): a long condition's row wraps at its spaces, its number kept on the first line, at 375 px.
@@ -53,7 +53,7 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`42-26: Fever's and Wisps' sheets, "Only at times" and "→ 11" (${size.name}, ${scheme})`, async ({ page }) => {
       await openNewP1(page, 'saves', size.width, size.height, scheme);
-      const fever = await openSheet(page, /^Fever 13, 11 against venom/);
+      const fever = await openSheet(page, /^Fever 13:/);
       await expect(fever.getByText('When struck by a bog lurker’s spit or a cursed draught.')).toBeVisible();
       await expect(fever.locator('.roll-row')).toHaveText(['Roll d20: 13 or higher succeeds.', 'Vs venom: 11 or higher succeeds.']);
       const counted = await rowsOf(fever, 'counted');
@@ -96,13 +96,13 @@ for (const size of SIZES) {
       await mire.screenshot({ path: `test-results/layout-screens/42-25-held-${size.name}-${scheme}.png` });
       await mire.getByRole('button', { name: 'Close', exact: true }).click();
 
-      const fever = await openSheet(page, /^Fever 13, 1 against venom/);
+      const fever = await openSheet(page, /^Fever 13:/);
       expect((await rowsOf(fever, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: +14 from Bog folk, +1 from Lantern Warden', number: '→ 1', onFirstLine: true, atRight: true });
       await expect(fever.locator('.breakdown-sheet__row--at-times').first().locator('.breakdown-sheet__quiet')).toHaveText('no lower than 1');
       await fever.screenshot({ path: `test-results/layout-screens/42-26-fifth-${size.name}-${scheme}.png` });
       await fever.getByRole('button', { name: 'Close', exact: true }).click();
 
-      const barrow = await openSheet(page, /^Barrow 15, 21 against venom/);
+      const barrow = await openSheet(page, /^Barrow 15:/);
       expect((await rowsOf(barrow, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: −6 from Bog folk', number: '→ 21' });
       await expect(barrow.locator('.roll-row')).toContainText(['Vs venom: 21 or higher succeeds.']);
       expect(await layoutProblems(page)).toEqual([]);

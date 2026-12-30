@@ -14,14 +14,30 @@ import './RuleText.css';
  * `blocksOfRead`; with `tableOf`, a table the text names by id draws where it stands from the tables the viewer's
  * setting holds (pp-9). `className` adds the host's spacing (an entry's paragraph gap in the book format).
  * `marked`: a lead-in paragraph is a special case, with the book's red pointer before it (a spell's and a power's pop-up;
- * page 104).
+ * page 104). `marked="ability"` (#2536; an ability's pop-up): as the open book sets it out, so a lead-in that ends with a
+ * colon is a red label with no pointer, and a list has the pointer, with a roll result that starts an item in bold.
  * The book's bold, italic and underlined words print as the book has them (#2366).
  * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
-export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
+export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean | 'ability'; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
   const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text, props.tableOf);
   const marked = 'marked' in props && props.marked;
-  return <div className={['rule-text', marked && 'rule-text--marked', props.className].filter(Boolean).join(' ')}>{blocks.map((block, i) => ruleBlock(block, i))}</div>;
+  return <div className={['rule-text', marked && 'rule-text--marked', props.className].filter(Boolean).join(' ')}>{blocks.map((block, i) => ruleBlock(block, i, marked === 'ability'))}</div>;
+}
+
+/** What a roll gives, at the start of a list's item: "8 or lower:", "9–17:", "18+:". */
+const ROLL_RESULT = /^\d+(?:\s*[-–]\s*\d+|\s+or\s+\p{L}+|\+)?:/u;
+
+function rollResultFirst(item: string): ReactNode {
+  const result = ROLL_RESULT.exec(item)?.[0];
+  return result ? (
+    <>
+      <strong>{result}</strong>
+      <StyledWords>{item.slice(result.length)}</StyledWords>
+    </>
+  ) : (
+    <StyledWords>{item}</StyledWords>
+  );
 }
 
 /**
@@ -53,16 +69,14 @@ function TableBox({ title, children }: { title?: string | undefined; children: R
  * One block. A boxed aside (pf-18 `box`; mockup december/01 frame 7b, approved 2026-11-12) is a bordered box inside the
  * text, its title bold and its blocks in the text face; a numbered list keeps its numbers.
  */
-function ruleBlock(block: RuleBlock, i: number) {
+function ruleBlock(block: RuleBlock, i: number, ability = false) {
   if (block.kind === 'h') return <h4 key={i} className="rule-text__heading">{block.text}</h4>;
   if (block.kind === 'list') {
     const Items = block.numbered ? 'ol' : 'ul';
     return (
-      <Items key={i} className="rule-text__list">
+      <Items key={i} className={ability && !block.numbered ? 'rule-text__list rule-text__list--pointers' : 'rule-text__list'}>
         {block.items.map((item, j) => (
-          <li key={j}>
-            <StyledWords>{item}</StyledWords>
-          </li>
+          <li key={j}>{ability ? rollResultFirst(item) : <StyledWords>{item}</StyledWords>}</li>
         ))}
       </Items>
     );
@@ -71,7 +85,7 @@ function ruleBlock(block: RuleBlock, i: number) {
     return (
       <div key={i} className="rule-text__box">
         {block.title && <p className="rule-text__box-title">{block.title}</p>}
-        {block.blocks.map((inner, j) => ruleBlock(inner, j))}
+        {block.blocks.map((inner, j) => ruleBlock(inner, j, ability))}
       </div>
     );
   if (block.kind === 'source') return <p key={i} className="rule-text__source">{block.text}</p>;
@@ -104,6 +118,12 @@ function ruleBlock(block: RuleBlock, i: number) {
           </tbody>
         </table>
       </TableBox>
+    );
+  if (ability && block.lead.endsWith(':'))
+    return (
+      <p key={i} className="rule-text__p">
+        <span className="book-label">{block.lead}</span> <StyledWords>{block.text}</StyledWords>
+      </p>
     );
   return (
     <p key={i} className={block.lead ? 'rule-text__p rule-text__p--lead' : 'rule-text__p'}>

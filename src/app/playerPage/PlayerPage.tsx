@@ -6,8 +6,11 @@
 //   PlayerPageMap     the map tile, its tap the Scene                   EditBook         Edit, from ⋯
 // Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
 // so reading and the keyboard follow it. The hosted sheet and the left are read once and draw into the places here.
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
+import { usePlayerView } from '../playerView.ts';
+import { printedSheetOf } from '../printedCharacter.ts';
+import { PrintSheet } from '../PrintSheet.tsx';
 import type { DownRuleData } from './DownRule.tsx';
 import { EditBook } from './EditBook.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
@@ -48,9 +51,16 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const [saves, setSaves] = useState<HTMLElement | null>(null);
   const [load, setLoad] = useState<HTMLElement | null>(null);
   const [level, setLevel] = useState<HTMLElement | null>(null);
+  const [detailsPlace, setDetailsPlace] = useState<HTMLElement | null>(null);
   const [rightPlace, setRightPlace] = useState<HTMLElement | null>(null);
 
   const [editing, setEditing] = useState(false);
+
+  // Print (#1980): a player's own character, and in the GM's view that player's, whose name the pop-up then says.
+  const { db, user, campaignId, character, setting } = data.right;
+  const [printing, setPrinting] = useState(false);
+  const prints = useMemo(() => setting !== null && printedSheetOf(setting) !== null, [setting]);
+  const shownTo = usePlayerView()?.player;
 
   const shownMap = usePageMap(data.map);
   const map = shownMap && <PlayerPageMap db={data.map.db} campaignId={data.map.campaignId} shown={shownMap} onOpenScene={data.onOpenScene} />;
@@ -58,6 +68,8 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const vitals = <Vitals key="vitals" data={data.vitals} />;
   const left = <PlayerPageLeft key={`left-${data.readAgain}`} data={data.left} light={light} />;
   const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
+  // The foot of the left, under the level and the load; in one column, right after the left's rows.
+  const details = <RightPlace place={setDetailsPlace} />;
   const right = <RightPlace place={setRightPlace} />;
   const foot = (
     <div className="player-page__foot">
@@ -72,7 +84,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const approved = data.head.character.approval === 'approved';
   return (
     <div className="player-page">
-      <PlayerPageHeader data={data.header} {...(own ? { own: { onYourCharacters: own.onYourCharacters, onEdit: approved ? () => setEditing(true) : own.onForm } } : {})} />
+      <PlayerPageHeader data={data.header} onPrint={prints ? () => setPrinting(true) : undefined} {...(own ? { own: { onYourCharacters: own.onYourCharacters, onEdit: approved ? () => setEditing(true) : own.onForm } } : {})} />
       <div className={map && !phone ? 'player-page__top player-page__top--map' : 'player-page__top'}>
         {/* On a phone the map stands beside the portrait and the rings under both (99-Q2). */}
         <PlayerPageHead data={data.head} down={data.down} beside={phone ? map : undefined} />
@@ -84,6 +96,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
             {vitals}
             {left}
             {foot}
+            {details}
           </div>
           <div className="player-page__column">
             {lightAndMovement}
@@ -97,6 +110,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
           {vitals}
           <FigurePlace place={setSaves} />
           {left}
+          {details}
           {lightAndMovement}
           <FigurePlace place={setScores} />
           {right}
@@ -112,9 +126,10 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />
         )}
-        right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
+        right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} details={detailsPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
       />
       {data.popUps}
+      {printing && <PrintSheet db={db} userId={user.id} character={{ id: character.id, campaignId }} {...(shownTo ? { shownTo } : {})} onClose={() => setPrinting(false)} />}
     </div>
   );
 }
