@@ -28,6 +28,10 @@ export function standInScenario() {
       Object.assign(db, { rpc });
       return () => void Object.assign(db, { rpc: real });
     },
+    /** A new version of each pack has no place to store coins. */
+    dropStoredPlaces(): void {
+      for (const { data } of world.tables.library_entries) delete (data as Row).downtime;
+    },
     /** Signs that person in, the one the screen is drawn for. */
     async deviceOf(who: Who) {
       const db = signIn(who);

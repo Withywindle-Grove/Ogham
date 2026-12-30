@@ -2,19 +2,29 @@
 // coin, how many, into which coin; what goes, the fee and what comes; one button. The sum is `changeSum`'s, and the
 // database works it out again: with another fee nothing changes, and the lines show the new one. It reads its data when it
 // opens, and again after each tap. A change is no purchase, so its button keeps its word (twn-64).
+// Where the setting stores coins too, the pop-up has a second tab, Stored coins (#2268; StoredCoins.tsx); with one of the
+// two there are no tabs.
 import { useCallback, useState } from 'react';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { readClock } from '../modules/expedition/clock.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
 import { coinLine, denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { percent } from '../modules/library/percent.ts';
 import { changeCoins, changeSum, loadMoneyChanger, type MoneyChanger, type NoChange } from '../modules/requests/moneyChanger.ts';
+import { loadStoredCoins, type CoinStore } from '../modules/requests/storedCoins.ts';
 import type { Buyer } from '../modules/requests/townShopBuy.ts';
+import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { useVersionOf } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { useLiveRead } from './liveRead.ts';
 import { amountOf, ChangerDialog, CoinCount, CoinPick, coinsWith, countStops, NotRead, PurseLine, readCount, SumRow, SumRows, useCoinTap } from './moneyChangerParts.tsx';
 import { registry } from './services.ts';
+import { StoredCoins, type StoreStep } from './StoredCoins.tsx';
 
 export interface MoneyChangerProps {
   db: Db;
@@ -30,24 +40,47 @@ export interface MoneyChangerProps {
 }
 interface Read {
   changer: MoneyChanger | null;
+  store: CoinStore | null;
+  dayOf: (seconds: number) => number;
   purse: Coins;
   denominations: Denomination[];
 }
 const same = <T,>(value: T): T => value;
 
+type Tab = 'change' | 'stored';
+const TABS = [
+  { value: 'change', label: 'Change coins', icon: 'two-coins' },
+  { value: 'stored', label: 'Stored coins', icon: 'swap-bag' },
+] as const;
+
 export function MoneyChangerPopUp({ db, user, who, changerKey, name, asPlayer, onClose }: MoneyChangerProps) {
   const { campaignId, id } = who;
   const load = useCallback(async (): Promise<Read | null> => {
-    const [read, purse, setting] = await Promise.all([loadMoneyChanger(db, { campaignId, who: id, key: changerKey }, asPlayer), loadPurse(db, campaignId, id), loadCampaignSetting(db, user.id, campaignId)]).catch(() => [null, null, null]);
-    return read && purse && setting && { changer: read.changer, purse, denominations: denominationsOf(setting.rulesSets) };
+    const at = { campaignId, who: id, key: changerKey };
+    const [read, stored, purse, setting, settings] = await Promise.all([
+      loadMoneyChanger(db, at, asPlayer), loadStoredCoins(db, at, asPlayer), loadPurse(db, campaignId, id), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId),
+    ]).catch(() => [null, null, null, null, null]);
+    if (!read || !stored || !purse || !setting || !settings) return null;
+    const units = campaignUnits(settings, setting.rulesSets);
+    return { changer: read.changer, store: stored.store, dayOf: (seconds) => readClock(seconds, units).day, purse, denominations: denominationsOf(setting.rulesSets) };
   }, [db, user.id, campaignId, id, changerKey, asPlayer]);
-  const { value, failed, read } = useLiveRead({ load, hold: same<Read>, active: true, version: 0 });
+  const { value, failed, read } = useLiveRead({ load, hold: same<Read>, active: true, version: useVersionOf('storedCoins') });
+  const [picked, setPicked] = useState<Tab>('change');
+  const [step, setStep] = useState<StoreStep | null>(null);
+
+  const changer = value?.changer?.changing ? value.changer : null;
+  const store = value?.store ?? null;
+  const tab = changer && store ? picked : store ? 'stored' : 'change';
+  const shared = { db, user, who, changerKey, read };
   return (
-    <ChangerDialog title={value?.changer?.name || name} onClose={onClose}>
+    <ChangerDialog title={value?.changer?.name || name} onBack={tab === 'stored' && store && step && !store.request ? () => setStep(null) : undefined} onClose={onClose}>
+      {changer && store && <ButtonRow label="Money changer" options={TABS} value={tab} onChange={(next) => (setPicked(next), setStep(null))} />}
       {!value ? (
         <NotRead what="the money changer" failed={failed} onAgain={read} />
-      ) : value.changer?.changing ? (
-        <ChangeCoins db={db} user={user} who={who} changerKey={changerKey} changer={value.changer} purse={value.purse} denominations={value.denominations} read={read} />
+      ) : tab === 'stored' && store ? (
+        <StoredCoins {...shared} store={store} purse={value.purse} denominations={value.denominations} dayOf={value.dayOf} step={step} onStep={setStep} />
+      ) : changer ? (
+        <ChangeCoins {...shared} changer={changer} purse={value.purse} denominations={value.denominations} />
       ) : (
         <p className="money-changer__quiet">Nobody changes coins here now.</p>
       )}
@@ -119,6 +152,7 @@ export function ChangeCoins({ db, user, who, changerKey, changer, purse, denomin
       {refused && <ErrorLine>{refused}</ErrorLine>}
       <div className="dialog__actions">
         <button type="button" className="button-primary" aria-label={made ? `Change coins: ${said(made.give, from)} into ${said(made.get, into)}` : undefined} aria-busy={saving} onClick={(event) => void change(event.currentTarget)}>
+          <Icon name="two-coins" size={24} />
           Change coins
         </button>
       </div>

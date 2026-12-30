@@ -45,12 +45,15 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* The words give way first, so a short sum keeps to one line. */
 .money-changer__row > dt {
+  flex: 1 1 0;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
 .money-changer__row > dd {
+  max-inline-size: 65%;
   margin: 0;
   text-align: end;
   font-variant-numeric: lining-nums tabular-nums;
@@ -68,21 +71,55 @@
 .money-changer__unread {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: var(--space-3);
+}
+
+.money-changer__unread > button {
+  align-self: flex-start;
+}
+
+/* A request that waits for the GM, and whose coins a request is for. */
+.money-changer__waits,
+.money-changer__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.money-changer__waits {
+  font-weight: var(--weight-book-name);
+}
+
+.money-changer__waits > svg {
+  color: var(--accent);
+}
+
+.money-changer__who {
+  padding-block-end: var(--space-3);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 /* The GM's fee: its words at the left, − and + at the right, the sign after them. */
 .money-changer__fee {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   font-weight: var(--weight-book-name);
 }
 
+/* The words wrap first (M141); a fee of long coin names goes under them. */
 .money-changer__fee > :first-child {
-  flex: 1;
+  flex: 1 1 4em;
   min-inline-size: 0;
+}
+
+/* One width, so a pop-up does not move as its tabs and its rows change. */
+@media (min-width: 700px) {
+  .money-changer {
+    inline-size: var(--popup-width-max);
+    max-inline-size: 100%;
+  }
 }
 
 @media (max-width: 599px) {
@@ -90,15 +127,6 @@
   .money-changer__into {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
-  }
-
-  .money-changer__fee {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .money-changer__fee > :first-child {
-    flex: 1 0 100%;
   }
 
   .money-changer__count > .stepper {

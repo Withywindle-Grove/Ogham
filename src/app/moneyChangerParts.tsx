@@ -11,6 +11,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { TypedStepper } from '../ui/Stepper.tsx';
@@ -42,8 +43,8 @@ export function NotRead({ what, failed, onAgain }: { what: string; failed: boole
   if (!online) return <p className="money-changer__quiet">{NEEDS_CONNECTION}</p>;
   if (!failed) return <SkeletonRows rows={4} label={`Reading ${what}`} />;
   return (
-    <div className="money-changer__unread" role="alert">
-      <p>{`Couldn’t read ${what}. Check your connection and try again.`}</p>
+    <div className="money-changer__unread">
+      <ErrorLine>{`Couldn’t read ${what}. Check your connection and try again.`}</ErrorLine>
       <button type="button" className="button-secondary" onClick={onAgain}>
         Try again
       </button>

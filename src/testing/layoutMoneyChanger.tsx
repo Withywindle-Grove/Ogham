@@ -6,14 +6,20 @@
 //   &coins=messy      a purse of 0, 99, 999 and 1,240 coins of long names; &name=long: a long name for the money changer;
 //   &read=wait|fail   its read never comes, or fails; &changes=none   the setting changes no coins now;
 //   &refuse=change|undo   a change is refused, or its Undo is.
-// `window.__fee(n)`: the GM sets another fee meanwhile.
+//   &stores=1         the setting stores coins too, 10% to take them out within a month (&stores=free: no fee);
+//   &stored=some|waits|messy   40 crowns stored; Wren asked for them (the GM's Scene has the notice); three coins stored;
+//   &refuse=store     a deposit, a withdrawal, a cancel and a confirm are refused.
+// `window.__fee(n)`: the GM sets another fee meanwhile; `__dropStores()`: the setting stores no coins any more;
+// `__fewerStored()`: 10 crowns are left of the 40 asked for; `__endRequest()`: the request is over;
+// `__holdStores('wait' | 'fail')`: the GM's next read of the stored coins never comes, or fails.
 import { useEffect, useState } from 'react';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { GmMoneyChangerPopUp } from '../app/GmMoneyChangerPopUp.tsx';
 import { MoneyChangerPopUp } from '../app/MoneyChangerPopUp.tsx';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { setChangeFee } from '../modules/requests/moneyChanger.ts';
+import { askCoins, storeCoins, type StoreOutcome } from '../modules/requests/storedCoins.ts';
 import { commonShop } from '../modules/requests/townShops.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { FakeWorld } from './fakeDb.ts';
@@ -47,6 +53,7 @@ export async function addMoneyChanger(world: FakeWorld, { campaign, gm, sam, wre
     currency: messy ? LONG : COINS,
     settlement: { services: [{ id: 'heron-scales', name: nameIn(query), kind: 'change', ...(query.get('fee') === 'pack' ? { fee: { share: 5, unit: 'percent' } } : {}) }] },
     betweenAdventures: { coinChanging: query.get('changes') !== 'none' },
+    ...(query.has('stores') ? { downtime: { storedPlaces: [{ id: 'reed-vault', name: 'The reed vault', kind: 'bank', ...(query.get('stores') === 'free' ? {} : { fee: { share: 10, unit: 'percent' }, freeAfter: { amount: 1, unit: 'month' } }) }] } } : {}),
   };
   world.tables.library_entries.push({ id: 'entry-lake-rules', pack_id: 'pack-lake', kind: 'rulesSet', pack_entry_id: rules.id, name: rules.name, data: rules });
   const coins = messy ? { bit: 1240, heron: 999, crown: 99 } : { bit: 1240, heron: 9, crown: 64 };
@@ -64,21 +71,44 @@ export async function addMoneyChanger(world: FakeWorld, { campaign, gm, sam, wre
   if (!query.get('fee') && query.get('changes') !== 'none') await fee(3);
   asReader();
   (window as unknown as { __fee: typeof fee }).__fee = fee;
-  if (query.get('refuse') === 'change') {
-    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === 'change_coins_in_town' ? Promise.resolve({ data: null, error: { code: 'P0001', message: 'The Heron Scales is closed now.' } }) : rpc(name, args)) });
+  const stored = query.get('stored');
+  if (stored) {
+    world.signInAs(sam);
+    const player = { id: sam, roles: { [campaign]: 'player' } } as CurrentUser;
+    const at = { who: { id: wren, campaignId: campaign, ownerUserId: sam }, key: KEY };
+    const must = (said: CommandResult<StoreOutcome>) => {
+      if (!said.ok || !said.value.done) throw new Error(said.ok ? 'Not stored' : said.message);
+    };
+    for (const [coin, count] of Object.entries(stored === 'messy' ? { bit: 1240, heron: 999, crown: 99 } : { crown: 40 })) must(await runCommand(createAppRegistry(), world.db, player, storeCoins, { ...at, coin, count }));
+    if (stored === 'waits') must(await runCommand(createAppRegistry(), world.db, player, askCoins, { ...at, coin: 'crown', count: 40, seen: { crown: 4 } }));
+    asReader();
   }
-  const held = query.get('read');
-  if (held === 'wait' || held === 'fail') {
+  Object.assign(window, {
+    __dropStores: () => void delete (rules as { downtime?: unknown }).downtime,
+    // Free coins went out while the request waited, or the player took the request back.
+    __fewerStored: () => world.tables.town_deposits.forEach((deposit) => Object.assign(deposit, { count_left: 10 })),
+    __endRequest: () => world.tables.town_coin_asks.splice(0),
+  });
+  const refused = { change: ['change_coins_in_town'], store: ['store_coins_in_town', 'take_stored_coins', 'ask_stored_coins', 'cancel_stored_coins', 'give_stored_coins'] }[query.get('refuse') ?? ''];
+  if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    const stopped = held === 'wait' ? new Promise(() => undefined) : Promise.resolve({ data: null, error: { message: 'No answer' } });
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name.startsWith('money_changer_for') ? stopped : rpc(name, args)) });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (refused.includes(name) ?Promise.resolve({ data: null, error: { code: 'P0001', message: 'The Heron Scales is closed now.' } }) : rpc(name, args)) });
   }
+  const hold = (how: string | null, reads: readonly string[]) => {
+    if (how !== 'wait' && how !== 'fail') return;
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    const stopped = how === 'wait' ? new Promise(() => undefined) : Promise.resolve({ data: null, error: { message: 'No answer' } });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (reads.includes(name) ? stopped : rpc(name, args)) });
+  };
+  hold(query.get('read'), ['money_changer_for_players', 'money_changer_for_gm']);
+  // The GM's notice is read first, so what holds the pop-up's own read is asked for once the notice stands.
+  (window as unknown as { __holdStores: (how: string) => void }).__holdStores = (how) => hold(how, ['stored_coins_for_gm']);
 }
 
 export function MoneyChangerScene({ db, world, people: { campaign, gm, sam, wren }, query }: { db: Db; world: FakeWorld; people: People; query: URLSearchParams }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {    (window as unknown as { __openChanger: () => void }).__openChanger = () => setOpen(true);
+  useEffect(() => {
+    (window as unknown as { __openChanger: () => void }).__openChanger = () => setOpen(true);
   }, []);
   const shared = { db, name: nameIn(query), onClose: () => setOpen(false) };
   return (
