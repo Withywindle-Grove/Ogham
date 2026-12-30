@@ -2,20 +2,35 @@
 // twn-61; the migration …_town_2261_orders.sql). Data and logic only: the pop-ups come in a thread of their own.
 //   * A player asks for a row of a shop that is out of stock, or that has no price. The GM answers with a price for all of it
 //     and the days it takes (0: ready now), or that it is not available, and can answer again until the player has.
+//   * Or they ask in their own words (#2262, …_town_2262_made.sql). The GM then answers with a thing that they make, in the
+//     Pack tab's own form (makeItem.ts), and its price. Its player reads it as their pack would have it: by its look, when it
+//     starts unidentified, and never with what is kept for the GM.
 //   * The player leaves the offer, or orders it. An order takes no coin, and its days count from then. It waits until it is
 //     collected, and can be cancelled until it is paid.
 //   * An offer that is ready now, or an order from its day on, is bought at the agreed price: a purchase as any other
 //     (`shop.buy`, AskPurchase in townShopBuy.ts), which closes the ask in the same step. Its Undo opens the ask again.
 //   * All of it is the character's own: another player reads nothing of it, and no change tells them that there is one.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Json } from '../../core/database.types.ts';
 import type { LogEvent, LogNames, LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
+import type { ItemCopy } from '../inventory/inventory.ts';
 import { inBrackets, isRecord, sentIn, type Buyer } from './townShopBuy.ts';
-import { SHOP_ASK } from './requests.ts';
+import { isShopAsk, SHOP_ASK_WORDS } from './requests.ts';
 import { undone } from './townInn.ts';
 import type { Coins } from './townShops.ts';
 
 export type ShopAskState = 'waiting' | 'offer' | 'notAvailable' | 'order';
+
+/** A made thing before it is in the pack: what its line there will say. */
+export interface OfferedThing extends ItemCopy {
+  details: Record<string, unknown>;
+  /** False: `name` and `details` are its look alone. */
+  identified: boolean;
+  noticed: string;
+  /** Its modifiers, as the conditions of a line. */
+  conditions: Record<string, unknown>[];
+}
 
 /** What a player and the GM both read of an ask that is open. */
 interface AskBase {
@@ -25,8 +40,12 @@ interface AskBase {
   actorId: string;
   /** Null: not in one, or (for a player) in one that is closed to players since. */
   make: { id: string; name: string } | null;
-  /** What players call the thing. */
+  /** What players call the thing; '' while an ask in words has no offer. */
   name: string;
+  /** What the player wrote; null: they asked for a thing of the shop. */
+  words: string | null;
+  /** What the GM made for an ask in words, as its player may read it. */
+  thing: OfferedThing | null;
   count: number;
   state: ShopAskState;
   /** For all of it. Null until there is an offer. */
@@ -61,6 +80,8 @@ export interface GmShopAsk extends AskBase {
   specialWork: string;
   /** What all of it costs at the shop now, before an answer; null: the shop has no price for it. */
   usualPrice: Coins | null;
+  /** The thing as the GM made it, for the form; null: nothing was made. */
+  made: ItemCopy | null;
 }
 
 type Sent = Record<string, unknown>;
@@ -70,8 +91,13 @@ const numberOrNull = (value: unknown): number | null => (typeof value === 'numbe
 const coins = (value: unknown): Coins | null => (isRecord(value) ? (value as Coins) : null);
 const STATES: readonly unknown[] = ['offer', 'notAvailable', 'order'];
 
+const readCopy = (sent: Sent, figures: { weight: unknown; details: unknown }): ItemCopy & { details: Record<string, unknown> } => ({
+  libraryEntryId: null, name: text(sent.name), category: text(sent.category), weightCoin: numberOrNull(figures.weight), slots: numberOrNull(sent.slots), stack: numberOrNull(sent.stack) ?? 1, details: isRecord(figures.details) ? figures.details : {},
+});
+const readThing = (sent: unknown): OfferedThing | null =>
+  isRecord(sent) ? { ...readCopy(sent, { weight: sent.weight_coin, details: sent.item_data }), identified: sent.identified !== false, noticed: text(sent.noticed), conditions: records(sent.conditions) } : null;
 const readBase = (row: Sent): AskBase => ({
-  id: text(row.id), version: Number(row.version), actorId: text(row.actor_id), make: isRecord(row.make) ? { id: text(row.make.id), name: text(row.make.name) } : null, name: text(row.name), count: Number(row.count),
+  id: text(row.id), version: Number(row.version), actorId: text(row.actor_id), make: isRecord(row.make) ? { id: text(row.make.id), name: text(row.make.name) } : null, name: text(row.name), words: typeof row.words === 'string' ? row.words : null, thing: readThing(row.thing), count: Number(row.count),
   state: STATES.includes(row.state) ? (row.state as ShopAskState) : 'waiting', price: coins(row.price), days: numberOrNull(row.days), readyAt: numberOrNull(row.ready_at), ready: row.ready === true,
 });
 const readAt = (row: Sent): AskedAt => ({ key: text(row.key), shop: text(row.shop), trade: text(row.trade), ref: text(row.ref) });
@@ -80,7 +106,7 @@ const readAt = (row: Sent): AskedAt => ({ key: text(row.key), shop: text(row.sho
 export const readShopAsks = (sent: unknown): ShopAsk[] => records(sent).map((row) => ({ ...readBase(row), at: typeof row.key === 'string' ? readAt(row) : null, here: row.here === true }));
 /** The asks as public.shop_asks_for_gm sends them. Pure. */
 export const readGmShopAsks = (sent: unknown): GmShopAsk[] =>
-  records(sent).map((row) => ({ ...readBase(row), at: readAt(row), townId: text(row.town_id), itemId: text(row.item), trueName: typeof row.true_name === 'string' ? row.true_name : null, specialWork: text(row.special_work), usualPrice: coins(row.usual) }));
+  records(sent).map((row) => ({ ...readBase(row), at: readAt(row), townId: text(row.town_id), itemId: text(row.item), trueName: typeof row.true_name === 'string' ? row.true_name : null, specialWork: text(row.special_work), usualPrice: coins(row.usual), made: isRecord(row.made) ? readCopy(row.made, { weight: row.made.weightCoin, details: row.made.details }) : null }));
 
 /** Every open ask, offer and order, in every town, for the GM. Null for anyone else, or when it couldn't be read. */
 export async function loadGmShopAsks(db: Db, campaignId: string): Promise<GmShopAsk[] | null> {
@@ -92,7 +118,10 @@ export async function loadGmShopAsks(db: Db, campaignId: string): Promise<GmShop
 export interface ShopAskNotice {
   id: string;
   actorId: string;
+  /** '' for an ask in words. */
   name: string;
+  /** What the player wrote; null: they asked for a thing of the shop. */
+  words: string | null;
   count: number;
   shop: string;
   make: string;
@@ -100,10 +129,10 @@ export interface ShopAskNotice {
 /** The asks that wait for the GM, the first asked first, out of the requests of a Scene as sent. Pure. */
 export const waitingShopAsks = (requests: readonly Sent[]): ShopAskNotice[] =>
   requests
-    .filter((r) => r.kind === SHOP_ASK && r.status === 'waiting')
-    .map(({ id, actor_id, prompt }) => {
+    .filter((r) => isShopAsk(r.kind) && r.status === 'waiting')
+    .map(({ id, actor_id, prompt, kind, text: written }) => {
       const said = isRecord(prompt) ? prompt : {};
-      return { id: text(id), actorId: text(actor_id), name: text(said.name), count: Number(said.count), shop: text(said.shop), make: text(said.make) };
+      return { id: text(id), actorId: text(actor_id), name: text(said.name), words: kind === SHOP_ASK_WORDS ? text(written) : null, count: Number(said.count), shop: text(said.shop), make: text(said.make) };
     })
     .reverse();
 
@@ -130,9 +159,16 @@ export interface ShopAsking {
   /** 1 to 99. */
   count: number;
 }
+/** What a player asks a shop for in their own words, 1 to `ASK_WORDS_MAX` characters. */
+export interface ShopAskingInWords {
+  buyer: Buyer;
+  key: string;
+  words: string;
+}
+export const ASK_WORDS_MAX = 500;
 export const askInShop = defineCommand({
   name: 'shop.ask',
-  // "You asked a shop for Gutting knife ×2 for Wren."
+  // "You asked a shop for Gutting knife ×2 for Wren." In words: "You asked a shop for an item for Wren."
   describe: ({ events }, { by, names, named, counted }) => {
     const { who, name, count } = askedIn(events);
     return by(`asked a shop for ${counted(name, count)} for ${whose(names, named, who)}`);
@@ -140,11 +176,13 @@ export const askInShop = defineCommand({
   describeUndo: undone('shop.ask', 'undid asking a shop for an item'),
   undo: ['making'],
   log: 'simple',
-  target: ({ buyer }: ShopAsking) => buyer,
+  target: ({ buyer }: ShopAsking | ShopAskingInWords) => buyer,
   allowed: (user: CurrentUser, buyer: Buyer) => isMember(user, buyer.campaignId) && buyer.ownerUserId === user.id,
   wrote: (_input, id: string) => ({ table: 'requests' as const, id }),
-  run: async (db, _user, { buyer, key, trade, make, ref, count }): Promise<CommandResult<string>> => {
-    const { data, error } = await db.rpc('ask_in_town_shop', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, trade, make, ref, how_many: count });
+  run: async (db, _user, asked): Promise<CommandResult<string>> => {
+    const at = { campaign: asked.buyer.campaignId, actor: asked.buyer.id, entry_key: asked.key };
+    const { data, error } =
+      'words' in asked ? await db.rpc('ask_town_shop_in_words', { ...at, words: asked.words }) : await db.rpc('ask_in_town_shop', { ...at, trade: asked.trade, make: asked.make, ref: asked.ref, how_many: asked.count });
     return error ? fromError(error) : ok(data);
   },
 });
@@ -159,8 +197,8 @@ export interface ShopAskRef {
 const target = ({ ask }: { ask: ShopAskRef }) => ask;
 const wrote = ({ ask }: { ask: ShopAskRef }) => ({ table: 'requests' as const, id: ask.id });
 
-/** The GM's answer: a price for all of it and its days, or null for Not available. */
-export type ShopAnswer = { price: Coins; days: number } | null;
+/** The GM's answer: a price for all of it and its days, or null for Not available. `made`: the thing, for an ask in words alone, as the Pack tab's form gives it (makeItem.ts, `checkMake`). */
+export type ShopAnswer = { price: Coins; days: number; made?: ItemCopy } | null;
 export const answerShopAsk = defineCommand({
   name: 'shop.answer',
   // "You offered Gutting knife ×2 to Wren, ready in 3 days (9 heron)."
@@ -176,7 +214,8 @@ export const answerShopAsk = defineCommand({
   allowed: (user: CurrentUser, ask: ShopAskRef) => isGm(user, ask.campaignId),
   wrote: ({ ask }: { ask: ShopAskRef; answer: ShopAnswer }) => wrote({ ask }),
   run: async (db, _user, { ask, answer }: { ask: ShopAskRef; answer: ShopAnswer }): Promise<CommandResult<null>> => {
-    const { error } = await db.rpc('answer_shop_ask', { ask: ask.id, price: answer ? answer.price : null, days: answer ? answer.days : 0, seen_version: ask.version });
+    const made = answer?.made && { name: answer.made.name, category: answer.made.category, weightCoin: answer.made.weightCoin, slots: answer.made.slots, stack: answer.made.stack, details: answer.made.details ?? {} };
+    const { error } = await db.rpc('answer_shop_ask', { ask: ask.id, price: answer ? answer.price : null, days: answer ? answer.days : 0, seen_version: ask.version, ...(made ? { made: made as unknown as Json } : {}) });
     return error ? fromError(error) : ok(null);
   },
 });

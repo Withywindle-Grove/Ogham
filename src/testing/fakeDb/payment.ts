@@ -8,7 +8,7 @@
 // mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
 // mirrors: public.buy_in_town_shop from 20270102001100_town_2261_orders.sql
 // mirrors: private.town_shop_row from 20270102001100_town_2261_orders.sql
-// mirrors: private.land_bought from 20270102000540_town_2264_services.sql
+// mirrors: private.land_bought from 20270102001170_town_2262_made.sql
 import type { TownShops } from './townShops.ts';
 import { isObject } from './inventory.ts';
 
@@ -126,6 +126,8 @@ export interface BuyParts<Tag> {
   join(args: Row, tag: Tag): unknown;
   itemOf(campaign: unknown, item: string): Row | undefined;
   whole(entry: Row): Row;
+  /** private.made_line (./inventory.ts, `madeLine`). */
+  madeLine(campaign: unknown, made: Row): Row;
   /** private.with_modifiers, of one condition. */
   conditionOn(campaign: unknown, id: string): Row[];
   /** private.charges_hidden_for; the GM's device or private.guard_charges puts it on the line. */
@@ -149,14 +151,13 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
       const joined = parts.join({ campaign, actor, location: null, container, entry: entry.id, how_many: units, made_id: null }, tag);
       if (joined) return { data: joined, error: null };
     }
-    const own = (written ?? {}) as Row;
-    const figure = (value: unknown) => (Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null);
+    const own: Row = written ? parts.madeLine(campaign, written) : { name: entry?.name, category: '', item_data: {} };
     const landed = parts.land(
       {
-        campaign_id: campaign, actor_id: actor, library_entry_id: entry?.id ?? null, name: entry?.name ?? parts.plainText(String(own.name ?? '')), category: typeof own.category === 'string' ? own.category : '',
-        weight_coin: figure(own.weightCoin), slots: figure(own.slots), stack: Math.max(figure(own.stack) ?? 1, 1), item_data: isObject(own.details) ? own.details : {},
+        ...own, campaign_id: campaign, actor_id: actor, library_entry_id: entry?.id ?? null,
         qty: units, container_line_id: container, equipped, how_got: 'found', conditions: worn,
-        charges_hidden: parts.chargesHidden(campaign, (entry ? data : own).category, entry ? data : own.details),
+        // private.hide_face_charges: the count of a thing that starts unidentified is the GM's.
+        charges_hidden: parts.chargesHidden(campaign, (entry ? data : own).category, entry ? data : own.item_data) || (own.identified === false && isObject((own.item_data as Row).charges)),
       },
       tag,
       reason,

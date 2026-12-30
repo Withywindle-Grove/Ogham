@@ -27,7 +27,7 @@ export const scenarios: Scenario[] = [
       const [read] = await asksOf(ctx, m);
       expect(read, ctx.side).toMatchObject({ id, actorId: m.h.wren.id, at: { key: FORGE, shop: SMITHY.name, trade: 'blades' }, make: { id: 'bright', name: 'Bright' }, name: KNIFE, count: 2, state: 'waiting', price: null, days: null, readyAt: null, ready: false, here: true });
       expect([await asksAt(ctx, m), await asksAt(ctx, m, STALL.key)], ctx.side).toEqual([[read], []]);
-      expect(await gmNotices(ctx, m), ctx.side).toEqual([{ id, actorId: m.h.wren.id, name: KNIFE, count: 2, shop: SMITHY.name, make: 'Bright' }]);
+      expect(await gmNotices(ctx, m), ctx.side).toEqual([{ id, actorId: m.h.wren.id, name: KNIFE, words: null, count: 2, shop: SMITHY.name, make: 'Bright' }]);
       expect((await gmAsks(ctx, m))![0], ctx.side).toMatchObject({ id, townId: m.market.id, itemId: 'knife', trueName: null, usualPrice: { heron: 24 }, state: 'waiting' });
       expect(await buyRefused(ctx, 'playerA', m, id, { heron: 9 }), ctx.side).toBe('Your GM names the price of this. You paid nothing.');
 

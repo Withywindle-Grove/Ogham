@@ -17,6 +17,7 @@
 // mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
+// mirrors: private.made_line from 20270102001170_town_2262_made.sql
 import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
@@ -234,6 +235,29 @@ function faceName(appears: string, category: string, categories: Row[]): string 
   if (named) return (said(named, 'singular') || said(named, 'name')).slice(0, 200);
   const tidy = category.replace(/[-_]/g, ' ').trim();
   return (tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item').slice(0, 200);
+}
+
+/** private.made_line: a thing that the GM wrote, as the line of a pack that a player has of it. */
+export function madeLine(tables: ItemCopyTables, campaign: unknown, made: Row): Row {
+  const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const figure = (value: unknown) => (Number.isInteger(value) && Number(value) >= 0 ? Number(value) : null);
+  const details = isObject(made.details) ? made.details : {};
+  const whole: Row = { ...made, ...details };
+  const own = said(made.category).slice(0, 60);
+  const hidden = made.identified === false || startsUnidentified(whole, unidentifiedCategories(tables, campaign));
+  const looks = hidden ? (said(details.appearsAs) || said(made.appearsAs)).slice(0, 200) : '';
+  const category = hidden && isMagicItem(whole, own) ? faceCategory(own) : own;
+  return {
+    identified: !hidden,
+    name: hidden ? faceName(looks, faceCategory(category), categoriesInForce(tables, campaign)) : said(made.name).slice(0, 200),
+    appears_as: looks,
+    noticed: hidden ? (said(details.noticed) || said(made.noticed)).slice(0, 2000) : '',
+    category,
+    weight_coin: figure(made.weightCoin),
+    slots: figure(made.slots),
+    stack: Math.max(figure(made.stack) ?? 1, 1),
+    item_data: hidden ? without(itemFaceData(whole), ['id', 'category', 'weightCoin', 'slots', 'stack']) : visiblePart(details),
+  };
 }
 
 /**

@@ -69,8 +69,11 @@ describe("the GM's card from his Scene's one read (ST3b, #1202)", () => {
     expect(card.undoneDismissals).toEqual(['dis-1']);
     // What a player asks a shop for (#2261) is a notice of its own, and no request of the kinds from before.
     const asked = { campaign_id: 'c', kind: 'shopAsk', actor_id: 'wren', prompt: { name: 'Gutting knife', count: 2, shop: 'The Reed Smithy' } };
-    const shop = gmCardOf({ requests: [{ ...asked, id: 'ask-2', status: 'answered' }, { ...asked, id: 'ask-1', status: 'waiting' }] });
-    expect([shop.requests, shop.shopAsks]).toEqual([[], [{ id: 'ask-1', actorId: 'wren', name: 'Gutting knife', count: 2, shop: 'The Reed Smithy', make: '' }]]);
+    // So is one in their own words (#2262).
+    const inWords = { ...asked, kind: 'shopAskWords', text: 'A key', prompt: { count: 1, shop: 'The Reed Smithy' }, id: 'ask-3', status: 'waiting' };
+    const shop = gmCardOf({ requests: [inWords, { ...asked, id: 'ask-2', status: 'answered' }, { ...asked, id: 'ask-1', status: 'waiting' }] });
+    const at = { actorId: 'wren', shop: 'The Reed Smithy', make: '' };
+    expect([shop.requests, shop.shopAsks]).toEqual([[], [{ ...at, id: 'ask-1', name: 'Gutting knife', words: null, count: 2 }, { ...at, id: 'ask-3', name: '', words: 'A key', count: 1 }]]);
     const empty = gmCardOf({ requests: 'not a list' });
     expect(empty.shopAsks).toEqual([]);
     expect([empty.ruleSwitches, empty.requests,empty.tablePins, empty.checkReveals, empty.undoneDismissals, empty.waiting, empty.met]).toEqual([[], [], [], [], [], [], []]);

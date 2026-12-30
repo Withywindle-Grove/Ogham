@@ -9401,7 +9401,11 @@ export type Database = {
         }
       }
       answer_shop_ask: {
-        Args: { ask: string; days?: number; price: Json; seen_version?: number }
+        Args: { ask: string; days?: number; made?: Json; price: Json; seen_version?: number }
+        Returns: string
+      }
+      ask_town_shop_in_words: {
+        Args: { actor: string; campaign: string; entry_key: string; words: string }
         Returns: string
       }
       ask_in_town_shop: {

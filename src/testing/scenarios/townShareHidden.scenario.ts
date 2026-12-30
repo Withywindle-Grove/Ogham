@@ -71,8 +71,12 @@ export const scenarios: Scenario[] = [
       expect(await undoShare(ctx, 'playerB', m, mark), ctx.side).toBe("You don't have permission to do that.");
     },
   },
-  {
-    says: 'the one who pays reads the same, word for word, whether the character they share with has nothing, has a room of their own, or shares another room: at the share, after its Undo, and once the character is gone from it',
+  // Two scenarios, not one: each has a time limit of its own, and the three worlds together came close to it.
+  ...([
+    ['a room', 'takes a room', 'has a room of their own'],
+    ['a share', 'shares another', 'shares another room'],
+  ] as const).map(([with_, then, words]): Scenario => ({
+    says: `the one who pays reads the same, word for word, whether the character they share with has nothing or ${words}: at the share, after its Undo, and once the character is gone from it`,
     mirrors: mirrors('private.end_share_of, private.end_undone_reopens'),
     async run(ctx) {
       const world = async (has: 'nothing' | 'a room' | 'a share', goes: 'leaves' | 'takes a room' | 'shares another') => {
@@ -101,10 +105,9 @@ export const scenarios: Scenario[] = [
         return reads;
       };
       const plain = await world('nothing', 'leaves');
-      expect(await world('a room', 'takes a room'), ctx.side).toEqual(plain);
-      expect(await world('a share', 'shares another'), ctx.side).toEqual(plain);
+      expect(await world(with_, then), ctx.side).toEqual(plain);
     },
-  },
+  })),
   {
     says: 'the Undo of what ended a share opens that share again while there is a bed; with none left it goes through all the same, coins back, and says nothing of it',
     mirrors: mirrors('private.end_undone_reopens'),

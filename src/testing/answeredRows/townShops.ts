@@ -184,6 +184,10 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
   rowCase('a player collects an item from a service', collectLeftItem, 'player', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),
   rowCase('a player asks for a thing that a shop has not in stock', askInShop, 'player', ropeToAsk, { table: 'requests' }),
+  rowCase('a player asks a shop in their own words', askInShop, 'player', (w) => {
+    const { buyer, key } = ropeToAsk(w);
+    return { buyer, key, words: 'A key for an old lock' };
+  }, { table: 'requests' }),
   rowCase('the GM answers what is asked at a shop', answerShopAsk, 'gm', (w) => ({ ask: askedRope(w, false), answer: { price: { heron: 1 }, days: 3 } }), { table: 'requests' }),
   rowCase('a player orders what a shop offered', orderShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),
   rowCase('a player leaves what a shop offered', dropShopAsk, 'player', (w) => ({ ask: askedRope(w, true) }), { table: 'requests' }),

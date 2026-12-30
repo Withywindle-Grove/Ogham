@@ -4,6 +4,7 @@
 import { reassignCharacter } from '../../modules/characters/commands.ts';
 import { readSceneForGm } from '../../modules/expedition/sceneForGm.ts';
 import { readSceneForPlayers } from '../../modules/expedition/sceneForPlayers.ts';
+import { loadInventory } from '../../modules/inventory/inventory.ts';
 import type { Coins } from '../../modules/inventory/purse.ts';
 import {
   answerShopAsk, askInShop, dropShopAsk, loadGmShopAsks, orderShopAsk, type GmShopAsk, type ShopAnswer, type ShopAsk, type ShopAsking, type ShopAskNotice, type ShopAskRef,
@@ -39,6 +40,10 @@ export async function askingFor(ctx: ScenarioContext, m: Buying, name = KNIFE, {
   return { buyer: buyerOf(m.h.wren), key, trade, make: row.make, ref: row.ref, count };
 }
 export const ask = async (ctx: ScenarioContext, m: Buying, name = KNIFE, where: { key?: string; make?: string; count?: number } = {}): Promise<string> => ctx.as('playerA', askInShop, await askingFor(ctx, m, name, where));
+
+/** What Wren's player asks the smith for in their own words (#2262); another shop or character, if said. */
+export const askWords = (ctx: ScenarioContext, m: Buying, words: string, { key = FORGE, character = m.h.wren, who = 'playerA' as Who } = {}): Promise<string> =>
+  ctx.as(who, askInShop, { buyer: buyerOf(character), key, words });
 
 /** The ask as it is kept now, as a step on it names it. */
 export async function refTo(ctx: ScenarioContext, m: Buying, id: string, owner: CharacterHandle = m.h.wren): Promise<ShopAskRef> {
@@ -97,6 +102,15 @@ export const giveTo = (ctx: ScenarioContext, m: Buying, who: 'playerA' | 'player
   ctx.as('gm', reassignCharacter, {
     character: { id: m.h.wren.id, campaignId: m.h.campaign.id, ownerType: 'user', ownerUserId: ctx.who(who === 'playerA' ? 'playerB' : 'playerA').userId, approval: 'approved', archived: false },
     to: { userId: ctx.who(who).userId, role: 'player' },
+  });
+
+/** Every pack at the table, as a person's own page and the table behind it give them: every player may open each one. */
+export const packsRead = (ctx: ScenarioContext, who: Who, m: Buying): Promise<string> =>
+  ctx.read(who, async (db) => {
+    const campaign = m.h.campaign.id;
+    const [page, { data, error }] = [await loadInventory(db, campaign), await db.from('inventory_lines').select('*').eq('campaign_id', campaign)];
+    if (!page || error) throw new Error(`The packs could not be read (${ctx.side}): ${error?.message ?? 'the page'}`);
+    return readText([page, data]);
   });
 
 /** The number of a read counts every change on the stand-in: the real one is held by supabase/tests/town-2261-orders.test.ts.
