@@ -1,0 +1,111 @@
+/* The money changer's pop-ups (#2266, #2268; docs/specs/town.md, TWN10; M79, M80, M135, M136, M141, M142). Tokens only. */
+.money-changer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--text-20);
+}
+
+.money-changer p {
+  margin: 0;
+}
+
+/* A number and its coin on one line; on a phone each has the whole width, its word over it. */
+.money-changer__count,
+.money-changer__into {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.money-changer__into {
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr);
+}
+
+.money-changer__word {
+  font-weight: var(--weight-book-name);
+}
+
+.money-changer__sum {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.money-changer__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.money-changer__row + .money-changer__row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.money-changer__row > dt {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-changer__row > dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.money-changer__row--strong {
+  font-weight: var(--weight-book-name);
+}
+
+.money-changer .money-changer__quiet {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.money-changer__unread {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* The GM's fee: its words at the left, − and + at the right, the sign after them. */
+.money-changer__fee {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: var(--weight-book-name);
+}
+
+.money-changer__fee > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+@media (max-width: 599px) {
+  .money-changer__count,
+  .money-changer__into {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .money-changer__fee {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .money-changer__fee > :first-child {
+    flex: 1 0 100%;
+  }
+
+  .money-changer__count > .stepper {
+    inline-size: 100%;
+  }
+
+  .money-changer__count > .stepper > .stepper__value {
+    flex: 1;
+  }
+}

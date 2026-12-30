@@ -1,0 +1,2 @@
+- 2026-12-30 — [ui] The money changer's pop-up opens on the least coin that the purse holds, into the next coin of the setting's list, at 0; after a change it stays open at 0 — Why: small coins are what a purse has too many of, and M79 draws one state only — Claude — #2266
+- 2026-12-30 — [ui] The button of a change reads "Change coins" as M79 draws it, with no two coins and no sum on it; a screen reader hears the sum — Why: a change is no purchase (twn-64), and the sum stands in the lines over it — Claude — #2266
