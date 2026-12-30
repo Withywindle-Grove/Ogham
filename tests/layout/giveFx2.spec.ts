@@ -26,7 +26,8 @@ async function open(page: Page, scheme: 'light' | 'dark', messy = false) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&sf8=sent${messy ? '&fx2=messy' : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(door(page, 'Bronze ring')).toBeVisible();
+  // The sent ring's box says so once the sends are read (#2383).
+  await expect(door(page, 'Bronze ring, given')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -46,7 +47,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('button', { name: 'Send all to party stash' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await door(page, 'Bronze ring').click();
+        await door(page, 'Bronze ring, given').click();
         await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await expect(page.getByRole('button', { name: 'Take it back' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
@@ -57,7 +58,7 @@ for (const size of SIZES) {
       // then the list closed: focus lands on the box that opened it, not on the page.
       test('Take it back, then close: focus is on the box', async ({ page }) => {
         await open(page, scheme);
-        await door(page, 'Bronze ring').focus();
+        await door(page, 'Bronze ring, given').focus();
         await page.keyboard.press('Enter');
         await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await page.getByRole('button', { name: 'Take it back' }).click();
