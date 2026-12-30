@@ -15,6 +15,7 @@ import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
 import { personBoxNotes } from './pack-person-boxes.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
+import { printedSheetNotes } from './pack-printed-sheet.mjs';
 import { ruleHitNotes, ruleHitStackNotes } from './pack-rule-hits.mjs';
 import { tableCreatureNotes } from './pack-table-creatures.mjs';
 import { tableTitleNotes } from './pack-table-titles.mjs';
@@ -35,6 +36,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7
     ...characterRuleNotes(file), // PLT6 of spec player-tab (#1829)
+    ...printedSheetNotes(file, { picture }), // PRS2 of spec print-sheets (#1976): the setting's printed character sheet
   ];
 }
 

@@ -7,7 +7,8 @@ import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { workOutAc } from '../modules/characters/play.ts';
 import { blankMake, checkMake, madeEdits, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { arrivingMarks, NO_OWN_EFFECTS, type OwnEffects } from '../modules/inventory/thingConditions.ts';
-import { asItem, equipCheckWith, wornGearOf, type EquipContext } from './EquipWarning.tsx';
+import { asItem, equipCheckWith, type EquipContext } from './EquipWarning.tsx';
+import { wornGearOf } from './wornGear.ts';
 
 const items: Record<string, Value> = {
   'quilted-coat': { id: 'quilted-coat', name: 'Quilted coat', slot: 'armour', armourType: 'quilted' },

@@ -9,6 +9,9 @@ export const FILES_BUCKET = 'campaign-files';
  *  read by its owner and by the GM of a campaign that uses the pack; never a player's (hard rule 5). */
 export const PACK_FILES_BUCKET = 'pack-files';
 export const packPicturePath = (packId: string, mapId: string) => `${packId}/${mapId}`;
+/** The name a printed sheet's page is kept under, beside its pack's other pictures (PRS2 of spec print-sheets). No pack
+ *  id holds a "!", so no map or art picture can take such a name: players may read by it (PRS3; hard rule 5). */
+export const sheetPictureName = (imageId: string) => `sheet!${imageId}`;
 /** A pack picture's path taken apart again: its folder (the pack id) and its name (the map id). */
 export const splitPackPicturePath = (path: string): { folder: string; name: string } => {
   const [folder = '', name = ''] = path.split('/');
