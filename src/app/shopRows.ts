@@ -38,6 +38,13 @@ export interface ShopRow extends OpenShopRow {
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+/** A make's name and what it does: its condition's words, else its own. */
+export function makeLineOf(make: { name: string; note: string; conditionId: string } | undefined, setting: CampaignSetting | null): ShopRow['makeLine'] {
+  if (!make) return null;
+  const does = make.conditionId ? entryByRef(setting?.all ?? [], 'condition', make.conditionId) : undefined;
+  return { label: make.name, value: text(does?.data.notes) || make.note };
+}
+
 /** `bookPrices`: a common shop, whose prices are the items' own (a merchant may have its own words, which are not sent). */
 export function shopRows(shop: OpenShop | null, setting: CampaignSetting | null, coins: readonly Denomination[], bookPrices: boolean): ShopRow[] {
   const keys = new Set(coins.map((coin) => coin.key));
@@ -45,7 +52,6 @@ export function shopRows(shop: OpenShop | null, setting: CampaignSetting | null,
     trade.rows.map((row) => {
       const item = row.ref && setting ? (entryByRef(setting.items, 'item', row.ref) ?? null) : null;
       const make = trade.makes.find((m) => m.id === row.make);
-      const does = make?.conditionId ? entryByRef(setting?.all ?? [], 'condition', make.conditionId) : undefined;
       const own = row.price === null && bookPrices && !shop?.rule && item ? readTownPrice(item.data.value, keys) : null;
       return {
         ...row,
@@ -53,7 +59,7 @@ export function shopRows(shop: OpenShop | null, setting: CampaignSetting | null,
         trade: trade.id,
         bookPrice: own && 'ask' in own ? own.ask : '',
         item,
-        makeLine: make ? { label: make.name, value: text(does?.data.notes) || make.note } : null,
+        makeLine: makeLineOf(make, setting),
       };
     }),
   );
@@ -67,7 +73,7 @@ export function rowAfter(shop: OpenShop, { trade, make, ref }: Pick<ShopRow, 'tr
 }
 
 /** "Briar is here.", "Briar and Ash are here."; '' when nobody else is. */
-export function whoIsHere(where: ReadonlyMap<string, Whereabouts>, townId: string, key: string, characters: readonly Pick<Character, 'id' | 'name'>[], reader: string): string {
+export function whoIsHere(where: ReadonlyMap<string, Whereabouts>, townId: string, key: string, characters: readonly Pick<Character, 'id' | 'name'>[], reader: string | null): string {
   const names = characters.flatMap(({ id, name }) => {
     const at = where.get(id);
     return id !== reader && at?.townId === townId && at.at?.key === key ? [name] : [];

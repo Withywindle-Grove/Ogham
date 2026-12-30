@@ -67,6 +67,11 @@
   font-weight: var(--weight-book-name);
 }
 
+/* A choice that players do not see (M50). */
+.button-row > button[data-quiet] {
+  color: var(--muted);
+}
+
 /* A state's own colour (Francis, 2026-12-28: "the wash should match the color of the state"): the wash and its edge. */
 .button-row > button[data-tone='danger'] {
   --tone: var(--danger);

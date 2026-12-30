@@ -9,7 +9,7 @@ import { defineCommand, fromError, fromWrite, isGm, ok, type ChangeTarget, type 
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
-import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
+import { loadGroupPlaces, PLACE_COLUMNS as WHOLE_PLACE, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 import { townPlaceSentence } from './placeLog.ts';
 
@@ -17,6 +17,18 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, key_shown, common_shut';
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
+
+/** A town as the campaign keeps it now, by its place's id (#2260); null when it couldn't be read. The GM's alone. */
+export async function loadTownNow(db: Db, townId: string): Promise<Place | null> {
+  const { data, error } = await db.from('places').select(WHOLE_PLACE).eq('id', townId).maybeSingle();
+  return error || !data ? null : toPlace(data as Record<string, unknown>, null);
+}
+
+/** The place that the campaign made of a pack's (#2260). `id` null: none is made. The whole null: it couldn't be read. */
+export async function loadMadePlace(db: Db, campaignId: string, { packId, packEntryId }: { packId: string; packEntryId: string }): Promise<{ id: string | null } | null> {
+  const { data, error } = await db.from('places').select('id').eq('campaign_id', campaignId).eq('pack_id', packId).eq('pack_entry_id', packEntryId).eq('undone', false).order('created_at').limit(1);
+  return error ? null : { id: data?.[0] ? String(data[0].id) : null };
+}
 
 /** The town's own row (FX3-15, #938; #711): its list of places is a field of it, so Undo on it leaves another town's. */
 const townListRow = (input: Change): ChangeTarget => ({ table: 'places', id: input.place.id });

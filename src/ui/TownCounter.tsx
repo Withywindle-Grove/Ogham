@@ -4,6 +4,9 @@
 //     words, what is for sale, the purse; Leave first at the foot. ✕ leaves too.
 //   * `CounterTable`: the red band, then a row for each thing: its name opens the details, words beside it, a count, a
 //     button. On a phone the count and the button take the line under the name.
+// The GM's variant (#2260, M50): an eye beside ✕ (`eye`), who has the place (`keeper`), no foot (`onLeave` is ✕'s alone,
+// `noFoot`), a third head over the buttons, and a row that opens nothing.
+// On a phone that table (`counter-table--gm`) has the name on a line of its own, what stands beside it and the button under it.
 import { Fragment, type ReactNode } from 'react';
 import { BookTable } from './BookTable.tsx';
 import { BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
@@ -12,10 +15,10 @@ import type { SetIconName } from './iconSet.ts';
 import { TextLink } from './LinkInText.tsx';
 import './TownCounter.css';
 
-export function TownCounter({ title, place, words, children, purse, acts, onLeave, over }: {
+export function TownCounter({ title, place, words, children, purse, acts, eye, noFoot = false, onLeave, over }: {
   title: string;
   /** The place in the town: its icon, and who else is here ('' for nobody). Null for a common shop. */
-  place: { icon: SetIconName; here: string } | null;
+  place: { icon: SetIconName; here: string; /** Who has it, by name (the GM's). */ keeper?: string } | null;
   /** The words over the table: the place's shown rows, or the town's rule. */
   words?: ReactNode;
   children: ReactNode;
@@ -23,6 +26,10 @@ export function TownCounter({ title, place, words, children, purse, acts, onLeav
   purse: string | null;
   /** More buttons at the foot, after Leave. */
   acts?: ReactNode;
+  /** The GM's: the eye of the place, beside ✕. */
+  eye?: ReactNode;
+  /** The GM's: nobody leaves a counter where nobody stands, so ✕ alone closes it. */
+  noFoot?: boolean;
   onLeave: () => void;
   /** The pop-ups that open over this one. */
   over?: ReactNode;
@@ -31,13 +38,14 @@ export function TownCounter({ title, place, words, children, purse, acts, onLeav
     <BookTypeScope.Provider value>
       {/* On a phone it comes up from the foot; what opens over it keeps its own form. */}
       <SheetScope.Provider value>
-        <Dialog label={title} onClose={onLeave}>
+        <Dialog label={title} headAction={eye} onClose={onLeave}>
           <div className={`town-counter${place ? ' town-counter--place' : ''}`}>
             {place && (
               <div className="town-counter__aside">
                 <div className="town-counter__picture">
                   <Icon name={place.icon} size={96} />
                 </div>
+                {place.keeper && <p className="town-counter__keeper">{place.keeper}</p>}
                 {place.here && <p className="town-counter__here">{place.here}</p>}
               </div>
             )}
@@ -47,13 +55,15 @@ export function TownCounter({ title, place, words, children, purse, acts, onLeav
               {purse !== null && <p className="town-counter__purse">Purse: {purse}</p>}
             </div>
           </div>
-          <div className="dialog__actions" data-toast-clear="">
-            <button type="button" className="button-secondary" onClick={onLeave}>
-              <Icon name="exit-door" size={24} />
-              Leave
-            </button>
-            {acts}
-          </div>
+          {!noFoot && (
+            <div className="dialog__actions" data-toast-clear="">
+              <button type="button" className="button-secondary" onClick={onLeave}>
+                <Icon name="exit-door" size={24} />
+                Leave
+              </button>
+              {acts}
+            </div>
+          )}
           <SheetScope.Provider value={false}>{over}</SheetScope.Provider>
         </Dialog>
       </SheetScope.Provider>
@@ -75,15 +85,16 @@ export interface CounterRow {
   act?: ReactNode;
 }
 
-/** `head`: the words over the names and over what stands beside them. */
-export function CounterTable({ title, head, rows }: { title: string; head: readonly [string, string]; rows: readonly CounterRow[] }) {
+/** `head`: the words over the names and over what stands beside them, and (the GM's) over the buttons. */
+export function CounterTable({ title, head, rows }: { title: string; head: readonly [string, string, string?]; rows: readonly CounterRow[] }) {
+  const [names, beside, acts = ''] = head;
   return (
     <BookTable
       title={title}
-      head={[...head, '', '']}
+      head={[names, beside, '', acts]}
       stack={['', '', 'counter-table__count', 'counter-table__act']}
       wordsColumn={[0, 1]}
-      className="counter-table"
+      className={acts ? 'counter-table counter-table--gm' : 'counter-table'}
       rows={rows.map((row) => [
         <Fragment key={row.key}>
           {row.onOpen ? (

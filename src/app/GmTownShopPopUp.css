@@ -1,0 +1,124 @@
+/* The GM's shop of a town (#2260; M50): its own few lines; the frame and the table are the counter's (TownCounter.css). */
+.gm-shop__eye {
+  display: inline-flex;
+  border-radius: var(--radius);
+}
+
+/* The makes and the picked one's eye: the eye keeps the right end, beside the last row of them on a phone. */
+.gm-shop__makes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gm-shop__makes > .button-row {
+  flex: 0 1 auto;
+  min-inline-size: min(100% - var(--tap) - var(--space-2), calc(var(--tap) * 6));
+}
+
+.gm-shop__makes > .gm-shop__eye {
+  flex: none;
+}
+
+/* A price to set: a plain button of the column's width. */
+.gm-shop__price {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-16);
+  /* A price of many coins takes more lines, never a wider column. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gm-shop__agreed {
+  display: block;
+  font-weight: var(--weight-book-name);
+  text-align: center;
+}
+
+.gm-shop__ordered {
+  font-weight: var(--weight-book-name);
+  overflow-wrap: anywhere;
+}
+
+.gm-shop__add {
+  align-self: flex-start;
+}
+
+.gm-shop__services {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gm-shop__services > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-block-size: var(--tap);
+  padding-block: var(--space-1);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gm-shop__service {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.gm-shop__service > strong {
+  font-weight: var(--weight-book-name);
+}
+
+.gm-shop__quiet,
+.gm-shop-form__usual {
+  color: var(--muted);
+}
+
+/* An item's foot: the stock at the left, the price at the right. */
+.gm-shop__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.gm-shop__foot > .gm-shop__price {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: calc(var(--tap) * 3);
+  min-block-size: var(--tap-hp);
+}
+
+.gm-shop-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.gm-shop-form p {
+  margin: 0;
+}
+
+.gm-shop-form__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gm-shop-form__row > label {
+  min-inline-size: 0;
+  font-weight: var(--weight-book-name);
+  overflow-wrap: anywhere;
+}
