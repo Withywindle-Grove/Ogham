@@ -22,37 +22,41 @@ const RULE: RequirementGate = {
 const mentor = (id: string, extra: Partial<TrainingMentor> = {}): TrainingMentor => ({ id, name: id, classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep', ...extra });
 
 describe('trainingOf', () => {
-  it('with a mentor, the cost is the rate times the weeks times the level', () => {
+  // Purpose (#2642): a week is priced at the level the character has now, not at the level trained for.
+  it('with a mentor, the cost is the rate times the weeks times the character’s present level', () => {
     const read = trainingOf(RULE, { level: 4, alone: false, roll: 3, classId: 'lantern-warden', mentors: [] });
-    expect(read).toMatchObject({ weeks: 3, cost: 600, rate: 50, aloneAllowed: true });
+    expect(read).toMatchObject({ weeks: 3, cost: 450, rate: 50, aloneAllowed: true });
+    expect(trainingOf(RULE, { level: 2, alone: false, roll: 3, classId: 'lantern-warden', mentors: [] }).cost).toBe(150);
   });
 
   it('alone, the weeks are doubled by the pack’s factor, and the cost with them', () => {
     const read = trainingOf({ ...RULE, alone: { weeksTimes: 2, costTimes: 3 } }, { level: 4, alone: true, roll: 3, classId: 'lantern-warden', mentors: [] });
     expect(read.weeks).toBe(6);
-    expect(read.cost).toBe(6 * 4 * 50 * 3);
+    expect(read.cost).toBe(6 * 3 * 50 * 3);
   });
 
   it('a pack with no alone factor trains only with a mentor: alone reads as with one', () => {
     const read = trainingOf({ ...RULE, alone: null }, { level: 4, alone: true, roll: 3, classId: 'lantern-warden', mentors: [] });
-    expect(read).toMatchObject({ weeks: 3, cost: 600, aloneAllowed: false });
+    expect(read).toMatchObject({ weeks: 3, cost: 450, aloneAllowed: false });
   });
 
   it('with no cost in the pack the training is free', () => {
     expect(trainingOf({ ...RULE, cost: null }, { level: 4, alone: false, roll: 2, classId: null, mentors: [] })).toMatchObject({ cost: 0, rate: null });
   });
 
-  it('only mentors of the same class, of a level above the one trained for, whose trains-to reaches it, qualify', () => {
+  // Purpose (#2642): the mentor's own level is held against the character's present level (3 here), and how far they
+  // train (`trainsTo`) against the level trained for (4 here).
+  it('only mentors of the same class, of a level above the character’s, whose trains-to reaches the level trained for, qualify', () => {
     const mentors = [
       mentor('Dame Orrin'),
-      mentor('Gaffer Sedge', { level: 5, trainsTo: 4 }),
-      mentor('Too low', { level: 4, trainsTo: null }),
+      mentor('One level above', { level: 4, trainsTo: 4 }),
+      mentor('Same level', { level: 3, trainsTo: null }),
       mentor('Stops short', { level: 9, trainsTo: 3 }),
       mentor('Brother Fenn', { classes: ['hedge-caster'], level: 9, trainsTo: null }),
       mentor('Anyone', { classes: 'any', level: 9, trainsTo: null }),
     ];
     const read = trainingOf(RULE, { level: 4, alone: false, roll: 2, classId: 'lantern-warden', mentors });
-    expect(read.mentors.map((m) => m.id)).toEqual(['Dame Orrin', 'Gaffer Sedge', 'Anyone']);
+    expect(read.mentors.map((m) => m.id)).toEqual(['Dame Orrin', 'One level above', 'Anyone']);
     expect(read.otherClass.map((m) => m.id)).toEqual(['Brother Fenn']);
   });
 
@@ -70,14 +74,15 @@ describe('the weeks and the cost in words', () => {
     expect(weeksOpening({ ...RULE, weeks: null })).toEqual({ weeks: 1, dice: null });
   });
 
-  it('says the working as 75-D3 draws it', () => {
+  // Purpose (#2642): the words name the level that the cost is counted from, the character's present one.
+  it('says the working in the form 75-D3 draws, at the character’s present level', () => {
     const coin = (n: number) => `${n} herons`;
     const read = trainingOf(RULE, { level: 4, alone: false, roll: 3, classId: null, mentors: [] });
-    expect(costWords(RULE, read, 4, false, coin)).toBe('3 weeks at level 4 × 50 herons a week');
+    expect(costWords(RULE, read, 4, false, coin)).toBe('3 weeks at level 3 × 50 herons a week');
     const one = trainingOf(RULE, { level: 4, alone: false, roll: 1, classId: null, mentors: [] });
     expect(costWords({ ...RULE, cost: { coin: 50, perWeek: true, timesLevel: false } }, one, 4, false, coin)).toBe('1 week × 50 herons a week');
-    expect(costWords({ ...RULE, cost: { coin: 50, perWeek: false, timesLevel: true } }, read, 4, false, coin)).toBe('Level 4 × 50 herons');
-    expect(costWords({ ...RULE, alone: { weeksTimes: 2, costTimes: 2 } }, read, 4, true, coin)).toBe('3 weeks at level 4 × 50 herons a week, × 2 alone');
+    expect(costWords({ ...RULE, cost: { coin: 50, perWeek: false, timesLevel: true } }, read, 4, false, coin)).toBe('Level 3 × 50 herons');
+    expect(costWords({ ...RULE, alone: { weeksTimes: 2, costTimes: 2 } }, read, 4, true, coin)).toBe('3 weeks at level 3 × 50 herons a week, × 2 alone');
   });
 });
 

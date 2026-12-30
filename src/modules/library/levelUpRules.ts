@@ -143,7 +143,7 @@ export interface RequirementGate extends GateBase {
   name: string;
   /** How long: a roll the player types, or a set number of weeks; null when the pack gives neither. */
   weeks: { roll: string } | { set: number } | null;
-  /** The cost in coin; times the weeks when `perWeek`, times the level when `timesLevel`; null when the pack gives none. */
+  /** The cost in coin; times the weeks when `perWeek`, times the character's present level when `timesLevel`; null when the pack gives none. */
   cost: { coin: number; perWeek: boolean; timesLevel: boolean } | null;
   /** Who may train the character: of the same class, of a higher level. */
   by: { sameClass: boolean; levelAbove: boolean };

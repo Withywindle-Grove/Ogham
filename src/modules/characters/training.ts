@@ -1,9 +1,10 @@
 // Training for a level (the level-up loop, LU10, #832; docs/specs/level-up-loop.md, "The readers", `trainingOf`;
 // rulings lu-16 to lu-19; page 75, frames 75-D1 to D5, approved 2026-12-08). Pure:
 //   trainingOf: from the pack's training gate (`RequirementGate`, levelUpRules.ts), the weeks (the roll the player
-//     entered, times the alone factor), the cost (coin × weeks × level as the pack says, times the alone factor), its
-//     words ("3 weeks at level 4 × 50 herons a week"), and the mentors who qualify (same class, a level above the one
-//     trained for, `trainsTo` at or above it) apart from those shown who train another class (named, not listed).
+//     entered, times the alone factor), the cost (coin × weeks × the character's present level as the pack says, times
+//     the alone factor; #2642), its words ("3 weeks at level 3 × 50 herons a week"), and the mentors who qualify (same
+//     class, a level above the character's present one, `trainsTo` at or above the level trained for) apart from those
+//     shown who train another class (named, not listed).
 //   packMentorsOf: the GM's list from every loaded pack: each person with a `mentor` block (07 §5), with its words.
 //   trainingCoinOf: the coin the cost is counted in, the setting's base coin.
 import { diceAverage } from './creationRules.ts';
@@ -18,7 +19,7 @@ export interface TrainingMentor extends MentorWords {
 }
 
 export interface TrainingInput {
-  /** The level trained for. */
+  /** The level trained for; the cost and the mentor's own level read the one before it (`presentLevel`). */
   level: number;
   /** Alone (true) or with a mentor. */
   alone: boolean;
@@ -45,6 +46,9 @@ export interface TrainingRead {
   aloneAllowed: boolean;
 }
 
+/** The level the character has while they train: one below the level trained for (#2642). */
+const presentLevel = (trainedFor: number) => trainedFor - 1;
+
 /** Does this mentor train that class? */
 const trainsClass = (m: MentorWords, classId: string | null) => m.classes === 'any' || (classId !== null && m.classes.includes(classId));
 
@@ -61,10 +65,10 @@ export function trainingOf(rule: RequirementGate, input: TrainingInput): Trainin
   const weeks = Math.max(0, Math.round(input.roll * (alone ? rule.alone!.weeksTimes : 1)));
   const rate = rule.cost ? rule.cost.coin : null;
   const cost = rule.cost
-    ? Math.round(rule.cost.coin * (rule.cost.perWeek ? weeks : 1) * (rule.cost.timesLevel ? input.level : 1) * (alone ? rule.alone!.costTimes : 1))
+    ? Math.round(rule.cost.coin * (rule.cost.perWeek ? weeks : 1) * (rule.cost.timesLevel ? presentLevel(input.level) : 1) * (alone ? rule.alone!.costTimes : 1))
     : 0;
   const fits = (m: TrainingMentor) =>
-    (!rule.by.levelAbove || m.level > input.level) && (m.trainsTo === null || m.trainsTo >= input.level);
+    (!rule.by.levelAbove || m.level > presentLevel(input.level)) && (m.trainsTo === null || m.trainsTo >= input.level);
   const ofClass = (m: TrainingMentor) => !rule.by.sameClass || trainsClass(m, input.classId);
   return {
     weeks,
@@ -79,8 +83,9 @@ export function trainingOf(rule: RequirementGate, input: TrainingInput): Trainin
 const figure = (n: number) => n.toLocaleString('en');
 
 /**
- * The cost's working in words (75-D3): "3 weeks at level 4 × 50 herons a week"; "Level 4 × 50 herons"; "3 weeks × 50
- * herons a week"; alone with a cost factor, ", × 2 alone" after it. `coin` names an amount ("50 herons").
+ * The cost's working in words (75-D3): "3 weeks at level 3 × 50 herons a week"; "Level 3 × 50 herons"; "3 weeks × 50
+ * herons a week"; alone with a cost factor, ", × 2 alone" after it. `level` is the level trained for; the words name the
+ * character's present one, which the cost is counted from. `coin` names an amount ("50 herons").
  */
 export function costWords(rule: RequirementGate, read: TrainingRead, level: number, alone: boolean, coin: (n: number) => string): string {
   if (!rule.cost) return '';
@@ -88,10 +93,10 @@ export function costWords(rule: RequirementGate, read: TrainingRead, level: numb
   const weeks = `${read.weeks} ${read.weeks === 1 ? 'week' : 'weeks'}`;
   const base = rule.cost.perWeek
     ? rule.cost.timesLevel
-      ? `${weeks} at level ${level} × ${rate}`
+      ? `${weeks} at level ${presentLevel(level)} × ${rate}`
       : `${weeks} × ${rate}`
     : rule.cost.timesLevel
-      ? `Level ${level} × ${rate}`
+      ? `Level ${presentLevel(level)} × ${rate}`
       : rate;
   const times = alone && rule.alone && rule.alone.costTimes !== 1 ? `, × ${figure(rule.alone.costTimes)} alone` : '';
   return `${base}${times}`;
