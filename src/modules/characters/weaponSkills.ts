@@ -210,8 +210,11 @@ export function ownerMayChange(before: readonly WeaponSkill[], after: readonly W
 export interface WeaponSkillModifier {
   attack: number;
   damage: number;
-  source: 'specialised' | "not your class's weapon" | 'not a weapon skill of yours';
-  /** The part row's label on the Attack sheet (as-4): "Specialised", "Not a weapon skill of yours", "Not your class’s weapon". */
+  source: 'specialised' | "not your class's weapon" | "not your race's weapon" | 'not a weapon skill of yours';
+  /**
+   * The part row's label on the Attack sheet (as-4): "Specialised", "Not a weapon skill of yours", "Not your class’s
+   * weapon", "Not a weapon for Stone kin" (#2666).
+   */
   label: string;
 }
 
@@ -221,7 +224,8 @@ export interface WeaponSkillModifier {
  * not use carries the penalty, picked or not: a GM-approved exception is "usable with the penalty" (R3-5). A specialised
  * weapon its bonus, and when it is also outside the class both rows, netted in the line (as-7). One not picked (inside
  * the class), the penalty; a picked one, nothing. A variant (`baseId`) counts as skilled, and specialised, through its
- * base type (R3-12). Empty: nothing to add.
+ * base type (R3-12). One that the race forbids, opened by the option for restricted weapons, carries the penalty as the
+ * class's does; the penalty counts once when both forbid it, by the class's label (#2666). Empty: nothing to add.
  */
 export function weaponPenalty(
   skills: readonly WeaponSkill[],
@@ -230,18 +234,22 @@ export function weaponPenalty(
   p: Proficiency | null,
   /** The equip check's verdict on the class (classAllowsWeapon: the form in play, the weapon rules), when known. */
   classOk?: boolean,
+  /** The race that forbids it, by name, while the option for restricted weapons opens it (openedForKindred); else null. */
+  raceNot: string | null = null,
 ): WeaponSkillModifier[] {
   if (!p) return [];
   const outside = classOk === undefined ? !classMayUse(klass, item) : !classOk;
-  const classPenalty: WeaponSkillModifier[] = p.penalty !== 0 && outside ? [{ attack: p.penalty, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' }] : [];
+  const at = { attack: p.penalty, damage: 0 };
+  const forbidden: WeaponSkillModifier[] = outside ? [{ ...at, source: "not your class's weapon", label: 'Not your class’s weapon' }] : raceNot ? [{ ...at, source: "not your race's weapon", label: `Not a weapon for ${raceNot}` }] : [];
+  const penalised = p.penalty === 0 ? [] : forbidden;
   // A skill picked under the weapon's old id counts (arch2-7; KG-8).
   const pick = skills.find((s) => idsOfEntry(item).includes(s.itemId) || s.itemId === skillIdOf(item));
   if (pick?.specialised && p.specialisation) {
     const { attack, damage } = p.specialisation;
     const special: WeaponSkillModifier[] = attack === 0 && damage === 0 ? [] : [{ attack, damage, source: 'specialised', label: 'Specialised' }];
-    return [...special, ...classPenalty];
+    return [...special, ...penalised];
   }
-  if (classPenalty.length > 0 || pick || p.penalty === 0) return classPenalty;
+  if (penalised.length > 0 || pick || p.penalty === 0) return penalised;
   return [{ attack: p.penalty, damage: 0, source: 'not a weapon skill of yours', label: 'Not a weapon skill of yours' }];
 }
 
@@ -256,13 +264,14 @@ export const NOT_CLASS_WEAPON = "Not one of your class's weapons";
 
 /**
  * The weapon skills the GM must approve specially (R3-5, ruled 2026-11-08, the closed class's path): each pick of a
- * weapon the class may not use (restricted weapons on), with the pack's rule text as the why.
+ * weapon the class or the race (#2666) may not use (restricted weapons on), with the pack's rule text as the why; without
+ * one, `ownWhy` says which of the two forbids it.
  */
-export function weaponApprovals(picks: readonly WeaponSkill[], restricted: readonly { packEntryId: string; name: string; data?: unknown }[], p: Pick<Proficiency, 'restricted'>): { step: 'weaponSkills'; entryId: string; name: string; requirement: string }[] {
+export function weaponApprovals(picks: readonly WeaponSkill[], restricted: readonly { packEntryId: string; name: string; data?: unknown }[], p: Pick<Proficiency, 'restricted'>, ownWhy: (entryId: string) => string = () => NOT_CLASS_WEAPON): { step: 'weaponSkills'; entryId: string; name: string; requirement: string }[] {
   if (!p.restricted) return [];
   return picks.flatMap((pick) => {
     // A weapon picked under its old id (arch2-7; KG-8); the approval keeps the id picked, as the pick does.
     const weapon = ofKindByRef(restricted, 'item', pick.itemId);
-    return weapon ? [{ step: 'weaponSkills' as const, entryId: pick.itemId, name: weapon.name, requirement: p.restricted!.note || NOT_CLASS_WEAPON }] : [];
+    return weapon ? [{ step: 'weaponSkills' as const, entryId: pick.itemId, name: weapon.name, requirement: p.restricted!.note || ownWhy(weapon.packEntryId) }] : [];
   });
 }

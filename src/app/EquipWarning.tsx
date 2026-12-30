@@ -16,7 +16,8 @@ import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingCon
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
 import type { EquipSheet } from './storedPack.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { proficiencyFor } from '../modules/characters/weaponSkills.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
@@ -87,7 +88,10 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   // The kindred as the class plays it (cs-4: a kindred-class replaces its weapon limits; cs-6 reads them beside the class's).
   const race = entry('race', sheet.raceRef);
   const played = race ? raceDataAsPlayed(race as Record<string, unknown>, idsOfRef(setting.all, 'race', sheet.raceRef), klass as Record<string, unknown> | null) : null;
+  // The option for restricted weapons opens what the class and the race forbid, at its penalty (#2666).
+  const proficiency = klass ? proficiencyFor(setting.rulesSets, klass as Record<string, unknown>, settledChoices(setting)) : null;
   const character: Value = {
+    restrictedOpen: proficiency?.restricted != null,
     name: sheet.name,
     level: sheet.level,
     ...scoresOf(setting, sheet.fields, sheet.creation),

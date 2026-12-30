@@ -359,17 +359,30 @@ describe('the weapon skills step in creation', () => {
     expect(entry.queryByRole('checkbox')).toBeNull();
   });
 
-  // Purpose (#2638): the option for restricted weapons opens the class's weapons only: wielding still refuses the race's,
-  // so the class's fold neither lists nor counts them, one that both refuse (the Marsh bow) included.
-  it('with restricted weapons on, the class’s fold keeps to the class’s weapons and the race’s stay unpickable', async () => {
+  // Purpose (#2666; Francis, 30 Dec 2026, "Class and race"): the option for restricted weapons opens the race's weapons as
+  // it does the class's: in a fold of their own (one that both refuse, the Marsh bow, listed once, there), with the pack's
+  // words, the penalty's rule and the sign; a pick goes to the GM as an exception.
+  it('with restricted weapons on, a weapon of the race’s can be picked with the sign and is flagged for the GM', async () => {
     weaponWorld({ race: true, restricted: true });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await toWeaponStep(user, 'Stone kin');
     expect(screen.getByText("Not your class's weapons: 1")).toBeTruthy();
-    expect(row('Bog sling')).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: 'Pick Reed cleaver' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: 'Pick Marsh bow' })).toBeNull();
+    expect(screen.queryByText(/Stone kin can't use/)).toBeNull();
+    const label = screen.getByText('Not weapons for Stone kin: 2');
+    const fold = within(label.closest('details')!);
+    expect(label.closest('details')!.open).toBe(false);
+    expect(fold.getByText('Too short for a cleaver.')).toBeTruthy();
+    expect(fold.getByText('Any other weapon is used at -2 to hit.')).toBeTruthy();
+    expect(fold.getAllByText("Needs the GM's special approval")).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox', { name: 'Pick Marsh bow' })).toHaveLength(1);
+    await user.click(label);
+    await user.click(row('Reed cleaver'));
+    await user.click(row('Reed spear'));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect((reedRecord().creation as { specialApprovals?: unknown[] }).specialApprovals).toEqual([{ step: 'weaponSkills', entryId: 'reed-cleaver', name: 'Reed cleaver', requirement: 'Any other weapon is used at -2 to hit.' }]),
+    );
   });
 
   // Purpose (#2638): Other… is no way round the race's limit: the weapon's name typed there says why it can't be picked.
@@ -515,6 +528,17 @@ describe('weapon skills on the sheet', () => {
     expect(line.textContent).toContain('Marsh bow (not your class’s weapon, usable at −2 to hit)');
   });
 
+  // Purpose (#2666, as-8): the sheet's line says what a pick that only the race forbids costs, as it does for the class.
+  it('with restricted weapons on, the sheet’s line says the penalty beside a pick the race forbids', async () => {
+    const { me, campaign } = weaponWorld({ start: 2, gainEvery: 6, race: true, restricted: true });
+    approvedReed(campaign, me, [{ itemId: 'reed-spear' }, { itemId: 'reed-cleaver' }]);
+    world.tables.actors.find((a) => a.name === 'Reed')!.race_ref = 'stone-kin';
+    const user = userEvent.setup();
+    await openSheet(user);
+    const line = await screen.findByRole('region', { name: 'Weapon skills' });
+    expect(line.textContent).toContain('Reed cleaver (not a weapon for Stone kin, usable at −2 to hit)');
+  });
+
   // Purpose (#2638): before approval, a saved pick that the race refuses only comes off: a tap never spends a second pick
   // to specialise in it.
   it('a saved pick the race may not use comes off at a tap, never specialised', async () => {
@@ -525,7 +549,8 @@ describe('weapon skills on the sheet', () => {
       <WeaponSkillsStep
         groups={[{ name: 'Weapons', items: [weapon('reed-spear', 'Reed spear')] }]}
         restricted={[]}
-        raceRefused={{ name: 'Stone kin', note: '', weapons: [weapon('reed-cleaver', 'Reed cleaver')] }}
+        raceRefused={{ name: 'Stone kin', note: '', openNote: '', weapons: [weapon('reed-cleaver', 'Reed cleaver')] }}
+        exceptions={[]}
         proficiency={proficiency}
         allowed={3}
         chosen={[{ itemId: 'reed-cleaver' }]}

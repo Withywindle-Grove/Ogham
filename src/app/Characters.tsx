@@ -49,7 +49,7 @@ import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { ExpertiseStep, expertiseReviewLine, expertiseSetup, pointWords, sameExpertise } from './ExpertiseStep.tsx';
 import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { campaignChoices, weaponSetup } from './weaponSetup.ts';
+import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
@@ -63,7 +63,7 @@ import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
 import { undoLatest } from '../core/undo.ts';
-import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
+import { ownedByWeaponSkills, picksUsed, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
@@ -1600,6 +1600,7 @@ function CreateCharacterSteps({
           groups={weapons.groups}
           restricted={weapons.restricted}
           raceRefused={weapons.raceRefused}
+          exceptions={weapons.exceptions}
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
@@ -1618,8 +1619,8 @@ function CreateCharacterSteps({
               stepFailed(saved.message);
               return false;
             }
-            // A weapon not the class's (R3-5) is flagged for the GM, as a closed class is.
-            const done = await saveToFinish(db, user, later.character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', weaponApprovals(picks, weapons.restricted, weapons.proficiency)));
+            // A weapon the class or the race forbids (R3-5, #2666) is flagged for the GM, as a closed class is.
+            const done = await saveToFinish(db, user, later.character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', setupApprovals(weapons, picks)));
             advance(done.ok ? done.creation : later.creation);
             return true;
           }}

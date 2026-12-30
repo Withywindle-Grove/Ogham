@@ -268,7 +268,10 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   if (bar && byKindred) return [byKindred];
   const rule = limits.weaponsAllowed;
   const { classOk, verdict } = classWeaponCheck(cls, limits.weaponsAllowed, item, weaponRules);
-  if (!classOk) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
+  // The option for restricted weapons opens what the class and the kindred forbid, at a penalty (#2666); never a bar, nor
+  // a limit of the form's own (a heron holds nothing).
+  const opened = character.restrictedOpen === true && !limits.form?.weaponsAllowed;
+  if (!classOk && !opened) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
   return byKindred ? [byKindred] : [];
 }
 
@@ -276,7 +279,8 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
  * The kindred's side of the weapon check, read beside the class's (cs-6, G-88: a Small kindred can't wield Large
  * weapons): a weapon rule's bar that names the kindred (pp-11), else the kindred's own `weaponsAllowed`; null when it may
  * use the weapon, and for gear (pp-5). `character.race` is the kindred as the class plays it (a kindred-class replaces
- * its limits, cs-4). Shared by the equip check and the weapon skills step (#2638): one test of a race's limit.
+ * its limits, cs-4). Shared by the equip check and the weapon skills step (#2638): one test of a race's limit. While the
+ * option for restricted weapons is on (`character.restrictedOpen`, #2666) only a bar refuses.
  */
 export function kindredBlock(character: Value, item: Value, weaponRules: Value = null): EquipBlock | null {
   if (!isRecord(character) || !isRecord(character.race) || !isRecord(item) || !isListedWeapon(item)) return null;
@@ -284,8 +288,18 @@ export function kindredBlock(character: Value, item: Value, weaponRules: Value =
   const rule = `${noteOf(race.name) || 'Your kindred'} can't use ${typeof item.name === 'string' && item.name ? item.name : 'this'}`;
   const bar = weaponBar(weaponRules, character.class ?? null, race, item);
   if (bar?.byKindred) return { rule, note: barWords(bar), why: '' };
+  if (character.restrictedOpen === true) return null;
   const limit = race.weaponsAllowed;
   return isRecord(limit) && !allows(limit, item) ? { rule, note: noteOf(limit.note), why: '' } : null;
+}
+
+/**
+ * The kindred whose own limit forbids a weapon that the option for restricted weapons opens (#2666), by name, for the
+ * attack's penalty; null when the kindred may use it, and while the option is off.
+ */
+export function openedForKindred(character: Value, item: Value, weaponRules: Value = null): string | null {
+  if (!isRecord(character) || character.restrictedOpen !== true || kindredBlock(character, item, weaponRules)) return null;
+  return kindredBlock({ ...character, restrictedOpen: false }, item, weaponRules) ? noteOf(isRecord(character.race) ? character.race.name : null) || 'your kindred' : null;
 }
 
 /**

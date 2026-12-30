@@ -31,7 +31,9 @@ export function weaponSkillsDetail(
       const item = pick.other ? undefined : entryByRef(setting.items, 'item', pick.itemId);
       if (!item) return { name: pick.itemId, modifiers: null };
       const classOk = classAllowsWeapon({ class: klass, formId } as Value, { ...item.data, id: item.packEntryId, name: item.name } as Value, weaponRules);
-      return { name: item.name, modifiers: weaponPenalty(picks, item, klass, proficiency, classOk) };
+      // The race forbids it and the option for restricted weapons opens it (#2666), as openedForKindred says in play.
+      const raceNot = setup.raceRefused?.weapons.includes(item) && setup.exceptions.includes(item) ? setup.raceRefused.name : null;
+      return { name: item.name, modifiers: weaponPenalty(picks, item, klass, proficiency, classOk, raceNot) };
     }),
     unpicked: weaponPenalty([], { packEntryId: '', name: '', data: {} }, klass, proficiency, true),
     toChoose: unspentPicks(picks, proficiency, character.level),

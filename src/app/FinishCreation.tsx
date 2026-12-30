@@ -14,14 +14,14 @@ import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { campaignChoices, weaponSetup } from './weaponSetup.ts';
+import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { laterKeepsPicks, layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
-import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
+import { penaltyWords, picksUsed, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
 import { InfoButton } from '../ui/parts.tsx';
 import { pointsToast } from './pointsToast.ts';
@@ -174,8 +174,8 @@ export function FinishCreation({
       failed(saved.message, at);
       return false;
     }
-    // A weapon not the class's (R3-5) is flagged for the GM before approval, as a closed class is.
-    const flags = weapons ? weaponApprovals(next, weapons.restricted, weapons.proficiency) : [];
+    // A weapon the class or the race forbids (R3-5, #2666) is flagged for the GM before approval, as a closed class is.
+    const flags = weapons ? setupApprovals(weapons, next) : [];
     if (toFinishOf(creation).includes('weaponSkills') || flags.length > 0 || exceptionsOf(creation).some((e) => e.step === 'weaponSkills')) {
       const done = await saveToFinish(db, user, character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', flags));
       if (!done.ok) toast({ text: done.message, error: true });
@@ -297,6 +297,7 @@ export function FinishCreation({
             groups={weapons.groups}
             restricted={weapons.restricted}
             raceRefused={weapons.raceRefused}
+            exceptions={weapons.exceptions}
             proficiency={weapons.proficiency}
             allowed={weapons.allowed}
             damageRule={weapons.damage}
@@ -436,11 +437,13 @@ export function WeaponSkillsLine({ setting, classRef, raceRef, level, weaponSkil
   const penalty = p.penalty !== 0 ? `A weapon you haven't picked: ${p.penalty > 0 ? '+' : ''}${p.penalty} to hit.` : '';
   // A pick outside the class (a GM-approved exception, R3-5) says its cost in place (as-8): "Bog sling (not your class’s
   // weapon, usable at −2 to hit)".
-  // One that only the race refuses says that (#2638), with no cost: the attack counts none for it.
+  // One that only the race refuses says that (#2638), with its cost while the option for restricted weapons opens it (#2666).
   const outside = (itemId: string) => {
     if (penaltyWords(p) && entryByRef(weapons.restricted, 'item', itemId)) return ` (not your class’s weapon, ${penaltyWords(p)})`;
     const { raceRefused } = weapons;
-    return raceRefused && entryByRef(raceRefused.weapons, 'item', itemId) ? ` (${raceRefused.name} can’t use it)` : '';
+    if (!raceRefused || !entryByRef(raceRefused.weapons, 'item', itemId)) return '';
+    if (!entryByRef(weapons.exceptions, 'item', itemId)) return ` (${raceRefused.name} can’t use it)`;
+    return penaltyWords(p) ? ` (not a weapon for ${raceRefused.name}, ${penaltyWords(p)})` : '';
   };
   const rule = about && (
     <Dialog label="Weapon skills" onClose={() => setAbout(false)}>
