@@ -55,6 +55,16 @@ const lookFaults = (root: Locator) =>
     return faults;
   });
 
+/** How far each row's button stands from the middle of the words beside it, in px; null where it stands under them. */
+const buttonsOffMiddle = (list: Locator) =>
+  list.locator('.training__row').evaluateAll((rows) =>
+    rows.map((row) => {
+      const words = row.querySelector('.training__mentor-words')!.getBoundingClientRect();
+      const button = row.querySelector(':scope > button')!.getBoundingClientRect();
+      return button.top >= words.bottom ? null : Math.abs((button.top + button.bottom - words.top - words.bottom) / 2);
+    }),
+  );
+
 /** The words that a line's end breaks in two ("Bartholome / w"); a hyphen may end a line. */
 const brokenWords = (names: Locator) =>
   names.evaluateAll((all) =>
@@ -222,6 +232,11 @@ for (const size of SIZES) {
       await expect(mentors.locator('.tile-surface').getByRole('button', { name: 'Pick Dame Orrin' })).toBeVisible();
       expect(await lookFaults(mentors)).toEqual([]);
       expect(await brokenWords(mentors.locator('.training__mentor-name'))).toEqual([]);
+      // Pick stands in the middle of its row, also beside a name of two lines.
+      const off = await buttonsOffMiddle(mentors);
+      expect(off).toHaveLength(2);
+      if (size.width === 1180) expect(off).not.toContain(null);
+      for (const px of off) expect(px ?? 0).toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/layout-screens/2514-mentors-${end}.png` });
       await mentors.getByRole('button', { name: 'Pick Dame Orrin' }).click();
       await expect(sheet.getByRole('button', { name: 'Mentor: Dame Orrin. Change' })).toBeVisible();
@@ -232,6 +247,13 @@ for (const size of SIZES) {
       // The shared open book is 4 px taller than the shared ✕, and both hang from one line.
       expect(Math.abs(book.y - close.y)).toBeLessThanOrEqual(0.5);
       await page.screenshot({ path: `test-results/layout-screens/2514-training-${end}.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      // Alone takes longer, and the page says so before the number is changed.
+      await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
+      const longer = sheet.getByText(/^Your roll, × 2 alone: \d+ weeks\.$/);
+      await longer.scrollIntoViewIfNeeded();
+      await expect(longer).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/2514-alone-${end}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
     });
@@ -279,6 +301,9 @@ for (const size of SIZES) {
       await expect(mentors.locator('.section-heading')).toHaveCount(1);
       expect(await lookFaults(mentors)).toEqual([]);
       expect(await brokenWords(mentors.locator('.training__mentor-name'))).toEqual([]);
+      const off = await buttonsOffMiddle(mentors);
+      expect(off.length).toBeGreaterThan(0);
+      for (const px of off) expect(px ?? 0).toBeLessThanOrEqual(1);
       await mentors.evaluate((list) => list.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `test-results/layout-screens/2514-gm-mentors-${end}.png` });
       await openTab(page, 'Players');

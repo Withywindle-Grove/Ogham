@@ -121,7 +121,9 @@
   overflow-wrap: break-word;
 }
 
+/* In the middle of its row, as the circle is: a secondary button by itself hangs from the top. */
 .training__row > button {
+  align-self: center;
   margin-inline-start: auto;
 }
 

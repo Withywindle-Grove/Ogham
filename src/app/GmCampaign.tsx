@@ -96,7 +96,6 @@ import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
-import { AccentTurns } from './accentTurn.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
 import { GmAddedNotes } from './GmAddedNotes.tsx';
@@ -687,8 +686,6 @@ export function GmCampaign({
       <HeaderFoldProvider fold={fold}>
       <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
-      {/* The campaign's notes stand outside the Scene's own strip, and count with its cards (std-26, #2457). */}
-      <AccentTurns>
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       {/* What a player added, whatever group the Scene shows (#1843). */}
       <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
@@ -948,7 +945,6 @@ export function GmCampaign({
     </section>
           </BelowTopRowProvider>
       </GmTimers>
-      </AccentTurns>
       </GmNoticesProvider>
       </SceneHeaderProvider>
       </HeaderFoldProvider>

@@ -68,14 +68,14 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 3 (92-1; std-26, #2457): with something waiting (a player's ask) there is no Waiting for you; the ask's
-      // Yes has the accent, so Move on is quiet until it is answered; the ask is counted by Notices (on the Menu bar, and
-      // on a phone in its top row, #1336).
-      test('something waiting: no Waiting for you, the ask’s Yes the accent, Move on quiet', async ({ page }) => {
+      // Purpose 3 (92-1; notices-for-the-gm, "Move on"): with something waiting (a player's ask) the page is as with
+      // nothing: no Waiting for you, and Move on keeps the accent, the ask's Yes being plain (std-26; Francis,
+      // 2026-12-30); the ask is counted by Notices (on the Menu bar, and on a phone in its top row, #1336).
+      test('something waiting: no Waiting for you, Move on the accent', async ({ page }) => {
         await openPage(page, '&map=added&asks=1');
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: /^Yes: / })).toHaveClass(/button-primary/);
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--quiet/);
+        await expect(page.getByRole('button', { name: /^Yes: / })).toHaveClass(/button-secondary/);
+        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
         await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/92-1-place-page-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

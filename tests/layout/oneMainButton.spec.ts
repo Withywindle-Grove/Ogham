@@ -4,7 +4,7 @@
 //   * the camp: the one who has not eaten has Eat in the main color; one stack of firewood has Put on the fire; Cook in
 //     its pop-up;
 //   * Give to a player with no player: Invite a player; Split the party: Done;
-//   * the GM's Yes to a player who asks to change character;
+//   * a player who asks to change character: Yes and No plain, and Move on in the main color;
 //   * the player's cards: Got it on the GM's answer, Got it on the morning in a town, Buy it on an offer.
 // Each is the only main-color button in its card, at least 44 px high. Nothing overlaps or runs off the page.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -63,12 +63,16 @@ for (const size of SIZES) {
         await only(page, page.getByRole('dialog', { name: 'Give to a player' }), 'Invite a player', 'give');
       });
 
-      // Purpose: a player asks to play another character: Yes is the note's main button.
+      // Purpose: a player asks to play another character: a choice between two answers, so Yes and No are plain and Move on
+      // keeps the main color (Francis, 2026-12-30).
       test('a wish to change character', async ({ page }) => {
         await open(page, 'as=gm&placePage=spot&session=running&asks=1', /The Drowned Marches of the Lantern Coast/);
-        await only(page, page.locator('.switch-note__answers'), 'Yes', 'switch');
-        // Move on is quiet while it waits: the note stands outside the Scene's own strip.
-        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--quiet/);
+        const answers = page.locator('.switch-note__answers');
+        await expect(answers.locator('.button-secondary')).toHaveText(['Yes', 'No']);
+        await expect(answers.locator('.button-primary')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
+        await page.screenshot({ path: `test-results/layout-screens/2457-switch-${size.width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
       });
 
       // Purpose: Split the party ends with Done, its pop-up's main button.
