@@ -15,11 +15,14 @@
 //     not signed in;
 //   * the outsider gets nothing.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { visitorClient } from './testProject.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
 let packId = '';
+let sparePackId = '';
 
 const COUNT = 1_150;
 // Every 40th item holds a GM-only field: about 29 hidden parts, spread over the whole pack.
@@ -45,11 +48,20 @@ beforeAll(async () => {
   });
   if (made.error) throw made.error;
   packId = made.data as string;
+  // The GM's own pack, not on the campaign: the GM may read its hidden part, and the rules read must not send it.
+  const spare = await world.gm.db.rpc('import_pack', {
+    meta: { name: 'Spare floats', version: '1', kind: 'setting', format_version: 2, source: '', notes: '' },
+    entries: [{ kind: 'item', pack_entry_id: 'sb3c-spare', name: 'Spare float', data: { category: 'goods', maker: MAKER, gmOnly: ['maker'] } }],
+    replace_pack_id: null,
+  });
+  if (spare.error) throw spare.error;
+  sparePackId = spare.data as string;
+  expect(must(await world.gm.db.from('library_entry_secrets').select('id').eq('pack_id', sparePackId))).toHaveLength(1);
   must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: packId, option_choices: {}, priority: 10 }).select());
 }, 300_000);
 
 afterAll(async () => {
-  if (packId) await world.admin.from('packs').delete().eq('id', packId);
+  for (const id of [packId, sparePackId]) if (id) await world.admin.from('packs').delete().eq('id', id);
   await tearDownWorld(world);
 }, 60_000);
 
@@ -110,17 +122,22 @@ describe('the rules read in one pass (SB-3c, #1314)', () => {
     expect((data as Row[]).length).toBe(1000);
   });
 
-  it.each([
-    [null, 1000],
-    [0, 1],
-    [-1, 1],
-  ])('a call for a page of %s rows gets %i, never the whole library', async (page_size, rows) => {
+  it('gives at most 1,000 rows for a page of no size, of 0 or fewer rows, or of too many', () => {
     // Purpose: private.library_read reads every row when it is given no limit, so public.campaign_library must never hand
-    // it an empty one: a page of no size is 1,000 rows, and one of 0 or fewer is one row, for the GM and for a player.
+    // it an empty one: a page of no size, or of 5,000, is 1,000 rows, and one of 0 or fewer is one row, for the GM and for
+    // a player. Counted in the database: the API itself cuts any answer at 1,000 rows, which would hide a missing limit.
     for (const person of [world.gm, world.playerA]) {
-      const { data, error } = await person.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId], page_size });
-      if (error) throw new Error(error.message);
-      expect(data).toHaveLength(rows);
+      // The library is read for the campaign that `me` names, so the person is set before it is read.
+      const read = runSql(
+        sqlTarget(),
+        `with me as materialized (
+           select '${world.campaignId}'::uuid as campaign, set_config('request.jwt.claims', '${JSON.stringify({ sub: person.id, role: 'authenticated' })}', true) as claims
+         )
+         select asked.size, (select count(*)::integer from public.campaign_library(me.campaign, array['${packId}'::uuid], null, asked.size)) as rows
+         from me cross join (values (1, null::integer), (2, 0), (3, -1), (4, 5000)) asked(place, size)
+         where me.claims is not null order by asked.place`,
+      );
+      expect(JSON.parse(read)).toEqual([{ size: null, rows: 1000 }, { size: 0, rows: 1 }, { size: -1, rows: 1 }, { size: 5000, rows: 1000 }]);
     }
   });
 

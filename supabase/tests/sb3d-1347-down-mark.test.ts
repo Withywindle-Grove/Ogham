@@ -24,24 +24,24 @@ import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 let world: World;
 const packs: string[] = [];
 
-type RulesSet = { data: Record<string, unknown>; hidden?: Record<string, unknown>; kind?: 'homebrew'; priority?: number };
+type RulesSet = { data: Record<string, unknown>; hidden?: Record<string, unknown>; kind?: 'homebrew'; priority?: number; packId?: string; entryId?: string };
 
 /** Attaches one invented pack per rules set, in order (each later one at a higher priority, unless it names its own);
  *  the first pack also holds the options `lamp` and `reed`, off by default. Detaches the earlier ones first. */
 async function setRules(sets: RulesSet[], choices: Record<string, string> = {}) {
   for (const id of packs.splice(0)) {
-    must(await world.admin.from('campaign_packs').delete().eq('campaign_id', world.campaignId).eq('pack_id', id).select('id').single());
+    must(await world.admin.from('campaign_packs').delete().eq('campaign_id', world.campaignId).eq('pack_id', id).select('id'));
     must(await world.admin.from('packs').delete().eq('id', id).select('id').single());
   }
   for (const [i, set] of sets.entries()) {
-    const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: `Fen sample ${i + 1}`, version: '0.1', kind: set.kind ?? 'setting' }).select('id').single());
+    const pack = must(await world.admin.from('packs').insert({ id: set.packId ?? crypto.randomUUID(), owner_user_id: world.gm.id, name: `Fen sample ${i + 1}`, version: '0.1', kind: set.kind ?? 'setting' }).select('id').single());
     const packId = pack.id as string;
     packs.push(packId);
     if (i === 0) {
       const option = (id: string, name: string) => ({ pack_id: packId, kind: 'option', pack_entry_id: id, name, data: { default: 'off' } });
       must(await world.admin.from('library_entries').insert([option('lamp', 'Lamp oil'), option('reed', 'Reed boats')]).select('id'));
     }
-    const entry = must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: set.data }).select('id').single());
+    const entry = must(await world.admin.from('library_entries').insert({ id: set.entryId ?? crypto.randomUUID(), pack_id: packId, kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: set.data }).select('id').single());
     if (set.hidden) must(await world.admin.from('library_entry_secrets').upsert({ id: entry.id, pack_id: packId, data: set.hidden }).select('id'));
     must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: packId, created_by: world.gm.id, option_choices: choices, priority: set.priority ?? i + 1 }).select('id'));
   }
@@ -79,8 +79,11 @@ beforeAll(async () => {
   world = await buildWorld();
 }, 300_000);
 afterAll(async () => {
-  await setRules([]);
-  await tearDownWorld(world);
+  try {
+    await setRules([]);
+  } finally {
+    await tearDownWorld(world);
+  }
 }, 60_000);
 
 const lamp = { death: { at: 0 }, coins: { gp: 1 }, byOption: { 'lamp=on': { death: { at: -3 }, coins: { gp: 2 } }, 'lamp=off': { death: { at: 5 } } } };
@@ -147,7 +150,8 @@ describe('3. an optional rule that is not an object', () => {
   it('a rules set that is not an object is refused, in its open part and in its hidden part', async () => {
     await setRules([{ data: { death: { at: -1 } } }]);
     const at = { pack_id: packs[0]!, kind: 'rulesSet', pack_entry_id: 'fen-list', name: 'Fen list' };
-    expect((await world.admin.from('library_entries').insert({ ...at, data: [{ death: { at: 3 } }] })).error?.code).toMatch(/^(23514|22023)$/); // the column's check, or a trigger that reads it first
+    // 22023, not the column's own check (23514): a trigger reads the data as an object first, and fails on a list.
+    expect((await world.admin.from('library_entries').insert({ ...at, data: [{ death: { at: 3 } }] })).error?.code).toBe('22023');
     const entry = must(await world.admin.from('library_entries').select('id').eq('pack_id', packs[0]!).eq('kind', 'rulesSet').single());
     expect((await world.admin.from('library_entry_secrets').upsert({ id: entry.id, pack_id: packs[0]!, data: [{ death: { at: 3 } }] })).error?.code).toBe('23514');
     await expectMark(-1);
@@ -176,14 +180,14 @@ describe('4. two rules sets', () => {
     await expectMark(-2);
   });
   it('of two packs of one priority the lower pack id wins, in whichever order they came', async () => {
-    const marks = [-2, 4];
-    await setRules(marks.map((at) => ({ data: { death: { at } }, priority: 5 })));
-    const lower = packs[0]! < packs[1]! ? 0 : 1;
-    await expectMark(marks[lower]!);
-    // The marks change places, so the answer follows the pack, not the size of its mark.
-    for (const [i, at] of [...marks].reverse().entries()) {
-      must(await world.admin.from('library_entries').update({ data: { death: { at } } }).eq('pack_id', packs[i]!).eq('kind', 'rulesSet').select('id').single());
-    }
-    await expectMark(marks[1 - lower]!);
+    // The lower pack also holds the lower entry id: by the entry's id alone, the next rule, the other pack would win.
+    const [lowPack, highPack] = [crypto.randomUUID(), crypto.randomUUID()].sort();
+    const [lowEntry, highEntry] = [crypto.randomUUID(), crypto.randomUUID()].sort();
+    const low = { data: { death: { at: -2 } }, priority: 5, packId: lowPack, entryId: lowEntry };
+    const high = { data: { death: { at: 4 } }, priority: 5, packId: highPack, entryId: highEntry };
+    await setRules([low, high]);
+    await expectMark(-2);
+    await setRules([high, low]);
+    await expectMark(-2);
   });
 });
