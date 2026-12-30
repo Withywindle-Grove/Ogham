@@ -5,7 +5,9 @@
 //      to choose", and can be confirmed.
 //   2. With fewer left than the class's count it asks for those that are left, and says that number.
 //   3. With enough left it asks for the class's count, as before.
-//   4. Where this device can't read the class's spells at all, the choice stays: a real pick is never passed over.
+//   4. A spell held under an old id is held. Of two choices, only the one with nothing left goes. The packs are called
+//      short only when they are.
+//   5. A class that creation's reader gives no plan keeps its choice.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -104,7 +106,7 @@ describe('a level that asks for more spells than are left (#2607)', () => {
     expect(onConfirm).toHaveBeenCalledWith(2, expect.objectContaining({ spells: ['long-wick'] }));
   });
 
-  // Purpose: with enough left, the class's count is asked in full, and one pick of two does not take the level.
+  // Purpose: with enough left, the class's count is asked in full, and the level is not taken before they are picked.
   it.each([
     ['level-0 spells', TWO_KNOWN, 'Frog chorus', 'Level 0', 'Pick 2 more', ['Dry boots', 'Knot charm'], { cantrips: ['dry-boots', 'knot-charm'] }],
     ['spells for the book', TWO_LEARNED, 'Marsh light', 'Learn 2 spells', 'Pick 2 for your book', ['Still water', 'Long wick'], { spells: ['still-water', 'long-wick'] }],
@@ -120,9 +122,33 @@ describe('a level that asks for more spells than are left (#2607)', () => {
     expect(onConfirm).toHaveBeenCalledWith(2, expect.objectContaining(picks));
   });
 
-  // Purpose: a class whose spells this device can't read (no first spells and no known powers, so no plan) keeps its
-  // choice: the pop-up says to ask the GM, and the level never passes over a spell the class does bring.
-  it('keeps the choice when the class’s spells can’t be read here', () => {
+  // Purpose: a spell renamed since it was learned is the same spell, so it is held and not offered again.
+  it('counts a spell held under its old id as held', () => {
+    const setting = settingOf(TWO_KNOWN);
+    const renamed = { ...setting, all: setting.all.map((e) => (e.packEntryId === 'knot-charm' ? { ...e, data: { ...e.data, replaces: ['rope-charm'] } } : e)) } as CampaignSetting;
+    const held = { ...wren(['Frog chorus', 'Dry boots']), spellBook: ['frog-chorus', 'dry-boots', 'rope-charm'] };
+    expect(levelUpFor(renamed, held, 2).preview.choices).toEqual([]);
+  });
+
+  // Purpose: of two choices on one level, the one with nothing left goes and the other stays, with its own count.
+  it('drops only the choice with nothing left', () => {
+    const { preview, pickers } = levelUpFor(settingOf({ ...TWO_KNOWN, ...TWO_LEARNED }), wren([...CHARMS, 'Marsh light']), 2);
+    expect(preview.choices).toEqual([{ kind: 'spell', key: 'spell', name: 'Learn 2 spells', count: 2, sub: 'Pick 2 for your book' }]);
+    expect(pickers.cantripPlan).toBeNull();
+    expect(pickers.spellPlan?.learned).toMatchObject([{ level: 2, count: 2, options: [{ id: 'still-water' }, { id: 'long-wick' }] }]);
+  });
+
+  // Purpose: the class's own count is kept for "Only 1 spell at this level in your packs" when the packs are short, and
+  // not when the character holds the rest: then the packs do have them.
+  it('says the packs are short only when they are', () => {
+    const four = { learnByLevel: [{ level: 2, count: 4 }] };
+    expect(levelUpFor(settingOf(four), wren([]), 2).pickers.spellPlan?.learned).toMatchObject([{ count: 3, wanted: 4 }]);
+    expect(levelUpFor(settingOf(four), wren(['Marsh light']), 2).pickers.spellPlan?.learned[0]).not.toHaveProperty('wanted');
+  });
+
+  // Purpose: a class with new spells by level but no first spells and no known powers has no plan in creation's reader.
+  // It keeps its choice, whose pop-up says to ask the GM: the level is not cut to nothing while the list has spells.
+  it('keeps the choice of a class that creation’s reader gives no plan', () => {
     const { preview, pickers } = levelUpFor(settingOf({ firstSpells: undefined, ...TWO_LEARNED }), wren([]), 2);
     expect(pickers.spellPlan).toBeNull();
     expect(preview.choices).toEqual([{ kind: 'spell', key: 'spell', name: 'Learn 2 spells', count: 2, sub: 'Pick 2 for your book' }]);
