@@ -3115,7 +3115,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // its check is a roll on its table, "On the water" (p2p-19), so a due check is EN1 A's card (sf-4; #126's review, 3).
     // &check=table (#1678; 97-G11): its check has a chance and a table of its own, "Harbour encounters", with a long row and
     // one that leads to "On the water".
-    // &check=regions|regions-lost|regions-long (#2434): no check here; the wreck lies in two regions (below).
+    // &check=regions|regions-lost|regions-long|regions-unread (#2434): no check here; the wreck lies in two regions (below).
     // &check=quiet (G-27; page 48): the harbour says "none", so the spot inside it has no encounters ("None here").
     ...(new URLSearchParams(window.location.search).get('check') === 'none' || regionsFlag
       ? {}
@@ -4398,6 +4398,24 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
 }
 
 if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
+
+// &check=regions-unread (#2434): the wreck lies in two regions, and every read of a place in the setting rules fails, so
+// the page can't know of its second table.
+if (new URLSearchParams(window.location.search).get('check') === 'regions-unread') {
+  const realFrom = world.db.from.bind(world.db) as unknown as (table: string) => { select: (columns?: string) => import('./fakeDb.ts').FailingRead };
+  (world.db as unknown as { from: unknown }).from = (table: string) => {
+    const query = realFrom(table);
+    if (table !== 'library_entries') return query;
+    const select = query.select.bind(query);
+    query.select = (columns?: string) => {
+      const chain = select(columns);
+      const within = chain.in.bind(chain);
+      chain.in = (column: string, values: unknown[]) => (column === 'kind' && values.includes('location') ? within(column, values).failing({ message: 'Failed to fetch' }) : within(column, values));
+      return chain;
+    };
+    return query;
+  };
+}
 
 // &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');

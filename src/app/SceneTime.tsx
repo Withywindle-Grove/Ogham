@@ -35,7 +35,7 @@ import { useSticky } from './stickyState.ts';
 import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
-import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
+import { checkPrompt, isEncounterCheck, withAlsoRegions, type HitPlan, type TableCandidate } from '../modules/expedition/checks.ts';
 import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, type CalendarStart } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Chance, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
@@ -1182,6 +1182,14 @@ export function SceneTime({
   // way the travel card's Move… does (gate walk, the night encounter, 2026-11-10). No row: no terrain. The route
   // waits on a ruling (⚑ 1 of the status file, 2026-11-10-fix-night-check-terrain-and-answered).
   const firstTravelRow = travelRows ? [...travelRows.values()].sort((a, b) => a.group - b.group)[0] : undefined;
+  // The other regions' tables of the party's place (#2434): null while its pack entry is unread; none where it has no entry.
+  const alsoRegionsNow = gmOnStore ? (placeKey === null ? [] : gmChainNow ? alsoTablesOf(gmChainNow[0]?.data) : null) : alsoTablesOf(placeCheckRead?.chain[0]?.data);
+  /** A hit's tables, with the other regions' of a hit planned before the place was read; `regions`: what is still unknown. */
+  const regionsOfHit = (plan: HitPlan): { candidates: TableCandidate[]; regions: EncounterNow['regions'] } => {
+    if (!plan.regionsUnread) return { candidates: plan.candidates, regions: null };
+    if (alsoRegionsNow) return { candidates: withAlsoRegions(plan.candidates, plan.regionTable, alsoRegionsNow), regions: null };
+    return { candidates: plan.candidates, regions: gmChainNow === null ? 'unread' : 'reading' };
+  };
   const running = (season: string | null = date?.season ?? null): Running | null =>
     expedition && mode
       ? {
@@ -1206,7 +1214,7 @@ export function SceneTime({
             season,
             placeTableId: null,
             region: regionNow ?? undefined,
-            alsoRegionTables: alsoTablesOf((gmOnStore ? gmChainNow : placeCheckRead?.chain)?.[0]?.data),
+            alsoRegionTables: alsoRegionsNow,
             terrainId: firstTravelRow?.terrainId ?? null,
             weatherTags: todayTags,
             switches: switches ?? SWITCHES_OFF,
@@ -2216,8 +2224,9 @@ export function SceneTime({
   const pinIds = (pins ?? []).map((p) => p.tableId);
   const knownTable = (id: string) => tables.has(id);
   const exploreList = whichTables({ pins: pinIds, candidates: sceneCandidates, known: knownTable, seasonName });
-  const hitList = hit?.line.check
-    ? whichTables({ pins: pinIds, candidates: hit.line.check.hit.candidates, rest: sceneCandidates.map((c) => c.tableId), known: knownTable, seasonName })
+  const hitOffer = hit?.line.check ? regionsOfHit(hit.line.check.hit) : null;
+  const hitList = hitOffer
+    ? whichTables({ pins: pinIds, candidates: hitOffer.candidates, rest: sceneCandidates.map((c) => c.tableId), known: knownTable, seasonName, unread: hitOffer.regions !== null })
     : exploreList;
   const engine = running();
   const pips = engine ? hourTrackNow(engine, gm ? 'gm' : 'player') : null;
@@ -2741,7 +2750,8 @@ export function SceneTime({
     const prompts = base ? checkNow(base).prompts.flatMap((p) => (p.kind === 'check' ? [p] : [])) : [];
     const due = line?.check?.hit.candidates.length ? line.check.hit : null;
     const modeHits = prompts.flatMap((p) => (p.source === 'mode' ? [p.hit] : []));
-    const candidates = due?.candidates ?? [...modeHits.flatMap((h) => h.candidates), ...sceneCandidates];
+    const offers = (due ? [due] : modeHits).map(regionsOfHit);
+    const candidates = [...offers.flatMap((o) => o.candidates), ...(due ? [] : sceneCandidates)];
     const list = whichTables({ pins: [], candidates, known: knownTable, seasonName });
     const first = due ?? modeHits[0];
     const regional = [...new Set(candidates.flatMap((c) => (c.why === 'region' ? [c.tableId] : [])))];
@@ -2752,6 +2762,7 @@ export function SceneTime({
       missing: list.missing,
       tie: list.tie,
       missingRegion: regional.length > 1 ? regional.filter((id) => list.missing.includes(id)) : [],
+      regions: offers.find((o) => o.regions)?.regions ?? null,
       column: first ? (first.column ?? first.columns[0] ?? null) : sceneColumn,
       ground: groundNow,
       check: base && !noneHere ? checkWords(base, line?.check ?? prompts[0] ?? null) : null,
@@ -3429,6 +3440,7 @@ export function SceneTime({
               context={`${hit.line.name}, Hit`}
               list={hitList.rows}
               missing={hitList.missing}
+              regionsUnread={hitOffer?.regions === 'unread'}
               tables={tables}
               column={hitColumn}
               describe={describeRow}

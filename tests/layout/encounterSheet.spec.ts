@@ -47,11 +47,21 @@ async function openSheet(page: Page, check = 'table') {
 }
 
 /** The wreck lies in two regions (#2434); the place's pack is read after the page, so the second table may come late. */
-async function openRegions(page: Page, check: 'regions' | 'regions-long' | 'regions-lost') {
+async function openRegions(page: Page, check: 'regions' | 'regions-long' | 'regions-lost' | 'regions-unread') {
   const sheet = await openTile(page, check);
-  await expect(check === 'regions-lost' ? sheet.getByText(/Not in your setting rules/) : sheet.getByRole('group', { name: 'Which table' })).toBeVisible();
+  const line = { 'regions-lost': /Not in your setting rules/, 'regions-unread': UNREAD } as Record<string, RegExp | string>;
+  await expect(line[check] ? sheet.getByText(line[check]) : sheet.getByRole('group', { name: 'Which table' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return sheet;
+}
+const UNREAD = 'Couldn’t read this place in your setting rules. It may have a second table.';
+
+/** Takes a turn, so the wandering check falls due, and taps its Hit in Notices: the full list of tables. */
+async function hitList(page: Page) {
+  await page.getByRole('button', { name: 'Next turn', exact: true }).click();
+  await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+  await page.getByRole('button', { name: /^Hit, Wandering beasts/ }).click();
+  return page.getByRole('dialog', { name: 'Wandering beasts, Hit' });
 }
 
 async function clean(page: Page) {
@@ -200,6 +210,29 @@ for (const { width, height } of SIZES) {
         await expect(sheet.getByText('Not in your setting rules: hill-beasts. Read it from your book.')).toBeVisible();
         await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/2434-regions-lost-${width}-${scheme}.png` });
+        await clean(page);
+      });
+
+      // Purpose 7 (#2434): the list that a Hit opens has both regions' tables, each "this region", and neither is likely.
+      test('a place in two regions: the list after a Hit', async ({ page }) => {
+        await (await openRegions(page, 'regions')).getByRole('button', { name: /^Close/ }).click();
+        const list = await hitList(page);
+        await expect(list.getByRole('button', { name: /^Marsh beasts, this region/ })).toBeVisible();
+        await expect(list.getByRole('button', { name: /^Hill beasts, this region/ })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/2434-regions-hit-${width}-${scheme}.png` });
+        await clean(page);
+      });
+
+      // Purpose 7 (#2434): a place that couldn't be read says that a second table may be missing, on the sheet and the list.
+      test('a place in two regions that could not be read', async ({ page }) => {
+        const sheet = await openRegions(page, 'regions-unread');
+        await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/2434-regions-unread-${width}-${scheme}.png` });
+        await clean(page);
+        await sheet.getByRole('button', { name: /^Close/ }).click();
+        const list = await hitList(page);
+        await expect(list.getByText(UNREAD)).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/2434-regions-unread-hit-${width}-${scheme}.png` });
         await clean(page);
       });
 

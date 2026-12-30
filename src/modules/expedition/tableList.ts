@@ -39,7 +39,7 @@ export function whyWords(candidate: TableCandidate, seasonName: (id: string) => 
  * `missing` lists the candidates and pins they don't. The place's own tables lead the candidates wherever they were
  * gathered (D12 puts the place first; the tables-row fault, 2026-11-18), so the likely one is the place's, not a
  * mode's, at a place that has its own. Where a region's table would lead and the place lies in two regions, no table is
- * the likely one (`tie`; #2434): the GM picks.
+ * the likely one (`tie`; #2434): the GM picks. Nor is a region's table while the place is not read (`unread`).
  */
 export function whichTables({
   pins,
@@ -47,12 +47,14 @@ export function whichTables({
   rest = [],
   known,
   seasonName,
+  unread = false,
 }: {
   pins: readonly string[];
   candidates: readonly TableCandidate[];
   rest?: readonly string[];
   known: (id: string) => boolean;
   seasonName?: (id: string) => string;
+  unread?: boolean;
 }): { rows: TableListRow[]; missing: string[]; tie: boolean } {
   const rows: TableListRow[] = [];
   const missing: string[] = [];
@@ -60,7 +62,7 @@ export function whichTables({
   const ordered = [...candidates.filter((c) => c.why === 'place'), ...candidates.filter((c) => c.why !== 'place')];
   const lead = ordered.find((c) => known(c.tableId));
   const tie = lead?.why === 'region' && ordered.some((c) => c.why === 'region' && c.tableId !== lead.tableId && known(c.tableId));
-  const likelyId = tie ? null : (lead?.tableId ?? null);
+  const likelyId = tie || (unread && lead?.why === 'region') ? null : (lead?.tableId ?? null);
   const candidateOf = (id: string) => ordered.find((c) => c.tableId === id) ?? null;
   const add = (id: string, pinned: boolean) => {
     if (seen.has(id)) return;

@@ -12,9 +12,10 @@ import { rowLeadsTo, rowNextChoices, tableLookup, type ReadTable } from '../modu
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { CreatureWords } from './CreatureBox.tsx';
-import { MissingTables, TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
+import { MissingTables, REGIONS_UNREAD, TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -69,7 +70,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
   const [path, setPath] = useState<Opened[]>([]);
   const resolved = useResolvedRows(() => mover()?.encounterTables().loadResolved() ?? Promise.resolve(null));
   const offer = now && mover()?.encounterTables();
-  if (!now || !offer) return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
+  if (!now || !offer || now.regions === 'reading') return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
   const { tables, describe } = offer;
   const first = now.tables.find((id) => id === picked) ?? (now.tie ? undefined : now.tables[0]);
   const opened: Opened[] = first === undefined ? [] : [{ id: first, choices: [] }, ...path];
@@ -88,7 +89,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
 
   return (
     <>
-      {path.length > 0 ? (
+      {opened.length > 1 ? (
         <button type="button" className="button-secondary" onClick={() => setPath(path.slice(0, -1))}>
           <Icon name="back" size={20} />
           Back
@@ -98,6 +99,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
           {now.check && <RollLine die={now.check.die ?? undefined}>{now.check.words}</RollLine>}
           {now.tables.length > 1 && <ButtonRow label="Which table" options={now.tables.map((id) => ({ value: id, label: nameOf(id) }))} value={first ?? null} onChange={setPicked} />}
           <MissingTables ids={now.missingRegion} />
+          {now.regions === 'unread' && <ErrorLine>{REGIONS_UNREAD}</ErrorLine>}
         </>
       )}
       {table && (

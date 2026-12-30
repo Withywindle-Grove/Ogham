@@ -29,8 +29,8 @@ export interface Situation {
   terrainId?: string | null;
   routeType?: string | null;
   region?: string | null;
-  /** The tables the place names beside its region's (`alsoTablesOf`; #2434). */
-  alsoRegionTables?: readonly string[];
+  /** The tables the place names beside its region's (`alsoTablesOf`; #2434); null: the pack's place is unread. */
+  alsoRegionTables?: readonly string[] | null;
   weatherTags?: readonly string[];
   tracks?: Readonly<Record<string, number>>;
   /**

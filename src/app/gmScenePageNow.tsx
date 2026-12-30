@@ -39,6 +39,8 @@ export interface EncounterNow {
   tie: boolean;
   /** Of `missing`, those a place in two regions names: said under the tables that are here (#2434). */
   missingRegion: readonly string[];
+  /** Whether the place names another region's table (#2434): still being read, or couldn't be read; null: known. */
+  regions: 'reading' | 'unread' | null;
   /** The column picked to start; null for the first. */
   column: string | null;
   /** Where the party is, for a row that opens a table by terrain. */
