@@ -14,7 +14,7 @@ import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.ts
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
-import { rollFace } from './WeaponInHand.tsx';
+import { FaceFigure, rollFace } from './WeaponInHand.tsx';
 import './ItemPopUp.css';
 
 /** How a weapon is used now, one side for each way (its grip, its stance, the kinds of arrow it has). */
@@ -243,7 +243,10 @@ function WeaponRolls({ rolls, figure }: { rolls: readonly AttackRoll[]; figure: 
         return (
           <section key={n} className="tile-surface item-popup__roll" aria-label={roll.line}>
             <p className="item-popup__figure">
-              <b>{face.figure}</b> {face.label}
+              <FaceFigure face={face} size={24}>
+                <b>{face.figure}</b>
+              </FaceFigure>{' '}
+              {face.label}
             </p>
             {roll.lineNote && <p className="item-popup__note">{roll.lineNote}</p>}
             {/* One die reads "d6", as the figure above it does (99-P18). */}

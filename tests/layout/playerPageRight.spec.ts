@@ -205,7 +205,7 @@ for (const scheme of ['light', 'dark'] as const) {
               const [wholeName, , whole] = [...tile.querySelectorAll('.pinned-check__ruler > *')].map((el) => el.getBoundingClientRect().width);
               const room = tile.querySelector('.pinned-check__ruler')!.getBoundingClientRect().width;
               const shown = tile.querySelector(':scope > .pinned-check__figure')!;
-              return { label: tile.getAttribute('aria-label')!, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
+              return { label: tile.getAttribute('aria-label')!, dice: shown.querySelector('.die-glyph--d100') !== null, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
             }),
           );
           expect(tiles.map((t) => t.label)).toEqual(['Hark, 6 or more on d6, 4+ when wading', 'Climb, 35%', 'Sound the water, 9 or more on d12', 'Forage, 2-in-6']);
@@ -216,6 +216,8 @@ for (const scheme of ['light', 'dark'] as const) {
           }
           expect(tiles[0]!.shown).toBe(tiles[0]!.fits ? '6+ on 1d6' : '6+');
           expect(tiles[2]!.shown).toBe(tiles[2]!.fits ? '9+ on 1d12' : '9+');
+          // A percent has its two dice where the line stays whole, and stands alone where it would not (#2555).
+          expect(tiles[1]!.dice).toBe(tiles[1]!.fits);
           if (size.width === 1180 && text === 'standard') expect([tiles[0]!.shown, tiles[2]!.shown]).toEqual(['6+ on 1d6', '9+']);
           expect(await formsSeen(page)).toEqual(tiles.map((t) => [t.label, [t.shown]]));
           await save(page, `player-right-checks-${text}-${at}`);

@@ -12,14 +12,12 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
-import { applySheetLayout } from '../modules/characters/fields.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { campaignPresets, defaultChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { setupKindredReading } from '../modules/library/kindredLines.ts';
-import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
@@ -76,8 +74,6 @@ export function NewCampaign({
   const [aboutCompanies, setAboutCompanies] = useState(false);
   const [importing, setImporting] = useState<ReadPack | null>(null);
   const [busy, setBusy] = useState(false);
-  // "Use this sheet layout" for picked setting rules that have one: offered on the last step, on by default there.
-  const [useLayout, setUseLayout] = useState(true);
   const [halfDone, setHalfDone] = useState<{ campaign: OpenCampaign; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -331,7 +327,7 @@ export function NewCampaign({
       const attached = await runCommand(registry, db, gm, attachPack, { campaignId: campaign.id, packId: pack.id, optionChoices: choices[pack.id] ?? {} });
       if (!attached.ok) missed.push(pack.name);
     }
-    // The starting settings first: they replace the settings, and the sheet layout may add to them ("HP is asked").
+    // The starting settings first: they replace the settings, and a pack's fields may add to them later ("HP is asked").
     // With the GM's picks for the ruleKey groups (one choice per group, 07), kept by pack id.
     const picksMade = Object.fromEntries(Object.entries(groupPicks).filter(([, packId]) => picked.includes(packId)));
     const saved = await runCommand(registry, db, gm, updateCampaign, {
@@ -342,12 +338,7 @@ export function NewCampaign({
         ...(Object.keys(picksMade).length > 0 ? { ruleGroups: picksMade } : {}),
       },
     });
-    // Only if the GM saw the offer (the last step) and left it on.
-    const layout = step === STEPS.length - 1 && useLayout ? chosen.flatMap((pack) => layoutFields(entries[pack.id] ?? [])) : [];
-    if (layout.length > 0) {
-      const laidOut = await runCommand(registry, db, gm, applySheetLayout, { campaignId: campaign.id, fields: layout });
-      if (!laidOut.ok) missed.push('the sheet layout');
-    }
+    // The packs' character fields come when the campaign opens (`useFieldsFromPacks`, #2572).
     setBusy(false);
     if (missed.length === 0 && saved.ok) return onCreated(campaign);
     const parts = [
@@ -389,7 +380,6 @@ export function NewCampaign({
     );
   }
 
-  const withLayout = chosen.filter((pack) => layoutFields(entries[pack.id] ?? []).length > 0);
   const counter = (at: number) => ({ at, of: STEPS.length });
 
   if (step === 1) {
@@ -457,23 +447,6 @@ export function NewCampaign({
           onCreate={() => void create()}
           busy={busy}
           counter={counter(3)}
-          after={
-            withLayout.length > 0 && (
-              <div className="field">
-                <label className="new-campaign__layout">
-                  <input type="checkbox" checked={useLayout} onChange={(event) => setUseLayout(event.target.checked)} />
-                  <span>Use the sheet layout from {withLayout.map((pack) => pack.name).join(', ')} for characters</span>
-                </label>
-                <p className="auth__meta">
-                  {withLayout
-                    .flatMap((pack) => layoutFields(entries[pack.id] ?? []))
-                    .map((field) => (field.label ?? field.key ?? '').trim())
-                    .filter(Boolean)
-                    .join(', ')}
-                </p>
-              </div>
-            )
-          }
         />
         {aboutCompanies && <CompaniesAbout onClose={() => setAboutCompanies(false)} />}
         {tip}

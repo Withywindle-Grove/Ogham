@@ -187,7 +187,7 @@ import {
 } from "./FigureSheets.tsx";
 import { tierWords } from "./packHelpers.ts";
 import { savesLine, savesShortLine, scoresLine, scoresShortLine, skillsLine, type RollLine } from "../modules/library/rolls.ts";
-import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
+import { rollWhen, saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
 import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
 import { usePhone } from "./useWide.ts";
@@ -2482,6 +2482,7 @@ function SheetView({
             )
           }
           {...(r.roll ? rollRowValue(r.roll) : { value: r.figure || undefined })}
+          {...(r.roll?.when ? { sub: rollWhen(r.roll) } : {})}
           openLabel={r.said}
           {...(r.onOpen ? { onOpen: r.onOpen } : {})}
         />
