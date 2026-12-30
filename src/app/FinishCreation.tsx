@@ -67,7 +67,7 @@ export function finishSteps({
   fields?: unknown;
 }): { id: string; name: string }[] {
   // Weapon skills come back to To finish whenever picks are unspent, after a level-up too (the ruling, 2026-11-01).
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const unspent = weapons ? weapons.allowed - picksUsed(weaponSkillsOf(weaponSkills), weapons.proficiency) : 0;
   // A trait list put off lands on the card under the list's id (M5b step 0b); its line shows the list's name. The
   // list a per-race field points at follows the race (m5b-0c slice 6, cr-17).
@@ -135,7 +135,7 @@ export function FinishCreation({
   // the step has closed is the error toast (92-10).
   const { tip, refuse, failed } = useRefusal();
   const [open, setOpen] = useState<string | null>(null);
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
@@ -296,6 +296,7 @@ export function FinishCreation({
           <WeaponSkillsStep
             groups={weapons.groups}
             restricted={weapons.restricted}
+            raceRefused={weapons.raceRefused}
             proficiency={weapons.proficiency}
             allowed={weapons.allowed}
             damageRule={weapons.damage}
@@ -425,9 +426,9 @@ export function ExpertisePopUp({
  * The full sheet's weapon skills row (the ruling, 2026-11-01): "Weapon skills · Reed spear, Eel knife · specialised",
  * with ⓘ for the pack's rule and the penalty. Only while the setting's weapon proficiency is on and something is picked.
  */
-export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; level: number; weaponSkills: unknown }) {
+export function WeaponSkillsLine({ setting, classRef, raceRef, level, weaponSkills }: { setting: CampaignSetting | null; classRef: string | null; raceRef: string | null; level: number; weaponSkills: unknown }) {
   const [about, setAbout] = useState(false);
-  const weapons = weaponSetup(setting, classRef, level);
+  const weapons = weaponSetup(setting, classRef, raceRef, level);
   const picks = weaponSkillsOf(weaponSkills);
   if (!weapons || !setting || picks.length === 0) return null;
   const name = (itemId: string) => entryByRef(setting.items, 'item', itemId)?.name ?? itemId;
@@ -435,7 +436,12 @@ export function WeaponSkillsLine({ setting, classRef, level, weaponSkills }: { s
   const penalty = p.penalty !== 0 ? `A weapon you haven't picked: ${p.penalty > 0 ? '+' : ''}${p.penalty} to hit.` : '';
   // A pick outside the class (a GM-approved exception, R3-5) says its cost in place (as-8): "Bog sling (not your class’s
   // weapon, usable at −2 to hit)".
-  const outside = (itemId: string) => (penaltyWords(p) && !!entryByRef(weapons.restricted, 'item', itemId) ? ` (not your class’s weapon, ${penaltyWords(p)})` : '');
+  // One that only the race refuses says that (#2638), with no cost: the attack counts none for it.
+  const outside = (itemId: string) => {
+    if (penaltyWords(p) && entryByRef(weapons.restricted, 'item', itemId)) return ` (not your class’s weapon, ${penaltyWords(p)})`;
+    const { raceRefused } = weapons;
+    return raceRefused && entryByRef(raceRefused.weapons, 'item', itemId) ? ` (${raceRefused.name} can’t use it)` : '';
+  };
   const rule = about && (
     <Dialog label="Weapon skills" onClose={() => setAbout(false)}>
       {p.note && <p>{p.note}</p>}

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
-import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
+import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, weaponRulesIn, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
@@ -67,12 +67,6 @@ export interface EquipContext {
   item?: (id: string) => Value | null;
   /** The rules sets' weapon rules (07 `weaponRules`, eq-7), the pack on top first; null without any. */
   weaponRules?: Value;
-}
-
-/** The rules sets' weapon rules, the pack on top first (so its rule for a category is found first). */
-export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Value {
-  const rules = [...setting.rulesSets].reverse().flatMap((r) => (Array.isArray(r.weaponRules) ? (r.weaponRules as Value[]) : []));
-  return rules.length > 0 ? rules : null;
 }
 
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */

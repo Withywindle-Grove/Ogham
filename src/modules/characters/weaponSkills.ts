@@ -175,15 +175,19 @@ export const skillIdOf = (item: ItemLike): string => text(item.data.baseId) || i
 
 /**
  * What the step offers: the weapon types the class may use (never a variant or an improvised weapon, R3-12), grouped
- * by the pack's item category; and those it may not.
+ * by the pack's item category; and those it may not. `raceRefuses` says that the character's race may not use a
+ * weapon: such a weapon is never offered, whatever the class allows (#2638), and is in `raceRefused`, in `restricted` too
+ * when the class refuses it as well.
  */
 export function weaponChoices(
   items: readonly ItemLike[],
   klass: Record<string, unknown>,
   categoryName: (id: string) => { name: string; order: number } | undefined,
-): { groups: { name: string; items: ItemLike[] }[]; restricted: ItemLike[] } {
+  raceRefuses: (item: ItemLike) => boolean = () => false,
+): { groups: { name: string; items: ItemLike[] }[]; restricted: ItemLike[]; raceRefused: ItemLike[] } {
   const weapons = items.filter((w) => isWeapon(w) && !isNotAWeaponType(w));
-  const usable = weapons.filter((w) => classMayUse(klass, w));
+  const raceRefused = weapons.filter(raceRefuses).sort((a, b) => a.name.localeCompare(b.name));
+  const usable = weapons.filter((w) => classMayUse(klass, w) && !raceRefused.includes(w));
   const byCat = new Map<string, ItemLike[]>();
   for (const w of usable) {
     const cat = text(w.data.category);
@@ -193,7 +197,7 @@ export function weaponChoices(
     .map(([id, list]) => ({ id, name: categoryName(id)?.name ?? (id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Weapons'), order: categoryName(id)?.order ?? 999, items: [...list].sort((a, b) => a.name.localeCompare(b.name)) }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
     .map(({ name, items: list }) => ({ name, items: list }));
-  return { groups, restricted: weapons.filter((w) => !classMayUse(klass, w)).sort((a, b) => a.name.localeCompare(b.name)) };
+  return { groups, restricted: weapons.filter((w) => !classMayUse(klass, w)).sort((a, b) => a.name.localeCompare(b.name)), raceRefused };
 }
 
 /** Whether the owner may make this change after approval: only adding unspecialised picks (the database agrees). */

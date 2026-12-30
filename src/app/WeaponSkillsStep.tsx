@@ -4,7 +4,8 @@
 // pick row each, grouped by category, under a count line "Pick 2 · 1 of 2 picked" from `weaponProficiency` at the
 // starting level; Other… at the foot for a weapon the list doesn't have. With the specialisation option on, the count
 // line says so, the pack's rule is in the why-line, and a second Pick on a picked weapon marks it Specialised ✓✓ (a
-// third unpicks). The weapons the class may not use sit in a folded group when restricted weapons are on, the pack's
+// third unpicks). The weapons the race may not use sit in a fold of their own, to read and never to pick (#2638): the race
+// stops the character wielding them, whatever the options. The weapons the class may not use sit in a folded group when restricted weapons are on, the pack's
 // rule as its line; each can be picked (R3-5, the closed class's path): it carries the sign and "Needs the GM's special
 // approval", and the GM's card lists it with the pack's rule as the why. The row opens the weapon's full entry with the same button. Opens from creation and from the To finish card.
 // After approval the owner only adds (the picks already made stay), so a tap on one of those explains instead.
@@ -67,6 +68,7 @@ const pageOf = (weapon: Weapon) => (typeof weapon.data.source === 'string' ? wea
 export function WeaponSkillsStep({
   groups,
   restricted,
+  raceRefused,
   proficiency,
   allowed,
   chosen,
@@ -85,6 +87,8 @@ export function WeaponSkillsStep({
 }: {
   groups: { name: string; items: Weapon[] }[];
   restricted: Weapon[];
+  /** The weapons the race may not use, with its name and the pack's words on that (#2638): listed to read, never picked. */
+  raceRefused: { name: string; note: string; weapons: Weapon[] } | null;
   proficiency: Proficiency;
   /** How many picks this level allows. */
   allowed: number;
@@ -123,14 +127,20 @@ export function WeaponSkillsStep({
   const sp = proficiency.specialisation;
   const lockedWords = 'Only the GM can change a weapon skill once the character is approved.';
   // Every weapon the step lists: the class's, then those it may not use (pickable with the sign, R3-5).
-  const shownRestricted = proficiency.restricted ? restricted : [];
+  const raceWeapon = (itemId: string) => ofKindByRef(raceRefused?.weapons ?? [], 'item', itemId);
+  const raceWhy = (name: string) => `${raceRefused?.name ?? ''} can't use ${name}`;
+  const shownRestricted = proficiency.restricted ? restricted.filter((w) => !raceWeapon(w.packEntryId)) : [];
   const all = [...groups.flatMap((g) => g.items), ...shownRestricted];
   const isRestricted = (itemId: string) => !!ofKindByRef(shownRestricted, 'item', itemId);
   // Read once as the step opens: the fold starts open only with a pick inside (a pick is never hidden).
   const [restrictedOpen] = useState(() => chosen.some((p) => isRestricted(p.itemId)));
+  // A weapon the list doesn't offer, for a pick saved before (#2638): the race's, else the class's with its fold off.
+  const unlisted = (itemId: string) => raceWeapon(itemId) ?? ofKindByRef(restricted, 'item', itemId);
   // A typed Other… keeps its name as its id (ct-8).
-  const nameOf = (itemId: string) => ofKindByRef(all, 'item', itemId)?.name ?? itemId;
+  const nameOf = (itemId: string) => ofKindByRef(all, 'item', itemId)?.name ?? unlisted(itemId)?.name ?? itemId;
   const typed = picks.filter((p) => p.other || !ofKindByRef(all, 'item', p.itemId));
+  // The race's fold: a pick saved before stays among the picks instead, so it can be taken off.
+  const raceToRead = (raceRefused?.weapons ?? []).filter((w) => !picks.some((p) => idsOfEntry(w).includes(p.itemId)));
   const count = weaponCountLine(picks, proficiency, allowed);
   const pickedWords = (pick: WeaponSkill | undefined) => (pick?.specialised ? 'Specialised ✓✓' : undefined);
 
@@ -146,7 +156,8 @@ export function WeaponSkillsStep({
       return setPicks([...picks, other ? { itemId, other: true as const } : { itemId }]);
     }
     if (locked.includes(itemId)) return refuse(lockedWords);
-    if (!sp || picked.specialised) return setPicks(picks.filter((p) => p !== picked));
+    // One the race may not use, saved before (#2638), only comes off: no more picks are spent on it.
+    if (!sp || picked.specialised || raceWeapon(itemId)) return setPicks(picks.filter((p) => p !== picked));
     // One weapon at most: specialising this one moves it from another.
     const plain = (p: WeaponSkill): WeaponSkill => (p.other ? { itemId: p.itemId, other: true as const } : { itemId: p.itemId });
     const others = picks.map((p) => (p.specialised ? plain(p) : p));
@@ -172,7 +183,7 @@ export function WeaponSkillsStep({
     name: carried.includes(w.packEntryId) ? `${w.name}, in your pack` : w.name,
     blurb: blurbOf(w.data) || weaponLine(w, damageRule),
   }));
-  const open = opened ? all.find((w) => w.packEntryId === opened) : undefined;
+  const open = opened ? [...all, ...raceToRead].find((w) => w.packEntryId === opened) : undefined;
   // The weapon's full entry (R3-10): the pack's description, qualities, damage and use, cost, weight, source; Pick.
   const panel = open ? (
     <ItemEntry
@@ -181,10 +192,14 @@ export function WeaponSkillsStep({
       rulesSets={rulesSets}
       picked={picks.some((p) => idsOfEntry(open).includes(p.itemId))}
       pickedLabel={pickedWords(picks.find((p) => idsOfEntry(open).includes(p.itemId)))}
-      onPick={() => {
-        tap(open.packEntryId, open.name);
-        setOpened(null);
-      }}
+      {...(raceWeapon(open.packEntryId)
+        ? { closed: { why: raceWhy(open.name), note: raceRefused?.note ?? '' } }
+        : {
+            onPick: () => {
+              tap(open.packEntryId, open.name);
+              setOpened(null);
+            },
+          })}
       onClose={() => setOpened(null)}
     />
   ) : null;
@@ -233,24 +248,55 @@ export function WeaponSkillsStep({
           })}
         </PickGroup>
       ))}
-      {typed.map((pick) => (
-        <PickRow key={pick.itemId} name={pick.itemId} blurb="Typed in by you" picked pickedLabel={pickedWords(pick)} onPick={() => tap(pick.itemId, pick.itemId, true)} />
-      ))}
+      {typed.map((pick) => {
+        // A saved pick the list no longer offers (the race may not use it, #2638) keeps its name and says why.
+        const weapon = pick.other ? undefined : unlisted(pick.itemId);
+        const name = weapon?.name ?? pick.itemId;
+        return (
+          <PickRow
+            key={pick.itemId}
+            name={name}
+            blurb={weapon ? weaponLine(weapon) || undefined : 'Typed in by you'}
+            fit={weapon && raceWeapon(pick.itemId) ? [{ text: raceWhy(name), warn: true }] : undefined}
+            picked
+            pickedLabel={pickedWords(pick)}
+            onPick={() => tap(pick.itemId, name, !weapon)}
+          />
+        );
+      })}
       <OtherRow
         label="A weapon the list doesn't have"
         blurb="Type its name; it counts as one pick."
         onAdd={(name) => {
           const listed = all.find((w) => w.name.toLowerCase() === name.toLowerCase());
+          const refused = raceRefused?.weapons.find((w) => w.name.toLowerCase() === name.toLowerCase());
+          if (refused) return refuse(`${raceWhy(refused.name)}.`);
           const id = listed?.packEntryId ?? name;
           if (picks.some((p) => p.itemId.toLowerCase() === id.toLowerCase())) return refuse(`${listed?.name ?? name} is picked already.`);
           tap(id, listed?.name ?? name, !listed);
         }}
         onEmpty={() => refuse('Type a name first, then tap Add.')}
       />
-      {proficiency.restricted && restricted.length > 0 && (
+      {raceRefused && raceToRead.length > 0 && (
+        <FoldedGroup label={`${raceRefused.name} can't use: ${raceToRead.length}`} note={raceRefused.note || undefined}>
+          {raceToRead.map((weapon) => (
+            <PickRow
+              key={weapon.packEntryId}
+              name={weapon.name}
+              blurb={weaponLine(weapon) || undefined}
+              source={pageOf(weapon) || undefined}
+              picked={false}
+              closed
+              onPick={() => setOpened(weapon.packEntryId)}
+              onOpen={() => setOpened(opened === weapon.packEntryId ? null : weapon.packEntryId)}
+            />
+          ))}
+        </FoldedGroup>
+      )}
+      {proficiency.restricted && shownRestricted.length > 0 && (
         // Collapsed under its fold row, the pack's rule text its line (R3-5); each row pickable with the sign.
-        <FoldedGroup label={`Not your class's weapons: ${restricted.length}`} note={proficiency.restricted.note || undefined} open={restrictedOpen}>
-          {restricted.map((weapon) => {
+        <FoldedGroup label={`Not your class's weapons: ${shownRestricted.length}`} note={proficiency.restricted.note || undefined} open={restrictedOpen}>
+          {shownRestricted.map((weapon) => {
             const pick = picks.find((p) => idsOfEntry(weapon).includes(p.itemId));
             return (
               <PickRow

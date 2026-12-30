@@ -15,11 +15,11 @@ type Value = Parameters<typeof classAllowsWeapon>[0];
 /** Null: the setting or the class has no such rule, or it is off (`weaponSetup` decides, as on the full sheet). */
 export function weaponSkillsDetail(
   setting: CampaignSetting | null,
-  character: { classRef: string | null; level: number; weaponSkills?: unknown },
+  character: { classRef: string | null; raceRef: string | null; level: number; weaponSkills?: unknown },
   /** The class form the character is in (eq-8) and the setting's weapon rules (eq-7): the class's verdict reads both. */
   { formId, weaponRules }: { formId: string | null; weaponRules: Rules },
 ): WeaponSkillsInput | null {
-  const setup = weaponSetup(setting, character.classRef, character.level);
+  const setup = weaponSetup(setting, character.classRef, character.raceRef, character.level);
   const klass = setting ? entryByRef(setting.all, 'class', character.classRef)?.data : undefined;
   if (!setting || !setup || !klass) return null;
   const { proficiency } = setup;

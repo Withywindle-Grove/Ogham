@@ -822,7 +822,7 @@ function CreateCharacterSteps({
         : null;
     const languagesStep = !!languagePlan && languagesStepExists(languagePlan);
     const languagesHere = choice ? languagesStep : !!languagesField && offeredLanguages.length > 0;
-    const weapons = choice ? weaponSetup(setting, choice.klass.packEntryId, atLevel) : null;
+    const weapons = choice ? weaponSetup(setting, choice.klass.packEntryId, choice.race?.packEntryId ?? null, atLevel) : null;
     // Expertise (G-208, ex-3, ct-10): only while the class's points are in force (its option on).
     const expertise = choice ? expertiseSetup(choice.klass.data, rs) : null;
     const raceId = choice && setting ? (choice.race?.packEntryId ?? classRace(choice.klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null;
@@ -1599,6 +1599,7 @@ function CreateCharacterSteps({
           key="weaponSkills"
           groups={weapons.groups}
           restricted={weapons.restricted}
+          raceRefused={weapons.raceRefused}
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
