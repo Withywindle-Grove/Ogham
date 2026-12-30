@@ -1,2 +1,2 @@
 - 2026-12-30 — [packs] A trait list's row marked `instruction: true` asks for two picks in its own place; the field keeps the two results alone, and the row only while its rolls are put off (technical, from the pack's own mark; svp-1) — the row was saved as if it were a skill — `07`
-- 2026-12-30 — [sheet] Edit shows each pick of a field that holds several, with Remove and Add one (svp-2; the look waits for Francis) — Edit held one pick, so a change lost the others — `06`
+- 2026-12-30 — [sheet] Edit shows each pick of a field that holds several, with Remove and Add one (svp-2; the look approved by Francis on a card, 30 Dec 2026, 12:41 UTC, not a word to merge) — Edit held one pick, so a change lost the others — `06`
