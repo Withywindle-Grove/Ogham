@@ -26,6 +26,7 @@ import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { levelsWaiting } from '../modules/characters/levelUpPreview.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import { RuleBookButton } from '../ui/RuleBookButton.tsx';
@@ -248,7 +249,11 @@ function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
       </span>
       <span className="level-need__words">
         <b className="level-need__name">{need.words}</b>
-        {need.sub && <span className="level-need__sub">{need.sub}</span>}
+        {need.sub && (
+          <span className="level-need__sub">
+            <DiceWords>{need.sub}</DiceWords>
+          </span>
+        )}
       </span>
       {need.rules ? (
         <RuleBookButton label={`Rules for ${need.rules.title.toLowerCase()}`} onOpen={onRules} />

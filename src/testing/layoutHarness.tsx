@@ -2922,9 +2922,11 @@ if (p1Page && p1Head) {
   // `previewmessy`: a long-named new ability, and 12 What changes rows. `previewgarb` (#1378): as `previewset`, and Wren
   // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
   // level 4. `previewroll` (#2404; 106-7): in place of the knack, one more marsh rite, rolled on the class's table of six;
-  // Wren has the first. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll') {
+  // Wren has the first. `previewmany` (#2514): four choices, a chance that changes under a long name with no line and
+  // under a one-sentence line, and figures of 0 and 999. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll') {
     const messy = levelUpFlag === 'previewmessy';
+    const many = levelUpFlag === 'previewmany';
     const rolled = levelUpFlag === 'previewroll';
     const set = levelUpFlag === 'previewset' || levelUpFlag === 'previewgarb';
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
@@ -2933,7 +2935,7 @@ if (p1Page && p1Head) {
     const data = warden.data as Record<string, unknown>;
     const rows = data.progression as Record<string, unknown>[];
     const row4 = {
-      level: 4, hitDice: '4d8', attack: 2, saves: { mire: 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
+      level: 4, hitDice: '4d8', attack: many ? 999 : 2, saves: { mire: many ? 0 : 10, drown: 11, fever: 12, wisp: 13, barrow: 14 },
       ...(set ? { hpGain: { fixed: 2, addCon: false } } : {}),
       ...(levelUpFlag === 'previewgarb' ? { spellSlots: [1, 1] } : {}),
     };
@@ -2951,7 +2953,13 @@ if (p1Page && p1Head) {
       abilities: [
         ...(data.abilities as unknown[]),
         { name: messy ? longName : 'Beacon call', fromLevel: 4, uses: { count: 1, per: 'day' }, notes: 'Your lantern’s light reaches twice as far for a turn.' },
-        { name: 'Hark', notes: 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
+        { name: 'Hark', notes: many ? 'When wading, and only while the lantern is hooded.' : 'When wading.', byLevel: [{ level: 1, chance: '6+ on d6' }, { level: 4, chance: '5+ on d6' }] },
+        ...(many
+          ? [
+              { name: 'Read the reeds, the slow currents and the far herons', byLevel: [{ level: 1, chance: '6+ on d6 by day, 6 on d6 by night' }, { level: 4, chance: '5+ on d6 by day, 5+ on d6 by night' }] },
+              { name: 'Wade', byLevel: [{ level: 1, chance: '1 in 6' }, { level: 4, chance: '2 in 6' }] },
+            ]
+          : []),
       ],
     };
     if (levelUpFlag === 'previewgarb') {
@@ -2981,6 +2989,13 @@ if (p1Page && p1Head) {
       add('spellList', { id: 'marsh-rites', name: 'Marsh rites', levels: [{ level: 1, spells: rites.map(([id]) => id) }] });
       add('table', { id: 'first-rite', name: 'Marsh rites', die: 'd6', gmOnly: false, rows: rites.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
       Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { spell_book: ['still-water'] });
+    }
+    if (many) {
+      for (const [id, name] of [['lantern-oath', 'Lantern oath'], ['old-road-song', 'A song of the old road'], ['tool-of-the-trade', 'A tool of the trade']] as const)
+        world.tables.library_entries.push({
+          id: `entry-pack-p1-fen-traitList-${id}`, pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: id, name,
+          data: { id, name, atLevels: [4], forClasses: ['lantern-warden'], source: 'p. 23', entries: [{ id: `${id}-1`, name: 'The first', blurb: 'As the elders tell it.' }, { id: `${id}-2`, name: 'The second', blurb: 'As the young tell it.' }] },
+        });
     }
     if (!set && !rolled) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
@@ -3019,6 +3034,8 @@ if (p1Page && p1Head) {
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
   // train for level 4, waiting in Waiting for you on the Players tab and behind the GM's Notices (75-D4, redrawn 17 Dec).
+  // `gm-nomentors` and `gm-failed` (#2514): as `gm`, with no mentor yet, and the mentors' read failing.
+  // `nomentors`: as `plan`, with no mentor shown.
   // `gm-town`: the same, the party back from its last expedition at a wayside inn marked Safe, so the GM's place page
   // shows, the Mentors list under its party tile (review of #1049, Important 7; 92-1). Invented names only.
   const trainingFlag = new URLSearchParams(window.location.search).get('training');
@@ -3047,6 +3064,12 @@ if (p1Page && p1Head) {
       mentor('mentor-bartholomew', 'Bartholomew Reedwater-Finch of the Lower Fens', ['lantern-warden'], 5, 'A reed hut past the third causeway, where the eels sleep'),
       mentor('mentor-fenn', 'Brother Fenn', ['hedge-caster'], 6, 'The Mill House'),
     );
+    if (trainingFlag === 'nomentors' || trainingFlag === 'gm-nomentors') world.tables.mentors.length = 0;
+    if (trainingFlag === 'gm-failed') {
+      const stand = world.db as unknown as { from: (table: string) => unknown };
+      const read = stand.from.bind(world.db);
+      stand.from = (table: string) => (table === 'mentors' ? { select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) } : read(table));
+    }
     if (trainingFlag === 'gm-town') {
       world.tables.expeditions.push({ id: 'expedition-p1-done', campaign_id: campaignId, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [p1Id], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-10T09:00:00Z' });
       world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });

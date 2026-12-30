@@ -98,17 +98,34 @@
   row-gap: var(--space-1);
 }
 
+/* The words ask for a share of the row only, so a sentence under the name does not push a short change down. */
+.level-up .list-row--action .list-row__text {
+  flex-basis: 40%;
+}
+
+/* A long change wraps inside its own part and never runs under Read. */
 .level-up .list-row--action .list-row__value {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  text-align: start;
+  white-space: normal;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* The figures' columns stand together at the right; a figure in words ("Lantern-keeper of the far marches") wraps in its
    own column, so that a phone never loses the last one. */
 .level-up__figures :is(th, td).book-table__figure {
-  inline-size: 25%;
+  padding-inline-start: var(--space-4);
   overflow-wrap: break-word;
   text-align: end;
   white-space: normal;
+}
+
+@media (max-width: 599px) {
+  .level-up__figures :is(th, td).book-table__figure {
+    inline-size: 25%;
+    padding-inline-start: var(--space-1);
+  }
 }
 
 /* The foot: what is left at the left, Confirm level N filling the right half, one under the other on a phone (#2514); it

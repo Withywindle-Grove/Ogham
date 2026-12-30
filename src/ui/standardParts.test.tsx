@@ -100,12 +100,13 @@ describe('dice in words (ds-3)', () => {
     expect(splitDice('Toad6 and d6s')).toEqual([{ kind: 'words', text: 'Toad6 and d6s' }]);
   });
 
-  // Purpose: "N in M" is a die only in the chance form rule text uses, at the end of the line or before punctuation;
-  // followed by a word it is a count ("1 in 4 doors") and stays words, as does a longer number ("1 in 60").
+  // Purpose: "N in M" is a die only in the chance form rule text uses, at the end of the line, before punctuation or
+  // before the arrow of a change ("1 in 6 → 2 in 6": both have their die, #2514); followed by a word it is a count ("1 in 4 doors") and stays words, as does a longer number ("1 in 60").
   it('reads N in M as a die only in the chance form', () => {
     expect(splitDice('The harbour check: 2 in 6, every second turn.').filter((p) => p.kind === 'die')).toEqual([{ kind: 'die', text: '2 in 6', die: 6 }]);
     expect(splitDice('Lost on 1 in 6').filter((p) => p.kind === 'die')).toEqual([{ kind: 'die', text: '1 in 6', die: 6 }]);
     expect(splitDice('Lost on 1 in 6 (the reeds).').filter((p) => p.kind === 'die')).toEqual([{ kind: 'die', text: '1 in 6', die: 6 }]);
+    expect(splitDice('1 in 6 → 2 in 6').filter((p) => p.kind === 'die').map((p) => p.text)).toEqual(['1 in 6', '2 in 6']);
     expect(splitDice('About 1 in 4 doors is barred.')).toEqual([{ kind: 'words', text: 'About 1 in 4 doors is barred.' }]);
     expect(splitDice('Only 1 in 60 return.')).toEqual([{ kind: 'words', text: 'Only 1 in 60 return.' }]);
   });
