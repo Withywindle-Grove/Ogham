@@ -3,8 +3,8 @@
 // src/testing/scenarios/playerMarks.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.keep_send_place from 20261226021543_m7_1658_put_away_archive_notes.sql
 // mirrors: public.send_places from 20261226021630_fix_2077_place_in_doubt.sql
-// mirrors: private.mark_for_me from 20261226021607_m12_1796_trap_state.sql
-// mirrors: public.write_player_notes from 20261226021543_m7_1658_put_away_archive_notes.sql
+// mirrors: private.mark_for_me from 20270102000900_db_2487_repeated_request_check.sql
+// mirrors: public.write_player_notes from 20270102000900_db_2487_repeated_request_check.sql
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;
