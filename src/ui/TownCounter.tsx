@@ -6,6 +6,7 @@
 //     button. On a phone the count and the button take the line under the name.
 // The GM's variant (#2260, M50): an eye beside ✕ (`eye`), who has the place (`keeper`), no foot (`onLeave` is ✕'s alone,
 // `noFoot`), a third head over the buttons, and a row that opens nothing.
+// Sell's variant (#2263, M49; `selling`): no band, as its pop-up has the title; the count stands before the sum.
 // On a phone that table (`counter-table--gm`) has the name on a line of its own, what stands beside it and the button under it.
 import { Fragment, type ReactNode } from 'react';
 import { BookTable } from './BookTable.tsx';
@@ -85,16 +86,17 @@ export interface CounterRow {
   act?: ReactNode;
 }
 
-/** `head`: the words over the names and over what stands beside them, and (the GM's) over the buttons. */
-export function CounterTable({ title, head, rows }: { title: string; head: readonly [string, string, string?]; rows: readonly CounterRow[] }) {
+/** `head`: the words over the names and over what stands beside them, and (the GM's) over the buttons. `selling`: Sell's variant. */
+export function CounterTable({ title, head, rows, selling = false }: { title: string; head: readonly [string, string, string?]; rows: readonly CounterRow[]; selling?: boolean }) {
   const [names, beside, acts = ''] = head;
   return (
     <BookTable
       title={title}
-      head={[names, beside, '', acts]}
-      stack={['', '', 'counter-table__count', 'counter-table__act']}
-      wordsColumn={[0, 1]}
-      className={acts ? 'counter-table counter-table--gm' : 'counter-table'}
+      bar={!selling}
+      head={selling ? [names, '', beside, acts] : [names, beside, '', acts]}
+      stack={selling ? ['', 'counter-table__count', 'counter-table__sum', 'counter-table__act'] : ['', '', 'counter-table__count', 'counter-table__act']}
+      wordsColumn={selling ? [0, 2] : [0, 1]}
+      className={`counter-table${acts ? ' counter-table--gm' : ''}${selling ? ' counter-table--sell' : ''}`}
       rows={rows.map((row) => [
         <Fragment key={row.key}>
           {row.onOpen ? (
@@ -106,8 +108,7 @@ export function CounterTable({ title, head, rows }: { title: string; head: reado
           )}
           {row.under && <span className="counter-table__under">{row.under}</span>}
         </Fragment>,
-        row.beside,
-        row.count ?? null,
+        ...(selling ? [row.count || null, row.beside] : [row.beside, row.count ?? null]),
         row.act ?? null,
       ])}
     />
@@ -118,7 +119,7 @@ export function CounterTable({ title, head, rows }: { title: string; head: reado
 export function CounterWords({ words, price = '' }: { words: string; price?: string }) {
   return (
     <span className="counter-words">
-      <span className="counter-words__quiet">{words}</span>
+      {words && <span className="counter-words__quiet">{words}</span>}
       {price && <span className="counter-words__price">{price}</span>}
     </span>
   );

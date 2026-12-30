@@ -1,0 +1,6 @@
+- 2026-12-30 — [ui] Ask in a shop's row asks for one of the thing; there is no count beside it — Why: the pictures M43 and M138 draw none — Claude — #2261
+- 2026-12-30 — [ui] Sell keeps its word on its button, and what the player gets stands beside it — Why: twn-64 puts the price in the button for paying only — Claude — #2263
+- 2026-12-30 — [ui] On a phone Sell's sum stands beside the name, with the count and the button under them; M49 draws all three on one line — Why: the app's own stepper is wider than the drawn one, and the button covered the sum — Claude — #2263
+- 2026-12-30 — [ui] The GM's price has one number for each coin, as the approved ask at a service has — Why: M43 has one stepper for the price, and a price of several coins cannot be set with it — Claude — #2261
+- 2026-12-30 — [ui] ✕ on an ask's notice hides it on this device until the campaign opens again; the ask stays unanswered — Why: a notice that cannot go would cover the Scene, and no answer may be given by ✕ — Claude — #2261
+- 2026-12-30 — [ui] An ask to sell shows no reason, on any screen: the row has Ask and nothing beside it — Why: a reason would tell that a thing has hidden facts (L7) — Claude — #2263

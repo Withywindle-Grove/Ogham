@@ -101,6 +101,7 @@ import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
 import { GmAddedNotes } from './GmAddedNotes.tsx';
+import { GmShopAskNotices } from './GmShopAskNotices.tsx';
 import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
@@ -723,6 +724,8 @@ export function GmCampaign({
       <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
+      {/* What a player asks at a town's shop, whatever group the Scene shows (#2261 to #2263). */}
+      <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={`gm${bar ? ' gm--bar' : ''}${section === 'players' ? ' book-faces' : ''}`}>
       {top}

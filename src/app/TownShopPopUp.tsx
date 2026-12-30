@@ -5,14 +5,19 @@
 //   * Every price is the database's; the device words it, that many times over (`priceWords`), and never works one out.
 //   * A purchase that the database refuses changes nothing: the row takes the price or the stock of the answer.
 //   * Nothing here is kept on the device after the pop-up closes, and nothing says that more exists (L6, L7).
-// Not here yet: Ask (#2261), Ask for another item (#2262), Sell (#2263), and the orders at the top of the table.
+//   * A row with no price, or out of stock, has Ask (#2261). What this character asked for or ordered stands first in its
+//     table, from the campaign store, so the GM's answer comes in by itself; nobody else's is in that read (L8).
+//   * At the foot: Sell (#2263) and Ask for another item, in the player's own words (#2262).
 import { useEffect, useMemo, useState } from 'react';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
 import { playersBookOf } from '../modules/expedition/playersBook.ts';
 import { coinLine, denominationsOf, priceWords } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import type { ShopAsk } from '../modules/requests/townOrders.ts';
 import { buyInShop, type Buyer } from '../modules/requests/townShopBuy.ts';
 import { loadOpenShop, type OpenShop } from '../modules/requests/townShops.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -21,20 +26,26 @@ import { BookTable } from '../ui/BookTable.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { tappedButton } from '../ui/onScreen.ts';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { TownCounter } from '../ui/TownCounter.tsx';
+import { AskInWords } from './AskInWords.tsx';
+import { ASK_WORDS, SELL_WORDS, standsAt } from './askWords.ts';
 import { useLogChanged } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { SellPopUp } from './SellPopUp.tsx';
 import { registry } from './services.ts';
+import { ShopAskPopUp } from './ShopAskPopUp.tsx';
 import { ShopItemPopUp } from './ShopItemPopUp.tsx';
 import { rowAfter, SHOP_WORDS, shopRows, whoIsHere, type ShopRow } from './shopRows.ts';
 import { ShopTable } from './ShopTable.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { usePack, usePlayersScene } from './useCampaignStore.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
+import { useShopAsks } from './useShopAsks.tsx';
 import './TownShopPopUp.css';
 
 export interface TownShopPopUpProps {
@@ -52,6 +63,7 @@ export interface TownShopPopUpProps {
 interface Read {
   shop: OpenShop | null;
   setting: CampaignSetting | null;
+  settings: Record<string, unknown> | null;
 }
 
 export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character, onClose }: TownShopPopUpProps) {
@@ -63,6 +75,11 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
   /** What the last tap on a row's button came to; it goes with the next change of the row. */
   const [said, setSaid] = useState<{ row: string; words: string } | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
+  /** The ask that is open; and the pop-up that a button of the foot opened. */
+  const [askOpen, setAskOpen] = useState<string | null>(null);
+  const [foot, setFoot] = useState<'words' | 'sell' | null>(null);
+  /** The row that was asked for, over the asks that stood then: it waits until they are read again. */
+  const [asked, setAsked] = useState<{ row: string; over: unknown } | null>(null);
   const once = useOneAtATime();
   const online = useOnline();
   const show = useToast();
@@ -73,8 +90,8 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
 
   useEffect(() => {
     let live = true;
-    void Promise.all([loadOpenShop(db, { campaignId, who: character.id, key: shopKey }), loadCampaignSetting(db, user.id, campaignId)]).then(
-      ([found, setting]) => live && setRead(found ? { shop: found.shop, setting } : 'failed'),
+    void Promise.all([loadOpenShop(db, { campaignId, who: character.id, key: shopKey }), loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]).then(
+      ([found, setting, settings]) => live && setRead(found ? { shop: found.shop, setting, settings } : 'failed'),
       () => live && setRead('failed'),
     );
     return () => {
@@ -84,6 +101,7 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
 
   const shop = read && read !== 'failed' ? read.shop : null;
   const setting = read && read !== 'failed' ? read.setting : null;
+  const units = read && read !== 'failed' && setting ? campaignUnits(read.settings, setting.rulesSets) : null;
   const coins = useMemo(() => denominationsOf(setting?.rulesSets ?? []), [setting]);
 
   const town = scene?.town;
@@ -96,6 +114,19 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
   const placeRows = placeId ? scene?.bookRows.find((place) => place.placeId === placeId)?.rows : undefined;
   const book = useMemo(() => playersBookOf(placeRows ?? []), [placeRows]);
   const here = stands ? whoIsHere(town?.where ?? new Map(), townId, shopKey, scene?.shared?.characters ?? [], character.id) : '';
+
+  const townAsks = town?.orders;
+  const orders = (townAsks ?? shop?.orders ?? []).filter((ask) => standsAt(ask, character.id, shopKey));
+  const openAsk = orders.find((ask) => ask.id === askOpen);
+  const asks = useShopAsks({ db, user, character, coins, explain: blocked.explain, onDone: () => setAskOpen(null) });
+  const buyer = { id: character.id, campaignId, ownerUserId: character.ownerUserId };
+  const askFor = (row: ShopRow) =>
+    asks.ask(row.id, { buyer, key: shopKey, trade: row.trade, make: row.make, ref: row.ref, count: 1 }, row.name, () => {
+      setAsked({ row: row.id, over: townAsks });
+      setOpened(null);
+    });
+  /** The row of the shop that an ask is for. */
+  const rowOf = (ask: ShopAsk) => rows.find((row) => row.trade === ask.at?.trade && row.ref === ask.at.ref && row.make === (ask.make?.id ?? ''));
 
   const countOf = (row: ShopRow) => counts[row.id] ?? 1;
   const setCount = (row: ShopRow, count: number) => {
@@ -118,8 +149,7 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
       setPaying(row.id);
       setSaid(null);
       try {
-        const { id, ownerUserId } = character;
-        const result = await runCommand(registry, db, user, buyInShop, { buyer: { id, campaignId, ownerUserId }, key: shopKey, trade: row.trade, make: row.make, ref: row.ref, count, price });
+        const result = await runCommand(registry, db, user, buyInShop, { buyer, key: shopKey, trade: row.trade, make: row.make, ref: row.ref, count, price });
         if (!result.ok) return answer(result.message);
         const done = result.value;
         if (!done.bought) {
@@ -145,19 +175,42 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
   };
 
   const icon = shop?.trades.map((trade) => trade.icon).find(isSetIconName) ?? 'swap-bag';
-  const tables = (shop?.trades ?? []).flatMap((trade) => {
+  // An ask whose trade is not here, or that names none (in words), stands in the first table.
+  const sold = (shop?.trades ?? []).filter((trade) => rows.some((row) => row.trade === trade.id));
+  const tradeOf = (ask: ShopAsk) => (sold.find((trade) => trade.id === ask.at?.trade) ?? sold[0])?.id;
+  const atRows = new Set(orders.flatMap((ask) => rowOf(ask)?.id ?? []));
+  const tableOf = (title: string, shown: readonly ShopRow[], own: readonly ShopAsk[]) => (
+    <ShopTable
+      title={title}
+      // A thing that is asked for has its ask's row alone; one that can be bought now keeps its own beside it.
+      rows={shown.filter((row) => !atRows.has(row.id) || (row.inStock && row.price !== null))}
+      orders={own}
+      coins={coins}
+      units={units}
+      countOf={countOf}
+      onCount={setCount}
+      onOpen={(row) => (setSaid(null), setOpened(row.id))}
+      onBuy={(row) => buy(row, false)}
+      onAsk={askFor}
+      onOpenAsk={(ask) => setAskOpen(ask.id)}
+      asks={asks}
+      asked={asked?.over === townAsks ? (asked?.row ?? null) : null}
+      paying={paying ?? asks.busy}
+    />
+  );
+  const tables = sold.map((trade) => {
     const makes = trade.makes;
     const make = makes.find((m) => m.id === picked[trade.id])?.id ?? makes[0]?.id ?? '';
     const shown = rows.filter((row) => row.trade === trade.id && (makes.length === 0 || row.make === make));
-    if (!rows.some((row) => row.trade === trade.id)) return [];
     const title = (shop?.trades.length ?? 0) > 1 ? trade.name : SHOP_WORDS.table;
-    return [
+    return (
       <section key={trade.id} className="town-shop__trade" aria-label={trade.name || title}>
         {makes.length > 0 && <ButtonRow label={SHOP_WORDS.makes} options={makes.map((m) => ({ value: m.id, label: m.name }))} value={make} onChange={(value) => setPicked((now) => ({ ...now, [trade.id]: value }))} />}
-        <ShopTable title={title} rows={shown} coins={coins} countOf={countOf} onCount={setCount} onOpen={(row) => (setSaid(null), setOpened(row.id))} onBuy={(row) => buy(row, false)} paying={paying} />
-      </section>,
-    ];
+        {tableOf(title, shown, orders.filter((ask) => tradeOf(ask) === trade.id))}
+      </section>
+    );
   });
+  if (sold.length === 0 && orders.length > 0) tables.push(<section key="orders" className="town-shop__trade">{tableOf(SHOP_WORDS.table, [], orders)}</section>);
 
   const openRow = opened === null ? undefined : rows.find((row) => row.id === opened);
   const answered = read !== null && read !== 'failed';
@@ -173,6 +226,20 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
         </>
       }
       purse={purse && answered ? coinLine(coins, purse) : null}
+      acts={
+        shop && (
+          <>
+            <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={() => setFoot('sell')}>
+              <Icon name="swap-bag" size={24} />
+              {SELL_WORDS.sell}
+            </button>
+            <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={() => setFoot('words')}>
+              <Icon name="quill-ink" size={24} />
+              {ASK_WORDS.another}
+            </button>
+          </>
+        )
+      }
       onLeave={onClose}
       over={
         <>
@@ -184,11 +251,15 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
               count={countOf(openRow)}
               onCount={(count) => setCount(openRow, count)}
               said={said?.row === openRow.id ? said.words : null}
-              paying={paying === openRow.id}
+              paying={(paying ?? asks.busy) === openRow.id}
               onBuy={() => buy(openRow, true)}
+              onAsk={() => askFor(openRow)}
               onClose={() => (setSaid(null), setOpened(null))}
             />
           )}
+          {openAsk && <ShopAskPopUp ask={openAsk} row={rowOf(openAsk)} setting={setting} coins={coins} units={units} purse={purse && coinLine(coins, purse)} acts={asks} onClose={() => setAskOpen(null)} />}
+          {foot === 'words' && <AskInWords busy={asks.busy === 'words'} explain={blocked.explain} onAsk={(words) => asks.ask('words', { buyer, key: shopKey, words }, '', () => setFoot(null))} onClose={() => setFoot(null)} />}
+          {foot === 'sell' && <SellPopUp db={db} user={user} campaignId={campaignId} shopKey={shopKey} character={character} setting={setting} coins={coins} purse={purse && coinLine(coins, purse)} onClose={() => setFoot(null)} />}
           {blocked.sheet}
         </>
       }
