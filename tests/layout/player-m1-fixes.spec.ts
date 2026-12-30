@@ -2,7 +2,7 @@
 // each to page M1 (frames M1a, M1e, M1f), on the shared P1-like character (layout.html?as=player&p1=…). Purposes, in
 // plain words:
 //   1. In the notices sheet, "To finish" is no card: "You can play now." a plain line, each step a row with its chevron
-//      and a dotted rule under it (M1e), and a step still opens.
+//      and a thin solid rule under it (M1e, std-10), and a step still opens.
 //   The full sheet's own page keeps its own headings and its languages in bold.
 // (2 to 5 were of the old page's headings, foot, languages and cards, gone with #1850.)
 import { expect, type Page } from '@playwright/test';
@@ -58,11 +58,11 @@ for (const scheme of SCHEMES) {
         // "You can play now." a plain line, not a heading.
         await expect(card.locator('p', { hasText: /^You can play now\.$/ })).toBeVisible();
         await expect(card.getByRole('heading')).toHaveCount(0);
-        // The step a row with its chevron (an icon, never "›") and a dotted rule under it; no boxed button.
+        // The step a row with its chevron (an icon, never "›") and a thin solid rule under it (std-10); no boxed button.
         const row = card.locator('.list-row').filter({ hasText: /^Languages$/ });
         await expect(row.locator('.list-row__chevron svg')).toBeVisible();
         await expect(card.getByText('›')).toHaveCount(0);
-        expect(await row.evaluate((el) => getComputedStyle(el).borderBottomStyle)).toBe('dotted');
+        expect(await row.evaluate((el) => getComputedStyle(el).borderBottomStyle)).toBe('solid');
         expect(await card.locator('.button-secondary').count()).toBe(0);
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await layoutProblems(page)).toEqual([]);

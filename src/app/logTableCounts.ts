@@ -20,7 +20,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo of it (#1674); the GM's log alone
 // has these lines. `pictures`: a creature's or a person's picture shown to a group (#1673): the GM's show, hide or
 // Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
-// never moves. `nights`: a group's night (#1805). `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
+// never moves. `nights`: a group's night (#1805). `spellRisk`: why a caster's spells may fail, which ends with the expedition (#2426). `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
 // (#2043), the GM's. `added`: a note on what a player added put away or taken back (#1843); what adds to one, by `addsHeard`. `switches`: a request to switch
 // characters, sent, answered or ended (#1847). `doors`: what a dungeon's doors are worked out from (#1961). The GM's Scene (#2304):
 // `campaign`: the campaign's own row, its name and settings; `marching`: a marching order; `gridMoves`: the marker's
@@ -39,6 +39,7 @@ export const TABLE_VERSIONS = {
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
   suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
   nights: new Set(['group_nights']),
+  spellRisk: new Set(['spell_risks', 'expeditions']),
   traps: new Set(['trap_changes']),
   added: new Set(['added_note_marks']),
   switches: new Set(['character_switches']),

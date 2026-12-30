@@ -1,6 +1,7 @@
 // What the trap's screens say (scene-build SB24; page 97, 97-G71 to 97-G75, 97-P36; #1697): the button of "Who is
 // caught?", an effect's tag, the toasts, and the caught player's alert. A number and its unit stay on one line. Pure.
 import { inUnit, type TimeUnits } from '../modules/expedition/clock.ts';
+import { DAWN_UNIT, UNTIL_DAWN } from '../modules/expedition/nightLength.ts';
 import type { TrapAlert, TrapAlertEffect } from '../modules/expedition/trapState.ts';
 import { joinNames } from '../modules/library/kindredLines.ts';
 
@@ -21,6 +22,7 @@ export const sprungWords = (trap: string, names: readonly string[]): string =>
 
 /** "3 turns", never broken over two lines; null for a unit the campaign's clock lacks. */
 export function lengthOf(seconds: number, unit: string, units: TimeUnits): string | null {
+  if (unit === DAWN_UNIT) return UNTIL_DAWN;
   const span = inUnit(seconds, unit, units);
   return span && `${span.value}\u00a0${span.unit}${span.value === 1 ? '' : 's'}`;
 }

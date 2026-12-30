@@ -50,7 +50,8 @@ describe("the Region sheet's Knowledge", () => {
   it('opens with the facts showing and every section whole', () => {
     const sheet = open();
     expect(within(sheet).getByRole('group', { name: 'Facts' }).textContent).toContain('Owed to. The Heron Wardens, in name.');
-    expect(within(sheet).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['What everyone knows', 'The wreck’s cargo']);
+    // One region alone: its name is no heading, and its sections move up a level (#2452).
+    expect(within(sheet).getAllByRole('heading').map((h) => [h.tagName, h.textContent])).toEqual([['H3', 'What everyone knows'], ['H3', 'The wreck’s cargo']]);
     expect(within(sheet).getByText('The harbour silted in a single winter. The old men say the river changed its mind; the ledger says the dredger was sold.')).toBeTruthy();
     expect(within(sheet).getByText('Nobody crosses at slack water.')).toBeTruthy();
     // A section in blocks keeps its list, drawn by the shared rule-text part.
@@ -142,10 +143,11 @@ describe("a Location's Knowledge with its Area's (97-G68)", () => {
     expect(within(sheet).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Who strips her', 'How the harbour silted', 'The wreck’s cargo']);
   });
 
-  // Purpose: a Location with nothing of its own has no part, and no empty heading: the Area's knowledge stands alone.
-  it("leaves out a place with nothing of its own, and shows the Area's", () => {
+  // Purpose (#2452): a Location with nothing of its own has no part, and no empty heading: the Area's knowledge stands
+  // alone, with no name over it.
+  it("leaves out a place with nothing of its own, and shows the Area's with no name over it", () => {
     const sheet = open([{ ...WRECK, data: {} }, HARBOUR_AREA]);
-    expect(within(sheet).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['The Drowned Harbour']);
+    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['How the harbour silted', 'The wreck’s cargo']);
   });
 
   // Purpose: a Location whose Area has nothing either says so in one line; never a blank sheet.
@@ -155,10 +157,10 @@ describe("a Location's Knowledge with its Area's (97-G68)", () => {
     expect(within(sheet).queryAllByRole('heading')).toEqual([]);
   });
 
-  // Purpose: a Location whose Area has nothing shows its own knowledge under its own name alone.
-  it('shows its own alone when the Area has nothing', () => {
+  // Purpose (#2452): a Location whose Area has nothing shows its own knowledge alone, with no name over it.
+  it('shows its own alone, with no name over it, when the Area has nothing', () => {
     const sheet = open([WRECK, { ...HARBOUR_AREA, data: {} }]);
-    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['2. The Wreck', 'Who strips her']);
+    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Who strips her']);
   });
 });
 

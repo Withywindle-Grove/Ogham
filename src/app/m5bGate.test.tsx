@@ -121,12 +121,13 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0, pace: 'foot' }));
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^12 of 12 leagues left/ })).toBeTruthy();
 
   // 18. Sam sees the weather due and enters it; everyone sees the card.
   user = await open(sam, false);
   const due = within(await screen.findByRole('region', { name: /weather/i }));
-  await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+  await user.clear(due.getByLabelText('Roll 1d6 for the weather, starts at the average'));
+  await user.type(due.getByLabelText('Roll 1d6 for the weather'), '5');
   await user.click(due.getByRole('button', { name: 'Enter roll' }));
   await screen.findAllByText("Today's weather: Clear");
   expect(live(world.tables.weather_rolls)).toHaveLength(1);
@@ -162,7 +163,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click(move.getByRole('button', { name: 'Move' }));
   await toast(/^Moved into Heron Rise, 1 / );
   await waitFor(() => expect(travelRow()).toMatchObject({ spent: 1, terrain_id: 'sedge', route_id: 'causeway' }));
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 11 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^11 of 12 leagues left/ })).toBeTruthy();
   expect(actions('travel.move')).toBe(2);
   // The log: the day's start and the move. (Gate findings, not asserted: the undone move reads "undid a change to
   // something", and the count reads "1 points".)
@@ -190,9 +191,9 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   const bundles = world.tables.inventory_lines.find((l) => l.name === 'Reed bundle')!;
   expect(bundles).toMatchObject({ actor_id: reed });
   card = await travelCard();
-  expect(await card.findByRole('button', { name: /^Leagues 9 of 12/ })).toBeTruthy();
-  // What we know (gate run 22): the place the GM named isn't shown yet, so nothing is shared.
-  expect(await screen.findByRole('button', { name: 'What we know: Nothing shared yet' })).toBeTruthy();
+  expect(await card.findByRole('button', { name: /^9 of 12 leagues left/ })).toBeTruthy();
+  // The players' Scene has no What we know (#2452).
+  expect(screen.queryByRole('button', { name: /^What we know/ })).toBeNull();
 
   // 24. The GM makes camp from the time strip's ⋯; on the players' screens the Camp card takes the buttons' place.
   user = await open(gm, true);
@@ -721,5 +722,5 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   // Sam's Scene: the record is on the clock's day, and the card says the new day's points.
   await open(sam, false);
   expect(row()).toMatchObject({ day: 1, total: 12, spent: 0 });
-  expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
+  expect(await (await travelCard()).findByRole('button', { name: /^12 of 12 leagues left/ })).toBeTruthy();
 }, 60000);

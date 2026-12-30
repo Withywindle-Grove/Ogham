@@ -13,6 +13,7 @@ import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { figuresWithBonus } from '../modules/inventory/lineItem.ts';
+import { weatherIconWord } from '../modules/expedition/modes.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
@@ -33,7 +34,7 @@ import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
-import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
+import { groupNightRpcs, isNightResult, nightUndoRefusal, riskStands } from './fakeDb/groupNights.ts';
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
 import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb/traps.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
@@ -55,6 +56,7 @@ import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, modifiersHidden, modifiersMoved, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
+import { endAtDawn } from './fakeDb/untilDawn.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 
@@ -112,6 +114,7 @@ export interface FakeWorld {
     | 'patron_standings'
     | 'spell_books'
     | 'spell_failures'
+    | 'spell_risks'
     | 'company_invitations'
     | 'campaign_clocks'
     | 'sessions'
@@ -287,6 +290,8 @@ export function createFakeDb(): FakeWorld {
     // MGT2 (#996; …_mgt2_996_spell_books.sql): a character's spell books, and the spells it failed to learn.
     spell_books: [],
     spell_failures: [],
+    // Why a caster's spells may fail (#2426; …_scene_2426_spell_risk.sql).
+    spell_risks: [],
     company_invitations: [],
     // The clock, sessions and expeditions (M5 step 5).
     campaign_clocks: [],
@@ -698,7 +703,7 @@ export function createFakeDb(): FakeWorld {
             : 'gm'
         : // Like the database (MP-1): a patron standing's lines are its character's player's and the GM's. So are a spell
           // book's and a failed spell's (#996, private.log_audience_spell_books and log_audience_spell_failures).
-          table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures'
+          table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -823,7 +828,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -1730,6 +1735,7 @@ export function createFakeDb(): FakeWorld {
   type Tag = ReturnType<typeof readTag>;
   const changeRow = (
     table:
+      | 'spell_risks'
       | 'campaign_clocks'
       | 'patron_standings'
       | 'sessions'
@@ -1795,6 +1801,7 @@ export function createFakeDb(): FakeWorld {
     const was = structuredClone(row);
     Object.assign(row, patch);
     if (table === 'inventory_lines') Object.assign(row, storedLine(row, was));
+    if ((table === 'character_statuses' || table === 'status_secrets') && 'ends_at' in patch) endAtDawn(tables, row);
     if (table === 'character_statuses') Object.assign(row, statusWords(row, was));
     if (table === 'check_results') Object.assign(row, checkWords(row, was));
     if ('version' in row) row.version = Number(row.version) + 1;
@@ -3747,6 +3754,7 @@ export function createFakeDb(): FakeWorld {
       startDays: (campaign, days, tag) => startTravelDays(campaign, days, tag),
       rest: (campaign, at, rest, tag) => applyRests(campaign, at, rest, tag, true),
       addStatus: (args, tag) => statusRpcs.add_status!(args, tag),
+      condition: (campaign, id) => conditionWholeIn(campaign, id),
       allOrNothing,
     }),
     // Who a place's rule caught (M14 of the Scene build): one call of the built functions too.
@@ -4339,8 +4347,14 @@ export function createFakeDb(): FakeWorld {
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
   // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered. One that names no
   // next rest leaves the countdown as it is, with a called rest and its answer (#2106).
-  // mirrors: private.apply_rest_flow from 20261226021634_scene_2106_night_keeps_rest_day.sql
+  // `stays` and `bonusStays`, in a night alone: what the GM said stays on for one who slept badly (#2425).
+  // `outlastsRest` on the condition: no rest ends it, so it goes on as one of the setting's (#2462).
+  // mirrors: private.apply_rest_flow from 20270102001000_scene_2462_ends_or_stays.sql
   const applyRests = (campaign: unknown, from: number, rest: unknown, tag: Tag, night = false) => {
+    const staysOn = (key: 'stays' | 'bonusStays', id: unknown) => {
+      const ids = (rest as Row)[key];
+      return night && Array.isArray(ids) && ids.includes(id);
+    };
     withRestRows();
     if (!rest || typeof rest !== 'object' || !Array.isArray((rest as Row).actors)) return;
     const wanted = ((rest as Row).actors as unknown[]).map(String);
@@ -4357,7 +4371,7 @@ export function createFakeDb(): FakeWorld {
     // The condition first (the fake has no transactions: add_status would otherwise see this request's other rows).
     if (pushers.length > 0 && cond && typeof cond.name === 'string' && cond.name.trim()) {
       statusRpcs.add_status!(
-        { campaign, actors: pushers.map((r) => r.actor_id), status_name: cond.name, condition_id: cond.conditionId ?? null, icon: cond.icon ?? null, stacking: cond.stacks === true, levels: cond.levels ?? null, note: cond.note ?? null, source: 'rest' },
+        { campaign, actors: pushers.map((r) => r.actor_id), status_name: cond.name, condition_id: cond.conditionId ?? null, icon: cond.icon ?? null, stacking: cond.stacks === true, levels: cond.levels ?? null, note: cond.note ?? null, source: cond.outlastsRest === true && conditionWholeIn(campaign, String(cond.conditionId ?? '')) ? 'condition' : 'rest' },
         restTag,
       );
     }
@@ -4367,7 +4381,11 @@ export function createFakeDb(): FakeWorld {
         changeRow('character_rests', r, { rested_at: from, pushed_on_at: null, ...countdown }, restTag);
         endSuggestions(campaign, groupNumberOf(r.actor_id), 'rested', restTag);
         for (const st of tables.character_statuses) {
-          if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);
+          if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone && !staysOn('stays', st.id)) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);
+        }
+        const actor = tables.actors.find((a) => a.id === r.actor_id);
+        if (actor?.bonus_hp_until_rest === true && !staysOn('bonusStays', actor.id)) {
+          changeRow('actors', actor, { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null }, restTag);
         }
       } else {
         changeRow('character_rests', r, { pushed_on_at: r.pushed_on_at ?? from, pushing_at: null, period_from: from, called_at: null, called_by: null, next_due: nextDue }, restTag);
@@ -4455,6 +4473,7 @@ export function createFakeDb(): FakeWorld {
         if (sec) changeRow('status_secrets', sec, back, tag);
         else {
           const row = { id: st.id, campaign_id: st.campaign_id, ...back, version: 1 };
+          endAtDawn(tables, row);
           tables.status_secrets.push(row);
           log('status_secrets', null, structuredClone(row), tag);
         }
@@ -4568,10 +4587,15 @@ export function createFakeDb(): FakeWorld {
             players_name: secretOf.playersName, parts: secretOf.parts, shown: [], version: 1,
           });
         }
+        endAtDawn(tables, row);
         Object.assign(row, statusWords(row, null));
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
-        if (secretly) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
+        if (secretly) {
+          const kept: Row = { id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 };
+          endAtDawn(tables, kept);
+          tables.status_secrets.push(kept);
+        }
         touched.push(row);
       }
       if (ending) changeRow('character_statuses', ending, { ended_at: now, end_reason: 'removed', ended_for: touched[0]?.id ?? null }, tag);
@@ -5181,8 +5205,8 @@ export function createFakeDb(): FakeWorld {
     return m ? [Number(m[1]), Number.MAX_SAFE_INTEGER] : null;
   };
   // The row's words with each link mark as its label, cut after that (#2072).
-  // mirrors: private.weather_reading from 20261226021540_fix_2103_link_marks_for_players.sql
-  const weatherRead = (campaign: unknown, tableId: unknown, roll: unknown): { result: string; tags: string[] } | string => {
+  // mirrors: private.weather_reading from 20270102000980_scene_2459_weather_icon.sql
+  const weatherRead = (campaign: unknown, tableId: unknown, roll: unknown): { result: string; tags: string[]; icon: string | null } | string => {
     const said = String(roll ?? '').replace(/\s+/g, '');
     if (!said) return 'Type what the dice showed.';
     if (!weatherTables(campaign).includes(String(tableId))) return "That isn't one of the setting's weather tables.";
@@ -5197,7 +5221,7 @@ export function createFakeDb(): FakeWorld {
         hit = !!range && n >= range[0] && n <= range[1];
       }
       const result = [r.result, r.value, Array.isArray(r.results) ? r.results[0] : undefined].map((v) => (typeof v === 'string' || typeof v === 'number' ? playerLinkText(String(v), []).trim() : '')).find(Boolean);
-      if (hit && result) return { result: result.slice(0, 1000), tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [] };
+      if (hit && result) return { result: result.slice(0, 1000), tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [], icon: weatherIconWord(r.icon) };
     }
     return `No row of the weather table has ${said}. Check the roll.`;
   };
@@ -5226,6 +5250,7 @@ export function createFakeDb(): FakeWorld {
         roll: String(args.roll).replace(/\s+/g, ''),
         result: reading.result,
         tags: reading.tags,
+        icon: reading.icon,
         entered_by: me(),
         entered_at: new Date().toISOString(),
         corrected_by: null,
@@ -5246,7 +5271,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, args.seen_version)) return staleResult;
       const reading = weatherRead(row.campaign_id, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
-      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
+      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, icon: reading.icon, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
       return copy(row);
     },
     weather_die: (args) => {
@@ -7120,7 +7145,7 @@ export function createFakeDb(): FakeWorld {
       rows.sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.route_id).localeCompare(String(b.route_id)));
       return { data: rows, error: null };
     },
-    // What we know: the places shown to the reader's groups across the campaign, the current expedition's first.
+    // What the players know: the places shown to the reader's groups across the campaign, the current expedition's first.
     // mirrors: public.known_places_campaign from 20270102000005_speed_2310_players_scene_plans.sql
     known_places_campaign: ({ campaign, as_player }) => {
       const rows: Row[] = [];
@@ -8043,7 +8068,7 @@ export function createFakeDb(): FakeWorld {
   // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
   // With `reversed_at_cast` (#2386) the cast's own line, and no other, keeps "way:reversed" as its reason.
   // mirrors: public.cast_spell from 20270102000130_magic_2386_log_cast_way.sql
-  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
+  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow, endAtDawn: (row) => endAtDawn(tables, row) });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   const movedPoints = movePointsIn({
     actors: () => tables.actors,
@@ -9501,7 +9526,7 @@ class Query implements PromiseLike<Result> {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     // Like the database (#996): the books and the failed spells are written by the database's functions alone.
-    if ((this.table === 'spell_books' || this.table === 'spell_failures') && (this.inserted || this.patch || this.deleting)) {
+    if ((this.table === 'spell_books' || this.table === 'spell_failures' || this.table === 'spell_risks') && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -9674,6 +9699,7 @@ class Query implements PromiseLike<Result> {
     }
     // Like the access rules (#996; hard rule 5): the GM and the character's player, and never a row marked undone.
     if (this.table === 'spell_books' || this.table === 'spell_failures') rows = rows.filter((row) => bookRowReadable(this.tables, row, this.me()));
+    if (this.table === 'spell_risks') rows = rows.filter((row) => bookRowReadable(this.tables, row, this.me()) && riskStands(this.tables, row));
     // Like the access rule (LU7b; hard rule 5): the mentors are the GM's; a member reads those shown through shown_mentors.
     if (this.table === 'mentors') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'party_xp_counts') rows = rows.filter((row) => this.isMember(row.campaign_id));
@@ -9921,6 +9947,7 @@ class Query implements PromiseLike<Result> {
       // Like the database: its books and failed spells go with it.
       this.tables.spell_books = this.tables.spell_books.filter((row) => !gone.has(row.actor_id));
       this.tables.spell_failures = this.tables.spell_failures.filter((row) => !gone.has(row.actor_id));
+      this.tables.spell_risks = this.tables.spell_risks.filter((row) => !gone.has(row.actor_id));
       for (const member of this.tables.members) if (gone.has(member.active_actor_id)) member.active_actor_id = null;
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
@@ -10141,7 +10168,7 @@ const LOGGED = [
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
   'level_ups',
   'patron_standings',
-  'spell_books', 'spell_failures',
+  'spell_books', 'spell_failures', 'spell_risks',
 ] as const;
 
 type EventLog = (

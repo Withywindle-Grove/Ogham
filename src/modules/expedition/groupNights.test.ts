@@ -4,8 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from '../../core/events.ts';
-import { nightResultsSent, toGroupNight } from './groupNights.ts';
+import { NIGHT_REFUSALS, nightResultsSent, toGroupNight } from './groupNights.ts';
 import { CLOCK_MOVES } from './play.ts';
+
+// Node's own module, imported by a joined name: the app's type settings leave Node's types out.
+const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
 
 const registry = createAppRegistry();
 const names = {
@@ -53,6 +56,21 @@ describe("a group's open night", () => {
   });
 });
 
+describe("the database's sentences about an open night", () => {
+  // Purpose (#2424): the Scene puts its own words in place of these two, found by the whole sentence. When the newest
+  // migration that makes the function says it otherwise, or a migration says "rests until morning" in a third way, the
+  // Scene would show the database's words, so this fails.
+  it('are the two the Scene knows', () => {
+    const files = Object.keys(import.meta.glob('/supabase/migrations/*.sql')).sort();
+    const written = files.map((path) => fs.readFileSync(`.${path}`, 'utf8').replaceAll("''", "'"));
+    const newest = (name: string) => written.findLast((sql) => new RegExp(`create (or replace )?function public\\.${name}\\(`, 'i').test(sql)) ?? '';
+    expect(newest('open_camp')).toContain(`raise exception '${NIGHT_REFUSALS.camp}'`);
+    expect(newest('start_night')).toContain(`raise exception '${NIGHT_REFUSALS.again}'`);
+    const said = written.flatMap((sql) => [...sql.matchAll(/raise exception '(The party rests until[^\n]*)';/g)].map((m) => m[1]));
+    expect([...new Set(said)].sort()).toEqual([NIGHT_REFUSALS.again, NIGHT_REFUSALS.camp].sort());
+  });
+});
+
 describe('what the log says of a night', () => {
   // Purpose: the GM reads each result by its character, in the order of their names and not of the lines; where the row
   // names another group the start says which.
@@ -65,12 +83,12 @@ describe('what the log says of a night', () => {
         event('night.slept', 'character_statuses', 'status-9', null, { actor_id: 'moss', name: 'Cold feet', stacks: 1 }),
         closed,
       ),
-    ).toBe('The party rested until morning. Moss: Cold feet. Wren: 2 HP back.');
+    ).toBe('The party slept. Moss: Cold feet. Wren: 2 HP back.');
   });
 
   // Purpose: a morning whose clock did not move says the same line, led by the rests; never "moved the clock".
   it('says the same where no clock moved', () => {
-    expect(say(event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 32400 }), closed)).toBe('The party rested until morning.');
+    expect(say(event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 32400 }), closed)).toBe('The party slept.');
   });
 
   // Purpose: an Undo is told by what it gave back: the start, the break and the putting away each say their own.

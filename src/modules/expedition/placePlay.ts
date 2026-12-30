@@ -578,7 +578,7 @@ export function readScenePlaces(pieces: readonly Record<string, unknown>[], pict
   return out;
 }
 
-/** A place the GM has shown the reader's group on this expedition (What we know, S4-4): its name and the pieces shown. */
+/** A place the GM has shown the reader's group on this expedition (S4-4): its name and the pieces shown. */
 export interface ShownPlace {
   placeId: string;
   name: string;
@@ -596,7 +596,8 @@ export interface ShownPlaces {
 /**
  * The places shown to the reader's groups across the campaign (public.known_places_campaign): each place once per
  * list, with the pieces shown on any visit (each once, in the order shown). Only what the GM showed, and only while
- * it stays shown. Null if it couldn't be loaded. M8b's location browser takes this over.
+ * it stays shown. Null if it couldn't be loaded. No page draws it since What we know went (#2452): the database's tests
+ * read what a player may know with it.
  */
 export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<ShownPlaces | null> {
   const { data, error } = await db.rpc('known_places_campaign', readsAs(campaignId, asPlayer));
@@ -605,8 +606,8 @@ export async function loadShownPlaces(db: Db, campaignId: string, asPlayer?: str
 }
 
 /**
- * The rows of public.known_places_campaign (its own read, or the part of the players' Scene read, perf P3c) as What we
- * know lists them: this expedition's places and the earlier ones, each with its pieces in the order shown. Pure.
+ * The rows of public.known_places_campaign (its own read, or the part of the players' Scene read, perf P3c) as two
+ * lists: this expedition's places and the earlier ones, each with its pieces in the order shown. Pure.
  */
 export function readShownPlaces(rows: readonly Record<string, unknown>[]): ShownPlaces {
   const lists = { current: new Map<string, ShownPlace>(), earlier: new Map<string, ShownPlace>() };
@@ -625,7 +626,7 @@ export function readShownPlaces(rows: readonly Record<string, unknown>[]): Shown
 /**
  * The players' top (plan dec-9-the-whole-scene S15; st-7, sf-1, mc-50; page 16, T9a and T9c): for each of the reader's
  * groups, the name of the last place shown to it on the expedition under way (its newest visit with a piece shown), as
- * players know it. The same read as What we know (public.known_places_campaign): nothing the GM hasn't shown. Null if
+ * players know it. Its read is public.known_places_campaign: nothing the GM hasn't shown. Null if
  * it couldn't be loaded.
  */
 export async function loadLastShownPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<Map<number, string> | null> {
@@ -650,7 +651,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
+/** A map or handout revealed to the reader (S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -660,7 +661,8 @@ export interface RevealedImage {
 
 /**
  * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
- * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player. No page draws them since
+ * What we know went (#2452): the shared scenarios read what a player may see with it.
  */
 export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
   const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));
