@@ -69,6 +69,7 @@ export const restSentence: LogSentence = ({ events }, { names, named }) => {
   const who = named(names.characters, told.who, 'A character');
   switch (told.what) {
     case 'day': return `${who} finished a full day of rest.`;
+    case 'over': return `${who} rests no longer.`;
     case 'left': return `${who} left the town and rests no longer.`;
     default: return `${who} slept a night in the town.`;
   }

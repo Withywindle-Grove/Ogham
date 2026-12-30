@@ -5472,6 +5472,15 @@ if (playersMap) {
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('gmShop')) {
+  // The same shop as its GM keeps it (#2260; gmTownShopScenes.tsx), alone: the GM's town page opens it from #2256 on.
+  const { GmTownShopScene, gmTownShopScene } = await import('./gmTownShopScenes.tsx');
+  const shop = await gmTownShopScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <GmTownShopScene db={harnessDb(world.db)} {...shop} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).has('townShop')) {
   // A town's shop as a player's pop-up (#2259; townShopScenes.tsx), alone: the player's town page opens it from #2256 on.
   const { TownShopScene, townShopScene } = await import('./townShopScenes.tsx');
@@ -5498,6 +5507,11 @@ if (playersMap) {
       <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('inn')) {
+  // The two pop-ups of an inn (#2269; innPopUp.spec.ts): no page of the app opens them until #2256, so each is drawn alone.
+  const { innScene } = await import('./innScenes.tsx');
+  const drawn = await innScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(<StrictMode>{drawn}</StrictMode>);
 } else
 
 // A fixed stand-in for the version at the ⋯ menu's foot (F55), so nothing here changes with each build.

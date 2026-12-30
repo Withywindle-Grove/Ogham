@@ -79,7 +79,9 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
     return (depth, rule) => winner >= 0 && depth > winner && (rule.encounter === true || levels[depth]!.marks.has(String(rule.id).trim()));
   };
 
-  /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town. */
+  /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town.
+   *  The places above are named by what the group knows: never for one who stays. */
+  // mirrors: private.visited_places from 20270102001260_town_middle_repairs.sql
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown, alone = true): Row[] => {
     const known = alone ? parts.inTowns(campaign, asPlayer) : [];
     const reads = (group: number) => parts.readsGroup(campaign, group, asPlayer);
@@ -97,7 +99,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
         const attached = (p: Row) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id);
         const chains = places.map((p) => (attached(p) ? parts.chain(p.pack_id, p.pack_entry_id) : []));
         // Named above a place: only what holds a place shown to the group.
-        const open = new Set(places.flatMap((p, i) => (placeShown(campaign, group, p.id) ? chains[i]! : [])));
+        const open = new Set(places.flatMap((p, i) => (reads(group) && placeShown(campaign, group, p.id) ? chains[i]! : [])));
         // The answer's own numbers: the places visited, then those that only hold others, as they are met.
         const numbers = new Map<Row, number>();
         chains.forEach(([own], i) => own && !numbers.has(own) && numbers.set(own, i + 1));

@@ -177,6 +177,18 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     return town ? { town, spot: at && at !== town && at.pack_id === town.pack_id ? keyNow(town, `place:${String(at.pack_entry_id)}`) : null } : null;
   };
 
+  /** private.together: both travel, or both are in one town; a hireling is where its player's characters are. */
+  // mirrors: private.together from 20270102001260_town_middle_repairs.sql
+  const together = (campaign: unknown, one: unknown, other: unknown): boolean => {
+    if (!staysBehind(tables, one) && !staysBehind(tables, other)) return true;
+    const townAt = (id: unknown): unknown => {
+      const who = tables.actors.find((a) => a.id === id);
+      const people = who?.kind === 'hireling' && who.owner_user_id ? inPlay(campaign).filter((a) => ownerOf(a) === ownerOf(who)) : [];
+      return [id, ...people.map((a) => a.id)].map((x) => whereOf(campaign, x)?.town.id).find((t) => t !== undefined);
+    };
+    return townAt(one) !== undefined && townAt(one) === townAt(other);
+  };
+
   /** public.town_whereabouts as a player reads it. */
   const whereaboutsTo = (campaign: unknown, reader: string): Row[] => {
     const everyone = inTowns(campaign);
@@ -349,5 +361,5 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
   /** Whether private.characters_in_towns has this character: in a town, with no expedition under way for them. */
   const isInTown = (campaign: unknown, actor: unknown): boolean => inTowns(campaign).some((c) => c.actor.id === actor);
 
-  return { rpcs, placesKnown, townParts, isInTown, whereOf, namesTo, keyNow, stayInTowns };
+  return { rpcs, placesKnown, townParts, isInTown, whereOf, together, namesTo, keyNow, stayInTowns };
 }

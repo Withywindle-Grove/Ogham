@@ -14,7 +14,7 @@ import { coinsOf } from '../modules/characters/startingGear.ts';
 import { addPlaces } from '../modules/inventory/addItemTable.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
-import { addItem, equipItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { blankMake, checkMake, copyFrom, MAKE_MOST, MAKE_TYPES, makeAsks, namedQualities, QUALITIES_MAX, valueCoinName, valueCoinOf, type MadeModifier, type MadeQuality, type MakeRules, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { CONDITIONS_MAX, OWN_EFFECT_KEYS } from '../modules/inventory/thingConditions.ts';
 import { offeredQualities, TWO_HANDED } from '../modules/library/itemFields.ts';
@@ -84,11 +84,20 @@ function ChipRow({ name, add, onAdd, children }: { name: string; add: string; on
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const sameModifier = (a: MadeModifier, b: MadeModifier) => (a.kind === 'pack' ? b.kind === 'pack' && a.id === b.id : b.kind === 'custom' && same(a.name, b.name));
 
-export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, name = '', onClose, onAdded }: {
+type AddedTo =
+  | {
+      carrier: NamedCarrier;
+      /** The line added, and `made`: what its toast says and undoes, the GM's too (#2229). */
+      onAdded: (bought: boolean, added: InventoryLine, made: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
+      onMake?: undefined;
+    }
+  /** A shop's Add an item (#2260): the thing as made goes to the caller, one of it, and nobody gets it. The answer: why not, or null. */
+  | { carrier?: undefined; onAdded?: undefined; onMake: (item: ItemCopy) => Promise<string | null> };
+
+export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, name = '', onClose, onAdded, onMake }: AddedTo & {
   db: Db;
   user: CurrentUser;
   campaign: Pick<OpenCampaign, 'id' | 'name'>;
-  carrier: NamedCarrier;
   setting: CampaignSetting;
   mode: EncumbranceMode;
   /** Everything the carrier has: where the thing goes, and "You have N" in the lists. */
@@ -96,8 +105,6 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
   /** The first name: the search's words, from "Make “eel hook”". */
   name?: string;
   onClose: () => void;
-  /** The line added, and `made`: what its toast says and undoes, the GM's too (#2229). */
-  onAdded: (bought: boolean, added: InventoryLine, made: { qty: number; cost: string; joined: boolean; on: ChangeTarget | null; stopped?: { short: string; undo: () => void } }) => void;
 }) {
   const id = useId();
   const gm = isGm(user, campaign.id);
@@ -148,6 +155,12 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
     if (!made.ok) return setProblem(made.problem);
     // Offline the accent stays a button and says why it waits (hard rule 10).
     if (!online) return blocked.explain('You’re offline', 'Making an item waits until you’re back.');
+    if (onMake) {
+      setBusy(true);
+      const problem = await onMake(made.item);
+      setBusy(false);
+      return setProblem(problem);
+    }
     const { qty } = made;
     let { item } = made;
     const placeOf = (mayUse: boolean) => addPlaces({ ...item, slot: '', qty, details: item.details ?? {} }, lines, mode, { character: carrier.actorId !== null, rules: setting.encumbrance, mayUse }).first;
@@ -272,9 +285,11 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
               />
             </Row>
           )}
-          <Row id={`${id}-qty`} name="How many">
-            <TypedStepper id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
-          </Row>
+          {!onMake && (
+            <Row id={`${id}-qty`} name="How many">
+              <TypedStepper id={`${id}-qty`} label="How many" value={values.qty} onChange={(qty) => set({ qty })} onStep={(by) => set({ qty: bump(values.qty, by, 1, MAKE_MOST) })} />
+            </Row>
+          )}
           {valueCoin && (
             <Row id={`${id}-value`} name="Value" unit={`in ${valueCoinName(valueCoin)}`}>
               <input id={`${id}-value`} className="field__input custom-item__box" inputMode="numeric" autoComplete="off" placeholder="0" maxLength={9} value={values.value} onChange={(event) => set({ value: event.target.value })} />

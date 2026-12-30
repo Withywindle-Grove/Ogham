@@ -89,6 +89,8 @@ export interface RowOption<T extends string> {
   icon?: IconName | SetIconName;
   /** A state's colour (the trap's): picked, its wash and edge take it: `danger` red, `safe` green, `spent` blue. */
   tone?: 'danger' | 'safe' | 'spent';
+  /** Quiet words: a choice that players do not see (a make whose eye is shut, #2260). `said` tells it. */
+  quiet?: boolean;
   /** A reaction's range and meaning (`reaction` only). */
   range?: string;
   meaning?: string | null;
@@ -126,6 +128,7 @@ export function ButtonRow<T extends string>({
           aria-label={reaction ? [o.range, o.label, o.meaning].filter(Boolean).join(', ') : o.said}
           aria-pressed={answers ? undefined : value === o.value}
           data-tone={o.tone}
+          data-quiet={o.quiet ? '' : undefined}
           onClick={(event) => onChange(o.value, event.currentTarget)}
         >
           {reaction ? (

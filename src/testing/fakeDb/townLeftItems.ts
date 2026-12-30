@@ -9,7 +9,7 @@
 // mirrors: public.collect_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.at_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.left_ready_at from 20270102000600_town_2265_left_items.sql
-// mirrors: public.left_items_for_players from 20270102000600_town_2265_left_items.sql
+// mirrors: public.left_items_for_players from 20270102001260_town_middle_repairs.sql
 // mirrors: public.left_items_for_gm from 20270102000600_town_2265_left_items.sql
 // mirrors: public.left_item_answers from 20270102000600_town_2265_left_items.sql
 // mirrors: private.undo_left_item from 20270102000600_town_2265_left_items.sql
@@ -272,10 +272,13 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
     left_items_for_players: ({ campaign, who, as_player }) => {
       if (parts.readerOf(campaign, who, as_player) === undefined) return { data: null, error: null };
       const town = parts.whereOf(campaign, who)?.town;
+      const reader = parts.readerOf(campaign, who, as_player);
+      // The pack's id of a place only while the place is named to the reader.
+      const named = (key: string) => (parts.namesTo(town!, reader).some((n) => n.entry_key === key && n.listed) ? key : null);
       const mine = inOrder(items().filter((t) => t.actor_id === who && t.town_id === town?.id && isThere(t)));
       return {
         data: mine.map((t) => ({
-          id: t.id, key: parts.keyNow(town!, String(t.place_key)), ref: t.service_ref, service: t.service, item: parts.plainText(String(lineAt(t.id)!.name)), ready_at: readyAt(t), ready: isReady(t), here: isHere(t),
+          id: t.id, key: named(parts.keyNow(town!, String(t.place_key))), ref: t.service_ref, service: t.service, item: parts.plainText(String(lineAt(t.id)!.name)), ready_at: readyAt(t), ready: isReady(t), here: isHere(t),
           answer: isReady(t) ? answerOf(t) : null,
         })),
         error: null,

@@ -113,6 +113,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,
+  // An inn's rooms (#2269): the row's Taken, a button, as the button that took the room has gone; only after the tap,
+  // never on open and never a field (the pop-up holds none).
+  '/src/app/InnPopUp.tsx': 1,
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,

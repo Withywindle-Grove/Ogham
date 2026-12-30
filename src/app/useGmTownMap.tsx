@@ -10,7 +10,7 @@ import { ancestorsOf, nameWithoutKey, placeOf, placesInTown, type PackPlace } fr
 import { packTownPlaces } from '../modules/expedition/town.ts';
 import { withFigures, type TownLine } from '../modules/expedition/townMap.ts';
 import { showTownKey, townEyeOpen } from '../modules/expedition/townNames.ts';
-import { loadShopPlaces, loadTownRow, showTownPlace } from '../modules/expedition/townPlaces.ts';
+import { loadShopPlaces, loadTownNow, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle } from '../ui/parts.tsx';
@@ -59,7 +59,7 @@ export function useGmTownMap({ db, user, campaignId, townId, packPlaces, town, s
   useEffect(() => {
     if (!eyes || townId === null) return;
     let live = true;
-    void loadTownRow(db, townId).then((read) => live && read && setRow(read));
+    void loadTownNow(db, townId).then((read) => live && read && setRow(read));
     return () => {
       live = false;
     };
