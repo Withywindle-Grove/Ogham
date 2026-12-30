@@ -16,7 +16,7 @@ import type { Coins } from './townShops.ts';
 /** An item at a service, as its owner's player reads it in that town. */
 export interface LeftItem {
   id: string;
-  /** Where: the row of the town's names, and the service (ServiceRow.ref) with its name when the item was left. */
+  /** Where: the row of the town's names (empty while the place is not named to them), and the service (ServiceRow.ref) with its name when the item was left. */
   key: string;
   ref: string;
   service: string;

@@ -8,11 +8,11 @@
 // mirrors: private.dawn_and_dusk_set from 20270102000570_town_2271_dawn.sql
 // mirrors: private.town_night_rules from 20270102000570_town_2271_dawn.sql
 // mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
-// mirrors: private.write_town_night from 20270102000570_town_2271_dawn.sql
-// mirrors: private.take_back_town_nights from 20270102000570_town_2271_dawn.sql
+// mirrors: private.write_town_night from 20270102001260_town_middle_repairs.sql
+// mirrors: private.take_back_town_nights from 20270102001260_town_middle_repairs.sql
 // mirrors: private.dawn_lodging from 20270102001190_town_2272_leave.sql
 // mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.write_lifestyle_day from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.write_lifestyle_day from 20270102001260_town_middle_repairs.sql
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
@@ -190,16 +190,21 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
 
   /** private.take_back_town_nights. An Undo was let through by `undoRefusal`, so here both ways are one. */
   const takeBack = (campaign: unknown, backTo: number, tag: Tag) => {
+    const givenBack = new Set<unknown>();
     for (const night of later(campaign, backTo)) {
       const request = crypto.randomUUID();
       const as = (reverting: Row | undefined): LineAs => ({ type: 'event.undo', request, ...(reverting ? { reverting } : {}) });
       const paid = paidLine(night);
-      if (paid) {
+      // Nights paid late in one payment: the purse as it was, once, when all of them go back; else each its own price.
+      const whole = night.what !== 'paidLate' || !linesOf(paid?.request_id, tableOf(night)).some((e) => [...nights(), ...days()].some((n) => n.id === e.target_id && !n.undone && Number(n.at_seconds) <= backTo));
+      if (paid && !givenBack.has(paid.id)) {
         const purse = tables.purses!.find((p) => p.id === paid.target_id)!;
         const held = purse.coins as Coins;
         const more = Object.entries(night.price as Coins).filter(([, n]) => n > 0).map(([coin, n]) => [coin, n + (held[coin] ?? 0)]);
-        if (sameCoins(held, (paid.after as { coins: Coins }).coins)) parts.write('purses', purse, { coins: (paid.before as Row).coins }, tag, as(paid));
-        else if (tables.actors!.find((a) => a.id === night.actor_id)?.status !== 'dead') parts.write('purses', purse, { coins: { ...held, ...Object.fromEntries(more) } }, tag, as(paid));
+        if (whole && sameCoins(held, (paid.after as { coins: Coins }).coins)) {
+          parts.write('purses', purse, { coins: (paid.before as Row).coins }, tag, as(paid));
+          givenBack.add(paid.id);
+        } else if (tables.actors!.find((a) => a.id === night.actor_id)?.status !== 'dead') parts.write('purses', purse, { coins: { ...held, ...Object.fromEntries(more) } }, tag, as(paid));
       }
       if (!isDay(night) && night.what !== 'ended') {
         const room = tables.town_rooms!.find((r) => r.id === night.room_id)!;

@@ -2,7 +2,7 @@
 // places, the key of its map, and the setting's common shops and services. Held to the database by
 // src/testing/scenarios/townNames.scenario.ts and townNamesRules.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.town_of_group from 20270102000090_town_2243_names.sql
-// mirrors: private.town_services from 20270102000530_town_2266_money_changer.sql
+// mirrors: private.town_services from 20270102001260_town_middle_repairs.sql
 // mirrors: private.town_common_rows from 20270102000530_town_2266_money_changer.sql
 // mirrors: private.coin_changing from 20270102000530_town_2266_money_changer.sql
 // mirrors: private.has_stored_place from 20270102000530_town_2266_money_changer.sql
@@ -28,6 +28,8 @@ export interface TownNameParts {
 
 const words = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const same = (a: string, b: string) => a !== '' && a.toLowerCase() === b.toLowerCase();
+/** An eye that is neither true nor false is not set. */
+const eyeOf = (value: unknown): boolean | undefined => (String(value) === 'true' ? true : String(value) === 'false' ? false : undefined);
 const isOn = (value: unknown) => value !== undefined && value !== null && value !== false;
 
 export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
@@ -75,7 +77,7 @@ export function townNames(tables: Record<string, Row[]>, parts: TownNameParts) {
       .filter((s) => s.kind !== 'other' && !kept.has(s.id))
       .filter((s) => !size || !s.sizes?.length || s.sizes.some((z) => z.toLowerCase() === size))
       .filter((s) => s.kind !== 'change' || coinChanging(town.campaign_id) || !!storedPlace(town.campaign_id))
-      .map((s) => ({ ...s, shown: state[`service:${s.id}`]?.shown ?? town.common_shut !== true }));
+      .map((s) => ({ ...s, shown: eyeOf(state[`service:${s.id}`]?.shown) ?? town.common_shut !== true }));
   };
   const commonRows = (town: Row): Row[] =>
     servicesOf(town)
