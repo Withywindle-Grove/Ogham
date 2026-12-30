@@ -8018,6 +8018,10 @@ export function createFakeDb(): FakeWorld {
         item_data: source.item_data,
         source_pack_id: source.source_pack_id,
         source_entry_id: source.source_entry_id,
+        identified: source.identified,
+        appears_as: source.appears_as,
+        noticed: source.noticed,
+        revealed_fields: structuredClone(source.revealed_fields),
         charges_hidden: source.charges_hidden,
         conditions: structuredClone(marksOn(source)),
       })

@@ -106,6 +106,8 @@
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
 //              pack's, and so do an item given out, a status put on, a homebrew spell deleted and a day's weather
 //              (#2103, #2072, #2157);
+//   merge      two lines of one item, told, joined, and what was told of the stack taken back (#1992);
+//   resplit    a told stack split, joined and split again, hidden, and its hand-overs undone (#1992);
 //   trap       a trap's answer, its hazard and its row in the book's text never shown, with a GM's note on its line, read
 //              after Downtime began (#1193, #1668).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
@@ -379,7 +381,7 @@ function dayOrNight(): ItemAction[][] {
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 /** The sequences of their own (#1631): their numbers come after the item orders', the patch's after the status orders'. */
-const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, merge: ITEM_ORDERS.length + 6, resplit: ITEM_ORDERS.length + 7, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -686,6 +688,65 @@ async function runUpdate(): Promise<Outcome> {
   const [held] = must(await world.playerA.db.from('inventory_lines').select('item_data').eq('id', id));
   const damage = (held?.item_data as { weapon?: { damage?: unknown } } | undefined)?.weapon?.damage;
   return own(OWN.update, 'pack update', damage === '1d6' ? null : `the carried item's damage: ${String(damage)}`);
+}
+
+/** A stackable item of the merges' own, with a power: its pack attached, its entry's id. */
+async function pairEntry(index: number): Promise<string> {
+  const { name, power, description } = itemWords(index);
+  const rod = { id: 'canary-pair', name, category: 'trinket', stack: 20, appearsAs: 'Grey rod', startsUnidentified: true, description, abilities: [{ name: power, note: 'It hums.', uses: { count: 3, per: 'day' } }] };
+  const packId = await attachOwn(ownPack(`Canary Fen Pairs ${index}`, '1', { items: [rod] }));
+  return must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).single()).id as string;
+}
+
+/** Whether every line of a merge's item shows its face now; what they show, when one does not. */
+async function facesOf(entryItem: string[], count: number): Promise<string | null> {
+  const lines = must(await world.admin.from('inventory_lines').select('name, revealed_fields').in('id', entryItem)) as { name: string; revealed_fields: string[] }[];
+  return lines.length === count && lines.every((l) => l.name === 'Grey rod' && l.revealed_fields.length === 0) ? null : `the lines: ${JSON.stringify(lines)}`;
+}
+
+/**
+ * A told stack from which a player splits a part off, which joins it again, and is split once more; the GM hides the
+ * name, and tries to undo the join and each hand-over (#1992): what stays or comes back shows its face.
+ */
+async function runResplit(): Promise<Outcome> {
+  const { campaignId } = world;
+  const entry = await pairEntry(OWN.resplit);
+  const stack = (await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' })).id;
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const split = () => did(world.playerA, moveItem, { line: { id: stack, carrier: carrier('W') }, to: carrier('A'), qty: 2, of: 6 });
+  const first = (await split()).id;
+  await did(world.playerB, moveItem, { line: { id: first, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const second = (await split()).id;
+  const ids = [...new Set([stack, first, second])];
+  for (const [id, at] of [[stack, 'W'], [second, 'A']] as const) await did(world.gm, untellItem, { line: { id, carrier: carrier(at) }, fact: 'everything' });
+  const moves = must(await world.admin.from('events').select('id, actor_user_id').in('target_id', ids).eq('type', 'inventory.move').order('seq', { ascending: false })) as { id: string; actor_user_id: string }[];
+  // The database may refuse any of these; what it lets through is swept like the rest.
+  for (const move of moves) await as(world.gm, undoChange, { campaignId, eventId: move.id, authorUserId: move.actor_user_id }, crypto.randomUUID());
+  const left = must(await world.admin.from('inventory_lines').select('id').in('id', ids)).length;
+  return own(OWN.resplit, 'a told stack split, joined and split > hidden > each hand-over undone', moves.length < 5 ? `${moves.length} lines of hand-overs` : await facesOf(ids, left));
+}
+
+/** Two lines of one item, each told on its own, then one stack: once its tell is undone, both show their face (#1992). */
+async function runMerge(): Promise<Outcome> {
+  const { campaignId } = world;
+  const { name } = itemWords(OWN.merge);
+  const entry = await pairEntry(OWN.merge);
+  const give = async (to: 'W' | 'A', qty: number) =>
+    (await did(world.gm, addItem, { carrier: carrier(to), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty, howGot: 'found' })).id;
+  const part = await give('A', 2);
+  const stack = await give('W', 6);
+  await did(world.gm, tellItem, { line: { id: part, carrier: carrier('A') }, fact: 'everything' });
+  await did(world.gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: part } });
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const heard = JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('target_id', part)));
+  await did(world.playerB, moveItem, { line: { id: part, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const undo = async (type: string, author: Person) => {
+    const [line] = must(await world.admin.from('events').select('id').eq('target_id', stack).eq('type', type).order('seq', { ascending: false }).limit(1));
+    await did(world.gm, undoChange, { campaignId, eventId: line!.id as string, authorUserId: author.id });
+  };
+  await undo('inventory.tell', world.gm);
+  await undo('inventory.move', world.playerB);
+  return own(OWN.merge, 'two told lines joined > taken back', !heard.includes(name) ? 'the tell reached no player' : await facesOf([part, stack], 2));
 }
 
 /** A homebrew patch on a secret homebrew condition, deleted after it: the last line holds the condition's id (#1725). */
@@ -1240,7 +1301,7 @@ beforeAll(async () => {
   );
   seconds.actions = (Date.now() - begun) / 1000;
   const ownBegun = Date.now();
-  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runLinks(started.value.id), await runTrap(started.value));
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runMerge(), await runResplit(), await runLinks(started.value.id), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
   // The trap's sequence moves the party, and a plan stands only for the visit it was drawn on (the GM's read,
   // group_plans_now), so the plan is drawn on a second expedition, after the last move of the party.
@@ -1392,6 +1453,8 @@ describe('the hidden-values canary (#1496)', () => {
       [OWN.clock, ['S', 'T', 'B']],
       [OWN.itemPatch, ['G']],
       [OWN.links, ['I']],
+      [OWN.merge, ['N', 'P', 'D']],
+      [OWN.resplit, ['N', 'P', 'D']],
     ] as const) {
       const outcome = outcomes.find((o) => o.kind === CANARIES[kinds[0]].of && o.index === index);
       expect(outcome?.stoppedAt, outcome?.order).toBeNull();
