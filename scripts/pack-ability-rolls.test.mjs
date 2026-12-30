@@ -60,6 +60,7 @@ describe("pack:check on an ability's roll (plf-6)", () => {
     const pack = fixture();
     pack.races[0].abilities[0].roll.when = 'in a flooded cellar';
     expect(abilityRollCheck(pack)).toEqual({ errors: [], notes: [] });
+    expect(run(pack).code).toBe(0);
     pack.races[0].abilities[0].roll.when = ' ';
     expect(abilityRollCheck(pack).errors).toEqual(['races: "marsh-born": abilities "Water sense": roll: when " " should be the situation in words ("wading"); leave it out for a chance that always holds.']);
     expect(run(pack).code).toBe(1);

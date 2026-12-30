@@ -346,6 +346,8 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(chance()).toBe('5+ on 1d6 when in tall reeds');
     await user.click(book.getByRole('button', { name: 'Soft step' }));
     expect(chance()).toBe('35% or lower when underground');
+    // A percent has its two dice there, as on its Roll line (Francis, 30 Dec 2026: the die beside each roll).
+    expect(document.querySelector('.book-page__chance .die-glyph--d100')).not.toBeNull();
   });
 
   // Purpose: a class's and a kindred's ability with the same name each have their own place in the book, and each opens

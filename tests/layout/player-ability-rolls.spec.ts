@@ -79,7 +79,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
         // 8. A pinned ability to read keeps its name alone.
         await expect(page.locator('.pinned-tile').filter({ hasText: LONG })).toHaveText(LONG);
-        await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-row-${size.name}-${scheme}.png` });
+        // On a phone the row stands below the first screen, so its picture is of the row itself.
+        const rowPicture = { path: `test-results/layout-screens/player-ability-roll-row-${size.name}-${scheme}.png` };
+        if (size.name === 'phone') await row.screenshot(rowPicture);
+        else await page.screenshot(rowPicture);
         const rollOf = (part: Locator) => part.locator('.book-line', { has: page.locator('.book-label', { hasText: /^Roll$/ }) });
 
         await row.locator('.hand-row__open').click();
@@ -94,10 +97,12 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Character', exact: true }).click();
         await page.getByRole('button', { name: 'Abilities', exact: true }).click();
         const book = page.getByRole('dialog', { name: 'Abilities' });
-        for (const [name, check, line] of [
-          ['Water sense', '2-in-6', 'Roll d6: 2 or lower succeeds.'],
+        for (const [picture, name, check, line] of [
+          ['low', 'Water sense', '2-in-6', 'Roll d6: 2 or lower succeeds.'],
+          // A chance in one situation, with its Roll line (#2555).
+          ['situation', 'Lantern oath', '35% or lower when underground', 'Roll d100: 35 or lower succeeds.'],
           // A target's check is its whole roll, so no line says it again (#2532).
-          [LONG, '5+ on 1d6 when in tall reeds or thick undergrowth', null],
+          ['target', LONG, '5+ on 1d6 when in tall reeds or thick undergrowth', null],
         ] as const) {
           await book.getByRole('button', { name, exact: true }).click();
           await expect(book.getByRole('heading', { name })).toBeVisible();
@@ -105,7 +110,7 @@ for (const scheme of ['light', 'dark'] as const) {
           if (line) await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
           else await expect(rollOf(book)).toHaveCount(0);
           await waitForSettled(page, 'the open book');
-          await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-book-${line ? 'low' : 'target'}-${size.name}-${scheme}.png` });
+          await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-book-${picture}-${size.name}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           if (size.name === 'phone') await book.getByRole('button', { name: 'Back to Abilities' }).click();
         }
