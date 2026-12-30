@@ -196,6 +196,7 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
+import { classLiteracyAt, literacyFollowsRules, ownLiteracyWords } from "../modules/characters/literacy.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -1531,7 +1532,10 @@ function SheetView({
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
     // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
-    const handWritten = isTypedOverFill(f.fill) ? figures.typed[f.fill.trim()] !== undefined : own !== undefined && own !== null && own !== "";
+    // So does the literacy of a class with one of its own (#2594).
+    const handWritten = isTypedOverFill(f.fill)
+      ? figures.typed[f.fill.trim()] !== undefined
+      : own !== undefined && own !== null && own !== "" && !literacyFollowsRules(f, own, character.editedFields ?? [], figures.klass, rulesSets);
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [
@@ -2705,11 +2709,17 @@ function SheetView({
     const blurb = abilityBlurb(rulesSets, key);
     const row = figures.filled[`abilityModifiers.${key}`];
     const score = scores[key];
+    const ownLiteracy = classLiteracyAt(figures.klass, character.level);
     const effects = modifierEffects(
       rulesSets,
       key,
       typeof score === "number" ? score : null,
       row,
+      ownLiteracy === null
+        ? {}
+        : {
+            literacy: `${ownLiteracy}, ${ownLiteracyWords(figures.className, character.level)}`,
+          },
     );
     const affects = effects.length === 0 ? captionOf(key) : undefined;
     const others =

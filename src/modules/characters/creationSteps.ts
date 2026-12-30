@@ -81,9 +81,10 @@ export function modifierWords(rulesSets: readonly Record<string, unknown>[], key
  * the score's row changes, once, in the table's order, with what it gives: "Melee: +1.", a value column's figure
  * ("Loyalty: 7."), a text cell as the pack writes it, and an effect that gives nothing still listed ("Open doors: no
  * change.") so a middling score doesn't look as if it does nothing. The row is the one the top rules set's table gives
- * this score (as `modifierWords` finds it), else `row` (the character's filled row). No new arithmetic.
+ * this score (as `modifierWords` finds it), else `row` (the character's filled row). `own` gives a column the class
+ * decides in the score's place (its literacy, #2594). No new arithmetic.
  */
-export function modifierEffects(rulesSets: readonly Record<string, unknown>[], key: string, score: number | null, row: unknown = undefined): string[] {
+export function modifierEffects(rulesSets: readonly Record<string, unknown>[], key: string, score: number | null, row: unknown = undefined, own: Readonly<Record<string, string>> = {}): string[] {
   let at: unknown = row;
   if (score !== null) {
     for (const rules of [...rulesSets].reverse()) {
@@ -98,8 +99,9 @@ export function modifierEffects(rulesSets: readonly Record<string, unknown>[], k
   if (!isRecord(at)) return [];
   const kinds = columnKinds(rulesSets);
   const seen = new Set<string>();
-  return Object.entries(at).flatMap(([column, value]): string[] => {
+  return Object.entries(at).flatMap(([column, scoreGives]): string[] => {
     if (column === 'range') return [];
+    const value = own[column] ?? scoreGives;
     const words = columnWords(column);
     const name = words.charAt(0).toUpperCase() + words.slice(1);
     if (seen.has(name)) return [];

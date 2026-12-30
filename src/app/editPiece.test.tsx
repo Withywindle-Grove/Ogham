@@ -51,16 +51,22 @@ const SHED = {
   },
 };
 
-/** The place page at the net shed; `shown`: with Old Harl's piece shown to the party. */
-async function page(shown = false) {
+/**
+ * The place page at the net shed; `shown`: with Old Harl's piece shown to the party; `newLine`: a hidden line of his that
+ * stands first, as an Update leaves the book's new words beside the shown ones; `stored`: changes what is stored before the
+ * page is read.
+ */
+async function page(shown = false, newLine?: string, stored?: () => void) {
+  const people = [...(newLine ? [{ npcId: 'old-harl', description: newLine }] : []), ...SHED.playerView.people];
+  const shed = { ...SHED, playerView: { ...SHED.playerView, people } };
   const entry = (kind: string, id: string, name: string, data: unknown) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data });
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
-  entry('location', SHED.id, SHED.name, SHED);
+  entry('location', SHED.id, SHED.name, shed);
   entry('npc', 'old-harl', 'Old Harl', { id: 'old-harl' });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
-  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: SHED } });
+  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: shed } });
   if (!moved.ok) throw new Error(moved.message);
   const read = async () => (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
   if (shown) {
@@ -68,6 +74,7 @@ async function page(shown = false) {
     const done = await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: row.pieces.find((p) => p.text === SAYS)! });
     if (!done.ok) throw new Error(done.message);
   }
+  stored?.();
   render(
     <ToastHost>
       <ScenePlace db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} row={await read()} />
@@ -83,6 +90,36 @@ const his = () => world.tables.place_pieces.find((p) => p.kind === 'person' || p
 const editRow = (sheet: HTMLElement) => userEvent.click(within(sheet).getByRole('button', { name: "Edit the piece's words" }));
 /** Edit piece on Old Harl's words, through his box and his sheet. */
 const editHim = async () => editRow(await openFromBox('Open Old Harl', 'Old Harl'));
+/** The book's new line of Old Harl, and of the crate: hidden, and before the older one. */
+const NEW_HARL = 'Old Harl keeps the shed and counts its nets.';
+const NEW_CRATE = 'A nailed box that smells of the sea.';
+const crateLine = () => world.tables.place_pieces.find((p) => p.lead === 'Crate' && p.body !== NEW_CRATE)!;
+const addNewCrate = () => void world.tables.place_pieces.push({ ...crateLine(), id: 'piece-new-crate', body: NEW_CRATE, position: -1 });
+/** A line that was shown: `show` says how (hidden again, to another group, on an earlier visit). */
+const wasShown = (piece: Record<string, unknown>, show: Record<string, unknown> = { shown: false }) =>
+  void world.tables.piece_shows.push({ id: `show-${String(piece.id)}`, campaign_id: campaign, group_place_id: world.tables.group_places[0]!.id, piece_id: piece.id, group_number: 1, shown: true, shown_at: '2026-12-01T10:00:00.000Z', undone: false, ...show });
+const wasShownInTown = (piece: Record<string, unknown>) =>
+  void world.tables.town_piece_shows.push({ id: `town-show-${String(piece.id)}`, campaign_id: campaign, group_place_id: 'visit-town', piece_id: piece.id, group_number: 1, shown: true, shown_at: '2026-12-01T10:00:00.000Z', undone: false });
+/** The tables read, from now on; `town` answers the read of what was shown from a town in its place. */
+function watchReads(town?: () => PromiseLike<unknown>) {
+  const from = world.db.from.bind(world.db);
+  const seen: string[] = [];
+  vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+    seen.push(table);
+    if (table !== 'town_piece_shows' || !town) return from(table as never);
+    const query = { select: () => query, in: () => query, eq: () => town() };
+    return query;
+  }) as never);
+  return seen;
+}
+/** Edit piece once what was shown before is read: a tap too early says so, and is made again. */
+async function editOnceRead(sheet: HTMLElement) {
+  await waitFor(async () => {
+    if (!screen.queryByRole('dialog', { name: 'Edit piece' })) await editRow(sheet);
+    expect(form()).toBeTruthy();
+  });
+}
+
 /** Edit piece on the crate's words, through its box and Treasure here. */
 const editCrate = async () => editRow(await openFromBox('Open the treasure: Crate', 'Treasure here'));
 
@@ -162,6 +199,155 @@ describe('Edit piece behind the edit row (sf-16)', () => {
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     expect(screen.queryByText(`Piece changed: ${SAYS}`)).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  // Purpose (#2468): of two lines of one person, a hidden one first, the sheet edits the one players see: its words stand in
+  // the form, Save changes it, and the hidden line stays as it was.
+  it('of a hidden and a shown line of one person, the edit row opens the shown one', async () => {
+    const newLine = 'Old Harl keeps the shed and counts its nets.';
+    await page(true, newLine);
+    await editHim();
+    expect(field().value).toBe(SAYS);
+    expect(within(form()).getByText('Shown to the party now, players see the change as you save it.')).toBeTruthy();
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'A ferryman, awake now.');
+    await save();
+    const lines = () => world.tables.place_pieces.filter((p) => p.kind === 'person').map((p) => p.body);
+    await waitFor(() => expect(lines()).toEqual([newLine, 'A ferryman, awake now.']));
+  });
+
+  // Purpose (#2673): of two lines of one hoard, a hidden one first, Treasure here edits the one players see, and the hidden
+  // line stays as it was.
+  it('of a hidden and a shown line of one hoard, the edit row opens the shown one', async () => {
+    await page(false, undefined, () => {
+      wasShown(crateLine(), { shown: true });
+      addNewCrate();
+    });
+    await editCrate();
+    expect(field().value).toBe('Eight flasks of lamp oil, dry.');
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'Eight flasks, one cracked.');
+    await save();
+    const lines = () => world.tables.place_pieces.filter((p) => p.lead === 'Crate').map((p) => p.body);
+    await waitFor(() => expect(lines()).toEqual(['Eight flasks, one cracked.', NEW_CRATE]));
+  });
+
+  // Purpose (#2673): two hidden lines of one hoard, never shown: the first, as before.
+  it('of two hidden lines of one hoard, the edit row opens the first', async () => {
+    await page(false, undefined, addNewCrate);
+    await editOnceRead(await openFromBox('Open the treasure: Crate', 'Treasure here'));
+    expect(field().value).toBe(NEW_CRATE);
+  });
+
+  // Purpose (#2673): a hoard's two lines give the same treasure: one row in Treasure here, and Send all sends it once.
+  it('a hoard of two lines gives its treasure once', async () => {
+    await page(false, undefined, () => {
+      wasShown(crateLine(), { shown: true });
+      addNewCrate();
+    });
+    const crate = await openFromBox('Open the treasure: Crate', 'Treasure here');
+    expect(within(crate).getAllByRole('button', { name: /^Give / })).toHaveLength(1);
+    await userEvent.click(within(crate).getByRole('button', { name: 'Give 8 lamp oil' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /^Give/ })).getByRole('button', { name: /Close|Back/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Treasure here' })).getByRole('button', { name: 'Send all to party stash' }));
+    await waitFor(() => expect(world.tables.inventory_lines.map((l) => [l.name, l.qty])).toEqual([['Lamp oil', 8]]));
+  });
+
+  // Purpose (#2672): neither line is shown now, and the older one was shown at some time: the edit row opens the older one,
+  // as an Update counts it: hidden again, shown to another group, on an earlier visit, or from the place's town.
+  it.each([
+    ['hidden again', () => wasShown(his())],
+    ['shown to another group', () => wasShown(his(), { group_place_id: 'visit-other', group_number: 2 })],
+    ['shown on an earlier visit', () => wasShown(his(), { group_place_id: 'visit-earlier' })],
+    ['shown from its town', () => wasShownInTown(his())],
+  ])("the edit row opens a person's older line, %s", async (_how, show) => {
+    await page(false, undefined, () => {
+      show();
+      world.tables.place_pieces.push({ ...his(), id: 'piece-new-harl', body: NEW_HARL, position: -1 });
+    });
+    await editOnceRead(await openFromBox('Open Old Harl', 'Old Harl'));
+    expect(field().value).toBe(SAYS);
+  });
+
+  // Purpose (#2672): the same for a hoard's older line; and a show that was undone does not count.
+  it("the edit row opens a hoard's older line that was hidden again, not one whose show was undone", async () => {
+    await page(false, undefined, () => {
+      wasShown(crateLine());
+      addNewCrate();
+    });
+    await editOnceRead(await openFromBox('Open the treasure: Crate', 'Treasure here'));
+    expect(field().value).toBe('Eight flasks of lamp oil, dry.');
+    await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
+    world.tables.piece_shows[0]!.undone = true;
+    await editOnceRead(await openFromBox('Open the treasure: Crate', 'Treasure here'));
+    expect(field().value).toBe(NEW_CRATE);
+  });
+
+  // Purpose (#2672): a show from the town that was undone does not count: the first line opens.
+  it('a show from its town that was undone does not count', async () => {
+    await page(false, undefined, () => {
+      wasShownInTown(his());
+      world.tables.town_piece_shows[0]!.undone = true;
+      world.tables.place_pieces.push({ ...his(), id: 'piece-new-harl', body: NEW_HARL, position: -1 });
+    });
+    await editOnceRead(await openFromBox('Open Old Harl', 'Old Harl'));
+    expect(field().value).toBe(NEW_HARL);
+  });
+
+  // Purpose (#2672): a shown line of another kind that names the same person does not hide that his two lines are in doubt:
+  // the older one still opens.
+  it('a shown clue about him leaves his own two lines in doubt', async () => {
+    await page(false, undefined, () => {
+      const clue = { ...his(), id: 'piece-clue', kind: 'clue', body: 'A coil of rope, still warm.', position: 90 };
+      wasShown(his());
+      wasShown(clue, { shown: true });
+      world.tables.place_pieces.push({ ...his(), id: 'piece-new-harl', body: NEW_HARL, position: -1 }, clue);
+    });
+    await editOnceRead(await openFromBox('Open Old Harl', 'Old Harl'));
+    expect(field().value).toBe(SAYS);
+  });
+
+  // Purpose (#2672): a line shown now wins over one shown before, and with it, or with one line, nothing more is read.
+  it('a line shown now wins with no further read, and one line needs none', async () => {
+    await page(true, NEW_HARL, () => wasShown(world.tables.place_pieces.find((p) => p.body === NEW_HARL)!));
+    const seen = watchReads();
+    await editHim();
+    expect(field().value).toBe(SAYS);
+    await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
+    await editCrate();
+    expect(field().value).toBe('Eight flasks of lamp oil, dry.');
+    expect(seen).not.toContain('town_piece_shows');
+  });
+
+  // Purpose (#2672): while what was shown before is read, the edit row says so and the sheet stays; read, the row works.
+  it('while it is read, the edit row says that the place is not read yet', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    await page(false, NEW_HARL, () => wasShown(world.tables.place_pieces.find((p) => p.body === SAYS)!));
+    const seen = watchReads(() => new Promise((done) => (answer = done)));
+    const him = await openFromBox('Open Old Harl', 'Old Harl');
+    await editRow(him);
+    expect(await screen.findByText('The place isn’t read yet')).toBeTruthy();
+    // The tap does not start the running read again.
+    expect(seen.filter((table) => table === 'town_piece_shows')).toHaveLength(1);
+    expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
+    answer({ data: [], error: null });
+    await editOnceRead(screen.getByRole('dialog', { name: 'Old Harl' }));
+    expect(field().value).toBe(SAYS);
+  });
+
+  // Purpose (#2672): the read fails: the edit row opens no line, says so, and the tap reads again.
+  it('when the read fails, the edit row opens no line and reads again', async () => {
+    let fails = true;
+    await page(false, NEW_HARL, () => wasShown(world.tables.place_pieces.find((p) => p.body === SAYS)!));
+    const seen = watchReads(() => Promise.resolve(fails ? { data: null, error: { message: 'no' } } : { data: [], error: null }));
+    const him = await openFromBox('Open Old Harl', 'Old Harl');
+    await waitFor(() => expect(seen).toContain('town_piece_shows'));
+    await editRow(him);
+    expect(await screen.findByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
+    fails = false;
+    await editOnceRead(screen.getByRole('dialog', { name: 'Old Harl' }));
+    expect(field().value).toBe(SAYS);
   });
 
   // Purpose (moved from the old card's tests, #1693): a shown piece says before the save who sees the change; Save keeps

@@ -4,6 +4,7 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## December 2026
 
+- **Two small facts on the sheet are right.** A class that cannot read at first says so on the sheet and in character creation, also with a high score; from the level the book names, the score decides again. A class or a kindred with two armour class bonuses, or a bonus and a penalty, now shows both. Each needs a new version of the setting's pack.
 - **Pinned details at the left.** On the Player tab, the details you pin (such as Head, Face or Languages) now stand at the bottom of the left column. Pinned skills and abilities stay at the right.
 - **A larger portrait.** Tap your portrait and it opens as large as the screen allows, but never larger than the picture itself. The app now also keeps a larger, sharper copy of a new portrait for this. A portrait from before stays as it was: choose the picture again to make it sharp.
 - **Calmer save tiles.** A save tile shows its number alone. A bonus that counts only against something, such as poison, no longer stands under each number: tap the save to see it, with the number to roll then.

@@ -4,7 +4,7 @@
 // picked trait-list entry's `acBonus`, `saveBonus` and `xpBonus` (ZS-T8, pp-14, pp-23) are read the same way.
 //
 // Pack shapes read (07, the survey's fields):
-//  - a race's or class's `acBonus`: a whole number, or `{ value, when? }` with `when` in words ("unarmoured or Light
+//  - a race's or class's `acBonus`: a whole number, or `{ value, when? }`, or a list of them (#2583), with `when` in words ("unarmoured or Light
 //    armour"). The app reads armour words in `when` (unarmoured, light, medium, heavy armour, joined by "or" or
 //    commas); a `when` it can't read ("vs Large") is a situational bonus, named in the breakdown and not counted;
 //  - a class's progression row `acBonus` (by level, the latest row at or below the character's level);
@@ -58,12 +58,14 @@ export function readArmourWhen(when: string): ArmourState[] | null {
   return [...new Set(states)];
 }
 
-/** An `acBonus` field as a bonus: a number, or `{ value, when? }`; null when it gives nothing. */
-export function bonusOf(field: unknown, source: string): AcBonus | null {
-  const value = whole(field) ?? (isRecord(field) ? whole(field.value) ?? whole(field.bonus) : null);
-  if (value === null || value === 0) return null;
-  const when = isRecord(field) ? plainTrimmed(field.when) : '';
-  return { source, value, when: when || null };
+/** An `acBonus` field's bonuses, in the pack's order: a number, `{ value, when? }`, or a list of them; a part that gives nothing is left out. */
+export function acBonusesIn(field: unknown, source: string): AcBonus[] {
+  return (Array.isArray(field) ? field : [field]).flatMap((part: unknown): AcBonus[] => {
+    const value = whole(part) ?? (isRecord(part) ? whole(part.value) ?? whole(part.bonus) : null);
+    if (value === null || value === 0) return [];
+    const when = isRecord(part) ? plainTrimmed(part.when) : '';
+    return [{ source, value, when: when || null }];
+  });
 }
 
 /** The class's progression row at a level: the latest at or below it. */
@@ -111,18 +113,12 @@ export interface PickedBonuses {
 export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const raceName = text(race?.name) || 'Your kindred';
   const className = text(klass?.name) || 'Your class';
-  const out: AcBonus[] = [];
-  const fromRace = bonusOf(race?.acBonus, raceName);
-  if (fromRace) out.push(fromRace);
-  const fromClass = bonusOf(klass?.acBonus, className);
-  if (fromClass) out.push(fromClass);
-  const byLevel = bonusOf(rowAt(klass, level)?.acBonus, `${className} at level ${level}`);
-  if (byLevel) out.push(byLevel);
-  for (const trait of picked) {
-    const fromTrait = bonusOf(trait.acBonus, trait.name);
-    if (fromTrait) out.push(fromTrait);
-  }
-  return out;
+  return [
+    ...acBonusesIn(race?.acBonus, raceName),
+    ...acBonusesIn(klass?.acBonus, className),
+    ...acBonusesIn(rowAt(klass, level)?.acBonus, `${className} at level ${level}`),
+    ...picked.flatMap((trait) => acBonusesIn(trait.acBonus, trait.name)),
+  ];
 }
 
 /** One part of the Experience bonus beyond the prime requisite's (pp-23): who gives it and its whole percent. */

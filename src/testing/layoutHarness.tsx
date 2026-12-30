@@ -2127,10 +2127,12 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     if (!bareTongue || !languages?.list) return rules;
     return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
   };
+  // With &cannotRead=1 (#2594): every class cannot read up to level 3, whatever the score. Only with the flag.
+  const cannotRead = new URLSearchParams(window.location.search).get('cannotRead') === '1';
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : kind === 'class' && cannotRead ? { ...found, literacy: { value: 'Cannot read', toLevel: 3 } } : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   givePatronKind(world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!.id as string, 'entry-full-patron-the-drowned-lamp');
@@ -2654,8 +2656,8 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
 // ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
 // ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
-// ?p1=saves|savesmessy|savesshort|savesstop|savesall: save and armour class bonuses, the Armour class tile's at-times
-// lines (pp-24), Save tiles with none (#2568) and the save's sheet with its stops (pp-30; layoutSaveBonuses.ts).
+// ?p1=saves|savesmessy|savesshort|savesstop|savesall|classfacts: save and armour class bonuses, the Armour class tile's
+// at-times lines (pp-24), Save tiles with none (#2568) and the save's sheet with its stops (pp-30; layoutSaveBonuses.ts).
 // ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;
@@ -3877,6 +3879,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
+    // &twoLines=unread|slow (#2672): a new, hidden line of the Strongbox and of each person here, and what was shown before can't
+    // be read, or is read without end.
+    const twoLines = new URLSearchParams(window.location.search).get('twoLines');
+    if (twoLines) {
+      const older = world.tables.place_pieces.filter((p) => p.lead === 'Strongbox' || p.kind === 'person');
+      world.tables.place_pieces.push(...older.map((p) => ({ ...p, id: `new-${String(p.id)}`, body: 'New words from the book.', position: -1 })));
+      if (twoLines === 'unread') world.failTable('town_piece_shows', 'Failed to fetch');
+      const real = world.db.from.bind(world.db) as unknown as (table: string) => object;
+      const slow = (table: string) => (table === 'town_piece_shows' ? Object.assign(real(table), { then: () => new Promise(() => undefined) }) : real(table));
+      if (twoLines === 'slow') (world.db as unknown as { from: unknown }).from = slow;
+    }
     const b15 = new URLSearchParams(window.location.search).get('b15');
     const row = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);
     // HM1: the description shown, every other piece hidden.
