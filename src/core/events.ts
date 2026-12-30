@@ -125,6 +125,11 @@ export interface LogNames {
    */
   modeNames?: Map<string, string>;
   /**
+   * What the setting calls a character's patron inside a sentence ("circle"), by the character's id, for the characters
+   * whose patron a line on the page names (#2190); without one the line says "patron".
+   */
+  patronWords?: Map<string, string>;
+  /**
    * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
    * close logs only `closed`, so the Next turn line names each character's action from these.
    */

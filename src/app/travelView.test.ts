@@ -119,6 +119,37 @@ describe("the turn tile's travellers (DT1; #946)", () => {
     expect(found.get(2)).toEqual([{ id: orrin, name: 'Orrin', ownerUserId: null, speed: 95 }]);
   });
 
+  // Purpose (#1020): with two levels that have no name the database's word is the same for both, so the GM's device reads
+  // the level from each load; a player's device does so for its own character and leaves the other's speed unknown.
+  // Where every word tells its level, no pack is read.
+  it('reads the level by the load where two levels have no name', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved', ownerId: sam });
+    const orrin = world.addCharacter(campaign, 'Orrin', { approval: 'approved' });
+    world.addMember(campaign, sam, 'player', wenna);
+    world.signInAs(gm);
+    await world.db.from('purses' as never).select('*'); // the purse rows are made on the first read
+    const coins = (actor: string, n: number) => (world.tables.purses.find((p) => p.actor_id === actor)!.coins = { heron: n });
+    coins(wenna, 700);
+    coins(orrin, 350);
+    world.tables.carrier_loads.push(...[wenna, orrin].map((actor_id) => ({ actor_id, campaign_id: campaign, tier: '', load: 0, version: 1 })));
+    const unnamed = (last: string) => combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 900, tiers: [{ label: 'Spry', max: 300, movement: '60 ft' }, { label: '', max: 600, movement: '45 ft' }, { label: last, max: 900, movement: '20 ft' }] } }]);
+    const marchers = [{ ...marcher(wenna, 'Wenna'), ownerUserId: sam }, marcher(orrin, 'Orrin')];
+    const read = async (encumbrance: ReturnType<typeof unnamed>, viewer: { userId: string; gm: boolean }) => {
+      const tables: string[] = [];
+      const db = new Proxy(world.db, { get: (target, key, receiver) => (key === 'from' ? (name: string) => (tables.push(name), target.from(name as never)) : Reflect.get(target, key, receiver)) });
+      const found = await loadTurnTravellers(db as unknown as Db, campaign, { rulesSets: [], encumbrance } as unknown as CampaignSetting, { encumbrance: { mode: 'coin' } }, new Map(), marchers, viewer);
+      return { speeds: found.get(1)!.map((t) => t.speed), purses: tables.includes('purses') };
+    };
+    expect(await read(unnamed(''), { userId: gm, gm: true })).toEqual({ speeds: [20, 45], purses: true });
+    expect(await read(unnamed('Bent'), { userId: gm, gm: true })).toEqual({ speeds: [45, 45], purses: false });
+    world.signInAs(sam);
+    expect(await read(unnamed(''), { userId: sam, gm: false })).toEqual({ speeds: [20, null], purses: true });
+  });
+
   // Purpose (#1872): with slot bands that count coin and a score, the coin and the score are read and set the speed; when
   // either read fails the speed is unknown, never that of an empty purse; bands that count neither need no such read.
   it('counts coin and the score with slot bands, and gives no speed when one of them cannot be read', async () => {

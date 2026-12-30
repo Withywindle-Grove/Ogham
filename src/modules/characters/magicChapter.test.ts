@@ -61,6 +61,32 @@ describe('the chapter as one kind of caster reads it (104-G1, G2; #1292, #1453)'
     ]);
   });
 
+  // Purpose (#2287): two equal headings, each with its own mark in the chapter's order: a caster reads only its own, and
+  // the book opens there; an empty mark is every caster's, so one of the two can be marked alone.
+  it('equal headings are told apart by one mark each', () => {
+    const TWICE = [{ h: 'Hedge magic' }, { p: 'a' }, { h: 'Casting spells' }, { p: 'b' }, { h: 'Holy magic' }, { p: 'c' }, { h: 'Casting spells' }, { p: 'd' }];
+    const mark = (...castingTypes: string[]) => ({ heading: 'Casting spells', castingTypes });
+    const opens = (chapter: ReturnType<typeof magicChapter>, kind: string) => read(chapter, kind).filter(([title]) => title === 'Casting spells').map(([, at]) => at);
+    const each = marked([mark('arcane'), mark('divine')], ...TWICE);
+    expect(opens(each, 'arcane')).toEqual(['saltmere:1']);
+    expect(opens(each, 'divine')).toEqual(['saltmere:3']);
+    expect(chapterStart(each, 'divine')).toBe('saltmere:3');
+    const one = marked([mark(), mark('divine')], ...TWICE);
+    expect(opens(one, 'arcane')).toEqual(['saltmere:1']);
+    expect(opens(one, 'divine')).toEqual(['saltmere:1', 'saltmere:3']);
+    expect(chapterStart(one, 'divine')).toBe('saltmere:3');
+  });
+
+  // Purpose (#2287): a pack written before reads as it did: one mark counts for every equal heading, and two marks on a
+  // heading that stands once are both its own.
+  it('one mark counts for every equal heading, and every mark for a heading that stands once', () => {
+    const twice = marked(DIVINE, { h: 'Divine magic' }, { p: 'a' }, { h: 'Divine magic' }, { p: 'b' });
+    expect(chapterFor(twice, 'arcane')).toEqual([]);
+    expect(read(twice, 'divine')).toHaveLength(2);
+    const once = marked([...DIVINE, { heading: 'Divine magic', castingTypes: ['lamp'] }], { h: 'Divine magic' }, { p: 'a' });
+    expect(once[0]!.sections[0]!.casters).toEqual(['divine', 'lamp']);
+  });
+
   // Purpose: a pack with nothing for this caster is left out.
   it('leaves out a pack with nothing to read', () => {
     expect(chapterFor(marked(DIVINE, { h: 'Divine magic' }, { p: 'b' }), 'arcane')).toEqual([]);

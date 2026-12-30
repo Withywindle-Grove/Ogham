@@ -6,6 +6,7 @@
 // screen here: the readers are MP-2 and Pray (MP-4, `loadStanding`), the pop-ups MP-5 and MP-6.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import type { LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 
 type Target = { id: string; campaignId: string };
@@ -73,11 +74,12 @@ export const setPatronStanding = defineCommand({
   target: (input: { character: Target } & StandingSet) => input.character,
   allowed: (user: CurrentUser, character: Target) => isGm(user, character.campaignId),
   wrote: (input) => ({ table: 'patron_standings', id: input.character.id }),
-  // "Sam marked Wren disfavoured by their patron." / "… favoured …" / "Sam changed Wren's disfavour."
+  // "Sam marked Wren disfavoured by their patron." / "… favoured …" / "Sam changed Wren's disfavour." The
+  // patron by the word its pack has for its kind ("their circle"; #2190), where the log's page has read it.
   describe: (entry, { by, named, names }) => {
     const who = named(names.characters, entry.main.targetId, 'a character');
     const after = entry.main.after ?? {};
-    if (typeof after.favoured === 'boolean') return by(`marked ${who} ${after.favoured ? 'favoured' : 'disfavoured'} by their patron`);
+    if (typeof after.favoured === 'boolean') return by(`marked ${who} ${after.favoured ? 'favoured' : 'disfavoured'} by their ${names.patronWords?.get(String(entry.main.targetId)) ?? 'patron'}`);
     return by(`changed ${who}'s disfavour`);
   },
   run: async (db, _user, input): Promise<CommandResult<PatronStanding>> => {
@@ -94,5 +96,15 @@ export const setPatronStanding = defineCommand({
     return ok(readStanding(data));
   },
 });
+
+/** The characters whose patron the lines on a page of the log name, each once (#2190). */
+export const patronLineActors = (events: readonly Pick<LogEvent, 'type' | 'targetId'>[]): string[] =>
+  [...new Set(events.flatMap((e) => (e.type === setPatronStanding.name && e.targetId ? [e.targetId] : [])))].sort();
+
+/** The creation records of these characters by id, as far as the reader may read them: each names its patron. */
+export async function loadCreationsOf(db: Db, actorIds: readonly string[]): Promise<Map<string, unknown>> {
+  const { data } = await db.from('actors').select('id, creation').in('id', [...actorIds]);
+  return new Map((data ?? []).map((a) => [a.id, a.creation]));
+}
 
 export const PATRON_STANDING_COMMANDS = [setPatronStanding] as const;

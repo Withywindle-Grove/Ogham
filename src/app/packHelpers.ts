@@ -43,9 +43,9 @@ export function treasureWhy(suggested: boolean, gmSwitch: TreasureSwitch): strin
   return suggested ? 'treasure in the pack' : 'nothing counts as treasure';
 }
 
-/** The rules' suggestion, only when the GM's switch says otherwise: ". The rules suggest Carrying treasure" (no middle dot, plan m5b-players-screens-standard C). */
+/** The rules' suggestion, only when the GM's switch says otherwise: ". The rules suggest carrying treasure" (no middle dot, plan m5b-players-screens-standard C). */
 export function treasureSuggestion(suggested: boolean, gmSwitch: TreasureSwitch): string {
-  return gmSwitch !== null && gmSwitch !== suggested ? `. The rules suggest ${suggested ? 'Carrying treasure' : 'Not carrying treasure'}` : '';
+  return gmSwitch !== null && gmSwitch !== suggested ? `. The rules suggest ${suggested ? 'carrying treasure' : 'not carrying treasure'}` : '';
 }
 
 /** A one-off item as a homebrew entry, so it shows in search from then on. */

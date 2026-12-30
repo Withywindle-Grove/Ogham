@@ -24,13 +24,15 @@ export interface PlayGate {
 
 /**
  * Read for every attached pack, those with no places too: another pack's option or patch may switch a place. A caller
- * that has the attached packs' ids gives them, so both reads go side by side. Null when a read fails.
+ * that has the attached packs' ids gives them, so both reads go side by side. By row id, as the setting rules come: where
+ * two packs have an option of one id, every read then takes the same one (#2120; which pack should win is #538). Null
+ * when a read fails.
  */
 export async function loadPlayGate(db: Db, campaignId: string, attached?: readonly string[]): Promise<PlayGate | null> {
   const reading = loadCampaignPacks(db, campaignId);
   const packIds = attached ?? (await reading)?.map((p) => p.packId);
   if (!packIds) return null;
-  const [packs, choices] = await Promise.all([reading, readEntries(db, { packIds, kinds: ['option', 'patch'], hidden: true }).then(rowsOf)]);
+  const [packs, choices] = await Promise.all([reading, readEntries(db, { packIds, kinds: ['option', 'patch'], order: 'id', hidden: true }).then(rowsOf)]);
   return packs && choices ? { packs, choices } : null;
 }
 

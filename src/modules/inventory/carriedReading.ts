@@ -5,7 +5,7 @@
 // slot mode and the score that moves the limit are counted here for all of them (#1872).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { storedScore, type ScoreRecord } from '../characters/scores.ts';
-import { speedOf, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
+import { speedOf, type CarriedLoad, type EncumbranceRules, type Tier } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import type { LimitScores } from './limitScores.ts';
 import { carrierLoad } from './packView.ts';
@@ -75,33 +75,60 @@ function tierOf(load: CarriedLoad): string | null {
   return load.tier?.label ?? null;
 }
 
-/** What travel read of the campaign for its bands: the lines, each character's coin and what holds their scores; null: unread. */
-export interface BandReads {
+/** What travel read of the campaign's packs: the lines, each character's coin and what holds their scores; null: unread. */
+export interface LoadReads {
   readonly lines: readonly InventoryLine[] | null;
   readonly purses: ReadonlyMap<string, Coins> | null;
   readonly scores: LimitScores | null;
 }
 
-/** With slot bands, whether coin takes slots there: only then is a purse asked for (#1872). */
-export const bandsCountCoin = (rules: EncumbranceRules): boolean => !!rules.slot?.bands && rules.slot.coinsPerSlot !== undefined;
+/** Whether coin counts in the load: by weight always, in slots where the setting says so (#1872). Only then is a purse asked for. */
+export const loadCountsCoin = (rules: EncumbranceRules, mode: EncumbranceMode): boolean => mode === 'coin' || (mode === 'slot' && rules.slot?.coinsPerSlot !== undefined);
 
 /**
- * With slot bands (ga-1) a character's speed is the slower band's, read from what they carry, their coin (#1872) and the
- * score that moves the limit: bands are a slot rule, and the GM's Carrying treasure switch counts only in armour mode
- * (eq-3), so it isn't asked. Null: the pack has none, or something the rules count wasn't read (unknown, never empty).
+ * A character's speed in coin or slot mode, read from what they carry, their coin (#1872) and the score that moves the
+ * limit. The GM's Carrying treasure switch counts only in armour mode (eq-3), so it isn't asked. Null: something the
+ * rules count wasn't read (unknown, never empty).
  */
-export function bandedSpeed(rules: EncumbranceRules, reads: BandReads, carrierId: string): number | null {
-  if (!rules.slot?.bands || !reads.lines) return null;
+export function carriedSpeed(rules: EncumbranceRules, mode: 'coin' | 'slot', reads: LoadReads, carrierId: string): number | null {
+  if (!reads.lines) return null;
   const purse = reads.purses?.get(carrierId) ?? null;
   const scores = reads.scores?.get(carrierId) ?? null;
-  if ((bandsCountCoin(rules) && !purse) || (rules.scoreLimit && !scores)) return null;
-  return readCarried({ campaign: campaignLoad(rules, 'slot'), lines: reads.lines, carrierId, purse, scores }).speed;
+  if ((loadCountsCoin(rules, mode) && !purse) || (rules.scoreLimit && !scores)) return null;
+  return readCarried({ campaign: campaignLoad(rules, mode), lines: reads.lines, carrierId, purse, scores }).speed;
 }
+
+/** With slot bands (ga-1) a character's speed is the slower band's. Null: the pack has none, or it isn't known. */
+export const bandedSpeed = (rules: EncumbranceRules, reads: LoadReads, carrierId: string): number | null => (rules.slot?.bands ? carriedSpeed(rules, 'slot', reads, carrierId) : null);
+
+/** A level's speed: the first whole number in its movement; null when it says none. */
+const levelSpeed = (level: Tier): number | null => {
+  const found = level.movement?.match(/\d+/);
+  return found ? Number(found[0]) : null;
+};
+
+/**
+ * The levels the database's word may mean: those whose label as the pack wrote it is the word, before `nameLevels`
+ * renamed them (#764); a word that matches no such label is read as the level's name.
+ */
+function levelsOfWord(rules: EncumbranceRules, mode: EncumbranceMode, word: string): Tier[] {
+  const tiers = (mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined) ?? [];
+  const written = tiers.filter((t) => (t.rawLabel ?? t.label) === word);
+  return written.length > 0 ? written : tiers.filter((t) => t.label === word);
+}
+
+/**
+ * Whether the database's word leaves the speed open (#1020): two levels answer to it (two with no name, say) and their
+ * speeds differ. The load itself then tells the level (`carriedSpeed`).
+ */
+export const wordLeavesSpeedOpen = (rules: EncumbranceRules, mode: EncumbranceMode, word: string | null): boolean =>
+  word !== null && new Set(levelsOfWord(rules, mode, word).map(levelSpeed)).size > 1;
 
 /**
  * A traveller's speed from the load line the database keeps for them (carrier_loads.tier): in coin and slot modes the
  * tier's label as the pack wrote it (`rawLabel` when renamed), read as the first whole number in that tier's movement;
- * in armour mode the line is "Move " and the movement, read the same way. Null when the line is unknown or says no speed.
+ * in armour mode the line is "Move " and the movement, read the same way. Null when the line is unknown, says no speed,
+ * or leaves it open (`wordLeavesSpeedOpen`): no figure is better than another level's.
  */
 export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, tier: string | null): number | null {
   if (tier === null) return null;
@@ -109,10 +136,7 @@ export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, ti
     const moved = /^Move\s.*?(\d+)/.exec(tier);
     return moved ? Number(moved[1]) : null;
   }
-  const tiers = mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined;
-  // The database's word is the label as the pack wrote it, before `nameLevels` renamed it (#764); a word that matches no
-  // such label is read as the level's name.
-  const level = tiers?.find((t) => (t.rawLabel ?? t.label) === tier) ?? tiers?.find((t) => t.label === tier);
-  const found = level?.movement?.match(/\d+/);
-  return found ? Number(found[0]) : null;
+  if (wordLeavesSpeedOpen(rules, mode, tier)) return null;
+  const level = levelsOfWord(rules, mode, tier)[0];
+  return level ? levelSpeed(level) : null;
 }
