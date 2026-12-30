@@ -10,7 +10,7 @@ import { leaksIn, partsOf, type Scenario, type Who } from './scenario.ts';
 import {
   allOf, answer, askLine, askWords, asksHere, buyAsk, drop, GILD, GLASS, gmAsks, gmNotices, leaveFor, MAP, newTo, notPaid, OATH, OATH_WORDS, offered, payAsk, sceneAsks, toAsk,
 } from './serviceAsks.ts';
-import { DEN, openLine, QUILL, TRUE_NAME } from './services.ts';
+import { DEN, openLine, QUILL, TELLER, TRUE_NAME } from './services.ts';
 import { eye } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2680 (…_town_2680_service_asks.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2680-service-asks.test.ts' });
@@ -97,7 +97,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'a place that is shut to players since is named in no ask, and what was agreed there is paid from anywhere in the town; the GM reads the place and the book’s words on the line (L2)',
+    says: 'a place that is shut to players since is named in no ask, and what was agreed there stands in each other place’s list and is paid from anywhere in the town; the GM reads the place and the book’s words on the line (L2)',
     mirrors: mirrors('private.service_asks_read, public.service_asks_for_gm'),
     async run(ctx) {
       const m = await toAsk(ctx);
@@ -110,6 +110,7 @@ export const scenarios: Scenario[] = [
       await eye(ctx, m, QUILL, false);
       const asks = await sceneAsks(ctx, m);
       expect([asks.map((a) => [a.at, a.here]), leaksIn(JSON.stringify(asks), [QUILL.name, 'quill-house', 'map-copy'])], ctx.side).toEqual([[[null, true]], []]);
+      expect(await asksHere(ctx, m, TELLER), ctx.side).toEqual(asks);
       expect((await gmAsks(ctx, m))!.map((a) => [a.at, a.bookPrice, a.startsAt, a.townId]), ctx.side).toEqual([[{ key: QUILL.key, place: QUILL.name, ref: MAP }, '2 heron to 9 heron', { heron: 2 }, m.market.id]]);
       expect(await payAsk(ctx, 'playerA', m, id, { heron: 3 }), ctx.side).toMatchObject({ bought: true });
     },

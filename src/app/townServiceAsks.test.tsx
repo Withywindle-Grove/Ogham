@@ -16,7 +16,8 @@ import { buyerOf, coinsOf, packOf, type Buying } from '../testing/scenarios/buyi
 import { answer, askLine, askWords, gmAsks, GILD, GLASS, MAP, offered, OATH_WORDS, READING, toAsk } from '../testing/scenarios/serviceAsks.ts';
 import { go } from '../testing/scenarios/inTown.ts';
 import { leaksIn } from '../testing/scenarios/scenario.ts';
-import { QUILL } from '../testing/scenarios/services.ts';
+import { QUILL, TELLER } from '../testing/scenarios/services.ts';
+import { eye } from '../testing/scenarios/stiltMarket.ts';
 import { standInWorld, type StandInWorld } from '../testing/standInWorld.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -42,16 +43,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function asPlayer(who: 'playerA' | 'playerB' = 'playerA') {
+async function asPlayer(who: 'playerA' | 'playerB' = 'playerA', at = QUILL, first = 'Pay A letter written, 2 herons') {
   const { db, user } = await s.signIn(who);
   render(
     <ToastHost>
       <CampaignLog db={db} user={user} campaignId={m.h.campaign.id}>
-        <TownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} placeKey={QUILL.key} character={buyerOf(who === 'playerA' ? m.h.wren : m.h.ash)} onClose={() => undefined} />
+        <TownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} placeKey={at.key} character={buyerOf(who === 'playerA' ? m.h.wren : m.h.ash)} onClose={() => undefined} />
       </CampaignLog>
     </ToastHost>,
   );
-  await button('Pay A letter written, 2 herons');
+  await button(first);
   return userEvent.setup();
 }
 /** The GM's answer to the one ask that is open. */
@@ -158,6 +159,23 @@ describe('a player asks for a service', () => {
     expect(within(opened).getByRole('button', { name: /^Pay .*, Free$/ })).toBeTruthy();
     await user.click(within(opened).getByRole('button', { name: 'Leave it' }));
     await waitFor(() => expect(names()).not.toContain('“A letter in the weir keeper’s hand”'));
+    expect(await openAsk()).toBeUndefined();
+  });
+
+  // Purpose (L2): an offer from a place that the GM shut since stands in another list of the town, does not name that place, and is paid there.
+  it('pays an offer whose place is shut since, from another list', async () => {
+    await offered(s.ctx, m, MAP, { heron: 4 });
+    // Whoever stands in a place reads its name, so Wren leaves it first.
+    await go(s.ctx, 'playerA', m, [m.h.wren], null);
+    await eye(s.ctx, m, QUILL, false);
+    const before = await wrensCoins();
+    const user = await asPlayer('playerA', TELLER, 'Pay A map copied, 4 herons');
+    expect(names()[0]).toBe('A map copied');
+    expect(document.body.textContent).not.toContain(QUILL.name);
+    await user.click(await button('Pay A map copied, 4 herons'));
+    await screen.findByText('Paid for A map copied');
+    await waitFor(() => expect(names()).not.toContain('A map copied'));
+    expect(await wrensCoins()).not.toEqual(before);
     expect(await openAsk()).toBeUndefined();
   });
 

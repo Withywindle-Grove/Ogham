@@ -20,7 +20,8 @@
 -- private.town_part_orders, public.town_services_for_players, public.leave_at_town_service (its body is now
 -- private.leave_for_service), private.undo_left_item. Makes three checks of public.requests again, each wider. Drops, renames
 -- and deletes no data; changes no row.
--- Codes for the app, as a service has them: GR425 too little coin, GR426 another price, or none; GR409 the ask changed.
+-- Codes for the app, as a service has them: GR425 too little coin, GR426 another price, or none; GR427 what is not there now;
+-- GR409 the ask changed.
 
 -- 1. The kind, and its rules ----------------------------------------------------------------------------------------------
 
@@ -526,7 +527,8 @@ $$;
 --   `state`: waiting, offer or notAvailable. `name`: the line's, as they read it when they asked; null for their own `words`.
 --   `here`: it can be paid where they stand. A place that is closed to players since is not named: `key`, `place` and `ref`
 --   are then null.
--- `only_actor`, `only_key`: of that character, at that place alone.
+-- `only_actor`: of that character alone. `only_key`: at that place alone, and those at a place that is closed since: with no
+-- place of their own to be drawn at, they stand at each one, or an offer could be neither paid nor left.
 create function private.service_asks_read(campaign uuid, reader uuid, only_actor uuid, only_key text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_variable
@@ -555,13 +557,13 @@ begin
       select o.entry_key, o.name from private.town_names_to(tw, reader) o where o.entry_key = k.key and o.listed limit 1
     ) n on true
     where a.campaign_id = campaign and a.owner_type = 'user' and a.owner_user_id = reader and a.kind = 'pc' and a.approval = 'approved' and a.status = 'active'
-      and (only_actor is null or a.id = only_actor) and (only_key is null or n.entry_key = only_key)
+      and (only_actor is null or a.id = only_actor) and (only_key is null or n.entry_key is null or n.entry_key = only_key)
   ), '[]'::jsonb);
 end;
 $$;
 revoke execute on function private.service_asks_read(uuid, uuid, uuid, text) from public, anon, authenticated;
 
--- As there, and: `asks`, the character's own open asks at this place.
+-- As there, and: `asks`, the character's own open asks at this place, or at one that is closed since.
 -- builds on: public.town_services_for_players from 20270102000540_town_2264_services.sql
 create or replace function public.town_services_for_players(campaign uuid, who uuid, entry_key text, as_player uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$

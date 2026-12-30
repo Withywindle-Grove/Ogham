@@ -181,7 +181,7 @@ export function townServiceAsks<Tag>(tables: Tables, parts: ServiceAskParts<Tag>
       if (!who || !townRequestReadable([who], ask, reader) || town?.id !== at.town_id || (onlyActor !== null && who.id !== onlyActor)) return [];
       const key = parts.keyNow(town!, String(at.entry_key));
       const open = parts.namesTo(town!, reader).find((n) => n.entry_key === key && n.listed);
-      if (onlyKey !== null && open?.entry_key !== onlyKey) return [];
+      if (onlyKey !== null && open && open.entry_key !== onlyKey) return [];
       return [{ ...stateOf(ask), key: open?.entry_key ?? null, place: open?.name ?? null, ref: open ? at.ref : null, here: stands(ask) }];
     });
 

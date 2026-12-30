@@ -89,6 +89,10 @@ for (const width of [1180, 375] as const) {
         const pay = first(page).getByRole('button');
         // On one line, so as high as a price of one coin.
         expect(Math.abs((await leave.boundingBox())!.height - (await pay.boundingBox())!.height)).toBeLessThanOrEqual(1);
+        // With no button beside it, the state stands close to the name: the two are not a button's height apart.
+        const name = (await page.getByRole('link', { name: 'Deed, drawn up' }).boundingBox())!;
+        const state = (await page.getByText('Waiting for the GM', { exact: true }).first().boundingBox())!;
+        expect(state.y - (name.y + name.height)).toBeLessThan(16);
         await shot(page, 'each');
         await clean(page);
         await page.getByRole('link', { name: 'Map, copied' }).click();
