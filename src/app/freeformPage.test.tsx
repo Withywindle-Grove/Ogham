@@ -102,6 +102,39 @@ describe('the Freeform page', () => {
     expect(made()!.classes).toEqual([{ classRef: 'lantern-warden', level: 2, xp: 700 }]);
   });
 
+  // Purpose: a Freeform character with a class that the GM sent back opens with the numbers its player typed, not the
+  // rules' figures, and Send keeps them.
+  it('keeps a typed number when the GM sent the character back', async () => {
+    withSetting();
+    world.tables.library_entries.push({ id: 'entry-by-level', pack_id: 'pack-fen', kind: 'hook', pack_entry_id: 'by-level', name: 'By level', data: { id: 'by-level', kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['attack'] } });
+    world.tables.field_definitions.push({ id: 'field-attack', campaign_id: campaign, applies_to: 'pc', key: 'attack', label: 'Attack', type: 'number', choices: [], field_group: 'Combat', sort_order: 0, show_on_card: false, hidden: false, fill: 'attack', required: false, created_at: '2026-10-19T12:00:00Z' });
+    const user = await toFreeform(true);
+    await user.type(screen.getByLabelText('Name'), 'Hollis');
+    await user.selectOptions(screen.getByLabelText('Class'), 'Lantern Warden');
+    const typed = screen.getByRole('textbox', { name: 'Attack' });
+    await user.clear(typed);
+    await user.type(typed, '7');
+    const hp = screen.queryByLabelText('Hit points');
+    if (hp) await user.type(hp, '6');
+    await user.click(send());
+    await screen.findByRole('heading', { name: 'Hollis is ready' });
+    const attack = () => Number((made()!.fields as { attack?: unknown }).attack);
+    expect(attack()).toBe(7);
+
+    Object.assign(made()!, { approval: 'rejected', review_note: 'Tell me more.', review_sections: [] });
+    cleanup();
+    forgetCampaignSetting();
+    const again = userEvent.setup();
+    render(<Root db={world.db} />);
+    await again.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await again.click(await screen.findByRole('button', { name: 'Open Hollis' }));
+    await again.click((await screen.findAllByRole('button', { name: 'Send to the GM' })).at(-1)!);
+    const anyway = screen.queryByRole('button', { name: 'Send anyway' });
+    if (anyway) await again.click(anyway);
+    await waitFor(() => expect(made()!.approval).toBe('pending'));
+    expect(attack()).toBe(7);
+  });
+
   // Purpose: a score of the sheet layout ("MUS") is asked by its full name, on the page and in a refusal; a name the GM
   // gave it stays as it is.
   it('names a score in full, and keeps a name of the GM’s own', async () => {

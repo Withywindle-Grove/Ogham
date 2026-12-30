@@ -1,0 +1,2 @@
+- 2026-12-30 — [sheet] A Freeform character sent back opens with the player's own numbers, with a class or without (#2403; technical, Claude's) — the page filled in the rules' figures and Send saved them over what the player typed.
+- 2026-12-30 — [process] The search for the branch to compare with asks git once for all starts, not once for each (`scripts/diff-base.mjs`; technical, Claude's) — on a branch that joins twenty others the scan of a text took 24 s and its tests ran out of time.

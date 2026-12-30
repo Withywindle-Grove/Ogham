@@ -315,14 +315,16 @@ export function layoutHelp(entries: readonly { kind: string; data: Record<string
 /**
  * The fields creation never asks (ct3-3, ruled B 2026-11-03): the keys of the sheet layouts' fields that carry
  * `atCreation: false` (07, fieldTemplates), such as an affiliation that comes from play. Not on Who they are, not as a
- * step; they stay on the sheet with their ⓘ. The app keeps no list of its own.
+ * step; they stay on the sheet with their ⓘ. The app keeps no list of its own. One exception: a list field whose list
+ * has set levels (07 `atLevels`; `lists` given) is asked all the same, since the levels say when, and a character made at
+ * a later level would lose its picks without a word (#2608).
  */
-export function notAskedAtCreation(entries: readonly { kind: string; data: Record<string, unknown> }[]): Set<string> {
+export function notAskedAtCreation(entries: readonly { kind: string; data: Record<string, unknown> }[], lists: readonly TraitList[] = []): Set<string> {
   const out = new Set<string>();
   for (const e of entries.filter((x) => x.kind === 'fieldTemplate')) {
     for (const f of (Array.isArray(e.data.fields) ? e.data.fields : []).filter(isRecord)) {
       // Both forms of the key (layoutKeys): a campaign's "Use this sheet layout" field holds it in lower case.
-      if (text(f.key) && f.atCreation === false) for (const k of layoutKeys(text(f.key))) out.add(k);
+      if (text(f.key) && f.atCreation === false && !(text(f.type).toLowerCase() === 'list' && listById(lists, text(f.from))?.levels)) for (const k of layoutKeys(text(f.key))) out.add(k);
     }
   }
   return out;
@@ -611,6 +613,40 @@ export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps
   const picks = traitPicksOf(step, values[step.field.key]);
   const { list, made } = rolledAgain(step.list, picks);
   return made.length >= list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+}
+
+/**
+ * The lists with set levels the character still owes a pick, however it came to its level (made there, raised by hand,
+ * its field new to the campaign): `count` picks to make; 0 when all are made and one lacks its second choice (07
+ * `choose`). `steps` read with the character as taker (`traitSteps`).
+ */
+export function traitPicksDue(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): { id: string; name: string; count: number }[] {
+  return steps.flatMap((step) => {
+    const { id, list, field } = step;
+    if (!list.levels) return [];
+    const picks = traitPicksOf(step, values[field.key]);
+    // A row that asks for two rolls (#2571) counts as those two while they are put off.
+    const asked = rolledAgain(list, picks);
+    const count = Math.max(0, asked.list.rolls - asked.made.length);
+    return count > 0 || picks.some((p) => choiceMissing(list, p)) ? [{ id, name: list.name, count }] : [];
+  });
+}
+
+/**
+ * The lists with set levels that give this character a pick, whose field a sheet layout has and the campaign lacks: the
+ * GM deleted it, or the campaign did not take it yet. `fields` are all the campaign's, hidden ones too: one the GM hid
+ * is no missing field. `off`: the keys of the fields the setting leaves out for the character. A list no layout keeps is
+ * the pack's fault, which nobody at the table can mend: `pack:check` says it.
+ */
+export function listsWithoutField(
+  fields: readonly FieldDefinition[],
+  lists: readonly TraitList[],
+  context: { layout: ReadonlyMap<string, LayoutHint>; off?: ReadonlySet<string> | undefined; raceId?: RaceIds; choices: Readonly<Record<string, string>>; taker: TraitTaker },
+): TraitList[] {
+  const listOf = (from: string) => listFor(lists, from, context.raceId);
+  const kept = new Set(fields.map((f) => listOf(context.layout.get(f.key)?.from || (f.from ?? ''))));
+  const inLayout = new Set([...context.layout].flatMap(([key, hint]) => (context.off?.has(key) ? [] : [listOf(hint.from)])));
+  return [...inLayout].filter((list) => list !== undefined && !kept.has(list) && !!list.levels && !!forTaker(list, context.taker) && optionSpecOn(list.option, context.choices) && !leavesOut(list, context.raceId)) as TraitList[];
 }
 
 /**

@@ -1,8 +1,9 @@
-// The pack checker's notes on a choice at set levels that can never be asked or kept (#2610; 07, "Picks at set later
+// The pack checker's notes on a choice at set levels that is asked or kept wrongly (#2610; 07, "Picks at set later
 // levels", ZS-F5): a trait list with `atLevels`, and the sheet field that takes its picks (`from`).
-//   traitAskNotes       one file: a field with `atCreation: false` on such a list (creation never asks it, not even for a
-//                       character made at a later level), and such a list that no sheet field takes (creation doesn't ask
-//                       it; level-up does, and the pick doesn't reach the sheet).
+//   traitAskNotes       one file: a field with `atCreation: false` on such a list (a list field's mark does nothing, since
+//                       creation asks the list by its levels; through a `{race}` field creation never asks it, not even
+//                       for a character made at a later level), and such a list that no sheet field takes (creation
+//                       doesn't ask it; level-up does, and the pick doesn't reach the sheet).
 //   traitAskStackNotes  the same across a stack: a list whose field is in another pack. A pack that `requires` another is
 //                       checked for the second here only, since the field may be in the pack below.
 // Notes only: the exit code stays. A `{race}` in a field's `from` takes each list its pattern fits, as the app reads it
@@ -44,15 +45,20 @@ function takes(field, list, live) {
   return list.ids.some((id) => id.length > before.length + after.length && id.startsWith(before) && id.endsWith(after));
 }
 
-/** The fields that keep creation from the list; none while another field asks it. */
+/** The fields with a wrong `atCreation: false` on the list; none while another field asks it. */
 function flagged(taking) {
   const off = taking.filter(({ field }) => field.atCreation === false);
   const keys = new Set(off.map(({ field }) => field.key));
   return taking.every(({ field }) => keys.has(field.key)) ? off : [];
 }
 
-const neverAsked = (at, { template, field }, list) =>
-  `${at}fieldTemplates: "${template}": field "${label(field)}" has atCreation: false, and its trait list "${list.id}" has atLevels: creation never asks the list, not even for a character made at a later level. Take atCreation out: the levels already hide the step below the first one.`;
+/** The app asks a list field's list by its levels, mark or not, and keeps to the mark on a `{race}` field (`notAskedAtCreation`). */
+const wrongMark = (at, { template, field }, list) => {
+  const why = field.from.includes('{race}')
+    ? 'creation never asks the list, not even for a character made at a later level'
+    : 'the mark does nothing, since creation asks the list at those levels all the same';
+  return `${at}fieldTemplates: "${template}": field "${label(field)}" has atCreation: false, and its trait list "${list.id}" has atLevels: ${why}. Take atCreation out: the levels already hide the step below the first one.`;
+};
 const notKept = (at, list, where) =>
   `${at}traitLists: "${list.id}" has atLevels, and no sheet field ${where} takes it: creation doesn't ask it, and a pick at level-up doesn't reach the sheet. Add a list field with from: "${list.id}" to the sheet layout (fieldTemplates).`;
 
@@ -64,7 +70,7 @@ export function traitAskNotes(file) {
   return leveledLists(file).flatMap((list) => {
     const taking = fields.filter(({ field }) => takes(field, list, live));
     if (taking.length === 0) return alone ? [notKept('', list, 'of this pack')] : [];
-    return flagged(taking).map((f) => neverAsked('', f, list));
+    return flagged(taking).map((f) => wrongMark('', f, list));
   });
 }
 
@@ -75,7 +81,7 @@ export function traitAskStackNotes(packs) {
     leveledLists(pack.file).flatMap((list) => {
       const taking = packs.flatMap((p) => listFields(p.file).filter(({ field }) => takes(field, list, live)).map((f) => ({ ...f, pack: p })));
       if (taking.length === 0) return requiresOf(pack.file).length > 0 ? [notKept(`${pack.name}, `, list, 'of this stack')] : [];
-      return flagged(taking).filter((f) => f.pack !== pack).map((f) => neverAsked(`${f.pack.name}, `, f, list));
+      return flagged(taking).filter((f) => f.pack !== pack).map((f) => wrongMark(`${f.pack.name}, `, f, list));
     }),
   );
 }
