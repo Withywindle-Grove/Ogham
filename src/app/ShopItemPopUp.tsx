@@ -28,6 +28,8 @@ export function ShopItemPopUp({ row, setting, coins, count, onCount, said, payin
   // The price stands on the button or beside the stock, so the book's own cost is left out.
   const item = row.item;
   const fields = item && itemFields(item, { rulesSets: setting?.rulesSets ?? [], cost: '' });
+  // The name stands in the title: a line that only says it again is left out.
+  const lines = fields?.lines.filter((line) => line.value !== row.name) ?? [];
   const data = item?.data ?? {};
   return (
     <ThingPopUp
@@ -57,7 +59,7 @@ export function ShopItemPopUp({ row, setting, coins, count, onCount, said, payin
         </p>
       ))}
       {row.note && <p className="shop-item__words">{row.note}</p>}
-      {fields && <ItemFieldLines fields={fields} />}
+      {fields && <ItemFieldLines fields={{ ...fields, lines }} />}
       {row.makeLine?.value && <ItemFieldLines fields={{ kind: 'gear', paragraphs: [], lines: [row.makeLine], qualities: [], ammunition: null, figures: [], source: '' }} />}
     </ThingPopUp>
   );

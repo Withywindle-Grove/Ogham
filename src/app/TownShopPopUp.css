@@ -6,14 +6,11 @@
   min-inline-size: 0;
 }
 
-/* The makes are as wide as their words, not as the table. */
+/* The makes are as wide as their words, two of them no less than sw-2259's, and never wider than the table. */
 .town-shop__trade > .button-row {
   align-self: flex-start;
+  min-inline-size: min(100%, calc(var(--tap) * 6));
   max-inline-size: 100%;
-}
-
-.town-shop__none {
-  color: var(--muted);
 }
 
 .town-shop__failed {

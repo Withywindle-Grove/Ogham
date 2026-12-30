@@ -74,6 +74,11 @@ for (const width of [1180, 375] as const) {
         expect(toast.y + toast.height).toBeLessThanOrEqual(before.y);
         await shot(page, 'bought');
         await clean(page);
+        // The toast went while the page was checked: a second purchase gives a fresh Undo.
+        await button.click();
+        await expect(page.getByText('Purse: 987 gp, 999 sp, 999 cp')).toBeAttached();
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(page.getByText('Purse: 993 gp, 999 sp, 999 cp')).toBeAttached();
       });
 
       // Purpose: long names wrap in their column and push nothing out; 99 of a thing at a long price fits its button.
@@ -84,7 +89,10 @@ for (const width of [1180, 375] as const) {
           for (let n = 1; n < 99; n += 1) setTimeout(() => (el as HTMLElement).click(), 0);
         });
         await expect(pays(page, 'Collapsible')).toHaveText(/594.gp/);
-        expect(await widths(page)).toEqual([1, 1]);
+        // One left edge and one width for the buttons of both tables, also with the long price in one of them.
+        const edges = await page.locator('.price-button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((box) => [Math.round(box.x), Math.round(box.width)].join()));
+        expect(edges.length).toBeGreaterThan(2);
+        expect(new Set(edges).size).toBe(1);
         await shot(page, 'long');
         await clean(page);
       });
@@ -96,6 +104,8 @@ for (const width of [1180, 375] as const) {
         await page.getByRole('link', { name: 'Eel knife' }).click();
         const sheet = page.getByRole('dialog', { name: 'Eel knife' });
         await expect(sheet.getByText('It does not rot')).toBeVisible();
+        // The name stands in the title alone.
+        await expect(sheet.getByText('Eel knife')).toHaveCount(1);
         await shot(page, 'item');
         await sheet.getByRole('button', { name: /^Buy/ }).click();
         await expect(sheet.getByText('You need 10 gp more.')).toBeVisible();
@@ -129,7 +139,7 @@ for (const width of [1180, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (M113; look.md, loading and error): the three states with no table.
+      // Purpose (M113; look.md, loading and error): the three states with nothing to buy.
       test('nothing for sale, the wait, and a read that fails', async ({ page }) => {
         await openShop(page, 'place&goods=none');
         await expect(page.getByText('Nothing for sale today.')).toBeVisible();
