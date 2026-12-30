@@ -4,7 +4,6 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
-// And 79 and 80: a thing told, used, pinned and counted for XP, then hidden again (#1592).
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -88,6 +87,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
   67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
   68: { what: "the name of a person's magic item shown on their sheet and only then sent, said by its own shown property (#2191)", told: [], gm: 'table magic_items, column name' },
+  83: { what: "a thing's true name, told, then used, pinned and counted for XP, and hidden again (#1592)", told: [], gm: 'table library_entries, column name' },
+  84: { what: "its power's name, told, used and pinned, and hidden again (#1592)", told: [], gm: 'table library_entries, column data' },
   69: { what: "a closed patch's name for a spell's status, guessed at a cast (PR 2182)", told: [], gm: 'table library_entries, column data' },
   70: { what: 'a spell that a closed patch puts on a scroll, guessed at a copy (PR 2182)', told: [], gm: 'table library_entries, column data' },
   71: { what: "the closed table of the advanced rule for spell books, asked by a copy (PR 2182)", told: [], gm: 'table library_entries, column name' },
@@ -98,18 +99,16 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
-  79: { what: "a thing's true name, told, then used, pinned and counted for XP, and hidden again (#1592)", told: [], gm: 'table library_entries, column name' },
-  80: { what: "its power's name, told, used and pinned, and hidden again (#1592)", told: [], gm: 'table library_entries, column data' },
 };
 
 /**
- * A thing told in full, its power used and pinned, its XP counted, then all of it hidden again (#1592): the told name and
+ * Secrets 83 and 84. A thing told in full, its power used and pinned, its XP counted, then all of it hidden again (#1592): the told name and
  * the power's stood in the character's play row, in the party's XP and in the log lines of both.
  */
 export async function keepUsedPower({ world, did }: SceneTools): Promise<void> {
   const { campaignId, gm, playerB } = world;
-  const name = `Horn ${mark(79)}`;
-  const power = `Mist ${mark(80)}`;
+  const name = `Horn ${mark(83)}`;
+  const power = `Mist ${mark(84)}`;
   const data = { id: 'canary-mist-horn', name, category: 'trinket', startsUnidentified: true, appearsAs: 'Dented horn', abilities: [{ name: power, note: 'A fog bank rolls out.', uses: { count: 2, per: 'day' } }] };
   const hornId = await did(gm, saveHomebrewEntry, { campaignId, campaignName: 'The Reedmouth Delve', kind: 'item', data });
   const entry = await findHomebrewItem(gm.db as unknown as Db, campaignId, hornId);
@@ -125,7 +124,7 @@ export async function keepUsedPower({ world, did }: SceneTools): Promise<void> {
   await did(playerB, pinToAtHand, { character, kind: 'trait', key, pinned: true });
   await did(gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: line.id } });
   const play = JSON.stringify(must(await world.playerA.db.from('character_play').select('uses_spent, pins').eq('actor_id', lin).single()));
-  for (const n of [79, 80]) expect(play, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
+  for (const n of [83, 84]) expect(play, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
   await did(gm, untellItem, { line: horn, fact: 'everything' });
 }
 
