@@ -148,15 +148,16 @@ for (const size of [
   });
 
   for (const text of ['standard', 'larger'] as const) {
-    test(`the Portrait pop-up keeps every button in view with no scroll, its circle never larger than the picture (${size.name}, ${text} text)`, async ({ page }) => {
-      await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
-      // The screen as it is, then a low one (a phone held sideways, a small window).
-      for (const height of [size.height, 480]) {
-        for (const [width, high, own] of [[2000, 2000, 1600], [900, 400, 400], [90, 120, 90]] as const) {
+    // The screen as it is, then a low one (a phone held sideways, a small window). A test for each picture: the app opened
+    // for all six in one test ran out of its 30 s on a busy machine.
+    for (const height of [size.height, 480]) {
+      for (const [width, high, own] of [[2000, 2000, 1600], [900, 400, 400], [90, 120, 90]] as const) {
+        const what = `a picture of ${width} by ${high}, a screen ${height} px high`;
+        test(`the Portrait pop-up keeps every button in view with no scroll, its circle never larger than the picture (${size.name}, ${text} text, ${what})`, async ({ page }) => {
+          await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
           await page.setViewportSize({ width: size.width, height });
           await openPlayer(page);
           const dialog = await openPortrait(page, { width, height: high });
-          const what = `a picture of ${width} by ${high}, a screen ${height} px high`;
           const at = await dialog.evaluate((card) => {
             const circle = card.querySelector('.portrait-picker__chosen > .portrait')!.getBoundingClientRect();
             return { width: circle.width, height: circle.height, down: card.scrollHeight - card.clientHeight, across: card.scrollWidth - card.clientWidth };
@@ -168,9 +169,9 @@ for (const size of [
           expect(at.across, `no sideways scroll: ${what}`).toBeLessThanOrEqual(0);
           for (const name of ['Close', 'Remove portrait', 'Save portrait']) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
           if (own !== 400) await page.screenshot({ path: `test-results/layout-screens/player-popup-portrait-${own === 1600 ? 'large' : 'small'}-${text}-${size.width}x${height}.png` });
-        }
+        });
       }
-    });
+    }
   }
 
   // Purpose 2, for a portrait saved before: it opens at the picture's own shorter side or as large as the screen allows;
