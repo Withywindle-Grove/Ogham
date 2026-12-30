@@ -1,16 +1,18 @@
 // A rule a pack writes as plain words, a line each, set out as the book does (F-072, #1367): the pack check of 18 Dec
 // found the encumbrance rule written this way, bare heading lines and a table whose cells are split by "|", and the
 // Equipment rules page drew it as one run of words. Pure; no word of its own. Text in blocks (pf-18) is not read here.
-import { plainLinks } from './linkMarks.ts';
+import { plainLinks, styledWords } from './linkMarks.ts';
 import type { RuleBlock } from '../expedition/placeRules.ts';
 
+/** The "|" between two cells, never the one in a style mark (`[[mark:b|words]]`). */
+const BAR = /\|(?![^[\]]*\]\])/;
 /** A line of a table: it holds a "|" between cells. */
-const isRow = (line: string) => line.includes('|');
+const isRow = (line: string) => BAR.test(line);
 /** A table's rule line under its head ("---|---"), kept out. */
 const isRule = (line: string) => /^[\s|:-]+$/.test(line);
 /** A row's cells, trimmed; the empty first and last cells of an edged row ("| a | b |") left out. */
 function cellsOf(line: string): string[] {
-  const cells = line.split('|').map((c) => c.trim());
+  const cells = line.split(BAR).map((c) => c.trim());
   if (cells[0] === '') cells.shift();
   if (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
   return cells;
@@ -27,13 +29,14 @@ const isHeading = (line: string, next: string | undefined) =>
 /**
  * Plain words as blocks: each line a paragraph, a short bare line before others a heading, and each run of lines with
  * "|" in them a table, its first line the head row (a row shorter than the head filled with empty cells). A run of one
- * "|" line has no rows, so it stays a paragraph, as written. Link marks show as their labels. Nothing is dropped but
+ * "|" line has no rows, so it stays a paragraph, as written. Link marks show as their labels; the book's
+ * styles stay marked but in a heading (#2366). Nothing is dropped but
  * blank lines and a table's rule line.
  */
 export function plainRuleBlocks(text: string): RuleBlock[] {
   const lines = text
     .split('\n')
-    .map((line) => plainLinks(line).trim())
+    .map((line) => styledWords(line).trim())
     .filter((line) => line !== '');
   const blocks: RuleBlock[] = [];
   for (let at = 0; at < lines.length; ) {
@@ -52,7 +55,7 @@ export function plainRuleBlocks(text: string): RuleBlock[] {
       at = end;
       continue;
     }
-    blocks.push(isHeading(line, lines[at + 1]) ? { kind: 'h', text: line } : { kind: 'p', lead: '', text: line });
+    blocks.push(isHeading(plainLinks(line), lines[at + 1]) ? { kind: 'h', text: plainLinks(line) } : { kind: 'p', lead: '', text: line });
     at += 1;
   }
   return blocks;

@@ -65,7 +65,11 @@ for (const { name, width, height } of [
     test('the light’s mark stands outside its circle', async ({ page }) => {
       await open(page, DAY);
       const lit = page.locator('.marching .party-circle--lit').first();
-      const [disc, mark] = [await box(lit.locator('.party-circle__disc')), await box(lit.locator('.party-circle__badge'))];
+      // Both in one reading: the tiles above fit their words a frame after they draw, which moves the row by a line.
+      const { disc, mark } = await lit.evaluate((el) => {
+        const rect = (part: string) => el.querySelector(part)!.getBoundingClientRect().toJSON() as DOMRect;
+        return { disc: rect('.party-circle__disc'), mark: rect('.party-circle__badge') };
+      });
       expect([mark.width, mark.height].map(Math.round)).toEqual([24, 24]);
       expect(mark.x + mark.width - (disc.x + disc.width)).toBeCloseTo(6, 0);
       expect(mark.y + mark.height - (disc.y + disc.height)).toBeCloseTo(6, 0);

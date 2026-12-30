@@ -3,11 +3,13 @@
 import { oneUpVerb } from '../core/useWords.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { isTreasure, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
-import { isWeapon, isWornSlot } from '../modules/inventory/packView.ts';
+import { isWeaponByKind, isWornSlot } from '../modules/inventory/packView.ts';
 import type { SetIconName } from '../ui/iconSet.ts';
 
 const WAND = /(^|-)(wands?|rods?|sta(ff|ffs|ves))(-|$)/;
 const OIL = /(^|-)oils?(-|$)/;
+/** Gear named as a flask or what stands in one ("Oil flask", "Holy water (vial)"), read from the name as a bag's is. */
+export const isFlask = (name: string): boolean => /\b(oil|flask|vial)\b/i.test(name);
 const HERB = /(^|-)herbs?(-|$)/;
 
 /** A bag's icon on the new Pack tab (#1875; 100-P5, P27): one worn on the back is a knapsack, any other a tied bag. */
@@ -18,7 +20,7 @@ export const bagIcon = (line: Pick<InventoryLine, 'name'>): SetIconName => (/(ba
  * so a wand has the icon of any other thing (hard rule 5).
  */
 export function itemKindIcon(
-  line: Pick<InventoryLine, 'category' | 'details' | 'stack' | 'qty' | 'equipped'>,
+  line: Pick<InventoryLine, 'name' | 'category' | 'details' | 'stack' | 'qty' | 'equipped'>,
   { rules, typeHidden = false }: { rules?: Pick<EncumbranceRules, 'treasureWeights'>; typeHidden?: boolean } = {},
 ): SetIconName | 'gem' {
   const category = (line.category || '').toLowerCase();
@@ -28,10 +30,11 @@ export function itemKindIcon(
   if (verb === 'Drink' || OIL.test(category)) return 'round-bottom-flask';
   if (verb === 'Eat') return 'bread';
   if (verb === 'Fire') return 'striking-arrows';
-  if (isWeapon(line)) return line.equipped && !isWornSlot(line.details.slot) ? 'broadsword' : 'sword-hilt';
+  if (isWeaponByKind(line)) return line.equipped && !isWornSlot(line.details.slot) ? 'broadsword' : 'sword-hilt';
   if (line.details.slot === 'armour') return 'robe';
   if (line.details.slot === 'shield') return 'shield-bounces';
   if (HERB.test(category)) return 'herbs-bundle';
   if (rules && isTreasure(line, rules)) return 'gem';
+  if (isFlask(line.name)) return 'round-bottom-flask';
   return 'swap-bag';
 }

@@ -14,7 +14,8 @@ export function addReferenceBooks(world: FakeWorld, flag: string, { campaign, gm
   if (flag === 'levels') {
     // A class with a progression: "Progression" and each "Level n" stand over nested lines (review of PR 2534).
     const data = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as Record<string, unknown>;
-    data.progression = [1, 3].map((level) => ({ level, hitDice: `${level}d8`, attack: 20 - level }));    return;
+    data.progression = [1, 3].map((level) => ({ level, hitDice: `${level}d8`, attack: 20 - level }));
+    return;
   }
   if (flag !== 'five') return;
   const entry = (pack: string, kind: string, id: string, name: string, data: Record<string, unknown>) =>

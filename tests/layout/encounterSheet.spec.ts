@@ -9,6 +9,9 @@
 //   4. The same width whichever tab is open, the wide pop-up's (#2358); off the phone in the middle, on it from the foot and 90 % high at most.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem; at 1180, 1024,
 //      820, 1440 and 375 px, light and dark.
+//   6. A table of 20 rows (`&check=resolved`, #2368): its title and its own line over the rows, the rows' numbers bold, the
+//      creature the book prints in bold in bold; the two resolved rows, and no other, grey, with their words
+//      struck through and their numbers not (Francis, 2026-12-29); the same in the pop-up "Change" opens.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -25,8 +28,8 @@ const SIZES = [
 /** The wide pop-up's width, the app's own (`--popup-width-max`; #2358). */
 const WIDE = 720;
 
-async function openSheet(page: Page) {
-  await page.goto('/layout.html?as=gm&placePage=wreck&details=1&session=running&check=table');
+async function openSheet(page: Page, check = 'table') {
+  await page.goto(`/layout.html?as=gm&placePage=wreck&details=1&session=running&check=${check}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -101,6 +104,60 @@ for (const { width, height } of SIZES) {
         await expect(sheet.getByText('Under construction')).toBeVisible();
         expect(Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(top.card.width));
         await shot('97-G45-ad-hoc');
+        await clean(page);
+      });
+
+      // Purposes 5 and 6 (#2368).
+      test('the book’s marks, and the rows resolved', async ({ page }) => {
+        const sheet = await openSheet(page, 'resolved');
+        await expect(sheet.getByRole('radio')).toHaveCount(19);
+        await expect(sheet.getByRole('radio', { name: /, resolved$/ })).toHaveCount(2);
+        const drawn = await sheet.evaluate((card) => {
+          const lead = card.querySelector('.table-rows__lead')!.getBoundingClientRect();
+          return {
+            order: [card.querySelector('.place-table-head')!.getBoundingClientRect().bottom <= lead.top, lead.bottom <= card.querySelector('.table-sheet__rows')!.getBoundingClientRect().top],
+            rows: [...card.querySelectorAll('.option-row')].map((row) => {
+              const words = row.querySelector('.option-row__name')!;
+              const range = row.querySelector('.option-row__range')!;
+              return {
+                range: range.textContent,
+                weight: getComputedStyle(range).fontWeight,
+                struck: [range, words].map((el) => getComputedStyle(el).textDecorationLine).join(' '),
+                sameGrey: getComputedStyle(words).color === getComputedStyle(range).color && getComputedStyle(words).color !== getComputedStyle(card).color,
+                line: getComputedStyle(row).borderBottomStyle,
+                bold: [...words.querySelectorAll('b')].map((b) => [b.textContent, Number(getComputedStyle(b).fontWeight) >= 700]),
+              };
+            }),
+          };
+        });
+        expect(drawn.order).toEqual([true, true]);
+        expect(drawn.rows.map((r) => r.weight)).toEqual(drawn.rows.map(() => '700'));
+        expect(drawn.rows.filter((r) => r.struck === 'none line-through' && r.sameGrey).map((r) => r.range)).toEqual(['4', '11–12']);
+        expect(drawn.rows.filter((r) => r.struck === 'none none' && !r.sameGrey)).toHaveLength(17);
+        expect(drawn.rows.flatMap((r) => r.bold)).toEqual([['Two tide crabs', true], ['Bog lurkers', true]]);
+        await page.screenshot({ path: `test-results/layout-screens/2368-table-marks-${width}-${scheme}.png` });
+        await sheet.getByRole('radio', { name: /Bog lurkers under the jetty/ }).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/2368-table-marks-down-${width}-${scheme}.png` });
+        await clean(page);
+      });
+
+      // Purposes 5 and 6 (#2368): the encounter waiting (row 7) opens the same table by "Change", in the book's face.
+      test('the rows resolved in the pop-up "Change" opens', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=wreck&details=1&session=running&check=resolved');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await expect(page.locator('.place-page__name')).toBeVisible();
+        await page.getByRole('button', { name: /^Change/ }).first().click();
+        const popUp = page.getByRole('dialog', { name: 'Harbour encounters' });
+        await expect(popUp.getByRole('radio', { name: /, resolved$/ })).toHaveCount(2);
+        await expect(popUp.getByRole('radio', { name: /1d4 smugglers/ })).toHaveAttribute('aria-checked', 'true');
+        const struck = await popUp.evaluate((card) =>
+          [...card.querySelectorAll('.option-row--resolved')].map((row) => ['.option-row__range', '.option-row__name'].map((part) => getComputedStyle(row.querySelector(part)!).textDecorationLine)),
+        );
+        expect(struck).toEqual([['none', 'line-through'], ['none', 'line-through']]);
+        const faces = await popUp.evaluate((card) => [...card.querySelectorAll('.table-rows__lead, .roll-row, .option-row__name')].map((el) => getComputedStyle(el).fontFamily.split(',')[0]!.replace(/["']/g, '')));
+        expect([...new Set(faces)]).toEqual(['Bitter']);
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: `test-results/layout-screens/2368-change-${width}-${scheme}.png` });
         await clean(page);
       });
 

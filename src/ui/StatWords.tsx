@@ -2,9 +2,10 @@
 // book-label colour, its value in ink, a die's glyph before each die. `WordsWithDice` is the stat block's too
 // (src/app/StatBlock.tsx); `BookStatLine` is a line that the book prints, on the GM's place card (BookRows.tsx, #2486).
 import { Fragment, type ReactNode } from 'react';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { textRuns, type TextRun } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
-import { statLineWords, type StatNames } from '../modules/library/statLineWords.ts';
+import { statLineWords, type StatNames, type StatWord } from '../modules/library/statLineWords.ts';
+import { InStyle } from './BookMarks.tsx';
 import { DieGlyph, isDieSize } from './dice.tsx';
 import './StatWords.css';
 
@@ -39,28 +40,48 @@ export function WordsWithDice({ text }: { text: string }) {
   return <>{out}</>;
 }
 
+/** The line's words from one place to another, each in the book's own bold, italic or underline (#2366). */
+function inStyles(runs: readonly TextRun[], from: number, to: number, dice: boolean): ReactNode {
+  let at = 0;
+  return runs.map(({ text, style }, i) => {
+    const own = text.slice(Math.max(from - at, 0), Math.max(to - at, 0));
+    at += text.length;
+    return own && (
+      <InStyle key={i} style={style}>
+        {dice ? <WordsWithDice text={own} /> : own}
+      </InStyle>
+    );
+  });
+}
+
+/** The line's figures, each word with the places in the line where it starts and ends. */
+function placed(figures: readonly StatWord[][]) {
+  let at = 0;
+  return figures.map((figure) => figure.map((word) => ({ ...word, from: at, end: (at += word.text.length) })));
+}
+
 /** A stat line as the book prints it, every word of it; `names`: what its stat block calls its figures, null without one. */
-function StatLineWords({ text, names }: { text: string; names: StatNames | null }) {
+function StatLineWords({ line, names }: { line: string; names: StatNames | null }) {
+  const runs = textRuns(line);
   return (
     <>
-      {statLineWords(text, names).map((figure, i) => {
+      {placed(statLineWords(runs.map((run) => run.text).join(''), names)).map((figure, i) => {
         // The space after a figure stands outside it: the line may break there.
         const space = /\s*$/.exec(figure.at(-1)!.text)![0];
-        const words = figure.map((word, w) => (w === figure.length - 1 ? { ...word, text: word.text.trimEnd() } : word));
-        const short = words.reduce((sum, { text: own }) => sum + own.length, 0) < SHORT_PAIR;
+        const short = figure.reduce((sum, { text }) => sum + text.length, 0) - space.length < SHORT_PAIR;
+        const words = figure.map(({ kind, from, end }, w) => {
+          const to = w === figure.length - 1 ? end - space.length : end;
+          return kind === 'words' ? (
+            <Fragment key={w}>{inStyles(runs, from, to, true)}</Fragment>
+          ) : (
+            <span key={w} className={kind === 'label' ? 'stat-block__label' : 'book-rows__entry book-rows__stat-name'}>
+              {inStyles(runs, from, to, false)}
+            </span>
+          );
+        });
         return (
           <Fragment key={i}>
-            <span className={short ? 'stat-block__pair--short' : undefined}>
-              {words.map(({ kind, text: own }, w) =>
-                kind === 'words' ? (
-                  <WordsWithDice key={w} text={own} />
-                ) : (
-                  <span key={w} className={kind === 'label' ? 'stat-block__label' : 'book-rows__entry book-rows__stat-name'}>
-                    {own}
-                  </span>
-                ),
-              )}
-            </span>
+            <span className={short ? 'stat-block__pair--short' : undefined}>{words}</span>
             {space}
           </Fragment>
         );
@@ -75,7 +96,7 @@ function StatLineWords({ text, names }: { text: string; names: StatNames | null 
  */
 export function BookStatLine({ block, names, onCreature }: { block: Extract<RuleBlock, { kind: 'statLine' }>; names: StatNames | null; onCreature?: (statBlockId: string, button: Element) => void }) {
   const { statBlockId } = block;
-  const words = <StatLineWords text={plainLinks(block.text)} names={names} />;
+  const words = <StatLineWords line={block.text} names={names} />;
   if (statBlockId === null || !onCreature) return <p className="book-rows__p book-rows__stat">{words}</p>;
   return (
     <button type="button" className="book-rows__stat book-rows__stat--tap" onClick={(event) => onCreature(statBlockId, event.currentTarget)}>

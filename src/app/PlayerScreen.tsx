@@ -24,7 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
-import { runesHeld } from './listLevelGroup.ts';
+import { kindredGives, runesHeld } from './listLevelGroup.ts';
 import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import type { StoredPack } from './storedPack.ts';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
@@ -803,7 +803,7 @@ export function PlayerScreen({
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character));
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character), kindredGives(setting, figures, character));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).

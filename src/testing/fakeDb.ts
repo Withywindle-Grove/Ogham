@@ -47,7 +47,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
-import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
+import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
@@ -2154,9 +2154,6 @@ export function createFakeDb(): FakeWorld {
   // Null for an entry that is not an object (the read sends none).
   const playersActionOf = (entry: unknown): Row | null =>
     entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
-  // mirrors: private.plain_link_marks from 20261113200000_players_never_get_link_ids.sql
-  const plainDeep = (value: unknown): unknown =>
-    typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
   // (pf-12e's `{ icon, words }`), nothing as ''.
   const fakeButtonText = (value: unknown): string =>
@@ -3169,7 +3166,7 @@ export function createFakeDb(): FakeWorld {
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
             const own = plainText(String(place.players_name || place.name));
             const placeName = depth === 0 ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
-            return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
+            return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : markedDeep(r.text), button: fakeButtonText(r.button) }];
           });
         });
       });
@@ -3279,7 +3276,7 @@ export function createFakeDb(): FakeWorld {
         const listOf = (d: Row | undefined) => {
           const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
             const entry = playersActionOf(a);
-            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+            return entry && Object.keys(entry).length > 0 ? [markedDeep(entry)] : [];
           });
           return kept.length > 0 ? kept : null;
         };
@@ -3328,7 +3325,7 @@ export function createFakeDb(): FakeWorld {
           const itself = !!place && k.pack_id === place.pack_id && entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id);
           // The place it belongs to, when the group may know its name; else the group's own place where that holds it.
           const placeName = itself ? own : (fakeKnownEntryName(campaign, group, k.pack_id, entry) ?? (holds(place, k) ? own : ''));
-          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
+          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : markedDeep(k.body), shared_clock: Number(k.shared_clock) };
         });
       });
       return { data: rows, error: null };
@@ -5606,6 +5603,37 @@ export function createFakeDb(): FakeWorld {
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
     },
+    // mirrors: public.set_grid_feet from 20270102000250_scene_2429_square_feet.sql
+    set_grid_feet: ({ grid, feet }, tag) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (!Number.isInteger(feet) || Number(feet) < 1 || Number(feet) > 1000) return raised('A square is 1 to 1000 feet.');
+      if (level.feet !== feet) changeRow('level_grids', level, { feet }, tag);
+      return copy(level);
+    },
+    // mirrors: public.draw_level_grid from 20270102000620_scene_1862_drawn_grid.sql
+    // Like public.draw_level_grid (#1862): a grid with no map file; a place with a live one gives that one back.
+    draw_level_grid: ({ place, width, height, feet, walls = [], doors = [] }) => {
+      const here = tables.places.find((p) => p.id === place);
+      if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
+      if (here.undone) return raised("That place isn't in this campaign.");
+      const live = tables.level_grids.find((g) => g.place_id === here.id && !g.replaced && !g.undone);
+      if (live) return copy(live);
+      const size = (n: unknown, most: number) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= most;
+      if (!size(width, 500) || !size(height, 500)) return raised("A map's grid is 1 to 500 squares each way.");
+      if (!size(feet, 1000)) return raised('A square is 1 to 1000 feet.');
+      const fits = (pieces: unknown) =>
+        (pieces as { squares: [number, number][] }[]).every((p) => p.squares.length > 0 && p.squares.every(([x, y]) => x >= 0 && y >= 0 && x < Number(width) && y < Number(height)));
+      if (!fits(walls)) return raised("That level's walls can't be read.");
+      if (!fits(doors)) return raised("That level's doors can't be read.");
+      const at = new Date().toISOString();
+      const row: Row = { id: newId('level-grid'), campaign_id: here.campaign_id, place_id: here.id, asset_id: null, width, height, feet, pixels: Math.min(70, Math.floor(2400 / Math.max(Number(width), Number(height)))), walls, doors, view_asset_id: null, replaced: false, undone: false, version: 1, created_by: me(), created_at: at, updated_at: at };
+      tables.level_grids.push(row);
+      // No tag: the command is in no logged_commands, so the database names the line after its table.
+      log('level_grids', null, structuredClone(row), null);
+      return copy(row);
+    },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({
       data: isGmOf(campaign) ? tables.level_grids.filter((g) => g.campaign_id === campaign && levelTakeBacks.has(String(g.id))).map((g) => ({ grid_id: g.id, take_backs: levelTakeBacks.get(String(g.id)) })) : [],
@@ -7655,8 +7683,8 @@ export function createFakeDb(): FakeWorld {
     // reader may see them in THIS campaign: the GM all of them; another member the player-facing ones (a patch's
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
-    // A player's rows follow the rule for link marks (#2103); the face of an item that starts unidentified isn't made here.
-    // mirrors: private.library_read from 20261226021540_fix_2103_link_marks_for_players.sql
+    // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
+    // mirrors: private.library_read from 20270102000580_text_2505_setting_keeps_marks.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
@@ -7667,7 +7695,9 @@ export function createFakeDb(): FakeWorld {
       const asRead = (e: Row): Row => {
         if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
         const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
-        return { ...e, name: playerLinkText(String(e.name), []), data: playerLinkMarks(e.data, open) };
+        // An unidentified item's face (data made by libraryFaces, not the row's own) is plain words, as the database gives it.
+        const face = !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
+        return { ...e, name: playerLinkText(String(e.name), []), data: face ? playerLinkMarks(e.data, []) : playerMarkedData(e.data, open) };
       };
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))

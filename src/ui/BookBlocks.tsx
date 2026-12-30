@@ -9,6 +9,7 @@ import { Fragment } from 'react';
 import { blocksOfRead, type TableOf } from '../modules/expedition/placeRules.ts';
 import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
 import type { RuleBlock, RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { StyledWords } from './BookMarks.tsx';
 import { BookTable } from './BookTable.tsx';
 import { LinkInText } from './LinkInText.tsx';
 import './BookBlocks.css';
@@ -20,9 +21,9 @@ export interface BookLinks {
   onOpen: (link: LinkMark) => void;
 }
 
-/** Words with their link marks: a link the caller can open is a tap (the Link in text), else its label. */
+/** Words with their link marks: a link the caller can open is a tap (the Link in text), else its label; the book's styles print either way (#2366). */
 export function BookWords({ text, links }: { text: string; links: BookLinks | undefined }) {
-  if (!links || !text.includes('[[')) return <>{plainLinks(text)}</>;
+  if (!links) return <StyledWords>{text}</StyledWords>;
   return <LinkInText text={text} canOpen={links.canOpen} onOpen={links.onOpen} />;
 }
 

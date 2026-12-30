@@ -11,6 +11,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
+import { allRows } from '../library/allRows.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
 import { encounterKey, type EncounterChange } from './encounterTaps.ts';
 import { MOST_MET } from './placeCreatures.ts';
@@ -253,6 +254,30 @@ export const queueEncounter = defineCommand({
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id })),
 });
+
+/** A table's row by what a check's result keeps of it: the table's id and the row's numbers. */
+export interface ResolvedRow {
+  tableId: string | null;
+  roll: string;
+}
+
+/** Reads the rows whose encounter is resolved, their tables by the pack's ids; null when they couldn't be read. */
+export type ResolvedLoad = () => Promise<readonly ResolvedRow[] | null>;
+
+/**
+ * The table rows whose encounter the GM ended with Resolve encounter, which that end stands for (#2368; F24): the hits,
+ * not undone, of the cards that `startEncounter` closed; its Undo opens the card again. A row read by hand made no
+ * encounter, so it is not among them. The GM's alone (row-level security); null when either read failed.
+ */
+export async function loadResolvedRows(db: Db, campaignId: string): Promise<ResolvedRow[] | null> {
+  const [cards, hits] = await Promise.all([
+    allRows((from, to) => db.from('waiting_encounters').select('id, check_result_id').eq('campaign_id', campaignId).eq('state', 'started').eq('undone', false).order('id').range(from, to)),
+    allRows((from, to) => db.from('check_results').select('id, table_id, roll').eq('campaign_id', campaignId).eq('outcome', 'hit').eq('undone', false).order('id').range(from, to)),
+  ]);
+  if (!cards || !hits) return null;
+  const ended = new Set(cards.map((card) => card.check_result_id));
+  return hits.flatMap((hit) => (hit.roll && ended.has(hit.id) ? [{ tableId: hit.table_id, roll: hit.roll }] : []));
+}
 
 /** Whether an encounter was ended (`startEncounter`) and that stands; null when it couldn't be read. */
 export async function encounterHasEnded(db: Db, id: string): Promise<boolean | null> {

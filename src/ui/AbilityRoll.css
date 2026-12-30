@@ -19,3 +19,8 @@
 .book-line--part > .ability-roll {
   display: contents;
 }
+
+/* After a situation's words (#2555) the line on how to read the die stands on a line of its own. */
+.ability-roll--when > .roll-row {
+  flex-basis: 100%;
+}

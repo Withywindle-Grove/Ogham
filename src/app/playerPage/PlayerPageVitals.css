@@ -102,6 +102,14 @@
   justify-content: space-between;
 }
 
+/* A tile with no line under its figure keeps one line's place, so its figure stands level with a neighbour that has
+   one line: the free space is shared above and below, as `space-between` does with a line. On the figure itself, not a
+   `:has()` on the tile: Safari does not read that again when the line goes away (a shield put down). */
+.player-page .vitals__tiles .stat-tile__value:last-child {
+  margin-block: auto;
+  padding-block-end: calc(var(--text-14) * var(--line-body) + var(--space-1));
+}
+
 .player-page .vitals__hp .hp__number {
   font-size: calc(var(--text-20) * 2);
 }
