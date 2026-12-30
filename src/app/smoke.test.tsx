@@ -26,6 +26,10 @@ vi.mock('./image.ts', async (original) => {
       if (shrink.fail) throw new real.PhotoError(shrink.fail);
       return new Blob(['a shrunk picture'], { type: 'image/jpeg' });
     },
+    shrinkPortrait: async () => {
+      if (shrink.fail) throw new real.PhotoError(shrink.fail);
+      return { image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: new Blob(['its larger copy'], { type: 'image/jpeg' }) };
+    },
   };
 });
 
@@ -2905,6 +2909,8 @@ describe('portraits', () => {
     const hollis = world.tables.actors.find((a) => a.name === 'Hollis')!;
     const path = `${String(hollis.campaign_id)}/${String(hollis.portrait_asset_id)}`;
     expect(world.files.has(path)).toBe(true);
+    // Its larger copy, for the Portrait pop-up, goes with it.
+    expect(world.files.has(`${path}-large`)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Back to The Ash Barrows' }));
     const card = (await screen.findByText("Level 1, waiting for your GM's approval.")).closest('.character-card') as HTMLElement;

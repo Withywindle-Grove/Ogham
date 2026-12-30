@@ -131,8 +131,10 @@ for (const size of [
         headRight: head.right + parseFloat(getComputedStyle(card.querySelector('.dialog__head')!).marginRight),
       };
     });
-    // A phone's pop-up from side to side; on the tablet the 512 px of the copy the app keeps.
-    expect(m.circle.width).toBeCloseTo(size.width < 700 ? m.contentRight - m.contentLeft : 512, 0);
+    // A phone's pop-up from side to side; on the tablet more than the circles' 512 px copy: the pop-up reads the larger one
+    // (Francis, 29 Dec 2026: "Let's size up the copy kept of the image"), up to the screen's height.
+    if (size.width < 700) expect(m.circle.width).toBeCloseTo(m.contentRight - m.contentLeft, 0);
+    else expect(m.circle.width).toBeGreaterThan(530);
     expect(m.circle.height).toBeCloseTo(m.circle.width, 0);
     const middle = (m.contentLeft + m.contentRight) / 2;
     const circleMiddle = (m.circle.left + m.circle.right) / 2;
@@ -150,7 +152,7 @@ for (const size of [
       await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
       // The screen as it is, then a low one (a phone held sideways, a small window).
       for (const height of [size.height, 480]) {
-        for (const [width, high, own] of [[900, 900, 512], [900, 600, 341], [90, 120, 90]] as const) {
+        for (const [width, high, own] of [[2000, 2000, 1600], [900, 400, 400], [90, 120, 90]] as const) {
           await page.setViewportSize({ width: size.width, height });
           await openPlayer(page);
           const dialog = await openPortrait(page, { width, height: high });
@@ -165,7 +167,7 @@ for (const size of [
           expect(at.down, `no scroll: ${what}`).toBeLessThanOrEqual(0);
           expect(at.across, `no sideways scroll: ${what}`).toBeLessThanOrEqual(0);
           for (const name of ['Close', 'Remove portrait', 'Save portrait']) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
-          if (own !== 341) await page.screenshot({ path: `test-results/layout-screens/player-popup-portrait-${own === 512 ? 'large' : 'small'}-${text}-${size.width}x${height}.png` });
+          if (own !== 400) await page.screenshot({ path: `test-results/layout-screens/player-popup-portrait-${own === 1600 ? 'large' : 'small'}-${text}-${size.width}x${height}.png` });
         }
       }
     });

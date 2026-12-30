@@ -24,7 +24,7 @@ import { WAITS_FOR_GM, waitsToast } from './switchWords.ts';
 import { useOwnSwitch } from './useOwnSwitch.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
-import { PhotoError, shrinkImage } from './image.ts';
+import { PhotoError, shrinkPortrait } from './image.ts';
 import { Portrait, PortraitPicker, type PortraitChoice } from './Portrait.tsx';
 import { applyPortrait } from './PortraitSheet.tsx';
 import type { CharacterRef } from '../modules/characters/commands.ts';
@@ -3554,8 +3554,8 @@ function QuickPortrait({
     setBusy(true);
     setError(null);
     try {
-      const image = await shrinkImage(file);
-      const problem = await applyPortrait(db, user, character, { blob: image, previewUrl: '' });
+      const { image, large } = await shrinkPortrait(file);
+      const problem = await applyPortrait(db, user, character, { blob: image, large, previewUrl: '' });
       if (problem) setError(problem);
       // The card shows the new picture: no toast (table 92-T, a result the screen shows).
       else onDone();
