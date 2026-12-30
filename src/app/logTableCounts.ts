@@ -22,7 +22,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
 // never moves. `nights`: a group's night (#1805). `spellRisk`: why a caster's spells may fail, which ends with the expedition (#2426). `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
 // (#2043), the GM's. `added`: a note on what a player added put away or taken back (#1843); what adds to one, by `addsHeard`. `switches`: a request to switch
-// characters, sent, answered or ended (#1847). `leftItems`: an item left at a service of a town, its days, its answer or its end (#2265). `shopAsks`: what a player asks at a town's shop, answered or ended (#2261 to #2263), and for a service (#2680). `rests`: a character's rest in a town, what its nights gave, and the hour of dawn (#2273, #2274). `doors`: what a dungeon's doors are worked out from (#1961). `storedCoins`: coins stored in a town, and a request for them (#2268). The GM's Scene (#2304):
+// characters, sent, answered or ended (#1847). `leftItems`: an item left at a service of a town, its days, its answer or its end (#2265). `shopAsks`: what a player asks at a town's shop, answered or ended (#2261 to #2263), and for a service (#2680). `rests`: a character's rest in a town, what its nights gave, and the hour of dawn (#2273, #2274). `doors`: what a dungeon's doors are worked out from (#1961). `storedCoins`: coins stored in a town, and a request for them (#2268). `innWaits`: a night or a day of living that is due, and a room left behind (#2271, #2272, #2275): what makes, answers or ends one. The GM's Scene (#2304):
 // `campaign`: the campaign's own row, its name and settings; `marching`: a marching order; `gridMoves`: the marker's
 // moves on a dungeon's map; `calls`: the hooks and rumours of the packs, and what was sent of them; `people`: the players,
 // their invites and characters, and what waits on a sheet (`peopleHeard` hears the rows that hold more than that). Every change of these rows writes its line (private.log_change), and the GM reads each.
@@ -52,6 +52,7 @@ export const TABLE_VERSIONS = {
   calls: new Set(['hook_sends', 'campaign_packs', 'campaign_pack_secrets', 'packs', 'library_entries', 'library_entry_secrets']),
   people: new Set(['members', 'invites', 'character_alignments', 'field_definitions', 'sheet_changes']),
   storedCoins: new Set(['town_deposits', 'town_coin_asks']),
+  innWaits: new Set(['town_nights', 'town_rooms', 'town_leavings', 'lifestyle_days', 'expeditions', 'character_settlements']),
   doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
 

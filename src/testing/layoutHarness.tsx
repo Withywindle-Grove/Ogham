@@ -5570,6 +5570,24 @@ if (print) {
       <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('lifestyle')) {
+  // The ways of living in a town, the player's and the GM's pop-up (#2275; lifestyleScenes.tsx), alone until the town's pages open them.
+  const { LifestyleScene, lifestyleScene } = await import('./lifestyleScenes.tsx');
+  const living = await lifestyleScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <LifestyleScene db={harnessDb(world.db)} {...living} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('innWait')) {
+  // What waits about a room or a day of living (#2271, #2272, #2275; innWaitScenes.tsx), alone until the town's pages mount it.
+  const { InnWaitScene, innWaitScene } = await import('./innWaitScenes.tsx');
+  const waits = await innWaitScene(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <InnWaitScene db={harnessDb(world.db)} {...waits} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('inn')) {
   // The two pop-ups of an inn (#2269; innPopUp.spec.ts): no page of the app opens them until #2256, so each is drawn alone.
   const { innScene } = await import('./innScenes.tsx');

@@ -49,6 +49,7 @@ export const ANSWERS = {
   'public.buy_service_thing': OWN_CHARACTER,
   'public.buy_shop_ask': 'private.shop_ask_for asks for the ask first, and the repeat gives back only an id',
   'public.cancel_stored_coins': OWN_REQUEST,
+  'public.give_up_town_room': OWN_CHARACTER,
   'public.give_stored_coins': OWN_REQUEST,
   'public.leave_at_town_service': OWN_CHARACTER,
   'public.leave_for_service_ask': 'private.service_ask_to_pay asks for the ask first, and the repeat gives back only an id',

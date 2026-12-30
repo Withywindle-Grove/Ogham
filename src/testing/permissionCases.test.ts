@@ -101,7 +101,7 @@ const world: CaseWorld = {
     const [wren, ash] = [character('actor-wren', 'playerA', 'approved'), character('actor-ash', 'playerB', 'approved')];
     return { ...(payer === 'wren' ? { payer: wren, sharer: ash } : { payer: ash, sharer: wren }), roomId: 'room-1' };
   },
-  freshDueNight: async (payer) => ({ buyer: payer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), price: { heron: 0 } }),
+  freshDueNight: async (payer) => ({ buyer: payer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), price: { heron: 0 }, roomId: 'room-1' }),
   freshDueDay: async (who) => ({ buyer: who === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), price: { heron: 0 } }),
   freshRest: async (who) => ({ campaignId, restId: `rest-${who}` }),
   freshWaking: async (who) => ({ guest: who === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), gainId: `gain-${who}` }),

@@ -1374,7 +1374,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await user.click(await screen.findByRole('button', { name: /^Time and calendar, Starts at 06:00 \(the default\)$/ }));
+    await user.click(await screen.findByRole('button', { name: /^Time and calendar, Starts at 06:00 \(the default\), Dawn 06:00, dusk 18:00$/ }));
     return user;
   }
 
@@ -1390,7 +1390,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Set start time' }));
     await waitFor(() => expect(clock().seconds).toBe(7 * 3600 + 30 * 60));
     expect(settingsOf(campaign).startTime).toEqual({ hour: 7, minute: 30 });
-    expect(await screen.findByRole('button', { name: /^Time and calendar, Starts at 07:30$/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Time and calendar, Starts at 07:30, Dawn 06:00, dusk 18:00$/ })).toBeTruthy();
     // One change: the setting and the clock under the one command, logged Simple.
     const logged = world.tables.events.filter((e) => e.type === 'time.start');
     expect(logged.map((e) => e.target_table).sort()).toEqual(['campaign_clocks', 'campaigns']);

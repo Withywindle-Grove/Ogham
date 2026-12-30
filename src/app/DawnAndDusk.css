@@ -1,0 +1,15 @@
+/* Dawn and dusk in Rules for this campaign (#2271; DawnAndDusk.tsx; picture M143): side by side, one below the other
+   where they do not fit. Tokens only. */
+.dawn-and-dusk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.dawn-and-dusk__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-bold);
+}

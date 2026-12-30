@@ -6,7 +6,7 @@ import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../mod
 import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { answerLeaving } from '../../modules/requests/townLeaving.ts';
-import { payNight } from '../../modules/requests/townNights.ts';
+import { giveUpRoom, payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
 import { healInTown, prepareInTown } from '../../modules/requests/townHeal.ts';
 import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
@@ -224,6 +224,11 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
     w.fake.tables.town_nights.push({ id: 'night-bunk', campaign_id: payer.campaignId, room_id: 'room-bunk', actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 1 }, undone: false });
     return { buyer: payer, price: { heron: 1 } };
   }, { table: 'town_nights' }),
+  rowCase('a player gives up a room with a night due', giveUpRoom, 'player', (w) => {
+    const { payer, roomId } = sharedBunk(w, false);
+    w.fake.tables.town_nights.push({ id: 'night-bunk', campaign_id: payer.campaignId, room_id: 'room-bunk', actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 1 }, undone: false });
+    return { guest: payer, roomId };
+  }, { table: 'town_rooms' }),
   rowCase('a player picks a way of living', pickLifestyle, 'player', (w) => ({ buyer: owesDay(w).buyer, ref: 'modest' }), { table: 'lifestyle_picks' }),
   rowCase('a player pays the day of living due', payDay, 'player', owesDay, { table: 'lifestyle_days' }),
   rowCase('a player puts a character to rest', restHere, 'player', (w) => ({ guest: sharedBunk(w, false).payer, kind: 'sleep' as const }), { table: 'town_rests' }),

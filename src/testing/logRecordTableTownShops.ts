@@ -70,6 +70,10 @@ export const LOG_RECORD: LogRecordRow[] = [
     events: [event('lodging.payNight', 'town_nights', 'night-1', { what: 'due' }, { what: 'paidLate' }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Reed bed', count: 1, sum: { heron: 3 } } }) })],
   },
   {
+    label: 'lodging.giveUpRoom', names: gmReads, sentence: 'You gave up a room for Wren, with a night not paid: Reed bed.',
+    events: [event('lodging.giveUpRoom', 'town_rooms', 'room-1', { ended_by: null }, { ended_by: 'left' }, { reason: JSON.stringify({ gaveUp: { who: 'actor-wren', name: 'Reed bed' } }) })],
+  },
+  {
     label: 'time.setDawnAndDusk', names: gmReads, sentence: 'You set the hours of dawn and dusk.',
     events: [event('time.setDawnAndDusk', 'campaigns', 'campaign-1', { settings: {} }, { settings: { dawnAndDusk: { dawn: 18000, dusk: 72000 } } })],
   },

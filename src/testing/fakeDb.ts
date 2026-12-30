@@ -3053,6 +3053,10 @@ export function createFakeDb(): FakeWorld {
     if (Object.keys({ ...held, ...left.coins }).some((coin) => (held[coin] ?? 0) !== (left.coins[coin] ?? 0))) writePurse(purse, left.coins, tag, reason);
     return { purse: purse.id };
   };
+  const untaggedInn = (tag: Tag, command: string): Result | null => {
+    const action = coinAction(tag, command);
+    return 'refusal' in action ? action.refusal : null;
+  };
   const living = lifestylesIn(tables, (campaign) => rulesSetsOf(campaign));
   const inns = townInn<Tag>(tables, {
     newId: () => newId('town-room'),
@@ -3069,10 +3073,7 @@ export function createFakeDb(): FakeWorld {
     entryNow: fakeLocationNow,
     chain: fakeChain,
     madeBefore: (table, tag) => requestTargets(table, tag)[0],
-    untagged: (tag, command) => {
-      const action = coinAction(tag, command);
-      return 'refusal' in action ? action.refusal : null;
-    },
+    untagged: (tag, command) => untaggedInn(tag, command),
     pay: (...how) => payInn(...how),
     freeFor: living.freeFor,
     clock: (campaign) => Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0),
@@ -3111,6 +3112,8 @@ export function createFakeDb(): FakeWorld {
     pay: (campaign, actor, sum, name, tag, reason, as) => payInn(campaign, actor, sum, name, linedAs(tag, as), reason),
     payFor: inns.payFor,
     paidBefore: (tag) => requestTargets('town_nights', tag)[0],
+    givenUpBefore: (tag) => requestTargets('town_rooms', tag)[0],
+    untagged: untaggedInn,
     write: (table, row, patch, tag, as) => {
       const was = patch ? structuredClone(row) : null;
       if (patch) Object.assign(row, patch);

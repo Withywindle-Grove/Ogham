@@ -1,0 +1,111 @@
+/* The ways of living in a town (#2275; LifestylePopUp.tsx, GmLifestylePopUp.tsx; pictures M99 to M101). Tokens only. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+}
+
+.ways__head {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-block-end: var(--line-hair) solid var(--ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  text-align: end;
+}
+
+.ways__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  box-sizing: border-box;
+  min-block-size: var(--tap);
+  padding: var(--space-3);
+  border-block-end: var(--line-hair) solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.ways__row:last-child {
+  border-block-end: 0;
+}
+
+.ways__name,
+.ways__price {
+  font-weight: var(--weight-book-name);
+}
+
+.ways__price {
+  max-inline-size: 12ch;
+  text-align: end;
+}
+
+.ways__note,
+.ways__who {
+  grid-column: 1 / -1;
+}
+
+.ways__note {
+  padding-inline-end: var(--space-6);
+}
+
+.ways__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-1);
+}
+
+/* A player's rows: the edge of the pick grows inward, so nothing moves with it. */
+label.ways__row {
+  cursor: pointer;
+}
+
+label.ways__row:has(:checked) {
+  border-color: transparent;
+  border-radius: var(--radius-card);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+label.ways__row:has(:focus-visible) {
+  outline: 3px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.ways[data-off] .ways__row {
+  color: var(--muted);
+}
+
+.ways__quiet {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ways__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The switch stands on the columns of the rows under it. */
+.ways__switch {
+  padding-inline: var(--space-3);
+}
+
+.ways__switch > .switch {
+  inline-size: 100%;
+  justify-content: space-between;
+}
+
+.ways__purse > * {
+  margin: 0;
+}
+
+/* On a phone the purse goes on more than one line and leaves the button its word. */
+@media (max-width: 699px) {
+  .ways__purse {
+    max-inline-size: 18ch;
+  }
+}

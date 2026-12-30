@@ -1,6 +1,6 @@
 // Lodgings and food, the GM's (#2269; docs/specs/town.md, TWN11; picture M91): the rows that a player of this inn can
-// read, who sleeps in each room, and an eye on each special line. It has no other button. A line that sells a thing for
-// a pack is a service of the town, not the inn's (#2264), so it is not here.
+// read, who sleeps in each room, who rests in the town (GmTownRests.tsx), and an eye on each special line. A line that
+// sells a thing for a pack is a service of the town, not the inn's (#2264), so it is not here.
 import { useRef, useState } from 'react';
 import { ok, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { PartyMember } from '../core/party.ts';
@@ -12,10 +12,13 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useEyeTaps } from './eyeTaps.tsx';
-import { INN_TITLE, InnList, priceLine, RowName, useInn, useRowWords } from './innParts.tsx';
+import { GmTownRests } from './GmTownRests.tsx';
+import { INN_TITLE, InnList, priceLine, RowName, Sleepers, useInn, useRowWords } from './innParts.tsx';
+import { NotRead } from './NotRead.tsx';
 import { circleInitials } from './partyCircles.ts';
-import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
+import { loadGmTownRests } from './townRestRead.ts';
+import { useOpenRead } from './useOpenRead.tsx';
 
 /** A town's lines are shown for the whole campaign: the database keeps them under no group, whichever is named. */
 const GROUP = 1;
@@ -94,11 +97,7 @@ export function GmInnPopUp({ db, user, campaignId, townId, place, onClose }: {
             <div key={row.ref} role="row" className={glowClass('inn-list__row', row.ref)}>
               <RowName row={row} room={label === 'Rooms'} onOpen={words.open(row)} />
               <span role="cell" className="inn-list__who">
-                {here.map((one) => (
-                  <span key={one.id} role="img" aria-label={one.name} title={one.name}>
-                    <Portrait db={db} campaignId={campaignId} assetId={one.portraitAssetId} name={one.name} initials={letters.get(one.id) ?? '?'} size="small" />
-                  </span>
-                ))}
+                <Sleepers db={db} campaignId={campaignId} people={here} letters={letters} />
               </span>
               <span role="cell" className="inn-list__price">
                 {row.price ? priceLine(setting, row.price) : 'Ask'}
@@ -124,6 +123,7 @@ export function GmInnPopUp({ db, user, campaignId, townId, place, onClose }: {
         <div className="inn">
           {instead}
           {inn && list('Rooms', ['Room', '', 'A night', ''], rooms, inn)}
+          {inn && <InnRests db={db} user={user} campaignId={campaignId} townId={townId} />}
           {inn && list('Food and more', ['Food and more', '', 'Price', ''], food, inn)}
           {inn && rooms.length === 0 && food.length === 0 && <p className="inn__empty">The pack gives this inn no rooms and no food.</p>}
         </div>
@@ -132,6 +132,13 @@ export function GmInnPopUp({ db, user, campaignId, townId, place, onClose }: {
       {sheet}
     </>
   );
+}
+
+/** Who rests in the inn's town (M129, M145), between the rooms and the food; nothing where nobody rests. */
+function InnRests({ db, user, campaignId, townId }: { db: Db; user: CurrentUser; campaignId: string; townId: string }) {
+  const { value, failed, again } = useOpenRead(`${campaignId}|${townId}`, () => loadGmTownRests(db, { userId: user.id, campaignId, townId }));
+  if (failed) return <NotRead what="who rests here" onRetry={again} />;
+  return value && <GmTownRests db={db} user={user} campaignId={campaignId} {...value} onRefused={again} />;
 }
 
 /** Who sleeps in each room, by the room's row: the one who took it, then those who share it. */

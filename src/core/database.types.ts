@@ -9846,6 +9846,10 @@ export type Database = {
         Args: { as_player?: string; campaign: string; who: string }
         Returns: Json
       }
+      give_up_town_room: {
+        Args: { actor: string; campaign: string; room: string }
+        Returns: string
+      }
       pay_town_night: {
         Args: { actor: string; campaign: string; seen_price: Json }
         Returns: string

@@ -1,7 +1,7 @@
 // The world of dawn and dusk at an inn (#2271; townDawn.scenario.ts, townDawnHidden.scenario.ts, townDawnUndo.scenario.ts):
 // inns.ts at noon of the third day, and the ways the clock moves. Every name is invented.
 import { loadScene, setTime, advanceTimeBy, type Clock } from '../../modules/expedition/play.ts';
-import { loadNightsDue, payNight, type NightDue, type NightOutcome } from '../../modules/requests/townNights.ts';
+import { giveUpRoom, loadNightsDue, payNight, type NightDue, type NightOutcome } from '../../modules/requests/townNights.ts';
 import type { Coins } from '../../modules/requests/townShops.ts';
 import { buyerOf, coinsOf, refusal } from './buying.ts';
 import { allOf, atTheInn, type Inns } from './inns.ts';
@@ -67,6 +67,12 @@ export async function paidDue(ctx: ScenarioContext, who: Who, m: Inns, price: Co
 export const undoPay = async (ctx: ScenarioContext, who: Who, m: Inns, night: string): Promise<string | null> => {
   const campaignId = m.h.campaign.id;
   return refusal(ctx.undo(who, { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'town_nights', id: night }, 'lodging.payNight') }));
+};
+/** Gives up the room whose night is due: null, or why not. */
+export const giveUp = (ctx: ScenarioContext, who: Who, room: string, character: CharacterHandle): Promise<string | null> => refusal(ctx.as(who, giveUpRoom, { guest: buyerOf(character), roomId: room }));
+export const undoGiveUp = async (ctx: ScenarioContext, who: Who, m: Inns, room: string): Promise<string | null> => {
+  const campaignId = m.h.campaign.id;
+  return refusal(ctx.undo(who, { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'town_rooms', id: room }, 'lodging.giveUpRoom') }));
 };
 /** The coins, the room's count, how it ended and when, as they are kept. */
 export const standing = async (ctx: ScenarioContext, m: Inns, room: string): Promise<unknown[]> => {
