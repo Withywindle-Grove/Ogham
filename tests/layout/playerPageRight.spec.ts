@@ -82,6 +82,8 @@ for (const scheme of ['light', 'dark'] as const) {
             expect(shown.y + shown.height).toBeLessThanOrEqual(bar.y);
           }
           await expect(group(page, name)).toHaveCSS('background-color', await colourOf(page, '--selected'));
+          for (const other of ['Character', 'Domain', 'Rules'].filter((n) => n !== name)) await expect(group(page, other)).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
+          await expect(page.locator('.pinned-tile').first()).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
           for (const icon of await allOf(small.locator('.raised-tile__icon'), { atLeast: 3 })) await expect(icon).toHaveCSS('color', await colourOf(page, '--muted'));
           await save(page, `player-right-${name.toLowerCase()}-${at}`);
           await clean(page);
