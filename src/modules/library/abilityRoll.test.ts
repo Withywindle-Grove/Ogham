@@ -48,9 +48,11 @@ describe("an ability's roll (plf-5)", () => {
   });
 
   // Purpose: a roll that holds in one situation keeps its words, tidied (#2555); one whose `when` has no words is
-  // passed over whole, so its number is never shown as always true, and the checker names it.
+  // passed over whole, so its number is never shown as always true, and the checker names it. A link in the words is read
+  // as its words, since the situation is drawn as plain text.
   it('keeps the situation a roll holds in, and refuses one with no words', () => {
     expect(abilityRollOf({ die: 'd6', target: 3, when: ' wading ' })).toEqual({ die: 'd6', target: 3, when: 'wading' });
+    expect(abilityRollOf({ die: 'd6', target: 3, when: 'in [[rule:tall-reeds|tall reeds]]' })?.when).toBe('in tall reeds');
     expect(abilityRollProblems({ die: 'd6', target: 3, when: 'wading' })).toEqual([]);
     for (const when of ['', '  ', 4, null, ['wading']]) {
       expect(abilityRollOf({ die: 'd6', target: 3, when })).toBeNull();

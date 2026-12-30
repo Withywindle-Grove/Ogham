@@ -11,12 +11,14 @@ const nameOf = (id: string) => names[id] ?? 'someone';
 
 describe('the icon before a treasure', () => {
   // Purpose (#2579): a flask of oil filed under light, with attack numbers for a throw, is a flask and no sword; a lamp
-  // named after its oil is a light; a weapon, one with no category too, keeps the sword.
+  // named after its oil is a light; a weapon, one with no category and a magic one too, keeps the sword. A thing with no
+  // attack numbers is no flask for the word "oil" in its name.
   it('draws gear that can be thrown as gear', () => {
     const icon = (name: string, data: Record<string, unknown>) => treasureIcon({ kind: 'thing' }, { packId: 'pack-reed', kind: 'item', packEntryId: 'it', name, data });
     const weapon = { damage: '1d8' };
     expect([icon('Oil flask', { category: 'light', weapon }), icon('Oil lamp', { category: 'light', lightTypeId: 'lamp' }), icon('Rushlight', { category: 'light' }), icon('Fen grenade', { category: 'gear', weapon })]).toEqual(['round-bottom-flask', 'torch', 'torch', 'knapsack']);
-    expect([icon('Reed spear', { category: 'weapon', weapon }), icon('Reed spear', { weapon }), icon('Bright pike', { category: 'magic-misc', weapon, baseId: 'pike' })]).toEqual(['broadsword', 'broadsword', 'broadsword']);
+    expect([icon('Reed spear', { category: 'weapon', weapon }), icon('Reed spear', { weapon }), icon('Bright pike', { category: 'magic-misc', weapon, baseId: 'pike' }), icon('Moon pike', { category: 'magic-misc', weapon })]).toEqual(['broadsword', 'broadsword', 'broadsword', 'broadsword']);
+    expect([icon('Oil painting of a heron', { category: 'art' }), icon('Oil lamp', { category: 'light' })]).toEqual(['knapsack', 'torch']);
   });
 });
 

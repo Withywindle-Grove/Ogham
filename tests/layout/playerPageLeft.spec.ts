@@ -92,7 +92,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 7: no roll of a pinned thing is broken over two lines where it has room on one.
+      // Purpose 8: no roll of a pinned thing is broken over two lines where it has room on one.
       test('gear that can be thrown, with the die before each roll', async ({ page }) => {
         await openPage(page, 'p1=spells&left=flask');
         const oil = page.locator('.player-page .hand-row').filter({ hasText: 'Oil flask' });

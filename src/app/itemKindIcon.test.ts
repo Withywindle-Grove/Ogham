@@ -31,11 +31,13 @@ describe('itemKindIcon', () => {
     expect(named('weapon', 'Flask mace')).toBe('sword-hilt');
   });
 
-  // Purpose (#2579): where the category can't tell, the attack numbers do: a thing with no category, and a twin made on a
-  // base (pp-6) whose own category is only "magic", stay weapons.
-  it('reads a thing with no category, and a twin of a base, by its attack numbers', () => {
+  // Purpose (#2579): where the category can't tell, the attack numbers do: a thing with no category, a twin made on a base
+  // (pp-6), and a magic item whose category says only "magic", with a base or without one, stay weapons. A magic thing
+  // with no attack numbers, and gear whose category only holds the letters, stay gear.
+  it('reads a thing with no category, a twin of a base and a magic item by its attack numbers', () => {
     const pike = { slot: 'hand', weapon: { damage: '1d8' } };
-    expect([thing('', pike), thing('magic-misc', { ...pike, baseId: 'reed-pike' }), thing('magic-misc', pike)]).toEqual(['sword-hilt', 'sword-hilt', 'swap-bag']);
+    expect([thing('', pike), thing('reeds', { ...pike, baseId: 'reed-pike' }), thing('magic-misc', pike), thing('magic', pike)]).toEqual(['sword-hilt', 'sword-hilt', 'sword-hilt', 'sword-hilt']);
+    expect([thing('magic-misc', { slot: 'hand' }), thing('magical', pike)]).toEqual(['swap-bag', 'swap-bag']);
   });
 
   // Purpose: a weapon in hand has the drawn sword (100-P1); one that is worn or put away has the hilt.

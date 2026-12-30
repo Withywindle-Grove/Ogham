@@ -3,6 +3,7 @@
 // chance in a skill's shape (07, classes' `abilities`): a die of "d6" or "%", a whole-number target on it, the skill's
 // two roll modes, and the situation it holds in, when it does not always hold (#2555). A roll the app can't read is passed over, never guessed; the pack checker names it
 // (scripts/pack-ability-rolls.mjs). Pure.
+import { plainTrimmed } from './linkMarks.ts';
 import type { SkillChance } from './skillChance.ts';
 
 const ABILITY_ROLL_DICE = ['d6', '%'] as const;
@@ -50,7 +51,7 @@ function isAbilityRoll(value: unknown): value is AbilityRoll {
 /** An ability's `roll` as the app reads it, or null when there is none or it can't be read (never a guess). */
 export function abilityRollOf(value: unknown): AbilityRoll | null {
   if (!isAbilityRoll(value)) return null;
-  return { die: value.die, target: value.target, ...(value.rollMode ? { rollMode: value.rollMode } : {}), ...(value.when ? { when: value.when.trim() } : {}) };
+  return { die: value.die, target: value.target, ...(value.rollMode ? { rollMode: value.rollMode } : {}), ...(value.when ? { when: plainTrimmed(value.when) } : {}) };
 }
 
 /** A roll's chance of success as whole faces of whole sides (skillChance.ts): "5+ on 1d6" is 2 of 6. */
