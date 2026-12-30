@@ -106,8 +106,15 @@ describe('the level-up notes', () => {
   });
 
   // Purpose (#2569): the roll at each level reaches players' devices only with every table it opens there; a second
-  // table is easy to forget, and two tables that name each other don't stop the check.
+  // table is easy to forget, and two tables that name each other don't stop the check. A table with no rows, or a roll
+  // that can give nothing at all, is said too.
   it('checks the roll at each level, its second tables too', () => {
+    const roll = (tables) => levelUpNotes({ classes: [{ id: 'k', spellcasting: { runeRoll: 'new-sign' } }], tables });
+    expect(roll([{ id: 'new-sign', gmOnly: false, rows: [{ roll: '1', result: 'Nothing' }, { roll: '2', result: 'A sign', spells: ['marsh-door'] }] }])).toEqual([]);
+    expect(roll([{ id: 'new-sign', gmOnly: false, rows: [{ roll: '1-6', tableId: 'bright' }] }, { id: 'bright', gmOnly: false, rows: [] }])).toEqual([
+      'classes: "k": spellcasting.runeRoll: "bright" has no rows; the roll can\'t be made.',
+      'classes: "k": spellcasting.runeRoll: no row of its tables has "spells"; every roll would give nothing.',
+    ]);
     const klass = (runeRoll) => ({ id: 'k', spellcasting: { runeRoll } });
     const tables = [
       { id: 'new-sign', gmOnly: false, rows: [{ roll: '2-3', result: 'Nothing' }, { roll: '4-6', tableId: 'bright' }, { roll: '7-8', tableId: 'lost' }] },

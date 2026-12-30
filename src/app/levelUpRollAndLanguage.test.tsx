@@ -12,6 +12,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
+import { levelRollPlan } from '../modules/characters/levelRoll.ts';
+import { addTraitOther } from '../modules/characters/traitLists.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -167,6 +169,14 @@ describe('the roll at a level (#2569)', () => {
     expect(within(pop).queryAllByRole('radio', { checked: true })).toEqual([]);
   });
 
+  // Purpose: a row with no words of its own opens the table its `tableId` names, under that table's name; a second table
+  // with no rows can't be rolled on, so its row says so like a missing one.
+  it('reads a row that has a table and no words, and a second table without rows', () => {
+    const table = (id: string, rows: unknown[]) => ({ ...entry('table', { id, name: id === 'bright' ? 'Bright signs' : id, die: 'd4', rows }) });
+    const plan = levelRollPlan(WARDEN, 4, { spells: BRIGHT.map(([id, name]) => entry('spell', { id, name })), lists: [], tables: [table('new-sign', [{ roll: '1-2', tableId: 'bright' }, { roll: '3-4', result: 'A bare one', tableId: 'bare' }]), table('bright', [{ roll: '1-4', result: 'Marsh Door', spells: ['marsh-door'] }]), table('bare', [])] as never }, [])!;
+    expect(plan.tables['new-sign']!.rows.map((r) => [r.result, r.next, r.lacks])).toEqual([['Bright signs', 'bright', null], ['A bare one', null, 'table']]);
+  });
+
   // Purpose: with the first table missing on this device the choice still waits, so the level is not taken without it.
   it('keeps the choice when the table can’t be read', () => {
     const { sheet } = open(settingWith({ tables: [] }));
@@ -181,9 +191,10 @@ describe('the roll at a level (#2569)', () => {
   });
 });
 
-describe('the language at a level (#2569)', () => {
-  // Purpose: Confirm sends the sign with the spells, the rows tapped, the language, and the Languages field with it added.
-  it('sends the sign, the roll and the language with the level', async () => {
+describe('what Confirm sends (#2569)', () => {
+  // Purpose: Confirm sends the rows tapped, the language, and the Languages field with it added; a sign Wren has already,
+  // rolled again, stays out of the spells.
+  it('sends the roll and the language with the level, and a sign rolled again in the roll alone', async () => {
     const user = userEvent.setup();
     const { world, actor, sheet } = await openToTake();
     await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
@@ -220,6 +231,17 @@ describe('the language at a level (#2569)', () => {
     const picks = { hp: { text: '', touched: false }, traits: {}, spells: ['quiet-oar'], cantrips: [], expertise: null, roll: [{ table: 'bright-signs', row: '3' }] };
     const sent = levelConfirmOf({ who: {} as never, preview: { to: 4, hp: { kind: 'none' } } as never, picks, gains: [], trainingId: null, rolled: ['marsh-door', 'quiet-oar', 'cold-wick'], book: ['cold-wick'] });
     expect(sent.picks).toMatchObject({ spells: ['quiet-oar', 'marsh-door'], roll: { spells: ['marsh-door', 'quiet-oar', 'cold-wick'], added: ['marsh-door'] } });
+  });
+});
+
+describe('the language at a level (#2569)', () => {
+  // Purpose: a language typed in Other… is refused when the sheet has it, and when it holds a comma, which the sheet
+  // would read as two; another one is taken.
+  it('refuses a typed language the sheet has, and two at once', () => {
+    const list = levelLanguages(settingWith(), { raceRef: null, fields: { languages: 'Common, Eelish' } }, WARDEN);
+    expect(addTraitOther(list, [], ' eelish', '')).toEqual({ problem: 'eelish is already yours.' });
+    expect(addTraitOther(list, [], 'Croak, Hiss', '')).toEqual({ problem: "Add one at a time: a name can't hold a comma." });
+    expect(addTraitOther(list, [], 'Croak', '')).toEqual({ picks: [{ other: 'Croak', note: '' }] });
   });
 
   // Purpose: `from` limits the pick, `also` adds to what the step offers, and what the sheet holds is left out.

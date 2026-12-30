@@ -16,6 +16,7 @@ export interface LevelRollRow {
   /** The row in its table, by its range (kept on the level's record, so an Undo opens the roll again). */
   key: string;
   range: string;
+  /** The row's words, else the name of the table it opens. */
   result: string;
   spells: SpellChoice[];
   next: string | null;
@@ -41,6 +42,8 @@ export interface LevelRollPlan {
   one: string | null;
   first: string;
   tables: Record<string, LevelRollTable>;
+  /** The class's id and its list's, for a spell's words by class. */
+  keys: string[];
   /** The spells the character has: such a row says so, and can be tapped all the same. */
   held: string[];
 }
@@ -85,6 +88,17 @@ export function levelRollPlan(
   const list = ofKindByRef(setting.lists, 'spellList', listId);
   const keys = [text(klass?.id), listId].filter(Boolean);
   const known = tableLookup(setting.tables.map((t) => t.packEntryId));
+  const listLevels = Array.isArray(list?.data.levels) ? list.data.levels.filter(isRecord) : [];
+  /** The spell's own level on the class's list; 1 for one the list lacks. */
+  const levelOf = (spell: string) => {
+    const at = listLevels.find((l) => Array.isArray(l.spells) && l.spells.includes(spell))?.level;
+    return typeof at === 'number' ? at : 1;
+  };
+  /** The table a row opens, when this device can read it and it has rows. */
+  const opens = (id: string | null) => {
+    const found = id ? find(id) : undefined;
+    return found && Array.isArray(found.data.rows) && found.data.rows.some(isRecord) ? found : null;
+  };
   const tables: Record<string, LevelRollTable> = {};
   const add = (id: string) => {
     const found = find(id);
@@ -92,16 +106,19 @@ export function levelRollPlan(
     const read = readTable(id, found.name, found.data);
     const rows = (Array.isArray(found.data.rows) ? found.data.rows.filter(isRecord) : []).map((raw, at): LevelRollRow => {
       const row = readRow(raw);
-      const spells = (Array.isArray(raw.spells) ? raw.spells.map(String).filter((s) => s.trim()) : []).map((s) => spellChoice(s, 1, setting.spells, keys, level, list ?? null));
-      const next = read && row && spells.length === 0 ? rowLeadsTo(read, row, null, known) : null;
+      const spells = (Array.isArray(raw.spells) ? raw.spells.map(String).filter((s) => s.trim()) : []).map((s) => spellChoice(s, levelOf(s), setting.spells, keys, level, list ?? null));
+      const linked = text(raw.tableId);
+      const named = spells.length > 0 ? null : linked ? known(linked) : read && row ? rowLeadsTo(read, row, null, known) : null;
+      const second = opens(named);
+      const next = second ? named : null;
       const range = rowRange(raw);
-      return { key: range || String(at + 1), range, result: text(raw.result), spells, next, lacks: spells.some((s) => !s.entry) ? 'spell' : text(raw.tableId) && !next && spells.length === 0 ? 'table' : null };
+      return { key: range || String(at + 1), range, result: text(raw.result) || (second?.name ?? ''), spells, next, lacks: spells.some((s) => !s.entry) ? 'spell' : (linked || named) && !next && spells.length === 0 ? 'table' : null };
     });
     tables[id] = { id, name: found.name, die: text(found.data.die), column: resultColumn(found.data.columns), note: text(found.data.note), rows };
     for (const row of rows) if (row.next) add(row.next);
   };
   add(wanted);
-  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWord(list), first: wanted, tables, held: [...held] } : null;
+  return tables[wanted]!.rows.length > 0 ? { name: list?.name.trim() || tables[wanted]!.name, one: oneWord(list), first: wanted, tables, keys, held: [...held] } : null;
 }
 
 /** The roll so far: the tables on show, each with the row tapped in it, and what it came to. */

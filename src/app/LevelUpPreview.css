@@ -171,6 +171,8 @@
 .level-roll {
   display: grid;
   gap: var(--space-3);
+  /* Brought into view whole, over Done: the foot stays in view on top of it. */
+  scroll-margin-block-end: calc(var(--tap-hp) + var(--space-8));
 }
 
 .level-roll + .level-roll {

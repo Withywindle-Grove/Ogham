@@ -231,12 +231,12 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const table = full && known && newPowers.length >= known.count ? knownOnTable(full) : null;
   const cantripPlan: FirstSpellsPlan | null =
     full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : newPowers }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) } : null;
-  // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
   // The class's roll at each level (#2569): the class's list names it, and its word for one says what the roll is for.
   const inPlay = entriesInPlay(setting.all);
   const roll = read.choices.some((c) => c.kind === 'roll')
     ? levelRollPlan(now.klass, to, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: inPlay.filter((e) => e.kind === 'spellList'), tables: inPlay.filter((e) => e.kind === 'table') }, [...book])
     : null;
+  // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
   const named = (c: PreviewChoice): PreviewChoice => {
     if (c.kind === 'known' && full) return { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) };
     if (c.kind === 'roll' && roll) return { ...c, name: roll.name, ...(roll.one ? { sub: `A roll for a new ${roll.one}` } : {}) };

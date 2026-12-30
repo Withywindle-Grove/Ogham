@@ -55,8 +55,11 @@ for (const size of SIZES) {
       await roll.getByRole('radio', { name: /One bright sign/ }).click();
       await expect(roll.getByRole('radio')).toHaveCount(8);
       const second = roll.getByRole('group', { name: 'Bright signs' });
-      // The top of the second table is in view without a scroll by hand.
+      // The second table is in view without a scroll by hand: whole over Done where it fits, else its first row.
       await expect(second.getByRole('radio').first()).toBeInViewport();
+      const [first, last, done] = await Promise.all([second.getByRole('radio').first().boundingBox(), second.getByRole('radio').last().boundingBox(), roll.getByRole('button', { name: 'Done' }).boundingBox()]);
+      if (!look.larger) expect(last!.y + last!.height).toBeLessThanOrEqual(done!.y);
+      expect(first!.y + first!.height).toBeLessThanOrEqual(done!.y);
       await expect(roll.getByText('Already yours')).toBeVisible();
       await second.getByRole('button', { name: 'Marsh Door: read it' }).click();
       await expect(page.getByRole('dialog', { name: 'Marsh Door' })).toBeVisible();
@@ -81,6 +84,58 @@ for (const size of SIZES) {
       await sheet.getByText('Languages: Heronspeech').scrollIntoViewIfNeeded();
       await picture(page, `made-${end}`);
       expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    // Purpose (#2569, the review): the states no drawing has: Done too early, a row whose second table this device lacks,
+    // and the open book from inside the pop-up.
+    test(`what the setting lacks (${size.width}, ${look.end})`, async ({ page }) => {
+      if (look.dark) await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+      if (look.larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+      await page.setViewportSize(size);
+      await page.goto('/layout.html?as=player&new=player&p1=1&levelUp=previewsignslack');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await page.locator('.player-page .level-tile').click();
+      const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
+      await sheet.getByRole('button', { name: 'Fen signs, roll' }).click();
+      const roll = page.getByRole('dialog', { name: 'Fen signs at level 4' });
+      await roll.getByRole('button', { name: 'Done' }).click();
+      await expect(page.locator('.button-tip')).toHaveText(/Roll 2d4/);
+      await picture(page, `early-done-${end}`);
+      await page.keyboard.press('Escape');
+      await expect(roll).toBeVisible();
+      await expect(roll.getByText("Not among your setting's tables")).toBeVisible();
+      await roll.getByRole('radio', { name: /One small sign/ }).click();
+      await expect(page.locator('.button-tip')).toHaveText(/isn't among your setting's tables/);
+      await picture(page, `lacks-table-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await roll.getByRole('button', { name: 'Your class’s level rules' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(3);
+      await picture(page, `rules-over-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    // Purpose (#2569, the review): a first table this device lacks says to ask the GM, and a sheet that holds every
+    // language offers none. A page of its own: the browser keeps the packs of the one before.
+    test(`no first table, no language left (${size.width}, ${look.end})`, async ({ page }) => {
+      if (look.dark) await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+      if (look.larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+      await page.setViewportSize(size);
+      await page.goto('/layout.html?as=player&new=player&p1=1&levelUp=previewsignsnone');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await page.locator('.player-page .level-tile').click();
+      const sheet = page.getByRole('dialog', { name: /reaches level 4/ });
+      await sheet.getByRole('button', { name: /, roll$/ }).click();
+      await expect(page.getByRole('dialog').last()).toContainText('Ask your GM.');
+      await picture(page, `no-table-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.getByRole('dialog').last().getByRole('button', { name: /^Close/ }).click();
+      await sheet.getByRole('button', { name: 'Languages, choose' }).click();
+      const tongues = page.getByRole('dialog', { name: 'Languages at level 4' });
+      await expect(tongues.getByRole('checkbox')).toHaveCount(0);
+      await picture(page, `no-language-left-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
     });
 
     // Purpose (#2569): a roll that gives nothing is made too, and says so on its row in the book's words.

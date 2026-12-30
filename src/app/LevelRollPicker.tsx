@@ -3,8 +3,7 @@
 // the same pop-up. "Already yours" stands under a row the character has, which can be tapped all the same. A miss is a
 // made choice. Done stands alone, the whole foot wide (#2404), and says what to roll while a table waits.
 import { useEffect, useRef, useState } from 'react';
-import { spellBookEntry } from '../modules/characters/firstSpells.ts';
-import { rollCount, type SpellChoice } from '../modules/characters/firstSpells.ts';
+import { rollCount, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import { levelRolled, rowWords, tapLevelRoll, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { BookTapTable, EntryPanel } from '../ui/creation.tsx';
@@ -25,7 +24,7 @@ export function useLevelRollPicker({ plan, start, level, onDone }: { plan: Level
     if (count > opened.current) scrollIntoViewOwn(last.current, { block: 'nearest' });
     opened.current = count;
   }, [count]);
-  const book = reading && spellBookEntry(reading, [], level);
+  const book = reading && spellBookEntry(reading, plan.keys, level);
   return {
     body: (
       <>

@@ -1,8 +1,8 @@
 // The pack checker's notes for the level-up loop's shapes (spec level-up-loop, LU1; rulings lu-5 to lu-7, lu-12,
 // lu-14 to lu-19, lu-21, lu-23; 07, "Characters, XP and spells"): `xp.sources`, `xp.treasure.magical`, `xp.shares`,
 // `xp.excess`, `xp.maxOneLevelPerSession`, `levelUp.gates` (and the older `levelUp.when`, mapped), a person's
-// the roll a class makes at each level (`spellcasting.runeRoll`) and its languages (`languagesAtLevels`; #2569),
-// `mentor`, an ability's own `byLevel`, a trait list's `atLevels` without classes, and a progression row's `hpGain`.
+// `mentor`, the roll a class makes at each level (`spellcasting.runeRoll`) and its languages (`languagesAtLevels`;
+// #2569), an ability's own `byLevel`, a trait list's `atLevels` without classes, and a progression row's `hpGain`.
 // Every field is optional: these are notes, never refusals. The shapes are read with the app's own reader
 // (src/modules/library/levelUpRules.ts), so the checker and the app agree on what is read.
 //
@@ -169,15 +169,22 @@ function runeRollNotes(file) {
       continue;
     }
     const seen = new Set();
+    let gives = false;
     const read = (id) => {
       if (seen.has(id)) return;
       seen.add(id);
       const table = tables.get(id);
       if (!table) return void notes.push(`${at}: "${id}" isn't a table in this pack (fine if another attached pack has it, marked "gmOnly": false).`);
       if (table.gmOnly !== false) notes.push(`${at}: "${id}" is a table players can't read; write "gmOnly": false on the table so the level-up page can show it.`);
-      for (const row of (Array.isArray(table.rows) ? table.rows : []).filter(isObject)) if (isText(row.tableId)) read(row.tableId);
+      const rows = (Array.isArray(table.rows) ? table.rows : []).filter(isObject);
+      if (rows.length === 0) notes.push(`${at}: "${id}" has no rows; the roll can't be made.`);
+      for (const row of rows) {
+        if (Array.isArray(row.spells) && row.spells.some(isText)) gives = true;
+        else if (isText(row.tableId)) read(row.tableId);
+      }
     };
     read(roll);
+    if (!gives && [...seen].every((id) => tables.has(id))) notes.push(`${at}: no row of its tables has "spells"; every roll would give nothing.`);
   }
   return notes;
 }

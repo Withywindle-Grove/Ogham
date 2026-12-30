@@ -145,6 +145,8 @@ export interface TraitList {
   rolls: number;
   /** No result twice (07 `distinct`, pf-16): a second take of an entry already picked is refused. */
   distinct: boolean;
+  /** What the character has already (#2569, the languages at a level): Other… refuses these names, and a comma. */
+  yours?: readonly string[];
   /** Picks at set levels, for the classes named (07 `atLevels` with `forClasses`, ZS-F5); absent without. */
   levels?: { atLevels: number[]; forClasses: string[] };
   entries: TraitEntry[];
@@ -687,10 +689,13 @@ export function tapTraitPick(list: TraitList, picks: readonly TraitPick[], entry
 /**
  * Other…: a typed entry joins the picks (rolled once: replaces the pick), unless the count is full or, on a `distinct`
  * list, it's already there. On a list rolled more than once a semicolon is refused in the name or note: the field
- * joins the picks with "; ", so one would read back as two picks.
+ * joins the picks with "; ", so one would read back as two picks. A list that knows what the character has (`yours`)
+ * refuses those names, and a comma, which would read back as two.
  */
 export function addTraitOther(list: TraitList, picks: readonly TraitPick[], other: string, note: string): { picks: TraitPick[] } | { problem: string } {
   if (holdsSeveral(list) && `${other}${note}`.includes(';')) return { problem: "A name or note can't hold a semicolon on this list. Use a comma instead." };
+  if (list.yours?.some((name) => name.trim().toLowerCase() === other.trim().toLowerCase())) return { problem: `${other.trim()} is already yours.` };
+  if (list.yours && other.includes(',')) return { problem: "Add one at a time: a name can't hold a comma." };
   if (list.rolls <= 1) return { picks: [{ other, note }] };
   if (list.distinct && picks.some((p) => ('other' in p ? p.other : (list.entries.find((e) => e.id === p.entryId)?.name ?? '')).toLowerCase() === other.toLowerCase())) return { problem: `${other} is already yours.` };
   if (picks.length >= list.rolls) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };

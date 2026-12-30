@@ -1,5 +1,6 @@
 // How many languages a character may still learn ("2 more to choose"): the Languages step's own plan (`languagesPlan`)
-// over what the sheet holds, and one more for each level reached at which the class learns one (#2569). 0 where the pack gives no number, or the character has no class yet.
+// over what the sheet holds, and one more for each level reached at which the class learns one (#2569). 0 where the pack
+// gives no number, or the character has no class yet.
 import { languagesRule } from '../modules/characters/creationRules.ts';
 import { languageList, settingLanguages } from '../modules/characters/creationGuide.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
@@ -61,5 +62,5 @@ export function levelLanguages(setting: CampaignSetting, character: { raceRef: s
   const entries = (rule?.list ?? [])
     .filter((l) => wanted.has(l.id) && !held.includes(l.name.toLowerCase()) && !held.includes(l.id.toLowerCase()))
     .map((l) => ({ id: l.id, name: l.name, min: null, max: null, blurb: l.blurb, notes: [plan.offered.find((o) => o.id === l.id)?.leave, l.note].filter(Boolean).join('. '), source: l.source, items: [] }));
-  return { id: 'languages', name: 'Languages', die: '', notes: '', help: '', option: '', excludeRaces: [], source: '', rolls: 1, distinct: true, entries };
+  return { id: 'languages', name: 'Languages', die: '', notes: '', help: '', option: '', excludeRaces: [], source: '', rolls: 1, distinct: true, yours: held, entries };
 }
