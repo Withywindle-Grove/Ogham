@@ -60,6 +60,7 @@ import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { endAtDawn } from './fakeDb/untilDawn.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
+import { mayReadPackFile } from './fakeDb/packFiles.ts';
 
 type Row = Record<string, unknown>;
 
@@ -8931,16 +8932,15 @@ export function createFakeDb(): FakeWorld {
       // (the GM who sent it uploads once; its two parties read while the message is readable; 10 MB a file).
       from: (bucket?: string) => ({
         // A pack's pictures (B14), like the bucket's rules: <pack id>/<map id>, written by the pack's owner; read by the
-        // owner and by the GM of a campaign that uses the pack; never by a player.
+        // owner and by the GM of a campaign that uses the pack; a player reads a printed sheet's pages only (PRS3).
         async list(folder: string, options?: { search?: string }) {
           if (bucket === 'campaign-files') {
             const inFolder = [...files.keys()].filter((key) => key.startsWith(`${folder}/`) && mayReadFile(key));
             return { data: inFolder.map((key) => ({ name: key.slice(folder.length + 1), updated_at: stampOf(key) })), error: null };
           }
-          const pack = tables.packs.find((p) => p.id === folder);
-          const may = bucket === 'pack-files' && !!pack && (pack.owner_user_id === me() || tables.campaign_packs.some((cp) => cp.pack_id === folder && isGmOf(cp.campaign_id)));
           const prefix = `pack-files/${folder}/`;
-          const names = may ? [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)) : [];
+          const reader = { me: me(), isGm: isGmOf, isMember: isMemberOf };
+          const names = bucket !== 'pack-files' ? [] : [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)).filter((name) => mayReadPackFile(tables, folder, name, reader));
           return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: stampOf(prefix + name) })), error: null };
         },
         async download(path: string, options?: { cacheNonce?: string }) {
@@ -9110,6 +9110,7 @@ function characterDefaults(): Row {
     creation: {},
     weapon_skills: [],
     backstory: '',
+    notes: '',
     created_at: new Date(Date.UTC(2026, 9, 19) + createdOrder++).toISOString(),
   };
 }

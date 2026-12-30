@@ -46,8 +46,14 @@ export function treasureSwitchesOf(rows: readonly { id: string; carrying_treasur
 
 /** One character's switch; null when unread or not set. */
 export async function loadTreasureSwitch(db: Db, actorId: string): Promise<TreasureSwitch> {
+  const found = await readTreasureSwitch(db, actorId);
+  return found === 'error' ? null : found;
+}
+
+/** As `loadTreasureSwitch`, for a reader that must tell a switch that couldn't be read ('error') from one not set. */
+export async function readTreasureSwitch(db: Db, actorId: string): Promise<TreasureSwitch | 'error'> {
   const found = await db.from('actors').select('carrying_treasure').eq('id', actorId).maybeSingle();
-  return found.error || !found.data ? null : (found.data.carrying_treasure ?? null);
+  return found.error ? 'error' : (found.data?.carrying_treasure ?? null);
 }
 
 /** The GM switches Carrying treasure for one character: on, off, or back to following the pack (null). Logged, with Undo. */
