@@ -51,12 +51,23 @@ export function markedOff(places: readonly PackPlace[], rows: readonly WholeEntr
 /**
  * The other entries that tell the gate which entry a patch means, when it takes out an old id of one of `entries` (#2119):
  * an entry that still has the id keeps it, and an id that two entries claim is nobody's (`resolveReplaced`). So every
- * attached pack's entries of that kind. When no patch does that, nothing is read and there are none. Null when the read fails.
+ * attached pack's entries of that kind. The claim may stand on another pack's copy of an entry in hand alone (#2129): with
+ * more than one pack those copies are looked at first, by id. When no patch does that, none of the kind is read and there
+ * are none. Null when a read fails.
  */
 async function othersByOldId(db: Db, entries: readonly CampaignEntry[], { packs, choices }: PlayGate): Promise<CampaignEntry[] | null> {
   const takenOut = readPatches(choices.filter((c) => !c.removed), []).filter((p) => p.removes);
   const oldIds = (e: CampaignEntry) => (e.removed ? [] : idsOfEntry(e).slice(1));
-  const kinds = [...new Set(entries.filter((e) => takenOut.some((p) => p.match.kind === e.kind && oldIds(e).some((id) => p.match.ids?.includes(id)))).map((e) => e.kind))];
+  const kindsClaimed = (read: readonly CampaignEntry[]) => [...new Set(read.filter((e) => takenOut.some((p) => p.match.kind === e.kind && oldIds(e).some((id) => p.match.ids?.includes(id)))).map((e) => e.kind))];
+  let kinds = kindsClaimed(entries);
+  const has = new Set(entries.map((e) => `${e.kind}/${e.packEntryId}`));
+  const unsure = [...new Set(entries.map((e) => e.kind))].filter((kind) => !kinds.includes(kind) && takenOut.some((p) => p.match.kind === kind && p.match.ids?.some((id) => !has.has(`${kind}/${id}`))));
+  if (packs.length > 1 && unsure.length > 0) {
+    const entryIds = [...new Set(entries.filter((e) => unsure.includes(e.kind)).map((e) => e.packEntryId))];
+    const copies = rowsOf(await readEntries(db, { packIds: packs.map((p) => p.packId), kinds: unsure, entryIds, removed: false, fields: ['replaces'], hidden: true }));
+    if (!copies) return null;
+    kinds = [...kinds, ...kindsClaimed(copies.map(asEntry))];
+  }
   if (kinds.length === 0) return [];
   const rows = rowsOf(await readEntries(db, { packIds: packs.map((p) => p.packId), kinds, removed: false, fields: ['replaces', ...IN_PLAY_FIELDS], order: 'id', hidden: true }));
   const inHand = new Set(entries.map((e) => keyOf(e.kind, e.packId, e.packEntryId)));

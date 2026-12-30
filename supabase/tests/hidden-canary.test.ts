@@ -100,7 +100,8 @@
 //   patch      a homebrew patch on a secret homebrew condition, deleted after that condition (#1725);
 //   item patch a homebrew patch on the hidden notes of a homebrew item the players know, kept after that item is deleted
 //              (review of PR 1629, E2);
-//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
+//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356); beside
+//              it a masked item that the garb names by its old id, and a renamed one that nothing names (#1858);
 //   clock      a secret condition put on after a move of the clock, its time shown, the move undone (which writes its end
 //              anew), and its time hidden again (#1682);
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
@@ -735,15 +736,26 @@ async function runClock(): Promise<Outcome> {
   return { ...own(OWN.clock, order, before - moved === 600 ? null : `clock undone: the end went from ${before} to ${moved}`), kind: 'status' };
 }
 
-/** A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). */
+/**
+ * A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). Beside it
+ * two items that an Update renamed (#1858): the garb names the hood by its old id, so players are sent its face alone; the
+ * veil is named by nothing, so they are sent nothing of it.
+ */
 async function runGarb(): Promise<Outcome> {
+  const { name, description } = itemWords(OWN.garb);
   const garbPack = await attachOwn(
     ownPack('Canary Fen Patrons', '1', {
       classes: [{ id: 'hedge-caster', name: 'Hedge caster', progression: [{ level: 1, spellSlots: [1] }, { level: 4, spellSlots: [2, 1] }] }],
-      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] }],
-      items: [{ id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false }],
+      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle', 'canary-old-hood'] }] }],
+      items: [
+        { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false },
+        { id: 'canary-hood', name: `${name} hood`, category: 'trinket', description, forSale: false, startsUnidentified: true, replaces: ['canary-old-hood'] },
+        { id: 'canary-veil', name: `${name} veil`, category: 'trinket', description, forSale: false, replaces: ['canary-old-veil'] },
+      ],
     }),
   );
+  const opened = must(await world.playerB.db.rpc('campaign_library', { campaign: world.campaignId })) as unknown;
+  expect(JSON.stringify(opened), 'players are sent the renamed hood').toContain('"canary-hood"');
   const mantle = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'reed-mantle').single()).id as string;
   const odo = must(
     await world.admin
@@ -1388,7 +1400,7 @@ describe('the hidden-values canary (#1496)', () => {
     for (const [index, kinds] of [
       [OWN.homebrew, ['N', 'D']],
       [OWN.update, ['N', 'D', 'OB']],
-      [OWN.garb, ['X']],
+      [OWN.garb, ['X', 'N', 'D']],
       [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
       [OWN.clock, ['S', 'T', 'B']],

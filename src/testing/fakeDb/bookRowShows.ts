@@ -3,12 +3,13 @@
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
 // mirrors: private.book_block from 20270102000320_text_2367_marks_for_players.sql
-// mirrors: private.place_row_words from 20261226021635_scene_2092_table_titles.sql
+// mirrors: private.place_row_words from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
 // mirrors: private.carry_place_rows from 20261226021613_fix_1956_split_shows.sql
 // mirrors: public.show_place_row from 20261226021613_fix_1956_split_shows.sql
 // mirrors: public.scene_place_rows from 20261226021613_fix_1956_split_shows.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
+import { oldIdsIn } from './library.ts';
 import { markedText } from './playerLinks.ts';
 import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
@@ -116,7 +117,7 @@ function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract
     return said.length === 0 ? null : { title, columns: block.columns.slice(from), cells: said };
   }
   const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === place.campaign_id).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
-  const replaces = (e: Row) => isObject(e.data) && list(e.data.replaces).includes(block.tableId);
+  const replaces = (e: Row) => oldIdsIn(e.data).includes(block.tableId);
   const [entry] = tables.library_entries
     .filter((e) => e.kind === 'table' && attached.has(e.pack_id) && (e.pack_entry_id === block.tableId || replaces(e)))
     .sort(

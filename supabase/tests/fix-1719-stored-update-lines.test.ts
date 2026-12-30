@@ -21,11 +21,14 @@
 //   - A stored line that names a plain item since removed is closed too (an unsure line is closed); the GM reads it (F1).
 //   - As a player, allowed: stored lines that name nothing hidden (a plain item, an open condition, a patch on either,
 //     and a patch on the open part of an entry with a hidden field).
+//   - As a player, not allowed: a note on a stored line that a statement gave to the GM, whoever wrote it, and the note's
+//     own log line; a note on a line that stays open is still read (#1857).
 //   - The GM reads every line as before, and no line is removed or changed but for who may read it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
@@ -43,8 +46,8 @@ const MIGRATION = Object.values(
 let world: World;
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
-async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O> {
-  const done = await runCommand(registry, asDb(world.gm), (await loadCurrentUser(asDb(world.gm))) as CurrentUser, command, input);
+async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I, person: Person = world.gm): Promise<O> {
+  const done = await runCommand(registry, asDb(person), (await loadCurrentUser(asDb(person))) as CurrentUser, command, input);
   if (!done.ok) throw new Error(done.message);
   return done.value;
 }
@@ -98,6 +101,29 @@ const contents = () =>
     `select count(*) as lines, md5(string_agg((to_jsonb(e) - 'audience')::text, '|' order by e.id)) as sum from public.events e where e.campaign_id = '${world.campaignId}'`,
   );
 
+/** The two lines that hold a note by the GM and a note by a player: one the statements close, one they leave open. */
+const NOTED = ['Secret name', 'Open item'];
+const noteText = (writer: 'GM' | 'player', pack: string) => `The ${writer}'s note on ${pack}`;
+const notesOn = (...packs: string[]) => packs.flatMap((pack) => [noteText('GM', pack), noteText('player', pack)]).sort();
+/** Writes both notes on the pack's Update line that names something. */
+async function addNotes(pack: string) {
+  const lines = must(await world.gm.db.from('events').select('id, after').eq('campaign_id', world.campaignId).eq('type', 'library.update').eq('after->>pack_name', pack));
+  const line = lines.find(({ after }) => (after as { added: string[] }).added.length > 0);
+  if (!line) throw new Error(`No Update line of “${pack}” names something.`);
+  for (const [writer, person] of [['GM', world.gm], ['player', world.playerA]] as const) {
+    await ok(addNote, { campaignId: world.campaignId, text: noteText(writer, pack), annotatesEventId: line.id as string }, person);
+  }
+}
+/** The notes a person reads, and the notes whose own log line they read. */
+async function notesReadBy(person: Person): Promise<{ notes: string[]; logged: string[] }> {
+  const notes = must(await person.db.from('notes').select('text').eq('campaign_id', world.campaignId));
+  const logged = must(await person.db.from('events').select('after').eq('campaign_id', world.campaignId).eq('type', 'note.add'));
+  return { notes: notes.map((note) => note.text as string).sort(), logged: logged.map((line) => (line.after as { text: string }).text).sort() };
+}
+const notesRead = async () => ({ gm: await notesReadBy(world.gm), playerA: await notesReadBy(world.playerA), playerB: await notesReadBy(world.playerB) });
+
+let notesBefore: Awaited<ReturnType<typeof notesRead>>;
+let notesAfter: typeof notesBefore;
 let before: { player: string[]; gm: string[]; contents: string };
 let after: typeof before;
 
@@ -120,17 +146,20 @@ beforeAll(async () => {
     `update public.events set after = jsonb_set(after, '{changed}', '[]') where campaign_id = '${world.campaignId}' and type = 'library.update' and after ->> 'pack_name' = 'Patch whose secret condition is gone'`,
   );
   const read = async () => ({ player: await packsReadBy(world.playerA), gm: await packsReadBy(world.gm), contents: contents() });
+  for (const pack of NOTED) await addNotes(pack);
   before = await read();
+  notesBefore = await notesRead();
 
   // The migration's last two statements, kept to this campaign: other tests' lines are not this test's to change.
-  for (const at of [MIGRATION.indexOf('with told as ('), MIGRATION.lastIndexOf('with named as (')]) {
-    if (at < 0) continue;
+  for (const [start, at] of [['with told as (', MIGRATION.indexOf('with told as (')], ['with named as (', MIGRATION.lastIndexOf('with named as (')]] as const) {
+    if (at < 0) throw new Error(`The migration has no statement that starts “${start}”.`);
     const statement = MIGRATION.slice(at, MIGRATION.indexOf(';', at) + 1);
     const mine = statement.replace(/(update public\.events e set audience = 'gm'\s+where )/, `$1e.campaign_id = '${world.campaignId}' and `);
     if (mine === statement) throw new Error('The migration’s statement is not the one this test reads.');
     runSql(sqlTarget(), mine);
   }
   after = await read();
+  notesAfter = await notesRead();
 }, 300_000);
 afterAll(async () => {
   await world.admin.from('packs').delete().eq('owner_user_id', world.gm.id).is('campaign_id', null);
@@ -193,6 +222,16 @@ describe('stored lines of a pack Update that name something hidden become the GM
 
   it('a player still reads every line that names nothing hidden', () => {
     expect(after.player.filter((name) => OPEN.includes(name))).toEqual(OPEN);
+  });
+
+  // Purpose (#1857): a note follows its line. Once a statement gives the line to the GM, neither player reads a note on
+  // it, not even the one who wrote it, nor the note's own log line; the notes on a line left open are read as before.
+  it('no player reads a note on a line given to the GM; the GM does, and notes on an open line stay', () => {
+    const both = (texts: string[]) => ({ notes: texts, logged: texts });
+    const all = both(notesOn(...NOTED));
+    expect(notesBefore).toEqual({ gm: all, playerA: all, playerB: all });
+    const open = both(notesOn('Open item'));
+    expect(notesAfter).toEqual({ gm: all, playerA: open, playerB: open });
   });
 
   it('the GM still reads every line, and nothing but who may read them changed', () => {
