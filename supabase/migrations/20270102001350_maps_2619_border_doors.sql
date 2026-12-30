@@ -10,7 +10,8 @@
 -- The walls players are sent of a level, as edges (private.wall_edges): the file's walls, and each hidden door (`hid`,
 -- the doors' numbers from 0) as wall. A hidden door in the grid's own border (an edge with one square) only where the
 -- border is walled there: the run of walls and doors that it stands in, side by side along that border, holds a wall, or
--- fills all the floor between two walls that end at the border (a corridor's end).
+-- a wall or a door turns away from the border at each end of it (a corridor's end; at a corner, the other border's).
+-- Known limit: in a file that draws no border walls, such a corridor's end reads as walled, not open.
 create function private.players_walls(walls jsonb, doors jsonb, hid integer[], width integer, height integer) returns setof jsonb
 language sql immutable set search_path = '' as $$
   with walled as (

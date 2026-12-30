@@ -42,7 +42,8 @@ function wallEdges(pieces: readonly { line?: unknown }[], level: Row): Map<strin
 /**
  * The walls players are sent, of the squares they know, in the order of their numbers: the file's walls, and each hidden
  * door as wall. In the grid's own border a hidden door is wall only where the border is walled there: the run of walls and
- * doors it stands in holds a wall, or fills all the floor between two walls that end at the border (a corridor's end).
+ * doors it stands in holds a wall, or a wall or a door turns away from the border at each end of it (a corridor's end; at
+ * a corner, the other border's).
  * Elsewhere it is left out: a lone piece of wall would tell of it (#2619).
  */
 export function playersWalls(level: Row, hidden: (door: number) => boolean, known: ReadonlySet<string>): Edge[] {
