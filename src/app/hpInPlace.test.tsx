@@ -28,7 +28,7 @@ import { closeTip, tipSays } from '../testing/buttonTip.ts';
 // The pretend browser can't draw pictures, so shrinking a photo hands back a small stand-in file.
 vi.mock('./image.ts', async (original) => {
   const real = await original<typeof import('./image.ts')>();
-  return { ...real, shrinkImage: async () => new Blob(['a shrunk picture'], { type: 'image/jpeg' }) };
+  return { ...real, shrinkPortrait: async () => ({ image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: null }) };
 });
 
 vi.mock('./services.ts', async () => {

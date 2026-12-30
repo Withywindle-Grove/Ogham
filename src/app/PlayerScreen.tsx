@@ -200,7 +200,7 @@ export function PlayerScreen({
   }, [onStore, shared, storeTime, storeRetry]);
   const storedDark = useMemo((): StoredDark | null | undefined => {
     if (!onStore) return undefined;
-    return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members, exploring: storeTime.exploring } : null;
+    return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members, exploring: storeTime.exploring, skies: storeTime.skies } : null;
   }, [onStore, shared, storeTime]);
   // The Player tab's own parts (perf P4, #728): its character's sheet, the campaign's fields and companies, the sheet
   // changes and the Carrying treasure switches, in one read beside the Scene's, while the Player tab (or Magic, whose
@@ -791,7 +791,7 @@ export function PlayerScreen({
 
   if (companyOpen) {
     return (
-      <section className="player">
+      <section className="player book-faces">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
         <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>

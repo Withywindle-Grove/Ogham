@@ -35,6 +35,7 @@ import { GmDungeonMap, type DrawnPlan, type StairGroup } from '../ui/GmDungeonMa
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
+import { same, type Ahead } from './dungeonMapAhead.ts';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { usePutDown } from './DungeonMapWays.tsx';
@@ -50,15 +51,6 @@ import { useMapSends } from './useMapSends.ts';
 import { COPY_FAILED_WORDS, type CopyMaker } from './usePlayersCopies.ts';
 import { usePlayersPicture } from './usePlayersPicture.tsx';
 
-const same = (a: Square | undefined, b: Square | undefined) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
-
-/** A plan this device has just drawn or cleared, shown until the read of round `until` has it (null: still saving). */
-interface Ahead {
-  group: number;
-  plan: GroupPlan | null;
-  until: number | null;
-}
-
 export function DungeonMap({
   db,
   user,
@@ -73,6 +65,7 @@ export function DungeonMap({
   keyOf,
   onKey,
   nextLabel,
+  nextHeld,
   onNextTurn,
   onClose,
   onChanged,
@@ -100,6 +93,8 @@ export function DungeonMap({
   onKey?: (entryId: string) => void;
   /** The mode's own words for a turn. */
   nextLabel?: string;
+  /** Why no turn can run now: Next turn looks inactive (#2424), and `onNextTurn` says it. */
+  nextHeld?: string | undefined;
   /** The strip's Next turn; false: it was refused before it was sent, and says why itself. */
   onNextTurn: (button: Element) => boolean;
   onClose: () => void;
@@ -385,6 +380,7 @@ export function DungeonMap({
         notes={notes}
         onClear={!seen && (plans.length > 0 || guides.length > 0 || markers.some((m) => lineOf(m.group)?.way)) ? onClear : undefined}
         nextLabel={nextLabel}
+        nextHeld={nextHeld}
         onNext={(button) => void next(button)}
         onClose={onClose}
         onRetry={linked.again}

@@ -3,7 +3,7 @@
 // description, the descriptor line in small capitals, the figures as compact pairs (each label, in the book-label
 // colour at the regular weight, cr-c2, followed at once by its value; several to a line) in the groups the pack
 // declares (pf-13) with a dotted rule between, the abilities as paragraphs with a bold lead-in, anything else the block
-// holds as lines, and the source line. The name is the caller's heading, with `STAT_BLOCK_NAME`. Book text in its own
+// holds as lines, and the source line. The name is the caller's heading. Book text in its own
 // faces (Bitter; the descriptor in Alegreya Sans SC), never the app's body token. The stat line (`StatLine`) is the
 // detail row's run-on line of the first group. A die named in a value carries its glyph (ds-3).
 import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.ts';
@@ -11,9 +11,6 @@ import { SourceLine } from '../ui/parts.tsx';
 import { SHORT_PAIR, WordsWithDice } from '../ui/StatWords.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import './StatBlock.css';
-
-/** The class a stat block's name takes (Bitter at 700), wherever its heading is. */
-export const STAT_BLOCK_NAME = 'stat-block__name';
 
 /**
  * One label and its value; a short pair never breaks inside itself, a long one (an attacks line) wraps. Its quiet words

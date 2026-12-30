@@ -356,13 +356,15 @@ describe('sending one', () => {
     expect(await screen.findByText(`Sent to ${to}`)).toBeTruthy();
   });
 
-  // Purpose (SB26; 97-P45): a rest until morning is chosen first and sent by the button; choosing sends nothing.
-  it('sends a rest until morning', async () => {
+  // Purpose (SB26; 97-P45; #2424): a sleep is chosen first and sent by the button; choosing sends nothing. It says its
+  // hours, and a player has no hour to set.
+  it('sends a sleep', async () => {
     const t = await harbour();
     open(t, 'kit');
     const where = await sheet('Rest');
-    fireEvent.click(within(where).getByRole('radio', { name: /^Until morning/ }));
+    fireEvent.click(within(where).getByRole('radio', { name: /^Sleep 8 hours/ }));
     expect(all()).toEqual([]);
+    expect(within(where).queryByText('Rest until')).toBeNull();
     fireEvent.click(within(where).getByRole('button', { name: 'Suggest to Wren Ashby' }));
     await waitFor(() => expect(standing()).toMatchObject([{ kind: 'rest', rest_length: 'morning', to_gm: false }]));
   });
@@ -435,12 +437,12 @@ describe("the caller's tile (97-P17)", () => {
     expect(await tile()).toBeTruthy();
   });
 
-  // Purpose (SB16): a rest's and a wait's tiles pass on as they were sent: "until morning" keeps its length.
-  it('passes on a rest until morning as it is', async () => {
+  // Purpose (SB16): a rest's and a wait's tiles pass on as they were sent: a sleep keeps its length.
+  it('passes on a sleep as it is', async () => {
     const t = await harbour();
     await t.suggest('kit', { kind: 'rest', rest: 'morning' });
     open(t, 'sam');
-    fireEvent.click(await within(await tile()).findByText('“Let’s rest until morning.”'));
+    fireEvent.click(await within(await tile()).findByText('“Let’s sleep.”'));
     fireEvent.click(await screen.findByRole('button', { name: 'Suggest to the GM' }));
     await waitFor(() => expect(standing()).toMatchObject([{ rest_length: 'morning', to_gm: true }]));
     expect(all()).toHaveLength(1);
@@ -452,8 +454,8 @@ describe("the caller's tile (97-P17)", () => {
     const t = await harbour();
     await t.suggest('kit', { kind: 'rest', rest: 'morning' });
     open(t, 'sam');
-    fireEvent.click(await within(await tile()).findByText('“Let’s rest until morning.”'));
-    const morning = await screen.findByRole('radio', { name: /^Until morning .*Asked by Ash Morrow\.$/ });
+    fireEvent.click(await within(await tile()).findByText('“Let’s sleep.”'));
+    const morning = await screen.findByRole('radio', { name: /^Sleep .*Asked by Ash Morrow\.$/ });
     expect((morning as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: /^One turn/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Suggest to the GM' }));
@@ -619,10 +621,10 @@ describe("the GM's line (97-G39)", () => {
     expect(onTravel).toHaveBeenCalledOnce();
   });
 
-  // Purpose (SB26): a rest's line keeps its length to the GM's tap, so that "until morning" starts the night and the
+  // Purpose (SB26): a rest's line keeps its length to the GM's tap, so that a sleep starts the night and the
   // shorter one opens the Rest sheet.
   it.each([
-    ['morning', 'Party will rest until morning.'],
+    ['morning', 'Party will sleep.'],
     ['due', 'Party will rest.'],
   ] as const)('is tapped with its length: %s', async (rest, words) => {
     const t = await harbour();
@@ -633,7 +635,7 @@ describe("the GM's line (97-G39)", () => {
     expect(onRest.mock.calls).toEqual([[rest]]);
   });
 
-  // Purpose (SB26): while the group's night is open, "until morning" is answered, so its line is gone.
+  // Purpose (SB26): while the group's night is open, a sleep is answered, so its line is gone.
   it('has no line for a night that is open', async () => {
     const t = await harbour();
     await t.suggest('sam', { kind: 'rest', rest: 'morning' }, 'gm');

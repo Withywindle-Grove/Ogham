@@ -1,0 +1,1 @@
+- 2026-12-30 — [items] Armour that a kindred gets in place of another (`armourSubstitutes`) may be worn by a class that may wear the armour it replaces, for that kindred only (Francis, card, 12:15 UTC; #2676) — the kindred's rule gave armour that the class's own list then refused; no new pack field — `07`, What `allows()` checks

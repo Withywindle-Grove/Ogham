@@ -19,6 +19,7 @@ import type { CharacterRef } from '../modules/characters/commands.ts';
 import { durationWords, tempHpAtLevel, type TempHpAtLevel } from '../modules/characters/countsLine.ts';
 import { bonusTakeOf, bonusWords, grantBonusHp, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
 import { partsOf, sameSource } from '../modules/characters/hpParts.ts';
+import { nextDawn } from '../modules/expedition/clock.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -96,14 +97,15 @@ export function BonusHpTake({
   const { at, take } = can;
 
   /** How they end, from the grant's length: a rest's needs no clock; a length on it is read from the clock now. */
-  async function endsOf(duration: string): Promise<BonusHpEnd | 'unread'> {
+  async function endsOf({ duration, marks }: TempHpAtLevel): Promise<BonusHpEnd | 'unread'> {
     if (!duration || endsAtRest(duration)) return bonusEndOf(duration, null, null);
-    // A length the app can't read ("until dawn") has no end to keep (#637); only a length on the clock needs the reads.
-    if (!lengthOnClock(duration)) return null;
+    // A length in words ("until dawn") has no end to keep (#637); only a length on the clock needs the reads.
+    if (!marks?.untilDawn && !lengthOnClock(duration)) return null;
     const [now, settings] = await Promise.all([loadClockNow(db, character.campaignId), loadCampaignSettings(db, character.campaignId)]);
     // Either read failing would keep the bonus with no end, or an end in the wrong units (#718).
     if (now === null || settings === null) return 'unread';
-    return bonusEndOf(duration, campaignUnits(settings, rulesSets), now);
+    const units = campaignUnits(settings, rulesSets);
+    return marks?.untilDawn ? { atClock: nextDawn(now, units) } : bonusEndOf(duration, units, now);
   }
 
   /** What is held, which the grant adds to: with an end on a clock not read yet, the clock first (it may have ended). */
@@ -119,12 +121,12 @@ export function BonusHpTake({
     const button = tappedButton();
     const failed = (words: string) => sayFailed(blocked.explain, toast, words, button);
     setBusy(true);
-    const [ends, before] = await Promise.all([endsOf(at.duration), heldNow()]);
+    const [ends, before] = await Promise.all([endsOf(at), heldNow()]);
     if (ends === 'unread' || before === 'unread') {
       setBusy(false);
       return failed("Couldn't read the campaign's clock. Nothing was taken. Try again.");
     }
-    const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source, ends, held: before });
+    const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source: { ...source, ...at.marks }, ends, held: before });
     setBusy(false);
     if (!result.ok) return failed(result.message);
     // The band under the hit points shows what was taken (92-7): no toast; Undo in the log.

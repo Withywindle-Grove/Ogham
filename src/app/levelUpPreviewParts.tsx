@@ -1,9 +1,11 @@
 // The level-up preview's smaller parts (split from LevelUpPreview.tsx for cs-10): a made choice's words and its
-// description line (75-E2), and Read on an ability (75-E1).
-import type { PreviewAbility, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+// description line (75-E2), what changes at the level, and Read on an ability (75-E1).
+import type { PreviewAbility, PreviewChange, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { traitPickWords } from '../modules/characters/traitLists.ts';
+import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
 
 /** Whether a choice is made, and its words once it is ("Fen knack: Reed-step"). */
@@ -32,15 +34,33 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
   return choice.sub || undefined;
 }
 
+/** The figures that change, and where they come from behind the ⓘ after the table's title, or after the one line that says none do. */
+export function WhatChanges({ changes, to, source }: { changes: readonly PreviewChange[]; to: number; source: string | null }) {
+  const info = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
+  const title = `What changes at level ${to}`;
+  return (
+    <section className="level-up__group" aria-label={title}>
+      {changes.length > 0 ? (
+        <BookTable title={title} titleInfo={info} head={['What', 'Now', `Level ${to}`]} rows={changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} titleStart />
+      ) : (
+        <p className="reading">
+          <WithInfo info={info}>{`No figure on your sheet changes at level ${to}.`}</WithInfo>
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. */
 export function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; source: string | null; onClose: () => void }) {
+  // Where the words come from, after their last word; after the name where the pack has none (std-21, #2456).
+  const sourceInfo = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   return (
-    <Dialog label={ability.name} reading onClose={onClose}>
+    <Dialog label={ability.name} titleInfo={ability.note ? null : sourceInfo} reading onClose={onClose}>
       {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
-      {ability.note ? <p className="reading">{ability.note}</p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
+      {ability.note ? <p className="reading"><WithInfo info={sourceInfo}>{ability.note}</WithInfo></p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
       {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}
       {ability.uses && <p className="reading">{`${ability.uses.count === 1 ? '1 use' : `${ability.uses.count} uses`}${ability.uses.per ? `, back each ${ability.uses.per}.` : '. Your GM says when they come back.'}`}</p>}
-      {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
     </Dialog>
   );
 }

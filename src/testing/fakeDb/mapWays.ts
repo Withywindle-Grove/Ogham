@@ -1,7 +1,7 @@
 // The stand-in's copy of where a player's ways lead on the map they are shown (#2390). The map and the ways are the
 // stand-in's own two reads, as the database's are its two; held to the database by
 // src/testing/scenarios/mapWays.scenario.ts. The copy, checked by the function-lineage check:
-// mirrors: public.map_ways_for_players from 20270102001060_map_2390_ways_on_the_map.sql
+// mirrors: public.map_ways_for_players from 20270102001480_map_2390_ways_on_the_map.sql
 
 type Row = Record<string, unknown>;
 type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets' | 'campaign_packs', Row[]>;

@@ -106,11 +106,12 @@ afterEach(() => {
 interface Opened {
   distance?: number;
   turnAt?: number;
+  nextHeld?: string;
   onNextTurn?: () => boolean;
   onClose?: () => void;
   onKey?: (entryId: string) => void;
 }
-const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose = () => undefined, onKey }: Opened) => (
+const theMap = ({ distance = 100, turnAt = 0, nextHeld, onNextTurn = () => true, onClose = () => undefined, onKey }: Opened) => (
   <ToastHost>
     <DungeonMap
       db={db()}
@@ -123,6 +124,7 @@ const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose =
       turnAt={turnAt}
       keyOf={(id) => (id === 'gt-ground' ? [{ entryId: 'gt-1', number: '1', name: 'Gate hall' }] : [])}
       {...(onKey ? { onKey } : {})}
+      nextHeld={nextHeld}
       onNextTurn={onNextTurn}
       onClose={onClose}
       makeCopy={async () => null}
@@ -509,6 +511,27 @@ describe('Clear and the player’s line (pts-31; reading 12)', () => {
 });
 
 describe('Next turn (pts-13)', () => {
+  // Purpose (#2424): while the group sleeps the button looks inactive and gives a screen reader the reason; it still takes
+  // the focus and the tap, which goes to the strip (that says why), and the map stays open.
+  it('looks inactive while the group sleeps, and a tap still asks', async () => {
+    const [onNextTurn, onClose] = [vi.fn(() => false), vi.fn()];
+    open({ nextHeld: 'End the night first.', onNextTurn, onClose });
+    await loaded();
+    const button = nextTurn();
+    expect([button.getAttribute('aria-disabled'), button.hasAttribute('disabled')]).toEqual(['true', false]);
+    expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe('End the night first.');
+    expect(button.className).not.toContain('button-primary');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledOnce());
+    expect(onClose).not.toHaveBeenCalled();
+    cleanup();
+    open();
+    await loaded();
+    expect(nextTurn().hasAttribute('aria-disabled')).toBe(false);
+  });
+
   // Purpose: the turn is the strip's own; it goes only when the plan just drawn is kept, and the map closes when the clock
   // has moved, not at the tap.
   it('waits for the plan, then closes the map once the clock has moved', async () => {

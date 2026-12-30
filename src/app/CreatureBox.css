@@ -1,13 +1,12 @@
-/* A creature's box (page 97, 97-G13, 97-H3; CreatureBox.tsx). Tokens only. */
+/* A creature's row, one tap (page 97, 97-G13, 97-H3; CreatureBox.tsx). Tokens only. */
 .creature-box {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   inline-size: 100%;
   min-block-size: var(--tap-hp);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
+  padding: var(--space-3) 0;
+  border: 0;
   background: none;
   color: var(--ink);
   font: inherit;

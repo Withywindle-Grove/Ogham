@@ -8,9 +8,14 @@ export const ALIGNMENT_KEY = 'alignment';
 
 /** The alignments of these characters that this reader may see, by character id. Empty when none (or on an error). */
 export async function loadAlignments(db: Db, actorIds: readonly string[]): Promise<Map<string, string>> {
+  return (await readAlignments(db, actorIds)) ?? new Map();
+}
+
+/** As `loadAlignments`, but null when they couldn't be read. */
+export async function readAlignments(db: Db, actorIds: readonly string[]): Promise<Map<string, string> | null> {
   if (actorIds.length === 0) return new Map();
-  const { data } = await db.from('character_alignments').select('actor_id, alignment').in('actor_id', [...actorIds]);
-  return new Map((data ?? []).map((row) => [String(row.actor_id), String(row.alignment)]));
+  const { data, error } = await db.from('character_alignments').select('actor_id, alignment').in('actor_id', [...actorIds]);
+  return error ? null : new Map((data ?? []).map((row) => [String(row.actor_id), String(row.alignment)]));
 }
 
 /** The fields with the alignment put back (when the reader may see it); the fields as they are otherwise. */

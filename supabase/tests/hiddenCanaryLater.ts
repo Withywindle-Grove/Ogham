@@ -4,11 +4,15 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
+// 79 to 82, what a level that the app draws hides (#1863), are in hiddenCanaryDeep.ts.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
 import type { CharacterRef } from '../../src/modules/characters/commands.ts';
 import { characterDies } from '../../src/modules/characters/dies.ts';
+import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
+import { pinToAtHand } from '../../src/modules/characters/pins.ts';
+import { useAbility } from '../../src/modules/characters/playState.ts';
 import { copySpell, renameSpellBook } from '../../src/modules/characters/spellBook.ts';
 import { addItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
 import { endCondition, markCondition } from '../../src/modules/inventory/markCondition.ts';
@@ -33,6 +37,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { DEEP_KEPT, DEEP_PLACES, DEEP_ROUTES, keepDeepSecrets } from './hiddenCanaryDeep.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
 import { must } from './world.ts';
 
@@ -84,6 +89,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
   67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
   68: { what: "the name of a person's magic item shown on their sheet and only then sent, said by its own shown property (#2191)", told: [], gm: 'table magic_items, column name' },
+  83: { what: "a thing's true name, told, then used, pinned and counted for XP, and hidden again (#1592)", told: [], gm: 'table library_entries, column name' },
+  84: { what: "its power's name, told, used and pinned, and hidden again (#1592)", told: [], gm: 'table library_entries, column data' },
   69: { what: "a closed patch's name for a spell's status, guessed at a cast (PR 2182)", told: [], gm: 'table library_entries, column data' },
   70: { what: 'a spell that a closed patch puts on a scroll, guessed at a copy (PR 2182)', told: [], gm: 'table library_entries, column data' },
   71: { what: "the closed table of the advanced rule for spell books, asked by a copy (PR 2182)", told: [], gm: 'table library_entries, column name' },
@@ -94,9 +101,37 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
-  79: { what: "an unidentified thing's true name, in the words the place has for its look (#2285)", told: [], gm: 'table library_entries, column data' },
-  80: { what: "the book's note beside an unidentified thing's look (#2285)", told: [], gm: 'table library_entries, column data' },
+  ...DEEP_KEPT,
+  85: { what: "an unidentified thing's true name, in the words the place has for its look (#2285)", told: [], gm: 'table library_entries, column data' },
+  86: { what: "the book's note beside an unidentified thing's look (#2285)", told: [], gm: 'table library_entries, column data' },
 };
+
+/**
+ * Secrets 83 and 84. A thing told in full, its power used and pinned, its XP counted, then all of it hidden again (#1592): the told name and
+ * the power's stood in the character's play row, in the party's XP and in the log lines of both.
+ */
+export async function keepUsedPower({ world, did }: SceneTools): Promise<void> {
+  const { campaignId, gm, playerB } = world;
+  const name = `Horn ${mark(83)}`;
+  const power = `Mist ${mark(84)}`;
+  const data = { id: 'canary-mist-horn', name, category: 'trinket', startsUnidentified: true, appearsAs: 'Dented horn', abilities: [{ name: power, note: 'A fog bank rolls out.', uses: { count: 2, per: 'day' } }] };
+  const hornId = await did(gm, saveHomebrewEntry, { campaignId, campaignName: 'The Reedmouth Delve', kind: 'item', data });
+  const entry = await findHomebrewItem(gm.db as unknown as Db, campaignId, hornId);
+  const values = { campaign_id: campaignId, kind: 'pc', name: 'Lin', owner_type: 'user', owner_user_id: playerB.id, approval: 'approved', status: 'active', level: 1 };
+  const lin = must(await world.admin.from('actors').insert(values).select('id').single()).id as string;
+  const carrier: CarrierRef = { campaignId, actorId: lin, locationId: null, ownerUserId: playerB.id, archived: false };
+  const line = await did(gm, addItem, { carrier, item: { libraryEntryId: entry, name: 'canary-mist-horn', category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+  const horn = { id: line.id, carrier };
+  await did(gm, tellItem, { line: horn, fact: 'everything' });
+  const character = { campaignId, id: lin, ownerUserId: playerB.id, approval: 'approved' as const };
+  const key = `${name}: ${power}`;
+  await did(playerB, useAbility, { character, ability: key, spent: 1, of: 2 });
+  await did(playerB, pinToAtHand, { character, kind: 'trait', key, pinned: true });
+  await did(gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: line.id } });
+  const play = JSON.stringify(must(await world.playerA.db.from('character_play').select('uses_spent, pins').eq('actor_id', lin).single()));
+  for (const n of [83, 84]) expect(play, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
+  await did(gm, untellItem, { line: horn, fact: 'everything' });
+}
 
 /**
  * The Pack tab's (PR 2193): a thing nobody has identified, with a modifier and two qualities of its own, on three
@@ -242,7 +277,7 @@ function laterPack(updated: boolean) {
       format: 'tabletop-pack',
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
-      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-rod', name: `Rod ${mark(79)}`, category: 'gear', cursed: true, appearsAs: 'A grey rod' }],
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-rod', name: `Rod ${mark(85)}`, category: 'gear', cursed: true, appearsAs: 'A grey rod' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
@@ -278,9 +313,9 @@ function laterPack(updated: boolean) {
               },
             },
             { text: 'A cracked whistle', magicItem: { name: mark(44), properties: [] } },
-            { text: `A rod, the ${mark(79)}`, itemId: 'cn-rod' },
+            { text: `A rod, the ${mark(85)}`, itemId: 'cn-rod' },
             { text: 'A stave of wet oak', itemId: 'cn-rod' },
-            { itemId: 'cn-rod', note: `It hums ${mark(80)}.` },
+            { itemId: 'cn-rod', note: `It hums ${mark(86)}.` },
           ],
         },
         { id: marsh, ...(updated ? { replaces: ['cn-old-marsh'] } : {}), name: 'The marsh', playerView: { name: `The ${mark(62)} marsh` }, type: 'area' },
@@ -292,8 +327,10 @@ function laterPack(updated: boolean) {
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
         { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
         { id: 'cn-store', name: 'Lower store', type: 'room', parentId: 'cn-floor' },
+        ...DEEP_PLACES,
       ],
       routes: [
+        ...DEEP_ROUTES,
         { id: updated ? 'cn-hatch' : 'cn-old-hatch', ...(updated ? { replaces: ['cn-old-hatch'] } : {}), from: hut, to: 'cn-mere', type: 'path', hidden: true, travel: travel(`Crawl ${mark(58)}`) },
         { id: 'cn-path', from: hut, to: 'cn-mere', type: 'path', travel: travel(`Path ${mark(59)}`) },
         { id: 'cn-lane', from: hut, to: 'cn-byre', type: 'path', travel: travel('Lane') },
@@ -356,7 +393,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   // An unidentified thing under the place's words for it: words with its true name, plain words, and its note sent as words.
   const rod = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'cn-rod').single()).id as string;
   const rev = Number(must(await world.admin.from('packs').select('content_rev').eq('id', packId).single()).content_rev);
-  const looks = [['2:thing', `A rod, the ${mark(79)}`], ['3:thing', 'A stave of wet oak'], ['4:thing', `It hums ${mark(80)}.`]] as const;
+  const looks = [['2:thing', `A rod, the ${mark(85)}`], ['3:thing', 'A stave of wet oak'], ['4:thing', `It hums ${mark(86)}.`]] as const;
   for (const [row, look] of looks) await gm(giveFind, { campaignId, to: world.wrenId, placeId: hut, things: [{ libraryEntryId: rod, look, qty: 1, from: { row, pack: packId, rev } }], coins: {}, rows: [row] });
   const rods = must(await world.playerA.db.from('inventory_lines').select('name').eq('campaign_id', campaignId).eq('source_entry_id', 'cn-rod')) as { name: string }[];
   expect(rods.map((l) => l.name).sort(), 'only the plain words are a look').toEqual(['A grey rod', 'A grey rod', 'A stave of wet oak']);
@@ -410,6 +447,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   run.rows.set(sent.shape, 51);
   await gm(placeParty, { campaignId, group: 1, gridId, at: [0, 0] });
   await gm(stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight: { doors: [0, 1], rooms: [] } });
+  run.deepGridId = await keepDeepSecrets(world, packId, gm);
   await sweepHere('the lower floor');
   for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ doors: [], looks: [] });
 }

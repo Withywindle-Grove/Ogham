@@ -91,6 +91,22 @@ describe('the piece-kind rule', () => {
     expect(found[2]!.meet).toEqual({ statBlockId: 'reed-ferryman', count: '1d4' });
   });
 
+  // Purpose (#2468): a person with a hidden and a shown line is met once, by the line players see.
+  it('meets a person of two lines once, by the shown one', () => {
+    const [hidden, shown] = [piece('person', 'NPC: old-harl'), { ...piece('person', 'NPC: old-harl'), shown: true }];
+    expect(meetablesAt([hidden, shown], place, read).map((m) => m.meet)).toEqual([{ piece: shown.id, npcId: 'old-harl' }]);
+  });
+
+  // Purpose (#2672): with no line shown now, a person is met by the one shown before; one shown now still wins.
+  it('meets a person of two hidden lines by the one shown before', () => {
+    const [first, older] = [piece('person', 'NPC: old-harl'), piece('person', 'NPC: old-harl')];
+    const by = (...lines: Piece[]) => meetablesAt(lines, place, read, new Set([older.id])).map((m) => m.meet.piece);
+    expect(by(first, older)).toEqual([older.id]);
+    expect(by({ ...first, shown: true }, older)).toEqual([first.id]);
+    // The box's key names the person, not the line, so a pick stays when the line changes.
+    expect(meetablesAt([first, older], place, read)[0]!.key).toBe(meetablesAt([older], place, read)[0]!.key);
+  });
+
   // Purpose (sitting C, C2 "A"): a dice count is met as the book writes it, from a piece's stat line too; a count that
   // is neither a whole number from 1 to 999 nor a short dice count is left off, so encounter.meet never refuses it.
   it('meets a dice count as written, and leaves off a count it cannot keep', () => {

@@ -17,6 +17,7 @@ describe('the level-up notes', () => {
       locations: [{ id: 'mill' }],
       npcs: [{ id: 'old-reed', locationId: 'mill', mentor: { classes: ['lantern-warden'], level: 6, trainsTo: 5 } }],
       traitLists: [{ id: 'knacks', atLevels: [1, 5], forClasses: ['lantern-warden'] }],
+      fieldTemplates: [{ id: 'fen-sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'knacks' }] }],
     };
     expect(levelUpNotes(pack)).toEqual([]);
   });
@@ -96,6 +97,7 @@ describe('the level-up notes', () => {
         progression: [{ level: 9, hpGain: { fixed: 1 } }, { level: 10, hpGain: { fixed: 1 } }],
       }],
       traitLists: [{ id: 'knacks', atLevels: [1, 5] }],
+      fieldTemplates: [{ id: 'fen-sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'knacks' }] }],
     };
     expect(levelUpNotes(pack)).toEqual([
       'classes: "k", ability "Odd": byLevel should be a list of rows, each with a whole level of 1 or more ([{ "level": 1, … }, { "level": 5, … }]); a row without one isn\'t read at level-up.',

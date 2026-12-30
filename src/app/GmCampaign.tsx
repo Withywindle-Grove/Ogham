@@ -6,7 +6,7 @@ import { APP_KEY } from './waitingPopUpState.ts';
 import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -65,6 +65,8 @@ import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { printedSheetOf } from './printedCharacter.ts';
+import { PrintSheet } from './PrintSheet.tsx';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
@@ -239,6 +241,9 @@ export function GmCampaign({
   const [rowAct, setRowAct] = useState<{ id: string; act: 'give' | 'remove' } | null>(null);
   // Remove player in a row's ⋯ (#2453): its pop-up, over the page.
   const [removing, setRemoving] = useState<Player | null>(null);
+  // Print in the ⋯ of a character's row (#1980; Francis, 30 Dec): only where the campaign has a sheet to print on.
+  const [printing, setPrinting] = useState<{ character: PlayerCharacter | GmCharacter; player: string | null } | null>(null);
+  const prints = useMemo(() => setting !== null && printedSheetOf(setting) !== null, [setting]);
   // Who has a spell prepared: with the class's casting, what gives a Magic tab (tfg-2).
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
   // A screen over Players (a sheet, a view, the stash) closes an open "Invite a player", as leaving Players does: the
@@ -353,7 +358,7 @@ export function GmCampaign({
   /**
    * One character's row on the Players page: a player's ("Sam, joined 12 Oct") or the GM's own ("Yours"). An approved
    * one (page 32, M3a, M3b; pg32-1): View sheet, Pack, Magic (only with a Magic tab) and Scene, each opening the GM's
-   * view as the player on that tab, then ⋯ with Edit, Give to a player, Remove character and, on a player's, Remove player
+   * view as the player on that tab, then ⋯ with Edit, Print (#1980), Give to a player, Remove character and, on a player's, Remove player
    * (#2453), ⋯ beside the last door. One with no Player tab yet keeps today's row: View sheet opens the full sheet (d5-22),
    * and Remove… (⚑ 43, not answered), then ⋯ with Remove player.
    */
@@ -397,6 +402,11 @@ export function GmCampaign({
                   <MenuItem icon="quill-ink" onClick={() => setEditFor(character.id)}>
                     Edit
                   </MenuItem>
+                  {prints && (
+                    <MenuItem icon="print" onClick={() => setPrinting({ character, player: player?.name ?? null })}>
+                      Print
+                    </MenuItem>
+                  )}
                   <MenuItem icon="open-palm" onClick={() => setRowAct({ id: character.id, act: 'give' })}>
                     Give to a player
                   </MenuItem>
@@ -979,6 +989,9 @@ export function GmCampaign({
                 onChanged={reload}
                 onClose={() => setRemoving(null)}
               />
+            )}
+            {printing && (
+              <PrintSheet db={db} userId={user.id} character={printing.character} {...(printing.player ? { shownTo: printing.player } : {})} onClose={() => setPrinting(null)} />
             )}
             {withCompanies && (
               <div id="gm-companies">

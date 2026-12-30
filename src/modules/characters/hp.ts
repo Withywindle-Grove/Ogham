@@ -4,7 +4,9 @@ import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type Cu
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
 import { diceRange } from './creationRules.ts';
 import { grantBonusHpSentence, setHpSentence } from './characterLog.ts';
-import { BY_HAND, isByHand, partsOf, readSource, storedSource, withPart, type BonusHpSource, type StoredBonusSource } from './hpParts.ts';
+import { BY_HAND, isByHand, partsOf, readSource, storedSource, withPart, marksOf, type BonusHpSource, type StoredBonusSource } from './hpParts.ts';
+
+export type { BonusHpMarks, BonusHpSource } from './hpParts.ts';
 
 /** An empty current HP shows as full; null when there's no max either. */
 export function shownHp(current: number | null, max: number | null): number | null {
@@ -181,7 +183,7 @@ function grantedBonus(input: GrantBonusInput): BonusHp | string {
   if (name === '') return 'Say what grants the temporary HP.';
   const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
   if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return 'The end must be a time on the campaign clock.';
-  const own: BonusHpSource = source.id === undefined ? { name } : { id: source.id, name };
+  const own: BonusHpSource = { ...(source.id === undefined ? {} : { id: source.id }), name, ...marksOf({ ...source }) };
   const parts = withPart(input.held ? partsOf(input.held.amount, input.held.source) : [], own, amount, false);
   return { amount: parts.reduce((sum, part) => sum + part.amount, 0), source: storedSource(own, parts), untilRest: ends === 'rest', endsAt };
 }
@@ -364,6 +366,8 @@ export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, le
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} left`;
   const time = bonus.untilRest
     ? 'until you rest'
+    : bonus.source.untilDawn
+      ? 'until dawn'
     : left !== null && left > 0 && turn && hour
       ? left < hour
         ? count(Math.ceil(left / turn), 'turn')

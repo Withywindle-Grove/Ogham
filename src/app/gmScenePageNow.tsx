@@ -55,6 +55,8 @@ export interface ExploringNow {
   placeId: string | null;
   /** Null with no expedition under way. */
   way: WayOfExploring | null;
+  /** The group's place has the open sky now, by the GM's mark, the pack's or its way (#2432); null where the way is. */
+  outdoors: boolean | null;
   /** "Group 2" when the party is split, else null. */
   groupLabel: string | null;
   /** The expedition under way; null with none. */

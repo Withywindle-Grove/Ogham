@@ -166,6 +166,9 @@ export function readRuleText(raw: unknown): RuleTextRead {
  */
 export const leadWords = (lead: string, asPrinted = false): string => (asPrinted || /[.,:;!?]$/.test(plainLinks(lead)) ? lead : `${lead}.`);
 
+/** Whether a block, a list's item or the whole text could not be read, so that its words are nowhere on the screen. */
+export const hasLostWords = (raw: unknown): boolean => readRuleText(raw).leftOut.some((line) => line.endsWith('; left out.'));
+
 function blockParagraphs(block: RuleBlock): string[] {
   switch (block.kind) {
     case 'p':

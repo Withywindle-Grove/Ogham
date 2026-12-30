@@ -24,18 +24,20 @@
 //          long words; 999 ft a turn. No plan, as `noplan`
 //   spent, unread  (the same spec): the party has walked all its feet this turn; the turn's familiar mark can't be read.
 //          No plan
+//   asleep as `plain`, while the group sleeps (#2424): Next turn waits for the night
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
 //          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
 // The players' map (`?playersMap=plain|long|doors`, #959, 97-P31): the same tower with the players' copy of the ground
 // floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. With a line to
 // suggest (`line`, `asked`, #1794): playersLineLayout.tsx.
+import { NIGHT_WORDS } from '../app/restWords.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET, PACK_FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock', 'doors', 'labelled', 'labelsOnly', 'nospeed', 'rate', 'fast', 'spent', 'unread'] as const;
+export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock', 'doors', 'labelled', 'labelsOnly', 'nospeed', 'rate', 'fast', 'spent', 'unread', 'asleep'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -244,7 +246,8 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
     turnAt: 0,
     keyOf,
     onKey: () => undefined,
-    onNextTurn: () => true,
+    nextHeld: state === 'asleep' ? NIGHT_WORDS.open : undefined,
+    onNextTurn: () => state !== 'asleep',
     onClose: () => undefined,
     // The layout page sends no players' copy (its canvas would need the served picture's file).
     // `rock`, `labelled` and `labelsOnly` paint it: their specs serve a real picture.

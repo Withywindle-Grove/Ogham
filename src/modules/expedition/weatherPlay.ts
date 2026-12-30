@@ -8,7 +8,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainLinks } from '../library/linkMarks.ts';
-import type { WeatherIcon, WeatherTag } from './modes.ts';
+import { weatherIconWord, type WeatherIcon, type WeatherTag } from './modes.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -21,7 +21,20 @@ export function weatherRolledByOf(settings: unknown): WeatherRolledBy {
   return isRecord(settings) && settings.weatherRolledBy === 'gm' ? 'gm' : 'players';
 }
 
-/** One step's weather: the table and roll, the row's result and tags, who entered it and when, who changed it since. */
+/**
+ * The special season the GM has put on (#2432), by its id in the pack: it stays until the GM picks the calendar or
+ * another. The app starts and ends none. Null: the calendar's season.
+ */
+export const specialSeasonOf = (settings: unknown): string | null => (isRecord(settings) ? str(settings.specialSeason) : null);
+
+/** The settings with that special season on, or with none (the calendar's season again). */
+export function withSpecialSeason(settings: object, id: string | null): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...settings };
+  delete next.specialSeason;
+  return id ? { ...next, specialSeason: id } : next;
+}
+
+/** One step's weather: the table and roll, the row's result, tags and own icon, who entered it and when, who changed it since. */
 export interface WeatherRoll {
   id: string;
   campaignId: string;
@@ -32,6 +45,8 @@ export interface WeatherRoll {
   roll: string;
   result: string;
   tags: string[];
+  /** The rolled row's own icon; null when it names none, and on a roll from before #2459. */
+  icon: WeatherIcon | null;
   enteredBy: string | null;
   enteredAt: string;
   correctedBy: string | null;
@@ -52,21 +67,13 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
     // The database keeps the row's words as the pack wrote them, link marks too (#2072): shown as their labels.
     result: plainLinks(String(row.result ?? '')),
     tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === 'string') : [],
+    icon: weatherIconWord(row.icon),
     enteredBy: str(row.entered_by),
     enteredAt: String(row.entered_at ?? ''),
     correctedBy: str(row.corrected_by),
     rolledAt: String(row.updated_at ?? ''),
     version: num(row.version, 1),
   };
-}
-
-/**
- * Whether the session running asks for the weather again (SB6: "at the start of each day and each session unless the pack
- * says otherwise"): the day's weather is in, but from before this session began. The weather in stays in force until the
- * roll, which goes in as a change of it (`correctWeather`), the same row or another. Pure.
- */
-export function sessionRollDue(now: { daily: boolean }, weather: Pick<WeatherRoll, 'rolledAt'> | null, session: { startedAt: string } | null): boolean {
-  return now.daily && !!weather && !!session && Date.parse(weather.rolledAt) < Date.parse(session.startedAt);
 }
 
 /** The live weather of an expedition's step, or null when none is in yet (undefined when it can't be read). */
@@ -120,11 +127,12 @@ export function weatherTagParts(tags: readonly string[], known: Readonly<Record<
 }
 
 /**
- * The icon for today's weather (DT2: the weather tile shows it before the state's name): the first of today's tags, in
- * the row's order, whose pack entry names one; null when none does (the tile shows the built cloud).
+ * The icon for today's weather (std-29, #2459): the rolled row's own; without it, the first of today's tags, in the row's
+ * order, whose pack entry names one (DT2); null when none does (the tile shows the cloud). Never guessed from the words.
  */
-export function weatherIconOf(tags: readonly string[], known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
-  for (const id of tags) {
+export function weatherIconOf(weather: Pick<WeatherRoll, 'icon' | 'tags'>, known: Readonly<Record<string, WeatherTag>>): WeatherIcon | null {
+  if (weather.icon) return weather.icon;
+  for (const id of weather.tags) {
     const icon = known[id]?.icon;
     if (icon) return icon;
   }

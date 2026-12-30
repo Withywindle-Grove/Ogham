@@ -6,7 +6,23 @@
 // Types, not interfaces: the row's column is JSON, and only a type can be written to it as it is.
 
 /** What granted them: a trait's id and name (later a spell's, an item's, or "by hand"). */
-export type BonusHpSource = { id?: string; name: string };
+export type BonusHpSource = BonusHpMarks & { id?: string; name: string };
+
+/** What the pack says of their end (#2462), kept with what gave them, since they are no status. */
+export type BonusHpMarks = {
+  /** They end at a dawn, so the band says that and no count. */
+  untilDawn?: true;
+  /** The book says that a night ends them: the morning does not ask. */
+  restEnds?: true;
+  /** The book's words, for the morning's question. */
+  words?: string;
+};
+
+export const marksOf = ({ untilDawn, restEnds, words }: Record<string, unknown>): BonusHpMarks => ({
+  ...(untilDawn === true ? { untilDawn } : {}),
+  ...(restEnds === true ? { restEnds } : {}),
+  ...(typeof words === 'string' && words ? { words } : {}),
+});
 
 /** The points one source gave that are left. */
 export type BonusHpPart = BonusHpSource & { amount: number };
@@ -57,7 +73,7 @@ export function withPart(parts: readonly BonusHpPart[], source: BonusHpSource, a
 
 /** The source as the row keeps it: with its list of parts, unless they are all its own. */
 export function storedSource(source: BonusHpSource, parts: readonly BonusHpPart[]): StoredBonusSource {
-  const own = source.id === undefined ? { name: source.name } : { id: source.id, name: source.name };
+  const own: BonusHpSource = { ...(source.id === undefined ? {} : { id: source.id }), name: source.name, ...marksOf({ ...source }) };
   return parts.every((part) => sameSource(part, source)) ? own : { ...own, parts: [...parts] };
 }
 
@@ -73,5 +89,5 @@ export function readSource(value: unknown): StoredBonusSource {
 function sourceOf(value: unknown): BonusHpSource {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const name = typeof raw.name === 'string' ? raw.name : '';
-  return typeof raw.id === 'string' ? { id: raw.id, name } : { name };
+  return { ...(typeof raw.id === 'string' ? { id: raw.id } : {}), name, ...marksOf(raw) };
 }

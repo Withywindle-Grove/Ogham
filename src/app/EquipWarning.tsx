@@ -6,17 +6,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
-import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
+import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, weaponRulesIn, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
-import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
+import { baseArmourChoices, type WornGear } from '../modules/characters/play.ts';
+import { armourStoodFor } from '../modules/inventory/armourSubstitutes.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
-import { lineInPlay } from './lineInPlay.ts';
 import type { EquipSheet } from './storedPack.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { proficiencyFor } from '../modules/characters/weaponSkills.ts';
+import { wornGearOf } from './wornGear.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
@@ -39,7 +40,8 @@ export interface EquipCheck {
 /**
  * A line as the equip checks read it. With the context's item lookup, magic armour whose base is picked when it's
  * found also carries its `chosenBase` (the base item) or, before one is chosen, its `baseOptions` (the bases it
- * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03).
+ * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03). Armour also carries `standsFor`,
+ * the armours it replaces on the character's kindred (#2676).
  */
 /** What the equip checks read of a line: a line carried, or one about to be put on (Add item), built without a cast (cs-14). */
 export type EquipLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'sourceEntryId' | 'baseArmourId' | 'equipped'>;
@@ -53,8 +55,17 @@ export const asItem = (line: EquipLine, context?: EquipContext | null): Value =>
   const base = lookup && typeof details.baseId === 'string' && details.baseId ? lookup(details.baseId) : null;
   const item: Record<string, Value> = { ...details, category, id: line.sourceEntryId ?? line.id, name: line.name, ...(base ? { base } : {}) };
   const choices = lookup ? baseArmourChoices(line.details.armour) : null;
+  const chosenId = lookup && choices ? line.baseArmourId : null;
+  const chosen = lookup && chosenId ? lookup(chosenId) : null;
+  // The armours it stands for on this kindred (#2676), by its own id and its bases': the one chosen, else each it offers.
+  // Only the setting's lists say it: a `standsFor` in the line's own details never counts.
+  delete item.standsFor;
+  if (lookup && details.slot === 'armour') {
+    const bases = chosen && chosenId ? [chosenId] : (choices ?? []);
+    const standsFor = armourStoodFor(context.character, [line.sourceEntryId ?? line.id, ...(typeof details.baseId === 'string' ? [details.baseId] : []), ...bases], lookup);
+    if (standsFor.length > 0) item.standsFor = standsFor;
+  }
   if (!lookup || !choices) return item;
-  const chosen = line.baseArmourId ? lookup(line.baseArmourId) : null;
   return chosen ? { ...item, chosenBase: chosen } : { ...item, baseOptions: choices.map(lookup).filter((b): b is Value => b !== null) };
 };
 
@@ -67,12 +78,6 @@ export interface EquipContext {
   item?: (id: string) => Value | null;
   /** The rules sets' weapon rules (07 `weaponRules`, eq-7), the pack on top first; null without any. */
   weaponRules?: Value;
-}
-
-/** The rules sets' weapon rules, the pack on top first (so its rule for a category is found first). */
-export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Value {
-  const rules = [...setting.rulesSets].reverse().flatMap((r) => (Array.isArray(r.weaponRules) ? (r.weaponRules as Value[]) : []));
-  return rules.length > 0 ? rules : null;
 }
 
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
@@ -93,7 +98,10 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   // The kindred as the class plays it (cs-4: a kindred-class replaces its weapon limits; cs-6 reads them beside the class's).
   const race = entry('race', sheet.raceRef);
   const played = race ? raceDataAsPlayed(race as Record<string, unknown>, idsOfRef(setting.all, 'race', sheet.raceRef), klass as Record<string, unknown> | null) : null;
+  // The option for restricted weapons opens what the class and the race forbid, at its penalty (#2666).
+  const proficiency = klass ? proficiencyFor(setting.rulesSets, klass as Record<string, unknown>, settledChoices(setting)) : null;
   const character: Value = {
+    restrictedOpen: proficiency?.restricted != null,
     name: sheet.name,
     level: sheet.level,
     ...scoresOf(setting, sheet.fields, sheet.creation),
@@ -224,36 +232,6 @@ export function EquipWarningCard({
       </div>
     </Dialog>
   );
-}
-
-/**
- * The armour, shields and other AC items among a character's equipped lines, each with its pack `armour` block as
- * the campaign makes it (lineInPlay: the patches in play, of-13, with each figure changed named for the AC
- * breakdown, and what a pack update added to the block, F27). Whether a line counts for AC is read from that block
- * too, so a ring's or cloak's bonus the pack added counts (review of #596).
- */
-export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<CampaignSetting, 'patches' | 'all'> | null): WornGear[] {
-  const conditions = thingConditionsOf(setting?.all ?? []);
-  return lines.flatMap((l) => {
-    const now = lineInPlay(setting, l);
-    const marked = effectsOnThing(l.conditions, conditions);
-    if (!wornForAc(now.details) && !marked.some((c) => c.ac !== 0)) return [];
-    return [
-      {
-        name: l.name,
-        slot: l.details.slot,
-        armour: now.details.armour,
-        category: l.category,
-        cursed: l.details.cursed === true,
-        // K22a: a bonus the GM told on this line counts for the player's AC (bonusHidden).
-        told: l.revealedFields ?? [],
-        baseArmourId: l.baseArmourId,
-        line: { id: l.id, version: l.version },
-        conditions: marked,
-        ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
-      },
-    ];
-  });
 }
 
 /**

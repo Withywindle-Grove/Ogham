@@ -132,7 +132,7 @@ describe("a player's own marks and Notes in the log (#1658, #1689, #1692)", () =
     const user = userEvent.setup();
     render(<LogView db={w.db} user={{ id, roles: { [w.camp]: who } }} campaignId={w.camp} />);
     // All three are verbose lines, shown once the log is asked for them.
-    await user.click(await screen.findByRole('checkbox'));
+    await user.click(await screen.findByRole('switch'));
     return user;
   }
   const LINES = [/put away a notice/, /archived a call to adventure/, /wrote in (your|their) Notes/];

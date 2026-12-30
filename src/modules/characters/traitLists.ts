@@ -55,7 +55,7 @@ export interface TraitEntry {
   abilities?: TraitAbility[];
   /**
    * What the entry counts into the figures (ZS-T8, pp-14; read by bonuses.ts and saveWorking.ts in the race shape):
-   * `acBonus` a whole number or `{ value, when? }`, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
+   * `acBonus` a whole number, `{ value, when? }` or a list of them, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
    * Absent without.
    */
   acBonus?: unknown;

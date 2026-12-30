@@ -69,6 +69,7 @@ import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
+import '../ui/RaisedTile.css';
 import { SmallName } from '../ui/SmallName.tsx';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
@@ -335,7 +336,8 @@ export function EscapeRollCard({ request, onEnter, forName, bare = false }: { re
     if (done) setChanging(false);
   }
   return (
-    <article className="request request--waiting" aria-label={`Leave the dungeon: ${whose} escape roll`}>
+    // On the page, until the roll is in, it is to be resolved before the party moves on (std-28): not in Urgent, nor the GM's own form.
+    <article className={`request request--waiting${!sent && !bare && !forName ? ' request--due raised-tile--glowing' : ''}`} aria-label={`Leave the dungeon: ${whose} escape roll`}>
       {!bare && <p className="request__title">{`Leave the dungeon: ${whose} escape roll`}</p>}
       <p className="request__text">{escapeRollWords(prompt)}</p>
       {sent ? (

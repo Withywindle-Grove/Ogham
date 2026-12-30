@@ -2,7 +2,7 @@
 // Row C10 of plans/test-feedback-2026-11-19.md (tfr-4, tfr-5; mockup page M1, approved 2026-11-19 with fixes), on the
 // invented fixture pack scripts/fixtures/m5b-creation.fixture.json. Purposes:
 //   On Your characters, a character the GM has approved and one waiting for approval each carry Edit with the quill at
-//   the card's top right; a sent-back, a not-sent and an archived one carry none (M1's second frame).
+//   the card's foot, right of Remove (#2518); a sent-back, a not-sent and an archived one carry none (M1's second frame).
 //   Edit opens the sheet's form straight from the card; Cancel and Save come back to Your characters, Save with its line.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

@@ -43,6 +43,8 @@ import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
+import { InfoButton } from '../ui/parts.tsx';
+import { tappedButton } from '../ui/refusal.tsx';
 import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { kindsIn, pageAndWhen, settingChapters } from '../modules/library/settingChapters.ts';
@@ -62,9 +64,9 @@ import { kindredChanges, kindredChangeWords, kindredReading, kindredsOf } from '
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
-import { FieldsEditor } from './FieldsEditor.tsx';
+import { FIELDS_WORDS, FieldsEditor } from './FieldsEditor.tsx';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
-import { CalendarStartForm, StartTimeForm, startWords } from './CalendarStart.tsx';
+import { CalendarStartForm, StartTimeForm, StartTimeHeading, startWords } from './CalendarStart.tsx';
 import { calendarStartOf, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { campaignUnits, DEFAULT_START_TIME, loadStartClock, setStartTime, startTimeOf, startTimeWords, type Clock } from '../modules/expedition/play.ts';
 import { loadFieldDefinitions } from '../modules/characters/fields.ts';
@@ -408,7 +410,7 @@ export function RulesForCampaign({
     summary: [startSummary, calendarSummary].filter(Boolean).join(', '),
     body: (
       <>
-        <h4 className="label">Start time</h4>
+        <StartTimeHeading moved={startClock === null || startClock === 'unread' ? null : startClock.moved} />
         {startClock === null ? (
           <p className="time-strip__notes">Reading the clock…</p>
         ) : startClock === 'unread' ? (
@@ -667,6 +669,7 @@ export function RulesForCampaign({
       id: CHARACTER_FIELDS,
       name: 'Character fields',
       rules: [],
+      info: <InfoButton label="character fields" onOpen={() => blocked.explain('Character fields', `${FIELDS_WORDS.about} ${FIELDS_WORDS.move}`, tappedButton())} />,
       summary: fieldCount === 0 ? 'None yet' : fieldCount === 1 ? '1 field' : `${fieldCount} fields`,
       // Character fields save at once too: the same quiet "Saved" (page 92 part 2, ⚑ 11).
       body: (

@@ -3,6 +3,8 @@
 //   the reason: this is the check a new function of this kind fails.
 // - A repeat with no check in its branch is a problem, also when the function asks further down, and a check in an
 //   `if` inside the branch counts.
+// - Whose character it is does not count as a check by itself; the membership does. (The check reads names only: a
+//   branch that names the GM's check too passes, so the review reads the rest.)
 // - A repeat asked of a row (repeated_request) needs the check before it.
 // - A function without its owner's rights, a trigger and a function that looks for no request are left alone.
 // - Only the newest version of a function counts, and a name in the list that is not needed any more is a problem.
@@ -52,6 +54,12 @@ describe('what it reads as a check', () => {
     const same = "if row_now.campaign_id is distinct from campaign then raise exception 'No.' using errcode = '42501'; end if;";
     expect(problemOf(lamp({ branch: same }))).toContain('no check');
     expect(problemOf(lamp({ branch: same }).replace('begin\n', `begin\n  ${ASK}\n`))).toBeNull();
+  });
+
+  it('does not take whose character it is, alone, for a check; the membership is one', () => {
+    const owner = (who) => `if not (${who}private.plays_character(row_now.actor_id)) then raise exception 'No.' using errcode = '42501'; end if;`;
+    expect(problemOf(lamp({ branch: owner('') }))).toContain('no check');
+    expect(problemOf(lamp({ branch: owner('private.is_member(row_now.campaign_id) and ') }))).toBeNull();
   });
 
   it('does not take a check written in a comment', () => {

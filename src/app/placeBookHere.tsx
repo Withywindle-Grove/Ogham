@@ -11,6 +11,7 @@ import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { BookTap } from '../modules/expedition/bookRows.ts';
 import { readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import { shownLineFirst } from '../modules/expedition/pieceNames.ts';
 import { loadPackTables, placeEntryAtHand, type CouldNotRead, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { loadPlaceChain, type ChainEntry, type PlaceRule } from '../modules/expedition/placeRules.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
@@ -262,7 +263,7 @@ export function useBookTaps({
     const who = entryToMeet(read, home, cardData ?? {}, kind, id, box);
     if (!words) return explain(NOT_IN_PACKS, '', button);
     if (kind === 'statBlock') return setCreature({ words, who });
-    const piece = standing.ahead ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
+    const piece = standing.ahead ? null : shownLineFirst(pieces.filter((p) => personIdOf(p) === id));
     person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
   };
   /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */

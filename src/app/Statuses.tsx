@@ -700,8 +700,8 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
 /**
  * A status tapped (plan m5b-creation-retest-3 F, R3-6; mockup players/02): the big ring, "<n> of <m> <units> left",
  * how it ends, what it does, Source, Set by (none on a player's sheet of a secret condition's status, frame 83-2), its log line (a chevron to the log where the screen has one), then the
- * one action: Step up / Step down for one with levels; Remove for the character's player; End it now for the GM. A
- * GM-only change is named in a line, not offered. The GM's sheet adds the time-left stepper for a timed status
+ * one action: Step up / Step down for one with levels; Remove for the character's player (not for a secret condition's
+ * status, kpgc-2); End it now for the GM. A GM-only change is named in a line, not offered. The GM's sheet adds the time-left stepper for a timed status
  * (`TimeLeftStepper`, status.setTime; follow-up to the rings).
  */
 function StatusSheet({
@@ -758,7 +758,10 @@ function StatusSheet({
   const source = secretToPlayer ? 'The GM' : (capSource(status, book.casters) ?? sourceWords(status));
   const setBy = secretToPlayer ? null : (log?.setBy ?? null);
   const timeInfo = viewer === 'player' && timed && !bookLines;
-  const remove = (
+  // Frame 83-2 (kpgc-2): a secret condition's status is the GM's alone to end, so its player gets no Remove, and no
+  // step down that would end it.
+  const mayStepDown = !secretToPlayer || at > 0;
+  const remove = !secretToPlayer && (
     <button type="button" className="button-secondary" onClick={onRemove}>
       <Icon name="cancel" size={20} />
       {viewer === 'gm' ? 'End it now' : 'Remove'}
@@ -835,11 +838,10 @@ function StatusSheet({
               {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
-            {!count && timeInfo && <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} end />}
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}
-        {may && (
+        {may && (levels || remove) && (
           <div className="dialog__actions">
             {/* #1133 C-24 (Francis, 2026-12-19): plus, minus and the cross at the left of the words. */}
             {levels && (
@@ -848,10 +850,12 @@ function StatusSheet({
                   <Icon name="plus" size={20} />
                   Step up
                 </button>
-                <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
-                  <Icon name="minus" size={20} />
-                  {at <= 0 ? 'Step down (ends it)' : 'Step down'}
-                </button>
+                {mayStepDown && (
+                  <button type="button" className="button-secondary" onClick={() => onStep(-1)}>
+                    <Icon name="minus" size={20} />
+                    {at <= 0 ? 'Step down (ends it)' : 'Step down'}
+                  </button>
+                )}
               </>
             )}
             {remove}

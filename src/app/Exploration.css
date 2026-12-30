@@ -3,6 +3,26 @@
   font-weight: 400;
 }
 
+/* The switch "Outdoors" under the ways (#2432, drawing B): a line over it, and the same room over and under the switch. */
+.exploration-sheet__sky {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
+  margin-block-end: calc(0px - var(--space-2));
+}
+
+.exploration-sheet__sky > .switch {
+  inline-size: 100%;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+@media (max-width: 699px) {
+  .exploration-sheet__sky {
+    margin-block-end: calc(0px - var(--space-3));
+  }
+}
+
 /* Off the phone, room for each word on one line. */
 @media (min-width: 700px) {
   .dialog:has(.exploration-sheet) {

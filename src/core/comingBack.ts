@@ -9,6 +9,14 @@ export const REJOIN_SPREAD = 300;
 /** How long the old channels stay open once the new ones have joined (ms): a channel can say so a moment before the server sends it changes. */
 export const HAND_OVER = 5000;
 
+// When the device last went offline (ms since the epoch; 0: not since the app opened). Heard from the app's start, so a part
+// drawn later knows it too. Node runs this file as well (the pack checker), with no window.
+let offlineAt = typeof navigator !== 'undefined' && navigator.onLine === false ? Date.now() : 0;
+if (typeof window !== 'undefined') window.addEventListener('offline', () => (offlineAt = Date.now()));
+
+/** Whether what was read by a read sent at `sentAt` may be old: the device is offline, or was since then (#2687). */
+export const mayBeOld = (sentAt: number): boolean => navigator.onLine === false || sentAt < offlineAt;
+
 /**
  * Listens now, and afresh once per return. `listen` opens the channels, calls `joined` once they are in (later, never
  * inside `listen` itself), and gives back what closes them. On a return, `back` runs at once, in the event itself, so

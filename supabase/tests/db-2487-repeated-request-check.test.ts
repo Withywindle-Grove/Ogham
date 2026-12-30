@@ -132,6 +132,9 @@ beforeAll(async () => {
   await first({ fn: 'put_picture_away', by: a, ...inBoth((c) => ({ campaign: c.campaign, players_copy: c.picture })) });
   await first({ fn: 'write_player_notes', by: a, ...inBoth((c) => ({ campaign: c.campaign, body: 'Ask the ferrywarden.' })) });
   await first({ fn: 'put_notice_away', by: a, ...inBoth((c) => ({ campaign: c.campaign, notice_kind: 'rest', notice_about: 'evening' })) });
+  const trip = must(await world.admin.from('expeditions').select('id').eq('campaign_id', home.campaign).single()).id as string;
+  must(await world.admin.from('group_places').insert({ campaign_id: home.campaign, expedition_id: trip, group_number: 1 }).select('id'));
+  await first({ fn: 'set_turn_action', by: a, character: true, ...inBoth((c) => ({ actor: c.reed, action_id: 'listen', action_name: 'Listen' })) });
   await first({ fn: 'send_hook', by: gm, ...inBoth((c) => ({ campaign: c.campaign, pack: c.pack, hook_key: 'drowned-bell', body: 'A bell rings.', pays: '' })) });
   await first({ fn: 'give_rumour', by: gm, ...inBoth((c) => ({ campaign: c.campaign, pack: c.pack, table_key: 'fen-talk', row_min: 1, row_max: 2 })) });
   await first({ fn: 'set_shop_stock', by: gm, ...inBoth((c) => ({ campaign: c.campaign, service: 'chandler', item: 'rope', on_day: 1, answer: 'in' })) });
@@ -205,6 +208,16 @@ describe('a repeated request gets the same access check as the first (#2487)', (
     expect(must(await call({ campaign: second.campaign, actor: second.reed }))).toMatchObject({ id: vote.id });
     expect((await call({ campaign: home.campaign, actor: home.reed })).error).toMatchObject({ code: DENIED, message: "You don't have permission to do that." });
     expect((await call({ campaign: home.campaign })).error).toMatchObject({ code: DENIED, message: 'Only the caller can call a vote.' });
+    expect(await linesOf(request)).toBe(lines);
+  }, 60_000);
+
+  // Purpose: the GM, who plays no character, gets their own repeated answer too, applied once.
+  it('gives the GM the same answer for an action set for a character', async () => {
+    const request = crypto.randomUUID();
+    const set = () => tagged(world.gm, 'test.repeat', request).rpc('set_turn_action', { actor: home.reed, action_id: 'search', action_name: 'Search' });
+    const line = must(await set()) as { id: string };
+    const lines = await linesOf(request);
+    expect(must(await set())).toMatchObject({ id: line.id });
     expect(await linesOf(request)).toBe(lines);
   }, 60_000);
 

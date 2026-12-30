@@ -16,17 +16,10 @@
   list-style: none;
 }
 
-/* A box a treasure: its words open it, the hand at its right gives it. */
-.treasure-row {
-  margin: 0;
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
-}
-
+/* A raised row a treasure: its words open it, the hand at its right gives it. */
 .treasure-row {
   display: flex;
   align-items: stretch;
-  background: var(--surface);
 }
 
 .treasure-row > button {

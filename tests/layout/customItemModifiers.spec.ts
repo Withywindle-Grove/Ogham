@@ -5,13 +5,15 @@
 //      phone the name has a line of its own and the chips start under it. The chip that is on is filled with ink.
 //   2. 100-P34, P35: one's own modifier and one's own quality are cards of their own over the form, narrower than it, also
 //      on a phone, where the form is a sheet from the foot; the form stays behind. The five boxes share both edges.
-//   3. 100-P36: the list of qualities is a card too; "Custom quality" stays in sight under a list that scrolls.
+//   3. 100-P36: the list of qualities is a card too; "Custom quality" stays in sight under a list that scrolls, as
+//      wide as the rows and 56 px high (std-6; #2511, approved 2026-12-29).
 //   4. The thing's pop-up says its weight and its value with the modifier's name.
 //   5. Twelve modifiers, a long name and long words, at the standard and the larger text, break nothing.
-// Each state keeps inside the screen: no sideways scroll, targets of 44 px, axe clean, and is saved as a picture.
+// Each state keeps inside the screen: no sideways scroll, targets of 44 px, no old typeface (#2511), axe clean, and is saved
+// as a picture.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, oldTypefaces, waitForSettled } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -62,6 +64,7 @@ async function clean(page: Page, over: Locator) {
     if (box && (box.height < 44 || box.width < 44)) small.push(`${(await target.getAttribute('aria-label')) ?? (await target.innerText())}: ${box.width}×${box.height}`);
   }
   expect(small).toEqual([]);
+  expect(await oldTypefaces(over)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
 }
 
@@ -82,6 +85,15 @@ async function isCard(page: Page, over: Locator) {
   expect(card.width).toBeLessThan(sheet.width);
   expect(card.x).toBeGreaterThan(sheet.x);
   expect(card.y + card.height).toBeLessThan(page.viewportSize()!.height);
+}
+
+/** Purpose 3: "Custom quality" starts and ends with the rows over it, and is 56 px high. */
+async function customFillsRow(list: Locator) {
+  const [rows] = await rects(list, '.condition-rows');
+  const [custom] = await rects(list, '.dialog__actions > button');
+  expect(Math.abs(custom!.left - rows!.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(custom!.right - rows!.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(custom!.bottom - custom!.top - 56)).toBeLessThanOrEqual(1);
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -111,6 +123,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await list.getByRole('button', { name: 'Add: Melee' }).click();
         await save(page, `${frame(36)}-qualities-${at}`);
         await isCard(page, list);
+        await customFillsRow(list);
         await clean(page, list);
         await list.getByRole('button', { name: 'Custom quality' }).click();
         const quality = dialog(page, 'Your own quality');
@@ -178,6 +191,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await list.getByRole('button', { name: `Add: ${LONG}` }).click();
           await save(page, `qualities-long-${text}-${at}`);
           await expect(list.getByRole('button', { name: 'Custom quality' })).toBeInViewport({ ratio: 1 });
+          await customFillsRow(list);
           await clean(page, list);
           await list.getByRole('button', { name: 'Close' }).click();
           await save(page, `custom-item-many-${text}-${at}`);

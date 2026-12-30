@@ -133,6 +133,15 @@ describe('bonus hit points', () => {
     expect(bonusHpNow(row({ bonus_hp_source: { name: 'Lantern blessing' } }), null)).toMatchObject({ source: { name: 'Lantern blessing' } });
   });
 
+  // Purpose (#2462): what the pack says of their end is kept with their source and read back; a mark of another shape is
+  // no mark; the band says "until dawn" for those, and no count.
+  it('keeps what the pack says of their end with the source', () => {
+    const marked = row({ bonus_hp_source: { name: 'Reed luck', untilDawn: true, restEnds: 'yes', words: 'Until dawn.' }, bonus_hp_until_rest: false, bonus_hp_ends_at: 3600 });
+    const bonus = bonusHpNow(marked, 0)!;
+    expect(bonus.source).toEqual({ name: 'Reed luck', untilDawn: true, words: 'Until dawn.' });
+    expect(bandSourceWords(bonus, 0, { turn: 600, hour: 3600 })).toContain('until dawn');
+  });
+
   // Purpose: bonus hit points past their end on the clock count as none, wherever they are read (the end is applied at
   // the read, so no later write can bring them back into view while the clock is past it).
   it('an end on the clock: kept before it, none from it on', () => {

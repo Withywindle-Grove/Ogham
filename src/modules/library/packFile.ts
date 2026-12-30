@@ -11,11 +11,12 @@ import { hookEntries } from './adventureHooks.ts';
 import { mapEntries, notForPlayers, withoutGmPictures } from './packMaps.ts';
 import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPictures, type PackArt } from './packArt.ts';
 import { ID, NAME_MAX, nameLength } from './entryId.ts';
+import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
-import { STORED_LISTS } from './storedLists.ts';
+import { STORED_LISTS, STORED_OPTION_ORDER } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
 import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
@@ -145,9 +146,14 @@ export function patchIds(match: unknown): string[] {
   return ids.flatMap((id) => (id === null || id === undefined ? [] : [(typeof id === 'string' ? id : JSON.stringify(id)).trim()])).filter(Boolean);
 }
 
-/** The first key of each path a patch changes ("armour.ac" -> "armour"), trimmed (private.patch_heads). */
+/**
+ * The first key of each path a patch changes ("armour.ac" -> "armour"), trimmed (private.patch_heads). A step that names
+ * a member of a list gives the list's name too ("strings[id=low].name" -> "strings", ZS-T1): the app changes that list.
+ */
 export function patchHeads(change: unknown): string[] {
-  return isRecordValue(change) ? [...new Set(Object.keys(change).map((path) => (path.trim().split('.')[0] ?? '').trim()))] : [];
+  if (!isRecordValue(change)) return [];
+  const steps = Object.keys(change).map((path) => path.trim().split('.')[0] ?? '');
+  return [...new Set(steps.flatMap((step) => [step.trim(), (step.split('[')[0] ?? '').trim()]))];
 }
 
 /**
@@ -177,16 +183,21 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   const category = typeof match.category === 'string' ? match.category.trim() : '';
   // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
   // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
-  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids }).map(pathSteps);
+  // The app reads only the ids that are words: with none of those, the patch is on every entry of the kind (#1267).
+  const wholeKind = !(Array.isArray(match.ids) && match.ids.some((id) => typeof id === 'string' && id.trim() !== ''));
+  const hidden = targets.hiddenKeys({ kind: matchKind, category, ids: wholeKind ? [] : ids }).flatMap(pathForms);
   return !patchPaths(patch.change).some((path) => hidden.some((key) => startsWithSteps(path, key) || startsWithSteps(key, path)));
 }
 
 /** A dotted path's steps, each trimmed, as the app reads a patch's path ("armour.ac" -> ["armour", "ac"]). */
-const pathSteps = (path: string): string[] => path.trim().split('.').map((step) => step.trim());
+const pathSteps = (path: string): string[] => path.split('.').map((step) => step.trim());
+
+/** The same, and once more without its brackets ("fields.Parts[id=low].name" -> ["fields", "Parts", "name"], ZS-T1): the app changes that list. */
+const pathForms = (path: string): string[][] => [pathSteps(path), pathSteps(path.replace(/\[[^\]]*\]/g, ''))];
 
 /** The paths a patch changes, as steps (private.patch_paths in the database). */
 function patchPaths(change: unknown): string[][] {
-  return isRecordValue(change) ? Object.keys(change).map(pathSteps) : [];
+  return isRecordValue(change) ? Object.keys(change).flatMap(pathForms) : [];
 }
 
 /** Whether `path` starts with every step of `start`. */
@@ -240,6 +251,8 @@ export interface ReadPack {
   downtime?: Record<string, unknown>;
   /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
   art?: PackArt[];
+  /** The pages of its printed character sheet (PRS2 of spec print-sheets), kept with the pack by the import; absent without one. */
+  sheet?: SheetPicture[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -558,7 +571,8 @@ export function readPackJson(fileText: string): ReadResult {
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
-    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`);
+    const instead = reserved === STORED_OPTION_ORDER ? 'The order of the "options" list is kept.' : `Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`;
+    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. ${instead}`);
   }
 
   // Hooks are checked against the spec at import (docs/07): the pack still imports, and the preview says what's off.
@@ -642,6 +656,10 @@ export function readPackJson(fileText: string): ReadResult {
   entries.splice(0, entries.length, ...levels.entries);
   warnings.push(...levels.notes);
   const art = keptPictures(file);
+  // The setting's printed character sheet (PRS2, printedSheet.ts): `printed` on a layout, and the pages it names.
+  const printed = withPrintedSheets(entries, file);
+  entries.splice(0, entries.length, ...printed.entries);
+  warnings.push(...printed.notes);
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
@@ -666,6 +684,7 @@ export function readPackJson(fileText: string): ReadResult {
       ...(downtime.downtime ? { downtime: downtime.downtime } : {}),
       entries,
       ...(art.length > 0 ? { art } : {}),
+      ...(printed.sheet.length > 0 ? { sheet: printed.sheet } : {}),
       counts,
       warnings,
       problems,

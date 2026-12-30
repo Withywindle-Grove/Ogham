@@ -31,8 +31,8 @@ export interface Slice {
   /** The tick the last answer was read at (-1: none). */
   tick: number;
   reading: boolean;
-  /** The read out was sent at a wake: another wake signal of the same return adds nothing. */
-  wakeRead: boolean;
+  /** The read out was sent at a wake, then (ms since the epoch): another wake signal of the same return adds nothing. Null: not at one. */
+  wakeRead: number | null;
   /** One more read is wanted after this one, up to this tick (Infinity: unknown); null: none. */
   again: number | null;
   /** That one more read was asked for by a person or a wake: sent at once even after no answer. A change alone waits (#2317). */
@@ -49,6 +49,8 @@ export interface Slice {
   slowTimer: ReturnType<typeof setTimeout> | null;
   /** When the newest read got no answer (ms since the epoch; 0: none), each one a new time. */
   noAnswerAt: number;
+  /** When the read of the newest whole answer was sent (ms since the epoch; 0: none). A small answer over it leaves it (#2687). */
+  readAt: number;
   /** The taps' predictions (P7a), and what the screen shows: `state` with them made (the same object until either changes). */
   held: Predictions;
   shown: ScreenState<unknown>;

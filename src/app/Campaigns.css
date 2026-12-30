@@ -6,6 +6,7 @@
   gap: var(--pad);
   max-width: 640px;
   margin: 0 auto;
+  font-size: var(--text-weather-line);
 }
 
 .picker p {
@@ -14,18 +15,21 @@
 
 .picker__title {
   margin: 0;
-  font-size: var(--text-sheet-title);
+  color: var(--book-label);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
 }
 
 .picker__list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A raised tile (`tile-surface`). */
 .campaign-row {
   width: 100%;
   min-height: 92px;
@@ -33,9 +37,6 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-3);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--sheet);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -58,13 +59,13 @@
 .campaign-row__name {
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
-  font-size: var(--text-24);
-  line-height: 1.1;
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 
 .campaign-row__role {
-  font-size: var(--text-meta);
+  font-size: var(--text-16);
   color: var(--muted);
 }
 
@@ -73,6 +74,7 @@
   font-size: var(--text-item);
 }
 
+/* "+ New …" on the pages that still draw it dashed; Your campaigns has a standard button (#2524). */
 .picker__new {
   min-height: 52px;
   border: 1px dashed var(--rule);
@@ -94,19 +96,19 @@
 .picker__new-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
-.picker__new-row .picker__new {
-  flex: 1;
+/* As wide as its words, so its ⓘ stands immediately after it (std-21, #2456). */
+.picker__start {
   min-width: 0;
+  min-height: var(--tap-hp);
+  padding-inline: var(--space-4);
 }
 
 /* #1133 R4-1: the invite code's label with its ⓘ. */
 .invite-box__label-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
 .invite-box {
@@ -130,18 +132,26 @@
 
 
 /* Retired campaigns: folded away under the active ones. */
-.picker__retired {
-  border-top: 1px dotted var(--row-rule);
-}
-
 .picker__retired-summary {
   min-height: var(--tap);
   box-sizing: border-box;
   padding: var(--space-3) 0;
-  color: var(--muted);
+  font-weight: var(--weight-book-name);
   cursor: pointer;
 }
 
 .picker__retired[open] .picker__retired-summary {
   margin-bottom: var(--gap);
+}
+
+.picker__retired[open] {
+  margin-bottom: var(--gap);
+}
+
+/* A phone: "+ Start a new campaign (as GM)" on one line beside its ⓘ. */
+@media (max-width: 600px) {
+  .picker__start {
+    padding-inline: var(--space-2);
+    font-size: var(--text-16);
+  }
 }
