@@ -894,6 +894,7 @@ export function PartyGroups({
         suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
         viewed={readAs}
         read={ways}
+        placeKey={at?.placeId ?? at?.name ?? ''}
         mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
         units={units}
         now={now}

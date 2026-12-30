@@ -61,6 +61,15 @@
     inset 0 0 0 var(--line-hair) var(--map-mark-edge);
 }
 
+/* The party's own place, in amber: it is no tap, and never over a ring that is one. */
+.map-ring--here {
+  pointer-events: none;
+}
+
+.map-ring--here::before {
+  border-color: var(--map-here);
+}
+
 .map-ring[data-open]::before {
   inline-size: calc(var(--map-ring) + var(--space-2));
   block-size: calc(var(--map-ring) + var(--space-2));

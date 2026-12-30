@@ -352,10 +352,10 @@ export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id
   return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
 }
 
-/** A way on whose far place stands on the players' map (#2390): the way's route, and its spot as a percentage of the picture. */
+/** A way on whose far place stands on the players' map (#2390): the way's route (null: the place the group is at), and its spot as a percentage of the picture. */
 export interface MapWay {
   groupNumber: number;
-  routeId: string;
+  routeId: string | null;
   x: number;
   y: number;
 }
@@ -367,5 +367,5 @@ export interface MapWay {
 export async function loadMapWays(db: Db, campaignId: string): Promise<MapWay[] | null> {
   const { data, error } = await db.rpc('map_ways_for_players', { campaign: campaignId });
   if (error) return null;
-  return (data ?? []).map((r) => ({ groupNumber: Number(r.group_number), routeId: String(r.route_id), x: Number(r.x), y: Number(r.y) }));
+  return (data ?? []).map((r) => ({ groupNumber: Number(r.group_number), routeId: r.route_id === null ? null : String(r.route_id), x: Number(r.x), y: Number(r.y) }));
 }

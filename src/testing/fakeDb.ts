@@ -6716,6 +6716,7 @@ export function createFakeDb(): FakeWorld {
     waysOn: (campaign, asPlayer) => (campRpcs.campaign_ways_on!({ campaign, as_player: asPlayer }, null).data ?? []) as Row[],
     currentVisit,
     entryNow,
+    placeShown,
   });
   const campRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     // activity.apply: the cost off today's budget and the yield into the finder's pack, in one request.

@@ -372,6 +372,7 @@ export function MapPopup({
   onKey,
   pins,
   rings = [],
+  here = null,
   ringPopUp,
   onClose,
   onRetry,
@@ -390,6 +391,8 @@ export function MapPopup({
   pins?: readonly MapPin[] | undefined;
   /** The caller's rings (#2390), and what the pop-up of a tapped one holds; `shut` closes that pop-up alone. */
   rings?: readonly MapRing[];
+  /** Where the party is, on the caller's map: an amber ring, no tap. */
+  here?: Point | null;
   ringPopUp?: (ring: MapRing, shut: () => void) => ReactNode;
   onClose: () => void;
   onRetry?: () => void;
@@ -428,7 +431,7 @@ export function MapPopup({
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
           ) : (
             <>
-              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} onTap={onTap} lift={openRing ? lift : 0} over={shown === 'ready' && <MapRings rings={rings} map={map} size={ringSize} lift={openRing ? lift : 0} openId={ringId} onOpen={setRingId} />} />
+              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} onTap={onTap} lift={openRing ? lift : 0} over={shown === 'ready' && <MapRings rings={rings} here={here} map={map} size={ringSize} lift={openRing ? lift : 0} openId={ringId} onOpen={setRingId} />} />
               {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
               {shown === 'ready' && (
                 <div className="map-popup__over">
@@ -477,10 +480,12 @@ const ringSizeAt = (map: MapViewState) => {
  * The rings over the picture. Each is a button for the keyboard and a screen reader; a finger's or a mouse's tap is the
  * frame's to read (`onTap`), as it may be the start of a drag, so a click with a pointer's count is not taken twice.
  */
-function MapRings({ rings, map, size, lift, openId, onOpen }: { rings: readonly MapRing[]; map: MapViewState; size: number; lift: number; openId: string | null; onOpen: (id: string) => void }) {
-  return rings.map((ring) => {
-    const at = pinPoint(ring, map.view, map.picture);
-    return (
+function MapRings({ rings, here, map, size, lift, openId, onOpen }: { rings: readonly MapRing[]; here: Point | null; map: MapViewState; size: number; lift: number; openId: string | null; onOpen: (id: string) => void }) {
+  const placed = (spot: Point) => {
+    const at = pinPoint(spot, map.view, map.picture);
+    return { '--map-ring': `${size}px`, insetInlineStart: at.x, insetBlockStart: at.y - lift } as CSSProperties; // a custom property
+  };
+  const taps = rings.map((ring) => (
       <button
         key={ring.id}
         type="button"
@@ -488,13 +493,18 @@ function MapRings({ rings, map, size, lift, openId, onOpen }: { rings: readonly 
         data-ring={ring.id}
         data-open={ring.id === openId ? '' : undefined}
         aria-label={ring.said}
-        style={{ '--map-ring': `${size}px`, insetInlineStart: at.x, insetBlockStart: at.y - lift } as CSSProperties}
+        style={placed(ring)}
         onClick={(event) => {
           if (event.detail === 0) onOpen(ring.id);
         }}
       />
-    );
-  });
+  ));
+  return (
+    <>
+      {here && <span className="map-ring map-ring--here" role="img" aria-label="The party is here" style={placed(here)} />}
+      {taps}
+    </>
+  );
 }
 
 /**

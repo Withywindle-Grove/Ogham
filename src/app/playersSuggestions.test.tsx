@@ -236,8 +236,8 @@ describe('suggesting from the map (#2390; mbm-6)', () => {
   const rings = () => [...document.querySelectorAll('.map-ring')].map((el) => el.getAttribute('aria-label'));
   const asked = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([name]) => name === 'map_ways_for_players').length;
 
-  // Purpose (mbm-6; hard rule 5): the caller has a ring on each place of their Travel list and no other, asked for only
-  // when the map opens; two ways to one place share a ring, and its pop-up picks one; the button sends what Travel
+  // Purpose (mbm-6; hard rule 5): the caller has a ring on each place of their Travel list, one that is no tap on the
+  // party's own place, and no other, asked for only when the map opens; two ways to one place share a ring, and its pop-up picks one; the button sends what Travel
   // sends, the pop-up closes, the map stays, and the toast has Undo.
   it('the caller taps a place on the map, picks the way and sends it to the GM', async () => {
     const t = await harbour();
@@ -247,17 +247,17 @@ describe('suggesting from the map (#2390; mbm-6)', () => {
     await screen.findByRole('button', { name: /show the map whole/ });
     expect(asked(rpc)).toBe(0);
     await openMap();
-    await waitFor(() => expect(rings()).toEqual(['Suggest The wreck: rowing, 1 turn; swimming, 3 turns', 'Suggest Unexplored: walking, 2 turns']));
+    await waitFor(() => expect(rings()).toEqual(['The party is here', 'Suggest The wreck: rowing, 1 turn; swimming, 3 turns', 'Suggest Unexplored: walking, 2 turns']));
     expect(asked(rpc)).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: /^Suggest Unexplored/ }));
     const unknown = await screen.findByRole('dialog', { name: 'Unexplored' });
-    expect(within(unknown).getByText('walking, 2 turns')).toBeTruthy();
+    expect(within(unknown).getByText('Walking, 2 turns')).toBeTruthy();
     fireEvent.click(within(unknown).getByRole('button', { name: 'Close' }));
     fireEvent.click(screen.getByRole('button', { name: /^Suggest The wreck/ }));
     const wreck = await screen.findByRole('dialog', { name: 'The wreck' });
     const row = within(wreck).getByRole('group', { name: 'Which way' });
-    expect(within(row).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['rowing, 1 turn', 'true'], ['swimming, 3 turns', 'false']]);
-    fireEvent.click(within(row).getByRole('button', { name: 'swimming, 3 turns' }));
+    expect(within(row).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Rowing, 1 turn', 'true'], ['Swimming, 3 turns', 'false']]);
+    fireEvent.click(within(row).getByRole('button', { name: 'Swimming, 3 turns' }));
     expect(all()).toEqual([]);
     fireEvent.click(within(wreck).getByRole('button', { name: 'Suggest to GM' }));
     await waitFor(() => expect(standing()).toMatchObject([{ actor_id: t.refs.sam.id, kind: 'travel', route_id: 'entry-to-wreck', way_by: 'swim', to_gm: true }]));
