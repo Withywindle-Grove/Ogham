@@ -102,6 +102,13 @@
   justify-content: space-between;
 }
 
+/* A tile with no line under its figure keeps one line's place, so its figure stands level with a neighbour that has
+   one line. */
+.player-page .vitals__tiles .stat-tile:has(> .stat-tile__value:last-child)::after {
+  content: '\a0';
+  font-size: var(--text-14);
+}
+
 .player-page .vitals__hp .hp__number {
   font-size: calc(var(--text-20) * 2);
 }
