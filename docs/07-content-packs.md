@@ -333,7 +333,7 @@ Sheet layouts (`fieldTemplates` in the file) set a character sheet's fields.
 { "id": "classic-six", "appliesTo": "pc",
   "fields": [ { "key": "STR", "label": "STR", "type": "number", "group": "Abilities", "showOnCard": true } ] }
 ```
-A field may carry `required: true` (ruled 2026-10-24): character creation asks for it. A field may carry **`atCreation: false`** (ruled 2026-11-03): creation never asks it (not on Who they are, not as a step) and it stays on the sheet, e.g. an affiliation that comes from play; `pack:check` notes a value that isn't true or false. HP is required only when a sheet layout marks its HP field so; a field keyed `hp` is the character's own HP (2026-10-25).
+A field may carry `required: true` (ruled 2026-10-24): character creation asks for it. A field may carry **`atCreation: false`** (ruled 2026-11-03): creation never asks it (not on Who they are, not as a step) and it stays on the sheet, e.g. an affiliation that comes from play. Leave it out where the field's trait list has `atLevels`: the levels already hide the step below the first one, and with the flag a character made at a later level is never asked. `pack:check` notes that, and a value that isn't true or false. HP is required only when a sheet layout marks its HP field so; a field keyed `hp` is the character's own HP (2026-10-25).
 
 A field `from` a table may carry **`alsoFills: "<field key>"`** (cw-12, `design/rulings/m5b-gate-creation-words-2026-11-06.md`): a pick in it also fills that field, which stays editable (a knight's liege fills their Affiliation).
 
