@@ -538,8 +538,8 @@ function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): {
 }
 
 // The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
-// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, which a Save tile and the
-// Armour class tile share; no component sets it inline.
+// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, the Armour class tile's (a
+// Save tile has none since #2568); no component sets it inline.
 describe('the at-times line, the one exception under 14 px', () => {
   it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
     const { defines, uses } = tokenPlaces(styles, '--text-save-line');

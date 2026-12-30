@@ -7,6 +7,8 @@ supersedes: for saves only: the 2026-10-25 line "Save modifiers … shown beside
 
 # Save bonuses counted in the save's number (absorbed 2026-11-25)
 
+> **Replaced in part, 2026-12-30 (#2568).** Francis, on a picture of the five tiles: "this additional vs fungal spores or poisons should be in the detail view of the save but not displayed 5 times one after the other". The at-times line leaves every Save tile (42-29, 42-28, 42-25's tiles, and ⚑ 10 for Save tiles). The save's sheet stays as ruled here (42-26, 42-19, 42-20). The 12 px exception now serves the Armour class tile's line alone.
+
 ## Absorbed, 2026-11-25: every answer, and whose words
 
 Francis's own words are quoted. "Overnight" means: the driver's advice, approved under Francis's overnight authority (25 Nov), after the PC session's impeccable critique of c3ce6a4. His words for that authority, until 07:00 EST on 25 November: **"I approve your advise on screens after impeccable reviews."** The critique scored the page 34 of 40.

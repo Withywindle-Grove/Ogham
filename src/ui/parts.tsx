@@ -612,18 +612,16 @@ export function RowList({ label, dotted = false, children }: { label?: string; d
 }
 
 /**
- * One at-times line under a tile's figure (pp-24; frames 42-29 and 64-A1): the number to use when the bonus holds, then
- * its words ("11", "vs venom"; "16", "in the dark"). `heard` is what a screen reader hears in the tile's label in place
- * of the words ("against venom"), so a short word on screen is heard whole (pp-15).
+ * One at-times line under a tile's figure (pp-24; frame 64-A1): the number to use when the bonus holds, then its
+ * words ("16", "in the dark"). The Armour class tile's alone: a Save tile has none (Francis, 2026-12-30).
  */
 export interface AtTimesLine {
   number: string;
   words: string;
-  heard?: string;
 }
 
-/** The at-times lines as a tile's label says them: ", 11 against venom, 9 against marsh-rot" (empty for none). */
-export const atTimesHeard = (lines: readonly AtTimesLine[] = []): string => lines.map((l) => `, ${l.number} ${l.heard ?? l.words}`).join('');
+/** The at-times lines as a tile's label says them: ", 16 in the dark" (empty for none). */
+export const atTimesHeard = (lines: readonly AtTimesLine[] = []): string => lines.map((l) => `, ${l.number} ${l.words}`).join('');
 
 /** A static value tile (stats, saves): tinted, no border, because it isn't tappable. */
 export function StatTile({
@@ -641,7 +639,7 @@ export function StatTile({
   /**
    * The **at-times line** variant of the caption (pp-24; 06, Type's one exception under 14 px): under the figure and
    * any caption, last, a line a bonus that holds only at times, the number in ink and a no-break space before its
-   * muted words ("11 vs venom"); a Save tile's and the Armour class tile's alike, one rule (`.stat-tile__at-times`).
+   * muted words ("16 in the dark"); the Armour class tile's (`.stat-tile__at-times`), never a Save tile's.
    */
   atTimes?: readonly AtTimesLine[];
   /**
@@ -1615,13 +1613,11 @@ export function ScoreRow({ scores, onOpen, across = 3 }: { across?: number; scor
  * tile** variant of the vitals tile, one per save in the pack's order, the pack's short name over the number (the
  * 2026-11-09 ruling, gate finding F8: `short`, else the name's first word, never the key; `savesOf`); five sit across a
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
- * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
- * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
- * five across (ruling 7: it breaks inside a word instead). `across`: fewer to a row, from the start (three on the Player
+ * breakdown sheet, which alone says a bonus that holds at times (Francis, 2026-12-30). `across`: fewer to a row, from the start (three on the Player
  * page's phone and with larger text, 99-Q2). `setting`: the setting's own figure under one typed in Edit, "setting 11"
  * (99-P35).
  */
-export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; setting?: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; setting?: string }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
     across,
@@ -1635,9 +1631,8 @@ export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves:
           label={save.short}
           value={save.value}
           {...(save.setting === undefined ? {} : { caption: `setting ${save.setting}` })}
-          atTimes={save.atTimes}
           onTap={() => onOpen(save.key)}
-          tapLabel={`${save.name} ${save.value}${save.setting === undefined ? '' : `, setting ${save.setting}`}${atTimesHeard(save.atTimes)}: where it comes from`}
+          tapLabel={`${save.name} ${save.value}${save.setting === undefined ? '' : `, setting ${save.setting}`}: where it comes from`}
         />
       ))}
     </div>
