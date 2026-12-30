@@ -31,7 +31,7 @@
 //   ?door=states|messy  a door's pop-up in its six states, or with a long key name (#1793; 97-G101), wired to no screen (src/gallery/DoorSpecimens.tsx)
 //   ?playerTurn=tile|icons  the players' time tile and top row in a dungeon, and the weather's icons (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast  the GM's dungeon map (#1792;
+//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast|spent|unread  the GM's dungeon map (#1792;
 //               page 97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
@@ -3410,8 +3410,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // check is the one on the tile (else the harbour's own, on every move, stands in).
   const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
   if (dungeonFlag === '1' || dungeonFlag === 'long') {
-    // No load tracked here, so every character moves at the setting's speed (120) and the map's foot shows its distance,
-    // "120 ft a turn" (review of #973, Important 2).
+    // No load tracked here, so every character moves at the setting's speed (120) and the map's foot shows its feet,
+    // "120 of 120 ft left" (review of #973, Important 2).
     const own = world.tables.campaigns.find((c) => c.id === campaign)!;
     own.settings = { ...(own.settings as Record<string, unknown>), encumbrance: { mode: 'none' } };
     world.tables.library_entries.push({

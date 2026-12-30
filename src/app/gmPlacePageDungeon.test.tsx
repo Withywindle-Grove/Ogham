@@ -210,8 +210,9 @@ describe('the GM’s place page in a dungeon', () => {
   });
 
   // Purpose (SB1; #1669): the place's way of exploring decides, not the method: at a place the pack marks Wilderness, the
-  // same expedition by turns shows no turn tile, no From the book, and (notices-for-the-gm) no Waiting for you.
-  it('draws none of the dungeon’s tiles at a place that is no Dungeon', async () => {
+  // same expedition by turns shows no From the book, no turn's feet and (notices-for-the-gm) no Waiting
+  // for you. Which tiles a Dungeon has and a wilderness has not is told apart in exploration.test.tsx (Weather).
+  it('has no From the book and no feet at a place that is no Dungeon', async () => {
     const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t);
     expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();

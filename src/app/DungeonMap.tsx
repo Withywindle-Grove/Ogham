@@ -221,7 +221,7 @@ export function DungeonMap({
 
   const [familiarAhead, setFamiliarAhead] = useState<boolean | null>(null);
   async function setFamiliar(on: boolean) {
-    if (familiarAhead !== null) return;
+    if (familiarAhead !== null) return blocked.explain('Still saving…', '');
     setFamiliarAhead(on);
     const done = await runCommand(registry, db, user, setTurnFamiliar, { campaignId, group, familiar: on });
     if (!done.ok) blocked.explain(done.message, '');

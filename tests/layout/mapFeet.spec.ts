@@ -8,7 +8,8 @@
 //      which is as high as Players' view's own and ends where that one ends; the ⓘ opens a pop-up that says what the
 //      switch does; the switch gives the feet of the faster pace.
 //   3. Nobody has a speed: the foot says what is missing. A rate in the pack's own long words wraps inside the foot. 999 ft
-//      show as they are, also with the next turn's feet beside them.
+//      show as they are; so does a turn whose feet are all walked.
+//   5. The familiar mark can't be read: a line under Familiar ground says so.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens, to be set beside the approved ones.
@@ -98,12 +99,13 @@ for (const size of SIZES) {
         await pictured(page, shot('familiar-ground-on'));
       });
 
-      // Purpose 3: no speed, a rate in long words, and 999 ft with a line past them.
-      test('no speed, long words and 999 ft stay inside the foot', async ({ page }) => {
+      // Purpose 3 (picture 21 is the spent turn): no speed, a rate in long words, 999 ft, and a turn whose feet are all walked.
+      test('no speed, long words, 999 ft and a spent turn stay inside the foot', async ({ page }) => {
         for (const [state, words] of [
           ['nospeed', 'No speed for anyone in the group. Set a speed on a character.'],
           ['rate', 'as far as the slowest lantern bearer can walk while the others tap each flagstone'],
           ['fast', '999 of 999 ft left'],
+          ['spent', '0 of 60 ft left'],
         ] as const) {
           const sheet = await openGmMap(page, state);
           await expect(sheet.locator('.gm-map__feet')).toHaveText(words);
@@ -113,6 +115,17 @@ for (const size of SIZES) {
           expect(feet.y + feet.height).toBeLessThanOrEqual(foot.y + foot.height + 1);
           await pictured(page, shot(state));
         }
+      });
+
+      // Purpose 5: the turn's mark can't be read: a line under Familiar ground says so, and the row above keeps its place.
+      test('the familiar mark that did not load is told under its row', async ({ page }) => {
+        const sheet = await openGmMap(page, 'unread');
+        const note = sheet.getByText("The familiar mark didn't load.");
+        await note.scrollIntoViewIfNeeded();
+        const [row, line] = [await box(sheet.locator('.gm-map__familiar')), await box(note)];
+        expect(line.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
+        expect(Math.abs(line.x - row.x)).toBeLessThanOrEqual(1);
+        await pictured(page, shot('mark-not-read'));
       });
     });
   }

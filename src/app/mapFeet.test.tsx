@@ -13,7 +13,7 @@
 //     0 ft and 999 ft show as they are;
 //   * with no familiar formula in the pack there is no switch;
 //   * the feet are read again for a log line about a move on the map and on coming back.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -220,6 +220,17 @@ describe('Familiar ground on the map (tsr-55; #1133 B, G10)', () => {
     });
     await waitFor(async () => expect(await loadTurnFamiliar(db(), campaign, 1)).toBe(false));
     expect((await familiar()).getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose (92-8): a tap while the mark is still on its way says so and sends nothing, instead of being dropped in silence.
+  it('says so when a tap comes while the mark is still saving', async () => {
+    open();
+    const toggle = await familiar();
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    await waitFor(() => expect(foot()).toBe('200 of 200 ft left'));
+    expect(world.tables.events.filter((e) => e.type === 'turn.setFamiliar')).toHaveLength(1);
   });
 
   // Purpose: a turn already marked reads as marked; switching it off brings back the ordinary rate, with no toast (#1342).

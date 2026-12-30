@@ -276,7 +276,7 @@ export function GmDungeonMap({
         </div>
         <div className="gm-map__foot">
           <div className="gm-map__words">
-            {foot && (
+            {foot && (foot.figure || foot.beside) && (
               <p className="gm-map__feet" role="status">
                 {foot.figure && <span>{foot.figure}</span>}
                 {foot.beside && <span className="gm-map__beside"> {foot.beside}</span>}
