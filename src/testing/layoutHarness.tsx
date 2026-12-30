@@ -2928,8 +2928,10 @@ if (p1Page && p1Head) {
   // row that opens a second table, where Wren has one of the four) and one more language. Invented names and figures.
   // `previewsignslack`: the same, one of its second tables not on this device. `previewsignsnone`: the first table missing,
   // and every language of the list on the sheet.
+  // `previewtwice` (#2675): the knacks with no result twice, but for Bane, and Wren has Eel grip and Bane (toads).
   const signs = !!levelUpFlag?.startsWith('previewsigns');
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll' || signs) {
+  const twice = levelUpFlag === 'previewtwice';
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll' || twice || signs) {
     const messy = levelUpFlag === 'previewmessy';
     const many = levelUpFlag === 'previewmany';
     const rolled = levelUpFlag === 'previewroll';
@@ -3022,6 +3024,7 @@ if (p1Page && p1Head) {
         ],
       },
     });
+    if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
   }
   // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels
   // (layoutLevelRolls.ts), alone or with &levelUp=previewsigns.

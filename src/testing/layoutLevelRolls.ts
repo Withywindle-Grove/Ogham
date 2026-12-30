@@ -63,3 +63,15 @@ export function addRolls(world: FakeWorld, { character, flag, signs }: { charact
   if (messy) Object.assign(wren, { level: 14, classes: (wren.classes as object[]).map((c) => ({ ...c, level: 14 })) });
   Object.assign(wren, { race_ref: 'moss-kin', fields: { ...(wren.fields as Record<string, unknown>), _details: { tables: {}, growth } } });
 }
+
+/** The fen knacks with no result twice but for Bane, and the sheet field that holds Wren's two (`&levelUp=previewtwice`, #2675). */
+export function takeKnacks(world: FakeWorld, character: string): void {
+  const wren = world.tables.actors.find((a) => a.id === character)!;
+  const list = world.tables.library_entries.find((e) => e.pack_entry_id === 'fen-knack')!;
+  const data = list.data as { entries: { id: string }[] };
+  // Eel grip has notes, so its row opens its entry.
+  const entries = data.entries.map((e) => (e.id === 'eel-grip' ? { ...e, notes: 'What you hold does not slip from your hand, wet or not.' } : e));
+  list.data = { ...data, distinct: true, entries: [...entries, { id: 'bane', name: 'Bane', blurb: 'Strike one kind of foe harder.', repeats: true, choose: { label: 'Kind of foe', free: true } }] };
+  world.tables.field_definitions.push({ id: 'field-p1-knacks', campaign_id: wren.campaign_id, applies_to: 'pc', key: 'knacks', label: 'Fen knacks', type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: 'fen-knack', created_at: '2026-12-30T12:00:00Z' });
+  wren.fields = { ...(wren.fields as Record<string, unknown>), knacks: 'eel-grip; bane (toads)' };
+}

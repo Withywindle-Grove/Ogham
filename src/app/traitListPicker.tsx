@@ -38,7 +38,7 @@ export type TraitListPickerProps = {
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
   chosen: readonly TraitPick[];
-  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107). */
+  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107), nor an entry of a `distinct` list (#2675). */
   held?: readonly TraitPick[];
   /** An item's name in the setting, for the gear an entry grants. */
   itemName?: (itemId: string) => string | undefined;
@@ -107,9 +107,10 @@ export function useTraitListPicker({
   const [castFrom, setCastFrom] = useState<TraitEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const tap = (entryId: string) => {
-    const out = tapTraitPick(list, picks, entryId);
-    if ('problem' in out) return refuse(out.problem);
-    setPicks(out.picks);
+    const out = tapTraitPick(list, picks, entryId, held);
+    if ('problem' in out) refuse(out.problem);
+    else setPicks(out.picks);
+    return !('problem' in out);
   };
   const pickedEntry = rollEntryOf(picks);
   const plan = pickedEntry?.spellRoll ? rollPlan(pickedEntry) : null;
@@ -228,9 +229,9 @@ export function useTraitListPicker({
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
       onPick={() => {
-        // Unpick takes one take off (pf-16); Pick is the ✓'s tap.
+        // Unpick takes one take off (pf-16); Pick is the ✓'s tap. Refused, the entry stays open: the words stand at its button.
         if (takesOf(picks, open.id) > 0) setPicks(withoutTake(picks, open.id));
-        else tap(open.id);
+        else if (!tap(open.id)) return;
         setOpened(null);
       }}
       onClose={() => setOpened(null)}
@@ -354,8 +355,11 @@ export function useTraitListPicker({
             withNote
             max={60}
             onAdd={(name, note) => {
-              const out = addTraitOther(list, picks, name, note);
-              if ('problem' in out) return refuse(out.problem);
+              const out = addTraitOther(list, picks, name, note, held);
+              if ('problem' in out) {
+                refuse(out.problem);
+                return false;
+              }
               setPicks(out.picks);
             }}
             onEmpty={() => refuse('Type a name first, then tap Add.')}

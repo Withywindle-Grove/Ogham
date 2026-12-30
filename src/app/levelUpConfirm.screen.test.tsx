@@ -322,6 +322,44 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     expect(w.hero.fields).toEqual({ knack: 'eel-grip' });
   });
 
+  // Purpose (#2675): on a list with no result twice, a knack the character has is refused at level 4 with the reason,
+  // tapped or typed; one that may be taken again is picked, but not with the same kind of foe.
+  it('refuses a knack the character has, but for one that may be taken again', async () => {
+    const knacks = entry('traitList', { id: 'fen-knack', name: 'Fen knack', distinct: true, atLevels: [1, 4], forClasses: ['lantern-warden'], entries: [{ id: 'eel-grip', name: 'Eel grip', notes: 'What you hold does not slip.' }, { id: 'bane', name: 'Bane', repeats: true, choose: { label: 'Kind of foe', free: true } }] });
+    const inSetting = { ...setting, all: setting.all.map((e) => (e.kind === 'traitList' ? knacks : e)) } as unknown as CampaignSetting;
+    const user = userEvent.setup();
+    open(world(), { inSetting, fieldDefs: [KNACK_FIELD], character: { ...wren, fields: { knack: 'eel-grip; bane (toads)' } } });
+    await user.click(within(await screen.findByRole('dialog', { name: 'Wren reaches level 4' })).getByRole('button', { name: 'Fen knack, choose' }));
+    const picker = screen.getByRole('dialog', { name: 'Fen knack' });
+    await user.click(within(picker).getByRole('checkbox', { name: /Eel grip/ }));
+    expect(await screen.findByText('Already yours: pick another.', { selector: '.button-tip strong' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: /Eel grip/ }).getAttribute('aria-checked')).toBe('false');
+    // The first tap after a refusal only closes its words.
+    await user.click(picker);
+    // Its open entry refuses too, and stays, so the words have their button.
+    await user.click(within(picker).getByText('Eel grip'));
+    await user.click(within(screen.getByRole('dialog', { name: 'Eel grip' })).getByRole('button', { name: /^Pick/ }));
+    expect(await screen.findByText('Already yours: pick another.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.click(within(screen.getByRole('dialog', { name: 'Eel grip' })).getByRole('button', { name: /^Close/ }));
+    // Typed under Other….
+    await user.click(within(picker).getByRole('button', { name: /^Other/ }));
+    await user.type(within(picker).getAllByRole('textbox')[0]!, 'eel grip');
+    await user.click(within(picker).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('eel grip is already yours.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.click(within(picker).getByRole('checkbox', { name: /Bane/ }));
+    await user.type(within(picker).getByRole('textbox', { name: /Kind of foe/ }), 'Toads');
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('You have Toads already.', { selector: '.button-tip strong' })).toBeTruthy();
+    await user.click(picker);
+    await user.clear(within(picker).getByRole('textbox', { name: /Kind of foe/ }));
+    await user.type(within(picker).getByRole('textbox', { name: /Kind of foe/ }), 'Herons');
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog', { name: 'Fen knack' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Fen knack: Bane.*Herons.*change/ })).toBeTruthy();
+  });
+
   // Purpose (#1352): with no field keeping the list, the pick stays on the record alone and the sheet's fields are as
   // they were.
   it('leaves the sheet alone where no field keeps the list', async () => {

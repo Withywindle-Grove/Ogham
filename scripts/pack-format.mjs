@@ -208,6 +208,9 @@ function traitListNotes(file) {
         notes.push(`${at}: min and max should be whole numbers, min no more than max.`);
       }
       if (hasRange && raw.die === undefined) notes.push(`${at} has a roll range but the list has no die.`);
+      // #2675: an entry of a `distinct` list that may be taken again; the app reads only `true`.
+      if (entry.repeats !== undefined && typeof entry.repeats !== 'boolean') notes.push(`${at}: repeats should be true or false (true: it may be taken again).`);
+      else if (entry.repeats === true && raw.distinct !== true) notes.push(`${at}: repeats does nothing here, because the list isn't distinct: any entry may be taken again.`);
       notes.push(...blurbNotes(at, entry));
     }
   }

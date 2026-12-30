@@ -115,6 +115,44 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
+    // Purpose (#2675): a knack Wren has is refused with the reason at the tapped button, from its row and from its open
+    // entry, which stays; Bane may be taken again, for another kind of foe.
+    test(`a knack taken twice (${size.width}, ${look.end})`, async ({ page }) => {
+      if (look.dark) await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+      if (look.larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+      await page.setViewportSize(size);
+      await page.goto('/layout.html?as=player&new=player&p1=1&levelUp=previewtwice');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await page.evaluate(() => document.fonts.ready);
+      await page.locator('.player-page .level-tile').click();
+      await page.getByRole('dialog', { name: /reaches level 4/ }).getByRole('button', { name: 'Fen knack, choose' }).click();
+      const knacks = page.getByRole('dialog', { name: 'Fen knack' });
+      const tip = page.locator('.button-tip');
+      const pick = knacks.getByRole('checkbox', { name: /Eel grip/ });
+      await pick.click();
+      await expect(tip).toHaveText('Already yours: pick another.');
+      const [said, button] = [(await tip.boundingBox())!, (await pick.boundingBox())!];
+      expect(Math.min(Math.abs(said.y + said.height - button.y), Math.abs(said.y - button.y - button.height))).toBeLessThanOrEqual(24);
+      await picture(page, `twice-row-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+      await knacks.getByText('Eel grip', { exact: true }).click();
+      const entry = page.getByRole('dialog', { name: 'Eel grip' });
+      await entry.getByRole('button', { name: /^Pick/ }).click();
+      await expect(tip).toHaveText('Already yours: pick another.');
+      await expect(entry).toBeVisible();
+      await picture(page, `twice-entry-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await entry.getByRole('button', { name: /^Close/ }).click();
+      await knacks.getByRole('checkbox', { name: /Bane/ }).click();
+      await knacks.getByRole('textbox', { name: /Kind of foe/ }).fill('Herons');
+      await picture(page, `twice-again-${end}`);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+    });
+
     // Purpose (#2569, the review): a first table this device lacks says to ask the GM, and a sheet that holds every
     // language offers none. A page of its own: the browser keeps the packs of the one before.
     test(`no first table, no language left (${size.width}, ${look.end})`, async ({ page }) => {

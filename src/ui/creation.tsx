@@ -1971,7 +1971,7 @@ export function PickTableSheet({
  * Other… (cr-15, cr-17): a row that opens a typed entry the list doesn't have ("A trade the list doesn't have"), with an
  * optional note when `withNote`. Add hands the words up; an empty name explains instead (never disabled).
  */
-export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void; onEmpty: () => void }) {
+export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void | false; onEmpty: () => void }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -1983,7 +1983,8 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
   }, [open]);
   const add = () => {
     if (!name.trim()) return onEmpty();
-    onAdd(name.trim().slice(0, max), note.trim().slice(0, 80));
+    // Refused (`false`): the form stays open with what was typed, and the words stand at its Add.
+    if (onAdd(name.trim().slice(0, max), note.trim().slice(0, 80)) === false) return;
     setName('');
     setNote('');
     setOpen(false);
