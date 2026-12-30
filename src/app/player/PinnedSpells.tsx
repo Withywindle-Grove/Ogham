@@ -57,7 +57,7 @@ export function pinnedSpellsOf({ setting, figures, character, play, served }: Om
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, served.withheld, source.kindred.held).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
 type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };

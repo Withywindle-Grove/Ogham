@@ -1,6 +1,7 @@
 // The Player tab's pinned spells At hand, one block each (Player sitting piece 2; frame M4g), read from the Magic tab's
 // rows (magicView.ts's `magicTabLevels`). Moved out of magicView.ts by MP-2 (#990) to keep each file at 400 lines (cs-10).
 import { heldBack, type Withheld } from './magicTabView.ts';
+import { kindredLevels, type KindredPower } from './kindredPowers.ts';
 import { magicTabLevels, type TabCantrips } from './magicView.ts';
 import { livePins, type CharacterPlay, type Pin } from './playState.ts';
 
@@ -38,8 +39,8 @@ export type PinnedSpellBlock =
  * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
  * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
  */
-export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null, withheld: Withheld = new Set()): PinnedSpellBlock[] {
-  const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
+export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null, withheld: Withheld = new Set(), kindred: readonly KindredPower[] = []): PinnedSpellBlock[] {
+  const levels = [...magicTabLevels(play, [], undefined, cantrips), ...kindredLevels(kindred)], ready = levels.flatMap((l) => l.rows);
   const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
   return live.map(({ key }): PinnedSpellBlock => {
     const rows = ready.filter((r) => r.spell === key);

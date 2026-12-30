@@ -1,0 +1,88 @@
+// The powers a kindred gives, on the Magic tab (#2577; pictures approved by Francis 2026-12-30, on frames 104-A8 and
+// 104-Q17). The world is layout.html's ?magic=1&embers=none&magicTab=1&kindred=<state> (layoutKindredPowers.ts): Wren, a
+// Lantern Warden with no magic of the class, of the Bog folk. At 1180 and 375 px, light and dark. Purposes:
+//   1. A power held is a row with neither embers nor Use; long names, a long limit and a word that cannot break stay
+//      inside the screen; a tap opens its text.
+//   2. With none held the row has its words, then Pick, a 44 px target at the right; for a player who may not pick, Pick
+//      says why.
+//   3. Where it may be picked, Pick opens creation's table in a pop-up in the tab's own typeface.
+// Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+
+const SIZES = [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+] as const;
+type Scheme = 'light' | 'dark';
+
+async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'messy') {
+  if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+  await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&kindred=${kindred}`);
+  await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+  await openTab(page, 'Magic');
+  await expect(page.getByRole('group', { name: 'Magic today' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await waitForSettled(page, 'the Magic tab');
+}
+
+const save = (page: Page, name: string, scheme: Scheme) => page.screenshot({ path: `test-results/layout-screens/2577-${name}-${page.viewportSize()!.width}-${scheme}.png`, animations: 'disabled' });
+
+async function sound(page: Page, inside?: string) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page, ...(inside ? [inside] : []))).toEqual([]);
+}
+
+for (const size of SIZES) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`a kindred's power (${size.width}, ${scheme})`, () => {
+      test.use({ viewport: size });
+
+      for (const [kindred, count] of [['held', 1], ['messy', 2]] as const) {
+        test(`1. ${kindred}: rows to read`, async ({ page }) => {
+          await openMagic(page, scheme, kindred);
+          const rows = page.locator('.prepared-spell');
+          await expect(rows).toHaveCount(count);
+          await expect(rows.locator('.embers, .prepared-spell__cast')).toHaveCount(0);
+          await sound(page);
+          await save(page, kindred, scheme);
+          await rows.first().locator('.prepared-spell__open').click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+          await waitForSettled(page, 'the power');
+          await sound(page, '.dialog');
+          await save(page, `${kindred}-opened`, scheme);
+        });
+      }
+
+      test('2. none held, and the player may not pick', async ({ page }) => {
+        await openMagic(page, scheme, 'owed');
+        const row = page.locator('.prepared-spell--owed');
+        await expect(row).toContainText('No bog knack yet');
+        const pick = row.getByRole('button', { name: 'Pick bog knack' });
+        const [words, button, whole] = await Promise.all([row.locator('.prepared-spell__words').boundingBox(), pick.boundingBox(), row.boundingBox()]);
+        expect(Math.min(button!.width, button!.height), 'a 44 px target').toBeGreaterThanOrEqual(44);
+        expect(button!.x, 'Pick is right of the words').toBeGreaterThanOrEqual(words!.x + words!.width);
+        expect(whole!.x + whole!.width - (button!.x + button!.width), 'and at the end of the row').toBeLessThanOrEqual(16);
+        await sound(page);
+        await save(page, 'owed', scheme);
+        await pick.click();
+        await expect(page.getByText('Ask your GM')).toBeVisible();
+      });
+
+      test('3. none held, and the player may pick', async ({ page }) => {
+        await openMagic(page, scheme, 'pick');
+        await page.getByRole('button', { name: 'Pick bog knack' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Bog knack' });
+        await expect(sheet.getByRole('radio')).toHaveCount(2);
+        await waitForSettled(page, 'the pick');
+        const faces = await sheet.getByRole('radio').first().evaluate((el) => getComputedStyle(el).fontFamily);
+        expect(faces).toContain('Bitter');
+        await sound(page, '.dialog');
+        await save(page, 'pick', scheme);
+      });
+    });
+  }
+}

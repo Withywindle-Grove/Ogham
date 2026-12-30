@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import './MagicTab.css';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { chooseSpells, firstSpellsOpen } from '../modules/characters/magicState.ts';
@@ -13,6 +13,10 @@ import { prepareView } from '../modules/characters/magicView.ts';
 import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { divinePowersOf, listedActivities, usesWords } from '../modules/characters/magicLists.ts';
 import { powersGroupOf } from '../modules/characters/powers.ts';
+import { toFinishOf } from '../modules/characters/creationGuide.ts';
+import { NO_PICKS } from '../modules/characters/firstSpells.ts';
+import { startCapital } from '../modules/characters/levelNames.ts';
+import { ownerMayWriteSpellBook, setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { powerIconOf } from '../modules/library/magicTabFields.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
@@ -31,6 +35,8 @@ import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
+import { SpellPicker } from './levelUpPickers.tsx';
+import { saveToFinish } from './toFinish.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { unreadCastWords, withheldBy, withheldCastWords } from './withheldWords.ts';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
@@ -72,12 +78,13 @@ const noUsesLeft = (per: string | null) => (!per || ['day', 'rest'].includes(per
  * Whether a character gets the Magic tab (dec-8 B; mp-20): a caster with spell slots, anything ready, (loop 9a,
  * spec magic-tab-read-and-cast, stories 35 and 36) a class that turns at the character's `level` (`turnsAt`), or a class
  * with powers and no slots from its first power (#1998, mgt-66). A caster of minor spells only (pp-13) and other kinds
- * of magic (a kindred's glamours, a shrine's blessing) are left out. `choices`: the campaign's options.
+ * of magic (a shrine's blessing) are left out. `choices`: the campaign's options.
  * `holdsRune`: it holds a rune of its class's second list, so it has the tab before its first pick too (#2521).
+ * `kindredGives`: its kindred gives it a power, held or still to pick, so it has the tab whatever its class.
  */
-export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number, choices: Readonly<Record<string, string>> = {}, holdsRune = false): boolean {
+export function hasSpells(figures: Pick<Figures, 'klass' | 'filled'>, play: Pick<CharacterPlay, 'prepared'> | null, level: number, choices: Readonly<Record<string, string>> = {}, holdsRune = false, kindredGives = false): boolean {
   const caster = !!figures.klass?.spellcasting && slotsOf(figures.filled).some((n) => n > 0);
-  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level) || powersGroupOf(figures.klass, level, choices, holdsRune) !== null;
+  return caster || (play?.prepared.length ?? 0) > 0 || turnsAt(figures.klass, level) || powersGroupOf(figures.klass, level, choices, holdsRune) !== null || kindredGives;
 }
 
 /**
@@ -124,6 +131,7 @@ export function MagicTab({
   const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'book' } | { kind: 'patron'; patron: Patron } | { kind: 'arcana' | 'divinity' }>(null);
   const slots = slotsOf(figures.filled);
   const caster = !!figures.klass?.spellcasting && slots.some((n) => n > 0);
@@ -153,6 +161,7 @@ export function MagicTab({
     play,
     packSpells: facts.packSpells,
     cantrips: source.cantrips,
+    kindred: source.kindred.held,
     spellBook: character.spellBooks ?? character.spellBook,
     creation: character.creation,
     patrons,
@@ -209,12 +218,30 @@ export function MagicTab({
     const row = rowOf.get(key);
     return row ? <EntryPinStar db={db} user={user} character={character} name={choiceOf(row).name} kind="spell" pinKey={row.spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} named plain /> : null;
   };
+  // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`).
+  const { owed } = source.kindred;
+  const holder = { ...character, toFinish: toFinishOf(character.creation) };
+  const mayPick = isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder);
+  function pickKindred() {
+    if (mayPick) setPicking(true);
+    else blocked.explain('Ask your GM', `${character.name} is approved, so only your GM can pick the ${owed?.one ?? 'power'} now.`, tappedButton());
+  }
+  async function savePick(picked: readonly string[]) {
+    setPicking(false);
+    if (picked.length === 0) return;
+    const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: [...spellsKnown(character.spellBook), ...picked] });
+    // With no magic of its class, this pick was the whole step put off at creation.
+    const done = result.ok && !figures.klass?.spellcasting && holder.toFinish.includes('spells') ? await saveToFinish(db, user, character, 'spells', false) : result;
+    if (!done.ok) toast({ text: done.message, error: true });
+    // The book is on the character, not on its play row.
+    onCopied();
+  }
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
     if (row.power) {
       // A rune with no words says nothing of its limit: the app doesn't know it, so never "at will" (#2521).
       const uses = row.power.words ?? (row.power.rune ? '' : row.power.per === null ? 'at will' : lowerStart(usesWords({ count: row.times, per: row.power.per })));
-      return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level, row.power.rune), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
+      return { key: keyOf(row), name: choice.name, line: [facts.powerLine(row.level, row.power.rune, row.power.list), uses, facts.lineOf(choice)].filter(Boolean).join(', '), embers: row.embers, blocked: row.blocked !== null, power: powerIconOf(choice.entry?.data ?? {}) };
     }
     // The way memorised (MP-3, story 10), or the other way of a spell whose way is chosen at the cast (104-A2).
     const way = row.reversed ? `⇄ memorised as ${facts.reversedOf(choice)?.name || `${choice.name}, reversed`}` : row.reverse?.at === 'cast' && row.reverse.name ? `⇄ or ${row.reverse.name}` : '';
@@ -249,7 +276,7 @@ export function MagicTab({
             <h2 id="magic-spells" className="visually-hidden">
               Spells
             </h2>
-            {rows.length === 0 ? (
+            {rows.length === 0 && !owed ? (
               <RowList>
                 {/* Frame 04's sentence, only while nothing is chosen, so its first half holds (a choice waiting for
                     the rest says "Nothing ready" alone). */}
@@ -258,6 +285,7 @@ export function MagicTab({
             ) : (
               <PreparedSpells
                 spells={rows.map(listed)}
+                owed={owed && { title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }}
                 kind={kind}
                 star={starOf}
                 onOpen={setOpen}
@@ -303,6 +331,7 @@ export function MagicTab({
             staysReady={shown.always}
           />
         )}
+        {picking && owed && <SpellPicker title={startCapital(owed.one)} plan={owed.plan} start={NO_PICKS} level={character.level} tables={setting.all} onDone={(book) => void savePick(book)} onClose={() => setPicking(false)} />}
       </BookType>
       {/* Memorise (MP-3, 84-C1) for an arcane caster (`castingType: "arcane"`, mt-2), Pray (MP-4, 84-D1) for a divine
           one; a caster whose class names no casting kind keeps Prepare. Before the sheets it opens (Magic rules, Spell

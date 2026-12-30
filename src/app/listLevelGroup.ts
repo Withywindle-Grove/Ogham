@@ -1,6 +1,7 @@
 // The group at a class's list level, its screen side (the magic loop, MG2; page 68): what the Magic tab and Prepare read from the class
 // (`cantripGroupOf`, MG1) and the book, and Prepare's words for the group.
 import { cantripGroupOf } from '../modules/characters/firstSpells.ts';
+import { kindredMagicOf, type KindredMagic } from '../modules/characters/kindredPowers.ts';
 import type { PrepareLevel, TabCantrips } from '../modules/characters/magicView.ts';
 import { holdsRunes, type PowersFrom } from '../modules/characters/powers.ts';
 import { spellsKnown } from '../modules/characters/spellBook.ts';
@@ -13,6 +14,16 @@ export const powersFrom = (setting: CampaignSetting, figures: { klass: PowersFro
 
 /** Whether the character holds a rune of its class's second list (#2521), for `hasSpells`. */
 export const runesHeld = (setting: CampaignSetting, figures: { klass: PowersFrom['klass'] }, character: Holder): boolean => holdsRunes(powersFrom(setting, figures, character), spellsKnown(character.spellBook));
+
+/** What the character's kindred gives it (`kindredMagicOf`); `shown`: the spells its class shows already. */
+export const kindredMagic = (setting: CampaignSetting, figures: { klass: PowersFrom['klass']; race: PowersFrom['klass'] }, character: Holder, shown?: ReadonlySet<string>): KindredMagic =>
+  kindredMagicOf({ ...powersFrom(setting, figures, character), race: figures.race }, spellsKnown(character.spellBook), shown);
+
+/** Whether the kindred gives the character any power, held or owed, for `hasSpells`. */
+export const kindredGives = (...of: Parameters<typeof kindredMagic>): boolean => {
+  const { held, owed } = kindredMagic(...of);
+  return held.length > 0 || owed !== null;
+};
 
 /**
  * The class's cantrip group (`cantripGroupOf`, MG1) and the book's spells at its list level, in the book's order (MG2):

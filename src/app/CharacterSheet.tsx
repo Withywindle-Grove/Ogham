@@ -1041,6 +1041,7 @@ export function CharacterSheet({
       gm={gm}
       weaponSkills={sheetOf.weaponSkills}
       expertise={sheetOf.expertise}
+      spellBook={sheetOf.spellBook}
       onSaved={() => setVersion((v) => v + 1)}
       notice={!!host}
     />
