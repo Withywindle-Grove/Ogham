@@ -26,7 +26,7 @@
   font-weight: var(--weight-book-name);
 }
 
-/* The caller's Nay and Abstain: they look unavailable (97-P28) and say why on a tap. */
+/* Nay and Abstain for the one who called the vote: they look unavailable (97-P28) and say why on a tap. */
 .vote-tile__choice--closed {
   opacity: 0.4;
 }

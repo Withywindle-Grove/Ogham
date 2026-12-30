@@ -159,6 +159,15 @@ describe('the pipeline holds its secrets tightly (#1598)', () => {
 })
 
 describe('workflow files', () => {
+  // Purpose: a download from GitHub that goes silent stops after a minute, so the checkout can try again, in every
+  // job of every workflow (29 Dec 2026: two silent downloads each used up a job's 30 minutes).
+  it.each(files)('%s stops a silent git download after a minute', (f) => {
+    const text = readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n')
+    const top = text.slice(0, text.indexOf('\njobs:\n') + 1)
+    expect(top).toContain("\nenv:\n  GIT_HTTP_LOW_SPEED_LIMIT: '1000'\n  GIT_HTTP_LOW_SPEED_TIME: '60'\n")
+    expect(text.match(/GIT_HTTP_LOW_SPEED_/g)).toHaveLength(2)
+  })
+
   it('a one-line run command with ": " in it is caught', () => {
     expect(badOneLiners('    steps:\n      - run: echo "a: b"\n')).toEqual([2])
     expect(badOneLiners('      - run: |\n          echo "a: b"\n')).toEqual([])

@@ -47,7 +47,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
+import { ButtonRow, Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -604,14 +604,7 @@ function GmRequestCardBody({
           </button>
         )}
         {entering && <EscapeRollCard request={request} forName={who === 'The party' ? 'the party' : who} onEnter={enterFor} />}
-        <div className="request__chips" role="group" aria-label="Outcome">
-          <Chip pressed={out} onClick={() => setOut(true)}>
-            Out safely
-          </Chip>
-          <Chip pressed={!out} onClick={() => setOut(false)}>
-            Lost below
-          </Chip>
-        </div>
+        <ButtonRow<'out' | 'lost'> label="Outcome" options={[{ value: 'out', label: 'Out safely' }, { value: 'lost', label: 'Lost below' }]} value={out ? 'out' : 'lost'} onChange={(picked) => setOut(picked === 'out')} />
         <div className="field">
           <label htmlFor={noteId}>
             <SmallName>A note for them</SmallName>
@@ -629,6 +622,7 @@ function GmRequestCardBody({
               })
             }
           >
+            <Icon name="messages" size={20} />
             Send
           </button>
         </div>

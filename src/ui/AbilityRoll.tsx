@@ -13,7 +13,7 @@ import { RowValue } from './parts.tsx';
 
 /**
  * A List row's value props for an ability's roll (`ListRow`'s `value`, `valueLead`, `valueMarkAt`): the chance in the
- * skill's style with the die's 16 px glyph before it ("2-in-6", "35%") or inside it ("5+ on d6"), as a Skills row has it.
+ * skill's style with the die's 16 px glyph before it ("2-in-6", "35%") or inside it ("5+ on 1d6"), as a Skills row has it.
  */
 export function rollRowValue(roll: AbilityRoll): { value: string; valueLead: ReactNode; valueMarkAt: number } {
   const figure = abilityRollFigure(roll);

@@ -361,13 +361,10 @@ type FootRow = {
 };
 
 /**
- * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the names pinned, which leave
- * the sheet's own lines (pg28-3), and the Move up and Move down rows for a pinned one's own pop-up (pg28-7), given the
- * names of every ability and trait the sheet has.
+ * The pins the Player tab hands its hosted sheet (row P3; page 28, approved 2026-11-20): the star of an ability's or
+ * a trait's pop-up.
  */
 export type SheetPins = {
-  names: readonly string[];
-  moves: (name: string, all: readonly string[]) => ReactNode;
   /** The Pin star for an ability's or a trait's entry, beside its ✕ (row P4; euf-2, page 26's fix 1). */
   star: (name: string) => ReactNode;
 };
@@ -1525,7 +1522,7 @@ function SheetView({
   const skills = skillsOf(
     figures.filled,
     figures.klass,
-    figures.notes,
+    figures.skillTargets,
     rulesSets,
     { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
   );
@@ -2239,10 +2236,10 @@ function SheetView({
       {skillsNote && <p className="reading auth__meta">{skillsNote}</p>}
       <RowList dotted>
         {skills.map((s) => {
-          const tag = s.byRace ? raceWord : s.raceNote || undefined;
+          const tag = s.byRace ? raceWord : s.atTimes?.map((t) => `${t.shown} when ${t.when}`).join("; ");
           // ch-1 (frame P1 of december/14): the chevron, as the row opens the skill's sheet, and the die's glyph
           // beside the odds when the odds say which die (2-in-6 on a d6; a percentage on d100). A skill rolled the
-          // target or higher on one die reads "5+ on", the glyph, "d6", the glyph inside the figure (tfs-3; row C14).
+          // target or higher on one die reads "5+ on", the glyph, "1d6", the glyph inside the figure (tfs-3; row C14).
           const sides = s.chance?.sides;
           const target = targetFigure(s.shown, sides);
           return (
@@ -2452,8 +2449,6 @@ function SheetView({
         onOpen={(key) => setEntry(pickedGroups.flatMap((g) => g.entries).find((e) => e.key === key) ?? null)}
       />
     ) : null;
-  // The abilities and traits pinned to the Player tab (row P3; pg28-3).
-  const pinnedHere = new Set(hosted && pins ? pins.names : []);
   // Every ability and trait the foot's rows hold, and each trait picked from a list (its "Picked:" chip, its Details
   // line): an entry of one of them is pinnable (euf-2; fx2-1 item 8, the picked one lacked the star). The patron has
   // none (B1).
@@ -2850,7 +2845,6 @@ function SheetView({
         skill={skill}
         roll={skillRoll(skill.code)}
         classAt={classAt}
-        raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
         expertise={expertiseOf(skill)}
         source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
       />
@@ -2964,12 +2958,8 @@ function SheetView({
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           asSheet
-          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
-          // and a pinned one's ends with the moves, "Order" (pg28-7; fx2-1 item 4, frame 72-B1).
+          // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1).
           {...(pins && pinnableNames.has(entry.name) ? { headAction: pins.star(entry.name) } : {})}
-          {...(pins && pinnedHere.has(entry.name)
-            ? { extra: pins.moves(entry.name, [...pinnableNames]) }
-            : {})}
         />
       )}
       {askingBonus &&

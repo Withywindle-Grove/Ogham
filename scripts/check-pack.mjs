@@ -22,7 +22,7 @@ import { exceptClassNotes } from './pack-equipment.mjs';
 import { weaponBarAndArmourLibraryNotes } from './pack-weapon-bars.mjs';
 import { repeatedSentenceNotes } from './pack-repeated-sentence.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
-import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
+import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs'; import { noDefaultLines, noDefaultNotes } from './pack-no-default.mjs'; // PB1 (#2545)
 import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, sheetFieldsOf, ungatedHomes } from './pack-sheet-fields.mjs';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
@@ -141,8 +141,8 @@ async function checkOne(path) {
   // Sheet fields for some classes or kindreds only (cs-3), and a field from a table players can't read.
   // (An overlay's field for a class of the pack it requires isn't wrong alone: only the stack shows the class.)
   notes.push(...fieldGateNotes(entries, false, requiredIds(file).length > 0));
-  // An option's `manual` that isn't true or false (ex-7).
-  notes.push(...manualNotes(entries), ...manualAppliedNotes([{ entries, file }]));
+  // An option's `manual` that isn't true or false (ex-7); its `noDefault` mark (PB1, #2545).
+  notes.push(...manualNotes(entries), ...noDefaultNotes(entries), ...manualAppliedNotes([{ entries, file }]));
   // The printed sheet's fields (sr-10): the list's shape and its option gates.
   notes.push(...sheetFieldNotes(file, entries.filter((e) => e.kind === 'option')));
   // A gated printed field homed in a layout field with no gate: the sheet would show it with the option off (of-9).
@@ -190,9 +190,8 @@ async function checkOne(path) {
   // Every option the app doesn't apply yet (ex-7): listed, not a fault; the app shows them as "Run by hand".
   const manual = manualOptions(entries);
   if (manual.length > 0)
-    console.log(
-      `\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`,
-    );
+    console.log(`\nRun by hand, the app doesn't apply these yet (${manual.length}):\n${manual.map((m) => `  - ${m}`).join("\n")}`);
+  for (const line of noDefaultLines(entries)) console.log(line); // The options a new campaign must pick (brl-3): listed, not a fault.
 
   // Tables with no description (07, G-44; #592): a list, so the Pack Creator fills each; the GM's list shows a bare name.
   const bare = tablesWithoutDescription(file);

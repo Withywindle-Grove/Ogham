@@ -76,6 +76,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(notes.join(' ')).toMatch(/usage should be.*scrollCopy\.onFailure should be.*scrollCopy\.when should be/);
   });
 
+  // Purpose (#2520): a power's limit may be a count, a count with the book's words, or the words alone; empty words, and
+  // words beside half a count, are named.
+  it("takes a limit in the book's words, with a count or alone", () => {
+    const notesOf = (usage) => magicTabNotes(fen({ spells: [{ id: 'mist', usage }] }));
+    const text = 'Once per traveller';
+    for (const good of [{ per: 'day', times: 1 }, { per: 'day', times: 1, text }, { per: 'week', byLevel: [{ level: 1, times: 1 }], text }, { text }]) expect(notesOf(good), JSON.stringify(good)).toEqual([]);
+    for (const wrong of [{ text: '' }, { text: 7 }, { text, per: 'day' }, { text, times: 1 }, { per: 'day', times: 1, text: '' }]) expect(notesOf(wrong), JSON.stringify(wrong)).toEqual([expect.stringMatching(/usage should be .*or \{ text \} alone\./)]);
+  });
+
   // Purpose (#1293): a reversed form's own text may be words, blocks, or either by class; anything else is named.
   it('notes a reversed text that is neither words nor blocks', () => {
     const notesOf = (text) => magicTabNotes(fen({ spells: [{ id: 'mist', reversed: { name: 'Clear air', text } }] }));

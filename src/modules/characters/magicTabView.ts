@@ -203,7 +203,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
         always,
         embers: always && r.usesPerDay === undefined ? null : { left: r.left, spent: r.cast },
         reverse: r.power ? null : spellReverse(input.spellData(r.spell), input.classKeys, reverseAt),
-        blocked: held === 'withheld' ? held : r.offersCast ? held : 'spent',
+        blocked: held === 'withheld' || !r.spent ? held : 'spent',
       };
     }),
   );

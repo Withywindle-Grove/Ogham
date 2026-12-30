@@ -20,6 +20,7 @@ import {
   renameProfile,
   restoreCampaign,
   retireCampaign,
+  removePlayer,
   revokeInvite,
   setActiveCharacter,
   setSigil,
@@ -651,6 +652,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't create an invite", 'playerA', createInvite, (w) => ({ campaignId: w.campaignId }), false),
   rule('the GM can revoke an invite', 'gm', revokeInvite, async (w) => ({ campaignId: w.campaignId, inviteId: (await w.freshInvite()).id }), true),
   rule("a player can't revoke an invite", 'playerA', revokeInvite, async (w) => ({ campaignId: w.campaignId, inviteId: (await w.freshInvite()).id }), false),
+  // The GM removes a player (#2453).
+  rule('the GM can remove a player', 'gm', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), true),
+  rule("the GM can't remove themselves", 'gm', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('gm'), closeLinks: true }), false),
+  rule("a player can't remove another player", 'playerA', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerB'), closeLinks: true }), false),
+  rule("a player can't remove themselves", 'playerA', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), false),
+  rule("an outsider can't remove a player", 'outsider', removePlayer, async (w) => ({ campaignId: await w.freshPlayersCampaign(), userId: w.userId('playerA'), closeLinks: true }), false),
+
   rule('a newcomer with a valid code can join', 'newcomer', redeemInvite, async (w) => ({ code: (await w.freshInvite()).code }), true),
 
   rule('a player can make their own character active', 'playerA', setActiveCharacter, (w) => ({ campaignId: w.campaignId, character: w.wren }), true),
@@ -1876,9 +1884,14 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can say no to a switch', 'gm', refuseCharacterSwitch, askedSwitch, true),
   rule("a player can't say no to a switch", 'playerA', refuseCharacterSwitch, askedSwitch, false),
   rule("an outsider can't say no to a switch", 'outsider', refuseCharacterSwitch, askedSwitch, false),
-  // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
+  // Votes and secret ballots (M8 of the Scene build, #1660; #2495): any player calls as their own character, a player votes,
+  // whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
-  rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),
+  rule("a player who isn't the caller can call a vote", 'playerB', callSceneVote, async (w) => {
+    const { other } = await w.freshCaller();
+    return { campaignId: other.campaignId, caller: other };
+  }, true),
+  rule("a player can't call a vote as another's character", 'playerB', callSceneVote, askTheParty, false),
   rule("the GM can't call a vote", 'gm', callSceneVote, askTheParty, false),
   rule("an outsider can't call a vote", 'outsider', callSceneVote, askTheParty, false),
   rule('a player can give their ballot', 'playerB', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), true),

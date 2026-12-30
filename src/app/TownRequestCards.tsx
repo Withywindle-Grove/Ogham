@@ -197,6 +197,7 @@ export function GmSellCard({ request, who, trade, onAnswer }: { request: Request
             onAnswer({ kind: 'offer', price: offer.trim(), note: note.trim() }, `Offered ${who} ${offer.trim()}`);
           }}
         >
+          <Icon name="two-coins" size={20} />
           Offer
         </button>
       </div>

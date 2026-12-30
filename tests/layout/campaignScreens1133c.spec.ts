@@ -156,13 +156,13 @@ for (const size of [
       await shot(page, 'join', size.width);
     });
 
-    // Purpose: Remove from a character's ⋯ opens the panel; Download a copy, Remove and Cancel draw their icons (R3-41).
+    // Purpose: Remove character from a character's ⋯ opens the panel; Download a copy, Remove and Cancel draw their icons (R3-41).
     test("the GM's Remove panel: its three buttons draw their icons", async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
       await openTab(page, 'Players');
       await page.getByRole('button', { name: 'More for Wren of the Lantern Wardens' }).click();
-      await page.getByRole('button', { name: 'Remove', exact: true }).click();
+      await page.getByRole('button', { name: 'Remove character', exact: true }).click();
       const panel = page.getByRole('group', { name: /^Remove Wren of the Lantern Wardens/ });
       await expect(panel).toBeVisible();
       for (const name of [/^Download a copy/, /^Remove/, /^Cancel$/]) await expect(panel.getByRole('button', { name }).locator('svg.icon:first-child')).toHaveCount(1);

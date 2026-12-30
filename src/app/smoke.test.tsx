@@ -473,9 +473,22 @@ describe("the GM's Campaign screen", () => {
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
     await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {
@@ -1599,10 +1612,10 @@ describe('invites', () => {
     expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
-    // The Skills book says the odds as a percent (ptb-3): 2 of the 6 faces.
+    // The Skills book says the odds in the pack's form (#2532).
     const skills = await openBook(user, 'Skills');
     await user.click(skills.getByRole('button', { name: 'Hide in reeds' }));
-    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('33% or lower');
+    expect(skills.getByRole('article', { name: 'Hide in reeds' }).textContent).toContain('2-in-6');
     await user.click(skills.getByRole('button', { name: 'Back to Skills' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water' }));
     expect(skills.getByRole('article', { name: 'Listen at water' }).textContent).toContain('Your GM rolls this one secretly and tells you what happens.');

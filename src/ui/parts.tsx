@@ -386,7 +386,7 @@ export function PinStar({ pinned, onToggle, name, of, plain = false, className }
  * glyph) before them (ch-1) or inside them at `markAt` (tfs-3); with `figure`, the Sheet row's figure. `ListRow` draws
  * it; a chance's figure placed outside the row's own place uses it too, so it reads one way everywhere: at the end of a
  * Pinned block's second line and in an ability's Roll line (plf-8, plf-9; page 53). With `said`, a screen reader hears
- * that in place of the words ("5 or more on d6" for "5+ on d6"). Nothing when there is no value.
+ * that in place of the words ("5 or more on d6" for "5+ on 1d6"). Nothing when there is no value.
  */
 export function RowValue({ value, lead, markAt = 0, figure = false, said }: { value: ReactNode; lead?: ReactNode; markAt?: number; figure?: boolean; said?: string }) {
   if (value === undefined || value === null || value === '') return null;
@@ -475,7 +475,7 @@ export function ListRow({
   valueLead?: ReactNode;
   /**
    * Where the value's mark sits inside the value's words, as a place in them (tfs-3, page M1 of 2026-11-19): a skill
-   * rolled the target or higher reads "5+ on", the die's glyph, "d6", so its value "5+ on d6" puts the mark at 6. Absent
+   * rolled the target or higher reads "5+ on", the die's glyph, "1d6", so its value "5+ on 1d6" puts the mark at 6. Absent
    * or 0: before the value (ch-1). Only for a value in words; what is heard and the figure's size stay the words'.
    */
   valueMarkAt?: number;

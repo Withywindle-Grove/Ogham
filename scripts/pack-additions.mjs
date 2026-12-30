@@ -391,6 +391,15 @@ function knownNotes(where, spellcasting, file, classId) {
   return notes;
 }
 
+/** `spellcasting.runesListId` (#2521): the class's second list of powers, for a class with `known` powers and no slots. */
+function runesListNotes(where, spellcasting, file, lenient) {
+  const id = spellcasting.runesListId;
+  if (id === undefined) return [];
+  if (!isText(id)) return [`${where}: spellcasting.runesListId should be the id of one spell list.`];
+  if (lenient || spellListIds(file).has(id.trim())) return [];
+  return [`${where}: spellcasting.runesListId "${id}" isn't a spell list in this pack (name a required pack in meta.requires if it's theirs), so the class's runes don't show.`];
+}
+
 /** A memorise the reader takes (cantripGroupOf): "all", or a whole number of 1 or more. */
 const isMemorise = (value) => value === 'all' || (isWhole(value) && value >= 1);
 
@@ -437,9 +446,10 @@ function listLevelsOf(file, listId, classId) {
 /** `progression[].armourClass` and `extra` (G-61); `skills.mode: "points"` (G-66). */
 function classNotes(file) {
   const notes = [];
+  const lenient = hasRequires(file);
   for (const entry of entriesOf(file, 'classes')) {
     const where = `classes: "${label(entry)}"`;
-    if (isObject(entry.spellcasting)) notes.push(...knownNotes(where, entry.spellcasting, file, entry.id));
+    if (isObject(entry.spellcasting)) notes.push(...knownNotes(where, entry.spellcasting, file, entry.id), ...runesListNotes(where, entry.spellcasting, file, lenient));
     for (const row of (Array.isArray(entry.progression) ? entry.progression : []).filter(isObject)) {
       const at = `${where}: level ${row.level ?? '?'}`;
       for (const [old, now] of Object.entries(OLD_PROGRESSION_KEYS)) if (row[old] !== undefined) notes.push(`${at}: ${old} isn't a progression field; write ${now}.`);

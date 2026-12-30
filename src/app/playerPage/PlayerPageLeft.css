@@ -29,3 +29,9 @@
   border-radius: var(--radius-card);
   background: none;
 }
+
+/* The arrow keys move this row: its hidden slider has the focus, so the row shows the frame. */
+.player-left .sortable__row:has(> .sortable__handle:focus-visible) {
+  outline: 3px solid var(--outline);
+  outline-offset: 2px;
+}

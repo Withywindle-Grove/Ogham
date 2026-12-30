@@ -4,8 +4,8 @@
 //   On the full sheet's own page (from the menu's "Full character sheet") each skill row shows, left to right, its name,
 //   the die's glyph, its odds and a chevron; the glyph sits on the odds' line, the row is a 44 px target, and nothing
 //   runs off a 375 px phone, in light and dark. (The Player tab's own list went with #1850; its skills are a book.)
-//   A skill rolled the target or higher on one die (Hark) reads "N+ on", the glyph, "dN" instead (tfs-3, plan
-//   test-feedback-2026-11-19 row C14; changed on Francis's yes, 2026-11-20).
+//   A skill rolled the target or higher on one die (Hark) reads "N+ on", the glyph, "1dN" instead (tfs-3, plan
+//   test-feedback-2026-11-19 row C14; "1dN" since #2532, Francis, 2026-12-29).
 //   No text under 14 px, no sideways scroll and no serious accessibility problem in the Skills section.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -34,7 +34,7 @@ async function checkRows(skills: Locator, width: number) {
     expect(r!.height).toBeGreaterThanOrEqual(44);
     expect(r!.x + r!.width).toBeLessThanOrEqual(width);
     // Name, then the glyph with the odds, then the chevron (frame P1): the glyph ends before the odds' words begin; for
-    // a target ("N+ on", the glyph, "dN"; tfs-3) the glyph sits between the two parts of the words.
+    // a target ("N+ on", the glyph, "1dN"; #2532) the glyph sits between the two parts of the words.
     const words = await value.evaluate((el) =>
       [...el.childNodes]
         .filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
@@ -47,7 +47,7 @@ async function checkRows(skills: Locator, width: number) {
     );
     expect(g!.x).toBeGreaterThanOrEqual(v!.x);
     if (/^\d+\+ on$/.test(words[0]!.text)) {
-      expect(words.map((w) => w.text)).toEqual([words[0]!.text, `d${await glyph.getAttribute('data-die')}`]);
+      expect(words.map((w) => w.text)).toEqual([words[0]!.text, `1d${await glyph.getAttribute('data-die')}`]);
       expect(words[0]!.right).toBeLessThanOrEqual(g!.x);
       expect(g!.x + g!.width).toBeLessThanOrEqual(words[1]!.x);
     } else {
