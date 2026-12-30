@@ -6,6 +6,13 @@
   min-inline-size: 0;
 }
 
+/* The GM's keeps one width, however long the item's true name is (#2682). */
+@media (min-width: 700px) {
+  .dialog:has(> .left-item--gm) {
+    inline-size: min(var(--popup-width-answer), 100%);
+  }
+}
+
 .left-item p {
   margin: 0;
 }

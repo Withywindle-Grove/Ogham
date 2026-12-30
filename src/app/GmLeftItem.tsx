@@ -1,7 +1,8 @@
 // An item that a player left at a service, as the GM answers it (#2265; docs/specs/town.md, TWN9; mockup M134, approved
-// 2026-12-27): who left it and for what, the book's words, the days, the answer in the GM's own words, Not available and
-// Save. The player reads the answer from the ready day on (twn-40); until then their screen says nothing of it. Saved
-// with no answer, it can be written later: the item stands in the service's list on the GM's page until it is collected.
+// 2026-12-27): what it really is, when players know it by its face alone (#2682; twn-81, approved 2026-12-30), who left it
+// and for what, the book's words, the days, the answer in the GM's own words, Not available and Save. The player reads
+// the answer from the ready day on (twn-40); until then their screen says nothing of it. Saved with no answer, it can be
+// written later: the item stands in the service's list on the GM's page until it is collected.
 import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { PartyMember } from '../core/party.ts';
@@ -10,6 +11,7 @@ import type { Denomination } from '../modules/inventory/coinWords.ts';
 import { refuseLeftItem, setReady, type GmLeftItem as LeftItem } from '../modules/requests/townLeftItems.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { GmLine } from '../ui/GmLine.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { daysWords, LEFT_WORDS } from './leftItemWords.ts';
@@ -57,7 +59,8 @@ export function GmLeftItem({ db, user, campaignId, item, who, coins, onClose }: 
 
   return (
     <Dialog label={item.item} onClose={onClose}>
-      <div className="left-item">
+      <div className="left-item left-item--gm">
+        {item.trueName && <GmLine>{`${item.trueName.replace(/\.$/, '')}.`}</GmLine>}
         <div className="left-item__who">
           <span aria-hidden="true">
             <Portrait db={db} campaignId={campaignId} assetId={who.portraitAssetId} name={who.name} size="small" />

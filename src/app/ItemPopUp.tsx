@@ -63,6 +63,8 @@ export interface PackPart {
   price: { label: string; value?: string | undefined } | null;
   /** A bag's Empty; null for a thing that holds nothing, or where the reader may not. */
   onEmpty: ((button: Element) => void) | null;
+  /** What a service in a town answered on it (#2682), after the words. */
+  answers: ReactNode;
   /** The GM's own rows and what a starting count is rolled with, between the words and the places. */
   rows: ReactNode;
   places: readonly PlaceTile[];
@@ -163,6 +165,7 @@ export function ItemPopUp({
       places={
         pack && (
           <>
+            {pack.answers}
             {pack.rows}
             {pack.places.length > 0 && <PlaceTiles label={`Move ${name} to`} places={pack.places} />}
           </>
