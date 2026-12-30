@@ -1,0 +1,1 @@
+- 2026-12-30 — [testing] [ip] The private-names scan of a pull request reads the new files' names of every commit, merges included, not only the end result's (#2099; `scripts/check-names.mjs`) — Francis, 12:53 UTC, "Yes to all" (the fifteen small changes, number 15): a file renamed or deleted by a later commit keeps its old name in the public history.

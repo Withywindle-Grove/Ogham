@@ -23,6 +23,7 @@ import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasur
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
+import { levelDrawings } from './fakeDb/levelDrawings.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
@@ -159,6 +160,7 @@ export interface FakeWorld {
     | 'way_reveals'
     | 'door_states'
     | 'level_door_ties'
+    | 'level_drawings'
     | 'group_sights'
     | 'encounter_answers'
     | 'character_lights'
@@ -388,6 +390,7 @@ export function createFakeDb(): FakeWorld {
     door_states: [],
     // M11 (…_m11_1791_dungeon_doors.sql): which door is which way, and what each group saw (the GM's alone).
     level_door_ties: [],
+    level_drawings: [],
     group_sights: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
     encounter_answers: [],
@@ -555,8 +558,9 @@ export function createFakeDb(): FakeWorld {
     if (copyRow) copyRow.visibility = 'gm';
   };
   // A take-back on a grid: counted, and the players' copies of it held back (one group's, or every group's: null).
-  // mirrors: private.hide_level_copies from 20261224010000_fix_1925_send_after_take_back.sql
+  // mirrors: private.hide_level_copies from 20270102001070_maps_1590_1619_1863.sql
   const hideLevelCopies = (gridId: unknown, group: number | null) => {
+    drawingsOfLevels.empty(gridId, group);
     levelTakeBacks.set(String(gridId), (levelTakeBacks.get(String(gridId)) ?? 0) + 1);
     const level = tables.level_grids.find((g) => g.id === gridId);
     if (level?.view_asset_id) holdCopy(level.view_asset_id);
@@ -571,12 +575,31 @@ export function createFakeDb(): FakeWorld {
       if (g.campaign_id === after.campaign_id && !g.replaced && !g.undone && secret && tables.places.some((p) => p.id === g.place_id && p.pack_id === after.pack_id)) hideLevelCopies(g.id, null);
     }
   };
+  // The same way hidden again: its steps may be in a drawing, on any live level of its adventure (#1863).
+  // mirrors: private.empty_drawings_when_way_hidden from 20270102001070_maps_1590_1619_1863.sql
+  const emptyDrawingsWhenWayHidden = (before: Row, after: Row) => {
+    if (before.shown !== true || before.undone === true || (after.shown === true && after.undone !== true)) return;
+    for (const g of tables.level_grids) {
+      if (g.campaign_id !== after.campaign_id || g.replaced || g.undone || !tables.places.some((p) => p.id === g.place_id && p.pack_id === after.pack_id)) continue;
+      // Only a level that the app draws: it has no map file, or a drawing was sent.
+      if (g.asset_id && !tables.level_drawings.some((d) => d.grid_id === g.id)) continue;
+      // Those with a secret door, or a door tied to the way, are counted and emptied by the two rules beside this one.
+      if ((g.doors as Row[]).some((d) => d.secret === true)) continue;
+      if (tables.level_door_ties.some((t) => t.grid_id === g.id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id || doorsOfLevels.wasOnce(t.pack_id, tie.route, after.route_entry_id)))) continue;
+      levelTakeBacks.set(String(g.id), (levelTakeBacks.get(String(g.id)) ?? 0) + 1);
+      drawingsOfLevels.empty(g.id, null);
+    }
+  };
   // Like the trigger private.hide_players_copy (HO-1; per group since HO-2, …_ho2_dm_copy_per_group.sql): a change that shrinks what players
   // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
   // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
   // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
   const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
-    if (table === 'way_reveals') hideCopiesWhenWayHidden(before, after);
+    if (table === 'way_reveals') {
+      emptyDrawingsWhenWayHidden(before, after);
+      hideCopiesWhenWayHidden(before, after);
+    }
+    if (table === 'level_grid_views') drawingsOfLevels.pictureTied(after);
     // A copy untied from its grid, or from its group (HO-2: a later tie, or the tie undone), is held back too.
     if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) holdCopy(before.view_asset_id);
     if (table === 'level_grid_views' && before.asset_id && (before.asset_id !== after.asset_id || (after.undone === true && before.undone !== true))) holdCopy(before.asset_id);
@@ -2621,6 +2644,7 @@ export function createFakeDb(): FakeWorld {
     const steps = path as [number, number][];
     return steps.every((s, i) => i === 0 || Math.max(Math.abs(s[0] - steps[i - 1]![0]), Math.abs(s[1] - steps[i - 1]![1])) === 1);
   };
+  const drawingsOfLevels = levelDrawings(tables, { isGm: isGmOf, paintedBefore, holdCopy, replaced: (asset) => replacedCopies.add(asset) });
   // A dungeon's doors (M11, #1791): what the functions below share.
   const doorsOfLevels = dungeonDoors<Tag>(tables, {
     me,
@@ -5737,6 +5761,7 @@ export function createFakeDb(): FakeWorld {
         const row: Row = { id: newId('level-grid-view'), campaign_id: level.campaign_id, grid_id: level.id, group_number: group, asset_id: asset ?? null, undone: false, version: 1, created_by: me(), created_at: at, updated_at: at };
         tables.level_grid_views.push(row);
         log('level_grid_views', null, structuredClone(row), tag);
+        drawingsOfLevels.pictureTied(row);
         show();
         return copy(row);
       }
@@ -5746,6 +5771,8 @@ export function createFakeDb(): FakeWorld {
       show();
       return copy(live);
     },
+    // Like public.send_level_drawing (map.sendDrawing, #1863): a group's drawing of a level that the app draws; unlogged.
+    send_level_drawing: (args) => drawingsOfLevels.send(args),
     // Like public.step_party and public.place_party (DM-C): a group's move on a live grid, the GM's; its feet, the
     // clock's seconds and every square it cleared (the path's own included).
     step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
@@ -5789,8 +5816,9 @@ export function createFakeDb(): FakeWorld {
     // Like public.level_for_players (DM-C): a level as players see it, or null when the reader doesn't know it: the
     // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
-    // walls, only that it is a found map (#1816); `fresh`: when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20261226021642_scene_2045_no_room_numbers.sql
+    // walls, only that it is a found map (#1816); one that the app draws neither, nor that it was found (#1863); `fresh`:
+    // when the newest of the squares seen was first seen.
+    // mirrors: public.level_for_players from 20270102001070_maps_1590_1619_1863.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
@@ -5815,14 +5843,16 @@ export function createFakeDb(): FakeWorld {
       for (const m of tables.grid_moves.filter((m) => m.campaign_id === level.campaign_id && !m.undone && groups.includes(Number(m.group_number))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))))
         newest.set(Number(m.group_number), m);
       // HO-2: each of the reader's groups' own copy, shown or held back.
-      const views = tables.level_grid_views
+      const pictures = tables.level_grid_views
         .filter((v) => v.grid_id === level.id && !v.undone && groups.includes(Number(v.group_number)))
         .flatMap((v) => {
           const asset = tables.assets.find((a) => a.id === v.asset_id);
           const back = held || asset?.visibility === 'gm';
           return asset ? [{ group: Number(v.group_number), view: back ? null : String(asset.id), held: back }] : [];
-        })
-        .sort((a, b) => a.group - b.group);
+        });
+      const drawings = drawingsOfLevels.copies(level.id, groups, held);
+      const byApp = drawings.length > 0;
+      const views = [...pictures, ...drawings].sort((a, b) => a.group - b.group);
       const shownCopy = views[0]?.view ?? null;
       const data = {
         grid: level.id,
@@ -5835,11 +5865,12 @@ export function createFakeDb(): FakeWorld {
         view: shownCopy,
         held: views[0]?.held ?? false,
         views,
-        found,
+        drawn: byApp,
+        found: found && !byApp,
         fresh: [...first.values()].sort().at(-1) ?? null,
-        squares: found ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+        squares: found || byApp ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
         ...drawn,
-        ...(found ? { walls: [] } : {}),
+        ...(found || byApp ? { walls: [] } : {}),
         markers: [...newest.values()].filter((m) => m.grid_id === level.id).sort((a, b) => Number(a.group_number) - Number(b.group_number)).map((m) => ({ group: m.group_number, col: m.at_col, row: m.at_row })),
       };
       return { data, error: null };

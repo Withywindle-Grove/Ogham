@@ -15,7 +15,7 @@ import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
-import { STORED_LISTS } from './storedLists.ts';
+import { STORED_LISTS, STORED_OPTION_ORDER } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
 import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
@@ -558,7 +558,8 @@ export function readPackJson(fileText: string): ReadResult {
   if (entries.length === 0) return { ok: false, message: 'The pack has no entries to import.' };
   // The keys the library stores a pack's parts and groups under (storedLists.ts) are the app's, never the file's meta.
   for (const reserved of STORED_LISTS.filter((k) => meta[k] !== undefined)) {
-    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`);
+    const instead = reserved === STORED_OPTION_ORDER ? 'The order of the "options" list is kept.' : `Write the pack's ${reserved.slice(1)} as a top-level "${reserved.slice(1)}" list.`;
+    warnings.push(`meta.${reserved} is a name ${BRAND.appName} keeps for itself; it was left out. ${instead}`);
   }
 
   // Hooks are checked against the spec at import (docs/07): the pack still imports, and the preview says what's off.
