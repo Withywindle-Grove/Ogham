@@ -120,6 +120,28 @@ export function isFitted(view: View, picture: Size, frame: Size, options: FitOpt
   return view.scale <= minScale(picture, frame, options) * (1 + 1e-6);
 }
 
+/** A tap area on the map, on each side: 44 px on the screen, whatever the zoom. */
+export const PIN_TAP = 44;
+
+/** Where a pin shows in the frame: its x and y are percentages of the picture (07 §9, `pins`). */
+export function pinPoint(pin: Point, view: View, picture: Size): Point {
+  return { x: view.x + (pin.x / 100) * picture.width * view.scale, y: view.y + (pin.y / 100) * picture.height * view.scale };
+}
+
+/** The pin a tap at a point of the frame means (#2389): one whose tap area holds the point; of several, the nearest. */
+export function pinAt<P extends Point>(pins: readonly P[], at: Point, view: View, picture: Size): P | null {
+  if (!usable(picture)) return null;
+  let best: { pin: P; far: number } | null = null;
+  for (const pin of pins) {
+    const shown = pinPoint(pin, view, picture);
+    const dx = Math.abs(at.x - shown.x);
+    const dy = Math.abs(at.y - shown.y);
+    const far = Math.hypot(dx, dy);
+    if (dx <= PIN_TAP / 2 && dy <= PIN_TAP / 2 && (!best || far < best.far)) best = { pin, far };
+  }
+  return best?.pin ?? null;
+}
+
 /** One arrow key moves the picture this share of the frame's width or height. */
 export const KEY_PAN_SHARE = 0.1;
 

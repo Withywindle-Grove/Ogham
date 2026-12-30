@@ -14,6 +14,8 @@
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
 // The GM's key (FX3-6, fx3-6): given one, the numbered places at the right of the picture (under it on a
 // phone), the party's row marked, each a tap that reads its place ahead (#2387; mbm-1); the players' opener gives none.
+// The GM's pins (#2389): a tap on a number of the picture means its place, as the key's row does. Nothing is drawn for
+// them (mc-32); the key is the way there by the keyboard and for a screen reader.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
@@ -21,6 +23,7 @@ import {
   isFitted,
   mapKeyAction,
   pan,
+  pinAt,
   wheelFactor,
   zoomAbout,
   zoomIn,
@@ -33,6 +36,7 @@ import {
   type View,
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import type { MapPin } from '../modules/library/packMaps.ts';
 import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
 import { useBlockedSheet } from './BlockedSheet.tsx';
 import { Dialog } from './Dialog.tsx';
@@ -120,7 +124,7 @@ function MagnifierIcon({ plus }: { plus: boolean }) {
 
 /**
  * The picture in its frame: measured, placed by the view, moved by a drag or a pinch. The
- * wheel zooms about the pointer.
+ * wheel zooms about the pointer. `onTap`: a touch that was no drag and no pinch, where it was let go in the frame.
  */
 function MapPicture({
   source,
@@ -128,12 +132,14 @@ function MapPicture({
   load,
   setLoad,
   attempt,
+  onTap,
 }: {
   source: MapSource;
   map: MapViewState;
   load: Load;
   setLoad: (load: Load) => void;
   attempt: number;
+  onTap?: ((at: Point) => void) | undefined;
 }) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const { setFrame, setPicture } = map;
@@ -214,6 +220,8 @@ function MapPicture({
       return;
     }
     gesture.current = null;
+    // A touch the system took over (pointercancel) is no tap.
+    if (event.type === 'pointerup' && !g.dragged) onTap?.(local(event));
   };
 
   // The wheel zooms about the pointer. Not passive, so the
@@ -338,6 +346,7 @@ export function MapPopup({
   headTools,
   mapKey,
   onKey,
+  pins,
   onClose,
   onRetry,
   failedNote = FAILED_NOTE,
@@ -349,8 +358,10 @@ export function MapPopup({
   headTools?: ReactNode;
   /** The GM's key (FX3-6): the numbered places, in the order to show them. The players' map passes none. */
   mapKey?: readonly MapKeyRow[];
-  /** A row of the key was tapped (#2387): its place's id in the pack. The caller closes the map. */
+  /** A row of the key, or a number on the picture, was tapped (#2387, #2389): its place's id in the pack. The caller closes the map. */
   onKey?: (entryId: string) => void;
+  /** Where the numbers stand on the picture (#2389), the GM's. The players' map passes none. */
+  pins?: readonly MapPin[] | undefined;
   onClose: () => void;
   onRetry?: () => void;
   failedNote?: string;
@@ -367,6 +378,13 @@ export function MapPopup({
 
   const body = useRef<HTMLDivElement>(null);
   useMapKeys(latest, body, !preview && shown === 'ready');
+  const onTap =
+    onKey &&
+    pins &&
+    ((at: Point) => {
+      const pin = pinAt(pins, at, map.view, map.picture);
+      if (pin) onKey(pin.locationId);
+    });
 
   return (
     <Dialog label="The map" over={place} firstRow={null} picture preview={preview} onClose={onClose} headAction={headTools}>
@@ -376,7 +394,7 @@ export function MapPopup({
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
           ) : (
             <>
-              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} />
+              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} onTap={onTap} />
               {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
               {shown === 'ready' && (
                 <div className="map-popup__over">
