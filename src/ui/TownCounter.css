@@ -102,6 +102,11 @@
   text-align: center;
 }
 
+/* Sell's (M49): the sums stand at the right, beside the buttons. */
+.counter-table--sell .counter-table__sum {
+  text-align: end;
+}
+
 .counter-words {
   display: inline-flex;
   flex-direction: column;
@@ -171,5 +176,36 @@
     grid-column: 1 / -1;
     min-block-size: 0;
     padding-block-start: var(--space-2);
+  }
+
+  /* Sell's (M49): the name and the sum on one line, the count and the button on the next, as in the table that sells. */
+  .counter-table--sell.book-table--stack tr {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .counter-table--sell .counter-table__act > button {
+    padding-inline: var(--space-2);
+  }
+
+  /* Keep, in the count's place, is about as wide as Sell. */
+  .counter-table--sell .counter-table__count > button {
+    inline-size: 50%;
+    padding-inline: var(--space-2);
+  }
+
+  .counter-table--sell .counter-table__act svg {
+    flex: none;
+  }
+
+  /* No count: the button may take more than its column (Take back). */
+  .counter-table--sell.book-table--stack .counter-table__count:empty + .counter-table__sum:not(:empty) + td.counter-table__act {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-inline-size: 33.33%;
+  }
+
+  .counter-table--sell.book-table--stack .counter-table__sum {
+    grid-row: 1;
+    grid-column: 2;
   }
 }

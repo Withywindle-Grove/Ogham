@@ -1,5 +1,5 @@
 // A thing of a town's shop, opened from its row (#2259; M42, M122, M123): what this reader may read of it, by the Pack
-// tab's own parts, then the stock, the count and the button that pays. A thing known by its face alone has its name and
+// tab's own parts, then the stock, the count and the button that pays, or Ask (#2261). A thing known by its face alone has its name and
 // nothing more: the pack's words of it are not looked up (L7).
 import type { ReactNode } from 'react';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -12,9 +12,10 @@ import { ItemFieldLines } from './ItemFields.tsx';
 import { itemKindIcon } from './itemKindIcon.ts';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { ShopRow } from './shopRows.ts';
-import { BuyCount, priceOf, StockWords } from './ShopTable.tsx';
+import { ASK_WORDS } from './askWords.ts';
+import { BuyCount, priceOf, RowAct, StockWords } from './ShopTable.tsx';
 
-export function ShopItemPopUp({ row, setting, coins, count, onCount, said, paying, onBuy, onClose }: {
+export function ShopItemPopUp({ row, setting, coins, count, onCount, said, paying, onBuy, onAsk, onClose }: {
   row: ShopRow;
   setting: CampaignSetting | null;
   coins: readonly Denomination[];
@@ -24,6 +25,7 @@ export function ShopItemPopUp({ row, setting, coins, count, onCount, said, payin
   said: string | null;
   paying: boolean;
   onBuy: () => void;
+  onAsk: () => void;
   onClose: () => void;
 }) {
   return (
@@ -36,11 +38,13 @@ export function ShopItemPopUp({ row, setting, coins, count, onCount, said, payin
       foot={
         <div className="shop-item__foot">
           <StockWords row={row} coins={coins} />
-          {row.inStock && row.price !== null && (
+          {row.inStock && row.price !== null ? (
             <>
               <BuyCount name={row.name} value={count} onChange={onCount} />
               <PriceButton variant="primary" name={row.name} count={count} price={priceOf(coins, row, count)} busy={paying} onClick={onBuy} />
             </>
+          ) : (
+            <RowAct main icon="pointing" word={ASK_WORDS.ask} label={`Ask for ${row.name}`} busy={paying} onClick={onAsk} />
           )}
         </div>
       }
@@ -49,9 +53,11 @@ export function ShopItemPopUp({ row, setting, coins, count, onCount, said, payin
   );
 }
 
-/** A thing for sale to read: the item's own words and figures, the row's note and what its make does; `more`: lines after its own. */
-export function ShopThing({ row, setting, more = [], places, foot, onClose }: {
+/** A thing for sale to read: the item's own words and figures, the row's note and what its make does; `more`: lines after its own;
+    `iconOf`: the item whose icon stands in the title, where the pop-up leaves its words out. */
+export function ShopThing({ row, iconOf = row.item, setting, more = [], places, foot, onClose }: {
   row: Pick<ShopRow, 'name' | 'note' | 'item' | 'makeLine'>;
+  iconOf?: ShopRow['item'];
   setting: CampaignSetting | null;
   more?: readonly { label: string; value: string }[];
   places?: ReactNode;
@@ -63,7 +69,7 @@ export function ShopThing({ row, setting, more = [], places, foot, onClose }: {
   const fields = item && itemFields(item, { rulesSets: setting?.rulesSets ?? [], cost: '' });
   // The name stands in the title: a line that only says it again is left out.
   const lines = fields?.lines.filter((line) => line.value !== row.name) ?? [];
-  const data = item?.data ?? {};
+  const data = iconOf?.data ?? {};
   const others = [...(row.makeLine?.value ? [row.makeLine] : []), ...more];
   return (
     <ThingPopUp

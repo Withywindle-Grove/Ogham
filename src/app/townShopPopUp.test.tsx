@@ -145,8 +145,9 @@ describe('what a player may read in a shop', () => {
     expect(screen.queryByRole('button', { name: 'Buy Eel knife ×1, 6 gp' })).toBeNull();
   });
 
-  // Purpose (M89): a common shop has no words of the place where the character stands, nobody "here", and no number.
-  it('draws a common shop, with a price in the book’s words and no button for it', async () => {
+  // Purpose (M89): a common shop has no words of the place where the character stands, nobody "here", and no number. A row
+  // with no sum of coins, or out of stock, has Ask and no button that pays (#2261).
+  it('draws a common shop, with a price in the book’s words and Ask for it', async () => {
     await given({ more: 60 });
     open(STORES);
     expect(await screen.findByRole('dialog', { name: 'Stores' })).toBeTruthy();
@@ -159,7 +160,7 @@ describe('what a player may read in a shop', () => {
     expect(rowOf('Net mending').getByText('by the job')).toBeTruthy();
     expect(rowOf('Lamp oil').getByText('Not in stock')).toBeTruthy();
     expect(rowOf('Lamp oil').getByText('5 sp')).toBeTruthy();
-    for (const name of ['Skiff', 'Net mending', 'Lamp oil']) expect(rowOf(name).queryAllByRole('button')).toEqual([]);
+    for (const name of ['Skiff', 'Net mending', 'Lamp oil']) expect(rowOf(name).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ask']);
     expect(rowOf('Chalk').getByRole('button', { name: 'Buy Chalk ×1, Free' })).toBeTruthy();
   });
 
