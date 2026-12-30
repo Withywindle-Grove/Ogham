@@ -250,9 +250,8 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
     // `rock`, `labelled` and `labelsOnly` paint it: their specs serve a real picture.
     makeCopy: state === 'rock' || pictured ? undefined : async () => null,
   });
-  // In the book's faces, as the GM's place page opens it. Not `doors` yet: there a phone's Door pop-up then lists its
-  // three buttons, where 97-H24 draws them in one row (#2454, reported).
-  return createElement(ToastHost, null, state === 'doors' ? map : createElement(BookFaces, null, map));
+  // In the book's faces, as the GM's place page opens it.
+  return createElement(ToastHost, null, createElement(BookFaces, null, map));
 }
 
 /** Seeds the tower with the players' copies (82-6) and draws the players' map card as the party's group reads it. */
