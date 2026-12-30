@@ -5,6 +5,7 @@
 // src/testing/scenarios/printedSheet.scenario.ts compares the two on the stand-in and on the real database. From a
 // player's own entries it takes nothing away.
 import { forSale } from './forSale.ts';
+import { withoutBrokenMarks } from './linkMarks.ts';
 import { isRumoursTable } from './rumours.ts';
 import { type EntryKind, playerFacingEntry } from './packFile.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
@@ -66,6 +67,14 @@ function kitItems(entries: readonly CampaignEntry[]): string[] {
   return entries.filter((e) => e.kind === 'startingKit').flatMap(({ data }) => [...itemsOf(data), ...listOf(data, 'rolls').flatMap((roll) => listOf(roll, 'rows').flatMap(itemsOf))]);
 }
 
+/** A value with no mark in it that its pack wrote wrong: the database cuts those from what it sends players, and the GM's own read has them whole. */
+function unbroken(value: unknown): unknown {
+  if (typeof value === 'string') return withoutBrokenMarks(value);
+  if (Array.isArray(value)) return value.map(unbroken);
+  return isRecord(value) ? unbrokenRecord(value) : value;
+}
+const unbrokenRecord = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).map(([key, held]) => [withoutBrokenMarks(key), unbroken(held)]));
+
 /** `known`: the ids of the items the party knows (`known_items`). */
 export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: ReadonlySet<string>): CampaignEntry[] {
   const kits = new Set(kitItems(entries));
@@ -84,5 +93,6 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
   const rulesSets = entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
   return entries
     .filter((e) => isOpenTable(e) || ((PRINTED_FROM.includes(e.kind) || isThingCondition(e)) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets))))
-    .map((e) => (isMasked(e, rulesSets) ? faceOf(e) : openPart(e)));
+    .map((e) => (isMasked(e, rulesSets) ? faceOf(e) : openPart(e)))
+    .map((e) => ({ ...e, name: withoutBrokenMarks(e.name), data: unbrokenRecord(e.data) }));
 }

@@ -77,8 +77,11 @@ export function traitWords(
         return [{ lead: block.lead, text: block.text }];
       case 'list':
         return block.items.map((item, i) => plain(`${block.numbered ? `${i + 1}.` : '•'} ${item}`));
-      case 'table':
-        return [headLine(block.title, block.columns, block.die), ...block.rows.map((cells) => row(rowLine(cells, block.columns)))];
+      case 'table': {
+        // As plain words before they are put together: a bold "Level 1" says its column's name itself.
+        const columns = block.columns.map(plainLinks);
+        return [headLine(block.title, columns, block.die), ...block.rows.map((cells) => row(rowLine(cells.map(plainLinks), columns)))];
+      }
       case 'tableRef': {
         const entry = tableOf(block.tableId);
         return entry ? namedTable(entry) : isOff(block.tableId) ? [] : [row(NO_TABLE)];

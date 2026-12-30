@@ -77,6 +77,12 @@ describe("a trait's words on paper", () => {
     expect(printed({ blocks: [{ p: 'You call.' }, { table }] })).toEqual(['You call.', '| Level 1: horns 4, uses 2 uses', '| horns 6, uses by tide']);
   });
 
+  // Purpose: a cell or a column's name in bold is its words before the two are put together, so the name is still said once.
+  it('writes a name once when the book has it in bold', () => {
+    const table = { title: '', columns: ['[[mark:b|Level]]', 'Horns', 'Uses'], rows: [['[[mark:b|Level 1]]', '4', '[[mark:i|uses by tide]]']] };
+    expect(printed({ blocks: [{ p: 'You call.' }, { table }] })).toEqual(['You call.', '| Level 1: horns 4, uses by tide']);
+  });
+
   // Purpose: the line over the rows reads well where the book prints no name over the first column.
   it.each([
     ['d6', '| *Which sign?* d6: Sign'],

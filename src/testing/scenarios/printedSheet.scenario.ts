@@ -52,11 +52,13 @@ const HIDDEN_FIELD = 'Owes the heron king a name';
 const NOT_HELD = 'Crown of the drowned bell';
 /**
  * A trait that names two of the fen setting's tables: one that players read, and one that is the GM's. One word of it is
- * bold in the book: the paper has its plain words, never the mark (#2365).
+ * bold in the book: the paper has its plain words, never the mark (#2365). Its last words hold a link that the pack
+ * wrote with one bracket too few: the paper has no id from it, also when the GM prints.
  */
-const REED_SENSE = { name: 'Reed sense', note: { blocks: [{ p: 'Hears what the [[mark:b|reeds]] heard.' }, { tableRef: 'first-charms' }, { tableRef: 'fen-sky' }] } };
+const BROKEN_LINK_ID = 'heron-king';
+const REED_SENSE = { name: 'Reed sense', note: { blocks: [{ p: 'Hears what the [[mark:b|reeds]] heard.' }, { tableRef: 'first-charms' }, { tableRef: 'fen-sky' }, { p: `Fears [[npc:${BROKEN_LINK_ID}|a man] by night.` }] } };
 const HIDDEN_ROW = 'Drizzle';
-const ALL_SECRETS = [HIDDEN_ROW,...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
+const ALL_SECRETS = [HIDDEN_ROW, BROKEN_LINK_ID, ...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
 
 const CROWN = { id: 'crown-01', name: NOT_HELD, category: 'magic-ring' };
 /** Worn and not identified: its armour is on the paper, and its bonus is the GM's (armour class 7, and not 4). */
@@ -294,8 +296,8 @@ export const scenarios: Scenario[] = [
       // Armour class: the coat gives 7 and nimbleness betters it to 6; the coat is holed, one worse. Its magic is not told.
       expect(character).toMatchObject({
         figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '7', acUnarmoured: '9', motto: 'The reeds remember.' },
-        // Each row of the table that players read, and a line where the GM's own stands.
-        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true }))] }],
+        // Each row of the table that players read, a line where the GM's own stands, and of the broken link no id.
+        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true })), { lead: '', text: 'Fears  man] by night.' }] }],
         languages: ['Fen common', 'Reedspeak'],
         spellsReady: ['Mire grip', 'Mire grip'],
         notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],
