@@ -6,7 +6,7 @@
 //   With kin callings on, the stone kin's entry pop-up shows the score change and the extra ability, and the loaded
 //   setting's stone kin carry them; with it off, neither shows.
 //   A moss kin with CON 12 has "+2 to the roll vs rot" beside their Rot save on the sheet's field, "+2 to the roll"
-//   beside the Mire save in From your setting and in the Player screen's save pop-up; their 4 when wading beside Delve.
+//   beside the Mire save in From your setting and in the Player screen's save pop-up; their 4+ when wading beside Delve.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -183,7 +183,7 @@ describe('a save bonus by CON and a skill target in a situation, beside the figu
     expect(figures.values.saveR).toBe('13');
     expect(figures.fieldNotes.saveR).toBe('+2 to the roll vs rot');
     const rows = unclaimed(setting, { level: 1, scores: character.creation.scores, classRef: 'moss-warden', raceRef: 'moss-kin' }, fieldDefs);
-    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Mire', value: '12 (+2 to the roll)' }), expect.objectContaining({ label: 'Delve', value: '6 (4 when wading)' })]));
+    expect(rows).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Mire', value: '12 (+2 to the roll)' }), expect.objectContaining({ label: 'Delve', value: '6 (4+ when wading)' })]));
   });
 
   it('gives the Player screen’s save and skill pop-ups the same words', () => {
@@ -194,19 +194,23 @@ describe('a save bonus by CON and a skill target in a situation, beside the figu
     expect(skillsOf(figures.filled, figures.klass, figures.skillTargets, setting.rulesSets).find((s) => s.code === 'delve')?.atTimes).toEqual([{ shown: '4+', when: 'wading' }]);
   });
 
-  // Purpose (#2532, G-85): a class may carry a target for one situation as a kindred can; the figure stays, the same
-  // target from both is said once, and one equal to the figure is not said.
-  it('says a class’s skill target in a situation as it says a kindred’s, each once', () => {
+  // Purpose (#2532, G-85): a class may carry a target for one situation as a kindred can; the figure stays, only the
+  // better number for one situation is said, and one equal to the figure is not said.
+  it('says a class’s skill target in a situation as it says a kindred’s, only the better one', () => {
     const delve = (ofClass: unknown, raceRef: string | null) => {
       const withClass = settingOfEntries([entryOf('rulesSet', rules), entryOf('race', mossKin), entryOf('class', { ...warden, skillTargets: { delve: ofClass } }), entryOf('hook', hook)]);
       const figures = characterFigures(withClass, { ...character, raceRef }, fieldDefs);
       const skill = skillsOf(figures.filled, figures.klass, figures.skillTargets, withClass.rulesSets).find((s) => s.code === 'delve')!;
       return { shown: skill.shown, atTimes: skill.atTimes, note: figures.notes['skills.delve'] };
     };
-    expect(delve({ value: 5, when: 'foraging' }, null)).toEqual({ shown: '6+', atTimes: [{ shown: '5+', when: 'foraging' }], note: '5 when foraging' });
-    expect(delve({ value: 5, when: 'foraging' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }, { shown: '5+', when: 'foraging' }], note: '4 when wading; 5 when foraging' });
-    expect(delve({ value: 4, when: 'wading' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }], note: '4 when wading' });
-    expect(delve({ value: 6, when: 'foraging' }, null).atTimes).toBeUndefined();
+    expect(delve({ value: 5, when: 'foraging' }, null)).toEqual({ shown: '6+', atTimes: [{ shown: '5+', when: 'foraging' }], note: '5+ when foraging' });
+    expect(delve({ value: 5, when: 'foraging' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }, { shown: '5+', when: 'foraging' }], note: '4+ when wading; 5+ when foraging' });
+    expect(delve({ value: 4, when: 'wading' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }], note: '4+ when wading' });
+    // The class's better number for the kindred's situation takes its place (delve is rolled the target or higher).
+    expect(delve({ value: 3, when: 'Wading' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '3+', when: 'Wading' }], note: '3+ when Wading' });
+    // A worse one says nothing.
+    expect(delve({ value: 5, when: 'wading' }, 'moss-kin')).toEqual({ shown: '6+', atTimes: [{ shown: '4+', when: 'wading' }], note: '4+ when wading' });
+    expect(delve({ value: 6, when: 'foraging' }, null)).toEqual({ shown: '6+', atTimes: undefined, note: undefined });
     // A plain number is no target for a situation, and a class's changes no figure.
     expect(delve(3, null)).toEqual({ shown: '6+', atTimes: undefined, note: undefined });
   });

@@ -39,6 +39,8 @@ export interface PlayerCharacter {
   reviewSections: string[];
   /** The weapon skill picks as saved (actors.weapon_skills): the GM's review lists a typed one (PR G). */
   weaponSkills?: unknown;
+  /** The spells and powers it knows (actors.spell_book): a rune gives it a Magic tab (`holdsRunes`, #2521). */
+  spellBook?: unknown;
 }
 
 export interface Player {
@@ -72,7 +74,7 @@ export async function loadPlayers(db: Db, campaignId: string): Promise<Player[] 
       .eq('base_role', 'player'),
     db
       .from('actors')
-      .select('id, campaign_id, name, approval, status, owner_user_id, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills')
+      .select('id, campaign_id, name, approval, status, owner_user_id, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills, spell_book')
       .eq('campaign_id', campaignId)
       .eq('kind', 'pc')
       .eq('owner_type', 'user'),
@@ -109,6 +111,7 @@ export async function loadPlayers(db: Db, campaignId: string): Promise<Player[] 
           editedFields: actor.edited_fields ?? [],
           reviewSections: actor.review_sections ?? [],
           weaponSkills: actor.weapon_skills ?? [],
+          spellBook: actor.spell_book,
         })),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -138,7 +141,7 @@ export type GmCharacter = Omit<PlayerCharacter, 'ownerType' | 'ownerUserId'> & {
 export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCharacter[] | null> {
   const { data, error } = await db
     .from('actors')
-    .select('id, campaign_id, name, approval, status, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills')
+    .select('id, campaign_id, name, approval, status, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills, spell_book')
     .eq('campaign_id', campaignId)
     .eq('kind', 'pc')
     .eq('owner_type', 'gm');
@@ -167,6 +170,7 @@ export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCh
       editedFields: actor.edited_fields ?? [],
       reviewSections: actor.review_sections ?? [],
       weaponSkills: actor.weapon_skills ?? [],
+      spellBook: actor.spell_book,
     }));
 }
 

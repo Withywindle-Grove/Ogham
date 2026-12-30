@@ -9,7 +9,7 @@
 // mirrors: private.can_read_shown_picture from 20261226021551_m3_1664_shown_picture.sql
 // mirrors: public.show_picture from 20261226021551_m3_1664_shown_picture.sql
 // mirrors: public.shown_pictures from 20261226021551_m3_1664_shown_picture.sql
-// mirrors: public.put_picture_away from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: public.put_picture_away from 20270102000900_db_2487_repeated_request_check.sql
 import { rowMoment } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;

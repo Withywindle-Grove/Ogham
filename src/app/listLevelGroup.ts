@@ -2,6 +2,17 @@
 // (`cantripGroupOf`, MG1) and the book, and Prepare's words for the group.
 import { cantripGroupOf } from '../modules/characters/firstSpells.ts';
 import type { PrepareLevel, TabCantrips } from '../modules/characters/magicView.ts';
+import { holdsRunes, type PowersFrom } from '../modules/characters/powers.ts';
+import { spellsKnown } from '../modules/characters/spellBook.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+
+type Holder = { classRef: string | null; level: number; spellBook?: unknown };
+
+/** What a character's powers are read from (`powersOf`): its class as it casts, and the setting. */
+export const powersFrom = (setting: CampaignSetting, figures: { klass: PowersFrom['klass'] }, character: Holder): PowersFrom => ({ klass: figures.klass, classRef: character.classRef, level: character.level, choices: settledChoices(setting), all: setting.all });
+
+/** Whether the character holds a rune of its class's second list (#2521), for `hasSpells`. */
+export const runesHeld = (setting: CampaignSetting, figures: { klass: PowersFrom['klass'] }, character: Holder): boolean => holdsRunes(powersFrom(setting, figures, character), spellsKnown(character.spellBook));
 
 /**
  * The class's cantrip group (`cantripGroupOf`, MG1) and the book's spells at its list level, in the book's order (MG2):
