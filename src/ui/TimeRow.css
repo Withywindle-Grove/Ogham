@@ -37,3 +37,16 @@
     flex-basis: 100%;
   }
 }
+
+/* Advance time in a town (M75): the number stands apart from the times of day over it, for one or the other counts; on a
+   phone it is as wide as the rows. */
+.advance-time__number {
+  margin-block-start: var(--space-6);
+}
+
+@media (max-width: 699px) {
+  .advance-time__number .stepper,
+  .advance-time__number .stepper__value {
+    flex: 1 1 auto;
+  }
+}
