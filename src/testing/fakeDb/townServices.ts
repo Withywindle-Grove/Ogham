@@ -3,7 +3,7 @@
 // townServices.scenario.ts, townServicesHidden.scenario.ts and townServicesUndo.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
 // mirrors: private.town_service_rows from 20270102000540_town_2264_services.sql
-// mirrors: public.town_services_for_players from 20270102000540_town_2264_services.sql
+// mirrors: public.town_services_for_players from 20270102001400_town_2680_service_asks.sql
 // mirrors: public.town_services_for_gm from 20270102000540_town_2264_services.sql
 // mirrors: private.service_row_for from 20270102000600_town_2265_left_items.sql
 // mirrors: public.pay_town_service from 20270102000600_town_2265_left_items.sql
@@ -38,6 +38,8 @@ export interface ServiceParts<Tag> {
   landBought(campaign: unknown, actor: unknown, goods: { item: unknown; count: number; container: unknown; equipped: unknown }, tag: Tag, reason: string): Result;
   /** The row of this table that the same request wrote. */
   madeBefore(table: 'inventory_lines' | 'purses', tag: Tag): unknown;
+  /** private.service_asks_read (./townServiceAsks.ts). */
+  asksOf(campaign: unknown, reader: unknown, who: unknown, key: string): Row[];
   allOrNothing(run: () => Result): Result;
 }
 
@@ -105,7 +107,7 @@ export function townServices<Tag>(tables: Tables, parts: ServiceParts<Tag>) {
       const all = named ? rowsAt(where!.town, key) : null;
       const rows = (all?.rows ?? []).filter(isOpen).map((r) => ({ ref: r.ref, item: r.face === null ? r.item : null, name: r.name, note: r.note, per: r.per, price: r.price, ask: r.ask, thing: r.thing, on_item: r.on_item }));
       if (!all || (rows.length === 0 && named!.service !== true)) return { data: null, error: null };
-      return { data: structuredClone({ name: named!.name, rows }), error: null };
+      return { data: structuredClone({ name: named!.name, rows, asks: parts.asksOf(campaign, reader, who, key) }), error: null };
     },
     town_services_for_gm: ({ campaign, town, entry_key }) => {
       const at = parts.isGm(campaign) ? tables.places!.find((p) => p.id === town && p.campaign_id === campaign && !p.undone) : undefined;

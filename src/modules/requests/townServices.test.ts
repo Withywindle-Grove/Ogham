@@ -15,7 +15,7 @@ describe('what the services send', () => {
   it('reads none, and services with parts missing', () => {
     for (const read of [readOpenServices, readGmServices]) for (const none of [null, undefined, 'words', []]) expect(read(none)).toBeNull();
     const empty = { ref: '', item: null, name: '', note: '', per: '', price: null, ask: '', onItem: false, thing: false };
-    expect(readOpenServices({ name: 'The Quill House', rows: [{}, 'words'] })).toEqual({ name: 'The Quill House', rows: [empty] });
+    expect(readOpenServices({ name: 'The Quill House', rows: [{}, 'words'] })).toEqual({ name: 'The Quill House', rows: [empty], asks: [] });
     expect(readGmServices({ rows: [{}] })).toEqual({ own: false, rows: [{ ...empty, special: false, shown: false, eye: false, face: null }] });
   });
   // Purpose: an Ask says what the book says; a price says no Ask.

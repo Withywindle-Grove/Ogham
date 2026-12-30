@@ -10,7 +10,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { LogNames, LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import { SHOP_SELL } from './requests.ts';
+import { SHOP_SELL } from './townRequestKinds.ts';
 import { undone } from './townInn.ts';
 import { askedIn, type ShopAskRef } from './townOrders.ts';
 import { inBrackets, isRecord, notBought, soldIn, type Buyer } from './townShopBuy.ts';

@@ -183,4 +183,17 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'shop.dropSale', names: gmReads, sentence: "You left a shop's answer for Gutting knife ×2 for Wren.",
     events: [event('shop.dropSale', 'requests', 'ask-1', { reply: null }, { reply: 'decline' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: null, step: 'leave' } }) })],
   },
+  // #2680: a service that a player asks for, from the record on its lines; one in their own words has no name.
+  {
+    label: 'service.ask', names: gmReads, sentence: 'You asked for a service for Wren.',
+    events: [event('service.ask', 'requests', 'ask-1', null, { status: 'waiting' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: null, count: 1, sum: null, days: null, step: 'ask' } }) })],
+  },
+  {
+    label: 'service.answer', names: gmReads, sentence: 'You offered A map copied to Wren (9 heron).',
+    events: [event('service.answer', 'requests', 'ask-1', { status: 'waiting' }, { status: 'answered' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'A map copied', count: 1, sum: { heron: 9 }, days: null, step: 'answer' } }) })],
+  },
+  {
+    label: 'service.drop', names: gmReads, sentence: 'You left the answer for A map copied for Wren.',
+    events: [event('service.drop', 'requests', 'ask-1', { reply: null }, { reply: 'decline' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'A map copied', count: 1, sum: { heron: 9 }, days: null, step: 'leave' } }) })],
+  },
 ];

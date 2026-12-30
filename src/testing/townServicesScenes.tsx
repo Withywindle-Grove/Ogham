@@ -4,22 +4,25 @@
 //   &lines=none|long               hidden lines alone; long names and prices;
 //   &coins=few|none|much           a purse of 5 sp, of nothing, of 999 of each coin;
 //   &left=waiting|day|ready|silent|each   what Wren left at the scribe's (#2265); &items=none: Wren carries nothing;
+//   &asked=waiting|offer|no|deed|atlas|own|long|ledger|each   what Wren asked for (#2680); ?as=gm: the answer to the first ask is open;
 //   &notices                       the GM's notices of what waits, in the page's own tile, with no pop-up open;
 //   &read=wait|fail                the read never comes, or fails until Try again;
 //   &refuse=price|gone             the payment finds another price, or the line gone.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CampaignLog } from '../app/campaignLog.tsx';
 import { GmLeftItemNotices } from '../app/GmLeftItemNotices.tsx';
+import { GmServiceAnswer } from '../app/GmServiceAnswer.tsx';
 import { GmTownServices } from '../app/GmTownServices.tsx';
 import { GmNoticesProvider, GmNoticeTiles } from '../app/gmNotices.tsx';
 import { TownServices } from '../app/TownServices.tsx';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { loadGmServiceAsks, type GmServiceAsk } from '../modules/requests/townServiceAsks.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { BookToasts, ToastHost } from '../ui/ToastHost.tsx';
 import type { FakeWorld } from './fakeDb.ts';
-import { addTownServices, BONES, SCRIBE, type LeftState, type ServiceLines } from './townServicesWorld.ts';
+import { addTownServices, BONES, SCRIBE, type AskedState, type LeftState, type ServiceLines } from './townServicesWorld.ts';
 
 const REFUSALS = {
   gone: { code: 'GR427', message: "That isn't here now. You paid nothing." },
@@ -40,13 +43,22 @@ export interface TownServicesSceneProps {
   gm: string | null;
   /** The GM's notices alone. */
   notices: boolean;
+  /** The GM answers what Wren asked for. */
+  asked: boolean;
+}
+
+/** The GM's answer to the first ask, as the notice of the town's page (#2256) will open it. */
+function FirstAnswer({ db, user, campaignId }: { db: Db; user: CurrentUser; campaignId: string }) {
+  const [ask, setAsk] = useState<GmServiceAsk | null>(null);
+  useEffect(() => void loadGmServiceAsks(db, campaignId).then((asks) => setAsk(asks?.[0] ?? null)), [db, campaignId]);
+  return ask && <GmServiceAnswer db={db} user={user} campaignId={campaignId} ask={ask} who={{ name: 'Wren of the Lantern Wardens', portraitAssetId: null }} coins={COIN_NAMES} onClose={() => setAsk(null)} />;
 }
 
 /** Adds the town by the page's address, and signs Wren's player or the GM in. */
 export async function townServicesScene(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, query: URLSearchParams): Promise<Omit<TownServicesSceneProps, 'db'>> {
   const lines = query.get('lines') as ServiceLines;
   const coins = COINS[query.get('coins') as keyof typeof COINS];
-  const { townId } = await addTownServices(world, people, lines, { ...(coins ? { coins } : {}), long: lines === 'long', left: query.get('left') as LeftState, noItems: query.get('items') === 'none' });
+  const { townId } = await addTownServices(world, people, lines, { ...(coins ? { coins } : {}), long: lines === 'long', asked: query.get('asked') as AskedState | null, left: query.get('left') as LeftState, noItems: query.get('items') === 'none' });
   const gm = query.get('as') === 'gm' ? people.gm : null;
   world.signInAs(gm ?? people.sam);
   const read = query.get('read');
@@ -61,10 +73,10 @@ export async function townServicesScene(world: FakeWorld, people: { campaign: st
       return (name === 'pay_town_service' || name === 'leave_at_town_service') && refused ? Promise.resolve({ data: null, error: refused }) : rpc(name, args);
     },
   });
-  return { campaignId: people.campaign, townId, placeKey: query.get('townServices') === 'common' ? BONES : SCRIBE, wren: people.wren, sam: people.sam, gm, notices: query.has('notices') };
+  return { campaignId: people.campaign, townId, placeKey: query.get('townServices') === 'common' ? BONES : SCRIBE, wren: people.wren, sam: people.sam, gm, notices: query.has('notices'), asked: query.has('asked') };
 }
 
-export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam, gm, notices }: TownServicesSceneProps) {
+export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam, gm, notices, asked }: TownServicesSceneProps) {
   const [open, setOpen] = useState(true);
   const user = { id: gm ?? sam, roles: { [campaignId]: gm ? 'gm' : 'player' } } as CurrentUser;
   const onClose = () => setOpen(false);
@@ -87,6 +99,7 @@ export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam,
                   </GmNoticesProvider>
                 )}
                 {open && gm && !notices && <GmTownServices db={db} user={user} campaignId={campaignId} townId={townId} at={{ key: placeKey, name: place ? '7. The Ink House' : 'Bone reading', place }} onClose={onClose} />}
+                {gm && asked && <FirstAnswer db={db} user={user} campaignId={campaignId} />}
                 {open && !gm && <TownServices db={db} user={user} campaignId={campaignId} townId={townId} placeKey={placeKey} character={{ id: wren, campaignId, ownerUserId: sam }} onClose={onClose} />}
               </main>
             </BookFaces>

@@ -321,10 +321,14 @@ begin
   perform private.tick_campaign(new.campaign_id);
   if moved_coin then
     perform set_config('ogham.night_loads', loads || new.actor_id::text || ' ', true);
-    -- A fault here must never stop the clock (as private.settle_load_tier_on_coin).
+    -- A fault here must never stop the clock (as private.settle_load_tier_on_coin). A deadlock ends the whole tap, which
+    -- the app then sends again: swallowed, it would leave the load old with no word (#2185).
     begin
       perform private.record_load_tier(new.actor_id);
-    exception when others then
+    exception
+    when deadlock_detected then
+      raise;
+    when others then
       raise warning 'The tier line was skipped: %', sqlerrm;
     end;
   end if;

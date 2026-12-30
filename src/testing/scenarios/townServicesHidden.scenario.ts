@@ -86,7 +86,7 @@ export const scenarios: Scenario[] = [
       expect((await buyThing(ctx, 'playerA', await askFor(ctx, m, 'Forged seal'))).bought, ctx.side).toBe(false);
 
       await go(ctx, 'playerA', m, [m.h.wren], HALL);
-      expect(await servicesFor(ctx, m, { at: HALL }), ctx.side).toEqual({ name: HALL.name, rows: [] });
+      expect(await servicesFor(ctx, m, { at: HALL }), ctx.side).toEqual({ name: HALL.name, rows: [], asks: [] });
       expect((await gmServices(ctx, m, HALL))!.rows.map((r) => [r.name, r.eye, r.shown]), ctx.side).toEqual([['Moot oath', false, false]]);
       await go(ctx, 'gm', m, [m.h.wren], DEN);
       expect((await servicesFor(ctx, m, { at: DEN }))!.rows.map((r) => r.name), ctx.side).toEqual(['Owl feather reading']);

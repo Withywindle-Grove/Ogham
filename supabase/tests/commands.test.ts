@@ -1003,6 +1003,28 @@ beforeAll(async () => {
       if (offered) must(await as(world.gm, 'shop.answerSale').rpc('answer_shop_sale', { ask: id, price: { heron: 1 } }));
       return { id, campaignId: seller.campaignId, actorId: seller.id, ownerUserId: seller.ownerUserId, version: offered ? 2 : 1 };
     },
+    async freshServiceAsking(of) {
+      // #2680: the party in a town of a pack whose setting has one common service, with no one price.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The bone teller', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const rules = { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify' }] } };
+      must(await world.admin.from('library_entries').insert([entry('rulesSet', 'rules', rules), entry('location', 'market', {})]).select('id'));
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      return { buyer: { wren, ash }[of], key: 'service:teller', ref: 'service:teller' };
+    },
+    async freshServiceAsk(of, offered) {
+      // #2680: asked for by its character's player, and answered by the GM.
+      const { buyer, key } = await this.freshServiceAsking(of);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'service.ask').rpc('ask_town_service', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, ref: key }));
+      if (offered) must(await as(world.gm, 'service.answer').rpc('answer_service_ask', { ask: id, price: { heron: 0 } }));
+      return { id, campaignId: buyer.campaignId, actorId: buyer.id, ownerUserId: buyer.ownerUserId, version: offered ? 2 : 1 };
+    },
     async freshCoinChange(of) {
       // #2266: the party in a town of a pack whose setting has a money changer, each of the two with ten bits.
       const { caller: wren, other: ash } = await this.freshCaller();

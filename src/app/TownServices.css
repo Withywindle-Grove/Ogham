@@ -64,6 +64,11 @@
   .town-services .counter-table.book-table--stack tr:has(.town-services__state) > td:nth-child(2) {
     grid-column: 1;
   }
+
+  /* With no button beside it, the state stands close under the name. */
+  .town-services .counter-table.book-table--stack tr:has(.town-services__state):has(> .counter-table__act:empty) > td {
+    min-block-size: 0;
+  }
 }
 
 /* On a phone the eye stays on its row's line, in a column of its own. */
@@ -80,4 +85,10 @@
   .gm-services .counter-table.book-table--stack td.counter-table__act {
     grid-column: 3;
   }
+}
+
+/* "Leave it" keeps to one line in a phone's column (#2680). */
+.town-services .shop-row__act {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
 }

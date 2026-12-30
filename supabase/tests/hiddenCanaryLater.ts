@@ -33,6 +33,8 @@
 // and the price that Wren sold another thing at.
 // And 150 to 152 (#2252): the size of a town as written, the id of its art and the region around it, at the arrival there.
 // And 159 (#2250): a place there with a spot on the map that players see, and no number, so the open key does not name it.
+// And 160 to 162 (#2680): the words in which Wren asked for a service there, the price that the GM named for it, and the price
+// that Wren paid for another one.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -81,6 +83,7 @@ import { loadRest } from '../../src/modules/requests/townRest.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { answerShopAsk, askInShop, orderShopAsk } from '../../src/modules/requests/townOrders.ts';
 import { answerSale, askSale, loadShopSale, sellInShop } from '../../src/modules/requests/townSell.ts';
+import { answerServiceAsk, askForService } from '../../src/modules/requests/townServiceAsks.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
@@ -194,6 +197,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   153: { what: 'what a thing is that Wren offered to a shop by its look (#2263)', told: [], gm: 'table library_entries, column data' },
   154: { what: 'the price that the GM named for it (#2263)', told: ['A'], tells: 'table requests, column answer', gm: 'table requests, column answer' },
   155: { what: 'the price that Wren sold another thing at (#2263)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
+  // What Wren asked for in words at a service there (#2680).
+  160: { what: 'the words in which Wren asked for a service (#2680)', told: ['A'], tells: 'table requests, column text', gm: 'table requests, column text' },
+  161: { what: 'the price that the GM named for it (#2680)', told: ['A'], tells: 'table requests, column answer', gm: 'table requests, column answer' },
+  162: { what: 'the price that Wren paid for another one (#2680)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
   // name of their own here, as after an Update of the pack.
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
@@ -706,6 +713,16 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   for (const who of [wren, ash]) await gm(addCoin, { to: { campaignId, actorId: who.id, locationId: null, ownerUserId: who.ownerUserId, archived: false }, coins: { heron: 1 } });
   expect((await did(world.playerA, buyInShop, { buyer: wren, key: 'place:cn-stall', service: horns[0]!.ref, count: 1, price: { heron: 1 } })).bought, 'the horn is bought').toBe(true);
   expect((await did(world.playerB, payForService, { buyer: ash, key: LOFT_KEY, ref: serviceRowId('cn-cask', 'cn-tallow'), count: 1, price: { heron: 1 } })).bought, 'the service is paid').toBe(true);
+  // Wren's player asks for two services there in words, and the GM names a price for each: one stays open, the other is paid
+  // with just those coins (#2680).
+  for (const [words, price] of [[mark(160), numberMark(161)], ['A song about eels', numberMark(162)]] as const) {
+    const asked = { id: await did(world.playerA, askForService, { buyer: wren, key: 'place:cn-stall', words }), campaignId, ownerUserId: world.playerA.id, version: 1 };
+    await gm(answerServiceAsk, { ask: asked, price: { heron: price } });
+    if (words === mark(160)) continue;
+    await gm(addCoin, { to: { campaignId, actorId: wren.id, locationId: null, ownerUserId: wren.ownerUserId, archived: false }, coins: { heron: price } });
+    expect((await did(world.playerA, payForService, { ask: asked.id, buyer: wren, price: { heron: price } })).bought, 'the song is paid').toBe(true);
+  }
+  expect((await loadOpenServices(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id, key: 'place:cn-stall' }))?.services?.asks.map((a) => a.state), 'one ask is open').toEqual(['offer']);
   // Wren leaves two things at the service that works on an item (#2265): the glass, whose words the GM writes before its
   // day; and the horn, whose words the GM changes, and which comes back with the last ones.
   await gm(addCoin, { to: { campaignId, actorId: wren.id, locationId: null, ownerUserId: wren.ownerUserId, archived: false }, coins: { heron: 2 } });

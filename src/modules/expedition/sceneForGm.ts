@@ -8,8 +8,10 @@
 // kept as sent (`parts`).
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
 import type { Db } from '../../core/supabase.ts';
-import { isTownRequest, toRequest, type Request } from '../requests/requests.ts';
+import { toRequest, type Request } from '../requests/requests.ts';
+import { isTownRequest } from '../requests/townRequestKinds.ts';
 import { waitingShopAsks, type ShopAskNotice } from '../requests/townOrders.ts';
+import { waitingServiceAsks, type ServiceAskNotice } from '../requests/townServiceAsks.ts';
 import { waitingSaleAsks, type SaleAskNotice } from '../requests/townSell.ts';
 import type { TimeUnits } from './clock.ts';
 import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from './encounterPlay.ts';
@@ -129,6 +131,8 @@ export interface GmCard {
   shopAsks: ShopAskNotice[];
   /** What players ask a town's shop to buy, waiting for a price (#2263), the first asked first. */
   saleAsks: SaleAskNotice[];
+  /** The services that players ask for, waiting for a price (#2680), the first asked first. */
+  serviceAsks: ServiceAskNotice[];
   /** loadTablePins: the tables pinned now. */
   tablePins: TablePin[];
   /** loadWaitingEncounters: the hits' cards waiting on the expedition under way, newest first. */
@@ -192,6 +196,7 @@ export function gmCardOf(parts: Record<string, unknown>): GmCard {
     requests: rowsOf(parts.requests).filter((r) => !isTownRequest(r.kind)).map(toRequest),
     shopAsks: waitingShopAsks(rowsOf(parts.requests)),
     saleAsks: waitingSaleAsks(rowsOf(parts.requests)),
+    serviceAsks: waitingServiceAsks(rowsOf(parts.requests)),
     tablePins: rowsOf(parts.table_pins).map(toTablePin),
     waiting: encounterCardsOf(waitingRows, rowsOf(parts.encounter_hits)),
     met: metCardsOf(waitingRows, rowsOf(parts.met_places)),

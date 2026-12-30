@@ -74,7 +74,7 @@ export function readyLine(ask: Pick<ShopAsk, 'state' | 'ready' | 'readyAt' | 'da
 /** The day alone, for the offer's own line: "Day 21". */
 export const readyDay = (ask: Pick<ShopAsk, 'readyAt'>, units: TimeUnits | null): string => (units && ask.readyAt !== null ? `Day ${readClock(ask.readyAt, units).day}` : '');
 
-/** Whether an ask of this character stands at the shop at `key`: asked there, or at one that is closed to players since. */
-export const standsAt = (ask: Pick<ShopAsk, 'actorId' | 'at' | 'here'> | Pick<SaleAsk, 'actorId' | 'at' | 'here'>, actorId: string, key: string): boolean => ask.actorId === actorId && (ask.at ? ask.at.key === key : ask.here);
+/** Whether an ask of this character stands at the shop, or the place of services, at `key`: asked there, or at one that is closed to players since. */
+export const standsAt = (ask: { actorId: string; at: { key: string } | null; here: boolean }, actorId: string, key: string): boolean => ask.actorId === actorId && (ask.at ? ask.at.key === key : ask.here);
 /** What can be bought or sold now, at its agreed price. */
 export const paysNow = (ask: Pick<ShopAsk, 'state' | 'ready' | 'days' | 'price'>): boolean => ask.price !== null && ((ask.state === 'offer' && !ask.days) || (ask.state === 'order' && ask.ready));

@@ -107,10 +107,10 @@ export async function atTheScribe(ctx: ScenarioContext, coins: Coins = { crown: 
   await go(ctx, 'playerA', m, [h.wren], QUILL);
   return m;
 }
-/** An Update of the pack in which these lines of the scribe name no item any more, the shop has these lines, or the scribe's lines and the places of these names are gone. */
-export async function update(ctx: ScenarioContext, m: Market, { noItem = [] as string[], nets = NET_LINES, gone = [] as string[] } = {}): Promise<void> {
+/** An Update of the pack in which these lines of the scribe name no item any more, the shop has these lines, the scribe has these lines too, or the scribe's lines and the places of these names are gone. */
+export async function update(ctx: ScenarioContext, m: Market, { noItem = [] as string[], nets = NET_LINES, more = [] as Row[], gone = [] as string[] } = {}): Promise<void> {
   const stays = (row: Row) => !gone.includes(String(row.name));
-  const scribe = SCRIBE.filter(stays).map((line) => (noItem.includes(String(line.id)) ? Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'itemId')) : line));
+  const scribe = [...SCRIBE, ...more].filter(stays).map((line) => (noItem.includes(String(line.id)) ? Object.fromEntries(Object.entries(line).filter(([key]) => key !== 'itemId')) : line));
   await ctx.as('gm', updatePack, { packId: m.h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack([...heron(), ...PLACES.filter(stays)], parts({ scribe, nets })) });
 }
 /** The GM opens the eye of a line of a merchant, at its place. */

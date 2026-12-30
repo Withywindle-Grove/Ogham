@@ -11,6 +11,7 @@ import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type 
 import type { LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readTownPrice } from '../library/packShops.ts';
+import { readServiceAsks, type ServiceAsk } from './townServiceAsks.ts';
 import { inBrackets, isRecord, notBought, paidIn, type Buyer, type NotBought } from './townShopBuy.ts';
 import type { Coins } from './townShops.ts';
 
@@ -39,6 +40,8 @@ export interface OpenServices {
   name: string;
   /** In the pack's order; may be empty at a place that offers services. */
   rows: ServiceRow[];
+  /** What the character asked for here, and was offered (#2680), the first asked first. */
+  asks: ServiceAsk[];
 }
 
 /** A line as the GM reads it. */
@@ -79,7 +82,7 @@ const gmRowOf = (row: Sent): GmServiceRow => {
 };
 
 /** The services as public.town_services_for_players sends them; null for none. Pure. */
-export const readOpenServices = (sent: unknown): OpenServices | null => (isRecord(sent) ? { name: text(sent.name), rows: records(sent.rows).map(rowOf) } : null);
+export const readOpenServices = (sent: unknown): OpenServices | null => (isRecord(sent) ? { name: text(sent.name), rows: records(sent.rows).map(rowOf), asks: readServiceAsks(sent.asks) } : null);
 /** The services as public.town_services_for_gm sends them; null for none. Pure. */
 export const readGmServices = (sent: unknown): GmServices | null => (isRecord(sent) ? { own: sent.own === true, rows: records(sent.rows).map(gmRowOf) } : null);
 
@@ -108,13 +111,17 @@ export interface ServicePayment {
   price: Coins;
   count: number;
 }
-/** `purseId` null: the price was 0, so no coin moved and there is nothing to undo. */
+/** The same for a service that was asked for (#2680, townServiceAsks.ts): `ask` is its id, and the price is the agreed one. */
+export interface ServiceAskPayment extends Pick<ServicePayment, 'buyer' | 'price'> {
+  ask: string;
+}
+/** `purseId` null: the price was 0, so no coin moved and there is nothing to undo; or an ask was paid, whose own row leads to the Undo. */
 export type ServiceOutcome = { bought: true; purseId: string | null } | NotBought;
 
 /** "You paid for Letter read aloud ×2 for Wren (4 herons)." */
 const paidSentence: LogSentence = ({ events }, { by, names, named, counted }) => {
   const said = paidIn(events);
-  return by(`paid for ${said ? counted(said.name, said.count) : 'a service'} for ${named(names.characters, said?.who, 'a character')}${inBrackets(said?.sum ?? {}, names)}`);
+  return by(`paid for ${said ? counted(said.name || 'a service', said.count) : 'a service'} for ${named(names.characters, said?.who, 'a character')}${inBrackets(said?.sum ?? {}, names)}`);
 };
 
 /** A service: the coins go, and nothing comes into the pack. */
@@ -125,12 +132,18 @@ export const payForService = defineCommand({
   // Its Undo gives the coins back.
   undo: [],
   log: 'simple',
-  target: ({ buyer }: ServicePayment) => buyer,
+  target: ({ buyer }: ServicePayment | ServiceAskPayment) => buyer,
   allowed: (user: CurrentUser, buyer: Buyer) => isGm(user, buyer.campaignId) || (isMember(user, buyer.campaignId) && buyer.ownerUserId === user.id),
-  wrote: (_input, done: ServiceOutcome) => (done.bought && done.purseId ? { table: 'purses' as const, id: done.purseId } : null),
-  run: async (db, _user, { buyer, key, ref, price, count }): Promise<CommandResult<ServiceOutcome>> => {
-    const { data, error } = await db.rpc('pay_town_service', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, ref, how_many: count, seen_price: price });
-    if (!error) return ok({ bought: true, purseId: data });
+  wrote: (input: ServicePayment | ServiceAskPayment, done: ServiceOutcome) => {
+    if (!done.bought) return null;
+    return 'ask' in input ? { table: 'requests' as const, id: input.ask } : done.purseId ? { table: 'purses' as const, id: done.purseId } : null;
+  },
+  run: async (db, _user, asked): Promise<CommandResult<ServiceOutcome>> => {
+    const { data, error } =
+      'ask' in asked
+        ? await db.rpc('pay_service_ask', { ask: asked.ask, seen_price: asked.price })
+        : await db.rpc('pay_town_service', { campaign: asked.buyer.campaignId, actor: asked.buyer.id, entry_key: asked.key, ref: asked.ref, how_many: asked.count, seen_price: asked.price });
+    if (!error) return ok({ bought: true, purseId: 'ask' in asked ? null : data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);
   },

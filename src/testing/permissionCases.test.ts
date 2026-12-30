@@ -89,6 +89,8 @@ const world: CaseWorld = {
   freshShopAsk: async (of) => ({ id: `ask-${of}`, campaignId, actorId: `actor-${of}`, ownerUserId: of === 'wren' ? users.playerA.id : users.playerB.id, version: 1 }),
   freshSale: async (of) => ({ seller: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:general', lineId: `line-${of}`, count: 1, price: { heron: 2 } }),
   freshSaleAsk: async (of) => ({ id: `sale-${of}`, campaignId, actorId: `actor-${of}`, ownerUserId: of === 'wren' ? users.playerA.id : users.playerB.id, version: 1 }),
+  freshServiceAsking: async (of) => ({ buyer: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:teller', ref: 'service:teller' }),
+  freshServiceAsk: async (of) => ({ id: `service-${of}`, campaignId, actorId: `actor-${of}`, ownerUserId: of === 'wren' ? users.playerA.id : users.playerB.id, version: 1 }),
   freshCoinChange: async (of) => ({
     town: { campaignId, townId: 'place-market', shop: 'service:scales' },
     change: { who: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } },

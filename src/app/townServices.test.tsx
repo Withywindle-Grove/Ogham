@@ -73,14 +73,14 @@ const page = () => document.body.innerHTML.replace(/_r_[0-9a-z]+_/g, '_r_');
 const wrensCoins = () => coinsOf(s.ctx, m.h.wren);
 
 describe('the services, as a player reads them', () => {
-  // Purpose: each line has one button with its price, the unit stands with the name, and a price with two ends or in words is the book's words with no button.
+  // Purpose: each line has one button with its price, the unit stands with the name, and a price with two ends or in words is the book's words with Ask in the button's place (#2680).
   it('shows the price in the button, the unit, and the words of a price that is an Ask', async () => {
     await asPlayer();
     await button('Pay A letter written, 2 herons');
     expect((await rowOf('A letter written')).textContent).toContain('page');
     const asked = await rowOf('A letter read');
     expect(asked.textContent).toContain('Ask the scribe');
-    expect(within(asked).queryByRole('button', { name: /^(Pay|Buy|Ask)/ })).toBeNull();
+    expect(within(asked).getByRole('button').getAttribute('aria-label')).toBe('Ask for A letter read');
     expect(await button('Buy A pot of ink, 1 herons')).toBeTruthy();
   });
 
