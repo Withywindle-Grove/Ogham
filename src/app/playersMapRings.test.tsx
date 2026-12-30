@@ -15,8 +15,9 @@ function openAt(first: string, { wayless = false } = {}) {
   const asks: ((spots: MapWay[] | null) => void)[] = [];
   const loadSpots = () => new Promise<readonly MapWay[] | null>((done) => void asks.push(done));
   let place = first;
+  let reads = 0;
   const wrapper = ({ children }: { children: ReactNode }) => {
-    const map: MapSuggestView = { at: `across from ${place}`, ways: wayless ? [] : [{ way: { routeId: 'causeway', by: 'walk' }, place, words: '1 turn' }], loadSpots, send: () => true };
+    const map: MapSuggestView = { at: `across from ${place}`, asOf: reads, ways: wayless ? [] : [{ way: { routeId: 'causeway', by: 'walk' }, place, words: '1 turn' }], loadSpots, send: () => true };
     return <PlayersSuggestionsContext.Provider value={{ map } as PlayersSuggestionsView}>{children}</PlayersSuggestionsContext.Provider>; // the hook reads `map` alone
   };
   const { result, rerender } = renderHook(() => useMapRings(), { wrapper });
@@ -25,6 +26,10 @@ function openAt(first: string, { wayless = false } = {}) {
     here: () => result.current.here?.x ?? null,
     answer: (spots: MapWay[] | null) => act(async () => asks.shift()!(spots)),
     asked: () => asks.length,
+    readAgain: () => {
+      reads += 1;
+      rerender();
+    },
     moveTo: (next: string) => {
       place = next;
       rerender();
@@ -58,6 +63,21 @@ describe("the rings of the caller's open map after a move", () => {
     await waitFor(() => expect(map.asked()).toBe(1));
     await map.answer(own(70));
     expect(map.here()).toBe(70);
+  });
+
+  // Purpose: a place shown only after the party came gets its ring when the page reads the place again, the list the same;
+  // until that answer the rings stay as they are.
+  it('asks again with each new read of the place', async () => {
+    const map = openAt('The mill', { wayless: true });
+    await map.answer([]);
+    expect(map.here()).toBeNull();
+    map.readAgain();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer([{ groupNumber: 1, routeId: null, x: 30, y: 50 }]);
+    expect(map.here()).toBe(30);
+    map.readAgain();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    expect(map.here()).toBe(30);
   });
 
   // Purpose: a read that fails after a move leaves no ring, not the last place's.

@@ -178,6 +178,12 @@ export const scenarios: Scenario[] = [
 
       await goTo('rm-den', 'Otter den');
       await showHere(ctx, m);
+      // The GM ties the map to the den's own place: it is up there, and so the pin behind it could be told.
+      const den = await placeOf(ctx, m, 'rm-den');
+      const [row] = await ctx.stored('places', { id: den.id });
+      await ctx.as('gm', setPlaceMap, { campaignId: m.campaign.id, place: { id: den.id, version: Number(row!.version) }, assetId: m.assetId });
+      expect(await maps(), `the map is up at the den (${ctx.side})`).toHaveLength(1);
+      expect((await raw(ctx, m, 'playerA')).filter((r) => r.route_id === null), `the den shown (${ctx.side})`).toEqual([]);
       expect(readText(await raw(ctx, m, 'playerA')), `the den shown (${ctx.side})`).not.toContain(String(SPOT['rm-den']![0]));
     },
   },

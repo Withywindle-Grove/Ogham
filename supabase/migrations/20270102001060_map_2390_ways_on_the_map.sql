@@ -19,16 +19,17 @@ language sql stable security definer set search_path = '' as $$
     -- The pack's map that the copy is a picture of; a copy that does not say so has no spots.
     join public.library_entries map on map.id = a.map_entry_id and map.kind = 'map'
     cross join lateral private.current_group_place(campaign, m.group_number) at
-    join public.places here on here.id = at.place_id and here.pack_id = map.pack_id
+    join public.places here on here.id = at.place_id and here.pack_id = map.pack_id and not here.undone
   ), wanted as (
     -- Where the group is, once something of that place is shown to it (the ways below ask the same), and not where the
-    -- pack keeps for the GM what the place lies in.
+    -- pack keeps for the GM what the place lies in, nor where the pack no longer has the place.
     select s.group_number, null::uuid as route_id, s.here_made as named from shown s
     where private.place_shown(campaign, s.group_number, s.here_id)
       and exists (select 1 from public.campaign_packs cp where cp.campaign_id = campaign and cp.pack_id = s.pack_id)
-      and not exists (
-        select 1 from public.library_entries e join public.library_entry_secrets es on es.id = e.id
-        where e.pack_id = s.pack_id and e.kind = 'location' and e.pack_entry_id in (s.here_made, s.here_now) and es.data ? 'parentId')
+      and (
+        select bool_and(not coalesce(es.data ? 'parentId', false))
+        from public.library_entries e left join public.library_entry_secrets es on es.id = e.id
+        where e.pack_id = s.pack_id and e.kind = 'location' and e.pack_entry_id in (s.here_made, s.here_now))
     union all
     -- The end that is not here, as the route names it.
     select s.group_number, w.route_id,

@@ -38,6 +38,7 @@ export function useMapRings(): { rings: readonly MapRing[]; here: MapWay | null;
   const [read, setRead] = useState<{ listed: string; spots: readonly MapWay[] } | null>(null);
   const listed = map?.ways ? [map.at, ...map.ways.map((row) => `${keyOf(row)}|${row.place}`)].join('\n') : null;
   const load = map?.loadSpots;
+  const asOf = map?.asOf;
   useEffect(() => {
     if (!load || listed === null) return;
     let live = true;
@@ -45,7 +46,7 @@ export function useMapRings(): { rings: readonly MapRing[]; here: MapWay | null;
     return () => {
       live = false;
     };
-  }, [load, listed]);
+  }, [load, listed, asOf]);
   const spots = map?.ways && read?.listed === listed ? read.spots : [];
   const rings = ringsOf(map?.ways ?? [], spots);
   return {

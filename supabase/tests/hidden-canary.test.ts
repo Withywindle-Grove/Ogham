@@ -233,7 +233,7 @@ const CANARIES = {
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   Y: { of: 'place', what: 'words of a place not shown', told: 'never' },
   // Two letters again: a pin of a map (#2389), read from its spot's figures.
-  PN: { of: 'place', what: "a pin of a map: where a place stands that no way of the players' list leads to", told: 'never' },
+  PN: { of: 'place', what: "a pin of a map: where a place stands that no way of the players' list leads to, and where the party does not stand, shown", told: 'never' },
   J: { of: 'place', what: "a place's picture not shown, a diagram, or whose a shown picture is", told: 'never' },
   E: { of: 'way', what: "a way on from the party's place, marked only as secret", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
@@ -266,6 +266,7 @@ const PINS = [
   { locationId: 'fen-ledge', x: 61.390002, y: 42 },
   { locationId: 'fen-well', x: 61.390003, y: 43 },
   { locationId: 'fen-stall', x: 61.390004, y: 44 },
+  { locationId: 'fen-sill', x: 61.390005, y: 45 },
 ];
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
@@ -1087,20 +1088,25 @@ async function planOnTheMap() {
   fen.nook = await comeTo('The Fen Nook', { pack_entry_id: 'fen-nook', pack_parent_id: 'fen-hush', pack_key: 'Q7Y0012' });
   fen.loft = await comeTo('The Fen Loft', { pack_entry_id: 'fen-loft', pack_parent_id: 'fen-hush' });
   // One row shown at the ledge, then one at the cellar: a shown place sends its rules, its trail and the known ledge.
-  fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0007' });
-  await did(showBookRow, { campaignId, placeId: fen.ledge, group: 1, rowId: 'moss' });
-  // And one at the sill, whose number the pack keeps open: no read may tell that one either (#2045).
-  fen.sill = await comeTo('The Fen Sill', { pack_entry_id: 'fen-sill', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0013' });
-  await did(showBookRow, { campaignId, placeId: fen.sill, group: 1, rowId: 'silt' });
-  const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
-  await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
-  fen.cellar = place;
   // The ledge's map is shown, under a title that is the GM's name of a place players call something else (#2037).
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Q7Y0011 Sump', players_name: 'The low room' }).select('id'));
   // It is a copy of the pack's chart, so the pins behind it are there to leak (#2389, #2390).
   const chart = must(await world.admin.from('library_entries').select('id').eq('pack_id', stairPackId).eq('kind', 'map').eq('pack_entry_id', 'fen-chart').single()).id as string;
   const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all', map_entry_id: chart }).select('id').single()).id as string;
-  must(await world.admin.from('places').update({ map_asset_id: shown }).eq('id', fen.ledge).select('id'));
+  const spots = async () => must(await world.playerA.db.rpc('map_ways_for_players', { campaign: campaignId }));
+  fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0007', map_asset_id: shown });
+  await did(showBookRow, { campaignId, placeId: fen.ledge, group: 1, rowId: 'moss' });
+  // Where the party stands is told while it stands there, once it is shown (#2390; Francis, 2026-12-30), and nothing more.
+  expect(await spots()).toEqual([{ group_number: 1, route_id: null, x: 61.390002, y: 42 }]);
+  // And one at the sill, whose number the pack keeps open: no read may tell that one either (#2045).
+  fen.sill = await comeTo('The Fen Sill', { pack_entry_id: 'fen-sill', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0013' });
+  // The ledge's map is still up and nothing of the sill is shown: its pin is a canary here too.
+  expect(must(await world.playerA.db.rpc('map_for_players', { campaign: campaignId }))).toHaveLength(1);
+  hitsIn(await spots(), 'player A at the sill, nothing shown', 'function map_ways_for_players', onTheWay.hits);
+  await did(showBookRow, { campaignId, placeId: fen.sill, group: 1, rowId: 'silt' });
+  const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
+  await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
+  fen.cellar = place;
   // The cellar has a players' town list with one place on it, made by the GM; the list is read once a piece is shown (#2042).
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Stall', pack_id: stairPackId, pack_entry_id: 'fen-stall', pack_parent_id: 'fen-cellar', pack_key: 'Q7Y0010' }).select('id'));
   must(await world.admin.from('places').update({ safety: 'safe', town: { 'place:fen-stall': { name: 'The Fen Stall', kind: 'other', shown: true, open: true } } }).eq('id', place).select('id'));
@@ -1424,7 +1430,7 @@ describe('the hidden-values canary (#1496)', () => {
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
-    for (const index of [1, 2, 3, 4]) expect(gm.hits.some((h) => h.kind === 'PN' && h.index === index), `the GM reads pin ${index}`).toBe(true);
+    for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'PN' && h.index === index), `the GM reads pin ${index}`).toBe(true);
     // They read the answer of the cellar's trap by the trap's name alone (#2070).
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).

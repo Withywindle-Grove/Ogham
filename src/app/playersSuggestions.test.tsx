@@ -99,7 +99,7 @@ async function harbour({ caller = 'wren' as 'wren' | 'ash' | null, shown = true 
   world.tables.library_entries.push({ id: 'entry-tides', pack_id: 'pack-tides', kind: 'rulesSet', pack_entry_id: 'tide-rules', name: 'Tide rules', data: { id: 'tide-rules', name: 'Tide rules', exploration: { modes: [creeping] } } });
   world.signInAs(gm);
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
-  const goTo = (data: typeof JETTY) => runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
+  const goTo = (data: typeof SHED) => runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
   const showFirst = async () => {
     const row = (await loadGroupPlaces(world.db, campaign, started.data!.id))!.get(1)!;
     expect((await runCommand(registry, world.db, users.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
@@ -120,7 +120,7 @@ async function harbour({ caller = 'wren' as 'wren' | 'ash' | null, shown = true 
     expect(sent.ok).toBe(true);
     return (sent as { value: string }).value;
   };
-  return { ids, users, campaign, suggest, refs };
+  return { ids, users, campaign, suggest, refs, goTo, showFirst };
 }
 type Table = Awaited<ReturnType<typeof harbour>>;
 
@@ -266,6 +266,30 @@ describe('suggesting from the map (#2390; mbm-6)', () => {
     expect(await screen.findByText('Sent to the GM')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(standing()).toEqual([]));
+  });
+
+  // Purpose (Francis, 2026-12-30): with the map open and no way to list, the amber ring comes when the GM shows the
+  // place the party stands at, and goes when the party moves on to a place not shown yet.
+  it('the ring on the party’s own place comes when the place is shown, and goes with a move', async () => {
+    const t = await harbour({ shown: false });
+    showMap(t);
+    world.tables.places.find((p) => p.pack_entry_id === WRECK.id)!.map_asset_id = 'asset-chart';
+    world.tables.library_entries = world.tables.library_entries.filter((e) => e.kind !== 'route');
+    const asGm = (what: () => Promise<unknown>) =>
+      act(async () => {
+        world.signInAs(t.ids.gm);
+        await what();
+        world.signInAs(t.ids.sam);
+      });
+    open(t, 'sam');
+    await openMap();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(rings()).toEqual([]);
+    await asGm(t.showFirst);
+    await waitFor(() => expect(rings()).toEqual(['The party is here']));
+    await asGm(() => t.goTo(SHED));
+    await waitFor(() => expect(rings()).toEqual([]));
+    expect(document.querySelector('.map-picture')).toBeTruthy();
   });
 
   // Purpose (mbm-6): a player who is not the caller opens the same map with no ring, and their device asks for no spot.

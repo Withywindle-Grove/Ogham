@@ -46,6 +46,8 @@ export interface PlayersLineView {
 export interface MapSuggestView {
   /** Where the group is: spots read at another place are not drawn. */
   at: string;
+  /** Changes with each new read of that place, when the spots are asked for again: the GM may have shown it since. */
+  asOf?: unknown;
   /** The ways of the caller's Travel list, as Travel says them; null: not read yet. */
   ways: readonly SuggestWayRow[] | null;
   /** Where they lead on the map: asked when the map opens. Null when it can't be read. */
