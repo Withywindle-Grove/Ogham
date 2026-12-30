@@ -9,7 +9,7 @@ import { defineCommand, fromError, fromWrite, isGm, ok, type ChangeTarget, type 
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
-import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
+import { loadGroupPlaces, PLACE_COLUMNS as WHOLE_PLACE, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
 import { townPlaceSentence } from './placeLog.ts';
 
@@ -17,6 +17,12 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, key_shown, common_shut';
 
 type Change = { campaignId: string; place: Place; entry: TownPlaceRef };
+
+/** A town's own row, the GM's: its list with its eyes, and the key's (#2250); null if it couldn't be read. */
+export async function loadTownRow(db: Db, placeId: string): Promise<Place | null> {
+  const { data, error } = await db.from('places').select(WHOLE_PLACE).eq('id', placeId).maybeSingle();
+  return error || !data ? null : toPlace(data, null);
+}
 
 /** The town's own row (FX3-15, #938; #711): its list of places is a field of it, so Undo on it leaves another town's. */
 const townListRow = (input: Change): ChangeTarget => ({ table: 'places', id: input.place.id });

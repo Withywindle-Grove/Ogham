@@ -103,6 +103,12 @@
   cursor: pointer;
 }
 
+.map-tile__open--failed {
+  padding: var(--space-3);
+  background: var(--popup);
+  color: var(--ink);
+}
+
 @media (max-width: 599px) {
   .map-tile__open {
     block-size: var(--map-tile-height-phone);
@@ -148,6 +154,15 @@
   background: color-mix(in srgb, var(--popup) 88%, transparent);
 }
 
+/* The eye of the map itself, on its corner (#2250). */
+.map-popup__corner {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--popup);
+}
+
 /* The GM's key (FX3-6): a column at the right of the picture (97-G38), its rows scrolling inside it when they don't
    fit; words only. */
 .map-popup__body > .map-key {
@@ -185,6 +200,16 @@
   .map-popup__body--keyed .map-picture {
     aspect-ratio: var(--map-shape, 4 / 3);
     max-block-size: 45dvh;
+  }
+
+  /* A town's map without its key (M111): the sheet is as high as the picture. */
+  .dialog--picture:not(.dialog--preview):has(> .map-popup__body--alone) {
+    height: auto;
+  }
+
+  .map-popup__body--alone .map-picture {
+    aspect-ratio: var(--map-shape, 4 / 3);
+    max-block-size: 60dvh;
   }
 
   .map-popup__body--keyed > .map-key {

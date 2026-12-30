@@ -1,0 +1,70 @@
+// A player's side of a town's big map (#2250): pick a place on the map, in its key or in Places, then Move on. The page of
+// the town (PlayersTownPage.tsx) mounts it. All it draws is what this player was sent.
+import { useState } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { linesFor } from '../modules/expedition/townMap.ts';
+import type { TownName } from '../modules/expedition/townNames.ts';
+import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import type { TownMapGiven } from './PlaceMap.tsx';
+import { NOT_KNOWN, PICK_FIRST, TOGETHER, TownMapPopup, TownMoveOn, TownPlacesSheet, useTownMover, useTownSpots, type TownCircles, type TownPerson } from './TownMap.tsx';
+import { goersOf, useTownPicks } from './townPicks.ts';
+
+export interface PlayersTownMapProps {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  group: number;
+  /** The town's place in the campaign; null on an expedition, where the party moves as one. */
+  townId: string | null;
+  names: readonly TownName[];
+  /** The characters in the town, as this player reads them. */
+  people: readonly TownPerson[];
+  /** Whose page this is: the player's id, also in the GM's view as the player. */
+  reader: string;
+  asPlayer?: string | undefined;
+  explain: ReturnType<typeof useBlockedSheet>['explain'];
+  /** The map as its card gives it; null: the list Places. */
+  given: TownMapGiven | null;
+  onClose: () => void;
+}
+
+export function PlayersTownMap({ db, user, campaignId, group, townId, names, people, reader, asPlayer, explain, given, onClose }: PlayersTownMapProps) {
+  const picks = useTownPicks(reader, campaignId, townId ?? '');
+  const isOwn = (person: TownPerson) => person.ownerUserId === reader;
+  const own = people.filter(isOwn);
+  const circles: TownCircles = { db, campaignId, people, picks, mayPick: (person) => own.length > 1 && isOwn(person), isOwn };
+  const [picked, setPicked] = useState<string | null>(null);
+  const lines = linesFor(names);
+  const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onClose });
+  const spots = useTownSpots(db, campaignId, group, given !== null, asPlayer);
+  // A place shut since it was picked is picked no more.
+  const target = lines.places.find((line) => line.key === picked) ?? null;
+
+  const moveOn = (button: Element) => {
+    if (townId === null) return explain(TOGETHER.title, TOGETHER.why, button);
+    if (!target) return explain(PICK_FIRST, '', button);
+    const goers = goersOf(own, picks.picked);
+    if (goers.every((person) => person.at === target.key)) return explain(goers.length === 1 ? `${goers[0]!.name} is there already.` : 'They are there already.', '', button);
+    void mover.move(goers, target.key, button);
+  };
+  const foot = <TownMoveOn moving={mover.moving} onTap={moveOn} />;
+
+  if (!given) return <TownPlacesSheet lines={lines.places} picked={target?.key ?? null} circles={circles} foot={foot} onPlace={(line) => setPicked(line.key)} onClose={onClose} />;
+  return (
+    <TownMapPopup
+      source={given.source}
+      place={given.place}
+      lines={lines.key}
+      pins={spots ?? []}
+      picked={target?.key ?? null}
+      circles={circles}
+      foot={foot}
+      onPlace={setPicked}
+      // With no spot at all the map has no taps, and says nothing.
+      {...(spots && spots.length > 0 ? { onElsewhere: () => explain(NOT_KNOWN, '') } : {})}
+      onClose={onClose}
+      onRetry={given.onRetry}
+    />
+  );
+}

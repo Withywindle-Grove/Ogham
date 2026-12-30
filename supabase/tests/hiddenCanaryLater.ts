@@ -32,6 +32,7 @@
 // And 153 to 155 (#2263): what a thing is that Wren offered to that merchant by its look, the price that the GM named for it,
 // and the price that Wren sold another thing at.
 // And 150 to 152 (#2252): the size of a town as written, the id of its art and the region around it, at the arrival there.
+// And 159 (#2250): a place there with a spot on the map that players see, and no number, so the open key does not name it.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -232,6 +233,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   150: { what: 'the size of a town as the pack or the GM wrote it, at the arrival there (#2252)', told: [], gm: 'table places, column settlement' },
   151: { what: "the id of the town's art, whose copy players have at the arrival (#2252)", told: [], gm: 'table library_entries, column data' },
   152: { what: 'the region around the town, which the party does not know (#2252)', told: [], gm: 'table library_entries, column data' },
+  159: { what: "a town's place with a spot on the map that players see, which nobody named (#2250)", told: [], gm: 'table library_entries, column data' },
 };
 
 /**
@@ -365,6 +367,11 @@ export async function keepMagicSecrets({ world, did, as }: SceneTools): Promise<
 const INN: TownPlaceRef = { key: 'lodging:the inn', name: `The ${mark(55)} inn`, group: 'lodging' };
 const SMITHY: TownPlaceRef = { key: 'shop:the smithy', name: `The ${mark(54)} smithy`, group: 'shop' };
 const LABELS = `labels-${idMark(57)}`;
+/** The market's map, with a spot for a place that the pack hides, one that nobody named and one that the key names. */
+const MARKET_MAP = {
+  id: 'cn-market-map', file: 'maps/market.webp', type: 'map', title: 'The market, drawn', alt: 'Stalls on stilts', locationIds: ['cn-market'],
+  pins: [{ locationId: `cn-${idMark(79)}`, x: 10, y: 20 }, { locationId: `cn-${idMark(159)}`, x: 30, y: 40 }, { locationId: 'cn-jetty', x: 50, y: 60 }],
+};
 /** A thing whose property says its own real name. */
 const saying = (n: number, id: string) => ({ magicItem: { name: mark(n), properties: [{ id, lead: 'Own', text: `${mark(n)} hums.` }] } });
 
@@ -397,7 +404,7 @@ function laterPack(updated: boolean) {
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
       items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }, { id: 'cn-shell', name: `Shell of ${mark(105)}`, description: `It holds ${mark(105)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull shell' }, { id: 'cn-coil', name: `Coil of ${mark(153)}`, description: `It binds ${mark(153)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull coil' }],
-      images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }, { id: FERRY_ART, file: `art/${idMark(151)}.webp`, type: 'art', title: `Lamps ${mark(151)}`, alt: 'Lamps over black water.', visibility: 'revealable' }],
+      images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }, { id: FERRY_ART, file: `art/${idMark(151)}.webp`, type: 'art', title: `Lamps ${mark(151)}`, alt: 'Lamps over black water.', visibility: 'revealable' }, ...(updated ? [MARKET_MAP] : [])],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
         { id: 'cn-far', name: 'Marda of the far weir', holds: [{ text: 'A blue key', magicItem: { name: mark(45), properties: [] } }] },
@@ -445,6 +452,7 @@ function laterPack(updated: boolean) {
         ...(updated
           ? [
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: ['shop', 'lodging'] },
+              { id: `cn-${idMark(159)}`, name: `The ${mark(159)} vault`, type: 'location', parentId: 'cn-market' },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
               { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: ['shop', 'lodging'] },
               // Its id is plain: a character's own row keeps the id of a place where they stood.
@@ -583,6 +591,13 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' });
   expect(counter?.shop?.trades[0]?.makes.map((make) => make.id), 'a player reads the open counter, so the sweep asks of a full one').toEqual(['cn-plain']);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
+  // The town's map, its eye open: of its three pins a player reads the one of the place that the key names (#2250).
+  const drawnFrom = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', MARKET_MAP.id).single()).id as string;
+  const drawn = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The market, drawn', visibility: 'gm', map_entry_id: drawnFrom }).select('id').single()).id as string;
+  must(await world.admin.from('places').update({ map_asset_id: drawn }).eq('id', market).select());
+  await gm(shareMap, { campaignId, assetId: drawn, shown: true });
+  const spots = must(await world.playerA.db.rpc('town_spots_for_players', { campaign: campaignId })) as { entry_key: string }[];
+  expect(spots.map((spot) => spot.entry_key), 'a player reads one spot, so the sweep asks of a map with spots').toEqual(['place:cn-jetty']);
   // One paragraph of the town's own text opened, for everyone (#2244); the other stays shut.
   await gm(showBookRow, { campaignId, placeId: market, group: 1, rowId: 'cn-planks' });
   run.places.push(market);

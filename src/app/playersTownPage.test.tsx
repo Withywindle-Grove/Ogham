@@ -233,7 +233,9 @@ describe('a player’s page of a town', () => {
     expect(button('Services').getAttribute('aria-disabled')).toBe('true');
     expect(noButton('Map')).toBeNull();
     await says(user, 'Shops', 'The list of shops isn’t ready yet.');
-    await says(user, 'Places', 'The list of places isn’t ready yet.');
+    await user.click(button('Places'));
+    expect(within(screen.getByRole('dialog', { name: 'Places' })).getByRole('button', { name: /The Net Loft/ })).toBeTruthy();
+    await user.keyboard('{Escape}');
     await act(() => eye(LOFT, false));
     await waitFor(() => expect(button('Shops').getAttribute('aria-disabled')).toBe('true'));
     await says(user, 'Shops', 'You know of no shops here.');
