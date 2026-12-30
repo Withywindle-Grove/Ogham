@@ -64,6 +64,10 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   const companyName = (companyId: string) => board.companies.find((c) => c.id === companyId)?.name ?? 'a party';
   const forMe = board.waiting.filter((w) => w.actorId === character.id && w.kind !== 'ask');
   const myAsks = board.waiting.filter((w) => w.actorId === character.id && w.kind === 'ask');
+  // Each one shows once (Francis, 30 Dec 2026): who already asks to join gets no Invite, and a party that already
+  // invited this character gets no Ask to join.
+  const invitable = free.filter((c) => !board.waiting.some((w) => w.companyId === mine?.id && w.actorId === c.id && w.kind === 'ask'));
+  const joinable = board.companies.filter((co) => myAsks.some((w) => w.companyId === co.id) || !forMe.some((w) => w.companyId === co.id));
   const answer = (invitationId: string, accept: boolean) =>
     void act(() => runCommand(registry, db, user, answerInvitation, { campaignId: campaign.id, invitationId, accept, mine: true }));
   const takeBack = (invitationId: string) => void act(() => runCommand(registry, db, user, cancelInvitation, { campaignId: campaign.id, invitationId, sent: true }));
@@ -117,11 +121,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
               </div>
             </section>
           )}
-          {free.length > 0 && (
+          {invitable.length > 0 && (
             <section className="party-page__part" aria-label="Invite">
               <SectionHeading level={2}>Invite</SectionHeading>
               <div className="party-page__tile tile-surface">
-                {free.map((c) => {
+                {invitable.map((c) => {
                   const sent = board.waiting.find((w) => w.companyId === mine.id && w.actorId === c.id && w.kind === 'invite');
                   return (
                     <div key={c.id} className="party-page__row">
@@ -136,10 +140,12 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                           type="button"
                           className="button-secondary party-page__act"
                           aria-busy={busy}
+                          // The row shows the name; the label keeps one row's button apart from the next for a screen reader.
+                          aria-label={`Invite ${c.name}`}
                           onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
                         >
                           <Icon name="players" size={20} />
-                          Invite {c.name}
+                          Invite
                         </button>
                       )}
                     </div>
@@ -224,11 +230,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
             {blocked.sheet}
           </form>
 
-          {board.companies.length > 0 && (
+          {joinable.length > 0 && (
             <section className="party-page__part" aria-label="Ask to join">
               <SectionHeading level={2}>Ask to join</SectionHeading>
               <div className="party-page__tile tile-surface">
-                {board.companies.map((co) => {
+                {joinable.map((co) => {
                   const asked = myAsks.find((w) => w.companyId === co.id);
                   return (
                     <div key={co.id} className="party-page__row">
@@ -243,10 +249,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                           type="button"
                           className="button-secondary party-page__act"
                           aria-busy={busy}
+                          aria-label={`Ask to join ${co.name}`}
                           onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
                         >
                           <Icon name="players" size={20} />
-                          Ask to join {co.name}
+                          Ask to join
                         </button>
                       )}
                     </div>

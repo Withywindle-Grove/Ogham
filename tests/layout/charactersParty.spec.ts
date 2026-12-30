@@ -201,7 +201,12 @@ for (const width of [1180, 375] as const) {
         expect(yes!.height).toBeCloseTo(no!.height, 0);
         if (phone) expect(yes!.y).toBeGreaterThanOrEqual(who!.y + who!.height);
         else expect(yes!.x).toBeGreaterThan(who!.x + who!.width);
-        for (const button of await allOf(page.locator('.party-page__row button'), { atLeast: 8 })) expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        for (const button of await allOf(page.locator('.party-page__row button'), { atLeast: 6 })) expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        // Each button shows "Invite" alone; its accessible name still says who (Francis, 29 Dec 2026).
+        // Who already asks to join has no Invite (Francis, 30 Dec 2026): only the one who has not asked.
+        await expect(page.getByRole('button', { name: /^Invite / })).toHaveText(['Invite']);
+        await expect(page.getByRole('button', { name: 'Invite Watercraftmanshipreadingwarden', exact: true })).toHaveText('Invite');
+        await expect(page.getByRole('region', { name: 'Invite', exact: true }).getByText('Wren', { exact: true })).toHaveCount(0);
         await checked(page, `party-asks-${at}`);
         await wren.getByRole('button', { name: 'Accept' }).click();
         await expect(page.getByRole('region', { name: 'Members' }).getByRole('listitem')).toHaveCount(2);
@@ -214,6 +219,10 @@ for (const width of [1180, 375] as const) {
         await open(page, 'ownParty=others', 'Party');
         await page.getByRole('checkbox', { name: 'Wren' }).check();
         await expect(page.getByRole('group', { name: /^Invitation from/ })).toHaveCount(2);
+        // A party that already invited the player has no Ask to join (Francis, 30 Dec 2026).
+        await expect(page.getByRole('button', { name: /^Ask to join / })).toHaveText(['Ask to join']);
+        await expect(page.getByRole('button', { name: 'Ask to join The Sluice Keepers', exact: true })).toHaveText('Ask to join');
+        await expect(page.getByRole('region', { name: 'Ask to join', exact: true }).getByText('The Lantern Wardens')).toHaveCount(0);
         await checked(page, `party-others-${at}`);
         await page.getByRole('button', { name: 'Take back the request' }).click();
         await expect(page.getByRole('button', { name: 'Ask to join The Reed Lanterns' })).toBeVisible();

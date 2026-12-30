@@ -69,8 +69,6 @@
   flex: none;
   align-self: center;
   inline-size: 26rem;
-  /* A name of one long word breaks inside its button. */
-  overflow-wrap: anywhere;
 }
 
 .party-page__act > svg {
