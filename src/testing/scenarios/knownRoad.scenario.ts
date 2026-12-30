@@ -19,10 +19,10 @@ const travel = (ctx: ScenarioContext, m: Market, to: PlaceHandle, travelSeconds:
   ctx.as('gm', fastTravel, { campaignId: m.h.campaign.id, mode: 'wilderness', placeId: to.id, travelSeconds, ...(goes ? { who: goes.map((c) => c.id) } : {}) });
 const seconds = async (ctx: ScenarioContext, m: Market) => Number((await ctx.stored('campaign_clocks', { campaign_id: m.h.campaign.id }))[0]?.seconds ?? 0);
 const tripNow = async (ctx: ScenarioContext, m: Market) => (await ctx.read('gm', (db) => loadScene(db, m.h.campaign.id)))!.expedition;
-/** Where each group stands now: the names of the places, by group. */
+/** Where each group stands now: the names of the places, by group. An ended expedition leaves its last visit open, and a table answers in no order, so the newest visit of each group counts. */
 const stands = async (ctx: ScenarioContext, m: Market) => {
   const places = await ctx.stored('places', { campaign_id: m.h.campaign.id });
-  const visits = await ctx.stored('group_places', { campaign_id: m.h.campaign.id, moved_on: false, undone: false });
+  const visits = (await ctx.stored('group_places', { campaign_id: m.h.campaign.id, moved_on: false, undone: false })).sort((a, b) => Date.parse(String(a.created_at)) - Date.parse(String(b.created_at)));
   return Object.fromEntries(visits.map((v) => [String(v.group_number), String(places.find((p) => p.id === v.place_id)?.name)]));
 };
 const undoTravel = async (ctx: ScenarioContext, m: Market, trip: string) =>
