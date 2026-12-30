@@ -50,6 +50,8 @@ const zine = (extra = {}) => ({
     },
   ],
   races: [{ id: 'marshfolk', name: 'Marshfolk', handsAllowed: 2 }],
+  // F5's picks go into a sheet field, or they are never asked at creation nor kept (#2610).
+  fieldTemplates: [{ id: 'mire-sheet', name: 'Mire sheet', fields: [{ key: 'knacks', label: 'Knacks', type: 'list', from: 'fen-knacks' }] }],
   traitLists: [
     {
       id: 'fen-knacks',

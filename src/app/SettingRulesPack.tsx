@@ -8,6 +8,7 @@ import { detachPack, type CampaignEntry, type CampaignPack } from '../modules/li
 import { EDITABLE } from '../modules/library/editor.ts';
 import { copyHomebrewToLibrary, type LibraryPack } from '../modules/library/library.ts';
 import { readOptions, type Choices } from '../modules/library/options.ts';
+import { inOptionOrder } from '../modules/library/storedLists.ts';
 import { madeChoice } from '../modules/library/renamedChoices.ts';
 import { packFile } from '../modules/library/exportPack.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
@@ -116,7 +117,7 @@ export function SettingRulesPack({
   const panelId = useId();
 
   const packEntries = entries.filter((e) => e.packId === link.packId);
-  const options = readOptions(packEntries);
+  const options = readOptions(inOptionOrder(packEntries, link.optionOrder));
   const changed = options.filter((o) => (madeChoice(choices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of packEntries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;

@@ -287,6 +287,25 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
   });
 
+  // Purpose (#2462): a length the pack writes as a dawn ends at the next one, worked out from the clock at the tap, and
+  // the box says "until dawn"; one that no night ends is taken with no end; an open one keeps the book's words.
+  it('ends them at the next dawn, or not at all, as the pack says', async () => {
+    const take = async (duration: object) => {
+      cleanup();
+      world = createFakeDb();
+      forgetCampaignSetting();
+      const { reed } = fenWorld({ trait: { ...BARK, grantsTempHp: { formula: 'level', duration } } });
+      const { user, entry } = await openTrait('Bark sense');
+      await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+      await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
+      const { bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at } = actor(reed);
+      return [bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at];
+    };
+    expect(await take({ value: 1, unit: 'dawn' })).toEqual([expect.objectContaining({ name: 'Bark sense', untilDawn: true }), false, 6 * 3600]);
+    expect(await take({ value: 1, unit: 'rest', night: 'stays' })).toEqual([expect.not.objectContaining({ words: expect.anything() }), false, null]);
+    expect(await take({ value: 1, unit: 'rest', text: 'Until the traveler rests.' })).toEqual([expect.objectContaining({ words: 'Until the traveler rests.' }), true, null]);
+  });
+
   // Purpose 9: the tap says who may in the pop-up from Take, never the centred sheet (review of #1337, Important 4).
   it('shows the button to someone who may not take them, and its tap says who may in the pop-up from the button', async () => {
     fenWorld({ retired: true });

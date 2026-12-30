@@ -103,7 +103,7 @@ for (const size of SIZES) {
       const day = travel.locator('.travel__actions > .button-group').first();
       oneShape(await group(day), ['Move', 'Spend the day looking', 'Set by hand'], `${size.name}, the day`);
       const lost = page.getByRole('group', { name: 'Lost' });
-      oneShape(await group(lost.locator('.travel__actions > .button-group')), ['Found the way', 'Still lost'], `${size.name}, Lost`);
+      oneShape(await group(lost.locator('.travel__actions > .button-group')), ['Still lost', 'Found the way'], `${size.name}, Lost`);
       expect(await layoutProblems(page)).toEqual([]);
       // The Lost card in the middle of the screen, so the fixed Move on bar does not cover it; the day's group above it.
       await lost.evaluate((e) => e.scrollIntoView({ block: 'center' }));

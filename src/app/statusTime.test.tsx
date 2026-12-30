@@ -6,7 +6,7 @@
 //   At 1 the step down stays tappable and says why (ending it is End it now); nothing changes.
 //   A secret timer is stepped in the GM's own table: the status row itself never gets the time.
 //   A player (even the character's own) gets no stepper, only an ⓘ that opens "Only the GM changes the time left." (#1133 C-66).
-//   A status with no timer has no stepper.
+//   A status with no timer has no stepper, and no ⓘ about its time (#2456).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -219,5 +219,15 @@ describe("the GM's time-left stepper", () => {
     expect(within(sheet).queryByRole('group', { name: 'turns left' })).toBeNull();
     expect(within(sheet).queryByRole('button', { name: 'More turns left' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();
+  });
+
+  // Purpose (#2456; Francis, 29 Dec 2026): a status with no time has no words on its time, so it has no ⓘ about it.
+  it('a status with no time has no ⓘ about the time left', async () => {
+    const t = table();
+    status(t, 'status-boots', { ends_at: null, total_seconds: null, unit: null });
+    marching(t, 'sam');
+    const { sheet } = await openSheet(/^Muddy boots/);
+    expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Only the GM changes the time left.' })).toBeNull();
   });
 });

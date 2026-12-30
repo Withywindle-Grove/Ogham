@@ -10,7 +10,7 @@
 // data for the screens to show; nothing is written. Pure.
 import type { Choices } from '../library/options.ts';
 import { checkPrompt, isEncounterCheck, type CheckPrompt, type ExtraModifier } from './checks.ts';
-import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
+import { lastDawn, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import { endingOnJump, type Effect } from './effects.ts';
 import { hourTrack, type Pip, type TrackEvent } from './hourTrack.ts';
 import { burnOnJump, firstToRunOut, type Lit } from './light.ts';
@@ -202,15 +202,13 @@ export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situ
 
 /**
  * Whether the campaign has weather rules at all, for any way of travel (#2357; Francis, 28 Dec 2026): a weather block
- * whose option is on, the setting's general one or a mode's own, or a mode's weather step with no block over it. Every
- * attached rules set counts, though a roll reads the one that gives the modes (`readExploration`).
+ * whose option is on, the setting's general one or a mode's own, or a mode's weather step with no block over it. It
+ * reads what a roll reads (`readExploration`): the general block joined from every rules set in force (#2416).
  */
 export function hasWeatherRules(rulesSets: readonly Record<string, unknown>[], choices: Choices): boolean {
   const on = (weather: Weather) => optionOn(weather.onlyWithOption, choices);
-  return rulesSets.some((set) => {
-    const { weather, modes } = readExploration([set]);
-    return (weather !== null && on(weather)) || modes.some((m) => (m.weather ? on(m.weather) : !weather && m.procedure.some(isWeatherStep)));
-  });
+  const { weather, modes } = readExploration(rulesSets);
+  return (weather !== null && on(weather)) || modes.some((m) => (m.weather ? on(m.weather) : !weather && m.procedure.some(isWeatherStep)));
 }
 
 /**
@@ -241,7 +239,7 @@ function weatherTable(expedition: Expedition, step: Step | null, weather: Weathe
     if (!special) continue;
     if (special.weatherTableId) return special.weatherTableId;
     if (weather?.tables[special.id]) return weather.tables[special.id]!;
-    if (special.weatherFrom) return step?.tableBySeason[special.weatherFrom] ?? weather?.tables[special.weatherFrom] ?? null;
+    if (special.weatherFrom) return step?.tableBySeason[special.weatherFrom] ?? weather?.tables[special.weatherFrom] ?? weather?.tables.any ?? null;
   }
   return (season ? step?.tableBySeason[season] : undefined) ?? step?.tableId ?? (season ? weather?.tables[season] : undefined) ?? weather?.tables.any ?? null;
 }
@@ -257,9 +255,19 @@ function weatherPrompt(expedition: Expedition, step: Step | null, weather: Weath
   return { kind: 'weather', stepId: step?.id ?? null, tableId, season, count, tableChoices };
 }
 
+/** The weather is rolled once a day. */
+const rolledDaily = (every: number | null, units: TimeUnits) => every === units.day;
+
+/**
+ * Where the weather's steps are counted from: rolled once a day, the dawn of the day that holds the expedition's start,
+ * so a new weather comes at each dawn (tsr-53); on any other beat, the expedition's start.
+ */
+const weatherFrom = ({ startedAt, units }: Pick<Expedition, 'startedAt' | 'units'>, every: number | null) => (rolledDaily(every, units) ? lastDawn(startedAt, units) : startedAt);
+
 /**
  * Today's weather step (ruled 2026-10-30, A8–A12): which `rollEvery` step of the expedition the clock is in (0 the
- * first; the weather rolled for it lasts until the next), where it began, the table to roll and the season.
+ * first, which begins with the expedition; the weather rolled for it lasts until the next), where it began, the table to
+ * roll and the season. Rolled once a day, each later step begins at dawn. The database's: private.weather_now.
  * `waitingForSeason`: the table depends on the season and none is known yet, so players wait until the GM answers
  * "Which season?" or picks a table (one of `tableChoices`). Without a weather block, a mode's weather roll step
  * comes every step. Null when the mode has no weather, or its optional rule is off (engine ruling 4). Pure.
@@ -273,7 +281,7 @@ export interface WeatherNow {
   tableChoices: string[];
   season: string | null;
   waitingForSeason: boolean;
-  /** It is rolled once a day, so each session's start asks for it too (SB6); any other `rollEvery` is the pack's own say. */
+  /** It is rolled once a day; any other `rollEvery` is the pack's own say. */
   daily: boolean;
   /** The weather block's tags, by id (empty without one). */
   tags: Weather['tags'];
@@ -286,18 +294,19 @@ export function weatherNow(expedition: Expedition): WeatherNow | null {
   if (!weather && !step) return null;
   const every = weather ? toSeconds(weather.rollEvery, expedition.units) : stepSeconds(expedition.mode, expedition.units);
   if (!every || every <= 0) return null;
-  const period = Math.floor(Math.max(0, expedition.now - expedition.startedAt) / every);
-  const startsAt = expedition.startedAt + period * every;
+  const from = weatherFrom(expedition, every);
+  const period = Math.floor((Math.max(expedition.now, expedition.startedAt) - from) / every);
+  const startsAt = from + period * every;
   const prompt = weatherPrompt(expedition, step, weather, 1);
   return {
     period,
-    startsAt,
+    startsAt: Math.max(startsAt, expedition.startedAt),
     endsAt: startsAt + every,
     tableId: prompt.tableId,
     tableChoices: prompt.tableChoices,
     season: prompt.season,
     waitingForSeason: prompt.tableId === null && prompt.tableChoices.length > 0,
-    daily: every === toSeconds({ value: 1, unit: 'day' }, expedition.units),
+    daily: rolledDaily(every, expedition.units),
     tags: { ...(expedition.rules.weather?.tags ?? {}), ...(weather?.tags ?? {}) },
   };
 }
@@ -379,7 +388,7 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
   const skipWeather = weatherOff(expedition);
   const weather = weatherFor(expedition);
   const weatherEvery = weather ? toSeconds(weather.rollEvery, units) : null;
-  const weatherCount = weather ? dueCount(startedAt, weatherEvery, from, to) : 0;
+  const weatherCount = weather ? dueCount(weatherFrom(expedition, weatherEvery), weatherEvery, from, to) : 0;
   let weatherPlaced = false;
 
   if (runProcedure) {

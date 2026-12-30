@@ -69,6 +69,13 @@ describe('the moves group, on slice values', () => {
     expect(after(goes(1, HEATH)).place.time!.exploring).toEqual(new Map([[1, null], [2, 'dungeon']]));
   });
 
+  it('does not guess whether the new place is outdoors', () => {
+    // Purpose (#2438): of two rooms of one place one may stand open, so the database's word for the old one is not kept.
+    const before = scene();
+    Object.assign(before.place.time!, { skies: new Map([[1, 'wilderness'], [2, 'dungeon']]) });
+    expect(after(goes(1, VAULT), before).place.time!.skies).toEqual(new Map([[1, null], [2, 'dungeon']]));
+  });
+
   it('takes the slice’s own copy of the place over what the tap knows', () => {
     // Purpose: a place the GM renamed shows by its new name, though the way to it still has the book's.
     const byLink = placeByLink(CAMP, 'not-read-yet', { name: 'Old words', packId: 'pack-mere', entryId: 'e-vault' });

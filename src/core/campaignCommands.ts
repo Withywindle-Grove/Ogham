@@ -40,6 +40,16 @@ export async function loadCampaignSettings(db: Db, campaignId: string): Promise<
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, Json | undefined>) : {};
 }
 
+/** Whether the database can't be reached now: a request with no answer at all, as `loadCampaignRules` tells one. */
+export async function campaignUnreached(db: Db, campaignId: string): Promise<boolean> {
+  try {
+    const { error, status } = await db.from('campaigns').select('id').eq('id', campaignId).maybeSingle();
+    return error !== null && !status;
+  } catch {
+    return true;
+  }
+}
+
 /** What making a new character follows here: the campaign's settings and the party's lowest level. Null if unreadable. */
 export async function loadNewCharacterRules(db: Db, campaignId: string): Promise<{ settings: Record<string, Json | undefined>; lowest: number } | null> {
   const [settings, party] = await Promise.all([

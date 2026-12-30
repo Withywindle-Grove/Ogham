@@ -34,6 +34,9 @@
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
+//   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
+//               player or `&as=gm` (src/testing/printLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
@@ -687,6 +690,16 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       warden.spellcasting.recover = embersFlag === 'divine' ? 'prayer' : 'restAndStudy';
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely.';
       world.tables.library_entries.push({ id: 'entry-fen-magic', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-magic', name: 'Fen magic', data: { id: 'fen-magic', name: 'Fen magic', magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } } } });
+      // Spells that may fail after a bad night or a watch (#2426), with &spellRisk=watch|badRest too: the setting's sleep
+      // step says so, an expedition is under way, and Wren has the risk. Invented words.
+      const riskFlag = new URLSearchParams(window.location.search).get('spellRisk');
+      if (riskFlag === 'watch' || riskFlag === 'badRest') {
+        const sleep = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', spellRisk: { after: ['badRest', 'watch'], text: 'Roll 1d8 for each spell you cast. On a 1 it fizzles.' } };
+        const nights = { exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [sleep] } }] } };
+        world.tables.library_entries.push({ id: 'entry-fen-nights', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-nights', name: 'Fen nights', data: { id: 'fen-nights', name: 'Fen nights', ...nights } });
+        world.tables.expeditions.push({ id: 'expedition-risk', campaign_id: campaign, session_id: null, mode: 'creep', started_at: 0, ended_at: null, who_went: [wren], summary: null, undone: false, version: 1, created_at: '2026-12-28T10:00:00Z' });
+        world.tables.spell_risks.push({ id: 'risk-wren', campaign_id: campaign, actor_id: wren, reason: riskFlag, expedition_id: 'expedition-risk' });
+      }
       // Spell save (84-R1, `magic-bento-18-dec`), with &spellSave=1 too: a save against spells, 13 at level 3, rolled on
       // a d20 at or over, so the tile reads "Roll d20: 13+ saves.". Invented words.
       if (new URLSearchParams(window.location.search).get('spellSave') === '1') {
@@ -1680,7 +1693,7 @@ world.tables.piece_shows.push(showIn('piece-hall-description', '2026-10-31T12:01
 // The wilderness (M5b gate, plan m5b-5 build order 2): two day-by-day treks on the invented fixture pack's Fen trek
 // (scripts/fixtures/m5b-creation.fixture.json), Sam playing a long-named character with the GM's Moss beside him.
 //   The Long Fen Road: day 1 under way in the sedge, 5 of 12 leagues spent, the weather in; the GM has marked the
-//     party lost and a Prowlers hit waits as an Encounter waiting card; one place shown (What we know).
+//     party lost and a Prowlers hit waits as an Encounter waiting card; one place shown.
 //   The Reed Camp: the first evening, camp made with the reed fire lit, Reed has eaten, the watches set.
 const fenPack = JSON.parse(fenFixture) as Record<string, Record<string, unknown>[]>;
 world.tables.packs.push({ id: 'pack-fen-trek', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
@@ -1715,8 +1728,8 @@ world.tables.check_results.push({
 });
 world.tables.waiting_encounters.push({ id: 'waiting-road', campaign_id: road.id, expedition_id: road.expedition, check_result_id: 'check-road-prowl', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T10:00:00Z' });
 world.tables.places.push({ id: 'place-heron-rise', campaign_id: road.id, name: 'Heron Rise', description: '', terrain_id: 'sedge', image_asset_id: null, version: 1, undone: false, created_by: gm, created_at: '2026-11-03T10:00:00Z', updated_at: '2026-11-03T10:00:00Z' });
-// The group was shown the hummock on an earlier visit, so What we know lists it: an old piece shown on the visit under way
-// is not sent to players (#2019).
+// The group was shown the hummock on an earlier visit: an old piece shown on the visit under way is not sent to
+// players (#2019).
 world.tables.group_places.push({ id: 'group-place-heron-before', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: true, undone: false, created_at: '2026-11-03T09:00:00Z' });
 world.tables.group_places.push({ id: 'group-place-heron', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: false, undone: false, created_at: '2026-11-03T10:00:00Z' });
 world.tables.place_pieces.push({ id: 'piece-heron', campaign_id: road.id, place_id: 'place-heron-rise', kind: 'description', body: 'A low hummock where grey herons stand in the shallows and watch the causeway.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, created_at: '2026-11-03T10:00:00Z' });
@@ -3007,6 +3020,7 @@ if (p1Page && p1Head) {
 //               and row 7's end undone (#2368)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &explored=dungeon  the harbour marked as a dungeon by its pack (SB1), so a group with no light has "No light".
+//   &open=1            with it: the pack marks the harbour outdoors too (#2438); &daylight=1 and &sky= give its weather.
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
@@ -3096,6 +3110,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the harbour an Area (`area`) and its spots Locations (`location`), with a sixth Location named at length (LA2's messy
   // data), so the trail's Locations panel and reading ahead can be drawn. Without it the harbour stays a Region.
   const p2pKinds = new URLSearchParams(window.location.search).get('kinds') === 'p2p';
+  // &open=1 with &explored=dungeon (#2438): the pack marks the harbour outdoors too, a dungeon's courtyard.
+  const openCourt = new URLSearchParams(window.location.search).get('open') === '1';
   const harbour = {
     id: 'drowned-harbour',
     name: harbourName,
@@ -3103,6 +3119,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     parentId: 'saltwick-island',
     // &explored=dungeon: the pack's mark (SB1), so "No light" shows; without it the harbour is explored as a wilderness.
     ...(new URLSearchParams(window.location.search).get('explored') === 'dungeon' ? { exploration: 'dungeon' } : {}),
+    ...(openCourt ? { outdoors: true } : {}),
     ...(new URLSearchParams(window.location.search).get('arrival') === '1' ? { arrivalId: 'the-breakwater' } : {}),
     identity: 'A silted harbour of five spots, crossed by boat or by swimming.',
     playerView: {
@@ -3840,7 +3857,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
-  if (started.data && outdoors && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (started.data && (outdoors || openCourt) && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky, new URLSearchParams(window.location.search).get('special') === '1');
   if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
@@ -4386,7 +4403,7 @@ if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(worl
 const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
 if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
 
-// &night=1|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
+// &night=1|noon|split|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
 const nightFlag = new URLSearchParams(window.location.search).get('night');
 if (nightFlag) await (await import('./layoutNight.ts')).addNight(world, { campaign: causeway, caller: bram, asks: causewayTamsin, askedBy: jo, flag: nightFlag });
 
@@ -5211,7 +5228,17 @@ const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
 const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
-if (playersMap) {
+const print = new URLSearchParams(window.location.search).get('print');
+if (print) {
+  // The Print pop-up (#1979; frames 101-5 to 101-10): alone on an empty page, on a stand-in database of its own.
+  const { PrintLayoutPage, printScene } = await import('./printLayout.tsx');
+  const scene = await printScene(print, as === 'gm', new URLSearchParams(window.location.search).get('net'));
+  createRoot(root).render(
+    <StrictMode>
+      {print === 'app' ? <Root db={scene.db} /> : <PrintLayoutPage scene={scene} />}
+    </StrictMode>,
+  );
+} else if (playersMap) {
   // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
   // (src/testing/bigMapLayout.tsx); the spec taps it to open the map.
   const { openPlayersMap } = await import('./bigMapLayout.tsx');
