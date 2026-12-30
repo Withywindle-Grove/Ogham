@@ -149,9 +149,10 @@ language sql stable security definer set search_path = '' as $$
           end) k(key)
           where private.stock_trim(k.key) = any (target.heads)
             -- A part whose own name holds a dot or a bracket: read as private.patch_paths reads a patch's path.
+            -- (`coalesce`: a list may hold a null, which names no part.)
             or (k.key ~ '[.[]' and w.whole ? k.key and exists (
               select 1
-              from unnest(private.patch_paths(jsonb_build_object('change', jsonb_build_object(k.key, true)))) hidden(path)
+              from unnest(private.patch_paths(jsonb_build_object('change', jsonb_build_object(coalesce(k.key, ''), true)))) hidden(path)
               cross join unnest(target.paths) p(path)
               where p.path = hidden.path or starts_with(p.path, hidden.path || '.'))))
         -- G-70: a label hidden one by one, a path under it, or the whole block holding it. The label's own path is written
@@ -171,12 +172,12 @@ language sql stable security definer set search_path = '' as $$
   -- it matches.
   or exists (select 1 from target where target.kind = 'item' and 'startsUnidentified' = any (target.heads))
   -- K22a: a patch on an unidentified item's untold truth, when it targets that item (by id, or by its category: either
-  -- way private.is_masked alone says whether the item is hidden, #453).
+  -- way private.is_masked alone says whether the item is hidden, #453). An old id reaches it too, as above.
   or exists (
     select 1
     from target
     join public.library_entries e on target.kind = 'item' and e.kind = 'item'
-      and (e.pack_entry_id = any (target.ids) or (target.whole_kind and target.category is not null))
+      and (e.id in (select r.id from reached r) or (target.whole_kind and target.category is not null))
     join alongside on alongside.pack_id = e.pack_id
     cross join lateral (
       select e.data || coalesce((select s.data from public.library_entry_secrets s where s.id = e.id), '{}'::jsonb) as whole
@@ -238,7 +239,8 @@ update public.events e set audience = 'gm'
 from closed c
 where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = c.campaign_id and e.target_id = c.target_id;
 
--- A pack Update's players' line that names such a patch (its name holds what it reaches): the same question as there too.
+-- A pack Update's players' line that names such a patch (its name holds what it reaches): the same question as there too,
+-- with the category and the ids read as above for the packs no campaign uses any more.
 -- realtime-ok: as above, and only the Update lines that name such a patch change, at most one per Update and campaign.
 with named as (
   select e.id, e.campaign_id, e.after, cp.pack_id
@@ -272,8 +274,12 @@ with named as (
       or (x.whole -> 'match' ->> 'kind' = 'item' and exists (
         select 1 from unlinked u
         where u.pack_id = x.pack_id
-          and (u.pack_entry_id = any (private.patch_ids(x.whole))
-            or (cardinality(private.patch_ids(x.whole)) = 0 and u.whole ->> 'category' = private.stock_trim(x.whole -> 'match' ->> 'category')))
+          -- By an id or an old id, or by the category, each read as private.patch_hides_target_field reads it.
+          and (u.pack_entry_id = any (private.patch_ids(x.whole)) or private.replaces_of(u.whole) && private.patch_ids(x.whole)
+            or (not jsonb_path_exists(x.whole, '$.match.ids[*] ? (@.type() == "string")') and private.stock_trim(x.whole -> 'match' ->> 'category') <> ''
+              and (private.stock_trim(u.whole ->> 'category') = private.stock_trim(x.whole -> 'match' ->> 'category')
+                or exists (select 1 from jsonb_each(case when jsonb_typeof(u.whole -> 'byOption') = 'object' then u.whole -> 'byOption' else '{}'::jsonb end) o
+                  where jsonb_typeof(o.value) = 'object' and private.stock_trim(o.value ->> 'category') = private.stock_trim(x.whole -> 'match' ->> 'category')))))
           and private.patch_touches_face(x.whole, u.whole)))
     else false
   end

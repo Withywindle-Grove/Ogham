@@ -11,7 +11,8 @@
 //   4. The GM reads every one of them.
 //   5. As a player, not allowed: a log line stored before the migration that tells of such a patch, of the homebrew or of a
 //      pack's update.
-//   6. As a player, allowed: the stored line of a homebrew patch on an open part; and no line's words change.
+//   6. As a player, allowed: the stored line of a patch on an open part, of the homebrew or of a pack's update; and no
+//      line's words change.
 //   7. The campaign that uses such a patch, and no other, is told to fetch its copy again.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -38,7 +39,7 @@ async function asGm<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3],
 const NBSP = String.fromCodePoint(0xa0);
 const SECRET = 'It smells of eel';
 const ITEMS = [
-  { id: 'reed-lamp', name: 'Reed lamp', category: 'lamps', notes: 'Wet oil', fields: { Maker: 'Fenna', Where: 'Under the jetty' }, gmOnly: ['notes', 'fields.Where'] },
+  { id: 'reed-lamp', name: 'Reed lamp', category: 'lamps', notes: 'Wet oil', fields: { Maker: 'Fenna', Where: 'Under the jetty' }, gmOnly: ['notes', 'fields.Where', null] },
   { id: 'eel-hook', name: 'Eel hook', category: '\thooks', notes: 'Bent', gmOnly: ['notes'] },
   { id: 'mud-harp', name: 'Mud harp', category: 'harps', strings: [{ id: 'low', name: 'Low' }], gmOnly: ['strings'] },
   // An id of digits alone, and names of parts that hold a blank of their own.
@@ -49,7 +50,7 @@ const ITEMS = [
   // A category that the item has under a choice only.
   { id: 'reed-raft', name: 'Reed raft', category: 'boats', notes: 'Leaks', byOption: { 'damp=on': { category: '\trafts' } }, gmOnly: ['notes'] },
   // Items that start unidentified (a curse): what a patch tells of their true part is the GM's.
-  { id: 'mud-idol', name: 'Mud idol', category: '\tidols', cursed: true, fields: { Powers: [{ id: 'hum', name: 'Hum' }] } },
+  { id: 'mud-idol', name: 'Mud idol', category: '\tidols', replaces: ['old-idol'], cursed: true, fields: { Powers: [{ id: 'hum', name: 'Hum' }] } },
   { id: 'silt-charm', name: 'Silt charm', category: 'trinkets', cursed: true, byOption: { 'damp=on': { category: 'charms' } } },
 ];
 const patch = (id: string, match: Record<string, unknown>, change: Record<string, unknown>) => ({ id, name: id, byOption: 'damp=on', match: { kind: 'item', ...match }, change });
@@ -70,7 +71,8 @@ const HIDDEN = [
   patch('choice-category', { category: 'rafts' }, { notes: SECRET }),
   patch('masked-category', { category: 'idols' }, { description: SECRET }),
   patch('masked-member', { ids: ['mud-idol'] }, { 'fields.Powers[id=hum].name': SECRET }),
-  patch('masked-choice', { category: 'charms' }, { description: SECRET }),
+  patch('masked-old-id', { ids: ['old-idol'] }, { description: SECRET }),
+  patch('masked-choice',{ category: 'charms' }, { description: SECRET }),
 ];
 const OPEN = [
   patch('open-category', { category: `\tlamps${NBSP}` }, { weightCoin: 3 }),
@@ -103,7 +105,7 @@ beforeAll(async () => {
   packId = await asGm(importPack, { pack: pack('1', []) });
   await asGm(attachPack, { campaignId: world.campaignId, packId });
   // Every item is known, so that what decides is the part a patch changes, never the item's name.
-  must(await world.admin.from('known_items').insert(ITEMS.map((item) => ({ campaign_id: world.campaignId, item_id: item.id }))).select('item_id'));
+  must(await world.admin.from('known_items').insert([...ITEMS.map((item) => item.id), 'old-idol'].map((id) => ({ campaign_id: world.campaignId, item_id: id }))).select('item_id'));
   await asGm(updatePack, { packId, ownerUserId: world.gm.id, pack: pack('2', [...HIDDEN, ...OPEN]) });
   // Two patches of the campaign's own homebrew on the pack's items.
   for (const data of [patch('home-hidden', { category: '\tlamps' }, { notes: SECRET }), patch('home-open', { category: '\tlamps' }, { weightCoin: 7 })]) {
@@ -145,8 +147,11 @@ const written = (stamp: string, name: string) =>
     .map((m) => `execute $fn$${m[0].replace(/^create function/, 'create or replace function')}$fn$;`)
     .join('\n');
 
-/** What the migration does to this campaign's stored lines and to the seen stamps of the world's two campaigns; taken back at the end. */
-function report(): { lines: Record<string, string>; sameWords: boolean; told: string[] } {
+/**
+ * What the migration does to this campaign's stored lines and to the seen stamps of the world's two campaigns; taken back
+ * at the end. With `alone`, no campaign uses the pack any more, and its update's line names that one patch.
+ */
+function report(alone?: string): { lines: Record<string, string>; sameWords: boolean; told: string[] } {
   const mine = `from public.events e where e.campaign_id = '${world.campaignId}' and (e.type = 'library.update' or e.target_id in (select x.id from public.library_entries x where x.pack_entry_id in ('home-hidden', 'home-open')))`;
   const words = `(select md5(string_agg((to_jsonb(e) - 'audience')::text, '|' order by e.id)) from public.events e where e.campaign_id = '${world.campaignId}')`;
   try {
@@ -160,11 +165,21 @@ function report(): { lines: Record<string, string>; sameWords: boolean; told: st
         ${written('20261226020620', 'private.patch_touches_face')}
         ${written('20261226021528', 'private.patch_hides_target_field')}
         update public.events e set audience = 'all' where e.id in (select e.id ${mine});
+        ${
+          alone
+            ? `delete from public.campaign_packs where pack_id = '${packId}';
+        update public.events e set after = e.after || '{"added":["${alone}"],"changed":[],"removed":[]}'::jsonb where e.campaign_id = '${world.campaignId}' and e.type = 'library.update';`
+            : ''
+        }
         insert into public.campaign_rules_revs (campaign_id, seen_rev) select c, 1 from unnest(ours) c on conflict (campaign_id) do nothing;
         select jsonb_object_agg(r.campaign_id, r.seen_rev) into was from public.campaign_rules_revs r where r.campaign_id = any (ours);
         words := ${words};
         execute $migration$${migration('_fix_1267_patch_trim')}$migration$;
-        select jsonb_object_agg(coalesce((select x.pack_entry_id from public.library_entries x where x.id = e.target_id), 'update'), e.audience) into lines ${mine};
+        -- An update writes two lines, one that names the hidden patches and one that names the others.
+        select jsonb_object_agg(l.line, l.audiences) into lines from (
+          select coalesce((select x.pack_entry_id from public.library_entries x where x.id = e.target_id), case when e.after::text like '%"category-tab"%' then 'update, hidden' else 'update' end) as line,
+            string_agg(distinct e.audience, ' ' order by e.audience) as audiences
+          ${mine} group by 1) l;
         select jsonb_agg(r.campaign_id) into told from public.campaign_rules_revs r where r.campaign_id = any (ours) and r.seen_rev <> (was ->> r.campaign_id::text)::bigint;
         raise exception 'FOUND %', jsonb_build_object('lines', lines, 'told', told, 'sameWords', words = ${words});
       end $program$;`,
@@ -196,9 +211,19 @@ describe('a patch is judged by its words as the app reads them (#1267)', () => {
     // Purposes 5 to 7. The functions of before are put back, the lines are everyone's as they were, the whole migration
     // runs, and all of it is taken back.
     const said = report();
-    expect(said.lines).toEqual({ 'home-hidden': 'gm', 'home-open': 'all', update: 'gm' });
+    expect(said.lines).toEqual({ 'home-hidden': 'gm', 'home-open': 'all', 'update, hidden': 'gm', update: 'all' });
     expect(said.sameWords).toBe(true);
     expect(said.told).toEqual([world.campaignId]);
+  });
+
+  it.each(['masked-category', 'masked-choice'])('the stored line of an update that names %s alone becomes the GM’s, though no campaign uses the pack any more', (name) => {
+    // Purpose 5.
+    expect(report(name).lines.update).toBe('gm');
+  });
+
+  it('the stored line of an update that names an open patch alone stays everyone’s, though no campaign uses the pack any more', () => {
+    // Purpose 6.
+    expect(report('open-choice').lines.update).toBe('all');
   });
 
   it('the GM reads every one', async () => {
