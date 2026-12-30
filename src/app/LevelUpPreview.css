@@ -151,3 +151,9 @@
   font-size: var(--text-14);
   line-height: var(--line-body);
 }
+
+/* Read never touches the row's lines (#2457): in the row's middle, 4 px at least over and under it. */
+.level-up__col .button-secondary.list-row__action {
+  align-self: center;
+  margin-block: var(--space-1);
+}

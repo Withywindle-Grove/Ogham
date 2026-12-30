@@ -272,6 +272,17 @@ describe('Distance (97-G15)', () => {
     expect(distanceAnswers()).toEqual([[kept, 'feet', false]]);
   });
 
+  // Purpose: where the pack has no roll the app reads, the field is empty: − says why at the first tap, and a screen
+  // reader does not hear of an average (#2457).
+  it('says why at the first − of an empty field, and names no average', async () => {
+    const { user: tap } = run([{ ...DISTANCE, distance: { ...DISTANCE.distance, average: null }, rolls: { roll: null, whenSurprised: null } }, INITIATIVE]);
+    const box = within(sheet()).getByRole('textbox', { name: /^Distance in/ }) as HTMLInputElement;
+    expect(box.value).toBe('');
+    expect(within(sheet()).queryByText('Starts at the average.')).toBeNull();
+    await tap.click(button(/^Lower Distance in/));
+    expect(within(sheet()).getByText(DISTANCE_AT_ZERO)).toBeTruthy();
+  });
+
   // Purpose: a step below 0 from a small number stops at 0, never under it.
   it('stops the minus at 0', async () => {
     const { user: tap } = run([DISTANCE]);

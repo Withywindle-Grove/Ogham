@@ -13,10 +13,14 @@ interface Turns {
 }
 const TurnsContext = createContext<Turns | null>(null);
 
-/** The first in the page's own order, one that keeps its color before the others; null for none. */
+/**
+ * The first in the page's own order, one that keeps its color before the others; null for none. A card drawn but not on
+ * the page (an encounter that is a bar now, `EncounterStage`) does not count.
+ */
 function firstOf(asking: ReadonlyMap<Element, boolean>): Element | null {
-  const kept = [...asking.keys()].filter((el) => asking.get(el));
-  const from = kept.length > 0 ? kept : [...asking.keys()];
+  const shown = [...asking.keys()].filter((el) => el.isConnected);
+  const kept = shown.filter((el) => asking.get(el));
+  const from = kept.length > 0 ? kept : shown;
   return from.reduce<Element | null>((first, el) => (!first || first.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING ? el : first), null);
 }
 
@@ -62,5 +66,5 @@ export function TurnButton({ wants = true, className = '', ...button }: Componen
 /** A card on the page has the main color, so Move on is quiet. */
 export const useAccentTaken = () => (useContext(TurnsContext)?.holder ?? null) !== null;
 
-/** For a list that puts its cards in another order without drawing them again (the prompt slot). */
+/** For a part that moves its cards, or takes them off the page, without drawing them again (the prompt slot, the encounter's stage). */
 export const useAccentLook = () => useContext(TurnsContext)?.look;
