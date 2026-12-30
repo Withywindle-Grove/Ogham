@@ -1,6 +1,6 @@
 // The stand-in's copy of the GM's note on what a player added, its ✕ and its Undo (PLT10; #1825, migration PM2). Held to
 // the database by src/testing/scenarios/addedNotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.player_adds from 20270102001320_note_2690_take_back.sql
+// mirrors: private.player_adds from 20270102001360_note_2690_take_back.sql
 // mirrors: public.added_notes from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 // mirrors: public.put_added_away from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 // mirrors: public.take_back_added from 20261230000050_ptb_1826_move_points.sql

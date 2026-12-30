@@ -16,7 +16,7 @@ const MIGRATION = 'supabase/migrations/20261229000060_plt10_1825_players_add_coi
 /** The fix round of the tab's review (PR 2201): what is made on a character not approved yet. */
 const FIXES = 'supabase/migrations/20261230000120_ptb_2201_review_fixes.sql';
 /** The note follows what is taken back (#2690). */
-export const TAKE_BACK = 'supabase/migrations/20270102001320_note_2690_take_back.sql';
+export const TAKE_BACK = 'supabase/migrations/20270102001360_note_2690_take_back.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/plt10-1825-added-notes.test.ts' });
 
 interface Camp {
