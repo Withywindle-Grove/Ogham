@@ -62,16 +62,19 @@ button.town-circle {
   }
 }
 
+.town-rows .town-circles {
+  /* A tap of 44 px uses the row's own padding, so a row with a circle is as high as the others (M64). */
+  margin-block: calc(-1 * var(--space-2));
+}
+
 .town-rows .place-rows > li:last-child > .place-row:not(.place-row--picked) {
   border-block-end-color: transparent;
 }
 
-/* The ring round the picked place's number: seen on a light and on a dark picture. */
+/* The ring round the picked place's number: seen on a light and on a dark picture. Its size goes with the number's (townMap.ts). */
 .town-ring {
   position: absolute;
   box-sizing: border-box;
-  inline-size: var(--tap);
-  block-size: var(--tap);
   border: var(--line-selected) solid var(--accent);
   border-radius: var(--radius-card);
   outline: var(--line-selected) solid var(--popup);

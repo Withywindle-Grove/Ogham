@@ -11,7 +11,7 @@
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const GM = '?as=gm&session=running&between=1&townPage=';
@@ -58,6 +58,7 @@ for (const width of [1180, 375] as const) {
       test('the GM’s page of a road', async ({ page }) => {
         await open(page, `${GM}road`);
         const tile = await roadTile(page, START);
+        await expect(button(page, 'Move all here')).toHaveClass(/button-secondary/);
         await shot(page, 'gm-road');
         await clean(page);
         await tile.click();
@@ -110,6 +111,11 @@ for (const width of [1180, 375] as const) {
         expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
         expect(a.y).toBe(b.y);
         expect(b.x).toBeGreaterThan(a.x);
+        // A row of the key with a circle is as high as one without (#2250).
+        const height = (row: Element) => Math.round(row.getBoundingClientRect().height);
+        const [withCircle, rows] = [{ has: page.locator('.town-circle') }, page.locator('.town-rows .place-row')];
+        const plain = await rows.filter({ hasNot: withCircle.has }).first().evaluate(height);
+        for (const row of await allOf(rows.filter(withCircle), { atLeast: 1 })) expect(await row.evaluate(height)).toBe(plain);
         await shot(page, 'player-map');
         await clean(page);
       });
@@ -142,7 +148,7 @@ for (const width of [1180, 375] as const) {
         await expect(asks).toHaveCount(2);
         await shot(page, 'gm-asks');
         await clean(page);
-        await page.getByRole('button', { name: /^Wren .* asks at The Drowned Bell for A map copied\.$/ }).click();
+        await page.getByRole('button', { name: /^Wren .* asks at The Drowned Bell for a map copied\.$/ }).click();
         await expect(page.getByRole('dialog', { name: 'A map copied' })).toBeVisible();
         await expect(page.getByRole('dialog', { name: 'A map copied' }).getByRole('textbox', { name: /perch/ })).toHaveValue('2');
         await shot(page, 'gm-ask-answer');

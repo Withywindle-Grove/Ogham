@@ -5,6 +5,8 @@ import type { ShopAsk } from '../modules/requests/townOrders.ts';
 import type { SaleAsk } from '../modules/requests/townSell.ts';
 import { daysWords } from './leftItemWords.ts';
 
+/** A name inside a sentence: "A map copied" is written "a map copied"; any other name stays as it is. */
+const within = (name: string) => name.replace(/^(?:An?|Some) /, (first) => first.toLowerCase());
 const times = (name: string, count: number) => (count > 1 ? `${name} ×${count}` : name);
 
 export const ASK_WORDS = {
@@ -44,7 +46,7 @@ export const SELL_WORDS = {
 export const ANSWER_WORDS = {
   offline: 'You’re offline. Answer when you’re back.',
   asks: (who: string, shop: string) => `${who} asks at ${shop}.`,
-  asksFor: (who: string, shop: string, name: string, count: number) => `${who} asks at ${shop} for ${times(name, count)}.`,
+  asksFor: (who: string, shop: string, name: string, count: number) => `${who} asks at ${shop} for ${times(within(name), count)}.`,
   asksInWords: (who: string, shop: string, words: string) => `${who} asks at ${shop}: ${quoted(words, 80)}`,
   sells: (who: string, shop: string) => `${who} sells at ${shop}.`,
   sellsIt: (who: string, shop: string, name: string, count: number) => `${who} sells ${times(name, count)} at ${shop}.`,

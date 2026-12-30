@@ -18,6 +18,7 @@ import { askLine, askWords, gmAsks, MAP, toAsk } from '../testing/scenarios/serv
 import { healed, hpOf, hurt, woken } from '../testing/scenarios/wakings.ts';
 import { standInWorld, type StandInWorld } from '../testing/standInWorld.ts';
 import { Root } from './App.tsx';
+import { ANSWER_WORDS } from './askWords.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
 
@@ -155,13 +156,20 @@ describe('the GM’s notice of an ask for a service', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  // Purpose (#2680): a name that starts with "A" has no capital letter in the middle of the sentence; another name keeps its own.
+  it('writes the name as part of its sentence', () => {
+    expect(ANSWER_WORDS.asksFor('Wren', 'The Ink House', 'A map copied', 1)).toBe('Wren asks at The Ink House for a map copied.');
+    expect(ANSWER_WORDS.asksFor('Wren', 'The Ink House', 'An eel smoked', 2)).toBe('Wren asks at The Ink House for an eel smoked ×2.');
+    for (const name of ['Amber bead', 'Anvil', 'The Tide Book']) expect(ANSWER_WORDS.asksFor('Wren', 'The Ink House', name, 1)).toBe(`Wren asks at The Ink House for ${name}.`);
+  });
+
   // Purpose (TWN9): one tile for each ask that waits; the tap opens the answer, and the answered ask's tile goes.
   it('says who asks, where and for what, and opens the answer', async () => {
     const m = await toAsk(s.ctx);
     await askLine(s.ctx, m, MAP);
     const user = await open('gm');
     const { at, name } = (await gmAsks(s.ctx, m))![0]!;
-    await user.click(await within(page()!).findByRole('button', { name: `${m.h.wren.name} asks at ${at.place} for ${name}.` }));
+    await user.click(await within(page()!).findByRole('button', { name: ANSWER_WORDS.asksFor(m.h.wren.name, at.place, name, 1) }));
     const answer = within(await screen.findByRole('dialog', { name }));
     await user.click(answer.getByRole('button', { name: 'Not available' }));
     await waitFor(async () => expect((await gmAsks(s.ctx, m))![0]!.state).toBe('notAvailable'));

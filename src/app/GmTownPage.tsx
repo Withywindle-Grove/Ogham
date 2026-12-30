@@ -218,6 +218,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const common = cardLines ? commonOf(cardLines.read, town, rules, place?.settlement?.size) : [];
   const sceneMover = useSceneMover();
   const start = useStartFromTown();
+  // A road out of the town: its page has Start expedition, the one filled button there (#2457), so "Move all here" is quiet.
+  const startHere = !away && shown && !samePlace(shown, town) && cardEntry?.data?.wayOut === true ? start : null;
   const townMap = useGmTownMap({
     db,
     user,
@@ -229,6 +231,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     shown,
     people: between ? people : people.map((person) => ({ ...person, at: partyAt })),
     moveParty: between ? null : moveParty,
+    quietMove: startHere !== null,
     common,
     regionalTables,
     onStart: start,
@@ -353,7 +356,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
         <div className="town-page__area" data-area="actions">
           {opening && <GreyTiles />}
           {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
-          {start && !away && !onTownsPage && cardData?.wayOut === true && <WayOutTile word={START_EXPEDITION} onTap={start} />}
+          {startHere && <WayOutTile word={START_EXPEDITION} onTap={startHere} />}
         </div>
         <div className="town-page__area" data-area="card">
           {!phone && <GmNoticeTiles />}
