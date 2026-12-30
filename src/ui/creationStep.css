@@ -60,6 +60,26 @@
   justify-self: end;
 }
 
+/* Icons before ⋯ (#2501: Messages and the Log on the review that the GM sent back): they keep their room, and on a phone
+   the title has the row under them. */
+.creation-step__bar--actions {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+
+.creation-step__bar-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+@media (max-width: 599px) {
+  .creation-step__bar--actions > .creation-step__title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* A word of the title wider than that room (a long name with Larger text on a phone; `useTitleRow`): the title has a row
    of its own under the two, and wraps between its words (#2402). */
 .creation-step__bar--title-row {

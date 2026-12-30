@@ -3,3 +3,4 @@
 - 2026-12-29 — [ui] The level-up picker, the full sheet and the Magic tab keep their order of a spell's facts and text (#2501) — Francis has not seen those screens changed.
 - 2026-12-29 — [ui] A pack that carries no spell's text keeps the rows with their short lines on First spells (#2501, Claude's) — a tile with a name alone would hide the little the pack says.
 - 2026-12-29 — [words] With only rolls left, First spells' foot is empty (#2501) — the line over each table says it, and with two tables the foot named one die.
+- 2026-12-30 — [ui] The review that the GM sent back is a part of its own, `SentBackReview`, with creation's bar and tiles (106-5); Messages and the Log stay in the bar, before ⋯; the GM's page keeps `ReviewScreen` (#2501, Claude's) — creation's ⋯ holds neither. `ReviewScreen`'s `onBack` has no caller now: it goes after #2509 joins, which changes the same lines.

@@ -26,7 +26,7 @@ import { onFonts } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
-import { blurbsOf, ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, HelpWords, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
+import { blurbsOf, ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, HelpWords, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine, WarningSign } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
 import { plainLinks, textRuns } from '../modules/library/linkMarks.ts';
@@ -202,7 +202,7 @@ function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
  * menu, then Leave or Save and leave. The steps' own, and the shop's of the Gear step (106-4b). With no host to leave
  * (`CreationLeave`), no ⋯.
  */
-export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title: string; titleId?: string; onBack: () => void; /** Where Back goes, said to a screen reader: "the list" is "Back to the list". */ backTo?: string; onLeave?: (() => void) | undefined }) {
+export function CreationBar({ title, titleId, onBack, backTo, onLeave, actions }: { /** Icons before ⋯: Messages and the Log on the review that the GM sent back (#2501). */ actions?: ReactNode; title: string; titleId?: string; onBack: () => void; /** Where Back goes, said to a screen reader: "the list" is "Back to the list". */ backTo?: string; onLeave?: (() => void) | undefined }) {
   const hostLeave = useContext(LeaveContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
@@ -221,20 +221,28 @@ export function CreationBar({ title, titleId, onBack, backTo, onLeave }: { title
     if (leave) shell.leaveElsewhere(leave);
     setMenuOpen(false);
   };
+  // ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave.
+  const more = leave && (
+    <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+      <span aria-hidden="true" className="creation-step__more">
+        ⋯
+      </span>
+    </button>
+  );
   return (
     <>
-      <header ref={bar} className="creation-step__bar creation-step__bar--app">
+      <header ref={bar} className={`creation-step__bar creation-step__bar--app${actions ? ' creation-step__bar--actions' : ''}`}>
         <BackButton to={backTo} onBack={onBack} />
         <h1 id={titleId} className="creation-step__title creation-step__title--centred">
           {title}
         </h1>
-        {/* ⋯ opens a Sheet (final draft 9, pattern 13): the app's menu, a divider, then Leave or Save and leave. */}
-        {leave && (
-          <button type="button" className="creation-step__icon" aria-label="More" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            <span aria-hidden="true" className="creation-step__more">
-              ⋯
-            </span>
-          </button>
+        {actions ? (
+          <span className="creation-step__bar-actions">
+            {actions}
+            {more}
+          </span>
+        ) : (
+          more
         )}
       </header>
       {menuOpen && leave && (
@@ -291,6 +299,7 @@ export function CreationStep({
   waitsOnline = false,
   roll,
   skipped = false,
+  barActions,
 }: {
   title: string;
   /** "Step N of M", in character creation read aloud only (#2402); left out where the step opens on its own (the review's Gear, m5b-0c slice 5; the To finish card). */
@@ -363,6 +372,8 @@ export function CreationStep({
    * its line in ink at body size, and the hint at the left of Back and Next on one row, a phone too (`creation-step--skipped`).
    */
   skipped?: boolean;
+  /** Icons before ⋯ in creation's bar (the review that the GM sent back, #2501). */
+  barActions?: ReactNode;
 }) {
   const id = useId();
   const hostLeave = useContext(LeaveContext);
@@ -420,7 +431,7 @@ export function CreationStep({
     // data-creation marks character creation on screen (after-test A12): the app holds a new version until it's closed.
     <section className={`creation-step${panel ? ' creation-step--split' : wide ? ' creation-step--wide' : ''}${skipped ? ' creation-step--skipped' : ''}`} aria-labelledby={`${id}-title`} data-creation={leave ? 'open' : undefined}>
       {leave ? (
-        <CreationBar title={title} titleId={`${id}-title`} onBack={footBack || footQuiet ? onBack : leave} onLeave={onLeave} />
+        <CreationBar title={title} titleId={`${id}-title`} onBack={footBack || footQuiet ? onBack : leave} onLeave={onLeave} actions={barActions} />
       ) : (
         <header className="creation-step__bar">
           <button type="button" className="button-quiet creation-step__back" aria-label="Back" onClick={onBack}>
@@ -2091,9 +2102,10 @@ export interface ReviewPart {
    * `values`: pack-list values after the text, each opening its entry (ct3-11: the kindred, the calling, the
    * alignment, a trait, each language); `after`: plain words after them (" · level 1"). `sub`: a muted line under the
    * text (cw-11: a row's what-it-is, "Warden's kit" over what it gave, a spell over "From your class"). `fold`: a
-   * folded row ("Given · 6 items", a + square), its items one per line once opened.
+   * folded row ("Given · 6 items", a + square), its items one per line once opened. `lead`: bold words before the text
+   * ("Changed:"; "Broken rule:" in the warning colour, with the sign), on the review that the GM sent back (#2501).
    */
-  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles }[];
+  lines: { text: string; strong?: boolean; why?: string; values?: ReviewValue[]; joiner?: string; after?: string; sub?: string; fold?: { note?: string; items: string[] }; onChange?: () => void; changeLabel?: string; warn?: string[]; tiles?: ReviewTiles; lead?: { text: string; warn?: boolean; sign?: boolean } }[];
   /** After the title, muted ("given"). */
   note?: string;
   /** Left out where nothing is changed here (Derived values). */
@@ -2102,6 +2114,8 @@ export interface ReviewPart {
   folded?: boolean;
   /** The title is a warning (final drafts D: the exceptions card): the sign before it, in the warning colour. */
   warn?: boolean;
+  /** The GM marked this tile (#2501): these words under its title with the sign, and an edge in the warning colour. */
+  flagged?: string;
 }
 
 /**
@@ -2183,6 +2197,14 @@ export function ReviewSections({
     }
     const words = (
       <>
+        {line.lead && (
+          <>
+            <strong className={line.lead.warn ? 'creation-review__lead--warn' : undefined}>
+              {line.lead.sign && <WarningSign />}
+              {line.lead.text}
+            </strong>{' '}
+          </>
+        )}
         {line.strong ? <strong>{line.text}</strong> : line.text}
         {line.values?.map((v, i) => (
           <span key={i} className="creation-review__value">
@@ -2245,7 +2267,7 @@ export function ReviewSections({
         </FoldedGroup>
       </section>
     ) : (
-      <section key={part.id} className="creation-review__part tile-surface" aria-labelledby={`${id}-${part.id}`}>
+      <section key={part.id} className={`creation-review__part tile-surface${part.flagged ? ' creation-review__part--flagged' : ''}`} aria-labelledby={`${id}-${part.id}`}>
         <div className="creation-review__head">
           <SectionHeading level={2} id={`${id}-${part.id}`}>
             {part.warn ? <WarningLine>{part.title}</WarningLine> : part.title}
@@ -2257,6 +2279,11 @@ export function ReviewSections({
             </button>
           )}
         </div>
+        {part.flagged && (
+          <p className="creation-review__warn creation-review__flag">
+            <WarningLine>{part.flagged}</WarningLine>
+          </p>
+        )}
         {part.lines.map(lineOf)}
       </section>
     );

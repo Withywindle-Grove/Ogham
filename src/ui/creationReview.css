@@ -119,6 +119,33 @@
   font-weight: 700;
 }
 
+/* The review that the GM sent back (#2501): a marked tile has an edge in the warning colour, and its words say it. */
+.creation-review__part--flagged {
+  outline: var(--line-strong) solid var(--warning);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+/* The GM's message fills the page's width, as every running text of creation does (#2376). */
+.creation-step .pinned-note__text {
+  max-inline-size: none;
+}
+
+.creation-step .pinned-note__text > p {
+  margin: 0;
+}
+
+.pinned-note + .creation-review {
+  margin-block-start: var(--space-1);
+}
+
+.creation-review__flag {
+  font-size: var(--text-16);
+}
+
+.creation-review__lead--warn {
+  color: var(--warning);
+}
+
 .creation-review__row:last-child {
   padding-block-end: 0;
   border-block-end: 0;

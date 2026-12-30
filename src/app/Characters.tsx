@@ -85,6 +85,8 @@ import { CampaignRules } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
+import { LogButton } from './campaignLog.tsx';
+import { MessagesButton } from './Messages.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
@@ -111,6 +113,7 @@ import { stepTitle as guideTitle } from '../modules/characters/creationGuide.ts'
 
 import { Dialog } from '../ui/Dialog.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
+import { SentBackReview } from '../ui/SentBackReview.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
@@ -2814,8 +2817,8 @@ export function PlayerCampaign({
     );
   }
   if (sentBack) {
-    return wrap(
-      <section className="auth">
+    const page = (
+      <>
         <TopRow back="Your characters" onBack={() => setReviewing(null)} />
         <CharacterReview
           key={sentBack.id}
@@ -2834,8 +2837,10 @@ export function PlayerCampaign({
             toast(sent);
           }}
         />
-      </section>,
+      </>
     );
+    // Sent back, it is as wide as creation's own review (#2501); a draft without a class keeps the narrow column.
+    return wrap(sentBack.approval === 'draft' ? <section className="auth">{page}</section> : page);
   }
 
   // Edit on a card (tfr-4): the sheet's form straight from the card, for a character the GM has approved or one waiting
@@ -3282,38 +3287,58 @@ function CharacterReview({
     );
   }
 
+  // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
+  // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
+  const sentBackNote = (
+    <PinnedNote
+      from="your GM"
+      title="Your GM asks for a change"
+      by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
+    >
+      {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
+    </PinnedNote>
+  );
+
   return (
     <>
       {tip}
-      {/* In the book's type (cs-53), as the review is. */}
-      <BookType>
-      <ReviewScreen
-        heading={name.trim() || character.name}
-        note={
-          draft ? (
-            <p className="guided-instruction">Check each part, then send them to your GM.</p>
-          ) : (
-            // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
-            // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
-            <PinnedNote
-              from="your GM"
-              title="Your GM asks for a change"
-              by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
-            >
-              {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
-            </PinnedNote>
-          )
-        }
-        sections={sections}
-        action={busy ? 'Sending…' : actionWords}
-        stillNeeded={todo.map((item) => item.text)}
-        onOpenStep={openStep}
-        onAction={() => void send()}
-        onExplain={() => setAsking(todo)}
-        // Sent back (clo-2, 22-G5): the foot, "1 part marked", Back and Send to the GM; no Start over here.
-        onBack={draft ? undefined : onBack}
-      />
-      </BookType>
+      {draft || !onBack ? (
+        // In the book's type (cs-53), as the review is.
+        <BookType>
+          <ReviewScreen
+            heading={name.trim() || character.name}
+            note={draft ? <p className="guided-instruction">Check each part, then send them to your GM.</p> : sentBackNote}
+            sections={sections}
+            action={busy ? 'Sending…' : actionWords}
+            stillNeeded={todo.map((item) => item.text)}
+            onOpenStep={openStep}
+            onAction={() => void send()}
+            onExplain={() => setAsking(todo)}
+          />
+        </BookType>
+      ) : (
+        // Sent back (clo-2, 22-G5), as creation's own review looks (#2501; 106-5): no Start over here. Creation's ⋯ holds
+        // no Messages and no Log, so both keep their icons in the bar.
+        <SentBackReview
+          heading={name.trim() || character.name}
+          note={sentBackNote}
+          sections={sections}
+          action={actionWords}
+          waitWords={busy ? 'Sending…' : undefined}
+          stillNeeded={todo.map((item) => item.text)}
+          onOpenStep={openStep}
+          onAction={() => void send()}
+          onExplain={() => setAsking(todo)}
+          onBack={onBack}
+          menu={<ShellMenuItems />}
+          barActions={
+            <>
+              <MessagesButton />
+              <LogButton />
+            </>
+          }
+        />
+      )}
       {editing && (
         <Dialog label={stepTitle(editing)} onClose={() => setEditing(null)}>
           {editing === 'who' && (

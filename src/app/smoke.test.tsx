@@ -505,7 +505,7 @@ describe("the GM's Campaign screen", () => {
     await stepLevelTo(user, 1);
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // The ticked section is marked; until it changes, Resend explains (and could resend anyway).
-    expect(screen.getByRole('button', { name: 'Change Backstory' }).closest('.review__section--flagged')?.textContent).toMatch(/^Backstory.*Your GM asks for a change/);
+    expect(screen.getByRole('button', { name: 'Change Backstory' }).closest('.creation-review__part--flagged')?.textContent).toMatch(/^Backstory.*Your GM asks for a change/);
     // cs-53 (22-G5's words on today's screen): the GM's note is headed "Your GM asks for a change", with the sign.
     expect(screen.getByRole('complementary', { name: 'Note from your GM' }).querySelector('.pinned-note__from')?.textContent).toBe(' Your GM asks for a change');
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
