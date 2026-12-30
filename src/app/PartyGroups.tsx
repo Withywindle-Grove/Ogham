@@ -35,6 +35,8 @@ import { readTown } from '../modules/expedition/town.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
+import type { TownPerson } from './TownMap.tsx';
+import type { Whereabouts } from '../modules/expedition/townWhere.ts';
 import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
 import { WhatWeKnow } from './WhatWeKnow.tsx';
 import { TownActions } from './TownActions.tsx';
@@ -649,6 +651,10 @@ export function PartyGroups({
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
   const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
+  const suggestPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null, ownerUserId: m.ownerUserId }));
+  /** The characters in one town, as this page's reader reads where each is (#2250). */
+  const peopleInTown = (where: ReadonlyMap<string, Whereabouts> | null | undefined, townId: string | undefined): TownPerson[] =>
+    townId === undefined ? [] : suggestPeople.flatMap((p) => (where?.get(p.id)?.townId === townId ? [{ ...p, at: where.get(p.id)!.at?.key ?? null }] : []));
   const callerNow = { people: callerPeople, caller: callerId, onChanged: changed };
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts under the card (GmTownParts).
@@ -703,6 +709,8 @@ export function PartyGroups({
           regionalTables={regionalTables}
           turns={turns}
           rules={townRules}
+          townId={gmScene.value?.town?.here.get(n) ?? null}
+          people={expedition ? suggestPeople.filter((p) => groupOf(members, p.id) === n).map((p) => ({ ...p, at: null })) : peopleInTown(gmScene.value?.town?.where, gmScene.value?.town?.here.get(n))}
           party={callerPeople}
           foot={split ? groupActions : null}
           onChanged={changed}
@@ -793,7 +801,6 @@ export function PartyGroups({
     </>
   );
 
-  const suggestPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null, ownerUserId: m.ownerUserId }));
   // What a player may suggest, on an expedition only (SB16, scn-8; #1690), round their group's page.
   const suggestionsRound = (n: number, page: ReactNode) => {
     if (!expedition || !units) return page;
@@ -834,6 +841,7 @@ export function PartyGroups({
     const withGroup = here === null || !expedition;
     const at = scene.get(n);
     const read = placeCards.read?.cards.get(n)?.here;
+    const townId = here ? townScene?.town.where?.get(who)?.townId : undefined;
     const page = (
       <PlayersTownPage
         key={`${n}:${who}`}
@@ -849,6 +857,14 @@ export function PartyGroups({
         picture={!here && at?.pictureAssetId ? { db, campaignId: campaign.id, assetId: at.pictureAssetId } : null}
         map={(withGroup && townScene?.maps.get(n)) || null}
         known={here ? townScene && townKnownBy(townScene.town, who) : groupTownNames && townKnownFrom(groupTownNames.get(n) ?? [], true)}
+        moves={{
+          user,
+          reader: me,
+          asPlayer: readAs,
+          townId: townId ?? null,
+          names: (here ? townId && townScene?.town.names?.get(townId) : groupTownNames?.get(n)) || [],
+          people: here ? peopleInTown(townScene?.town.where, townId) : [],
+        }}
         foot={
           travel && withGroup ? (
             <div className="groups__group">

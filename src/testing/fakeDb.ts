@@ -35,6 +35,7 @@ import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { townNames } from './fakeDb/townNames.ts';
+import { townSpots } from './fakeDb/townSpots.ts';
 import { moveUndoRefusal, settlementReadable, staysBehind, townWhere } from './fakeDb/townWhere.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
@@ -3802,6 +3803,15 @@ export function createFakeDb(): FakeWorld {
       withGroupRows();
       const groups = groupsRead(campaign, as_player);
       return { data: names.forGroups(campaign, groups), error: null };
+    },
+    town_spots_for_players: (asked) => {
+      const read = townSpots(tables as unknown as Parameters<typeof townSpots>[0], {
+        shownMaps: (campaign, asPlayer) => groupRpcs.map_for_players!({ campaign, as_player: asPlayer }, null).data as Row[],
+        townOfGroup: names.townOfGroup,
+        namesTo: (town, asPlayer) => inTowns.namesTo(town, asPlayer ? String(asPlayer) : String(me())),
+        keyNow: (town, key) => inTowns.keyNow(town, key),
+      });
+      return { data: read(asked), error: null };
     },
     // Piece K1's signal (trk-1), like …_town_rest_k1_scene_town_here.sql: each of the reader's groups in a town shown to
     // them, by its number alone, even with no place in it shown.

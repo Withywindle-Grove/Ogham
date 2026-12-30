@@ -97,7 +97,7 @@ export async function lists(ctx: ScenarioContext, who: Who, m: Market, group = 1
 export const NOTHING = { shops: [], services: [], places: [], key: [] };
 
 const READS = [
-  'town_names_for_players', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'scene_town_pictures', 'scene_pieces', 'scene_pictures', 'known_places_campaign', 'visited_place_names',
+  'town_names_for_players', 'town_spots_for_players', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'scene_town_pictures', 'scene_pieces', 'scene_pictures', 'known_places_campaign', 'visited_place_names',
   'campaign_ways_on', 'party_moves', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'shown_images', 'encounter_check_for_players', 'scene_for_players',
 ] as const;
 const TABLES = ['places', 'place_pieces', 'group_places', 'events', 'assets', 'campaign_packs'] as const;

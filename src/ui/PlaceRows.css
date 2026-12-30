@@ -31,15 +31,36 @@
   text-align: start;
 }
 
-button.place-row {
+/* The tap of a row that holds a control at its end: the rest of the row, its whole height. */
+.place-row__tap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+  padding: var(--space-2) 0 var(--space-2) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.place-row,
+.place-row__tap {
   cursor: pointer;
 }
 
-button.place-row:active {
+button.place-row:active,
+.place-row__tap:active {
   background: var(--tint);
 }
 
-.place-row > .icon {
+.place-row > .icon,
+.place-row__tap > .icon {
   flex: none;
   color: var(--muted);
 }
@@ -81,7 +102,7 @@ button.place-row:active {
   background: color-mix(in srgb, var(--light-glow) 16%, transparent);
 }
 
-.place-row--here > .place-row__number:not(.place-row__number--none) {
+.place-row--here .place-row__number:not(.place-row__number--none) {
   background: var(--light-glow);
   box-shadow: 0 0 0 var(--line-selected) color-mix(in srgb, var(--light-glow) 45%, transparent);
   color: var(--on-glow);
@@ -102,10 +123,10 @@ button.place-row:active {
   box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
 }
 
-.place-row--picked > .place-row__name {
+.place-row--picked .place-row__name {
   font-weight: var(--weight-bold);
 }
 
-.place-row--picked > .icon {
+.place-row--picked .icon {
   color: var(--ink);
 }

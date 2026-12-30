@@ -15,16 +15,17 @@ export function PlaceRows({ inside = false, children }: { inside?: boolean; chil
 /**
  * One place. Without `onOpen`, words alone (the map's key). `open` (the row holds places): its arrow points down while
  * they show in `children`, under it; the party's row says "Party here" where the arrow would be. A place with no number
- * keeps the disc's room, so the names stand in one line. `end`: a control at the row's end (the GM's map: the room's eye).
+ * keeps the disc's room, so the names stand in one line. `end`: a control at the row's end (the GM's map: the room's eye);
+ * with `onOpen` too, the tap is the rest of the row, beside it.
  * End expedition's rows (#2496): `picked`, given for a row whose tap picks the place, true on the picked one (the Selected
- * wash and a tick); `into`, a row whose tap goes in to its own places, so it keeps its arrow beside "Party here".
+ * wash and a tick, which `tick` false leaves out: a town's key, #2250); `into`, a row whose tap goes in to its own places, so it keeps its arrow beside "Party here".
  */
-export function PlaceRow({ number, name, here = false, picked, into = false, open, onOpen, end, children }: { number: string | null; name: string; here?: boolean; picked?: boolean; into?: boolean; open?: boolean; onOpen?: () => void; end?: ReactNode; children?: ReactNode }) {
+export function PlaceRow({ number, name, here = false, picked, tick = true, into = false, open, onOpen, end, children }: { number: string | null; name: string; here?: boolean; picked?: boolean; tick?: boolean; into?: boolean; open?: boolean; onOpen?: () => void; end?: ReactNode; children?: ReactNode }) {
   const words = (
     <>
       <span className={`place-row__number${number ? '' : ' place-row__number--none'}`}>{number}</span>{' '}
       <span className="place-row__name">{name}</span>
-      {picked && <Icon name="tick" size={24} />}
+      {picked && tick && <Icon name="tick" size={24} />}
       {here ? (
         <>
           {' '}
@@ -39,7 +40,14 @@ export function PlaceRow({ number, name, here = false, picked, into = false, ope
   const className = `place-row${here ? ' place-row--here' : ''}${picked ? ' place-row--picked' : ''}`;
   return (
     <li>
-      {onOpen ? (
+      {onOpen && end ? (
+        <div className={className}>
+          <button type="button" className="place-row__tap" aria-expanded={open} aria-pressed={picked} onClick={onOpen}>
+            {words}
+          </button>
+          {end}
+        </div>
+      ) : onOpen ? (
         <button type="button" className={className} aria-expanded={open} aria-pressed={picked} onClick={onOpen}>
           {words}
         </button>

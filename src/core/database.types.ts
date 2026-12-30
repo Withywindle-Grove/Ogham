@@ -14747,6 +14747,15 @@ export type Database = {
         }
         Returns: Json
       }
+      town_spots_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          entry_key: string
+          group_number: number
+          x: number
+          y: number
+        }[]
+      }
       town_whereabouts: {
         Args: { as_player?: string; campaign: string }
         Returns: {

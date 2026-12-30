@@ -1428,7 +1428,9 @@ describe('the hidden-values canary (#1496)', () => {
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
     expect(must(await world.playerA.db.rpc('scene_town', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Stall', map_number: null }]);
-    expect(must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Ledge', kind: 'map' }]);
+    // Beside it the market's map, by its own title (#2250).
+    const images = must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId })) as { name: string; kind: string }[];
+    expect(images.map(({ name, kind }) => `${kind}: ${name}`).sort()).toEqual(['map: The Fen Ledge', 'map: The market, drawn']);
     // Each word of the pictures is there for the GM, the shown one's title in its record too, and the party reads the shown
     // one's own words (#2043).
     for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'J' && h.index === index), `the GM reads Q7J000${index}`).toBe(true);
