@@ -19,6 +19,7 @@ import { healed, hpOf, hurt, woken } from '../testing/scenarios/wakings.ts';
 import { standInWorld, type StandInWorld } from '../testing/standInWorld.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -142,6 +143,18 @@ describe('a rest on a player’s page of a town', () => {
 });
 
 describe('the GM’s notice of an ask for a service', () => {
+  // Purpose: the GM's Scene opens with this read in every campaign, so with no ask it is one request, and the party is not read (the request count of `perf:count`).
+  it('reads nothing more than the asks while there is none', async () => {
+    const { db, user } = await s.signIn('gm');
+    const rpc = vi.fn(() => Promise.resolve({ data: [], error: null }));
+    const from = vi.spyOn(db, 'from');
+    render(<GmServiceAskNotices db={Object.assign(db, { rpc })} user={user} campaignId="any" active setting={null} />);
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(rpc).toHaveBeenCalledWith('service_asks_for_gm', { campaign: 'any' });
+    expect(from).not.toHaveBeenCalled();
+  });
+
   // Purpose (TWN9): one tile for each ask that waits; the tap opens the answer, and the answered ask's tile goes.
   it('says who asks, where and for what, and opens the answer', async () => {
     const m = await toAsk(s.ctx);
