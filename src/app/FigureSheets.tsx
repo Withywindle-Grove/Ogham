@@ -257,10 +257,10 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
   );
 }
 
-/** The rows of a skill typed in Edit (#1846), each figure as `figure` writes it; none for the setting's own. */
-export function typedSkill(skill: Skill, classAt: string, figure: (of: Pick<Skill, 'shown' | 'chance'>) => string = (of) => of.shown): BreakdownRow[] {
+/** The rows of a skill typed in Edit (#1846), in the pack's form; none for the setting's own. */
+export function typedSkill(skill: Skill, classAt: string): BreakdownRow[] {
   if (skill.given === undefined) return [];
-  return typedRows(figure(skill), skill.given && { from: skill.group === 'class' ? classAt : 'Your setting', value: figure(skill.given) });
+  return typedRows(skill.shown, skill.given && { from: skill.group === 'class' ? classAt : 'Your setting', value: skill.given.shown });
 }
 
 /** What stands in the place of a skill's words where the pack has none. */

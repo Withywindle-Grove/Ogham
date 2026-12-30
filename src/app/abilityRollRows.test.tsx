@@ -4,7 +4,7 @@
 // scripts/fixtures/m5b-creation.fixture.json with invented abilities added. Invented names only (hard rule 2).
 // Purposes, each a plain sentence:
 //   R1. On the full sheet an ability with a roll shows the skill row's figure where "at level N" sits: Water sense
-//       "2-in-6" with the d6's glyph, Bog footing "5+ on d6" heard "5 or more on d6", a picked trait-list entry's power
+//       "2-in-6" with the d6's glyph, Bog footing "5+ on 1d6" heard "5 or more on d6", a picked trait-list entry's power
 //       its own; Marsh sight (no roll) keeps its row as built.
 //   R2. An ability not gained yet reads "at level 3" and no figure; its pop-up still carries the Roll line after its
 //       words (sitting C, F3).
@@ -12,7 +12,7 @@
 //   R4. Each pop-up of an ability with a roll carries one labelled line, "Roll", between its words and "From": the
 //       figure, then "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"); none for Marsh sight;
 //       no "Roll" words outside a Roll row; nothing in it rolls a die.
-// On the Player tab an ability's chance is a percent on its page in the book (ptb-3): playerPage/playerPageRight.test.tsx.
+// On the Player tab an ability's chance is its roll on its page in the book (#2532): playerPage/playerPageRight.test.tsx.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,7 +131,7 @@ describe('the roll on an ability’s row, the full sheet (53-1; plf-8, pfb-3)', 
     expect(figureOf(within(traits).getByRole('button', { name: /^Water sense/ }))).toEqual({ words: '2-in-6', die: '6' });
     expect(within(traits).getByRole('button', { name: 'Water sense, 2-in-6' })).toBeTruthy();
     const footing = within(traits).getByRole('button', { name: 'Bog footing, 5 or more on d6' });
-    expect(figureOf(footing)).toEqual({ words: '5+ on d6', die: '6' });
+    expect(figureOf(footing)).toEqual({ words: '5+ on 1d6', die: '6' });
     expect(figureOf(within(traits).getByRole('button', { name: /^Marsh sight/ }))).toBeNull();
     const abilities = screen.getByRole('region', { name: 'Abilities' });
     expect(figureOf(within(abilities).getByRole('button', { name: /^Reed whisper/ }))).toEqual({ words: '1-in-6', die: '6' });

@@ -5610,6 +5610,28 @@ export function createFakeDb(): FakeWorld {
       if (level.feet !== feet) changeRow('level_grids', level, { feet }, tag);
       return copy(level);
     },
+    // mirrors: public.draw_level_grid from 20270102000620_scene_1862_drawn_grid.sql
+    // Like public.draw_level_grid (#1862): a grid with no map file; a place with a live one gives that one back.
+    draw_level_grid: ({ place, width, height, feet, walls = [], doors = [] }) => {
+      const here = tables.places.find((p) => p.id === place);
+      if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
+      if (here.undone) return raised("That place isn't in this campaign.");
+      const live = tables.level_grids.find((g) => g.place_id === here.id && !g.replaced && !g.undone);
+      if (live) return copy(live);
+      const size = (n: unknown, most: number) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= most;
+      if (!size(width, 500) || !size(height, 500)) return raised("A map's grid is 1 to 500 squares each way.");
+      if (!size(feet, 1000)) return raised('A square is 1 to 1000 feet.');
+      const fits = (pieces: unknown) =>
+        (pieces as { squares: [number, number][] }[]).every((p) => p.squares.length > 0 && p.squares.every(([x, y]) => x >= 0 && y >= 0 && x < Number(width) && y < Number(height)));
+      if (!fits(walls)) return raised("That level's walls can't be read.");
+      if (!fits(doors)) return raised("That level's doors can't be read.");
+      const at = new Date().toISOString();
+      const row: Row = { id: newId('level-grid'), campaign_id: here.campaign_id, place_id: here.id, asset_id: null, width, height, feet, pixels: Math.min(70, Math.floor(2400 / Math.max(Number(width), Number(height)))), walls, doors, view_asset_id: null, replaced: false, undone: false, version: 1, created_by: me(), created_at: at, updated_at: at };
+      tables.level_grids.push(row);
+      // No tag: the command is in no logged_commands, so the database names the line after its table.
+      log('level_grids', null, structuredClone(row), null);
+      return copy(row);
+    },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({
       data: isGmOf(campaign) ? tables.level_grids.filter((g) => g.campaign_id === campaign && levelTakeBacks.has(String(g.id))).map((g) => ({ grid_id: g.id, take_backs: levelTakeBacks.get(String(g.id)) })) : [],

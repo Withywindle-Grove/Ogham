@@ -119,7 +119,7 @@ describe('the problems it prints', () => {
   });
 
   // Purpose: the list holds exactly the files Francis ruled on, and each reason names the ruling.
-  it('names only the migrations Francis let through: KG-2 on 2026-12-11, #2469 on 2026-12-29, the book text files on 2026-12-30', () => {
+  it('names only the migrations Francis let through: KG-2 on 2026-12-11, #2469 on 2026-12-29, the book text files and #1862 on 2026-12-30', () => {
     expect([...APPLIED_EXCEPTIONS.keys()]).toEqual([
       '20261211080000',
       '20261211090000',
@@ -129,11 +129,13 @@ describe('the problems it prints', () => {
       '20270102000250',
       '20270102000320',
       '20270102000580',
+      '20270102000620',
     ]);
     const reasons = [...APPLIED_EXCEPTIONS.values()];
     for (const reason of reasons.slice(0, 3)) expect(reason).toMatch(/Francis, card 2026-12-11/);
     expect(reasons[3]).toMatch(/Francis, card 2026-12-29/);
-    for (const reason of reasons.slice(4)) expect(reason).toMatch(/Francis, message 2026-12-30/);
+    for (const reason of reasons.slice(4, 8)) expect(reason).toMatch(/Francis, message 2026-12-30/);
+    expect(reasons[8]).toMatch(/Francis, card 2026-12-30/);
   });
 
   it('a file removed from the working tree is not checked', () => {

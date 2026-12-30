@@ -84,7 +84,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await openPage(page, 'new=player&p1=1&away=1&parts=1');
         await skillPage(page, 'Hark', phone);
         await shot(page, `player-typed-skill-${at}`);
-        expect((await rowsOf(page, 'Skills'))[0]!.words).toEqual(['Typed in Edit', '50%']);
+        expect((await rowsOf(page, 'Skills'))[0]!.words).toEqual(['Typed in Edit', '4+']);
         await clean(page, 'Skills');
       });
 

@@ -4,7 +4,8 @@
   line-height: var(--line-heading);
 }
 
-.book-page__chance > b {
+.book-page__chance > b,
+.book-page__chance .check-figure > b {
   font-size: var(--text-24);
   font-weight: var(--weight-bold);
 }
@@ -12,4 +13,11 @@
 /* A chance typed in Edit has its rows between the figure and the skill's words (#1846). */
 .book-page__chance + .breakdown {
   margin-block-end: var(--space-3);
+}
+
+.book-page__at-times {
+  margin: 0 0 var(--space-2);
+}
+.book-page__chance:has(+ .book-page__at-times) {
+  margin-block-end: 0;
 }

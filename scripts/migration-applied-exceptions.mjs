@@ -21,6 +21,7 @@ export const APPLIED_EXCEPTIONS = new Map([
     '20270102000580',
     '#2505 (PR 2394): applied to the test project, so its one-argument btrim (copied from the live private.plain_link_text; it shapes a mark\'s words, not who sees them) cannot be edited. Francis, message 2026-12-30 00:00 UTC.',
   ],
+  ['20270102000620', '#1862 (PR 2538): applied to the test project on 2026-12-29 and to the main project on 2026-12-30; PR 2550 brings 20270102000900 to main first, and an applied migration is never renamed. Francis, card 2026-12-30 00:22 UTC.'],
 ]);
 
 /** Whether a migration file (name or stamp first) is let through, by the given list. */
