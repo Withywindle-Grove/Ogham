@@ -2,3 +2,5 @@
 - 2026-12-30 — [xp] A roll that gives nothing is a made choice; a power the character has may come again: the level's record and the log keep the repeat, the spell book holds each power once (#2569) — the books say so, and the database refuses a second copy; what a repeat does for its uses is open (11 G-87).
 - 2026-12-30 — [data] The rolled powers go in the record's `picks.spells`, with `picks.roll` beside them; no migration (#2569, technical, Claude's) — the database already adds `picks.spells` to the book, and the Undo takes them out.
 - 2026-12-30 — [sheet] "N more to choose" beside Languages counts the class's language levels reached (#2569) — else a character made above level 1 never sees the language it is owed.
+- 2026-12-30 — [ui] The one main-color button counts the notes on the GM's campaign page too: while a player's wish to change character waits with its Yes, Move on is quiet (#2457) — the notes stood outside the Scene's count, so two buttons had the main color.
+- 2026-12-30 — [ui] The open book may stand at the end of a row, where each row has a rule of its own (`look.md`; #2514) — so drawn on the approved level-up page.
