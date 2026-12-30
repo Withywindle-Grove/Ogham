@@ -11,14 +11,14 @@
 //   A pick list: the built `PickListRow` under the core rule it limits, its line and its ⓘ (page 62, 62-1 and 62-3,
 //     approved 2026-12-04; critique finding 2); with none of it allowed, the tree's Warning line (62-4, ds4-words). The Adventures: one fold after the last chapter, the built `PartRows`
 //     as a supplement draws them, an adventure's own rules one indent in, at its row's edge (critique finding 6).
-import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { usedByWords } from '../modules/library/pieceUsers.ts';
 import type { ChoiceRow, CoreRow, PickRow, SettingRow, SettingTree, ToolkitRow as Toolkit } from '../modules/library/settingChapters.ts';
 import type { PickMember, SupplementItem } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
-import { BookFacesScope, Dialog } from './Dialog.tsx';
+import { Dialog } from './Dialog.tsx';
 import { InfoButton, Switch, WarningLine } from './parts.tsx';
-import { GroupToggle, PartRows, PickListRow, ROW_GLOW, useRowGlow, type PickChange } from './ruleRows.tsx';
+import { GroupToggle, PartRows, PickListRow, ROW_GLOW, RulesTile, useRowGlow, type PickChange } from './ruleRows.tsx';
 import { SectionHeading } from './SectionHeading.tsx';
 import './settingGroup.css';
 
@@ -117,6 +117,7 @@ function ToolkitRow({ row, used, onAllow }: { row: Toolkit; used: number; onAllo
 export function SettingGroup({
   title,
   tree,
+  ownTile = false,
   startOpen = false,
   phone = false,
   ruleRow,
@@ -128,6 +129,8 @@ export function SettingGroup({
 }: {
   title: string;
   tree: SettingTree;
+  /** Its rows on a tile of its own under the heading (New campaign's step 3, #2525); without it the caller's tile holds both. */
+  ownTile?: boolean;
   /** The first chapter open from the start, and the Adventures: set-up (57-3, 62-3). */
   startOpen?: boolean;
   /** A chapter's line in its phone form, one line at 375 px ("3 off", Q-crit-2). */
@@ -146,7 +149,6 @@ export function SettingGroup({
   top?: ReactNode;
 }) {
   const id = useId();
-  const standard = useContext(BookFacesScope);
   const [open, setOpen] = useState<readonly string[]>(() => (startOpen ? [...tree.chapters.slice(0, 1).map((chapter) => chapter.key), ADVENTURES] : []));
   const toggle = (key: string) => () => setOpen((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
   const drawn = (chapter: string) => (row: SettingRow): ReactNode => {
@@ -174,21 +176,8 @@ export function SettingGroup({
       }
     }
   };
-  return (
-    <section className="rule-group supplement setting-group" aria-labelledby={id}>
-      <div className="supplement__head">
-        {standard ? (
-          <SectionHeading level={2} id={id}>
-            {title}
-          </SectionHeading>
-        ) : (
-          <h2 id={id} className="rule-group__heading rule-group__title">
-            {title}
-          </h2>
-        )}
-        <p className="supplement__line">{tree.head}</p>
-      </div>
-      {top}
+  const body = (
+    <>
       {tree.noChoices && <p className="setting-group__none">{tree.noChoices}</p>}
       {tree.loose.map(drawn(''))}
       {tree.chapters.map((chapter) => (
@@ -202,6 +191,26 @@ export function SettingGroup({
           <GroupToggle name="Adventures" count={tree.adventures.count} open={open.includes(ADVENTURES)} onToggle={toggle(ADVENTURES)} />
           {open.includes(ADVENTURES) && <PartRows rows={tree.adventures.rows} onAllow={onAllowPart} users={partUsers} ruleRow={adventureRule} />}
         </div>
+      )}
+    </>
+  );
+  // Every rule of it asked elsewhere, and nothing else to set: its heading alone.
+  const empty = !tree.noChoices && !tree.adventures && tree.loose.length === 0 && tree.chapters.length === 0;
+  return (
+    <section className="rule-group supplement setting-group" aria-labelledby={id}>
+      <div className="supplement__head">
+        <SectionHeading level={2} id={id}>
+          {title}
+        </SectionHeading>
+        <p className="supplement__line">{tree.head}</p>
+      </div>
+      {top}
+      {empty ? null : ownTile ? (
+        <RulesTile>
+          <div className="setting-group">{body}</div>
+        </RulesTile>
+      ) : (
+        body
       )}
     </section>
   );

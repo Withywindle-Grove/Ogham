@@ -9,7 +9,9 @@ import type { ChangelogEntry } from '../modules/library/keptParts.ts';
 import type { UpdatePlaces } from '../modules/expedition/updatePlaces.ts';
 import { UpdateChanges } from './UpdateChanges.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import './LibraryScreen.css';
 
 export { KIND_WORDS };
@@ -86,7 +88,7 @@ export function PackPreview({
   // A patch's change into a list member an entry lacks isn't made (cl-3, ZS-T1): named with the pack's other notes.
   const goodToKnow = [...pack.warnings, ...stillNamedLines({ name: pack.meta.name, entries: pack.entries }, others), ...missingMemberLines({ name: pack.meta.name, entries: pack.entries }, others)];
   return (
-    <div className="library__preview" role="region" aria-label="Preview">
+    <div className="library__preview tile-surface" role="region" aria-label="Preview">
       <h2 className="library__preview-title">{preview.mode === 'import' ? `Import ${pack.meta.name}?` : `Update ${preview.target.name}`}</h2>
       {preview.mode === 'import' ? (
         <>
@@ -103,7 +105,7 @@ export function PackPreview({
       )}
       {places.length > 0 && (
         <div className="library__notes">
-          <p className="label">Places, kept as text for now</p>
+          <SectionHeading level={3}>Places, kept as text for now</SectionHeading>
           <ul>
             {places.map((place) => (
               <li key={place.key}>
@@ -117,9 +119,8 @@ export function PackPreview({
       {clashes.length > 0 && (
         <div className="library__notes">
           {/* #1133 C, R4-11 (Francis, 2026-12-19: "take your advice"): which copy counts, behind the ⓘ beside the heading. */}
-          {/* Beside the label, not inside it: the label's small caps would draw the ⓘ in another form. */}
           <div className="library__label-info">
-            <p className="label">Same item id as an attached pack</p>
+            <SectionHeading level={3}>Same item id as an attached pack</SectionHeading>
             <InfoWords title="Same item id as an attached pack" words="The pack on top wins; the other copy stays one tap away in Rules." />
           </div>
           <ul>
@@ -131,7 +132,7 @@ export function PackPreview({
       )}
       {goodToKnow.length > 0 && (
         <div className="library__notes">
-          <p className="label">Good to know</p>
+          <SectionHeading level={3}>Good to know</SectionHeading>
           <ul>
             {goodToKnow.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -140,8 +141,8 @@ export function PackPreview({
         </div>
       )}
       {pack.problems.length > 0 && (
-        <div className="library__notes library__notes--problems">
-          <p className="label">Skipped</p>
+        <div className="library__notes">
+          <SectionHeading level={3}>Skipped</SectionHeading>
           <ul>
             {pack.problems.map((p) => (
               <li key={p}>{p}</li>
@@ -149,16 +150,16 @@ export function PackPreview({
           </ul>
         </div>
       )}
-      <div className="library__actions">
-        <button type="button" className="button-primary" aria-busy={busy} onClick={onSave}>
-          {busy ? 'Saving…' : preview.mode === 'import' ? 'Save to your library' : updateButtonWords(preview.campaigns)}
-        </button>
-        {/* #1133 C, R3-37: Cancel with its icon, as Save to your library has its own. */}
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+      <ButtonGroup className="library__foot">
+        {/* #1133 C, R3-37: Cancel with its icon. */}
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
           <Icon name="cancel" size={20} />
           Cancel
         </button>
-      </div>
+        <button type="button" className="button-primary" aria-busy={busy} onClick={onSave}>
+          {busy ? 'Saving…' : preview.mode === 'import' ? 'Save to your library' : updateButtonWords(preview.campaigns)}
+        </button>
+      </ButtonGroup>
     </div>
   );
 }

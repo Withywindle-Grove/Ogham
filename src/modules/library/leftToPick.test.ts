@@ -57,6 +57,7 @@ describe('the rules left to pick', () => {
     ['one picked: the others', [river({ 'ferry-order': 'lots' })], {}, ['River/hold-room', 'River/lost-current']],
     ['a pick that equals the default is a pick', [river({ 'ferry-order': 'elders' })], {}, ['River/hold-room', 'River/lost-current']],
     ['all picked: none', [river(all)], {}, []],
+    ['a marked rule with one choice: nobody could pick it', [source('One', readOptions([option('lone', { noDefault: true, choices: [{ id: 'early', name: 'Early' }] })]), {})], {}, []],
     ['a stored choice that the rule does not have is no pick', [river({ ...all, 'lost-current': 'gone' })], {}, ['River/lost-current']],
     ['a pack with no mark: none', [delta()], {}, []],
     ['a mark that is not true: none', [source('Moor', readOptions([option('a', { noDefault: 'true' })]), {})], {}, []],

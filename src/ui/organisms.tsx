@@ -2,7 +2,7 @@
 // B18): the pinned note panel, the review screen and "Rules for this campaign".
 // Built once here with invented data in the gallery; screens compose them.
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Rule, TileRule, type CampaignRule } from './CampaignRuleRow.tsx';
+import { TileRule, type CampaignRule } from './CampaignRuleRow.tsx';
 import { ActionBar, ListRow, RowList, WarningSign } from './parts.tsx';
 import { GroupToggle, RuleSourceGroup, type RuleSourceRow } from './ruleRows.tsx';
 import { scrollIntoViewOwn } from './ownScroll.ts';
@@ -211,8 +211,8 @@ export function settingsLine(total: number, changed: number): string {
  * the open groups; `single` (a phone) keeps one open at a time, a tablet any number. `open` and `onOpen` let the
  * screen open a group from elsewhere (Setting rules' "Change rules for this campaign"). A group tapped open scrolls
  * its heading to the top, so it shows from its first item (phone test, 2026-11-09).
- * Variant **on a tile** (`standard`; #2509, the GM's Rules page): the standard look, one raised tile with thin lines, a yes
- * or no as a toggle, no source beside a name (campaignRulesTile.css). New campaign keeps the older look until its own drawing.
+ * One raised tile with thin lines, a yes or no as a toggle, no source beside a name (campaignRulesTile.css; #2509), on the
+ * GM's Rules page and in New campaign (#2525).
  */
 export function RulesForThisCampaign({
   groups,
@@ -221,7 +221,6 @@ export function RulesForThisCampaign({
   onOpen,
   single = false,
   label = 'Rules for this campaign',
-  standard = false,
 }: {
   groups: RuleGroup[];
   onChange: (ruleId: string, value: string) => void;
@@ -230,8 +229,6 @@ export function RulesForThisCampaign({
   single?: boolean;
   /** The section's name for screen readers (campaign creation's App section: "The app's rules", tf-7). */
   label?: string;
-  /** The standard look, on one raised tile (#2509). */
-  standard?: boolean;
 }) {
   const [ownOpen, setOwnOpen] = useState<string[]>([]);
   const open = openGroups ?? ownOpen;
@@ -252,7 +249,7 @@ export function RulesForThisCampaign({
   const bodyOf = (g: RuleGroup) => (
     <>
       {g.body}
-      {g.rules.map((r) => (standard ? <TileRule key={r.id} rule={r} onChange={onChange} /> : <Rule key={r.id} rule={r} onChange={onChange} />))}
+      {g.rules.map((r) => <TileRule key={r.id} rule={r} onChange={onChange} />)}
     </>
   );
   useLayoutEffect(() => {
@@ -262,7 +259,7 @@ export function RulesForThisCampaign({
     scrollIntoViewOwn(groupEls.current.get(id), { block: 'start' });
   }, [open]);
   return (
-    <section className={standard ? 'campaign-rules campaign-rules--tile tile-surface' : 'campaign-rules'} aria-label={label}>
+    <section className="campaign-rules campaign-rules--tile tile-surface" aria-label={label}>
       {groups.map((g) => {
         const isOpen = open.includes(g.id);
         return (
@@ -282,17 +279,8 @@ export function RulesForThisCampaign({
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>
-                  {standard ? (
-                    fold(g, isOpen, isOpen)
-                  ) : g.info ? (
-                    <div className="rule-card__head rule-card__head--group">
-                      {fold(g, isOpen)}
-                      {g.info}
-                    </div>
-                  ) : (
-                    fold(g, isOpen)
-                  )}
-                  {isOpen && (standard ? <div className="campaign-rules__body">{bodyOf(g)}</div> : bodyOf(g))}
+                  {fold(g, isOpen, isOpen)}
+                  {isOpen && <div className="campaign-rules__body">{bodyOf(g)}</div>}
                 </>
               )}
             </div>

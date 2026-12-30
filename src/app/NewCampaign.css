@@ -12,6 +12,89 @@
   outline: none;
 }
 
+/* Steps 2 and 3 in the standard look (#2525): the title red, the words of a page 18 px, its quiet lines 16. */
+.new-campaign--shell {
+  font-size: var(--text-weather-line);
+}
+
+.new-campaign--shell .creation-step__title {
+  color: var(--book-label);
+}
+
+.new-campaign--shell :is(.step-counter, .creation-step__hint, .supplement__line, .auth__meta) {
+  font-size: var(--text-16);
+}
+
+.new-campaign--shell .creation-step__content {
+  gap: var(--space-4);
+}
+
+.new-campaign--shell .supplement__head > .section-heading {
+  margin: 0;
+}
+
+.new-campaign__create-now {
+  align-self: stretch;
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+.auth--book.new-campaign > .button-group > button {
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-3);
+  font-size: var(--text-weather-line);
+}
+
+/* The foot (#2525; the drawing of step 3, mockup december/107): what is left on its own line, then three equal buttons,
+   56 px high, the main one at the right; one under another on a phone, the main one below. No line above. */
+.new-campaign--shell .creation-step__foot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block-start: 0;
+  border: 0;
+}
+
+.new-campaign--shell .creation-step__hint {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+.new-campaign--shell .creation-step__actions {
+  display: contents;
+}
+
+.new-campaign--shell .creation-step__foot :is(.button-primary, .button-secondary) {
+  align-self: stretch;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+.new-campaign__foot-import {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.new-campaign__foot-import > .new-campaign__import {
+  flex: 1;
+}
+
+/* The filters are as wide as their words on a tablet; on a phone they fill the row. */
+@media (min-width: 700px) {
+  .new-campaign--shell .kind-pill {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 699px) {
+  .new-campaign--shell .creation-step__foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .new-campaign__now {
   display: flex;
   align-items: center;

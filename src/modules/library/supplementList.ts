@@ -21,10 +21,19 @@ import { partHolds, type PartRow } from './partRows.ts';
 import { pieceKey } from './pieceUsers.ts';
 import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
+import { switchChoices } from './ruleChoices.ts';
+import { isChanged } from './renamedChoices.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
 import { groupMembers, groupOf, groupTree, settingWayOf, type GroupNode, type SupplementGroup } from './supplementGroups.ts';
 import { joinedId, type JoinedEntry } from './joinedPicks.ts';
 import { partOf, writtenForNone, type SupplementPart } from './supplementParts.ts';
+
+/**
+ * Whether a row counts as on: its choice differs from the book's. A rule its book leaves open (`noDefault`) has no
+ * book's choice: it is on when its switch is, and a pick among named ways never counts.
+ */
+const isOn = (rule: OptionalRule, choices: Choices): boolean =>
+  rule.noDefault ? switchChoices(rule.choices)?.on === choiceOf(rule, choices) : isChanged(rule, choices);
 
 /** An entry as the layout reads it: the pack's options, and its classes and kindreds (pick lists' members). */
 export interface ListEntry {
@@ -133,7 +142,7 @@ export function supplementLayout(source: Pick<RuleSource, 'kind' | 'rules' | 'ch
   const byId = new Map(rules.map((r) => [r.id, r]));
   const pickOneIds = new Set(groups.filter((g) => g.mode === 'pickOne').map((g) => g.id));
   const groupOfRule = (id: string) => groupOf(entries.find((e) => e.kind === 'option' && e.packEntryId === id)?.data ?? {});
-  const ruleOn = (rule: OptionalRule) => choiceOf(rule, choices) !== rule.defaultChoice;
+  const ruleOn = (rule: OptionalRule) => isOn(rule, choices);
   const ruleItem = (rule: OptionalRule): SupplementItem => ({ kind: 'rule', rule, pickOne: pickOneIds.has(groupOfRule(rule.id)), on: ruleOn(rule), when: '' });
   const pickItem = (group: SupplementGroup): SupplementItem => {
     const members = groupMembers(group.id, entries, groups).map((e) => e.packEntryId);
@@ -206,7 +215,7 @@ export function partKinds(source: Pick<RuleSource, 'kind' | 'rules' | 'choices'>
   const ownRules = (part: SupplementPart) =>
     source.rules
       .filter((r) => partOf(entries.find((e) => e.kind === 'option' && e.packEntryId === r.id)?.data ?? {}) === part.id)
-      .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: choiceOf(rule, source.choices) !== rule.defaultChoice, when: '', from: part.name }));
+      .map((rule): Extract<SupplementItem, { kind: 'rule' }> => ({ kind: 'rule', rule, pickOne: false, on: isOn(rule, source.choices), when: '', from: part.name }));
   const partRow = (part: SupplementPart): PartRow => ({
     part,
     meta: [part.source ?? '', partHolds(entries.filter((e) => e.kind !== 'option' && partOf(e.data) === part.id), formatVersion)].filter(Boolean).join('. '),
@@ -294,7 +303,7 @@ export function supplementRow(
 ): { source: string; choices?: OptionalRule['choices']; defaultChoice?: string } {
   const line = supplementSourceLine(item, source.shortName);
   // An adventure's own rule starts on with its adventure (sp-4, sp-13: "on by default"), so on is not "changed" (56-3).
-  if (item.from && item.rule.choices.some((c) => c.id === 'on')) return { source: line, defaultChoice: 'on' };
+  if (item.from && !item.rule.noDefault && item.rule.choices.some((c) => c.id === 'on')) return { source: line, defaultChoice: 'on' };
   return item.pickOne ? { source: line, choices: pickOneChoices(item.rule.choices, settingNameFor(item.rule, source.packId, sources)) } : { source: line };
 }
 

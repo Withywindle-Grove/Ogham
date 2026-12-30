@@ -439,7 +439,7 @@ for (const size of [
       await openSettingRules(page);
       await page.getByLabel('Import a file').setInputFiles({ name: 'zine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ZINE)) });
       await expect(page.getByRole('button', { name: 'Save to your library' })).toBeVisible();
-      expect(await iconless(page, '.library__actions', ['Cancel'])).toEqual([]);
+      expect(await iconless(page, '.library__foot', ['Cancel'])).toEqual([]);
       await check(page, 'pack-preview');
       await page.getByRole('button', { name: 'Save to your library' }).click();
       await page.getByRole('button', { name: 'Browse these rules' }).click();

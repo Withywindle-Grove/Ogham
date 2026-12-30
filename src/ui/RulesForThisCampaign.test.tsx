@@ -97,14 +97,14 @@ describe('Rules for this campaign (lr-7)', () => {
     }
   });
 
-  // Purpose: on the GM's tile (#2509) a yes or no is a toggle that says its name and state and answers a tap and the
+  // Purpose: on its tile, the GM's and New campaign's (#2509, #2525), a yes or no is a toggle that says its name and state and answers a tap and the
   // Space bar; a rule of more choices stays a list with one picked; "The app" beside a name is gone.
   it('on a tile: a yes or no is a toggle, by tap and by keyboard; no source beside the name', async () => {
     const person = userEvent.setup();
     const onChange = vi.fn();
     const start = { id: 'start', name: 'New characters start at', source: 'The app', choices: [{ value: 'one', label: 'Level 1' }, { value: 'lowest', label: "Party's lowest" }, { value: 'ask', label: 'Player proposes' }], value: 'lowest', defaultValue: 'one' };
     const groups = [{ ...GROUPS[0]!, rules: [...GROUPS[0]!.rules, start] }];
-    render(<RulesForThisCampaign groups={groups} onChange={onChange} standard open={['characters']} onOpen={() => undefined} />);
+    render(<RulesForThisCampaign groups={groups} onChange={onChange} open={['characters']} onOpen={() => undefined} />);
     const toggle = screen.getByRole('switch', { name: 'New characters need approval' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await person.click(toggle);
@@ -115,13 +115,5 @@ describe('Rules for this campaign (lr-7)', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('approval', 'yes');
     expect(screen.getByRole('radio', { name: /^Party's lowest/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText('The app')).toBeNull();
-  });
-
-  // Purpose: New campaign, which has no `standard`, keeps its Yes and No buttons and the source beside the name.
-  it('without the tile a yes or no keeps its two buttons and its source', () => {
-    render(<RulesForThisCampaign groups={GROUPS.slice(0, 1)} onChange={() => undefined} open={['characters']} onOpen={() => undefined} />);
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.getByRole('group', { name: 'New characters need approval' })).toBeTruthy();
-    expect(screen.getByText('The app')).toBeTruthy();
   });
 });

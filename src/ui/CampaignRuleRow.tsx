@@ -1,7 +1,7 @@
-// One of the app's own settings in Rules for this campaign (B15; `RulesForThisCampaign`, organisms.tsx): as New campaign
-// draws it, and in the standard look on the GM's tile (#2509).
+// One of the app's own settings in Rules for this campaign (B15; `RulesForThisCampaign`, organisms.tsx), on its
+// tile there and in New campaign (#2509, #2525).
 import { Fragment, type ReactNode } from 'react';
-import { ButtonRow, InfoButton, OptionRow, Switch } from './parts.tsx';
+import { InfoButton, OptionRow, Switch } from './parts.tsx';
 import { WithInfo } from './WithInfo.tsx';
 
 export interface CampaignRule {
@@ -52,35 +52,6 @@ export function TileRule({ rule: r, onChange }: { rule: CampaignRule; onChange: 
           </Fragment>
         ))}
       </div>
-      {r.extra}
-    </div>
-  );
-}
-
-/** A rule as New campaign draws it: its name and source over its choices, buttons where they are few and short. */
-export function Rule({ rule: r, onChange }: { rule: CampaignRule; onChange: (ruleId: string, value: string) => void }) {
-  const fits = r.choices.length <= 3 && r.choices.every((c) => c.label.length <= 12 && !c.meaning);
-  const chosen = r.choices.find((c) => c.value === r.value);
-  const byDefault = r.choices.find((c) => c.value === r.defaultValue);
-  return (
-    // A button row is its own group; a list is a radio group named by the rule.
-    <div className="campaign-rules__rule" role={fits ? undefined : 'radiogroup'} aria-label={fits ? undefined : r.name}>
-      <p className="campaign-rules__rule-name">
-        {r.name} <span className="campaign-rules__source">{r.source}</span>
-        {r.onInfo && <InfoButton label={r.name} onOpen={r.onInfo} />}
-      </p>
-      {r.value !== r.defaultValue && <p className="campaign-rules__changed">Changed. Default: {byDefault?.label ?? r.defaultValue}</p>}
-      {fits ? (
-        <ButtonRow label={r.name} options={r.choices} value={r.value} onChange={(v) => onChange(r.id, v)} />
-      ) : (
-        r.choices.map((c) => (
-          <Fragment key={c.value}>
-            <OptionRow name={c.label} summary={c.meaning ?? ''} selected={c.value === r.value} onPick={() => onChange(r.id, c.value)} />
-            {c.value === r.value && c.extra}
-          </Fragment>
-        ))
-      )}
-      {fits && chosen?.meaning && <p className="campaign-rules__meaning">{chosen.meaning}</p>}
       {r.extra}
     </div>
   );

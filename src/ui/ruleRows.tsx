@@ -36,14 +36,14 @@
 //     one quiet button per preset, opening its preview.
 //   RulePresetPreview: what a preset would change ("Creation method: Basic → Advanced"), the load method it moves,
 //     the rules it leaves and why; "Use <preset>" applies it at once (the caller shows Undo), "Not now" closes.
-import { Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { abilityWords, type RowKindredLine } from '../modules/library/kindredLines.ts';
 import { partFold, type PartRow } from '../modules/library/partRows.ts';
 import { offAndUsedWords, usedByWords } from '../modules/library/pieceUsers.ts';
 import { fromSeveralPacks, switchChoices, type RuleChoice } from '../modules/library/ruleChoices.ts';
 import { pickCountWords, pickVisit, type PickMember, type SupplementItem, type SupplementLayout } from '../modules/library/supplementList.ts';
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
-import { BookFacesScope, Dialog, SheetScope } from './Dialog.tsx';
+import { Dialog, SheetScope } from './Dialog.tsx';
 import { ButtonRow, InfoButton, Switch, WarningLine } from './parts.tsx';
 import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
@@ -97,14 +97,13 @@ export function RuleChoiceSheet({
   about?: string;
   choices: readonly RuleChoice[];
   current: string;
-  defaultChoice: string;
+  /** The book's own choice; undefined where the book prefers none (`bookDefault`): then no choice is called the book's default, and none counts as changed. */
+  defaultChoice: string | undefined;
   onChoose: (choiceId: string) => void;
   onClose: () => void;
   /** Tapping the current choice chooses it too (from a clash callout: it also picks that pack for the group). */
   chooseCurrent?: boolean;
 }) {
-  // The standard look (#2509): each choice is a raised tile; New campaign's pop-up keeps its strips.
-  const onTiles = useContext(BookFacesScope);
   return (
     <Dialog label={name} meta={meta} onClose={onClose}>
       {about && <p className="rule-sheet__about">{about}</p>}
@@ -120,7 +119,7 @@ export function RuleChoiceSheet({
               <button
                 key={choice.id}
                 type="button"
-                className={`${onTiles ? 'tile-surface' : 'button-secondary'} rule-sheet__choice`}
+                className="tile-surface rule-sheet__choice"
                 aria-pressed={choice.id === current}
                 aria-label={part.pack ? `${part.pack}, ${choice.name}` : undefined}
                 onClick={() => {
@@ -167,6 +166,7 @@ export function RuleRow({
   chapter,
   pageAndWhen,
   gives = [],
+  asked = false,
 }: {
   name: string;
   /** What it does, in the pack's words (its `notes`). */
@@ -175,7 +175,8 @@ export function RuleRow({
   source: string;
   choices: readonly RuleChoice[];
   current: string;
-  defaultChoice: string;
+  /** The book's own choice; undefined where the book prefers none (`bookDefault`): then no choice is called the book's default, and none counts as changed. */
+  defaultChoice: string | undefined;
   onChoose: (choiceId: string) => void;
   /** "Decided above · Fen Rules · weight": a clash callout decides it, so the row has no control of its own. */
   decided?: string;
@@ -192,6 +193,11 @@ export function RuleRow({
    * "changed" words; its ⓘ always says what it does and the book's default; on a phone a pick-one is the ▾ button.
    */
   chapter?: 'tablet' | 'phone';
+  /**
+   * Asked before a campaign starts (`PickFirst`, page 107): always choices, never a Switch, for off is no answer yet; with
+   * `current` empty nothing is picked, and the row says so aloud.
+   */
+  asked?: boolean;
   /** In a setting's chapter: its page and when it can change, said in its ⓘ, not on the row (sitting C of #459). */
   pageAndWhen?: string;
   /**
@@ -214,12 +220,13 @@ export function RuleRow({
   const currentChoice = choices.find((c) => c.id === current);
   // A choice another pack brought (of-1) says which: "Item counts · Zine".
   const fromOther = currentChoice?.pack && fromSeveralPacks(choices) && currentChoice.pack !== choices[0]?.pack ? currentChoice.pack : '';
-  const currentName = currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
+  const unpicked = !currentChoice && (asked || current === '');
+  const currentName = unpicked ? 'Pick one' : currentChoice ? (fromOther ? `${currentChoice.name}, ${fromOther}` : currentChoice.name) : current;
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
-  const changed = !decided && !chapter && current !== defaultChoice;
+  const changed = !decided && !chapter && defaultChoice !== undefined && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
   // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
-  const pair = decided || !currentChoice ? null : switchChoices(choices);
+  const pair = decided || asked || !currentChoice ? null : switchChoices(choices);
   const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
@@ -248,7 +255,7 @@ export function RuleRow({
   const compact = Boolean(labels || pair || chapter);
   const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
   return (
-    <div className="rule-row" role="group" aria-label={name}>
+    <div className={asked ? 'rule-row rule-row--asked' : 'rule-row'} role="group" aria-label={unpicked ? `${name}, nothing picked yet` : name}>
       <div className="rule-row__text">
         <span className="rule-row__name">
           {name}
@@ -376,6 +383,14 @@ export function heldOrder(rows: readonly RuleSourceRow[], held: readonly string[
   if (!held) return fresh;
   const ids = new Set(rows.map((r) => r.id));
   return [...held.filter((id) => ids.has(id)), ...fresh.filter((id) => !held.includes(id))];
+}
+
+/**
+ * One raised tile for optional rules (#2509, #2525): the look of Rules for this campaign's tile (campaignRulesTile.css).
+ * New campaign's step 3 puts each source, the app's Encumbrance row and a rule two packs offer on a tile of its own.
+ */
+export function RulesTile({ children, glowing = false }: { children: ReactNode; /** The red edge and the glow (std-28): something here must be done first. */ glowing?: boolean }) {
+  return <div className={`campaign-rules campaign-rules--tile tile-surface${glowing ? ' tile-surface--glowing' : ''}`}>{children}</div>;
 }
 
 /**
@@ -518,6 +533,7 @@ export function GroupToggle({
 export function SupplementGroup({
   title,
   layout,
+  ownTile = false,
   startOpen = false,
   ruleRow,
   pickRow,
@@ -527,6 +543,8 @@ export function SupplementGroup({
 }: {
   title: string;
   layout: SupplementLayout;
+  /** Its rows on a tile of its own under the heading (New campaign's step 3, #2525); without it the caller's tile holds both. */
+  ownTile?: boolean;
   startOpen?: boolean;
   ruleRow: (item: Extract<SupplementItem, { kind: 'rule' }>) => ReactNode;
   pickRow?: (item: Extract<SupplementItem, { kind: 'pick' }>) => ReactNode;
@@ -538,7 +556,6 @@ export function SupplementGroup({
   top?: ReactNode;
 }) {
   const id = useId();
-  const standard = useContext(BookFacesScope);
   const rules = layout.rules;
   const [openKinds, setOpenKinds] = useState<string[]>(startOpen ? ['rules', 'toolkit', 'adventure'] : []);
   const kindToggle = (kind: string) => () => setOpenKinds((kinds) => (kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]));
@@ -566,22 +583,8 @@ export function SupplementGroup({
     }
     return out;
   };
-  return (
-    <section className="rule-group supplement" aria-labelledby={id}>
-      <div className="supplement__head">
-        {standard ? (
-          <SectionHeading level={2} id={id}>
-            {title}
-          </SectionHeading>
-        ) : (
-          <h2 id={id} className="rule-group__heading rule-group__title">
-            {title}
-          </h2>
-        )}
-        <p className="supplement__line">{layout.holds}</p>
-        {layout.writtenFor && <p className="supplement__line">{layout.writtenFor}</p>}
-      </div>
-      {top}
+  const body = (
+    <>
       {rules && (
         <div className="supplement__kind">
           <GroupToggle name="Optional rules" count={rules.count} open={kindOpen} onToggle={kindToggle('rules')} />
@@ -632,6 +635,23 @@ export function SupplementGroup({
           </div>
         );
       })}
+    </>
+  );
+  return (
+    <section className="rule-group supplement" aria-labelledby={id}>
+      <div className="supplement__head">
+        <SectionHeading level={2} id={id}>
+          {title}
+        </SectionHeading>
+        <p className="supplement__line">{layout.holds}</p>
+        {layout.writtenFor && <p className="supplement__line">{layout.writtenFor}</p>}
+      </div>
+      {top}
+      {ownTile ? (
+        <RulesTile>{body}</RulesTile>
+      ) : (
+        body
+      )}
     </section>
   );
 }

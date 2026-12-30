@@ -33,11 +33,11 @@ describe('where the five runs on GitHub apply', () => {
     for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
   });
 
-  // Purpose: the switch covers the Scene, its speed, the Magic, Player and Pack tabs, the town, the two repair loops of
-  // the big test and the older pages' one join at most, the loops Francis said yes to, each with its ticket branches.
-  // Every other loop repeats its tests on the machine that merges.
-  it('names the Scene, its speed, the Magic, Player and Pack tabs, the town, the two repair loops and the older pages at most', () => {
-    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks', 'older-pages': 'claude/project-thread-9mm799' };
+  // Purpose: the switch covers the Scene, its speed, the Magic, Player and Pack tabs, the town and the two repair loops
+  // of the big test at most, the loops Francis said yes to, each with its ticket branches. Every other loop repeats its
+  // tests on the machine that merges.
+  it('names the Scene, its speed, the Magic, Player and Pack tabs, the town and the two repair loops at most', () => {
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', 'player-tab': 'player-tab-1833-page', 'pack-tab': 'pack-tab-1873-page', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks' };
     for (const loop of Object.keys(REPEATS_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(repeatsRole(loop)).toBe('loop');

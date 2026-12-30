@@ -46,6 +46,12 @@ export function pickedChoice(rule: OptionalRule, choices: Choices): string | und
   return rule.choices.some((c) => c.id === made) ? made : undefined;
 }
 
+/** The choice the book prefers; undefined for a rule its book leaves open (`noDefault`, brl-2): no screen calls a choice of it the book's. */
+export const bookDefault = (rule: OptionalRule): string | undefined => (rule.noDefault ? undefined : rule.defaultChoice);
+
+/** Whether the choice in use differs from the book's; never for a rule its book leaves open (`noDefault`). */
+export const isChanged = (rule: OptionalRule, choices: Choices): boolean => !rule.noDefault && (pickedChoice(rule, choices) ?? rule.defaultChoice) !== rule.defaultChoice;
+
 /**
  * The choices with a rule put back at its default, as a hidden add-on is (A1): the default is stored. For a rule its
  * book leaves open (`noDefault`) the pick goes instead, so the default never reads as the GM's own pick.

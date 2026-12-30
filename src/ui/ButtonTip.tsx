@@ -3,8 +3,9 @@
 // room, with the reason in bold and, where there is one, a second line. No timer and no bar. The next tap anywhere
 // closes it, and that tap does nothing else; Escape closes it; it goes when its button leaves the page. A screen reader
 // hears it as a status at once. Opened by `useBlockedSheet`'s `explain` when the caller gives the tapped button.
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { BookFacesScope } from './Dialog.tsx';
 import { useAnchored } from './useAnchored.ts';
 import './ButtonTip.css';
 
@@ -33,9 +34,28 @@ export function ButtonTipPreview({ title, why }: { title: string; why: string })
 /** How long after a press ends a late click (a touch screen's) is still taken by the tap that closed the pop-up. */
 const CLICK_WAIT_MS = 600;
 
-export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
+export function ButtonTip({ title, why, anchor, onClose, takeFocus = false }: {
+  title: string;
+  why: string;
+  anchor: Element;
+  onClose: () => void;
+  /** The pop-up takes the focus, so a list in it is read (page 107); it goes back to the button when it closes. */
+  takeFocus?: boolean;
+}) {
   const card = useRef<HTMLDivElement>(null);
+  // On a page in the standard look the pop-up has its typeface; it stands outside the page, so it takes the class itself.
+  const standard = useContext(BookFacesScope);
   const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`);
+  const placed = style.visibility !== 'hidden';
+
+  useEffect(() => {
+    // Hidden until it has its place (`useAnchored`), and a hidden card can't take the focus.
+    if (!takeFocus || !placed) return;
+    card.current?.focus({ preventScroll: true });
+    return () => {
+      if (anchor.isConnected && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
+    };
+  }, [takeFocus, placed, anchor]);
 
   useEffect(() => {
     // The next tap anywhere closes it and does nothing else: its press and its click are taken before the page hears them.
@@ -99,9 +119,10 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
   return createPortal(
     <div
       ref={card}
-      className="button-tip"
+      className={standard ? 'button-tip book-faces' : 'button-tip'}
       data-side={side}
       style={style}
+      tabIndex={takeFocus ? -1 : undefined}
     >
       <TipWords title={title} why={why} />
     </div>,

@@ -75,8 +75,8 @@ async function checkKinds(group: Locator, width: number) {
   });
   expect(m.small, 'every target 44 px').toEqual([]);
   expect(m.close, 'every target 8 px from the others').toEqual([]);
-  // One step in, but at the edge of the GM's tile on a phone (#2509); an adventure's own rules one step further than that.
-  const step = width < 700 && (await group.evaluate((root) => root.closest('.campaign-rules--tile') !== null)) ? 0 : 24;
+  // One step in, but at the edge of the tile on a phone (#2509, #2525); an adventure's own rules one step further than that.
+  const step = width < 700 ? 0 : 24;
   expect(m.articles, 'articles one step in').toEqual([step]);
   expect(m.right).toBeLessThanOrEqual(width);
   return { ...m, step };

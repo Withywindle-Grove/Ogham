@@ -134,10 +134,12 @@ async function check(page: Page, group: Locator, width: number) {
     const close = boxes.flatMap((t, i) =>
       boxes.slice(i + 1).filter((o) => !(t.fold && o.fold) && !(t.row && t.row === o.row) && gap(t.box, o.box) < 8).map((o) => `${t.name} / ${o.name}`),
     );
-    const left = root.getBoundingClientRect().left;
+    // On set-up step 3 the group's folds stand on a tile of its own (#2525): the step is counted from the tile's inner edge.
+    const tile = root.querySelector('.campaign-rules--tile');
+    const left = tile ? tile.getBoundingClientRect().left + parseFloat(getComputedStyle(tile).paddingLeft) : root.getBoundingClientRect().left;
     // A fold's own rows step in under its name, so the rows after it read as outside it (sitting C of #459).
     // On the GM's tile a phone gives a chapter's rows the tile's own edge (#2509): no step there, but in a fold.
-    const step = root.closest('.campaign-rules--tile') && innerWidth < 700 ? 0 : 24;
+    const step = (tile ?? root.closest('.campaign-rules--tile')) && innerWidth < 700 ? 0 : 24;
     const strayed = [...root.querySelectorAll('.supplement__kind .rule-row')].map((row) => Math.round(row.getBoundingClientRect().left - left) - (row.closest('.supplement__topic') ? 24 : 0)).filter((indent) => indent !== step);
     const cut = [...root.querySelectorAll('.rule-row *')].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 2 && getComputedStyle(el).display !== 'inline').map((el) => el.textContent);
     return { small, close, strayed: [...new Set(strayed)], cut, right: Math.max(...boxes.map((t) => t.box.right)) };

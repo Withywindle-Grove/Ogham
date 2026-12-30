@@ -39,6 +39,7 @@ import {
   type RuleSource,
   choiceName,
 } from '../modules/library/ruleGroups.ts';
+import { bookDefault, isChanged } from '../modules/library/renamedChoices.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -545,7 +546,7 @@ export function RulesForCampaign({
         .join('. ')}
       choices={own.choices ?? option.choices}
       current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
-      defaultChoice={own.defaultChoice ?? option.defaultChoice}
+      defaultChoice={own.defaultChoice ?? bookDefault(option)}
       decided={decidedAbove(clashes, source.packId, option, loadUnmet)}
       manual={option.manual}
       chapter={own.chapter}
@@ -658,7 +659,7 @@ export function RulesForCampaign({
       lead: index === 0 ? clashCallouts : undefined,
       source: {
         count: countLine(source.rules.length, changedCount),
-        rows: source.rules.map((option) => ({ id: option.id, changed: choiceOf(option, source.choices) !== option.defaultChoice, row: rowOf(source, option) })),
+        rows: source.rules.map((option) => ({ id: option.id, changed: isChanged(option, source.choices), row: rowOf(source, option) })),
         top: presets,
       },
     });
@@ -690,16 +691,16 @@ export function RulesForCampaign({
     });
   }
 
-  // Reset to the books' defaults (lr-6, lr-7): locked rules stay as chosen; rules that ask first are named, and it
+  // Reset to the books' defaults (lr-6, lr-7): locked rules, and those their book leaves open (`noDefault`, brl-5), stay as chosen; rules that ask first are named, and it
   // asks; then it happens at once with Undo.
   function resetToDefaults(button: Element) {
     if (retired) return refuse(RETIRED_WORDS, button);
     if (busy) return;
     const edits: Record<string, Choices> = {};
     for (const { packId, rules, choices } of sources) {
-      const open = rules.filter((r) => r.changeLater !== 'lock');
+      const open = rules.filter((r) => r.changeLater !== 'lock' && !r.noDefault);
       const next = withoutKept(choices, open.map((o) => o.id));
-      for (const o of open) if (choiceOf(o, choices) !== o.defaultChoice) next[o.id] = o.defaultChoice;
+      for (const o of open) if (isChanged(o, choices)) next[o.id] = o.defaultChoice;
       edits[packId] = next;
     }
     const plan = planOf(changesWith(sources, edits));
@@ -744,7 +745,7 @@ export function RulesForCampaign({
         {/* A rule's ⓘ and its choices: the sheet from the foot on a phone (55-9, approved 2026-11-30); from 700 px a
             centred card fitted to its content, as every card (pw-1). */}
         <SheetScope.Provider value>
-          <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} standard />
+          <RulesForThisCampaign groups={groups} onChange={change} open={open} onOpen={setOpen} single={single} />
         </SheetScope.Provider>
         {/* The foot (lr-8): Copy the set-up (cs-set-1), Reset to the books' defaults when there are optional rules, then
             Retire campaign…. */}

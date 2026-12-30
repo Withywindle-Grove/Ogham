@@ -13,7 +13,10 @@ export interface RuleLeft {
   topic?: string;
 }
 
-const isLeft = (rule: OptionalRule, source: RuleSource): boolean => rule.noDefault === true && pickedChoice(rule, source.choices) === undefined;
+/** Marked, with something to choose: a rule with one choice draws no control, so nobody could answer it. */
+const isAsked = (rule: OptionalRule): boolean => rule.noDefault === true && rule.choices.length > 1;
+
+const isLeft = (rule: OptionalRule, source: RuleSource): boolean => isAsked(rule) && pickedChoice(rule, source.choices) === undefined;
 
 /** The winning rules of the shared topics with nothing picked, by id: `decidedAbove`'s `unmet` on a new campaign. */
 export const topicsLeft = (clashes: readonly RuleGroup[]): string[] => clashes.filter(({ winner }) => isLeft(winner.rule, winner.source)).map(({ winner }) => winner.rule.id);
@@ -35,4 +38,13 @@ export function rulesLeftToPick(sources: readonly RuleSource[], picks: RuleGroup
       return shared.winner.source.packId === packId ? [{ packId, rule, topic: shared.topic }] : [];
     }),
   );
+}
+
+/**
+ * The marked rules the group "Pick before you start" asks, picked or not, in the same order: on offer, and decided by no
+ * shared topic (its card asks those). `offered` are the sources after `offeredSources`.
+ */
+export function rulesAsked<S extends RuleSource>(offered: readonly S[], clashes: readonly RuleGroup[]): { source: S; rule: OptionalRule }[] {
+  const shared = (source: S, rule: OptionalRule) => clashes.some((c) => c.offers.some((o) => o.source.packId === source.packId && o.rule.id === rule.id));
+  return offered.flatMap((source) => source.rules.filter((rule) => isAsked(rule) && !shared(source, rule)).map((rule) => ({ source, rule })));
 }

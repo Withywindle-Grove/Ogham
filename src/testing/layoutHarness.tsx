@@ -24,6 +24,7 @@
 //   &send=refuse   the send command (Send to the GM) comes back refused while online
 //   &send=offline  the send fails as offline: the device reads offline and the request errors, for the page's life (Try again never succeeds)
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
+//   &leftOpen=attached|library|messy  packs whose books leave rules open (`noDefault`; ./leftOpenRules.ts)
 //   &skills=1   Wren is a level 3 Lantern Warden with two skills (the pop-up scene); off by default, so the
 //               gallery's pictures of Wren stay as they are
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
@@ -94,6 +95,7 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
+import { addLeftOpenRules } from './leftOpenRules.ts';
 
 const world = createFakeDb();
 const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -223,6 +225,8 @@ world.tables.library_entries.push(
 );
 // River Rules is attached to the campaign, with one optional rule changed.
 world.tables.campaign_packs.push({ id: 'campaign-pack-river', campaign_id: campaign, pack_id: 'pack-river', option_choices: { 'lantern-oil': 'off', 'ac-style': 'desc' }, priority: 1 });
+// Rules whose books prefer no choice (#2546, #2547), only with ?leftOpen=attached|library|messy.
+addLeftOpenRules(world, gm, campaign, new URLSearchParams(window.location.search).get('leftOpen'));
 // Page 73's rules (the kindred abilities line, ticket #781; mockup december/73), only with ?kindreds=1: a switch on, a
 // switch off, three choices, a long line with a 52-letter kindred (cut, "and 4 more ›"), and a rule that gives nothing,
 // with the kindreds they give to, in River Rules. Open lineages and the long rule ask first, for the "Change <rule>?"

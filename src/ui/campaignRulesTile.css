@@ -1,6 +1,6 @@
 /* Rules for this campaign on one raised tile: the standard look (#2509; pictures settings, optional and supplement,
-   approved by Francis 2026-12-29; docs/06, The standard look). Tokens only. Everything is under `--tile`, so New campaign,
-   which draws the same parts, keeps its look until its own drawing. The class is written twice so a rule here wins over
+   approved by Francis 2026-12-29; docs/06, The standard look). Tokens only. New campaign's step 3 has the same tile
+   (#2525). The class is written twice so a rule here wins over
    the parts' own files (ruleRows.css, settingGroup.css, organisms.css) in whatever order they load. */
 .campaign-rules--tile.campaign-rules--tile {
   display: block;
@@ -116,6 +116,7 @@
 }
 
 .campaign-rules--tile.campaign-rules--tile .campaign-rules__rule-name {
+  margin: 0;
   font-size: var(--text-weather-line);
   font-weight: var(--weight-book-text);
   line-height: var(--line-body);
@@ -123,6 +124,8 @@
 }
 
 .campaign-rules--tile.campaign-rules--tile .campaign-rules__changed {
+  margin: 0;
+  color: var(--muted);
   font-size: var(--text-16);
   line-height: var(--line-body);
 }
@@ -220,6 +223,13 @@
   /* Under a name with no line of its own, clear of the name's ⓘ. */
   .campaign-rules--tile.campaign-rules--tile .rule-row__name + .rule-row__manual-line {
     margin-block-start: calc(var(--space-4) + var(--space-1));
+  }
+}
+
+@media (max-width: 599px) {
+  /* A name alone, its button under it: the button clear of the name's ⓘ. */
+  .campaign-rules--tile .rule-pick .rule-row__name:last-child {
+    margin-block-end: var(--space-2);
   }
 }
 
@@ -368,6 +378,27 @@
 .campaign-rules--tile .fields__hidden-fold {
   color: var(--ink);
   font-size: var(--text-weather-line);
+}
+
+/* A rule asked before a campaign starts (page 107): its name bold, as the group's own words. */
+.campaign-rules--tile.campaign-rules--tile .rule-row--asked .rule-row__name {
+  font-weight: var(--weight-book-name);
+}
+
+/* "The app cannot play it yet. Run by hand ›" keeps the space between its two sentences. */
+.campaign-rules--tile .rule-row--asked .rule-row__manual-line {
+  column-gap: var(--space-1);
+}
+
+/* New campaign: a pack's heading stands over its tile, so the tile starts with a fold and needs no line above it. */
+.campaign-rules--tile.campaign-rules--tile > :is(.supplement__kind, .rule-card):first-child,
+.campaign-rules--tile.campaign-rules--tile > .setting-group > .supplement__kind:first-child {
+  border-block-start: 0;
+}
+
+.campaign-rules--tile.campaign-rules--tile > .setting-group > .rule-row:last-child,
+.campaign-rules--tile.campaign-rules--tile > :is(.rule-row, .rule-card):last-child {
+  border-block-end: 0;
 }
 
 @media (max-width: 699px) {

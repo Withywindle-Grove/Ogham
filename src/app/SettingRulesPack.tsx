@@ -127,7 +127,7 @@ export function SettingRulesPack({
 
   const packEntries = entries.filter((e) => e.packId === link.packId);
   const options = readOptions(packEntries);
-  const changed = options.filter((o) => (madeChoice(choices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
+  const changed = options.filter((o) => !o.noDefault && (madeChoice(choices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of packEntries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   const { offer } = layouts;
@@ -197,7 +197,7 @@ export function SettingRulesPack({
               return (
                 <li key={o.id}>
                   <SmallName>{o.name}</SmallName> {unmet ? otherWay?.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
-                  {(unmet || chosen !== o.defaultChoice) && <span className="auth__meta">, changed from default</span>}
+                  {!o.noDefault && (unmet || chosen !== o.defaultChoice) && <span className="auth__meta">, changed from default</span>}
                 </li>
               );
             })}

@@ -27,13 +27,14 @@ import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
-import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
+import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { ActionBar } from '../ui/parts.tsx';
 import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
 
 /** A pack just saved: what the import's card shows until it is closed (FX2-15), and the sheet when a picture did not go in. */
 interface Imported extends ImportedPack {
@@ -80,7 +81,17 @@ type Card =
 // 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
 // place of the built toast: running, then what came in, or failed with Try again. The new pack's row is first and
 // marked until it is closed. fxl-9's Pictures left behind row and fxl-12's Undo sit at its top (B3).
-export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
+//
+// In the standard look (#2523; project files 2479/7-rules-library, approved by Francis 2026-12-29).
+export function LibraryScreen(props: { db: Db; user: CurrentUser; onBack: () => void }) {
+  return (
+    <BookFaces>
+      <LibraryPages {...props} />
+    </BookFaces>
+  );
+}
+
+function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
   const [bundle, setBundle] = useState<ChosenBundle | null>(null);
   // The picked file's own name: the Imported panel's ticked row when its pictures were left behind (fxl-9).
   const [fileName, setFileName] = useState('');
@@ -444,6 +455,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     return (
       <section className="library library--browsing">
         <TopRow
+          newLook
           back="Rules library"
           onBack={() => {
             setBrowsing(null);
@@ -491,7 +503,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   return (
     <section ref={screenRef} className="library">
-      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} />
+      <TopRow newLook back="Your campaigns" backShort="Campaigns" onBack={onBack} />
       <div className="library__head">
         <h1 className="library__title">Rules library</h1>
         {!preview && (
@@ -583,20 +595,20 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {list.length > 0 && (
         <>
           <p className="auth__meta library__own">Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.</p>
+          {list.length >= FIND_FROM && (
+            <input
+              id={findId}
+              className="field__input library__find"
+              type="search" {...searchDone}
+              aria-label="Find a pack"
+              placeholder="Find a pack"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+            />
+          )}
           <div className="library__tools">
-            {list.length >= FIND_FROM && (
-              <input
-                id={findId}
-                className="field__input library__find"
-                type="search" {...searchDone}
-                aria-label="Find a pack"
-                placeholder="Find a pack"
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-              />
-            )}
-            <KindChips kinds={present} total={list.length} selected={showing} onSelect={setShown} />
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
+            <KindPill kinds={present} total={list.length} selected={showing} onSelect={setShown} />
+            <button type="button" className="button-secondary library__sort" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
               Sort: {sort === 'name' ? 'name' : 'last updated'}
             </button>
           </div>
@@ -847,19 +859,17 @@ function DeleteConfirm({
           <p>{uses.length === 1 ? "The campaign's log" : "Each campaign's log"} will say it was deleted. This can't be undone.</p>
         </>
       )}
-      <div className="library__actions">
-        <ButtonGroup>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
-            {/* #1133 C, R3-36: the bin and the cancel at the left of their words. */}
-            <Icon name="delete" size={20} />
-            {busy ? 'Deleting…' : 'Delete for good'}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-            <Icon name="cancel" size={20} />
-            Cancel
-          </button>
-        </ButtonGroup>
-      </div>
+      <ButtonGroup className="library__foot">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+          {/* #1133 C, R3-36: the cancel and the bin at the left of their words. */}
+          <Icon name="cancel" size={20} />
+          Cancel
+        </button>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+          <Icon name="delete" size={20} />
+          {busy ? 'Deleting…' : 'Delete for good'}
+        </button>
+      </ButtonGroup>
     </div>
   );
 }

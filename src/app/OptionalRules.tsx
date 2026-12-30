@@ -36,13 +36,14 @@ export function OptionalRules({
   const [asking, setAsking] = useState<{ optionId: string; choiceId: string } | null>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const currentOf = (o: OptionalRule) => ownChoice(choices, o.id) ?? o.defaultChoice;
-  const changed = options.filter((o) => currentOf(o) !== o.defaultChoice).length;
+  // A rule its book leaves open (`noDefault`) has no default to go back to: it is not counted, and stays as it is.
+  const moved = options.filter((o) => !o.noDefault && currentOf(o) !== o.defaultChoice);
   const defaults = Object.fromEntries(
-    options.map((o) => [o.id, !attaching && o.changeLater === 'lock' ? currentOf(o) : o.defaultChoice]),
+    options.map((o) => [o.id, o.noDefault || (!attaching && o.changeLater === 'lock') ? currentOf(o) : o.defaultChoice]),
   );
   const warnedByDefaults = attaching
     ? []
-    : options.filter((o) => o.changeLater === 'warn' && !confirmed.includes(o.id) && currentOf(o) !== o.defaultChoice);
+    : moved.filter((o) => o.changeLater === 'warn' && !confirmed.includes(o.id));
 
   return (
     <div className="optional-rules tile-surface">
@@ -55,7 +56,7 @@ export function OptionalRules({
         >
           Use all defaults
         </button>
-        <span className="auth__meta">{changed === 0 ? 'All defaults' : `${changed} ${changed === 1 ? 'choice' : 'choices'} changed from the defaults`}</span>
+        <span className="auth__meta">{moved.length === 0 ? 'All defaults' : `${moved.length} ${moved.length === 1 ? 'choice' : 'choices'} changed from the defaults`}</span>
       </div>
       {asking?.optionId === ALL && (
         <Ask
@@ -102,7 +103,7 @@ export function OptionalRules({
                     {open === option.id ? ' ▴' : ' ⓘ'}
                   </span>
                 </button>
-                {nameOf(option.defaultChoice) && <span className="optional-rules__default">Default: {nameOf(option.defaultChoice)}</span>}
+                {!option.noDefault && nameOf(option.defaultChoice) && <span className="optional-rules__default">Default: {nameOf(option.defaultChoice)}</span>}
                 {locked && <span className="optional-rules__later">Locked</span>}
               </div>
               {pair && <Switch bare label={option.name} on={current === pair.on} onChange={(on) => pick(on ? pair.on : pair.off)} />}

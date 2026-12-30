@@ -11,18 +11,18 @@ import { useToast } from './ToastHost.tsx';
 export { tappedButton } from './onScreen.ts';
 
 /**
- * `refuse(text)`: the pop-up from the tapped button (`ButtonTip`), until the next tap; `failed(text, button)`: an error
- * back from the server, from `button` (take `tappedButton()` before the wait) while it is still on the page, else the
- * error toast (92-10). Render `tip` once in the screen.
+ * `refuse(text)`: the pop-up from the tapped button (`ButtonTip`), until the next tap; with `why` it has a second line
+ * and takes the focus. `failed(text, button)`: an error back from the server, from `button` (take `tappedButton()`
+ * before the wait) while it is still on the page, else the error toast (92-10). Render `tip` once in the screen.
  */
-export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: Element | null) => void; failed: (text: string, button: Element | null) => void } {
+export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: Element | null, why?: string) => void; failed: (text: string, button: Element | null) => void } {
   const toast = useToast();
-  const [open, setOpen] = useState<{ text: string; button: Element } | null>(null);
+  const [open, setOpen] = useState<{ text: string; why?: string; button: Element } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const refuse = useCallback(
-    (text: string, button: Element | null = tappedButton()) => {
-      if (onScreen(button)) setOpen({ text, button });
-      else toast({ text });
+    (text: string, button: Element | null = tappedButton(), why = '') => {
+      if (onScreen(button)) setOpen({ text, why, button });
+      else toast({ text: why ? `${text}: ${why}` : text });
     },
     [toast],
   );
@@ -33,5 +33,5 @@ export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: 
     },
     [toast],
   );
-  return { tip: open ? <ButtonTip title={open.text} why="" anchor={open.button} onClose={close} /> : null, refuse, failed };
+  return { tip: open ? <ButtonTip title={open.text} why={open.why ?? ''} takeFocus={Boolean(open.why)} anchor={open.button} onClose={close} /> : null, refuse, failed };
 }

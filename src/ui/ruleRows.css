@@ -44,12 +44,8 @@
 }
 
 .rule-group__title {
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
-  color: var(--book-label);
 }
 
 .rule-group__count {
@@ -72,7 +68,7 @@
   gap: var(--space-2) var(--space-3);
   min-block-size: var(--tap);
   padding: var(--space-2) 0;
-  border-block-end: var(--line-hair) dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 .rule-row:last-child {
@@ -311,7 +307,7 @@
 /* A rule card (rc-fold, approved with fixes 2026-11-20): folded, a plain row like the topic groups' (their dotted
    rule under it, no box); open, its box under the row. */
 .rule-card {
-  border-bottom: var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 /* The "New choice" card (07; SettingRules): the standard look, one raised tile with no box in it (#2509). */
@@ -434,7 +430,7 @@
 .supplement__kind > .campaign-rules__toggle,
 .supplement__topic > .campaign-rules__toggle,
 .supplement__topic-head {
-  border-block-end: var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 /* A topic's line: the name in the body's bold, a step under a kind's (56-1 .fold.l2). */
@@ -510,7 +506,7 @@
 
 /* The group's last row keeps its dotted rule when a row follows the group. */
 .supplement__picks:not(:last-child) > .rule-pick:last-child {
-  border-block-end: var(--line-hair) dotted var(--row-rule);
+  border-block-end: var(--line-hair) solid var(--rule);
 }
 
 @media (max-width: 599px) {

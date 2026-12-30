@@ -14,12 +14,14 @@ import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
-import { campaignPresets, defaultChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
+import { campaignPresets, newCampaignChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
+import { rulesLeftToPick } from '../modules/library/leftToPick.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { setupKindredReading } from '../modules/library/kindredLines.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { kindsAllowed, type PackAllowing } from '../modules/library/settingChapters.ts';
+import { pickedChoice } from '../modules/library/renamedChoices.ts';
 import { storedGroups, storedParts } from '../modules/library/storedLists.ts';
 import { withKeptBack, withPartAllowed, withPicks, withRulesAtDefaults } from '../modules/library/campaignAllowed.ts';
 import { attachedPacksOf, ruleSourcesOf, type RuleSourcePack } from '../modules/library/settingInPlay.ts';
@@ -32,12 +34,14 @@ import { onlyPictures, savePackPictures } from './importPictures.ts';
 import { useNotInPictures } from './useNotInPictures.tsx';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { PackPreview } from './PackPreview.tsx';
+import { leftWords } from './PickFirst.tsx';
 import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
 import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 import './NewCampaign.css';
 import { useToast } from '../ui/ToastHost.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
@@ -208,7 +212,7 @@ export function NewCampaign({
     const loaded = await entriesOf(pack);
     setBusy(false);
     if (!loaded) return failed(`Couldn't open ${pack.name}. Check your connection and try again.`, button);
-    setChoices((all) => ({ ...all, [pack.id]: all[pack.id] ?? defaultChoices(readOptions(loaded)) }));
+    setChoices((all) => ({ ...all, [pack.id]: all[pack.id] ?? newCampaignChoices(readOptions(loaded)) }));
     setPicked((now) => (now.includes(pack.id) ? now : [...now, pack.id]));
   }
 
@@ -221,15 +225,18 @@ export function NewCampaign({
   }
 
   /**
-   * Reset to the books' defaults (lr-6): every pack's rules and the Encumbrance row; its toolkits, articles and pick lists
+   * Reset to the books' defaults (lr-6): every pack's rules and the Encumbrance row, and no pick
+   * where the book has no default (brl-1); its toolkits, articles and pick lists
    * stay as set, as on the Rules tab (sitting C of #459). Undo puts the choices back.
    */
   function resetRules() {
     const before = { choices, encumbrance, groupPicks };
-    const reset = Object.fromEntries(picked.map((id) => [id, defaultChoices(readOptions(entries[id] ?? []))]));
+    const reset = Object.fromEntries(picked.map((id) => [id, newCampaignChoices(readOptions(entries[id] ?? []))]));
     const same =
       encumbrance === null &&
       Object.keys(groupPicks).length === 0 &&
+      // A pick of a rule its book leaves open has no default to be at: it is cleared, so there is something to do.
+      picked.every((id) => readOptions(entries[id] ?? []).every((rule) => !rule.noDefault || pickedChoice(rule, choices[id] ?? {}) === undefined)) &&
       picked.every((id) => {
         const now = withKeptBack(choices[id] ?? {});
         return Object.entries(reset[id] ?? {}).every(([rule, choice]) => (now[rule] ?? choice) === choice);
@@ -273,7 +280,7 @@ export function NewCampaign({
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
     setEntries((all) => ({ ...all, [packId]: importing.entries }));
-    setChoices((all) => ({ ...all, [packId]: defaultChoices(readOptions(importing.entries)) }));
+    setChoices((all) => ({ ...all, [packId]: newCampaignChoices(readOptions(importing.entries)) }));
     setPicked((now) => [...now, packId]);
     setImporting(null);
   }
@@ -311,6 +318,13 @@ export function NewCampaign({
     if (!trimmed) {
       setStep(0);
       return setError('Give the campaign a name.');
+    }
+    // A rule its book leaves open is the GM's to pick (PB2): nothing is made while one is left; the short ways open the step.
+    const left = rulesLeftToPick(sources, groupPicks);
+    if (left.length > 0) {
+      if (step !== 2) return go(2);
+      const { title, why } = leftWords(left);
+      return refuse(title, button, why);
     }
     if (!time.ok) return refuse(time.message, button);
     setBusy(true);
@@ -364,7 +378,7 @@ export function NewCampaign({
 
   if (importing) {
     return (
-      <section className="auth new-campaign">
+      <section className="auth auth--book new-campaign">
         <PackPreview
           preview={{ mode: 'import', pack: importing }}
           busy={busy}
@@ -455,7 +469,7 @@ export function NewCampaign({
   }
 
   return (
-    <form className="auth new-campaign" onSubmit={(event) => (event.preventDefault(), go(1))} noValidate>
+    <form className="auth auth--book new-campaign" onSubmit={(event) => (event.preventDefault(), go(1))} noValidate>
       <div className="new-campaign__head">
         <span className="auth__meta">{`New campaign, step 1 of ${STEPS.length}`}</span>
         <h1 className="auth__title" ref={heading} tabIndex={-1}>
@@ -464,7 +478,7 @@ export function NewCampaign({
       </div>
       {/* #1133 R4-3 (Francis, 2026-12-19): "You'll be its GM" line removed; the title says it. */}
       <div className="field">
-        <label className="label" htmlFor="campaign-name">
+        <label className="field__label" htmlFor="campaign-name">
           Campaign name
         </label>
         <input
@@ -485,7 +499,7 @@ export function NewCampaign({
         </p>
       )}
 
-      <div className="footer-buttons">
+      <ButtonGroup>
         <button type="button" className="button-secondary" onClick={(event) => (busy ? refuse('One moment: the campaign is being made.', event.currentTarget) : onCancel())}>
           {/* #1133 R3-40 (Francis, 2026-12-19): icon left of each word. */}
           <Icon name="cancel" size={20} />
@@ -495,8 +509,8 @@ export function NewCampaign({
           <Icon name="chevron" size={20} />
           Next: setting rules
         </button>
-      </div>
-      <button type="button" className="button-secondary button-secondary--small" onClick={() => void create()}>
+      </ButtonGroup>
+      <button type="button" className="button-secondary new-campaign__create-now" onClick={() => void create()}>
         {busy ? 'Creating…' : 'Create campaign now'}
       </button>
     </form>

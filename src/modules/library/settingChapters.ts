@@ -18,6 +18,7 @@ import type { OptionalRule } from './options.ts';
 import type { EntryKind } from './packFile.ts';
 import { partHolds } from './partRows.ts';
 import { switchChoices } from './ruleChoices.ts';
+import { isChanged } from './renamedChoices.ts';
 import { choiceOf, ruleOffered, settleRequires, WHEN_WORDS, type RuleSource } from './ruleGroups.ts';
 import { groupMembers, groupOf, groupTree, type GroupNode, type PickOf, type SupplementGroup } from './supplementGroups.ts';
 import { partKinds, type SupplementLayout, type SupplementSource } from './supplementList.ts';
@@ -239,6 +240,8 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
     /** The rules the chapters list; an adventure's own are its adventure's (sp-13). */
     rules: source.rules.filter((r) => partNamed(r)?.kind !== 'adventure'),
     current: (rule: OptionalRule) => choiceOf(rule, source.choices),
+    /** Whether it differs from the book's choice; never for a rule its book leaves open. */
+    changed: (rule: OptionalRule) => isChanged(rule, source.choices),
     offered: (rule: OptionalRule) => ruleOffered(settled, source, rule),
     /** The core rule an option changes: the rules part it names. */
     coreOf: (rule: OptionalRule) => (partNamed(rule)?.kind === 'rules' ? partNamed(rule) : undefined),
@@ -259,7 +262,7 @@ function settingReader(settled: readonly RuleSource[], source: RuleSource & { su
 type SettingReader = ReturnType<typeof settingReader>;
 
 /** A chapter's choices as rows, each with its follow-ups after it. `all` are the chapter's rules. */
-function choiceReader({ current, offered, coreOf }: SettingReader, all: readonly OptionalRule[]) {
+function choiceReader({ current, changed, offered, coreOf }: SettingReader, all: readonly OptionalRule[]) {
   const parentOf = (rule: OptionalRule) => all.find((r) => r.id !== rule.id && rule.requires?.[r.id]);
   const followUps = (rule: OptionalRule) => all.filter((f) => parentOf(f) === rule);
   const rowOf = (rule: OptionalRule, heading?: SupplementPart): ChoiceRow => {
@@ -276,7 +279,7 @@ function choiceReader({ current, offered, coreOf }: SettingReader, all: readonly
       line: [says, waiting > 0 ? `${plural(waiting, 'more choice', 'more choices')} when on` : ''].filter(Boolean).join('. '),
       on,
       way: pair ? '' : (way?.short ?? way?.name ?? ''),
-      changed: current(rule) !== rule.defaultChoice,
+      changed: changed(rule),
     };
   };
   const shown = (rules: readonly OptionalRule[], heading?: SupplementPart): ChoiceRow[] => rules.flatMap((r) => [rowOf(r, heading), ...shown(followUps(r).filter(offered), heading)]);
@@ -331,16 +334,18 @@ function chapterRows(reader: SettingReader, here: readonly SupplementPart[], nod
  * The setting's tree, or null for a pack without parts (it draws as today). `sources` are the campaign's sources after
  * `withExtends` and before `offeredSources`: a hidden follow-up is counted, so its rule must be here. `setUp` leaves the
  * core rules out (lb-11) and says set-up's head. `kindsAllowed` is what every attached pack allows (`kindsAllowed`),
- * for a list's "nobody can make a character"; without it, what the sources with parts allow.
+ * for a list's "nobody can make a character"; without it, what the sources with parts allow. `leaveOut` are this pack's
+ * rules that stand elsewhere on the screen (New campaign's "Pick before you start"): no row, and no count.
  */
 export function settingChapters(
   sources: readonly RuleSource[],
   packId: string,
-  { setUp = false, kindsAllowed: anyAllowed }: { setUp?: boolean; kindsAllowed?: ReadonlySet<PickOf> } = {},
+  { setUp = false, kindsAllowed: anyAllowed, leaveOut }: { setUp?: boolean; kindsAllowed?: ReadonlySet<PickOf>; leaveOut?: ReadonlySet<string> } = {},
 ): SettingTree | null {
   const settled = settleRequires(sources);
-  const source = settled.find((s) => s.packId === packId);
-  if (!source?.supplement || source.supplement.parts.length === 0) return null;
+  const whole = settled.find((s) => s.packId === packId);
+  if (!whole?.supplement || whole.supplement.parts.length === 0) return null;
+  const source = { ...whole, supplement: whole.supplement, rules: leaveOut ? whole.rules.filter((r) => !leaveOut.has(r.id)) : whole.rules };
   const { groups = [] } = source.supplement;
   const reader = settingReader(settled, { ...source, supplement: source.supplement }, setUp, anyAllowed ?? kindsAllowedIn(settled));
   const parts = source.supplement.parts.filter((p) => p.kind !== 'adventure');
@@ -379,6 +384,7 @@ export function settingChapters(
   const whose = addOn ? `${writtenFor.replace(/\.$/, '')}.` : 'The setting.';
   const { picks } = reader;
   // A setting with no choices has no chapters: its pick lists sit between its one line and its toolkit (62-4).
+  if (choices === 0 && source.rules.length < whole.rules.length) return { head: `${whose} No other choices.`, noChoices: '', chapters: [], loose: [...picks, ...toolkits], adventures };
   if (choices === 0) return { head: `${whose} No choices.`, noChoices: noChoicesWords(parts.filter((p) => p.kind === 'rules').length, toolkits), chapters: [], loose: [...picks, ...toolkits], adventures };
   const setUpHead = all.some((c) => c.changed) ? count : `${count} as the book suggests`;
   const head = !setUp ? `${whose} ${count}.` : addOn ? `${whose} ${setUpHead}` : setUpHead;

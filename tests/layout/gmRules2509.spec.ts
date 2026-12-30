@@ -12,7 +12,7 @@
 //   6. A supplement: its name is the red heading, its folds are ink, long names and 999 stay inside the tile.
 //   7. The states that were not drawn have the same look: "Saved", a rule's choices, a field's form, hidden fields, the
 //      reset question, Retire, the clock that has moved, a retired campaign.
-//   8. New campaign's rules step has no tile: it keeps its look until its own drawing.
+//   8. New campaign's rules step has the same tiles (#2525; its own pictures: newCampaign2525).
 //   Each at 1180 and 375 px, light and dark; Larger text too. Saves
 //   `test-results/layout-screens/2509-<state>-<width>-<scheme>.png`.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -390,7 +390,7 @@ for (const size of SIZES) {
     });
 
     // Purpose 8.
-    test('New campaign keeps its look', async ({ page }) => {
+    test('New campaign has the same tiles', async ({ page }) => {
       await page.goto('/layout.html?as=gm&supplement=1');
       await page.getByRole('button', { name: '+ Start a new campaign (as GM)' }).click();
       await page.getByLabel('Campaign name').fill('The Lantern Road');
@@ -398,7 +398,7 @@ for (const size of SIZES) {
       await page.getByRole('checkbox', { name: 'Pick River Rules' }).click();
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       await expect(page.getByRole('switch', { name: 'Lanterns need oil' })).toBeVisible();
-      await expect(page.locator('.campaign-rules--tile')).toHaveCount(0);
+      await expect(page.locator('.campaign-rules--tile').filter({ has: page.getByRole('switch', { name: 'Lanterns need oil' }) })).toHaveCount(1);
     });
   });
 }

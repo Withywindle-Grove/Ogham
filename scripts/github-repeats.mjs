@@ -39,9 +39,6 @@ export const REPEATS_LOOPS = {
   // The repairs of the Scene findings (#2369), this loop only: these two lines come out when both are on main.
   'scene-repairs': SCENE_TICKET,
   'text-marks': SCENE_TICKET,
-  // The join of the older pages with the campaign rules (#2541), one branch only, under Francis's standing approval of
-  // these checks (25 Dec 2026, 16:16 UTC). The next commit on that branch takes this line out.
-  'older-pages': /^claude\/project-thread-9mm799$/,
 };
 
 /** The jobs of repeats.yml that together are the five runs. */

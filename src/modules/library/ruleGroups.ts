@@ -24,7 +24,7 @@
 import { keepingHidden, keptKey, withKeptBack, withoutKept } from './campaignAllowed.ts';
 import type { OptionalRule, Choices, OptionPreset } from './options.ts';
 import { requiresOn } from './optionGate.ts';
-import { atDefault, extendsOption, ownChoice, pickedChoice } from './renamedChoices.ts';
+import { atDefault, extendsOption, isChanged, ownChoice, pickedChoice } from './renamedChoices.ts';
 import type { PackKind } from './packFile.ts';
 import { stackOrder } from './stack.ts';
 import type { SupplementSource } from './supplementList.ts';
@@ -45,7 +45,7 @@ export const choiceName = (rule: OptionalRule, choiceId: string): string => rule
 
 /** A source's rules with the changed ones first (each part in the pack's order). */
 export function changedFirst(rules: readonly OptionalRule[], choices: Choices): { changed: OptionalRule[]; rest: OptionalRule[] } {
-  const changed = rules.filter((r) => choiceOf(r, choices) !== r.defaultChoice);
+  const changed = rules.filter((r) => isChanged(r, choices));
   return { changed, rest: rules.filter((r) => !changed.includes(r)) };
 }
 

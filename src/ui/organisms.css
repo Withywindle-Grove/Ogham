@@ -179,50 +179,6 @@ div.review__section--change:not(.review__section--flagged) {
   width: auto;
 }
 
-.campaign-rules {
-  display: flex;
-  flex-direction: column;
-  border-top: var(--divider);
-}
-
-.campaign-rules__group {
-  border-bottom: var(--row-rule);
-}
-
-.campaign-rules__rule {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 0 var(--space-4) var(--space-5);
-}
-
-.campaign-rules__rule-name {
-  margin: 0;
-  font-weight: 700;
-}
-
-/* The same look in both themes: an outline, no fill. */
-.campaign-rules__source {
-  padding: 0 var(--space-1);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-}
-
-.campaign-rules__changed {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.campaign-rules__meaning {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
 .review__head {
   display: flex;
   flex-wrap: wrap;
@@ -241,10 +197,6 @@ div.review__section--change:not(.review__section--flagged) {
   display: block;
 }
 
-
-.campaign-rules__rule {
-  padding-inline-start: var(--space-5);
-}
 
 /* The buttons under Rules for this campaign's tile (lr-8; #2509): Copy the set-up, Reset to the books' defaults, Retire
    campaign, in one row of equal widths that fills it, 56 px high; one under another on a phone. */

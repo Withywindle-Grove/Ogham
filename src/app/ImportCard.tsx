@@ -47,7 +47,7 @@ export function ImportCard({
 }) {
   const left = card.state === 'done' && card.leftBehind.length > 0;
   return (
-    <div className="import-card" role="status" aria-label={card.name} data-state={card.state}>
+    <div className="import-card tile-surface" role="status" aria-label={card.name} data-state={card.state}>
       <div className="import-card__bar-top">
         <h2 className="import-card__head">
           {card.state === 'done' && (
