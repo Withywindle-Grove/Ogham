@@ -185,7 +185,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     const grid = placeId ? (gridOf.get(placeId) ?? null) : null;
     const doors = grid?.doors ?? [];
     const ties = doorTies(doors, p.id, byId, routes);
-    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, true) };
+    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, !grid || grid.assetId !== null) };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
   const indexOf = new Map(siblings.map((p, i) => [p.id, i]));

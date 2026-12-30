@@ -1,5 +1,5 @@
-// Shared by the at-times line's layout checks (pp-24): saveBonusTile.spec.ts (row 4's guards, WebKit and Chromium)
-// and atTimesTiles.spec.ts (the tiles with their lines, page 64's frames).
+// Shared by the at-times line's layout checks (pp-24): saveBonusTile.spec.ts (its size, and no line on a Save
+// tile; WebKit and Chromium) and atTimesTiles.spec.ts (the Armour class tile's line, page 64's frames).
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** The new Player tab (page 99) of the same character, behind its switch; the only one from #1850, which takes `openP1` away. */
