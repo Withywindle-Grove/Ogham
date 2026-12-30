@@ -15,6 +15,7 @@ import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWord
 import { ImportedPictures } from './ImportedPictures.tsx';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
+import { NO_ANSWER } from '../modules/library/saveFailed.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
@@ -63,7 +64,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; preview: Preview }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean; preview: Preview }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -365,7 +366,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed.
+   * says so, and Try again saves the same preview again. With no answer the pack may be saved, and the card says to look.
    */
   async function save(saving: Preview) {
     const { name } = saving.pack.meta;
@@ -415,7 +416,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
 
     function refused(message: string) {
       setBusy(false);
-      setCard({ state: 'failed', name, updated, message, preview: saving });
+      setCard({ state: 'failed', name, updated, message, noAnswer: message === NO_ANSWER, preview: saving });
     }
   }
 

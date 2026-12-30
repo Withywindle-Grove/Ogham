@@ -201,17 +201,32 @@ describe("the import's card once done (72-H2, H3, B30)", () => {
 });
 
 describe('a failed import (FX2-15)', () => {
-  // Purpose: a refused save says so in the card with what to do; nothing half-saved is listed; Try again saves it.
-  it('says so with what to do, lists nothing, and Try again saves it', async () => {
+  // Purpose: a save that the database refused says that nothing was saved, because its answer came and that is known.
+  it('refused: says that nothing was saved', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) =>
+      name === 'import_pack' ? { data: null, error: { message: 'refused' }, status: 400 } : rpc(name as never, args as never)) as never);
+    await importFile(plain());
+    const refused = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
+    expect(within(refused).getByText("Couldn't save the setting rules. Nothing was saved; try again.")).toBeTruthy();
+    expect(within(refused).getByText('Nothing was saved. Check your connection, then try again.')).toBeTruthy();
+    expect(within(refused).queryByText(/Look in your library/)).toBeNull();
+  });
+
+  // Purpose: a save with no answer may be in all the same (#2206), so the card never says that it isn't, and sends its
+  // owner to the library first; nothing half-saved is listed; Try again saves it.
+  it('no answer: says to look in the library first, lists nothing, and Try again saves it', async () => {
     const rpc = world.db.rpc.bind(world.db);
     let refuse = true;
     vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
-      if (name === 'import_pack' && refuse) return { data: null, error: { message: 'offline' } };
+      if (name === 'import_pack' && refuse) return { data: null, error: { message: 'offline' }, status: 0 }; // 0: no answer came
       return rpc(name as never, args as never);
     }) as never);
     const user = await importFile(plain());
-    const failed = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
-    expect(within(failed).getByText('Nothing was saved. Check your connection, then try again.')).toBeTruthy();
+    const failed = (await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' })).closest<HTMLElement>('.import-card')!;
+    expect(within(failed).getByText("Couldn't save the setting rules.")).toBeTruthy();
+    expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
+    expect(failed.textContent).not.toMatch(/Nothing was saved|wasn't imported/);
     expect(within(failed).getByRole('button', { name: 'Try again' }).className).toContain('button-primary');
     expect(world.tables.packs.some((p) => p.name === 'The Sunken Mill')).toBe(false);
     expect(rowNames()).not.toContain('The Sunken Mill');

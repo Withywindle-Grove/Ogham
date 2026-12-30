@@ -4320,7 +4320,7 @@ if (playersTownFlag !== null) {
 if (new URLSearchParams(window.location.search).get('importFails') === '1') {
   const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' }, status: 0 }) : real(name, args);
 }
 
 // ?asksFail=1 (#1681, SB16): the players' suggestions can't be read, as on a dropped link, so the GM's Travel says so.
