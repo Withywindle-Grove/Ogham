@@ -544,22 +544,26 @@ function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): {
   return { defines, uses };
 }
 
-// The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
-// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, the Armour class tile's (a
-// Save tile has none since #2568); no component sets it inline.
-describe('the at-times line, the one exception under 14 px', () => {
-  it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
-    const { defines, uses } = tokenPlaces(styles, '--text-save-line');
-    expect(defines).toEqual(['/src/ui/tokens.css :root']);
-    expect(uses).toEqual(['/src/ui/parts.css .stat-tile__at-times']);
+/** The type tokens a sheet sets to a size under 14 px, as "--text-12: 12px". */
+const smallTypeTokens = (css: string): string[] =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--text-[\w-]+)\s*:\s*(?:calc\(\s*)?(\d+(?:\.\d+)?)px/g)].flatMap(([, name, size]) => (Number(size) < 14 ? [`${name}: ${size}px`] : []));
+
+// Nothing is under 14 px (06, Type). The one exception, the at-times line's 12 px token (pp-24), is out since #2574:
+// no sheet sets a smaller type token, and none defines, uses or sets inline the old one.
+describe('no type size under 14 px', () => {
+  it('no type token is under 14 px, and --text-save-line is nowhere', () => {
+    expect(Object.entries(styles).flatMap(([path, css]) => smallTypeTokens(css).map((t) => `${path} ${t}`))).toEqual([]);
+    expect(tokenPlaces(styles, '--text-save-line')).toEqual({ defines: [], uses: [] });
     const inline = Object.entries(screens).flatMap(([path, source]) => (source.includes('--text-save-line') ? [path] : []));
     expect(inline).toEqual([]);
+    // The check finds a small token, scaled or not, and leaves 14 px, a comment and another kind of token alone.
+    expect(smallTypeTokens(':root { --text-12: calc(12px * var(--text-scale, 1)); --text-note: 13.5px; --text-14: calc(14px * 1); /* --text-10: 10px; */ --space-3: 12px; }')).toEqual(['--text-12: 12px', '--text-note: 13.5px']);
   });
 
   it('the check finds a second use, a second definition, and leaves a comment alone', () => {
     const planted = {
       '/a.css': ':root {\n  --text-save-line: calc(12px * var(--text-scale, 1));\n}',
-      '/b.css': '/* --text-save-line is the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
+      '/b.css': '/* --text-save-line was the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
       '/c.css': '.marsh { --text-save-line: 13px; }',
     };
     expect(tokenPlaces(planted, '--text-save-line')).toEqual({

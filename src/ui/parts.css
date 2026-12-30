@@ -505,8 +505,7 @@
 }
 
 /* The at-times line, the caption's named variant (pp-24; frames 42-29, 64-A1; 06, Type): the Armour class tile's
-   alone (a Save tile has none, #2568), under the figure and any caption, last. The one rule that uses
-   `--text-save-line`, 06's one exception under 14 px (a guard test in designSystem.test.ts holds it here). A line a
+   alone (a Save tile has none, #2568), under the figure and any caption, last. A line a
    bonus; each wraps at its spaces, and a word too wide for the tile breaks inside itself as a last resort. The number
    is in ink and held to its words by a no-break space; the words are muted. */
 .stat-tile__at-times {
@@ -515,7 +514,7 @@
   align-self: stretch;
   min-inline-size: 0;
   color: var(--muted);
-  font-size: var(--text-save-line);
+  font-size: var(--text-14);
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;

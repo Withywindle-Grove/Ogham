@@ -638,7 +638,7 @@ export function StatTile({
   value: ReactNode;
   caption?: string;
   /**
-   * The **at-times line** variant of the caption (pp-24; 06, Type's one exception under 14 px): under the figure and
+   * The **at-times line** variant of the caption (pp-24): under the figure and
    * any caption, last, a line a bonus that holds only at times, the number in ink and a no-break space before its
    * muted words ("16 in the dark"); the Armour class tile's (`.stat-tile__at-times`), never a Save tile's.
    */
