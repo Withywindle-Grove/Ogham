@@ -10,6 +10,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `activity.undo` | simple | Player A: a player can undo their own activity<br>GM: the GM can undo a player's activity | Player B: a player can't undo another player's activity |
 | `added.putAway` | verbose | GM: the GM can put away the note on what a player added | Player A: a player can't put away the note on what they added<br>Outsider: an outsider can't put away the note on what a player added |
 | `added.takeBack` | simple | GM: the GM can take back what a player added | Player B: a player can't take back what another player added<br>Outsider: an outsider can't take back what a player added |
+| `arrival.addPicture` | verbose | GM: the GM can give an arrival its picture | Player A: a player can't give an arrival its picture<br>Outsider: an outsider can't give an arrival its picture |
+| `arrival.notNow` | verbose | GM: the GM can say Not now to an arrival | Player A: a player can't say Not now to an arrival<br>Outsider: an outsider can't say Not now to an arrival |
 | `calendar.seasonNotNow` | verbose | GM: the GM can leave the season unset until the next session | Player A: a player can't leave the season unset |
 | `camp.apply` | simple | GM: the GM can apply the camp | Player A: a player can't apply the camp |
 | `camp.cook` | simple | Player A: a player can cook in camp from their own pack | Player B: a player can't cook from another player's pack |

@@ -96,6 +96,8 @@ export interface WhereParts<Tag> {
   plainText(words: string): string;
   /** private.town_part_orders (./townOrders.ts). */
   ordersOf(campaign: unknown, reader: string): Row[];
+  /** private.town_part_arrival. */
+  arrivalsTo(campaign: unknown, reader: string): Row[];
   /** The rows this request made already (private.request_targets). */
   madeBefore(tag: Tag): Set<unknown>;
   logMade(row: Row, tag: Tag): void;
@@ -244,7 +246,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
         shops: [],
         orders: parts.ordersOf(campaign, reader),
         rooms: [],
-        arrival: [],
+        arrival: parts.arrivalsTo(campaign, reader),
       },
       town_known: {
         mark,

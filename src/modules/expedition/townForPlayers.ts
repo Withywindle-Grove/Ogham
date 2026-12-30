@@ -6,6 +6,7 @@
 import { readShopAsks, type ShopAsk } from '../requests/townOrders.ts';
 import { saleAsksIn, type SaleAsk } from '../requests/townSell.ts';
 import { readPlayersRules, type PlayersRule } from './placeRules.ts';
+import { readPlayersArrivals, type PlayersArrival } from './townArrival.ts';
 import { readTownNames, type TownName } from './townNames.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
 
@@ -28,6 +29,8 @@ export interface PlayersTown {
   orders: ShopAsk[];
   /** What they asked the shops of that town to buy, and were offered for it (#2263), the first asked first. */
   sales: SaleAsk[];
+  /** The arrivals that wait for the GM's answer, of the groups that the reader's own characters are in (#2252). */
+  arrivals: PlayersArrival[];
 }
 
 type Row = Record<string, unknown>;
@@ -53,6 +56,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
     ),
     orders: readShopAsks(rowsOf(part, 'orders')),
     sales: saleAsksIn(rowsOf(part, 'orders')),
+    arrivals: readPlayersArrivals(rowsOf(part, 'arrival')),
   };
 }
 

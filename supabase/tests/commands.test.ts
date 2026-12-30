@@ -936,6 +936,23 @@ beforeAll(async () => {
       must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
       return { campaignId, wren: caller, ash: other };
     },
+    async freshArrival() {
+      // #2252: the party just came to a town of a pack that has its art, and the players' copy of it is uploaded.
+      const { campaignId } = (await this.freshCaller()).caller;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The lamp quay', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const data = { id: 'quay', name: 'Lamp Quay', settlement: { size: 'Village', arrival: 'quay-art' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: 'quay', name: 'Lamp Quay', data }).select('id'));
+      const png = () => new Blob(['invented picture'], { type: 'image/png' });
+      must(await world.admin.storage.from(PACK_BUCKET).upload(`${packId}/quay-art`, png()));
+      const copyId = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'mapView', visibility: 'gm' }).select('id').single()).id as string;
+      must(await world.admin.storage.from(BUCKET).upload(`${campaignId}/${copyId}`, png()));
+      const quay = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Lamp Quay', pack_id: packId, pack_entry_id: 'quay', settlement: { size: 'Village' } }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: quay }).select('id'));
+      const scene = (await world.gm.db.rpc('scene_for_gm' as never, { campaign: campaignId } as never)).data as { parts: { town: { arrival: { id: string } } } } | null;
+      return { campaignId, arrivalId: scene!.parts.town.arrival.id, copyId };
+    },
     async freshShopPurchase(buyer) {
       // #2259: the party in a town of a pack whose setting has one general shop with a feather in it.
       const { caller: wren, other: ash } = await this.freshCaller();
