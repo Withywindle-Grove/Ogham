@@ -221,7 +221,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
           <PlayersTownMap {...townMap} given={null} onClose={() => setListOpen(false)} />
         </BookFaces>
       )}
-      {blocked.sheet}
+      <BookFaces>{blocked.sheet}</BookFaces>
     </>
   );
 }

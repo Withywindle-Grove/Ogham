@@ -5,3 +5,4 @@
 - 2026-12-30 — [ui] Move on fills the foot of the pop-up — Why: `look.md` gives a pop-up's buttons the whole row, and it wins over the drawing's "at the right" — Claude — #2250
 - 2026-12-30 — [expedition] On an expedition the GM's "Move all here" moves the party as one, its circles are not picked, and a player's Move on says that the party moves together — Why: a group on an expedition has one place — Claude — #2250
 - 2026-12-30 — [ui] A character's circle on the map keeps clear of the numbers and of other circles where the picture has room, and stays whole on the picture — Why: eight at one place must each take a tap of 44 px — Claude (technical) — #2250
+- 2026-12-30 — [ui] The pop-up from a button (`ButtonTip`) takes the book's faces where its page has them, as the ask from a button does — Why: `look.md`, never Atkinson; it stands in the body, out of its page's faces — Claude (technical) — #2250

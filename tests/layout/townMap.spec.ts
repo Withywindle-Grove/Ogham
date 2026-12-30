@@ -92,11 +92,12 @@ for (const width of [1180, 375] as const) {
         await expect(rows(page).first().locator('.town-circle')).toHaveCount(1);
       });
 
-      // Purpose (M55): Move on with nothing picked says what to do first.
+      // Purpose (M55): Move on with nothing picked says what to do first, in the book's face as the rest of the page.
       test('Move on with no place picked', async ({ page }) => {
         await openMap(page, `${PLAYER}&key=open`);
         await page.getByRole('button', { name: 'Move on' }).click();
         await expect(page.getByText('Pick a place first.')).toBeVisible();
+        await expect(page.getByText('Pick a place first.')).toHaveCSS('font-family', /Bitter/);
         await shot(page, 'pick-first');
         await clean(page);
       });
