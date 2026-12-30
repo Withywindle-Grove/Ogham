@@ -62,7 +62,7 @@ import { TRAVEL_UNREAD } from '../modules/expedition/stepSaid.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
-import { hitQueuesEncounter, setEncounterWatch, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { hitQueuesEncounter, loadResolvedRows, setEncounterWatch, queueEncounter, startEncounter, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { dismissCheck as dismissEncounterCheck, loadUndoneDismissals } from '../modules/expedition/encounterSteps.ts';
 import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.ts';
 import { recharge } from '../modules/inventory/charges.ts';
@@ -210,7 +210,8 @@ import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { isShownRevealId } from './predictions/encounters.ts';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
-import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, type CardRoll } from './ReminderCard.tsx';
+import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle } from './ReminderCard.tsx';
+import type { CardRoll } from './cardRoll.ts';
 import { HourTrack, ProcedureStrip } from './SceneProcedure.tsx';
 import { PlayerReference } from './SceneReminders.tsx';
 import { StillShownItem, StillShownSheet, type StillShown } from './StillShown.tsx';
@@ -853,6 +854,8 @@ export function SceneTime({
     return map;
   }, [setting]);
   const describeRow = (row: TableRow) => row.note ?? (row.statBlockId ? (statBlockLines.get(row.statBlockId) ?? null) : null);
+  // The rows whose encounter is resolved (#2368), read by a table's pop-up as it opens, never by the page.
+  const loadResolved = async () => (await loadResolvedRows(db, campaign.id))?.map((row) => withPackTable(row, setting)) ?? null;
   // Start's stat block references (read-only): the stat block's name and one-line description, and the whole block
   // laid out as its pack says (pf-13), with its source line (December 5c; the GM's alone: this console is the GM's).
   const statBlockRef = (id: string) => {
@@ -2022,7 +2025,7 @@ export function SceneTime({
       advanceNow();
       return true;
     },
-    encounterTables: () => ({ tables, describe: describeRow }),
+    encounterTables: () => ({ tables, describe: describeRow, loadResolved }),
     openCheckWithNoTable: (group) => encounterNow().tables.length === 0 && openDueCheck(checksDue, group),
     rollEncounter: (group, tap, from, row) => {
       refusal.from(row);
@@ -2726,7 +2729,7 @@ export function SceneTime({
   }
 
   const cardShown = todayTags ? card.filter((l) => !l.key.startsWith('weather:')) : card;
-  const cardRoll: CardRoll = { openKey: rollingKey, onClose: () => setRollingKey(null), tables, describe: describeRow };
+  const cardRoll: CardRoll = { openKey: rollingKey, onClose: () => setRollingKey(null), tables, describe: describeRow, loadResolved };
   const cardActions = {
     onHit: (line: CardLine) => void record(line, 'hit'),
     onMiss: (line: CardLine) => void record(line, 'miss'),
@@ -3418,6 +3421,7 @@ export function SceneTime({
                 tables={tables}
                 statBlock={statBlockRef}
                 describe={describeRow}
+                loadResolved={loadResolved}
                 onDone={(card) => void doneWaiting(card)}
                 onChange={(card, tap) => void changeRoll(card, tap)}
                 onShow={showWaiting}
@@ -3454,6 +3458,7 @@ export function SceneTime({
               column={hitColumn}
               describe={describeRow}
               terrain={groundNow}
+              loadResolved={loadResolved}
               onTap={(tap, unlight) => void tapRow(tap, unlight)}
               onClose={() => setTablesOpen(false)}
             />

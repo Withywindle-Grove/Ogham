@@ -11,6 +11,8 @@ export const LOG_RECORD: LogRecordRow[] = [
   // describeEntry's at that merge, as src/core/events.dungeonMaps.test.ts has them.
   row('place.addGrid', 'You added the map file’s grid to Old mill.',
     event('place.addGrid', 'level_grids', 'grid-mill', null, { place_id: 'place-mill', width: 10, height: 8, feet: 5 })),
+  row('place.setGridFeet', 'You set the squares of a level’s map to 10 ft.',
+    event('place.setGridFeet', 'level_grids', 'grid-mill', { feet: 5 }, { feet: 10 })),
   row('map.setView', 'You sent players a new view of a level’s map.',
     event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })),
   row('party.step', 'You moved the party 10 ft on the map.',
