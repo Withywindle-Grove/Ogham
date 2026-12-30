@@ -10,6 +10,7 @@ import { keyedName } from '../modules/expedition/placeTree.ts';
 import { CallerAskCard, ProposalSheet, type WayMove } from '../ui/MoveOnParts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { AdvanceTimeLayoutPage, AdvanceTimeSpecimens, isAdvanceTime } from './AdvanceTimeSpecimens.tsx';
+import { TurnsOfTravel } from '../ui/TurnsOfTravel.tsx';
 import { TravelLayoutPage, TravelSpecimens } from './TravelSpecimens.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -63,6 +64,10 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
     <>
       <TravelSpecimens Specimen={Specimen} />
       <AdvanceTimeSpecimens Specimen={Specimen} />
+      <Specimen name="Turns of travel (#2387): the suggested turns between − and +, over the button that moves the party; the most a move takes">
+        <TurnsOfTravel suggested={1} most={1000} words="Relocate party" onGo={nothing} onClose={nothing} preview />
+        <TurnsOfTravel suggested={1000} most={1000} words="Relocate party" onGo={nothing} onClose={nothing} preview />
+      </Specimen>
       <Specimen name="A proposed way with an obstacle: who asked, 1 of 3 beside the ✕, Not now in the foot">
         <ProposalSheet id="p-wren" askedBy="Wren" move={moveOf(SPOTS, 'cave', 'row')} count="1 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} preview />
       </Specimen>

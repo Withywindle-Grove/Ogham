@@ -1,0 +1,6 @@
+/* Turns of travel (#2387; drawing R2): the − and + in the middle, over the button. Tokens only. */
+.turns-of-travel {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-5) var(--space-4);
+}

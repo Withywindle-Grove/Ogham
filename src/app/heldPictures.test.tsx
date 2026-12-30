@@ -295,6 +295,23 @@ describe('a picture held back is made from the place page (#1910)', () => {
   });
 });
 
+describe('the big map’s key, on the page that opens it (#2387; mbm-1)', () => {
+  it('a tap on a room’s row closes the big map and opens the room read ahead', async () => {
+    // Purpose: the whole way, as the GM taps it: the page's tile opens the big map, the row closes it, and the card is the
+    // room's, with nobody moved.
+    const t = await table({ hides: false });
+    const room = { id: 'gt-store', name: 'Store', key: '1', type: 'room', parentId: 'gt-ground' };
+    world.tables.library_entries.push({ id: 'entry-gt-store', pack_id: 'pack-gull', kind: 'location', pack_entry_id: room.id, name: room.name, removed: false, data: room });
+    page(t);
+    await doorsWent();
+    await travelOn();
+    await userEvent.click(await screen.findByRole('button', { name: '1 Store' }));
+    expect(await screen.findByRole('region', { name: 'Reading ahead: 1. Store' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.group_places.filter((p) => !p.undone)).toHaveLength(1);
+  });
+});
+
 describe('a picture players can see is not made again', () => {
   it('lets the old one come back by itself once the doors went', async () => {
     // Purpose (case a): the file marks the door, so the old picture never showed it: sending the doors is enough.

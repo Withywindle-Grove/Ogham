@@ -12,8 +12,8 @@
 // fitted; zoom and drag; Fit to return, marked when fitted, its tools over the picture's foot; the figure at the left of
 // the two magnifiers; the mouse wheel zooms about the pointer, + and − zoom, the arrows move, 0 is Fit. While the
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
-// The GM's key (FX3-6, fx3-6): given one, the numbered places as words at the right of the picture (under it on a
-// phone), the party's row marked; the players' opener gives none.
+// The GM's key (FX3-6, fx3-6): given one, the numbered places at the right of the picture (under it on a
+// phone), the party's row marked, each a tap that reads its place ahead (#2387; mbm-1); the players' opener gives none.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
@@ -329,7 +329,7 @@ export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry,
  * The map pop-up (page 97, 97-G38, 97-H8): the picture whole in the Picture variant of the pop-up, fitted first, with no
  * title (#1745): `place` is in its spoken name; `headTools` beside the ✕ (the GM's eye); over the picture's foot the
  * figure, zoom out, zoom in and Fit. The wheel and the keys work while it's open. On a phone it is a sheet.
- * `mapKey` (the GM's, FX3-6): the key's rows beside the picture, words only; none, or an empty one, draws no key.
+ * `mapKey` (the GM's, FX3-6): the key's rows beside the picture, each a tap with `onKey`; none, or an empty one, draws no key.
  * `preview` shows it in place (the gallery).
  */
 export function MapPopup({
@@ -337,6 +337,7 @@ export function MapPopup({
   place,
   headTools,
   mapKey,
+  onKey,
   onClose,
   onRetry,
   failedNote = FAILED_NOTE,
@@ -348,6 +349,8 @@ export function MapPopup({
   headTools?: ReactNode;
   /** The GM's key (FX3-6): the numbered places, in the order to show them. The players' map passes none. */
   mapKey?: readonly MapKeyRow[];
+  /** A row of the key was tapped (#2387): its place's id in the pack. The caller closes the map. */
+  onKey?: (entryId: string) => void;
   onClose: () => void;
   onRetry?: () => void;
   failedNote?: string;
@@ -387,8 +390,8 @@ export function MapPopup({
           // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable).
           <section className="map-key" aria-label="Key" tabIndex={0}>
             <PlaceRows>
-              {mapKey.map((row, at) => (
-                <PlaceRow key={`${row.number}:${at}`} {...row} />
+              {mapKey.map(({ entryId, ...row }, at) => (
+                <PlaceRow key={`${row.number}:${at}`} {...row} {...(onKey && entryId !== undefined ? { onOpen: () => onKey(entryId) } : {})} />
               ))}
             </PlaceRows>
           </section>

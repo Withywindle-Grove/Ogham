@@ -68,6 +68,7 @@ for (const [width, height] of [[1180, 820], [1440, 900], [375, 812]] as const) {
         };
         await readAhead('3 The breakwater');
         await page.getByRole('button', { name: 'Relocate party' }).click();
+        await page.getByRole('dialog', { name: 'Turns of travel' }).getByRole('button', { name: 'Relocate party' }).click();
         await expect(page.getByRole('button', { name: 'Relocate party' })).toHaveCount(0);
         await readAhead('1 The jetty');
         await expect(page.getByRole('button', { name: 'Back to the Scene' })).toBeVisible();

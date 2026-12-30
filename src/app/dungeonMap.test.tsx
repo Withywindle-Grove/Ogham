@@ -107,8 +107,9 @@ interface Opened {
   turnAt?: number;
   onNextTurn?: () => boolean;
   onClose?: () => void;
+  onKey?: (entryId: string) => void;
 }
-const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose = () => undefined }: Opened) => (
+const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose = () => undefined, onKey }: Opened) => (
   <ToastHost>
     <DungeonMap
       db={db()}
@@ -119,7 +120,8 @@ const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose =
       perStep={{ formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' }}
       members={[{ id: 'wenna', name: 'Wenna', speed: distance }]}
       turnAt={turnAt}
-      keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+      keyOf={(id) => (id === 'gt-ground' ? [{ entryId: 'gt-1', number: '1', name: 'Gate hall' }] : [])}
+      {...(onKey ? { onKey } : {})}
       onNextTurn={onNextTurn}
       onClose={onClose}
       makeCopy={async () => null}
@@ -263,6 +265,19 @@ describe('the sheet (97-G60)', () => {
     expect(within(sheet).queryByText('The Gull Tower')).toBeNull();
     for (const name of ['Key', 'Reveal', 'Move on', 'Leave the dungeon']) expect(within(sheet).queryByRole('button', { name })).toBeNull();
     expect(within(sheet).queryByText('Players don’t see')).toBeNull();
+  });
+
+  // Purpose (#2387; mbm-1): a row of the key is a tap that says its place; the room's eye beside it is its own, and says no place.
+  it('a row of the key says its place, and its eye does not', async () => {
+    const onKey = vi.fn();
+    const user = userEvent.setup();
+    open({ onKey });
+    await loaded();
+    const key = within(screen.getByRole('region', { name: 'Key' }));
+    await user.click(await key.findByRole('switch', { name: 'Gate hall shown to the players' }));
+    expect(onKey).not.toHaveBeenCalled();
+    await user.click(key.getByRole('button', { name: '1 Gate hall' }));
+    expect(onKey.mock.calls).toEqual([['gt-1']]);
   });
 
   // Purpose: Familiar ground gives the turn its other distance, and the foot follows it.

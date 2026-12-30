@@ -141,7 +141,7 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   const walked: [number, number][] = [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
   move('gull-walk', 1, 'step', walked, walked.length * 5, '2026-12-17T10:01:00.000Z');
   if (state === 'split') move('gull-second', 2, 'place', [[17, 4]], 0, '2026-12-17T10:02:00.000Z');
-  return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []) };
+  return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ entryId: `gt-${r.key}`, number: r.key, name: r.name })) : []) };
 }
 
 /** The frames' ground floor (97-G60): the tower walled as `rock` has it, its corridor running on to the stair's room. */
@@ -239,6 +239,7 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
       ],
       turnAt: 0,
       keyOf,
+      onKey: () => undefined,
       onNextTurn: () => true,
       onClose: () => undefined,
       // The layout page sends no players' copy (its canvas would need the served picture's file).

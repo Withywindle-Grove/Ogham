@@ -71,6 +71,7 @@ export function DungeonMap({
   turnAt,
   party = [],
   keyOf,
+  onKey,
   nextLabel,
   onNextTurn,
   onClose,
@@ -95,6 +96,8 @@ export function DungeonMap({
   party?: readonly PartyMemberShown[];
   /** A level's key, by its pack entry id (mapKeyOf). */
   keyOf: (entryId: string) => readonly MapKeyRow[];
+  /** A row of the key was tapped (#2387): its place's id in the pack. The page closes the map. */
+  onKey?: (entryId: string) => void;
   /** The mode's own words for a turn. */
   nextLabel?: string;
   /** The strip's Next turn; false: it was refused before it was sent, and says why itself. */
@@ -366,7 +369,7 @@ export function DungeonMap({
         onTap={seen ? undefined : onTap}
         doors={seen ? null : gmDoor}
         tapAnyZoom={!own}
-        keyRows={keyOf(level.entryId).map((row) => ({ ...row, eye: eyes.room(row.number) }))}
+        keyRows={keyOf(level.entryId).map(({ entryId, ...row }) => ({ ...row, eye: eyes.room(row.number), ...(onKey && entryId !== undefined ? { onOpen: () => onKey(entryId) } : {}) }))}
         switches={
           grid ? (
             <>

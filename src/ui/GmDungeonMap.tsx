@@ -127,7 +127,7 @@ export function GmDungeonMap({
   doors?: MapDoors | null;
   /** A tap goes to `onTap` at Fit too (the group has no marker here to drag). */
   tapAnyZoom?: boolean;
-  keyRows: readonly { number: string | null; name: string; eye: MapEye | null }[];
+  keyRows: readonly { number: string | null; name: string; eye: MapEye | null; /** The row's tap: its place read ahead (#2387). */ onOpen?: () => void }[];
   /** Players' view and Familiar ground, at the foot of the key's column. */
   switches?: ReactNode;
   foot: string | null;
@@ -266,7 +266,7 @@ export function GmDungeonMap({
             <section className="map-key gm-map__key" aria-label="Key" tabIndex={0}>
               <PlaceRows>
                 {keyRows.map((row, at) => (
-                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
+                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} onOpen={row.onOpen} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
                 ))}
               </PlaceRows>
             </section>

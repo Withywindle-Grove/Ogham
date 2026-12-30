@@ -43,7 +43,7 @@
   max-inline-size: 100%;
 }
 
-.read-ahead > .button-secondary {
+.read-ahead > :is(.button-primary, .button-secondary) {
   min-block-size: var(--tap-hp);
   font-family: var(--font-heading);
   font-size: var(--text-20);
@@ -56,7 +56,7 @@
 }
 
 @media (max-width: 599px) {
-  .read-ahead > .button-secondary {
+  .read-ahead > :is(.button-primary, .button-secondary) {
     min-block-size: var(--tap-step);
     font-size: var(--text-16);
   }

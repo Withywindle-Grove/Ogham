@@ -21,11 +21,11 @@ const LONG_WANTED = { title: 'The Drowned Harbour and the Saltwick Breakwater at
 
 // The GM's key (FX3-6; page 97, 97-G38): the harbour's five numbered places, the party at the first; `keyLong` adds a
 // long name and runs to twenty rows, so the key wraps a name and scrolls.
-const KEY = ['The jetty', 'The wreck', 'The breakwater', 'The sea cave', 'The net lofts'].map((name, at) => ({ number: String(at + 1), name, ...(at === 0 ? { here: true as const } : {}) })); // words: names
+const KEY = ['The jetty', 'The wreck', 'The breakwater', 'The sea cave', 'The net lofts'].map((name, at) => ({ entryId: `place-${at + 1}`, number: String(at + 1), name, ...(at === 0 ? { here: true as const } : {}) })); // words: names
 const LONG_KEY = [
   ...KEY,
-  { number: '6', name: 'The Saltwick Breakwater lamp room at the turn of the tide' }, // words: names
-  ...Array.from({ length: 14 }, (_, at) => ({ number: String(at + 7), name: `Net loft ${at + 7}` })),
+  { entryId: 'place-6', number: '6', name: 'The Saltwick Breakwater lamp room at the turn of the tide' }, // words: names
+  ...Array.from({ length: 14 }, (_, at) => ({ entryId: `place-${at + 7}`, number: String(at + 7), name: `Net loft ${at + 7}` })),
 ];
 
 function Eye() {
@@ -67,8 +67,8 @@ export function MapPartsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <MapWanted title={LONG_WANTED.title} file={LONG_WANTED.file} sending={false} onAdd={() => undefined} />
         </div>
       </Specimen>
-      <Specimen name="Map pop-up: fitted first; the figure, zoom out, zoom in, Fit (marked) over its foot; the GM's, the eye beside the ✕ and the key at its right; the players', with neither">
-        <MapPopup source={HARBOUR} place={PLACE} headTools={<Eye />} mapKey={LONG_KEY} onClose={() => undefined} preview />
+      <Specimen name="Map pop-up: fitted first; the figure, zoom out, zoom in, Fit (marked) over its foot; the GM's, the eye beside the ✕ and the key at its right, each row a tap; the players', with neither">
+        <MapPopup source={HARBOUR} place={PLACE} headTools={<Eye />} mapKey={LONG_KEY} onKey={() => undefined} onClose={() => undefined} preview />
         <MapPopup source={HARBOUR} place={PLACE} onClose={() => undefined} preview />
       </Specimen>
       <Specimen name="Map pop-up: the picture on its way (a still block), and a picture that didn't load">
@@ -159,7 +159,7 @@ function MapTileLayoutPage({ state, open: openAtStart }: { state: string; open: 
       <div className="gallery__map-card">
         <MapTile source={source} onOpen={() => setOpen(true)} />
       </div>
-      {open && <MapPopup source={source} place={PLACE} headTools={<Eye />} mapKey={mapKey} onClose={() => setOpen(false)} />}
+      {open && <MapPopup source={source} place={PLACE} headTools={<Eye />} mapKey={mapKey} onKey={() => setOpen(false)} onClose={() => setOpen(false)} />}
     </main>
   );
 }

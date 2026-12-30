@@ -4308,6 +4308,9 @@ if (new URLSearchParams(window.location.search).get('asksFail') === '1') {
     name === 'scene_suggestions_now' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// &waysRead=failed (#2387): the ways on from the party's place can't be read, as on a dropped link.
+if (new URLSearchParams(window.location.search).get('waysRead') === 'failed') world.failTable('door_states', 'Failed to fetch');
+
 // &lineWay=fails|slow with bookRows=1 (#2437): the jetty's Straw describes a hidden way to the wreck, and the way can't be
 // shown, as on a dropped link, so the tap on Straw's eye shows the line alone and says so. `slow`, with
 // bookRows=folds: the crack's line, which stands under a heading, and the answer comes a second later.

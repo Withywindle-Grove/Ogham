@@ -46,6 +46,7 @@ import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
 import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
+import { scrollIntoViewOwn } from '../ui/ownScroll.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { RegionSheet } from './RegionSheet.tsx';
 import { useRegionEyes } from './regionEyes.tsx';
@@ -83,6 +84,7 @@ import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import { usePlaceActions } from './placeActions.ts';
+import { useRelocate } from './useRelocate.tsx';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
@@ -231,14 +233,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const [finding, setFinding] = useState<PackPlace | null>(null);
   const [aheadAt, setAheadAt] = useState<{ at: PackPlace; from: string } | null>(null);
   if (aheadAt && place && aheadAt.from !== placeKey) setAheadAt(null);
-  const relocating = useRef(false);
   const reading = aheadAt && current && place && aheadAt.from === placeKey && !samePlace(aheadAt.at, current) ? aheadAt.at : null;
   // The card's own place: the one read ahead, else the party's.
   const shown = reading ?? current;
   const trail = shown && packPlaces ? ancestorsOf(packPlaces, shown).reverse() : [];
   const readAhead = (at: PackPlace) => {
     setFinding(null);
-    relocating.current = false;
     if (place) setAheadAt(samePlace(at, current) ? null : { at, from: placeKey });
   };
   const blocked = useBlockedSheet();
@@ -266,6 +266,21 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const nameOf = (entryId: string) => (packPlaces && current ? (placeOf(packPlaces, current.packId, entryId)?.name ?? null) : null);
   // The GM's map key (FX3-6): the numbered places under the map's own place, by the GM's names.
   const keyOf = (entryId: string) => (packPlaces && current ? mapKeyOf(packPlaces, current.packId, entryId, current) : []);
+
+  // A row of the key opens its place read ahead (#2387; mbm-1); the party's own only closes the map. On a phone the map
+  // stands under the card, so the page goes up to the card's buttons where they are off the screen.
+  const cardBox = useRef<HTMLElement>(null);
+  const fromKey = useRef(false);
+  useEffect(() => {
+    if (reading && fromKey.current) scrollIntoViewOwn(cardBox.current?.firstElementChild, { block: 'nearest' });
+    fromKey.current = false;
+  }, [aheadAt, reading]);
+  const readFromKey = (entryId: string) => {
+    const at = packPlaces && current ? placeOf(packPlaces, current.packId, entryId) : undefined;
+    if (!at || samePlace(at, current)) return;
+    fromKey.current = true;
+    readAhead(at);
+  };
 
   // The place's tables (the Tables card).
   const tablesRead = reads.tables;
@@ -484,7 +499,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // is in. While a move is saved, the last place's map keeps its room (#2345).
   const mapRoom = useMapRoom(place, coming ? 'wait' : !place?.pack || packPlaces ? 'read' : packPlacesTried ? 'never' : 'wait');
   const mapPart = mapRoom.maps.map(({ place: at, held }) => (
-    <PlaceMapPart key={at.id} db={db} user={user} campaignId={campaign.id} place={at} held={held} onRead={() => mapRoom.onRead(at)} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
+    <PlaceMapPart key={at.id} db={db} user={user} campaignId={campaign.id} place={at} held={held} onRead={() => mapRoom.onRead(at)} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} onKey={readFromKey} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
   ));
 
   const spotsCard = spots.length > 0 && (
@@ -542,16 +557,33 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     return pack ? markAtRoom(db, user, campaign.id, group, pack) : Promise.resolve(null);
   };
 
-  // Reading ahead (97-G37): the way back, and Relocate, the GM's quickest way to put the party anywhere, out of a dungeon
-  // too. It is Where now?'s own move: at once, no time passes, the arrival step runs, and its Undo is the log's.
-  const relocate = async () => {
-    if (!reading || relocating.current) return;
-    if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_RELOCATE_BETWEEN);
-    // Held until the page reads the party's new place, which ends the reading.
-    relocating.current = true;
-    const moved = await actions.move({ kind: 'pack', place: reading }, markRoom);
-    if (!moved) relocating.current = false;
-  };
+  // Reading ahead (97-G37, as #2387 changed it; mbm-2 to mbm-4): the way back, and Relocate, the GM's quickest way to put
+  // the party anywhere, out of a dungeon too. It asks the turns first; with none it is Where now?'s own move.
+  const relocateWords = `Relocate ${groupLabel ?? 'party'}`;
+  const relocate = useRelocate({
+    db,
+    reading,
+    words: relocateWords,
+    split: groupLabel !== null,
+    refused: () => {
+      if (between) blocked.explain(NOT_UNDER_WAY.title, NO_RELOCATE_BETWEEN);
+      else if (night) blocked.explain(NIGHT_WORDS.open, '');
+      else if (coming) stillSaving();
+      return between || night || coming;
+    },
+    mode: exploring ?? 'wilderness',
+    units,
+    places: packPlaces,
+    chain: reads.chain,
+    readWays: travel.read,
+    explain: blocked.explain,
+    setDown: (at) => actions.move({ kind: 'pack', place: at }, markRoom),
+    mark: async (at) => {
+      const marked = await markRoom({ kind: 'pack', place: at });
+      if (marked) onChanged();
+      return marked;
+    },
+  });
   // Region, under the Rules tile (#1742; 97-G67, 97-G68): of the card's own place, at a place from a pack or one read
   // ahead.
   const openRegion = (tile: Element) => {
@@ -698,7 +730,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       campaignId={campaign.id}
       party={callerNow.people}
       onRegion={(tile) => openRegion(tile)}
-      accent={moveOnAccent}
+      accent={moveOnAccent && !reading}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
       noPlace={!place}
@@ -709,8 +741,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The card: the trail and the head, the book's words, then what waits for its own ticket. Reading ahead (LA3): the line first, then the read place's own card; the tiles, the map and
   // what stands under the card stay the party's.
   const card = (
-    <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
-      {reading && <ReadAheadBar partyAt={name} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setAheadAt(null)} />}
+    <section ref={cardBox} className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
+      {reading && <ReadAheadBar partyAt={name} relocate={{ words: relocateWords, accent: moveOnAccent, onTap: () => void relocate.tap() }} onBack={() => setAheadAt(null)} />}
       {head}
       {reading ? aheadPart : bookPart}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} calls={calls} at={callsAt} onBlocked={reading ? notHere : coming ? stillSaving : undefined} />}
@@ -755,6 +787,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         mapHeld={mapRoom.held}
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
+      {relocate.sheet}
       {blocked.sheet}
       {encounterOpen && <EncounterSheet group={group} here={here} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
       {meeting.sheet}
@@ -808,6 +841,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           turnAt={dungeon.turnAt}
           party={callerNow.people}
           keyOf={keyOf}
+          onKey={(entryId) => {
+            setBigOpen(false);
+            readFromKey(entryId);
+          }}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}

@@ -270,12 +270,13 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
   });
 
   // Purpose (FX3-6, fx3-6; frame 77-C1): the GM's map pop-up carries the key of the map's own place, as the page gives
-  // it, number then name.
-  it("the GM's map pop-up lists the key of the map's place", async () => {
-    const keyOf = vi.fn((entryId: string) => (entryId === 'harbour' ? [{ number: '1', name: 'The jetty' }, { number: '2', name: 'The wreck' }] : []));
+  // it, number then name. A row's tap closes the map and says its place (#2387; mbm-1).
+  it("the GM's map pop-up lists the key of the map's place, and a row's tap closes it and says the row's place", async () => {
+    const onKey = vi.fn();
+    const keyOf = vi.fn((entryId: string) => (entryId === 'harbour' ? [{ entryId: 'jetty', number: '1', name: 'The jetty' }, { entryId: 'wreck', number: '2', name: 'The wreck' }] : []));
     render(
       <ToastHost>
-        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} />
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} onKey={onKey} />
       </ToastHost>,
     );
     // The tile takes the tap before its picture has come (#1669): a button marked busy would take none (busyGuard.ts).
@@ -283,6 +284,9 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     const key = screen.getByRole('region', { name: 'Key' });
     expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 The jetty', '2 The wreck']);
     expect(keyOf).toHaveBeenCalledWith('harbour');
+    await userEvent.click(within(key).getByRole('button', { name: '2 The wreck' }));
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   // Purpose (#2345): the page learns that the place's map is read once, with the map drawn, so the room the last map

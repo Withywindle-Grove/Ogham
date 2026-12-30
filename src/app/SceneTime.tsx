@@ -28,7 +28,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
-import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
+import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { useSticky } from './stickyState.ts';
@@ -1226,11 +1226,11 @@ export function SceneTime({
    * until the next session (ruled 2026-10-30). The day the advance lands on (the day whose steps run) becomes the
    * chosen season's first day (ruled 2026-10-30).
    */
-  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
+  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void, after?: MoveRequest['after']): Promise<boolean> {
     // Resolves when the advance is done: true once the clock moved (Move on closes its sheet only then), false when it
     // was refused or held. While "Which season?" waits, it waits with it.
     return new Promise((resolve) => {
-      const go = (season: string | null) => void advance(plan(running(season)!), title, step, sending).then(resolve);
+      const go = (season: string | null) => void advance(plan(running(season)!), title, step, sending, after).then(resolve);
       const engine = running();
       if (engine && months.length > 0 && !start && !seasonDeclined && seasonsOf(months).length > 0 && needsSeason(engine)) {
         waitingForSeason.current = { go, landsAt: plan(engine)?.to ?? now };
@@ -1343,11 +1343,21 @@ export function SceneTime({
    * sends it (`advanceStep`); here the time shows at the tap, the command is queued, and what came back is drawn. True
    * once the clock moved.
    */
-  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
+  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void, after?: MoveRequest['after']): Promise<boolean> {
     const season = seasonSaved.current;
-    /** The step's one Undo: the clock, then the season set for it. */
-    const takeBack = (undo: StepUndoChain) =>
-      undoClock(undo.clock).then((undid) => (undid && undo.thenSeason && season ? undoNewest('campaign.update', season.on) : undefined));
+    /** The step's one Undo: what the move did after it (`after`), the clock, then the season set for it. */
+    const takeBack = async (undo: StepUndoChain, marked: ReturnType<NonNullable<typeof after>> | undefined) => {
+      const mark = await marked;
+      if (mark?.target) {
+        let undone = false;
+        await undoNewest(mark.name, mark.target, () => {
+          undone = true;
+        });
+        if (!undone) return;
+      }
+      const undid = await undoClock(undo.clock);
+      if (undid && undo.thenSeason && season) await undoNewest('campaign.update', season.on);
+    };
     const got = await advanceStep({
       registry,
       db,
@@ -1401,11 +1411,12 @@ export function SceneTime({
       });
       return false;
     }
+    const marked = after?.();
     if (got.townOff) setSwitches({ ...SWITCHES_OFF });
     addToCard(got.lines, title, got.at, false);
     setRecorded(new Map());
     setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
-    const onUndo = () => void takeBack(got.undo);
+    const onUndo = () => void takeBack(got.undo, marked);
     got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast)).forEach(show);
     return true;
   }
@@ -1992,7 +2003,7 @@ export function SceneTime({
       }
       const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
       const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown);
+      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does at once (its command, its toast "Expedition ended. …" with Undo, the summary card),

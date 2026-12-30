@@ -228,8 +228,8 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
   });
 
   // Purpose (FX3-6, fx3-6; page 97, 97-G38): given a key, the pop-up lists it, number then name, in the order given, the
-  // party's row marked, as words only (nothing in it to tap), beside the picture, which keeps its frame.
-  it("lists a given key, number then name, the party's row marked, as words only", () => {
+  // party's row marked, beside the picture, which keeps its frame; with no `onKey` its rows are words only.
+  it("lists a given key, number then name, the party's row marked, as words only without onKey", () => {
     const key = [
       { number: '1', name: 'The jetty' },
       { number: '2', name: 'The wreck', here: true as const },
@@ -242,6 +242,22 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
     expect(within(region).queryAllByRole('link')).toHaveLength(0);
     expect(document.querySelector('.map-popup__body .map-picture img')).toBeTruthy();
+  });
+
+  // Purpose (#2387; mbm-1): with `onKey` each row is one button that says its place, by touch and by keyboard.
+  it('each row of the key is a tap that says its place', async () => {
+    const onKey = vi.fn();
+    const key = [
+      { entryId: 'jetty', number: '1', name: 'The jetty', here: true as const },
+      { entryId: 'wreck', number: '2', name: 'The wreck' },
+    ];
+    render(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={key} onKey={onKey} onClose={() => undefined} />);
+    loaded();
+    const region = screen.getByRole('region', { name: 'Key' });
+    await userEvent.click(within(region).getByRole('button', { name: '2 The wreck' }));
+    within(region).getByRole('button', { name: '1 The jetty Party here' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onKey.mock.calls).toEqual([['wreck'], ['jetty']]);
   });
 
   // Purpose: a long key scrolls from the keyboard: it takes the focus, and there the arrows scroll its rows and leave
