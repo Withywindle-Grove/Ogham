@@ -3859,6 +3859,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
     await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
+    // &twoLines=unread (#2672): a new, hidden line of the Strongbox and of each person here, and what was shown before is not read.
+    if (new URLSearchParams(window.location.search).get('twoLines') === 'unread') {
+      const older = world.tables.place_pieces.filter((p) => p.lead === 'Strongbox' || p.kind === 'person');
+      world.tables.place_pieces.push(...older.map((p) => ({ ...p, id: `new-${String(p.id)}`, body: 'New words from the book.', position: -1 })));
+      world.failTable('town_piece_shows', 'Failed to fetch');
+    }
     const b15 = new URLSearchParams(window.location.search).get('b15');
     const row = (await loadGroupPlaces(world.db, campaign, started.data.id))?.get(1);
     // HM1: the description shown, every other piece hidden.

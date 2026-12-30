@@ -189,6 +189,37 @@ describe('Start encounter from who is at the place', () => {
     expect(made.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
+  // Purpose (#2672): a person of two hidden lines is met by the older one, which players were shown before.
+  it('meets a person of two hidden lines by the one shown before', async () => {
+    const person = (description: string) => ({ description, npcId: 'mother-sedge' });
+    const t = await table({ playerView: { text: SHED_WORDS, people: [person('A warden with a new lantern.'), person('A tall woman in a salt-stiff coat.')] } });
+    const older = t.row.pieces.find((p) => p.text === 'A tall woman in a salt-stiff coat.')!;
+    world.tables.piece_shows.push({ id: 'show-older', campaign_id: t.campaign, group_place_id: t.row.id, piece_id: older.id, group_number: 1, shown: false, shown_at: '2026-12-01T10:00:00.000Z', undone: false });
+    await meet(scene(t), /^Mother Sedge/);
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([{ piece: older.id, npcId: 'mother-sedge' }]);
+  });
+
+  // Purpose (#2672): Location waits while what was shown before is read; when that fails, the person is there all the same,
+  // met by the first line.
+  it('waits for the read of what was shown before, and after a failure takes the first line', async () => {
+    const person = (description: string) => ({ description, npcId: 'mother-sedge' });
+    const t = await table({ playerView: { text: SHED_WORDS, people: [person('A warden with a new lantern.'), person('A tall woman in a salt-stiff coat.')] } });
+    const first = t.row.pieces.find((p) => p.text === 'A warden with a new lantern.')!;
+    const from = world.db.from.bind(world.db);
+    let answer: (value: unknown) => void = () => undefined;
+    const query = { select: () => query, in: () => query, eq: () => new Promise((done) => (answer = done)) };
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => (name === 'town_piece_shows' ? query : from(name as never))) as never);
+    const tap = scene(t);
+    const sheet = await location(tap);
+    expect(await sheet.findByText('Still reading who is here.')).toBeTruthy();
+    answer({ data: null, error: { message: 'no' } });
+    await tap.click(await sheet.findByRole('checkbox', { name: /^Mother Sedge/ }));
+    await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([{ piece: first.id, npcId: 'mother-sedge' }]);
+  });
+
   // Purpose (97-G13; #1679): a Danger box's tap opens the panel with its creature and number, with Start encounter and
   // Done, and no sheet of the run; Start encounter in the panel then begins the run.
   it('opens the panel from a Danger box, and the run only from Start encounter', async () => {
