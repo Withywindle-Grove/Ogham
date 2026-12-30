@@ -51,16 +51,21 @@ const SHED = {
   },
 };
 
-/** The place page at the net shed; `shown`: with Old Harl's piece shown to the party. */
-async function page(shown = false) {
+/**
+ * The place page at the net shed; `shown`: with Old Harl's piece shown to the party; `newLine`: a hidden line of his that
+ * stands first, as an Update leaves the book's new words beside the shown ones.
+ */
+async function page(shown = false, newLine?: string) {
+  const people = [...(newLine ? [{ npcId: 'old-harl', description: newLine }] : []), ...SHED.playerView.people];
+  const shed = { ...SHED, playerView: { ...SHED.playerView, people } };
   const entry = (kind: string, id: string, name: string, data: unknown) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data });
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
-  entry('location', SHED.id, SHED.name, SHED);
+  entry('location', SHED.id, SHED.name, shed);
   entry('npc', 'old-harl', 'Old Harl', { id: 'old-harl' });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
-  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: SHED } });
+  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: shed } });
   if (!moved.ok) throw new Error(moved.message);
   const read = async () => (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
   if (shown) {
@@ -162,6 +167,21 @@ describe('Edit piece behind the edit row (sf-16)', () => {
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     expect(screen.queryByText(`Piece changed: ${SAYS}`)).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  // Purpose (#2468): of two lines of one person, a hidden one first, the sheet edits the one players see: its words stand in
+  // the form, Save changes it, and the hidden line stays as it was.
+  it('of a hidden and a shown line of one person, the edit row opens the shown one', async () => {
+    const newLine = 'Old Harl keeps the shed and counts its nets.';
+    await page(true, newLine);
+    await editHim();
+    expect(field().value).toBe(SAYS);
+    expect(within(form()).getByText('Shown to the party now, players see the change as you save it.')).toBeTruthy();
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'A ferryman, awake now.');
+    await save();
+    const lines = () => world.tables.place_pieces.filter((p) => p.kind === 'person').map((p) => p.body);
+    await waitFor(() => expect(lines()).toEqual([newLine, 'A ferryman, awake now.']));
   });
 
   // Purpose (moved from the old card's tests, #1693): a shown piece says before the save who sees the change; Save keeps

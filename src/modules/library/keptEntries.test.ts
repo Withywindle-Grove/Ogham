@@ -140,6 +140,15 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
     expect(await keptOf()).toEqual(['condition/marsh-cough', 'item/reed-lantern']);
   });
 
+  // Purpose (#1233): a status from a secret condition names no condition where players read it; the GM's own row does, so
+  // the condition still on someone stays, and one that ended or was taken back goes.
+  it('keeps a secret condition still on someone, not an ended or an undone one', async () => {
+    for (const status of db.tables.character_statuses) status.condition_id = null;
+    for (const [id, condition] of [['s-1', 'marsh-cough'], ['s-2', 'lamp-blind'], ['s-3', 'mud-sick']] as const)
+      db.tables.status_hidden_parts.push({ id, campaign_id: campaignId, condition_id: condition, name: condition, note: null, levels: null, players_name: 'Unwell', parts: ['name'], shown: [] });
+    expect(await keptOf()).toEqual(['condition/marsh-cough', 'item/reed-lantern']);
+  });
+
   // Purpose (#2035): in a campaign this person is not the GM of, the database shows only part of what is held, and says
   // so nowhere: every entry left out stays.
   it('keeps every entry when a campaign using the pack is not this person’s to read', async () => {

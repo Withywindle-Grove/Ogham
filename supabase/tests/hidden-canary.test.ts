@@ -164,7 +164,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, LOFT_KEY } from './hiddenCanaryLater.ts';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepUsedPower, LOFT_KEY } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { tagged } from './sendTwice.ts';
@@ -391,7 +391,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '', shopTown: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '', shopTown: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -874,7 +874,7 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   entry_key: () => 'place:cn-stall',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
-const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
+const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId, sceneRun.deepGridId].filter(Boolean).map((grid) => ({ grid }));
 /** Reads that answer nothing with their defaults, each with the arguments it is asked with (#1959). */
 const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The GM's eyes on the dagger's properties, by its place in the mill's treasure.
@@ -1270,6 +1270,7 @@ beforeAll(async () => {
   await keepLaterSecrets(tools, sceneRun);
   await keepMagicSecrets(tools);
   await keepPackTabSecrets(tools, sceneRun);
+  await keepUsedPower(tools);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();

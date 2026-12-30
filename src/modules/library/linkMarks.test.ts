@@ -1,6 +1,7 @@
 // A pack's link marks (pf-5, dec-pack-formats-2026-11-11): never shown raw. Invented text only.
 import { describe, expect, it } from 'vitest';
-import { linkParts, linksIn, plainLinks, textRuns } from './linkMarks.ts';
+import { OLD_TOM, TEXT_CASES } from '../../testing/textMarkCases.ts';
+import { linkParts, linksIn, plainLinks, textRuns, withoutBrokenMarks } from './linkMarks.ts';
 
 describe('link marks', () => {
   // Purpose: a mark reads as its label wherever a link isn't a tap; text without marks is untouched.
@@ -90,5 +91,21 @@ describe("the book's bold, italic and underlined words (#2365)", () => {
       ['benches', 'i', null],
     ]);
     expect(textRuns('[[mark:b|]]')).toEqual([]);
+  });
+});
+
+describe('a text without the marks that its pack wrote wrong', () => {
+  // Purpose: the app cuts a broken mark as the database does for a player, so the GM's print and the player's have the
+  // same words, and no id is left (the cases are the database's own).
+  it.each(TEXT_CASES)('has the words that a player reads: $says', ({ text, read }) => {
+    const said = plainLinks(withoutBrokenMarks(text));
+    expect(said).toBe(plainLinks(read));
+    expect(said).not.toContain(OLD_TOM);
+  });
+
+  // Purpose: a text whose marks are all whole keeps them, its bold words and links too.
+  it('leaves whole marks alone', () => {
+    const text = '[[mark:b|Low hall]] by [[npc:hamo|Hamo]]';
+    expect(withoutBrokenMarks(text)).toBe(text);
   });
 });

@@ -4,9 +4,10 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
-// And 79 and 80, the town's (#2243): two places in the market, one hidden, with the key of its map open.
-// And 81 and 82 (#2244): two paragraphs of the market's own text, one open.
-// And 83 and 84, a town's shop (#2257): a merchant's closed make, and an item the GM added to it.
+// 79 to 82, what a level that the app draws hides (#1863), are in hiddenCanaryDeep.ts.
+// And 163 and 164, the town's (#2243): two places in the market, one hidden, with the key of its map open.
+// And 165 and 166 (#2244): two paragraphs of the market's own text, one open.
+// And 167 and 168, a town's shop (#2257): a merchant's closed make, and an item the GM added to it.
 // And 85 (#2245): the place without a name that the GM moved a character to, after the expedition ended in the market.
 // And 86 to 91 (#2247): of that place, an open paragraph and an open rule, which its character's player alone reads, a
 // shut paragraph, group and rule beside them, and an open special line.
@@ -40,6 +41,9 @@ import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
 import type { CharacterRef } from '../../src/modules/characters/commands.ts';
 import { characterDies } from '../../src/modules/characters/dies.ts';
+import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
+import { pinToAtHand } from '../../src/modules/characters/pins.ts';
+import { useAbility } from '../../src/modules/characters/playState.ts';
 import { copySpell, renameSpellBook } from '../../src/modules/characters/spellBook.ts';
 import { addItem, tellItem, untellItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
 import { endCondition, markCondition } from '../../src/modules/inventory/markCondition.ts';
@@ -89,6 +93,7 @@ import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { DEEP_KEPT, DEEP_PLACES, DEEP_ROUTES, keepDeepSecrets } from './hiddenCanaryDeep.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
 import { must } from './world.ts';
 
@@ -147,6 +152,8 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
   67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
   68: { what: "the name of a person's magic item shown on their sheet and only then sent, said by its own shown property (#2191)", told: [], gm: 'table magic_items, column name' },
+  83: { what: "a thing's true name, told, then used, pinned and counted for XP, and hidden again (#1592)", told: [], gm: 'table library_entries, column name' },
+  84: { what: "its power's name, told, used and pinned, and hidden again (#1592)", told: [], gm: 'table library_entries, column data' },
   69: { what: "a closed patch's name for a spell's status, guessed at a cast (PR 2182)", told: [], gm: 'table library_entries, column data' },
   70: { what: 'a spell that a closed patch puts on a scroll, guessed at a copy (PR 2182)', told: [], gm: 'table library_entries, column data' },
   71: { what: "the closed table of the advanced rule for spell books, asked by a copy (PR 2182)", told: [], gm: 'table library_entries, column name' },
@@ -157,13 +164,14 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
-  79: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
-  80: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players', ...TOWN_LISTS], gm: 'table library_entries, column data' },
-  81: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
-  82: { what: "the town's open paragraph beside it (#2244)", told: ['A', 'B'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
+  ...DEEP_KEPT,
+  163: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
+  164: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players', ...TOWN_LISTS], gm: 'table library_entries, column data' },
+  165: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
+  166: { what: "the town's open paragraph beside it (#2244)", told: ['A', 'B'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
   // What a town's shop holds (#2257).
-  83: { what: "a make of an open merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
-  84: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
+  167: { what: "a make of an open merchant whose eye the GM has not opened (#2257)", told: [], gm: 'function town_shop_for_gm' },
+  168: { what: "an item the GM wrote into that make (#2257)", told: [], gm: 'table town_shop_marks, column value' },
   85: { what: 'the place of a town, named to nobody, that the GM moved Ash to (#2245)', told: ['B'], tells: 'table character_settlements, column spot', gm: 'table character_settlements, column spot' },
   95: { what: "what a thing is that a character bought by its face, in a shop of that town (#2259)", told: [], gm: 'table library_entries, column data' },
   // The money changer of that town (#2266).
@@ -242,6 +250,33 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   152: { what: 'the region around the town, which the party does not know (#2252)', told: [], gm: 'table library_entries, column data' },
   159: { what: "a town's place with a spot on the map that players see, which nobody named (#2250)", told: [], gm: 'table library_entries, column data' },
 };
+
+/**
+ * Secrets 83 and 84. A thing told in full, its power used and pinned, its XP counted, then all of it hidden again (#1592): the told name and
+ * the power's stood in the character's play row, in the party's XP and in the log lines of both.
+ */
+export async function keepUsedPower({ world, did }: SceneTools): Promise<void> {
+  const { campaignId, gm, playerB } = world;
+  const name = `Horn ${mark(83)}`;
+  const power = `Mist ${mark(84)}`;
+  const data = { id: 'canary-mist-horn', name, category: 'trinket', startsUnidentified: true, appearsAs: 'Dented horn', abilities: [{ name: power, note: 'A fog bank rolls out.', uses: { count: 2, per: 'day' } }] };
+  const hornId = await did(gm, saveHomebrewEntry, { campaignId, campaignName: 'The Reedmouth Delve', kind: 'item', data });
+  const entry = await findHomebrewItem(gm.db as unknown as Db, campaignId, hornId);
+  const values = { campaign_id: campaignId, kind: 'pc', name: 'Lin', owner_type: 'user', owner_user_id: playerB.id, approval: 'approved', status: 'active', level: 1 };
+  const lin = must(await world.admin.from('actors').insert(values).select('id').single()).id as string;
+  const carrier: CarrierRef = { campaignId, actorId: lin, locationId: null, ownerUserId: playerB.id, archived: false };
+  const line = await did(gm, addItem, { carrier, item: { libraryEntryId: entry, name: 'canary-mist-horn', category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+  const horn = { id: line.id, carrier };
+  await did(gm, tellItem, { line: horn, fact: 'everything' });
+  const character = { campaignId, id: lin, ownerUserId: playerB.id, approval: 'approved' as const };
+  const key = `${name}: ${power}`;
+  await did(playerB, useAbility, { character, ability: key, spent: 1, of: 2 });
+  await did(playerB, pinToAtHand, { character, kind: 'trait', key, pinned: true });
+  await did(gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: line.id } });
+  const play = JSON.stringify(must(await world.playerA.db.from('character_play').select('uses_spent, pins').eq('actor_id', lin).single()));
+  for (const n of [83, 84]) expect(play, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
+  await did(gm, untellItem, { line: horn, fact: 'everything' });
+}
 
 /**
  * The Pack tab's (PR 2193): a thing nobody has identified, with a modifier and two qualities of its own, on three
@@ -377,7 +412,7 @@ const LABELS = `labels-${idMark(57)}`;
 /** The market's map, with a spot for a place that the pack hides, one that nobody named and one that the key names. */
 const MARKET_MAP = {
   id: 'cn-market-map', file: 'maps/market.webp', type: 'map', title: 'The market, drawn', alt: 'Stalls on stilts', locationIds: ['cn-market'],
-  pins: [{ locationId: `cn-${idMark(79)}`, x: 10, y: 20 }, { locationId: `cn-${idMark(159)}`, x: 30, y: 40 }, { locationId: 'cn-jetty', x: 50, y: 60 }],
+  pins: [{ locationId: `cn-${idMark(163)}`, x: 10, y: 20 }, { locationId: `cn-${idMark(159)}`, x: 30, y: 40 }, { locationId: 'cn-jetty', x: 50, y: 60 }],
 };
 /** A thing whose property says its own real name. */
 const saying = (n: number, id: string) => ({ magicItem: { name: mark(n), properties: [{ id, lead: 'Own', text: `${mark(n)} hums.` }] } });
@@ -454,13 +489,13 @@ function laterPack(updated: boolean) {
         ...(updated ? [{ id: 'cn-bog', replaces: ['cn-old-marsh'], name: 'The bog', type: 'area' }] : []),
         { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
         { id: 'cn-mere', name: 'The mere', type: 'location' },
-        { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66), gm: { text: { blocks: [{ id: 'cn-planks', p: `Planks of ${mark(82)} creak.` }, { id: `cn-${idMark(81)}`, p: `The ${mark(81)} sleep below.` }] } } },
+        { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66), gm: { text: { blocks: [{ id: 'cn-planks', p: `Planks of ${mark(166)} creak.` }, { id: `cn-${idMark(165)}`, p: `The ${mark(165)} sleep below.` }] } } },
         // Two places in the market, once it has its id of now: the key of its map names one, and the pack hides the other.
         ...(updated
           ? [
-              { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: ['shop', 'lodging'] },
+              { id: `cn-${idMark(163)}`, name: `The ${mark(163)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(163)}`, hidden: true, offers: ['shop', 'lodging'] },
               { id: `cn-${idMark(159)}`, name: `The ${mark(159)} vault`, type: 'location', parentId: 'cn-market' },
-              { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
+              { id: 'cn-jetty', name: `The ${mark(164)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
               { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: ['shop', 'lodging'] },
               // Its id is plain: a character's own row keeps the id of a place where they stood.
               { id: 'cn-shed', name: `The ${mark(108)} shed`, type: 'location', parentId: 'cn-market', offers: ['shop'] },
@@ -487,8 +522,10 @@ function laterPack(updated: boolean) {
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
         { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
         { id: 'cn-store', name: 'Lower store', type: 'room', parentId: 'cn-floor' },
+        ...DEEP_PLACES,
       ],
       routes: [
+        ...DEEP_ROUTES,
         { id: updated ? 'cn-hatch' : 'cn-old-hatch', ...(updated ? { replaces: ['cn-old-hatch'] } : {}), from: hut, to: 'cn-mere', type: 'path', hidden: true, travel: travel(`Crawl ${mark(58)}`) },
         { id: 'cn-path', from: hut, to: 'cn-mere', type: 'path', travel: travel(`Path ${mark(59)}`) },
         { id: 'cn-lane', from: hut, to: 'cn-byre', type: 'path', travel: travel('Lane') },
@@ -510,7 +547,7 @@ function laterPack(updated: boolean) {
           }
         : {}),
       // The merchant of a stall in the market (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }, { itemId: 'cn-shell' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }, { id: 'cn-brass', name: `Brass ${mark(107)}` }] }], services: INN_LINES }, { id: 'cn-hoard', name: `The ${mark(108)} hoard`, locationId: 'cn-shed', trades: [{ id: 'cn-odds', name: 'Odds', goods: [{ itemId: 'cn-horn' }] }] },{ id: 'cn-cellarer', name: 'The cellarer', locationId: `cn-${idMark(79)}`, services: [{ id: `cn-${idMark(101)}`, name: `Cot ${mark(101)}`, price: { heron: numberMark(101) }, innList: 'lodging' }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: CASK_LINES }] } : {}),
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }, { itemId: 'cn-shell' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(167)}` }, { id: 'cn-brass', name: `Brass ${mark(107)}` }] }], services: INN_LINES }, { id: 'cn-hoard', name: `The ${mark(108)} hoard`, locationId: 'cn-shed', trades: [{ id: 'cn-odds', name: 'Odds', goods: [{ itemId: 'cn-horn' }] }] },{ id: 'cn-cellarer', name: 'The cellarer', locationId: `cn-${idMark(163)}`, services: [{ id: `cn-${idMark(101)}`, name: `Cot ${mark(101)}`, price: { heron: numberMark(101) }, innList: 'lodging' }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: CASK_LINES }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -594,7 +631,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const forge = { campaignId, townId: market, shop: merchantShop('cn-forge'), trade: 'cn-tools' };
   await gm(showShopMake, { ...forge, make: 'cn-plain', shown: true });
   for (const shown of [true, false]) await gm(showShopMake, { ...forge, make: 'cn-odd', shown });
-  await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(84)}` } } });
+  await gm(addShopItem, { ...forge, make: 'cn-odd', add: { made: { name: `Bell ${mark(168)}` } } });
   const counter = await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key: 'place:cn-stall' });
   expect(counter?.shop?.trades[0]?.makes.map((make) => make.id), 'a player reads the open counter, so the sweep asks of a full one').toEqual(['cn-plain']);
   await gm(showTownKey, { campaignId, place: (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!.place!, shown: true });
@@ -840,6 +877,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   run.rows.set(sent.shape, 51);
   await gm(placeParty, { campaignId, group: 1, gridId, at: [0, 0] });
   await gm(stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight: { doors: [0, 1], rooms: [] } });
+  run.deepGridId = await keepDeepSecrets(world, packId, gm);
   await sweepHere('the lower floor');
   for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ doors: [], looks: [] });
 }

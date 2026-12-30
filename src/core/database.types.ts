@@ -2363,6 +2363,45 @@ export type Database = {
           },
         ]
       }
+      level_drawings: {
+        Row: {
+          campaign_id: string
+          drawing: Json | null
+          grid_id: string
+          group_number: number
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          drawing?: Json | null
+          grid_id: string
+          group_number: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          drawing?: Json | null
+          grid_id?: string
+          group_number?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_drawings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_drawings_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       encounter_answers: {
         Row: {
           answer: string | null
@@ -10440,6 +10479,15 @@ export type Database = {
         Returns: undefined
       }
       send_doors_of_levels: { Args: { levels: Json }; Returns: string[] }
+      send_level_drawing: {
+        Args: {
+          as_of: number
+          drawing: Json
+          grid: string
+          party_group: number
+        }
+        Returns: undefined
+      }
       send_level_view: {
         Args: { as_of: number; asset: string; grid: string; replaces: string }
         Returns: string[]

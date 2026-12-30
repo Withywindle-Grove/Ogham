@@ -12,7 +12,7 @@
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20270102000480_town_2259_buy.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
-// mirrors: private.gm_only_event from 20270102000020_speed_2311_log_access_check.sql
+// mirrors: private.gm_only_event from 20270102000020_speed_2311_log_access_check.sql behind: #2617
 // A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql

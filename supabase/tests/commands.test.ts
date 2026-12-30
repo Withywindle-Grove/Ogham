@@ -808,7 +808,7 @@ beforeAll(async () => {
         // KG-2: a status from the invented secret condition "Fen lure" (players see "Restless"), its truth in the GM's
         // table; with its name shown, nothing is hidden, so the row carries the truth and the condition's id.
         const shown = secretName === 'shown';
-        const row = { campaign_id: world.campaignId, actor_id: actor.id, source: 'condition', name: shown ? 'Fen lure' : 'Restless', condition_id: shown ? 'fen-lure' : null };
+        const row = { campaign_id: world.campaignId, actor_id: actor.id, source: 'condition', name: shown ? 'Fen lure' : 'Restless', condition_id: shown ? 'fen-lure' : null, ...(levels ? { levels: [{ id: 'uneasy', name: 'Uneasy' }, { id: 'drawn', name: 'Drawn to the water' }], level: 0 } : {}) };
         const status = must(await world.admin.from('character_statuses').insert(row).select().single());
         must(
           await world.admin
