@@ -83,6 +83,13 @@ describe("the scenarios' builder and fixture, on the stand-in", () => {
       expect(leaksIn(read, ['32417']), read).toEqual([]);
   });
 
+  // Purpose: a secret number with a decimal, such as a spot on a map, is found wherever it stands as a number, and never in
+  // the seconds of a time that happens to hold its digits: that turned a green scenario red by chance (#2250).
+  it('finds a secret decimal as a whole number only', () => {
+    for (const read of ['{"x":52.5}', '{"y": 52.5,"x":1}', '["place:den",52.5]', '{"text":"at 52.5."}', '{"by":-52.5}', '{"at":"52.5"}']) expect(leaksIn(read, ['52.5']), read).toEqual(['52.5']);
+    for (const read of ['"2026-12-30T19:24:52.5+00:00"', '"2026-12-30T19:24:52.518263+00:00"', '{"x":152.5}', '{"x":52.51}', '{"x":3.52.5}']) expect(leaksIn(read, ['52.5']), read).toEqual([]);
+  });
+
   // Purpose: the shared invented pack is one the app reads, with its secret condition, plain condition, unidentified item and magic category.
   it('reads the invented pack as the app reads a pack file', () => {
     expect(() => inventedPack()).not.toThrow();

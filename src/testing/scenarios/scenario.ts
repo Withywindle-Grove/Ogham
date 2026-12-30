@@ -112,10 +112,15 @@ export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
 
 /**
  * The words of `secrets` that a read (as text) holds: `[]` when nothing leaks. A secret of digits alone counts only as a
- * whole number: the same digits inside a random id, or in a time's fraction of a second, are no leak.
+ * whole number: the same digits inside a random id, or in a time's fraction of a second, are no leak. Nor is a secret with a
+ * decimal in the seconds of a time (`19:24:52.518`).
  */
 export const leaksIn = (read: string, secrets: readonly string[]) =>
-  secrets.filter((word) => (/^\d+$/.test(word) ? new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i').test(read) : read.includes(word)));
+  secrets.filter((word) => {
+    if (/^\d+$/.test(word)) return new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i').test(read);
+    if (/^\d+\.\d+$/.test(word)) return new RegExp(`(?<!\\d|\\d[.:])${word.replace('.', '\\.')}(?!\\d)`).test(read);
+    return read.includes(word);
+  });
 
 /** Orders two keys by code unit: the same on every machine. */
 const byKey = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
