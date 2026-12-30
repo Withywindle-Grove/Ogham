@@ -164,10 +164,10 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
     await setTownMap(world, { campaign, signed, registry }, query);
   }
 
-  const refused = query.get('refuse') === '1' ? 'show_place_row' : query.get('refuse') === 'undo' ? 'undo_request_said' : null;
+  const refused = query.get('refuse') === '1' ? ['show_place_row', 'show_town_place'] : query.get('refuse') === 'undo' ? ['undo_request_said'] : null;
   if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === refused ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (refused.includes(name) ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
   }
   const held = query.get('read');
   const lost = held === 'watch' ? WATCH_BLOCK : held === 'entry' ? 'lake-town' : null;

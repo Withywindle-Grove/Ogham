@@ -223,6 +223,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     user,
     campaignId: campaign.id,
     townId,
+    visitId: !between && place?.id === townId ? row.id : null,
     packPlaces,
     town,
     shown,

@@ -1,24 +1,27 @@
 // The GM's side of a town's big map (#2250): the lines of its key and of Places with their eyes, and "Move all here". The
 // page of the town (GmTownPage.tsx) mounts what it draws. An eye opens a name, never a page: the row itself does that.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { failed, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { ancestorsOf, nameWithoutKey, placeOf, placesInTown, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { packTownPlaces } from '../modules/expedition/town.ts';
+import { changedPlace, packTownPlaces, type TownPlace } from '../modules/expedition/town.ts';
 import { withFigures, type TownLine } from '../modules/expedition/townMap.ts';
 import { showTownKey, townEyeOpen } from '../modules/expedition/townNames.ts';
 import { loadShopPlaces, loadTownRow, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import type { TownMapGiven } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { MoveHere, TownMapPopup, TownPlacesSheet, useTownMover, type TownCircles, type TownPerson } from './TownMap.tsx';
 import { useTownPicks } from './townPicks.ts';
+import { whyNotUndone } from './undoWords.ts';
 
 export interface GmTownMapProps {
   db: Db;
@@ -27,6 +30,8 @@ export interface GmTownMapProps {
   /** The town's place in the campaign; null: not made yet. */
   townId: string | null;
   packPlaces: readonly PackPlace[] | null;
+  /** The party's visit to the town itself, on an expedition: the first name opened there opens the town to it (#2098). */
+  visitId: string | null;
   /** The town in its pack, and the place whose page is open. */
   town: PackPlace | null;
   shown: PackPlace | null;
@@ -44,13 +49,14 @@ export interface GmTownMapProps {
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 
-export function useGmTownMap({ db, user, campaignId, townId, packPlaces, town, shown, people, moveParty, regionalTables, explain, onRead, onChanged }: GmTownMapProps) {
+export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, regionalTables, explain, onRead, onChanged }: GmTownMapProps) {
   const picks = useTownPicks(user.id, campaignId, townId ?? '');
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: () => moveParty === null, isOwn: () => false };
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onChanged });
   const [partyMoving, setPartyMoving] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const logVersion = useLogVersion();
+  const show = useToast();
 
   // The town's own row holds its eyes. Read while one can be on the screen, again with each line of the log.
   const [mapOpen, setMapOpen] = useState(false);
@@ -66,6 +72,17 @@ export function useGmTownMap({ db, user, campaignId, townId, packPlaces, town, s
   }, [db, townId, eyes, logVersion]);
   const held = row?.id === townId ? row : null;
 
+  /** The campaign's row of a place that only the pack has; null: its entry can't be read. */
+  const makePlace = async (packId: string, entryId: string) => {
+    const entry = await readableEntryAtHand(db, { userId: user.id, campaignId }, packId, entryId);
+    return entry && (await runCommand(registry, db, user, placeFromPack, { campaignId, entry, regionalTables }));
+  };
+  const undoOpening = async (on: ChangeTarget | null, of: TownPlace) => {
+    const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, showTownPlace.name, on, changedPlace(of)) : { kind: 'nothing' });
+    onChanged();
+    if (notUndone) show({ text: notUndone, error: true });
+  };
+
   const busy = useRef(false);
   /** One eye at a time. A town that is in the pack alone is made first. */
   const turn = async (change: (place: Place) => Promise<CommandResult<Place>>) => {
@@ -75,8 +92,7 @@ export function useGmTownMap({ db, user, campaignId, townId, packPlaces, town, s
     try {
       let place = held;
       if (!place && townId === null) {
-        const entry = await readableEntryAtHand(db, { userId: user.id, campaignId }, town.packId, town.entryId);
-        const made = entry && (await runCommand(registry, db, user, placeFromPack, { campaignId, entry, regionalTables }));
+        const made = await makePlace(town.packId, town.entryId);
         if (made && !made.ok) return explain(made.message, '', button);
         place = made ? made.value : null;
       }
@@ -120,8 +136,17 @@ export function useGmTownMap({ db, user, campaignId, townId, packPlaces, town, s
         onChange={(next) =>
           void turn(async (at) => {
             const shops = await loadShopPlaces(db, town!.packId);
-            const entry = { ...place, group: shops?.has(line.key.slice('place:'.length)) ? ('shop' as const) : place.group };
-            return runCommand(registry, db, user, showTownPlace, { campaignId, place: at, entry, shown: next });
+            const entryId = line.key.slice('place:'.length);
+            const entry = { ...place, group: shops?.has(entryId) ? ('shop' as const) : place.group };
+            // An ask at a shop needs the shop's own row (private.shop_offered_to).
+            if (next && entry.group === 'shop') {
+              const made = await makePlace(town!.packId, entryId);
+              if (!made?.ok) return made ?? failed(`Couldn’t read ${line.name} from its pack. Check your connection and try again.`);
+            }
+            const done = await runCommand(registry, db, user, showTownPlace, { campaignId, place: at, entry, shown: next, visitId });
+            // The eye shows its own change; the town opened with it stands elsewhere, so that is said, with its Undo.
+            if (done.ok && done.value.townOpened) show({ text: `Shown: ${at.name} and ${line.name}`, onUndo: () => void undoOpening(done.target ?? null, entry) });
+            return done;
           })
         }
       />

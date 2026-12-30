@@ -171,6 +171,28 @@ for (const width of [1180, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (#2098): on an expedition the first name opens the town to the party, and a line with Undo says so.
+      test('the first eye in the GM’s Places', async ({ page }) => {
+        await open(page, '?as=gm&session=running&townPage=town&places=many&map=none');
+        await openPlaces(page);
+        await page.getByRole('switch', { name: 'Show players: The Salt Steps' }).click();
+        await expect(page.getByText('Shown: Sallowmere and The Salt Steps')).toBeVisible();
+        await shot(page, 'eye-opens-town');
+        await clean(page);
+      });
+
+      // Purpose: an eye that the database refuses says why, and stays shut.
+      test('an eye in the GM’s Places that is refused', async ({ page }) => {
+        await open(page, '?as=gm&session=running&townPage=town&places=many&map=none&refuse=1');
+        await openPlaces(page);
+        const eye = page.getByRole('switch', { name: 'Show players: The Salt Steps' });
+        await eye.click();
+        await expect(page.getByText('That row isn’t in this place any more.')).toBeVisible();
+        await expect(eye).toHaveAttribute('aria-checked', 'false');
+        await shot(page, 'eye-refused');
+        await clean(page);
+      });
+
       // Purpose (M139, twn-65): on a place's page a circle for each who is elsewhere, and the button's words follow the pick.
       test('"Move all here"', async ({ page }) => {
         await open(page, `${GM}&map=none`);

@@ -267,6 +267,23 @@ describe('the GM’s map and Places', () => {
     expect(screen.getByRole('switch', { name: 'Show players: The Long Quay' }).getAttribute('aria-checked')).toBe('false');
     expect(sheet().getByRole('button', { name: /The Net Loft/ })).toBeTruthy();
   });
+
+  // Purpose (#2098): on an expedition the first name opened in Places opens the town to the party, and says so with an
+  // Undo that shuts both; a shop has its own row in the campaign then, which an ask at it needs.
+  it('opens the town to the party with the first name', async () => {
+    world.tables.library_entries.push({ id: 'entry-nets', pack_id: 'pack-reed', kind: 'shop', pack_entry_id: 'nets', name: 'Nets', data: { id: 'nets', name: 'Nets', locationId: 'net-loft' } });
+    const user = await open('gm');
+    const visit = () => world.tables.group_places.find((v) => v.place_id === placeRow('reedmouth').id && !v.undone)!;
+    expect(visit().town_shown_at ?? null).toBeNull();
+    await user.click(await button('Places'));
+    await user.click(await screen.findByRole('switch', { name: 'Show players: The Net Loft' }));
+    await screen.findByText('Shown: Reedmouth and The Net Loft');
+    expect(visit().town_shown_at).toBeTruthy();
+    expect(placeRow('net-loft')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(visit().town_shown_at ?? null).toBeNull());
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Show players: The Net Loft' }).getAttribute('aria-checked')).toBe('false'));
+  });
 });
 
 describe('"Move all here"', () => {
