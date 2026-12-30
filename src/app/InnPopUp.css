@@ -1,0 +1,287 @@
+/* Lodgings and food (#2269; InnPopUp.tsx, GmInnPopUp.tsx; pictures M90 to M92). Tokens only. */
+.inn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.inn p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inn__empty {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.inn__line {
+  padding-inline: var(--space-3);
+  font-size: var(--text-20);
+}
+
+.inn__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.inn__acts {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--space-3);
+}
+
+/* A list: the name, what stands before the price or the count, and the buttons, each column one width in all rows. */
+.inn-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(35%) fit-content(35%);
+  column-gap: var(--space-4);
+}
+
+.inn-list[data-kind='gm'] {
+  grid-template-columns: minmax(0, 1fr) fit-content(35%) fit-content(35%) var(--tap);
+}
+
+.inn-list__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-block-size: var(--tap-hp);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+}
+
+/* Its line after a tap on its eye stands over the next row. */
+.inn-list__row.reveal-glow {
+  position: relative;
+  z-index: 1;
+}
+
+.inn-list__row:nth-child(even) {
+  background: var(--book-band);
+}
+
+.inn-list__row[data-picked] {
+  background: var(--selected);
+}
+
+.inn-list__row--head {
+  min-block-size: 0;
+  padding-block: var(--space-1);
+  border-block-end: var(--line-control) solid var(--ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+}
+
+.inn-list__head {
+  white-space: nowrap;
+}
+
+.inn-list__head:nth-child(n + 2) {
+  text-align: end;
+}
+
+.inn-list__name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A name that opens its words: bold, on a solid line, as in the book's text (BookMarks.css). */
+.inn-list__open {
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.inn-list__open > span {
+  text-decoration: underline solid currentcolor;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: var(--space-1);
+}
+
+.inn-list__under {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.inn-list__price {
+  font-weight: var(--weight-bold);
+  text-align: end;
+}
+
+.inn-list__cell {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.inn-list__act {
+  inline-size: 100%;
+  min-inline-size: calc(var(--tap) * 3);
+}
+
+/* The room that the character has. */
+.inn-list__act--have {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.inn-list__who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* The picked room: how it is paid, and the button that takes it at the right. */
+.inn-pay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-inline: var(--space-3);
+  scroll-margin-block: var(--space-4);
+}
+
+.inn-pay__lost {
+  font-size: var(--text-16);
+}
+
+.inn-pay__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.inn-pay__word {
+  min-inline-size: calc(var(--space-8) + var(--space-2));
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}
+
+/* As wide for one night as for 99, so that a tap on + moves nothing. */
+.inn-pay__act {
+  display: flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.inn-pay__act > button {
+  min-inline-size: calc(var(--tap) * 5);
+}
+
+@media (max-width: 699px) {
+  .inn-list[data-kind='rooms'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .inn-list[data-kind='food'] {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .inn-list[data-kind] > .inn-list__row > .inn-list__name {
+    grid-column: 1 / -1;
+  }
+
+  .inn-list {
+    column-gap: var(--space-2);
+  }
+
+  .inn-list__row {
+    row-gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  /* Room for the price beside the count: 99 is the most. */
+  .inn-list .stepper__value {
+    min-inline-size: var(--tap);
+  }
+
+  .inn-list[data-kind='rooms'] .inn-list__price {
+    text-align: start;
+  }
+
+  /* The words over the price stand at the right, where nothing else is on the line. */
+  .inn-list__row--head > .inn-list__head:empty {
+    display: none;
+  }
+
+  /* The GM's rows stay one line, each with columns of its own, as only the prices' right edge must agree. Only a line
+     with an eye has two: its price at the left, its eye at the right. */
+  .inn-list[data-kind='gm'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inn-list[data-kind='gm'] > .inn-list__row {
+    grid-template-columns: minmax(0, 1fr) fit-content(40%) fit-content(45%);
+    column-gap: var(--space-2);
+  }
+
+  .inn-list[data-kind='gm'] > .inn-list__row > .inn-list__name {
+    grid-column: 1;
+  }
+
+  .inn-list__who:empty,
+  .inn-list__eye:empty {
+    display: none;
+  }
+
+  .inn-list[data-kind='gm'] > .inn-list__row > .inn-list__price,
+  .inn-list[data-kind='gm'] > .inn-list__row--head > .inn-list__head:nth-child(3) {
+    grid-column: 3;
+  }
+
+  .inn-list[data-kind='gm'] > .inn-list__row:has(.inn-list__eye > *) {
+    & > .inn-list__name {
+      grid-column: 1 / -1;
+    }
+
+    & > .inn-list__price {
+      grid-column: 1 / 3;
+      text-align: start;
+    }
+
+    & > .inn-list__eye {
+      grid-column: 3;
+      justify-self: end;
+    }
+  }
+
+  /* A name to tap is as high as a tap: it takes the row's own space above, so that all names stand as far from the top. */
+  .inn-list__open {
+    margin-block-start: calc(var(--space-2) * -1);
+    padding-block: var(--space-2);
+  }
+
+  /* A plain name keeps the same height, so that all rows are even. */
+  .inn-list:not([data-kind='gm']) > .inn-list__row:not(.inn-list__row--head) > .inn-list__name {
+    min-block-size: calc(var(--tap) - var(--space-2));
+  }
+
+  .inn-list[data-kind='gm'] .inn-list__open {
+    margin-block-end: calc(var(--space-2) * -1);
+  }
+
+  .inn__line,
+  .inn__acts,
+  .inn-pay {
+    padding-inline: var(--space-2);
+  }
+
+  .inn-pay__row > .button-row {
+    inline-size: 100%;
+  }
+}

@@ -157,6 +157,9 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // SB24 (trp-3, Francis, 2026-12-22; page 97, drawn in 97-G70; #1697): a trap's name in a place's book text keeps
       // the book's bold and underline, and a tap on it opens the trap's pop-up: going somewhere.
       ['.book-rows__trap', "a trap's name in the book text of a place, opening the trap's pop-up (trp-3, 97-G70)"],
+      // #2269 (M90 to M92, Francis, approved 2026-12-27 and 28): a name in an inn's list that has words to read is bold on a
+      // solid line, and a tap on it opens them: going somewhere.
+      ['.inn-list__open > span', "a room's or a dish's name in an inn's list, opening its words (M90, M91)"],
     ]);
     const underlined = css.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]

@@ -1,0 +1,6 @@
+- 2026-12-30 — [ui] A tap on Take picks the room and shows how to pay under the list; with one way that takes no coins now, and no room to lose, it takes the room at once — Why: nothing is left to choose, and Undo stands in the toast — Claude — #2269
+- 2026-12-30 — [ui] Another room than the one a character has is never taken at the first tap: the words say which room ends, and how many nights paid in advance do not come back — Why: the coins of those nights are lost, and a player must read that first — Claude — #2269
+- 2026-12-30 — [ui] A picked room says Take in the selected look; Taken stands only on a room that the character has (M90 draws Taken before Pay) — Why: a word that says it is done before it is done misleads — Claude — #2269
+- 2026-12-30 — [ui] At an inn a price of 0 is the word Free with no coins on its button — Why: a button that takes no coins shows none (twn-64) — Claude — #2269
+- 2026-12-30 — [ui] The eye of a special line for which the pack names no item says that players can't read it, and asks the database for nothing — Why: the database always refuses it, and its words speak of the book's text — Claude — #2269
+- 2026-12-30 — [ui] Lodgings and food keeps the shared pop-up and a list of its own, not the Town counter — Why: the pictures M90 to M92 have no picture side, no purse, no Leave and no red band — Claude — #2269
