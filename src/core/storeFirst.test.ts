@@ -143,6 +143,22 @@ describe('when the content was read (#2687)', () => {
     await read.now('the jetty', 2);
     expect(store.readAt('scene')).toBe(asked);
   });
+
+  // Purpose: a small read that hangs while a whole one is asked for and answered comes in late. The items are that whole
+  // answer's, so the content does not become older again, and "as last seen" does not stay.
+  it('never goes back when a small read sent before the whole one answers after it', async () => {
+    const { store, read } = await atTheJetty();
+    changed(2);
+    await vi.advanceTimersByTimeAsync(300);
+    store.refresh('scene');
+    const asked = Date.now();
+    await vi.advanceTimersByTimeAsync(40);
+    await read.whole(page('the jetty', 'to the wreck'), 2);
+    await read.now('the jetty', 3);
+    expect(store.readAt('scene')).toBe(asked);
+    changed(3);
+    expect(read.sent).toEqual({ whole: 2, now: 1, moved: 0 });
+  });
 });
 
 describe('a change brings the small read first (#2318)', () => {

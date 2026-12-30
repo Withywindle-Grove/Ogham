@@ -267,7 +267,7 @@ export class CampaignStore {
       show: (value) => this.set(of(), { ...of().state, value }),
       complete: (answer, sentAt) => {
         const slice = of();
-        [slice.tick, slice.readAt] = [answer.tick, sentAt];
+        [slice.tick, slice.readAt] = [answer.tick, Math.max(slice.readAt, sentAt)];
         slice.askAgain.answeredAt(answer.tick);
         this.set(slice, { status: 'read', value: answer.value, failed: false });
         this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value);
