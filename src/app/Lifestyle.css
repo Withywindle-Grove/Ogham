@@ -99,11 +99,13 @@ label.ways__row:has(:focus-visible) {
   justify-content: space-between;
 }
 
-/* A full purse goes on more than one line and leaves the button its word. */
-.ways__purse {
-  max-inline-size: 18ch;
-}
-
 .ways__purse > * {
   margin: 0;
+}
+
+/* On a phone the purse goes on more than one line and leaves the button its word. */
+@media (max-width: 699px) {
+  .ways__purse {
+    max-inline-size: 18ch;
+  }
 }

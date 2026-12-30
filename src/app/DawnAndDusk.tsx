@@ -28,7 +28,7 @@ export function checkDawnAndDusk(typed: Typed, units: TimeUnits): Hours | { prob
   if (typeof dawn !== 'number') return dawn;
   const dusk = read('dusk');
   if (typeof dusk !== 'number') return dusk;
-  return dawn < dusk ? { dawn, dusk } : { problem: 'Dawn comes before dusk.' };
+  return dawn < dusk ? { dawn, dusk } : { problem: 'Dawn must come before dusk.' };
 }
 
 export function DawnAndDuskForm({ hours, units, onSave }: { hours: Hours; units: TimeUnits; onSave: (hours: Hours) => void }) {

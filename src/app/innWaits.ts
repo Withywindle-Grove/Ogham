@@ -25,7 +25,8 @@ export async function loadInnWaits(db: Db, userId: string, campaignId: string, a
   if (!left || !nights || !days) return null;
   const waits: InnWait[] = [
     ...left.map((one) => ({ kind: 'left' as const, id: one.id, actorId: one.actorId, left: one })),
-    ...nights.map((due) => ({ kind: 'night' as const, id: due.roomId, actorId: due.actorId, due })),
+    // A room left behind asks first: until that is answered no dusk ends it, so its night waits behind the question.
+    ...nights.filter((due) => !left.some((one) => one.roomId === due.roomId)).map((due) => ({ kind: 'night' as const, id: due.roomId, actorId: due.actorId, due })),
     ...days.map((due) => ({ kind: 'day' as const, id: due.dayId, actorId: due.actorId, due })),
   ];
   if (waits.length === 0) return { waits, party: [], coins: [] };

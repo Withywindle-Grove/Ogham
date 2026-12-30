@@ -79,7 +79,7 @@ describe('dawn and dusk in the campaign’s settings', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Dusk: the hour is a whole number from 0 to 23.');
     await type('Dusk: hour', '5');
     await set();
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dawn comes before dusk.'));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dawn must come before dusk.'));
     expect(stored().dawnAndDusk).toBeUndefined();
   });
 
@@ -100,6 +100,6 @@ describe('checkDawnAndDusk', () => {
     const typed = (dawn: string, dusk: string) => ({ dawn: { hour: dawn, minute: '0' }, dusk: { hour: dusk, minute: '0' } });
     expect(checkDawnAndDusk(typed('2', '9'), units)).toEqual({ dawn: 2 * HOUR, dusk: 9 * HOUR });
     expect(checkDawnAndDusk(typed('2', '10'), units)).toEqual({ problem: 'Dusk: the hour is a whole number from 0 to 9.' });
-    expect(checkDawnAndDusk(typed('2', '2'), units)).toEqual({ problem: 'Dawn comes before dusk.' });
+    expect(checkDawnAndDusk(typed('2', '2'), units)).toEqual({ problem: 'Dawn must come before dusk.' });
   });
 });

@@ -40,7 +40,7 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
   open: boolean;
   who: PartyMember;
   coins: readonly Denomination[];
-  /** The GM's own notice: it says who has not answered. */
+  /** The GM's own notice: it says who has not answered or paid. */
   asGm: boolean;
   /** Reads again what waits. */
   again: () => void;
@@ -58,7 +58,8 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
       const no = value !== null && typeof value === 'object' && 'bought' in value && !value.bought ? (value as NotBought) : null;
       again();
       if (no) {
-        setRefused(no.why === 'coins' ? SHOP_WORDS.missing(words(no.missing)) : no.message);
+        const short = no.why === 'coins' && priceWords(coins, no.missing);
+        setRefused(short && asGm ? `${who.name} needs ${short} more.` : no.why === 'coins' ? SHOP_WORDS.missing(words(no.missing)) : no.message);
         return null;
       }
       onClose();
@@ -117,7 +118,7 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
       return {
         body: (
           <>
-            {first('has not answered.', null)}
+            {first('has not paid.', null)}
             <p className="inn-wait__row">
               <span>Stayed</span> <b>{nightsWords(left.nights)}</b>
             </p>

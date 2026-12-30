@@ -88,8 +88,8 @@ describe('the log of a night', () => {
   // Purpose: the log says whose room was given up and why it matters: a night in it was not paid.
   it('says a room given up, and little when its record can not be read', () => {
     const told = { gaveUp: { who: 'wren', name: 'Reed bed' } };
-    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'left' }, told, { targetTable: 'town_rooms' })).toBe('You gave up a room for Wren, with a night not paid: Reed bed.');
-    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'left' }, null, { targetTable: 'town_rooms' })).toBe('You gave up a room for a character, with a night not paid: a room.');
+    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'unpaid' }, told, { targetTable: 'town_rooms' })).toBe('You gave up a room for Wren, with a night not paid: Reed bed.');
+    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'unpaid' }, null, { targetTable: 'town_rooms' })).toBe('You gave up a room for a character, with a night not paid: a room.');
   });
   it("says the GM's hours, and that they were taken away", () => {
     const hours = { settings: { dawnAndDusk: { dawn: 18000, dusk: 72000 } } };

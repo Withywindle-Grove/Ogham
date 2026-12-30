@@ -6,6 +6,8 @@
 //      mark changes nothing, and the same request twice gives the room up once.
 //   2. Paid and given up at the same moment: one of the two counts and the other is refused in words, so nobody pays for a
 //      room that they have just given up.
+//   3. Another player's own signal stays as it was when a room is given up, and when that is undone; the campaign's says
+//      nothing of the place or a rest.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { tagged } from './sendTwice.ts';
 import { runSql } from './sqlQuery.mjs';
@@ -63,7 +65,7 @@ describe('a room with a night not paid, given up', () => {
     expect([await how(), await lines()]).toEqual([null, 0]);
     const request = crypto.randomUUID();
     expect([must(await giveUp(world.playerA, request)), must(await giveUp(world.playerA, request))]).toEqual([room, room]);
-    expect([await how(), await lines(), await herons()]).toEqual(['left', 1, 9]);
+    expect([await how(), await lines(), await herons()]).toEqual(['unpaid', 1, 9]);
     // From the log, by its player: another player can't, and the room is open again.
     const line = must(await world.admin.from('events').select('id').eq('campaign_id', campaignId).eq('type', 'lodging.giveUpRoom').single()).id as string;
     const undo = (person: Person) => tagged(person, 'event.undo', crypto.randomUUID()).rpc('undo_request', { event_id: line });
@@ -72,12 +74,30 @@ describe('a room with a night not paid, given up', () => {
     expect([await how(), await herons()]).toEqual([null, 9]);
   });
 
+  it('tells the device of its own player and nobody else, when given up and when that is undone', async () => {
+    type Tick = { user_id: string | null; tick: number; place_at: number; rest_at: number };
+    const ticks = async () => must(await world.admin.from('campaign_ticks').select('user_id, tick, place_at, rest_at').eq('campaign_id', campaignId)) as Tick[];
+    const of = (rows: Tick[], user: string) => rows.find((r) => r.user_id === user);
+    // The campaign's bare count moves with every line of anybody; where and how all are must not (as in town-2270-share).
+    const whole = (rows: Tick[]) => rows.filter((r) => r.user_id === null).map((r) => [r.place_at, r.rest_at]);
+    const line = async () => must(await world.admin.from('events').select('id').eq('campaign_id', campaignId).eq('type', 'lodging.giveUpRoom').order('seq', { ascending: false }).limit(1).single()).id as string;
+    const steps = [() => giveUp(world.playerA), async () => tagged(world.playerA, 'event.undo', crypto.randomUUID()).rpc('undo_request', { event_id: await line() })];
+    for (const [at, step] of steps.entries()) {
+      const before = await ticks();
+      expect((await step()).error, `step ${at}`).toBeNull();
+      const after = await ticks();
+      expect([whole(after), of(after, world.playerB.id)], `step ${at}`).toEqual([whole(before), of(before, world.playerB.id)]);
+      expect(of(after, world.playerA.id)?.tick ?? 0, `step ${at}`).toBeGreaterThan(of(before, world.playerA.id)?.tick ?? 0);
+    }
+    expect(await how()).toBeNull();
+  });
+
   it('is paid or given up, never both, when two devices answer at the same moment', async () => {
     for (let round = 0; round < 6; round++) {
       const before = { herons: await herons() };
       const [paid, gave] = await Promise.all([pay(world.playerA), giveUp(world.gm)]);
       expect([paid.error, gave.error].filter((error) => error !== null).map((error) => error!.code)).toEqual(['GR427']);
-      expect([await how(), await herons()]).toEqual(paid.error ? ['left', before.herons] : [null, before.herons - 3]);
+      expect([await how(), await herons()]).toEqual(paid.error ? ['unpaid', before.herons] : [null, before.herons - 3]);
       await world.admin.from('town_rooms').update({ ended_by: null, ended_seconds: null }).eq('id', room);
       await world.admin.from('town_nights').delete().eq('room_id', room);
       await world.admin.from('town_rooms').delete().eq('id', room);

@@ -142,7 +142,7 @@ for (const width of [1180, 375] as const) {
         await clean(page);
         await dawn.getByRole('textbox', { name: 'Dawn: hour' }).fill('23');
         await page.getByRole('button', { name: 'Set dawn and dusk' }).click();
-        await expect(page.getByRole('alert')).toHaveText('Dawn comes before dusk.');
+        await expect(page.getByRole('alert')).toHaveText('Dawn must come before dusk.');
         await shot(page, 'dawn-and-dusk-wrong');
         await clean(page);
         await dawn.getByRole('textbox', { name: 'Dawn: hour' }).fill('7');

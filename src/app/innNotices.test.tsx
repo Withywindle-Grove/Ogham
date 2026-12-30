@@ -11,10 +11,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCoin } from '../modules/inventory/purse.ts';
 import { carrierOf, coinsOf } from '../testing/scenarios/buying.ts';
-import { clockTo, dawn, giveUp, paidDue } from '../testing/scenarios/dawns.ts';
+import { clockTo, dawn, giveUp, notices, paidDue } from '../testing/scenarios/dawns.ts';
 import { go } from '../testing/scenarios/inTown.ts';
 import { ask, type Inns, REST, shareWith, taken, type Way } from '../testing/scenarios/inns.ts';
-import { allLeave, answered, asked } from '../testing/scenarios/leavings.ts';
+import { allLeave, answered, asked, comeBack } from '../testing/scenarios/leavings.ts';
 import { atHome, ATTIC, COMMON, daysDue, lives, SILK } from '../testing/scenarios/living.ts';
 import type { Who } from '../testing/scenarios/scenario.ts';
 import { standInWorld, type StandInWorld } from '../testing/standInWorld.ts';
@@ -164,7 +164,7 @@ describe('a night not paid (M96)', () => {
     expect(within(dialog).getByText(`${WREN} has not paid.`)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Give up the room' }));
     expect(await screen.findByText(`${WREN} gave up The attic.`)).toBeTruthy();
-    expect((await s.ctx.stored('town_rooms', { id }))[0]!.ended_by).toBe('left');
+    expect((await s.ctx.stored('town_rooms', { id }))[0]!.ended_by).toBe('unpaid');
     expect(await coinsOf(s.ctx, m.h.wren)).toEqual({ heron: 10 });
   });
 
@@ -277,6 +277,30 @@ describe('a room left behind (M94, M95, M144)', () => {
     expect(await screen.findByRole('button', { name: 'Keep the room for 4 nights, 12 herons' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Less/ }));
     expect(await screen.findByText('3 nights are over since the start.')).toBeTruthy();
+  });
+
+  // Purpose: back in the town with a night due and the question still open, the room has one notice, the question: until it
+  // is answered no dusk ends the room, so "Pay by nightfall" would be false. Answered, the night asks.
+  it('asks about one room once, the question first', async () => {
+    await withRoom(2);
+    await clockTo(s.ctx, m, dawn(1));
+    await allLeave(s.ctx, m);
+    await comeBack(s.ctx, m);
+    expect([(await notices(s.ctx, 'playerA', m)).length, (await asked(s.ctx, 'playerA', m)).length]).toEqual([1, 1]);
+    await open('playerA');
+    await tile(`Does ${WREN} keep the room?`);
+    expect(screen.queryByRole('button', { name: `${WREN}’ room is not paid.` })).toBeNull();
+  });
+
+  // Purpose: the GM who pays for a character with too little coin reads who needs more, not "You".
+  it('tells the GM who needs more coins', async () => {
+    await withRoom(3);
+    await allLeave(s.ctx, m);
+    const { user } = await open('gm');
+    await user.click(await tile(`Does ${WREN} keep the room?`));
+    await user.click(await screen.findByRole('button', { name: /^More/ }));
+    await user.click(await screen.findByRole('button', { name: /^Keep the room for/ }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(new RegExp(`^${WREN} needs \\d+ herons? more\\.$`));
   });
 
   // Purpose (M95): a room paid afterwards has one button, the sum of the nights slept; it can't be kept or given up.

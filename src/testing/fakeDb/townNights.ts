@@ -241,7 +241,7 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
     const shut = changes.some((e) => {
       // private.town_room_given_up_undone, and private.town_room_rules: another room was taken since.
       const given = e.type === 'lodging.giveUpRoom' ? tables.town_rooms!.find((r) => r.id === e.target_id) : undefined;
-      if (given) return liveRooms(given.campaign_id).some((r) => r.actor_id === given.actor_id && r !== given) || next(given.campaign_id, Number(given.ended_seconds), 'dusk') <= parts.clock(given.campaign_id);
+      if (given) return !inTown(given) || liveRooms(given.campaign_id).some((r) => r.actor_id === given.actor_id && r !== given) || next(given.campaign_id, Number(given.ended_seconds), 'dusk') <= parts.clock(given.campaign_id);
       const day = e.target_table === 'lifestyle_days' && (e.before as Row | null)?.what === 'due' ? days().find((d) => d.id === e.target_id) : undefined;
       if (day) return day.undone === true || next(day.campaign_id, Number(day.at_seconds), 'dusk') <= parts.clock(day.campaign_id);
       const night = e.target_table === 'town_nights' && (e.before as Row | null)?.what === 'due' ? nights().find((n) => n.id === e.target_id) : undefined;
@@ -278,7 +278,7 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
     const room = liveRooms(campaign).find((r) => r.id === id && r.actor_id === actor);
     if (!room || !sumOf(room.id)) return no('No night is due for that room now. Nothing changed.', 'GR427');
     if (!inTown(room)) return no(`${String(guest.name)} isn't in that town.`);
-    parts.write('town_rooms', room, { ended_by: 'left', ended_seconds: parts.clock(campaign), updated_at: new Date().toISOString() }, tag, {
+    parts.write('town_rooms', room, { ended_by: 'unpaid', ended_seconds: parts.clock(campaign), updated_at: new Date().toISOString() }, tag, {
       type: 'lodging.giveUpRoom', reason: JSON.stringify({ gaveUp: { who: actor, name: String(room.name).slice(0, 120) } }),
     });
     return { data: room.id, error: null };
