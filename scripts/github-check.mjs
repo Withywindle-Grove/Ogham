@@ -61,7 +61,7 @@ const REPO = 'Withywindle-Grove/Ogham';
 export const FULL_CHECK_JOBS = ['check', 'check part static', 'check part tests 1/3', 'check part tests 2/3', 'check part tests 3/3'];
 
 /** The jobs of check.yml that together are the database tests, and the one that sums them up. */
-export const DATABASE_JOBS = ['database', 'database shard 1/3', 'database shard 2/3', 'database shard 3/3'];
+export const DATABASE_JOBS = ['database', 'database shard 1/4', 'database shard 2/4', 'database shard 3/4', 'database shard 4/4'];
 
 /** The name `database` has in a run started with check_only, which leaves the database tests out. */
 export const DATABASE_LEFT_OUT = 'database (left out)';

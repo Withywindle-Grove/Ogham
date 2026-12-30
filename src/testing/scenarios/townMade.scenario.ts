@@ -7,7 +7,7 @@ import { answerShopAsk } from '../../modules/requests/townOrders.ts';
 import { bought, buy, packOf, purchase, refusal, sentences, STALL, undoBuy } from './buying.ts';
 import { go } from './inTown.ts';
 import { allOf, answer, ask, asksAt, asksOf, askWords, atTheForge, boughtAsk, buyRefused, drop, FORGE, gmAsks, gmNotices, morning, now, order, packsRead, refTo, time, undo } from './orders.ts';
-import { leaksIn, partsOf, type Scenario, type Who } from './scenario.ts';
+import { leaksIn, partsOf, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { eye, SMITHY } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2262 (…_town_2262_made.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2262-made.test.ts' });
@@ -26,6 +26,13 @@ const LAMP = thing('Eel-oil lamp', {
   description: 'It smells of eel.', madeValue: { heron: 1 }, modifiers: [{ custom: true, name: 'Dented', words: 'One side is flat.', effects: {} }], fields: { Burns: 'Six hours' }, gmOnly: ['notes'], notes: 'Stolen from the abbey',
 }, { weightCoin: 30, slots: 2 });
 const LAMP_SECRETS = ['abbey', 'gmOnly'];
+/** Nothing that a player reads now, the log and the packs too, holds one of these words. */
+const noneRead = async (ctx: ScenarioContext, m: Awaited<ReturnType<typeof atTheForge>>, secrets: string[], when: string) => {
+  for (const who of ['playerA', 'playerB'] as Who[]) {
+    const read = (await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' ') + (await packsRead(ctx, who, m)) + JSON.stringify(await asksOf(ctx, m, who));
+    expect(leaksIn(read, secrets), `${when}, ${who} (${ctx.side})`).toEqual([]);
+  }
+};
 
 export const scenarios: Scenario[] = [
   {
@@ -63,12 +70,7 @@ export const scenarios: Scenario[] = [
     mirrors: mirrors('private.made_line, private.made_line_shown, private.land_bought, private.check_face'),
     async run(ctx) {
       const m = await atTheForge(ctx);
-      const quiet = async (when: string, secrets = KEY_SECRETS) => {
-        for (const who of ['playerA', 'playerB'] as Who[]) {
-          const read = (await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' ') + (await packsRead(ctx, who, m)) + JSON.stringify(await asksOf(ctx, m, who));
-          expect(leaksIn(read, secrets), `${when}, ${who} (${ctx.side})`).toEqual([]);
-        }
-      };
+      const quiet = (when: string) => noneRead(ctx, m, KEY_SECRETS, when);
       const id = await askWords(ctx, m, WORDS);
       await answer(ctx, m, id, { price: { heron: 1 }, days: 1, made: KEY });
       expect((await asksOf(ctx, m))[0], ctx.side).toMatchObject({ name: 'Green key', thing: { name: 'Green key', identified: false, noticed: 'It is always cold.', weightCoin: 10, details: { looks: 'Green with age', fields: { Age: 'Very old' } }, conditions: [] } });
@@ -94,11 +96,18 @@ export const scenarios: Scenario[] = [
         expect(await undo(ctx, who, m, id, type), `${type} (${ctx.side})`).toBeNull();
         await quiet(`${type} undone`);
       }
-      const plain = await askWords(ctx, m, WORDS);
-      await answer(ctx, m, plain, { price: { heron: 1 }, days: 0, made: LAMP });
-      await quiet('the lamp offered', LAMP_SECRETS);
-      await boughtAsk(ctx, 'playerA', m, plain, { heron: 1 });
-      await quiet('the lamp bought', LAMP_SECRETS);
+    },
+  },
+  {
+    says: "the GM's notes and hidden fields of a made thing that players know by its name are in no player's read or line either, offered or bought (L7)",
+    mirrors: mirrors('private.made_line, private.made_line_shown, private.land_bought'),
+    async run(ctx) {
+      const m = await atTheForge(ctx);
+      const id = await askWords(ctx, m, WORDS);
+      await answer(ctx, m, id, { price: { heron: 1 }, days: 0, made: LAMP });
+      await noneRead(ctx, m, LAMP_SECRETS, 'the lamp offered');
+      await boughtAsk(ctx, 'playerA', m, id, { heron: 1 });
+      await noneRead(ctx, m, LAMP_SECRETS, 'the lamp bought');
     },
   },
   {
