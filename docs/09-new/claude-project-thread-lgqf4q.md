@@ -1,3 +1,3 @@
-- 2026-12-30 — [ui] Creation's Details asks for a lifespan beside age, height and weight (Francis, card: "Add a roll"; #2611) — a kindred's page prints the dice; the drawing, 122-1, waits for his approval.
-- 2026-12-30 — [packs] A pair of kindred and class that a book only calls rare shows the book's word and needs no approval (Francis, card: "Show only the book's word"; #2678) — changes cs-3 for a pack that carries the word; `soft: true` works as before.
-- 2026-12-30 — [words] The Class step says that a second class is kept by hand (Francis, card: two classes "Not now"; #2679) — the line goes when #2570 is built.
+- 2026-12-30 — [ui] Creation's Details asks for a lifespan beside age, height and weight (Francis, card: "Add a roll"; #2611) — a kindred's page prints the dice; approved as drawn in 122-1 (card, 12:54 UTC).
+- 2026-12-30 — [packs] A pair of kindred and class that a book only calls rare shows the book's word and needs no approval (Francis, card: "Show only the book's word"; #2678) — changes cs-3 for a pack that carries the word; `soft: true` works as before; the words are "Rare" and "Occasional" (card, 12:54 UTC, "Yes, but plainer words").
+- 2026-12-30 — [words] The Class step says that a second class is kept by hand (Francis, card: two classes "Not now"; #2679) — approved as drawn in 122-3; the line goes when #2570 is built.
