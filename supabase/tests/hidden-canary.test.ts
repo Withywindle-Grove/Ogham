@@ -91,7 +91,8 @@
 //      its row names in the read that must tell it; and each sweep on the way reads a shown row.
 //   S4 A player whom the GM has removed (#2453) gets from each of those reads what an outsider gets, and no direct write
 //      and no other function they may call changes a row of the campaign. The tables and functions come from the
-//      database's own lists, and the player reads them before the removal.
+//      database's own lists, and the player reads them before the removal. A repeated request gets the same access check
+//      as the first (#2487).
 //
 // The sequences of their own (#1631), one each, not an order of steps, and never told:
 //   homebrew   a homebrew item masked only by `startsUnidentified`, saved, changed and deleted (#1584);
@@ -166,6 +167,7 @@ import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, 
 import { keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
+import { tagged } from './sendTwice.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -1555,6 +1557,12 @@ describe('the hidden-values canary (#1496)', () => {
     expect(declined.error).toBeNull();
     const waiting = await put('actors', { kind: 'pc', name: 'Teasel', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'pending' });
 
+    // One request of the player's own, sent again with its own id (#2487).
+    const asking = crypto.randomUUID();
+    const ask = () => tagged(world.playerA, 'test.repeat', asking).rpc('request_sheet_change', { actor: world.wrenId, field: 'level', label: 'Level', to_value: 3 });
+    const asked = must(await ask()) as { id: string };
+    expect(must(await ask())).toMatchObject({ id: asked.id });
+
     // An outsider is the measure: what anyone signed in may read, and no more.
     const outside = { rows: await rowsRead(world.outsider), said: await answers(world.outsider) };
     const before = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
@@ -1574,6 +1582,7 @@ describe('the hidden-values canary (#1496)', () => {
     must(await world.gm.db.from('actors').update({ approval: 'approved' }).eq('id', waiting).select('id').single());
     expect(must(await world.admin.from('actors').select('owner_user_id, approval').eq('id', waiting).single())).toEqual({ owner_user_id: world.playerA.id, approval: 'approved' });
 
+    expect((await ask()).error).toMatchObject({ code: '42501' });
     const after = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
     expect(more(after.said)).toEqual([]);
     const [outsiders, theirs] = [await answers(world.outsider, waiting), await answers(world.playerA, waiting)];

@@ -106,18 +106,17 @@ describe('a kindred’s chance, and a class that replaces its traits (cs-4)', ()
     ]);
   });
 
-  // 2 in 8 is 25%, and 1 in 8 is 13% (rounded).
   it.each(['reed-hand', 'mire-guide'])('keeps the kindred’s chance in the Skills book for a class that keeps its traits (%s)', async (classRef) => {
-    expect(await harkPage(classRef)).toMatch(/25% or lower/);
+    expect(await harkPage(classRef)).toMatch(/2-in-8/);
   });
 
   it('gives such a class the base chance in the Skills book', async () => {
-    expect(await harkPage('mire-digger')).toMatch(/13% or lower/);
+    expect(await harkPage('mire-digger')).toMatch(/1-in-8/);
   });
 
   it('never says a class’s own chance is the kindred’s', async () => {
     const page = await harkPage('mire-listener');
-    expect(page).toMatch(/25% or lower/);
+    expect(page).toMatch(/2-in-8/);
     expect(page).not.toMatch(/race|kindred/i);
   });
 });

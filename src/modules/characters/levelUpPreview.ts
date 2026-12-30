@@ -77,7 +77,7 @@ export interface PreviewAbility {
   note: string;
   /** Its uses at the new level, for the pips; null without. */
   uses: { count: number; per: string } | null;
-  /** What changes, "6+ on d6 → 5+ on d6"; null for New. */
+  /** What changes, "6+ on 1d6 → 5+ on 1d6"; null for New. */
   change: string | null;
   /** The garb's items, given free into the pack (lu-27). */
   itemIds?: string[];
@@ -173,7 +173,7 @@ function usesAt(ability: Record<string, unknown>, level: number): { count: numbe
   return typeof count === 'number' && Number.isInteger(count) && count > 0 ? { count, per } : null;
 }
 
-/** What an ability's own table changes between two levels: "6+ on d6 → 5+ on d6"; null when nothing does. */
+/** What an ability's own table changes between two levels: "6+ on 1d6 → 5+ on 1d6"; null when nothing does. */
 function tableChange(rows: unknown, from: number, to: number): string | null {
   const a = rowAtLevel(rows, from);
   const b = rowAtLevel(rows, to);

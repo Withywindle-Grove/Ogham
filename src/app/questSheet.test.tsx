@@ -415,15 +415,14 @@ describe('Adventure beside it (9; 97-P35)', () => {
     expect(own.getByText('BF')).toBeTruthy();
     expect(sheet.getByText('Hold your breath first.')).toBeTruthy();
     expect(sheet.queryByText(/Moss|Bryn/)).toBeNull();
-    // The Player tab's Skills book says the same chance as a percent (ptb-3): 4 of the 6 faces.
+    // The Player tab's Skills book says the same chance as its roll (#2532).
     await user.keyboard('{Escape}');
     await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: 'Character' }));
     await user.click(await screen.findByRole('button', { name: 'Skills' }));
     const skills = within(await screen.findByRole('dialog', { name: 'Skills' }));
     await user.click(await skills.findByRole('button', { name: 'Hark' }));
-    expect(skills.getByRole('article', { name: 'Hark' }).textContent).toContain('67% or lower');
-    expect(skills.getByRole('article', { name: 'Hark' }).textContent).toContain('Succeeds on a 3+, roll 1d6');
+    expect(skills.getByRole('article', { name: 'Hark' }).textContent).toContain('3+ on 1d6');
   });
 });
 

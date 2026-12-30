@@ -315,5 +315,7 @@ export const deleteFieldSentence: LogSentence = (_entry, { by, field }) => by(`d
 
 export const useLayoutSentence: LogSentence = (entry, { by }) => {
   const count = entry.events.filter((e) => e.targetTable === 'field_definitions').length;
+  // A layout that only asks for HP adds no field (#2572).
+  if (count === 0) return by('set character creation to ask for hit points');
   return by(`added ${count === 1 ? 'a field' : `${count} fields`} from a sheet layout`);
 };

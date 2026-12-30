@@ -2,7 +2,8 @@
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
 import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
-import { classSkillScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { situationScale, type TargetAtTimes } from '../library/skillTargets.ts';
+import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
@@ -453,6 +454,8 @@ export interface AttackRoll {
    * one (as-1: never roll-high-and-add). False for damage and for a to-hit that adds to a bonus.
    */
   againstTarget: boolean;
+  /** The damage of a light's fuel is its fire's, once lit, not the flask's ("d8 fire damage, if lit"; Francis, 30 Dec 2026). */
+  burning?: true;
   /** What a condition on the weapon does to the whole damage, in words ("halved, at least 1"; PKT6); null for nothing, and to hit. */
   limits: string | null;
   /**
@@ -504,6 +507,8 @@ export function weaponRolls(
     attack?: AttackPart | null;
     /** Where the die comes from when it isn't the weapon's own (a mode's die: "Ember arrows"). */
     damageSource?: string | null;
+    /** It is what a light burns (`fuelIds`), so its damage is from the fire. */
+    burning?: boolean;
     /** The weapon's magic as the viewer may see it (weaponMagic). */
     magic?: WeaponMagic;
     /** The character's weapon skill for it (as-4, as-7; weaponPenalty): a row "Specialised" in both rolls, a penalty to hit, or both. */
@@ -563,7 +568,7 @@ export function weaponRolls(
     const attack = merged(rulesSets).attack;
     const damageScore = isRecord(attack) ? text(attack.damageScore) : '';
     const damageRow = damageScore ? filled[`abilityModifiers.${damageScore}`] : undefined;
-    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (text(item.name) || 'Weapon'));
+    const dieRow = ruleDie ? (damageReason ?? 'Every weapon') : (options.damageSource ?? (options.burning ? 'Fire' : text(item.name) || 'Weapon'));
     const damage = kinds.length > 0 ? kinds : [null];
     const built = damage.map((kind): AttackRoll => {
       const adds: AttackPart[] = [];
@@ -577,7 +582,7 @@ export function weaponRolls(
       adds.push(...skill.damage, ...magic.parts);
       parts.push(...adds.map((p) => ({ label: p.label, value: signed(p.value) })), ...marked.damageRows);
       const sum = [...adds, ...marked.damage].reduce((n, p) => n + p.value, 0);
-      return { roll: 'damage', dice: die, line: `Roll ${die}${rollAdds(sum)} for damage${suffix(kind)}`, adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits: marked.limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts };
+      return { roll: 'damage', dice: die, line: `Roll ${die}${rollAdds(sum)} for ${options.burning ? 'fire damage, if lit' : 'damage'}${suffix(kind)}`, ...(options.burning ? { burning: true as const } : {}), adds: sum, which: kinds.length < 2 ? null : kind, againstTarget: false, limits: marked.limits, lineNote: null, notes: [...marked.notes, ...magic.damageNotes], parts };
     });
     // Both kinds alike: one damage roll, without "in melee" or "as a missile".
     const alike = built.length === 2 && JSON.stringify(built[0]!.parts) === JSON.stringify(built[1]!.parts);
@@ -598,8 +603,8 @@ interface SkillRow {
   chance: SkillChance | null;
   /** The GM rolls it secretly (the class's gmRolls, or the rules set skill's). */
   gmRolls: boolean;
-  /** What the race says beside it ("5 when foraging"; fills.ts raceNotes); absent when it says nothing. */
-  raceNote?: string;
+  /** Targets that hold only in a situation (#2532; fills.ts skillTargetsAtTimes), in the skill's own style: "5+", "foraging". */
+  atTimes?: readonly { shown: string; when: string }[];
   /** The race's number is the one that counts (sr-2: a kindred's change shows as a tag). */
   byRace?: boolean;
   /** Present when its figure is typed in Edit (#1846): the setting's own; null when it gives none. */
@@ -646,8 +651,8 @@ export { skillOdds };
 /**
  * A character's skills at this level in two groups (sr-2): **everyone's** (the rules set's `skills`, in its order and
  * by its names) and then **the class's own** (the rest, in the order the class names them). Each in the pack's
- * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `notes` what the race
- * says beside each; `byRace` when the race's number is the one that counts.
+ * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `targets` those that
+ * hold only in a situation (one equal to the skill's own figure says nothing); `byRace` when the race's number is the one that counts.
  * One row for two skills that are one (plf-1 to plf-3): a class skill an everyone's skill names in `fill.best`
  * (`refs.bests`, fills.ts skillBests) has no row while its value is comparable; the everyone's row carries it in
  * `hides`, is a GM roll when either is, and says `fromClass` when the class's chance is the one used. Otherwise both
@@ -658,7 +663,7 @@ export { skillOdds };
 export function skillsOf(
   filled: Filled,
   klass: Record<string, unknown> | null,
-  notes: Readonly<Record<string, string>> = {},
+  targets: Readonly<Record<string, readonly TargetAtTimes[]>> = {},
   rulesSets: readonly Record<string, unknown>[] = [],
   refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures } = {},
 ): Skill[] {
@@ -686,10 +691,10 @@ export function skillsOf(
     const def = ofEveryone.get(code);
     const value = figures[`skills.${code}`]!;
     // Everyone's skill reads its own die and roll; the class's own, the class's (or its own die in `skills.dice`, F11).
-    const scale = def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, code);
+    const scale = situationScale(rulesSets, klass)(code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
     const given = givenOf(code, scale, shown);
-    const raceNote = notes[`skills.${code}`];
+    const atTimes = (Object.hasOwn(targets, code) ? targets[code]! : []).map((t) => ({ shown: skillOdds(t.value, scale.die, scale.rollMode).shown, when: t.when })).filter((t) => t.shown !== shown);
     const fill = def && isRecord(def.fill) ? def.fill : {};
     const raceValue = num(raceTargets[code]) ?? (isRecord(fill.races) && refs.raceRef ? num(fill.races[refs.raceRef]) : null);
     const byRace = def !== undefined && given === undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
@@ -704,7 +709,7 @@ export function skillsOf(
       gmRolls: gm.includes(code) || def?.gmRolls === true,
       group,
       ...(given === undefined ? {} : { given }),
-      ...(raceNote ? { raceNote } : {}),
+      ...(atTimes.length > 0 ? { atTimes } : {}),
       ...(byRace ? { byRace } : {}),
       ...(words ? { text: words } : {}),
       ...(words && blocks ? { textBlocks: blocks } : {}),

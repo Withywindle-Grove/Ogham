@@ -2,7 +2,7 @@
 // …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
-// mirrors: private.book_block from 20270102000410_scene_2415_small_arrow_rows.sql
+// mirrors: private.book_block from 20270102001270_scene_2415_small_arrow_rows.sql
 // mirrors: private.place_row_words from 20261226021635_scene_2092_table_titles.sql
 // mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
 // mirrors: private.carry_place_rows from 20261226021613_fix_1956_split_shows.sql

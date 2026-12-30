@@ -137,12 +137,12 @@ describe('a skill and the title typed in Edit', () => {
     const book = await screen.findByRole('dialog', { name: 'Skills' });
     await user.click(within(book).getByRole('button', { name: 'Hark' }));
     // 4 or more on d6, over the setting's own.
-    expect(book.querySelector('.book-page__chance')!.textContent).toBe('50% or lower');
+    expect(book.querySelector('.book-page__chance')!.textContent).toBe('4+ on 1d6');
     const rows = rowsIn(book);
-    expect(rows[0]).toEqual(['Typed in Edit', '50%']);
+    expect(rows[0]).toEqual(['Typed in Edit', '4+']);
     expect(rows[1]![0]).toBe('Your setting');
-    expect(rows[1]![1]).toMatch(/^\d+%$/);
-    expect(rows[1]![1]).not.toBe('50%');
+    expect(rows[1]![1]).toMatch(/^\d+\+$/);
+    expect(rows[1]![1]).not.toBe('4+');
   });
 
   // Purpose: the full sheet says the typed title, and a tap opens the setting's own under it.
