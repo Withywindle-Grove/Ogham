@@ -1,7 +1,7 @@
 // The pack checker's notes on the Magic tab's fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"):
 // an icon the app lacks, a patron's `kind` or a disfavour's `ruleId` that points to nothing, a wrong `onFailure`, `when`
-// or `usage`, a wrong `reversed.text` (#1293), a `magic.sections` heading the chapter lacks, a patron's picture with no
-// artist, and an item's `spells` that is no list of ids or names a spell the pack lacks (#2139). Notes only: the app falls
+// or `usage`, a wrong `reversed.text` (#1293), a `magic.sections` heading the chapter lacks or has
+// more often than it is marked (#2287), a patron's picture with no artist, and an item's `spells` that is no list of ids or names a spell the pack lacks (#2139). Notes only: the app falls
 // back, nothing blocks an import, and the exit code stays. The picture itself is checked by pack-pf6-pictures.mjs.
 //
 // Used by scripts/check-pack.mjs; tested in scripts/pack-magic-tab.test.mjs with invented packs.
@@ -16,13 +16,15 @@ const words = (value) => (typeof value === 'string' ? value.trim() : '');
 const entries = (value) => (Array.isArray(value) ? value.filter(isObject) : []);
 const label = (entry) => words(entry.id) || words(entry.name) || '(no id)';
 const isCount = (value) => Number.isInteger(value) && value > 0;
+/** Each of the words with how often it is there. */
+const tally = (list) => list.reduce((found, word) => found.set(word, (found.get(word) ?? 0) + 1), new Map());
 const isWords = (value) => Array.isArray(value) && value.every((v) => words(v) !== '');
 
-/** The headings of a rules set's magic chapter, as the chapter cuts them (magicChapter.ts). */
+/** The headings of a rules set's magic chapter, as the chapter cuts them (magicChapter.ts), each with how often it stands there. */
 function headingsOf(magic) {
   const source = typeof magic === 'string' || isRuleTextBlocks(magic) ? magic : isObject(magic) ? magic.text : undefined;
   const { value } = readRuleText(source);
-  return new Set(isObject(value) ? value.blocks.filter((b) => b.kind === 'h').map((b) => plainLinks(b.text).trim()) : []);
+  return tally(isObject(value) ? value.blocks.filter((b) => b.kind === 'h').map((b) => plainLinks(b.text).trim()) : []);
 }
 
 /** The reference panels a `ruleId` may name, open to players and not: the file's own and its rules sets'. */
@@ -114,9 +116,17 @@ export function magicTabNotes(file) {
       continue;
     }
     const headings = headingsOf(set.magic);
+    const marked = tally(entries(sections).map((section) => words(section.heading)));
+    for (const [heading, times] of marked) {
+      const stands = headings.get(heading) ?? 0;
+      if (stands > 1 && times === 1) notes.push(`${where}: "${heading}" stands ${stands} times in the chapter, and its one mark counts for all of them. To tell them apart, give one mark for each, in the chapter's order; "castingTypes": [] is every caster.`);
+      else if (stands > 1 && times !== stands) notes.push(`${where}: "${heading}" stands ${stands} times in the chapter and has ${times} marks; give one for each, in the chapter's order.`);
+    }
     for (const [i, section] of sections.entries()) {
       const heading = isObject(section) ? words(section.heading) : '';
-      if (!heading || !isWords(section.castingTypes) || section.castingTypes.length === 0) notes.push(`${where}, entry ${i + 1} should be { heading, castingTypes: [words] }.`);
+      // An empty list is a mark only where equal headings have one each: its own is for every caster.
+      const everyCaster = (headings.get(heading) ?? 0) > 1 && marked.get(heading) > 1;
+      if (!heading || !isWords(section.castingTypes) || (section.castingTypes.length === 0 && !everyCaster)) notes.push(`${where}, entry ${i + 1} should be { heading, castingTypes: [words] }.`);
       else if (!headings.has(heading)) notes.push(`${where}: "${heading}" isn't a heading in this rules set's magic chapter.`);
     }
   }

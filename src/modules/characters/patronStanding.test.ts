@@ -28,10 +28,21 @@ describe('character.setPatronStanding', () => {
     expect(setPatronStanding.allowed(player, wren)).toBe(false);
   });
 
+  const wordsWith = (more: Partial<LogNames> = {}) => {
+    const names = { characters: new Map([['wren', 'Wren']]), ...more } as unknown as LogNames;
+    return { names, who: 'Sam', by: (s: string) => `Sam ${s}.`, gm: 'Your GM', named: (map: Map<string, string>, id: unknown, fallback: string) => (typeof id === 'string' ? map.get(id) : undefined) ?? fallback } as unknown as LogWords;
+  };
+
+  // Purpose (#2190): the line names the patron by its pack's word, for that character alone.
+  it("says the patron by its pack's word", () => {
+    const entry = { main: { targetId: 'wren', after: { favoured: false } }, events: [] } as unknown as LogEntry;
+    expect(setPatronStanding.describe!(entry, wordsWith({ patronWords: new Map([['wren', 'circle']]) }))).toBe('Sam marked Wren disfavoured by their circle.');
+    expect(setPatronStanding.describe!(entry, wordsWith({ patronWords: new Map([['ash', 'circle']]) }))).toBe('Sam marked Wren disfavoured by their patron.');
+  });
+
   // Purpose: its log line says what changed: the switch, or the disfavour's words.
   it('words its log line', () => {
-    const names = { characters: new Map([['wren', 'Wren']]) } as unknown as LogNames;
-    const words = { names, who: 'Sam', by: (s: string) => `Sam ${s}.`, gm: 'Your GM', named: (map: Map<string, string>, id: unknown, fallback: string) => (typeof id === 'string' ? map.get(id) : undefined) ?? fallback } as unknown as LogWords;
+    const words = wordsWith();
     const entry = (after: Record<string, unknown>) => ({ main: { targetId: 'wren', after }, events: [] }) as unknown as LogEntry;
     expect(setPatronStanding.describe!(entry({ favoured: false }), words)).toBe('Sam marked Wren disfavoured by their patron.');
     expect(setPatronStanding.describe!(entry({ favoured: true }), words)).toBe('Sam marked Wren favoured by their patron.');

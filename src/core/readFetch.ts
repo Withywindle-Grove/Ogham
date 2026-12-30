@@ -10,7 +10,8 @@
 // 2. A read that fails for the server or the network is tried again, three tries in all: a busy server (502, 503,
 //    504), "too many requests" (429) or a request that could not be sent, so one bad moment doesn't stop a screen.
 //    Never a write or a database function: a command tried again keeps its own request id (commands.ts), and that
-//    is the caller's to do. (Not the failure of 5 December: that was a database function stopped at its time limit.)
+//    is the caller's to do; a deadlock's loser alone is sent again, by deadlockFetch.ts, below this one. (Not the
+//    failure of 5 December: that was a database function stopped at its time limit.)
 // 3. At most READS_AT_ONCE row reads are sent at the same time (ticket #724, pa-7); the rest wait their turn and go
 //    in the order they were asked. A screen still on today's path sends a burst of reads on open; the cap keeps seven
 //    devices from sending them all at once. Writes and database functions (commands among them) never wait: fetch
