@@ -34,6 +34,8 @@ export interface ThingRow {
   entry: number;
   /** The entry's words as the pack writes them, link marks read as their words. */
   text: string;
+  /** The line's own words where `text` isn't them, as for a thing a person holds ('' when it has none; #2285). */
+  look?: string;
   /** The item's id when the setting has it; null for a one-off. */
   itemId: string | null;
   /** The pack's `itemId` when the setting has no such item: kept, never dropped silently (the row is a one-off). */

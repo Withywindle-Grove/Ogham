@@ -42,6 +42,7 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { itemTable } from './fakeDb/itemTable.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
+import { underFoundLook } from './fakeDb/foundLook.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
@@ -7177,7 +7178,7 @@ export function createFakeDb(): FakeWorld {
    * stash in one request, every line `find.give` with one ids-only reason; the shape checked first; the purse's line
    * read by its readers alone. A row may be counted, and an animal given things (M5 of the Scene build, #1659).
    */
-  // mirrors: public.give_find from 20261226021638_scene_2113_sent_items_written_down.sql
+  // mirrors: public.give_find from 20270102001080_items_2285_found_look.sql
   const giveFind = (args: Row, header: Tag): Result => {
     // Like the database: every character's and the stash's purse is there (the stand-in makes them on first read).
     withPurseRows();
@@ -7247,7 +7248,7 @@ export function createFakeDb(): FakeWorld {
     for (const t of things) {
       const entry = typeof t.libraryEntryId === 'string' ? tables.library_entries.find((e) => e.id === t.libraryEntryId) : undefined;
       // private.copy_item_details, then private.keep_book_name: the name the send gives, without the item's own counting
-      // words, unless the item starts unidentified.
+      // words; one that starts unidentified takes the place's words as its look, where they tell nothing (#2285).
       const made = copyItemDetails(
         {
           id: newId('find-line'), campaign_id: campaign, location_id: stash?.id ?? null, actor_id: to, library_entry_id: entry?.id ?? null,
@@ -7259,7 +7260,7 @@ export function createFakeDb(): FakeWorld {
         tables,
       )!;
       const facts = Object.fromEntries(Object.entries(made.item_data as Row).filter(([key]) => key !== 'unitName' && key !== 'pluralName'));
-      const line: Row = entry && typeof t.name === 'string' && made.identified !== false && t.name.trim() !== made.name ? { ...made, name: t.name.trim(), item_data: facts } : made;
+      const line: Row = entry && typeof t.name === 'string' && made.identified !== false && t.name.trim() !== made.name ? { ...made, name: t.name.trim(), item_data: facts } : entry ? underFoundLook(tables, campaign, args.place, t, made, rowKeys) : made;
       Object.assign(line, storedLine(line, null));
       tables.inventory_lines.push(line);
       log('inventory_lines', null, structuredClone(line), tag);
@@ -7898,6 +7899,8 @@ export function createFakeDb(): FakeWorld {
         source_entry_id: source.source_entry_id,
         charges_hidden: source.charges_hidden,
         conditions: structuredClone(marksOn(source)),
+        // Its face and what is told of it (#2285); a line seeded without them has none.
+        ...Object.fromEntries(['identified', 'appears_as', 'noticed', 'revealed_fields'].flatMap((key) => (source[key] === undefined ? [] : [[key, structuredClone(source[key])]]))),
       })
       .select('id')) as Result;
     splittingLine = null;

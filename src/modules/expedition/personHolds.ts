@@ -56,6 +56,8 @@ export interface HeldThing {
    * row says them too (`name`), so the card, the Pack and the log say one name (#2075).
    */
   bookName?: string;
+  /** Any other line's own words: how the thing looks as found (#2285), sent beside its item; her row says the item's name. */
+  look?: string;
   /**
    * Her coin or a priced lump as a row of her sheet (EB4; `heldStates`): coin is sent as coin (`coins`, the setting's
    * keys only) and leaves her list once sent (sdq-1); a lump is a thing by its words (its `worth` the GM's, never sent as
@@ -187,9 +189,10 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     }
     const note = isObject(line) ? plainLinks(text(line.note)) : '';
     const magic = isObject(line) ? heldMagicOf(line) : null;
-    const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
+    const said = isObject(line) ? plainLinks(text(line.text)) : '';
+    const bookName = magic ? said : '';
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
-    things.push({ key, itemId: id, name: bookName || text(found.name) || id, ...countsOf(isObject(line) ? line : {}, bundle), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}), ...(bookName ? { bookName } : {}) });
+    things.push({ key, itemId: id, name: bookName || text(found.name) || id, ...countsOf(isObject(line) ? line : {}, bundle), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}), ...(bookName ? { bookName } : said ? { look: said } : {}) });
   }
   return { personId: person.packEntryId, things, treasure, missing };
 }

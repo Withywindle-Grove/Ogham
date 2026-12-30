@@ -123,7 +123,7 @@ export function setsInForce(tables: Pick<ItemCopyTables, 'campaign_packs' | 'lib
 }
 
 /** The item categories of those sets: what a category's word is read from. */
-const categoriesInForce = (tables: ItemCopyTables, campaign: unknown): Row[] =>
+export const categoriesInForce = (tables: ItemCopyTables, campaign: unknown): Row[] =>
   setsInForce(tables, campaign).flatMap(({ data }) => (Array.isArray(data.itemCategories) ? (data.itemCategories as unknown[]).filter(isObject) : []));
 
 /** The campaign's packs' copies of an option, each with its pack's stored choices. */
@@ -227,7 +227,7 @@ export function startsUnidentified(whole: Row, unidentified: ReadonlySet<string>
 }
 
 /** private.face_name with private.category_singular: the look, else the category's word, else the category tidied, else "Item". */
-function faceName(appears: string, category: string, categories: Row[]): string {
+export function faceName(appears: string, category: string, categories: Row[]): string {
   if (btrim(appears)) return btrim(appears).slice(0, 200);
   const said = (c: Row, key: string) => (typeof c[key] === 'string' ? (c[key] as string).trim() : '');
   const named = categories.find((c) => c.id === category && (said(c, 'singular') || said(c, 'name')));
