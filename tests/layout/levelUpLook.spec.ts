@@ -250,7 +250,7 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       // Alone takes longer, and the page says so before the number is changed.
       await sheet.getByRole('button', { name: 'Alone', exact: true }).click();
-      const longer = sheet.getByText(/^Your roll, × 2 alone: \d+ weeks\.$/);
+      const longer = sheet.getByText(/^× 2 alone: \d+ weeks\.$/);
       await longer.scrollIntoViewIfNeeded();
       await expect(longer).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/2514-alone-${end}.png` });
@@ -301,8 +301,10 @@ for (const size of SIZES) {
       await expect(mentors.locator('.section-heading')).toHaveCount(1);
       expect(await lookFaults(mentors)).toEqual([]);
       expect(await brokenWords(mentors.locator('.training__mentor-name'))).toEqual([]);
+      await expect(mentors.locator('.training__row').first()).toBeVisible();
       const off = await buttonsOffMiddle(mentors);
       expect(off.length).toBeGreaterThan(0);
+      if (size.width === 1180) expect(off).not.toContain(null);
       for (const px of off) expect(px ?? 0).toBeLessThanOrEqual(1);
       await mentors.evaluate((list) => list.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `test-results/layout-screens/2514-gm-mentors-${end}.png` });

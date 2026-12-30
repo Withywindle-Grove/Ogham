@@ -15,7 +15,7 @@ import { undoChange } from '../../src/core/undo.ts';
 import { rollEarlier, type EarlierPicks } from '../../src/modules/characters/earlierRoll.ts';
 import { levelsOwed, loadEarlierLevels, type EarlierLevels } from '../../src/modules/characters/earlierLevels.ts';
 import { confirmLevel, type LevellingCharacter } from '../../src/modules/characters/levelUpData.ts';
-import { EARLIER_LEVEL_CASES } from '../../src/testing/earlierLevelCases.ts';
+import { EARLIER_LEVEL_CASES, EARLIER_SPELL_CASES, EARLIER_SPELLS } from '../../src/testing/earlierLevelCases.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -289,7 +289,7 @@ describe('3. who may, and what is refused', () => {
   it('refuses a spell the setting rules don’t have', async () => {
     const file = readPackJson(JSON.stringify({
       format: 'tabletop-pack', formatVersion: 2, meta: { name: 'More fen signs', version: '1', kind: 'homebrew' },
-      spells: [{ id: 'marsh-door', name: 'Marsh Door' }],
+      spells: EARLIER_SPELLS,
     }));
     if (!file.ok) throw new Error(JSON.stringify(file));
     const packId = await as(world.gm, importPack, { pack: file.pack });
@@ -300,6 +300,11 @@ describe('3. who may, and what is refused', () => {
     await as(world.playerA, rollEarlier, { character: who, level: 2, picks: sign(['marsh-door']) });
     await as(world.playerA, rollEarlier, { character: who, level: 3, picks: sign(['cold-wick']) });
     expect((await sheet(who)).spell_book).toEqual(['cold-wick', 'marsh-door']);
+    // The cases the stand-in is held to as well (src/modules/characters/earlierLevels.test.ts).
+    for (const { what, level, spells, said } of EARLIER_SPELL_CASES) {
+      const { error } = await call(world.playerA, args(await hero(), { kind: 'roll', at_level: level, picks: sign(spells) }));
+      expect(error?.message ?? null, what).toBe(said);
+    }
   }, 120_000);
 
   // Purpose: a request that arrives twice (a lost answer sent again) gets the row it made, and adds nothing.

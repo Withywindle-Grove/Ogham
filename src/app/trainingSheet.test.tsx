@@ -127,17 +127,17 @@ describe('the training sheet (75-D1 to D3)', () => {
   });
 
   // Purpose (story 43; the pack's alone factor): alone goes straight to the weeks, doubled, and says so before the number
-  // is changed; with a mentor nothing stands under a number not changed yet.
+  // is changed, with "Your roll" only after; with a mentor nothing stands under a number not changed yet.
   it('trains alone for twice the weeks', async () => {
     const user = userEvent.setup();
     const onAsk = vi.fn(async () => null);
     render(<TrainingSheet plan={PLAN} onClose={() => {}} onAsk={onAsk} />);
     await user.click(screen.getByRole('button', { name: 'Alone' }));
     expect(screen.queryByRole('dialog', { name: 'Mentors' })).toBeNull();
-    expect(screen.getByText('Your roll, × 2 alone: 4 weeks.')).toBeTruthy();
+    expect(screen.getByText('× 2 alone: 4 weeks.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'With a mentor' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Mentors' })).getAllByRole('button', { name: /^Pick / })[0]!);
-    expect(screen.queryByText(/Your roll/)).toBeNull();
+    expect(screen.queryByText(/Your roll|alone:/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Alone' }));
     await user.click(screen.getByRole('button', { name: 'Raise Weeks' }));
     expect(screen.getByText('Your roll, × 2 alone: 6 weeks.')).toBeTruthy();

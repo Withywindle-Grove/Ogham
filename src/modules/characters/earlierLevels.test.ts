@@ -2,7 +2,7 @@
 // database says the same levels (supabase/tests/earlier-rolls-2569.test.ts).
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
-import { EARLIER_LEVEL_CASES } from '../../testing/earlierLevelCases.ts';
+import { EARLIER_LEVEL_CASES, EARLIER_SPELL_CASES, EARLIER_SPELLS } from '../../testing/earlierLevelCases.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { levelsDone, levelsOwed, loadEarlierLevels, owedWords } from './earlierLevels.ts';
 import { DETAILS_KEY } from './kindredTables.ts';
@@ -70,6 +70,23 @@ describe('the character’s levels as read', () => {
     const found = await loadEarlierLevels(fake.db as unknown as Db, actor);
     if (found === null || found === 'unread') throw new Error('not read');
     expect(levelsOwed('roll', found)).toEqual(owed);
+  });
+});
+
+describe('the spells an earlier roll may give, on the stand-in', () => {
+  // Purpose: the stand-in refuses and takes the same spells as the real database, with the same words first.
+  it.each(EARLIER_SPELL_CASES)('$what', async ({ level, spells, said }) => {
+    const fake = createFakeDb();
+    const gm = fake.addPerson('gm@example.test');
+    const campaign = fake.addCampaign('The Reed Marches', gm);
+    const actor = fake.addCharacter(campaign, 'Wren', { ownerId: gm });
+    Object.assign(fake.tables.actors.find((a) => a.id === actor)!, { approval: 'approved', status: 'active', level: 3, classes: [{ classRef: 'lantern-warden', level: 3, xp: 0 }], spell_book: ['cold-wick'] });
+    fake.tables.campaign_packs.push({ campaign_id: campaign, pack_id: 'fen' });
+    for (const spell of EARLIER_SPELLS) fake.tables.library_entries.push({ id: `spell-${spell.id}`, pack_id: 'fen', kind: 'spell', pack_entry_id: spell.id, name: spell.name, data: spell });
+    fake.signInAs(gm);
+    const picks = { roll: { steps: [{ table: 'new-sign', row: '7–8' }] }, spells, words: ['Fen signs: a roll'] };
+    const { error } = await (fake.db as unknown as Db).rpc('roll_earlier_level', { campaign, actor, kind: 'roll', class_at: 0, at_level: level, picks });
+    expect(error?.message ?? null).toBe(said);
   });
 });
 

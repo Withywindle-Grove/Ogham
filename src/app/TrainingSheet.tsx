@@ -136,8 +136,8 @@ export function TrainingSheet({
   }
 
   const dice = opening.dice;
-  // Training alone takes more weeks than the roll says: told from the start, before the number is changed.
-  const longer = alone && rule.alone && rule.alone.weeksTimes !== 1 ? `Your roll, × ${figure(rule.alone.weeksTimes)} alone: ${read.weeks} weeks.` : '';
+  // Training alone takes more weeks than the roll says: told from the start; the number is no roll until it is changed.
+  const longer = alone && rule.alone && rule.alone.weeksTimes !== 1 ? `× ${figure(rule.alone.weeksTimes)} alone: ${read.weeks} weeks.` : '';
   // After the rule's last word; after the title where the rule has no words (std-21, #2456).
   const sourceInfo = plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} />;
   return (
@@ -193,7 +193,7 @@ export function TrainingSheet({
                     text={weeks.text}
                     touched={weeks.touched}
                     untouchedLine={longer}
-                    caption={longer || 'Your roll.'}
+                    caption={longer ? `Your roll, ${longer}` : 'Your roll.'}
                     onChange={(t) => {
                       setMissing(null);
                       weeks.onChange(t);

@@ -6126,7 +6126,9 @@ export function createFakeDb(): FakeWorld {
         if (!Array.isArray(steps) || steps.length === 0 || !Array.isArray(spells) || spells.length > 10 || spells.some((s) => typeof s !== 'string') || 'growth' in chosen) return raised("That roll doesn't fit.");
         learned = [...new Set(spells as string[])].filter((s) => !held.includes(s));
         const known = tables.library_entries.filter((e) => e.kind === 'spell' && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id));
-        if (known.length > 0 && learned.some((s) => !known.some((e) => e.pack_entry_id === s))) return raised("That spell isn't in your setting rules.");
+        // As private.entries_named: by its own id, or by an old id that exactly one entry's `replaces` names.
+        const named = (s: string) => known.some((e) => e.pack_entry_id === s) || new Set(known.filter((e) => replacesOf(tables, e).includes(s)).map((e) => e.pack_entry_id)).size === 1;
+        if (known.length > 0 && !learned.every(named)) return raised("That spell isn't in your setting rules.");
       }
       const done = { growth: levelsDone('growth', tables.level_ups.filter((l) => l.actor_id === actor), tables.earlier_rolls.filter((r) => r.actor_id === actor)), roll: levelsDone('roll', tables.level_ups.filter((l) => l.actor_id === actor), tables.earlier_rolls.filter((r) => r.actor_id === actor)) };
       const owed = levelsOwed(kind, { level: Number(hero.level), classLevel: classes[at] ? classLevelOf(hero, classes, at) : Number(hero.level), fields: hero.fields, done });
