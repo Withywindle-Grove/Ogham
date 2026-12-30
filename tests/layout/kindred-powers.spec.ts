@@ -7,6 +7,7 @@
 //      says why.
 //   3. Where it may be picked, Pick opens creation's table in a pop-up in the tab's own typeface.
 //   4. A pinned power stands on the Player tab with its limit and no Cast.
+//   5. First spells, opened from To finish in the notices, is a pop-up of its own with Done whole on the screen.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -82,6 +83,20 @@ for (const size of SIZES) {
         await waitForSettled(page, 'the Player tab');
         await sound(page);
         await save(page, 'pinned', scheme);
+      });
+
+      test('5. First spells from To finish', async ({ page }) => {
+        await openMagic(page, scheme, 'pick');
+        await openTab(page, 'Player');
+        await page.getByRole('button', { name: /^Notices/ }).first().click();
+        await page.getByRole('button', { name: /First spells/ }).click();
+        const pop = page.getByRole('dialog', { name: 'Magic' });
+        await expect(pop.getByRole('radio')).toHaveCount(2);
+        await expect(pop.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+        await waitForSettled(page, 'First spells');
+        expect(await pop.getByRole('radio').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Bitter');
+        await sound(page, '.dialog');
+        await save(page, 'finish', scheme);
       });
 
       test('3. none held, and the player may pick', async ({ page }) => {

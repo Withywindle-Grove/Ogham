@@ -36,7 +36,7 @@ import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
-import { spellsDone } from './spellsLeft.ts';
+import { spellsDone } from './FinishSpells.tsx';
 import { saveToFinish } from './toFinish.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { unreadCastWords, withheldBy, withheldCastWords } from './withheldWords.ts';

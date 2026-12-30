@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The powers a kindred gives, on the Magic tab (#2577; pictures approved by Francis 2026-12-30).
+// The powers a kindred gives, on the Magic tab and from To finish (#2577; pictures approved by Francis 2026-12-30).
 // Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): Sedge, a Marsh keeper with
 // no magic of the class, of the Bog folk, who have a bog knack each. Purposes stand over each test.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -194,3 +194,26 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
   });
 });
 
+describe('First spells put off, from To finish (#2577)', () => {
+  // Purpose: the card's line opens creation's groups, Done writes the book, keeps a spell the step does not offer, and
+  // takes the line off.
+  it('opens and finishes', async () => {
+    const user = await sedge({ book: ['read-the-mud'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: /First spells/ }));
+    await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['frog-friend', 'read-the-mud']));
+    await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
+  });
+
+  // Purpose: a caster whose book holds more of the class's spells than the step asks for loses none of them.
+  it('keeps every spell the book gained since', async () => {
+    const user = await sedge({ caster: true, book: ['dim-lamp', 'fog-bell', 'marsh-light'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: /First spells/ }));
+    await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'fog-bell', 'frog-friend', 'marsh-light']));
+  });
+});
