@@ -206,7 +206,7 @@ for (const scheme of ['light', 'dark'] as const) {
       });
 
       // Purpose 4 (#1834): the vitals as 99-P1, U1, W1 and Q2 share the width; one Movement beside the light; Load at the
-      // foot by the level; the labels in small capitals; the two at-times lines; the book at Saves and none at Scores.
+      // foot by the level; the labels in small capitals; the at-times line; the book at Saves and none at Scores.
       test('the vitals, scores, saves and load stand as page 99 draws them', async ({ page }) => {
         await openPage(page, 'p1=savenotes&away=1');
         await save(page, `player-page-figures-${at}`);
@@ -246,10 +246,12 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 4 (#1834): figures that hold only at times grow their tiles; over the most, the words stand for the speed.
+      // Purpose 4 (#1834): a figure that holds only at times grows the Armour class tile; over the most, the words stand for the speed.
       test('at-times lines, and a load over the most', async ({ page }) => {
         await openPage(page, 'p1=saves&away=1');
-        await expect(page.locator('.player-page .save-tiles .stat-tile__at-times').first()).toBeVisible();
+        // The Armour class tile's alone; a Save tile has none (#2568).
+        await expect(page.locator('.player-page .vitals__tiles .stat-tile__at-times')).toBeVisible();
+        await expect(page.locator('.player-page .stat-tile__at-times')).toHaveCount(1);
         await save(page, `player-page-at-times-${at}`);
         await clean(page);
         await openPage(page, 'p1=heavy');

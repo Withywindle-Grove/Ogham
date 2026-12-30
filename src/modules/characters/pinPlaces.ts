@@ -1,7 +1,7 @@
 // Where a pin shows on the Player tab, and in what order (spec player-tab, PLT1; ptb-22 to ptb-24; ticket #1824): the
 // one place that says it. Left is what a character spends or does: a spell, an ability with uses, an act with its own
-// button (turning the undead), a pinned item. Right is what they are: an ability without uses, a skill, a detail, a
-// section of Reference. Nothing of this is stored, so an ability that a pack update gives uses goes left by itself.
+// button (turning the undead), a pinned item, and, last, a detail (Francis, 29 Dec 2026). Right is what they are: an
+// ability without uses, a skill, a section of Reference. Nothing of this is stored, so an ability that a pack update gives uses goes left by itself.
 // Pure.
 import { livePins, type Pin } from './playState.ts';
 
@@ -28,12 +28,12 @@ export interface PinnableThings {
 
 /** The left's pins in the order shown, after the weapon in hand, which is no pin; the right's in the player's own order. */
 export interface PinPlaces<Item> {
-  left: { spells: Pin[]; abilities: Pin[]; items: Item[] };
+  left: { spells: Pin[]; abilities: Pin[]; items: Item[]; details: Pin[] };
   right: Pin[];
 }
 
 /**
- * The pins that show, by side: at the left the spells, then the abilities, then the items; within each, and at the
+ * The pins that show, by side: at the left the spells, then the abilities, then the items, then the details; within each, and at the
  * right, the player's own order. `items` are the pinned items in their own order (`inventory.pin`): their pin is on the
  * item, not in the list. Two abilities of one name share a pin: it stands at the left when either belongs there.
  */
@@ -43,7 +43,7 @@ export function placePins<Item>(pins: readonly Pin[], things: PinnableThings, it
   const live = livePins(pins, { spell: things.spell, trait: (name) => names.has(name), skill: things.skill, detail: things.detail, reference: things.reference });
   const isAct = (p: Pin) => p.kind === 'trait' && acts.has(p.key);
   return {
-    left: { spells: live.filter((p) => p.kind === 'spell'), abilities: live.filter(isAct), items: [...items] },
-    right: live.filter((p) => p.kind !== 'spell' && !isAct(p)),
+    left: { spells: live.filter((p) => p.kind === 'spell'), abilities: live.filter(isAct), items: [...items], details: live.filter((p) => p.kind === 'detail') },
+    right: live.filter((p) => p.kind !== 'spell' && p.kind !== 'detail' && !isAct(p)),
   };
 }
