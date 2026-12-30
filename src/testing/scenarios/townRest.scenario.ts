@@ -241,8 +241,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'one who is out of the town when dawn comes rests no longer, and gets nothing; one who stayed behind does',
-    mirrors: mirrors('private.dawn_rest'),
+    says: 'one who leaves the town rests no longer from then on, and gets nothing at the dawn; one who stayed behind does',
+    mirrors: mirrors('private.dawn_rest; and private.leave_towns of #2272'),
     async run(ctx) {
       const m = await atBed(ctx);
       const attic = String((await ctx.stored('town_rooms', { actor_id: m.h.wren.id }))[0]!.id);
@@ -254,7 +254,7 @@ export const scenarios: Scenario[] = [
       expect([await restFor(ctx, 'playerA', m), (await gmRests(ctx, m)).map((r) => r.id)], ctx.side).toEqual([null, [ash]]);
       await clockTo(ctx, m, dawn(1));
       expect([await gainsOf(ctx, m), await gainsOf(ctx, m, m.h.ash)], ctx.side).toEqual([[], [night(1)]]);
-      expect([await standingOf(ctx, wren), await standingOf(ctx, ash)], ctx.side).toEqual([[dawn(2), 'left', dawn(1)], [null, 'over', dawn(1)]]);
+      expect([await standingOf(ctx, wren), await standingOf(ctx, ash)], ctx.side).toEqual([[dawn(2), 'left', NOON], [null, 'over', dawn(1)]]);
     },
   },
   {

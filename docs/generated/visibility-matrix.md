@@ -120,6 +120,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `table_reads` | the GM reads | the GM records one | the GM undoes one | — |
 | `town_coin_asks` | the GM, and each player their own | — | an undo | — |
 | `town_deposits` | the GM, and each player their own | — | an undo | — |
+| `town_leavings` | the GM, and each player their own | — | an undo | — |
 | `town_left_answers` | — | — | — | — |
 | `town_left_items` | — | — | — | — |
 | `town_nights` | the GM, and each player their own | — | an undo | — |

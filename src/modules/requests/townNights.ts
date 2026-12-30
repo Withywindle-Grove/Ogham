@@ -44,7 +44,7 @@ export const nightSentence: LogSentence = ({ events }, { names, named }) => {
   switch (told.what) {
     case 'paid': return `${who} paid a night: ${room}${sum}.`;
     case 'due': return `${who} could not pay a night: ${room}${sum}. It is due before dusk.`;
-    case 'over': return `${who} slept the last night paid in advance: ${room}.`;
+    case 'over': return `The nights that ${who} paid for in advance are over: ${room}.`;
     case 'lost': return `${who} lost a room with a night not paid: ${room}.`;
     case 'ended': return `The room that ${who} shared is over.`;
     default: return `${who} slept a night: ${room}.`;

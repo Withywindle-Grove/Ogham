@@ -37,6 +37,7 @@ export const ANSWERS = {
   'public.add_spell_book': 'private.hold_spell_books_of asks first, and the row is looked for among that character\'s books',
   'private.pay_price': 'only the database\'s own functions call it, after they ask, and the repeat gives back no row',
   'public.add_to_town_shop': OWN_CAMPAIGN,
+  'public.answer_town_leaving': 'private.inn_guest asks for the character first, and the repeat gives back only the id of an answer to the same question',
   'public.ask_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.ask_stored_coins': OWN_CHARACTER,
   'public.buy_at_town_inn': OWN_CHARACTER,

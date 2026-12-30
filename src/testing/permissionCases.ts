@@ -62,6 +62,7 @@ import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAs
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
 import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { endRest, restHere, setRestEnd } from '../modules/requests/townRest.ts';
+import { answerLeaving, type LeavingAnswer } from '../modules/requests/townLeaving.ts';
 import { payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
@@ -318,6 +319,8 @@ export interface CaseWorld {
   freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A character in the middle of a full day of rest in that town (#2273). */
   freshRest(who: 'wren' | 'ash'): Promise<{ campaignId: string; restId: string }>;
+  /** That bunk again, whose payer left the town, with its question open (#2272): given up, it costs nothing. */
+  freshRoomLeft(payer: 'wren' | 'ash'): Promise<LeavingAnswer>;
   /** A torn map of Wren's or Ash's to leave at that inn, for a page mended (#2265). */
   freshItemToLeave(of: 'wren' | 'ash'): Promise<LeaveAsk>;
   /** That map, left there and ready (#2265). */
@@ -2103,6 +2106,8 @@ export const permissionCases: PermissionCase[] = [
     rule(`${may} pay the day of living due for ${whose}`, who, payDay, (w) => w.freshDueDay(of), allowed),
     // A rest there (#2273) begins as they pay; its end is the GM's.
     rule(`${may} put ${whose} to rest`, who, restHere, async (w) => ({ guest: (await w.freshSharedRoom(of, false)).payer, kind: 'sleep' as const }), allowed),
+    // So is the answer about a room that was left there (#2272).
+    rule(`${may} answer about the room that ${whose} left behind`, who, answerLeaving, (w) => w.freshRoomLeft(of), allowed),
   ]),
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
     rule(`${may} change when a full day of rest ends`, who, setRestEnd, async (w) => ({ ...(await w.freshRest('wren')), ends: 9 * 24 * 3600 }), who === 'gm'),

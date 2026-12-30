@@ -103,6 +103,15 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'town.restNight', names: gmReads, sentence: 'Wren slept a night in the town.',
     events: [event('town.restNight', 'town_rest_gains', 'gain-1', null, { what: 'night', heal: 1 }, { reason: JSON.stringify({ rest: { who: 'actor-wren', what: 'night' } }) })],
   },
+  // #2272: one who leaves a town with a room, and the answer about it, from their lines' own record.
+  {
+    label: 'town.leave', names: gmReads, sentence: 'Wren left the town. A room waits for an answer: Reed bed.',
+    events: [event('town.leave', 'town_leavings', 'leaving-1', null, { actor_id: 'actor-wren', room_id: 'room-1' }, { reason: JSON.stringify({ left: { who: 'actor-wren', room: 'Reed bed', rests: false } }) })],
+  },
+  {
+    label: 'lodging.answerLeaving', names: gmReads, sentence: 'You kept a room of Wren for 2 nights: Reed bed (6 heron).',
+    events: [event('lodging.answerLeaving', 'town_leavings', 'leaving-2', null, { answers: 'leaving-1', nights: 2 }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Reed bed', pay: 'byDay', nights: 2, count: 2, sum: { heron: 6 } } }) })],
+  },
   // #2264: a service in a town, from the payment's own record.
   {
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',

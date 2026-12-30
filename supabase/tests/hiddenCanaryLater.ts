@@ -60,6 +60,7 @@ import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
 import { loadStoredCoins } from '../../src/modules/requests/storedCoins.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
+import { loadRoomsLeft } from '../../src/modules/requests/townLeaving.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { loadRest } from '../../src/modules/requests/townRest.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
@@ -178,6 +179,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   126: { what: 'a full day of rest that the pack keeps for the GM (#2273)', told: [], gm: 'table library_entry_secrets, column data' },
   127: { what: 'what a rest gave Wren, open until they heal (#2273)', told: ['A'], tells: 'table town_rest_gains, column heal', gm: 'table town_rest_gains, column heal' },
   128: { what: 'when the rest that Wren is in ends (#2273)', told: ['A'], tells: 'table town_rests, column ends_seconds', gm: 'table town_rests, column ends_seconds' },
+  // What Wren answered about a room left behind there (#2272).
+  136: { what: 'the coins that Wren paid to keep a room (#2272)', told: ['A'], tells: 'table town_leavings, column paid', gm: 'table town_leavings, column paid' },
+  137: { what: 'until when Wren keeps that room (#2272)', told: ['A'], tells: 'table town_leavings, column until_seconds', gm: 'table town_leavings, column until_seconds' },
   // The merchants' lines at both (#2264).
   110: { what: 'a hidden line that names an item, its eye shut (#2264)', told: [], gm: 'function town_services_for_gm' },
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
@@ -649,6 +653,11 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const inTown = { campaign_id: campaignId, actor_id: wren.id, town_id };
   const restId = must(await world.admin.from('town_rests').insert({ ...inTown, kind: 'day', began_seconds: 0, ends_seconds: numberMark(128) }).select('id').single()).id as string;
   must(await world.admin.from('town_rest_gains').insert({ ...inTown, rest_id: restId, at_seconds: 0, what: 'day', heal: `1d4 ${mark(127)}` }).select('id').single());
+  // Wren left the first room behind once, and kept it for a long time (#2272).
+  const kept = must(await world.admin.from('town_rooms').select('id').eq('actor_id', wren.id).eq('town_id', town_id).not('ended_by', 'is', null).limit(1).single()).id as string;
+  const about = { ...inTown, expedition_id: expedition, room_id: kept, left_seconds: 0 };
+  const question = must(await world.admin.from('town_leavings').insert(about).select('id').single()).id as string;
+  must(await world.admin.from('town_leavings').insert({ ...about, answers: question, nights: 9, until_seconds: numberMark(137), paid: { [`bit ${mark(136)}`]: 9 } }).select('id'));
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
   const clock = (await loadScene(db, campaignId))!.clock!;
@@ -664,6 +673,9 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   // the show and the start are undone.
   const weir = await placeRow(`The ${mark(132)} weir`, 'cn-weir');
   const without = await gm(startExpedition, { campaignId, mode: 'wilderness', placeId: weir, who: [world.wrenId] });
+  // The room that Ash shares waits for its payer's answer, and Ash's player reads no question (#2272).
+  const leftBy = async (person: typeof world.playerA) => (await loadRoomsLeft(person.db as unknown as typeof db, campaignId))?.map((q) => q.name);
+  expect([await leftBy(world.playerA), await leftBy(world.playerB)], 'the question').toEqual([[`Dorm ${mark(115)}`], []]);
   const foam = await gm(showBookRow, { campaignId, placeId: weir, group: 1, rowId: 'cn-foam' });
   await sweepHere('the weir, without Ash');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.showRow', world.gm.id, { table: 'place_row_shows', id: foam! })), authorUserId: world.gm.id });

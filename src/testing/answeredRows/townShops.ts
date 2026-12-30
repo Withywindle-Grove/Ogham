@@ -5,6 +5,7 @@ import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAs
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
 import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
+import { answerLeaving } from '../../modules/requests/townLeaving.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
 import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
@@ -106,6 +107,12 @@ function resting(w: RowWorld) {
   w.fake.tables.town_rests.push({ id: 'rest-wren', campaign_id: payer.campaignId, actor_id: payer.id, town_id: 'place-market', kind: 'day', began_seconds: 0, ends_seconds: 5 * 86400, ended_by: null, ended_seconds: null, undone: false });
   return { campaignId: payer.campaignId, restId: 'rest-wren' };
 }
+/** Wren left that room with an expedition, and its question waits (#2272). */
+function leftBunk(w: RowWorld) {
+  const { payer, roomId } = sharedBunk(w, false);
+  w.fake.tables.town_leavings.push({ id: 'left-bunk', campaign_id: payer.campaignId, expedition_id: 'trip-2', actor_id: payer.id, town_id: 'place-market', room_id: roomId, left_seconds: 0, answers: null, nights: null, until_seconds: null, paid: null, undone: false });
+  return { guest: payer, questionId: 'left-bunk', nights: 2, price: { heron: 1 } };
+}
 /** At that inn a page is mended too, and Wren has a torn map (#2265); `left`: it is there already. */
 function mapToLeave(w: RowWorld, left: string | null = null): LeaveAsk {
   const { buyer, key, price } = atInn(w, 'stew');
@@ -179,6 +186,7 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player puts a character to rest', restHere, 'player', (w) => ({ guest: sharedBunk(w, false).payer, kind: 'sleep' as const }), { table: 'town_rests' }),
   rowCase('the GM changes when a full day of rest ends', setRestEnd, 'gm', (w) => ({ ...resting(w), ends: 9 * 86400 }), { table: 'town_rests' }),
   rowCase('the GM ends a rest early', endRest, 'gm', resting, { table: 'town_rests' }),
+  rowCase('a player answers about a room that was left', answerLeaving, 'player', leftBunk, { table: 'town_leavings' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
   rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),

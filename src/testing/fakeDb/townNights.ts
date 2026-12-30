@@ -10,7 +10,7 @@
 // mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
 // mirrors: private.write_town_night from 20270102000570_town_2271_dawn.sql
 // mirrors: private.take_back_town_nights from 20270102000570_town_2271_dawn.sql
-// mirrors: private.dawn_lodging from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.dawn_lodging from 20270102001190_town_2272_leave.sql
 // mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.write_lifestyle_day from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
@@ -25,6 +25,7 @@ import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { roomIsFree, type WayOfLiving } from '../../modules/expedition/lifestyles.ts';
 import { dawnAndDusk, dawnsAndDusks, hoursToKeep, nextDawnOrDusk, type DawnAndDusk, type Hours } from '../../modules/expedition/dawnAndDusk.ts';
 
+import type { TownLeaving } from './townLeaving.ts';
 import type { LifestylesIn } from './townLifestyle.ts';
 import type { TownRest } from './townRest.ts';
 
@@ -54,6 +55,8 @@ export interface NightParts<Tag> {
   living: LifestylesIn;
   /** The rests of its characters (#2273): asked as the clock moves, when both are made. */
   resting(): Pick<TownRest<Tag>, 'live' | 'stops' | 'pass' | 'takeBack' | 'undoRefusal'>;
+  /** private.room_left: a room that was left with a question (#2272), asked as the clock moves too. */
+  leftAs: TownLeaving<Tag>['leftAs'];
   /** private.pay_price, with its line of the log. */
   pay(campaign: unknown, actor: unknown, sum: Coins, name: string, tag: Tag, reason: string, as: LineAs): { purse: unknown } | { refusal: Result };
   /** private.pay_service. */
@@ -122,7 +125,7 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
 
   /** private.dawn_lodging at one dawn or dusk. */
   const pass = (campaign: unknown, { at, what }: { at: number; what: 'dawn' | 'dusk' }, undo: boolean, day: number, tag: Tag) => {
-    const rooms = liveRooms(campaign).filter(inTown).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
+    const rooms = liveRooms(campaign).filter((r) => inTown(r) || (what === 'dawn' && parts.leftAs(r.id, at, day) === 'over')).sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1));
     const lives = what === 'dawn' ? parts.living.lives(campaign) : [];
     const isFree = (room: Row) => room.pay !== 'inAdvance' && lives.some(({ pick, way }) => pick.actor_id === room.actor_id && roomIsFree(way.quality, room.quality));
     // The ways first: with too little coin for both, the way is paid.
@@ -133,15 +136,22 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       const covered = rooms.find((r) => r.actor_id === pick.actor_id && isFree(r) && !(undo && Number(r.taken_seconds) >= at));
       if (covered || Object.values(way.price ?? {}).some((n) => n > 0)) writeDay(campaign, pick.actor_id, town, way, covered, at, tag);
     }
-    for (const room of rooms)
+    for (const room of rooms) {
+      const left = parts.leftAs(room.id, at, day);
       if (what === 'dusk') {
+        if (left) continue;
         const wayDue = days().some((d) => d.room_id === room.id && d.what === 'due' && !d.undone && Number(d.at_seconds) < at && Number(d.at_seconds) > at - day);
         if (wayDue || dueOf(room.id).some((n) => Number(n.at_seconds) < at)) writeNight(room, at, 'lost', tag);
       } else {
         const today = nights().some((n) => n.room_id === room.id && n.actor_id === room.actor_id && !n.undone && n.what !== 'lost' && Math.floor(Number(n.at_seconds) / day) === Math.floor(at / day));
         if (today || (undo && Number(room.taken_seconds) >= at)) continue;
+        if (left) {
+          writeNight(room, at, left === 'over' ? 'over' : 'counted', tag);
+          continue;
+        }
         writeNight(room, at, room.pay === 'byDay' && !isFree(room) ? 'paid' : room.pay === 'inAdvance' && Number(room.nights_slept) + 1 >= Number(room.nights_ahead) ? 'over' : 'counted', tag);
       }
+    }
   };
 
   const later = (campaign: unknown, backTo: number) =>
