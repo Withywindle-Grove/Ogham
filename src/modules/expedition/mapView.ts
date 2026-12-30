@@ -128,8 +128,8 @@ export function pinPoint(pin: Point, view: View, picture: Size): Point {
   return { x: view.x + (pin.x / 100) * picture.width * view.scale, y: view.y + (pin.y / 100) * picture.height * view.scale };
 }
 
-/** The pin a tap at a point of the frame means (#2389): one whose tap area holds the point; of several, the nearest. */
-export function pinAt<P extends Point>(pins: readonly P[], at: Point, view: View, picture: Size): P | null {
+/** The pin a tap at a point of the frame means (#2389): one whose tap area, `size` across, holds the point; of several, the nearest. */
+export function pinAt<P extends Point>(pins: readonly P[], at: Point, view: View, picture: Size, size = PIN_TAP): P | null {
   if (!usable(picture)) return null;
   let best: { pin: P; far: number } | null = null;
   for (const pin of pins) {
@@ -137,7 +137,7 @@ export function pinAt<P extends Point>(pins: readonly P[], at: Point, view: View
     const dx = Math.abs(at.x - shown.x);
     const dy = Math.abs(at.y - shown.y);
     const far = Math.hypot(dx, dy);
-    if (dx <= PIN_TAP / 2 && dy <= PIN_TAP / 2 && (!best || far < best.far)) best = { pin, far };
+    if (dx <= size / 2 && dy <= size / 2 && (!best || far < best.far)) best = { pin, far };
   }
   return best?.pin ?? null;
 }

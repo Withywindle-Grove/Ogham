@@ -1,0 +1,40 @@
+// The stand-in's copy of where a player's ways lead on the map they are shown (#2390). The map and the ways are the
+// stand-in's own two reads, as the database's are its two; held to the database by
+// src/testing/scenarios/mapWays.scenario.ts. The copy, checked by the function-lineage check:
+// mirrors: public.map_ways_for_players from 20270102001060_map_2390_ways_on_the_map.sql
+
+type Row = Record<string, unknown>;
+type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets', Row[]>;
+
+const idOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const onPicture = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 100;
+
+export interface MapWaysParts {
+  /** public.map_for_players and public.campaign_ways_on, as the person asking. */
+  shownMaps: (campaign: unknown, asPlayer: unknown) => Row[];
+  waysOn: (campaign: unknown, asPlayer: unknown) => Row[];
+  currentVisit: (campaign: unknown, group: number) => Row | undefined;
+  entryNow: (pack: unknown, entryId: unknown) => unknown;
+}
+
+export function mapWays(tables: Tables,{ shownMaps, waysOn, currentVisit, entryNow }: MapWaysParts) {
+  const wholeOf = (entry: Row): Row => ({ ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row) });
+  return ({ campaign, as_player }: Row): Row[] => {
+    const ways = waysOn(campaign, as_player);
+    return shownMaps(campaign, as_player).flatMap((shown) => {
+      const copy = tables.assets.find((a) => a.id === shown.asset_id);
+      const map = tables.library_entries.find((e) => e.id === copy?.map_entry_id && e.kind === 'map');
+      const here = map && tables.places.find((p) => p.id === currentVisit(campaign, Number(shown.group_number))?.place_id && p.pack_id === map.pack_id);
+      const pins = map && wholeOf(map).pins;
+      if (!map || !here || !Array.isArray(pins)) return [];
+      return ways.flatMap((way) => {
+        const route = tables.library_entries.find((e) => e.id === way.route_id && e.pack_id === map.pack_id);
+        if (way.group_number !== shown.group_number || way.elsewhere || !route) return [];
+        const { from, to } = wholeOf(route);
+        const far = [here.pack_entry_id, entryNow(here.pack_id, here.pack_entry_id)].includes(idOf(from)) ? idOf(to) : idOf(from);
+        const pin = (pins as (Row | null)[]).find((p) => !!p && [far, entryNow(map.pack_id, far)].includes(idOf(p.locationId)) && onPicture(p.x) && onPicture(p.y));
+        return pin ? [{ group_number: way.group_number, route_id: way.route_id, x: pin.x, y: pin.y }] : [];
+      });
+    });
+  };
+}

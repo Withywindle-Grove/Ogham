@@ -17,6 +17,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
+import { mapWays } from './fakeDb/mapWays.ts';
 import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
@@ -6666,6 +6667,12 @@ export function createFakeDb(): FakeWorld {
   };
   // Like private.actor_is_mine (ac-1): a character or hireling the caller's user owns.
   const actorIsMine = (id: unknown) => tables.actors.some((x) => x.id === id && x.owner_type === 'user' && x.owner_user_id === me());
+  const waysOnTheMap = mapWays(tables, {
+    shownMaps: (campaign, asPlayer) => (groupRpcs.map_for_players!({ campaign, as_player: asPlayer }, null).data ?? []) as Row[],
+    waysOn: (campaign, asPlayer) => (campRpcs.campaign_ways_on!({ campaign, as_player: asPlayer }, null).data ?? []) as Row[],
+    currentVisit,
+    entryNow,
+  });
   const campRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     // activity.apply: the cost off today's budget and the yield into the finder's pack, in one request.
     // mirrors: public.apply_activity from 20261225020000_fix_1588_find_shown_name.sql
@@ -7067,6 +7074,8 @@ export function createFakeDb(): FakeWorld {
       rows.sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.route_id).localeCompare(String(b.route_id)));
       return { data: rows, error: null };
     },
+    // Where a player's ways lead on their map (#2390): src/testing/fakeDb/mapWays.ts.
+    map_ways_for_players: (args) => ({ data: waysOnTheMap(args), error: null }),
     // What we know: the places shown to the reader's groups across the campaign, the current expedition's first.
     // mirrors: public.known_places_campaign from 20270102000005_speed_2310_players_scene_plans.sql
     known_places_campaign: ({ campaign, as_player }) => {

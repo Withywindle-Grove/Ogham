@@ -31,6 +31,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
+import { useMapRings } from './PlayersMapRings.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import { usePackPicture } from './useGridPicture.ts';
@@ -467,8 +468,8 @@ function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRe
 /**
  * The players' map (plan dec-9-the-players-scene P5; mc-37, mc-44, mc-44a, dp-1, dp-3; set 1's `01-08`, `01-08c`,
  * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b) as the map tile (97-P1, 97-Q2; #1952): the
- * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers. A map carries
- * no positions yet (07 §9, pins are R2), so there is no locate tool and nothing to open it on.
+ * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers, and the
+ * caller's rings (#2390). It tells no player where the party is, so there is no locate tool and nothing to open it on.
  */
 /** `onOpenScene`: the Player tab's tile (#1833), whose tap opens the Scene; without it, a tap opens the map. */
 export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db: Db; campaignId: string; map: PlayersMap; label?: string; onOpenScene?: () => void }) {
@@ -494,9 +495,14 @@ export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db
   return (
     <>
       <MapTile source={source} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={retry} />
-      {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
+      {open && <PlayersMapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );
+}
+
+/** The players' map, open: the caller's rings are asked for as it opens (#2390). */
+function PlayersMapPopup(props: { source: MapSource; place: string; onClose: () => void; onRetry: () => void }) {
+  return <MapPopup {...props} {...useMapRings()} />;
 }
 
 // A level's map file (dungeon-maps DM1, DM3; dxa-1, P-10; frame 82-7, approved 2026-12-10; DM-D #956) --------------
