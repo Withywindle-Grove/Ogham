@@ -212,6 +212,18 @@ describe('armour a kindred wears in place of another (#2676)', () => {
     expect(blocked(contextOf(mireKin, phaseKin, 'dusk'), plain('reed-mail'))).toEqual(["Reed Knight can't use Reed mail in Dusk."]);
   });
 
+  // Purpose: only the setting's lists say what an armour stands for: a `standsFor` written on the thing itself opens nothing.
+  it('takes no word from the thing itself', () => {
+    const boastful = worn('boast-coat', 'Boast coat', { slot: 'armour', armourType: 'light', standsFor: [setting['iron-scale']] });
+    expect(blocked(contextOf(mireKin), boastful)).toEqual(["Reed Knight can't use Boast coat."]);
+  });
+
+  // Purpose: a setting's own hook that repeats the class's armour rule asks nothing about the substitute, so it goes on unasked.
+  it("is not asked about by a setting's hook that repeats the class's rule", () => {
+    const hook = { id: 'warn-armour', kind: 'warn', when: 'equip', test: 'item.slot == "armour" and not allows(character.class.armourAllowed, item)', message: 'Not your armour.' };
+    expect(equipCheckWith({ ...contextOf(mireKin), hooks: [hook] }, plain('reed-mail'), [])).toMatchObject({ blocked: [], warnings: [], skipped: [] });
+  });
+
   // Purpose: the substitute may be worn, and still stops casting where the class's rule names its own type.
   it('leaves a stop on casting as it is', () => {
     const kindler = { ...knight, spellcasting: { castingType: 'divine', blockedBy: { armour: ['light'] } } };

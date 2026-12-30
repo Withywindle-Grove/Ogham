@@ -40,7 +40,8 @@ export interface EquipCheck {
 /**
  * A line as the equip checks read it. With the context's item lookup, magic armour whose base is picked when it's
  * found also carries its `chosenBase` (the base item) or, before one is chosen, its `baseOptions` (the bases it
- * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03).
+ * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03). Armour also carries `standsFor`,
+ * the armours it replaces on the character's kindred (#2676).
  */
 /** What the equip checks read of a line: a line carried, or one about to be put on (Add item), built without a cast (cs-14). */
 export type EquipLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'sourceEntryId' | 'baseArmourId' | 'equipped'>;
@@ -54,12 +55,14 @@ export const asItem = (line: EquipLine, context?: EquipContext | null): Value =>
   const base = lookup && typeof details.baseId === 'string' && details.baseId ? lookup(details.baseId) : null;
   const item: Record<string, Value> = { ...details, category, id: line.sourceEntryId ?? line.id, name: line.name, ...(base ? { base } : {}) };
   const choices = lookup ? baseArmourChoices(line.details.armour) : null;
-  const chosen = lookup && choices && line.baseArmourId ? lookup(line.baseArmourId) : null;
+  const chosenId = lookup && choices ? line.baseArmourId : null;
+  const chosen = lookup && chosenId ? lookup(chosenId) : null;
+  // The armours it stands for on this kindred (#2676), by its own id and its bases': the one chosen, else each it offers.
+  // Only the setting's lists say it: a `standsFor` in the line's own details never counts.
+  delete item.standsFor;
   if (lookup && details.slot === 'armour') {
-    // The armours it stands for on this kindred (#2676), by its own id and its bases': the one chosen, else each it offers.
-    const bases = chosen ? [line.baseArmourId!] : (choices ?? []);
-    const race = (context.character as Record<string, Value>).race ?? null;
-    const standsFor = armourStoodFor(race, [String(item.id), ...(base ? [String(details.baseId)] : []), ...bases], lookup);
+    const bases = chosen && chosenId ? [chosenId] : (choices ?? []);
+    const standsFor = armourStoodFor(context.character, [line.sourceEntryId ?? line.id, ...(typeof details.baseId === 'string' ? [details.baseId] : []), ...bases], lookup);
     if (standsFor.length > 0) item.standsFor = standsFor;
   }
   if (!lookup || !choices) return item;
