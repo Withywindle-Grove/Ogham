@@ -152,7 +152,7 @@ export function turnLineIds(events: readonly LogEvent[]): string[] {
   return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
-const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
+const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.takeBack': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
 
 /** No undo lists: what a join is read against when the caller passes no registry (a test's own words; LW12). */
 const NO_UNDO_KINDS: UndoKinds = { makings: [], deletions: [], split: null };

@@ -13,6 +13,9 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('inventory.add', 'inventory_lines', 'line-rope', null, { name: 'Rope', qty: 2, actor_id: 'actor-wren', location_id: null, how_got: 'found', approval: 'approved' }, bySam)),
   row('inventory.remove', playerReads, 'You dropped Grain sack from Wren’s pack.',
     event('inventory.remove', 'inventory_lines', 'line-sack', { name: 'Grain sack', qty: 1, actor_id: 'actor-wren', location_id: null }, null, bySam)),
+  // The minus of Add item (#2690): the words of inventory.remove.
+  row('inventory.takeBack', playerReads, 'You dropped Grain sack from Wren’s pack.',
+    event('inventory.takeBack', 'inventory_lines', 'line-sack', { name: 'Grain sack', qty: 1, actor_id: 'actor-wren', location_id: null }, null, bySam)),
   row('inventory.setQty', playerReads, 'You set Rope to 5 (was 3).',
     event('inventory.setQty', 'inventory_lines', 'line-rope', { qty: 3 }, { qty: 5 }, bySam)),
   row('inventory.equip', playerReads, 'You equipped Hooded lantern.',
