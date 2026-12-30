@@ -10,7 +10,7 @@ import type { FieldDefinition, FieldValues } from '../modules/characters/fields.
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { FinishSpells, spellsLeftPlan } from './FinishSpells.tsx';
+import { FinishSpells, spellsLeftName, spellsLeftPlan } from './FinishSpells.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
@@ -85,8 +85,9 @@ export function finishSteps({
   const listed = toFinishOf(creation).filter((s) => s !== 'weaponSkills' && s !== 'patron' && s !== 'expertise');
   // Nor a list with set levels (07 `atLevels`) with no pick left to make (#2102).
   const picked = (id: string) => nothingLeftToPick(id, lists, traits, isRecord(fields) ? fields : {});
+  const nameOf = (id: string) => (id === 'spells' && setting ? spellsLeftName(setting, { classRef, raceRef, level, creation }) : (traits.find((t) => t.id === id)?.list.name ?? toFinishName(id)));
   return [
-    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: traits.find((t) => t.id === id)?.list.name ?? toFinishName(id) })),
+    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: nameOf(id) })),
     ...(unspent > 0 ? [{ id: 'weaponSkills', name: `Weapon skills: ${unspent} to pick` }] : []),
     // "Expertise, 1 to spend" (X5), in the pack's word for its points.
     ...(points && toSpend > 0 ? [{ id: 'expertise', name: `${points.rule.name}, ${toSpend} to spend` }] : []),
@@ -252,7 +253,7 @@ export function FinishCreation({
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
           if (id === 'spells' && spells) return setOpen(id);
-          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
+          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${steps.find((s) => s.id === id)?.name ?? toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
           setOpen(id);
         }}
       />
@@ -301,7 +302,7 @@ export function FinishCreation({
       {open === 'spells' && spells && setting && (
         // Its own form, though the card stands in the notices sheet.
         <SheetScope.Provider value={false}>
-          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={spellsLeftName(setting, spellsLeft)} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
         </SheetScope.Provider>
       )}
       {open === 'weaponSkills' && weapons && setting && (

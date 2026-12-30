@@ -3,6 +3,7 @@
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
+import { stepTitle, toFinishName } from '../modules/characters/creationGuide.ts';
 import { bookOf, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { setSpellBook, spellsKnown, type SpellBookCharacter } from '../modules/characters/spellBook.ts';
 import { pickedListOf } from '../modules/characters/spellListPick.ts';
@@ -24,14 +25,11 @@ export interface SpellsLeft {
   spellBook: unknown;
 }
 
-/**
- * The step as creation gives it to this character, or null where it can't be finished here: no step, or a choice of
- * spell lists not made yet (cl-4: the list goes on the creation record, which is the GM's after approval).
- */
-export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstSpellsPlan | null {
+/** The step as creation gives it to this character; null for no step. */
+function stepPlan(setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): FirstSpellsPlan | null {
   const klass = entryByRef(setting.all, 'class', of.classRef) ?? null;
   const inPlay = entriesInPlay(setting.all);
-  const plan = firstSpellsPlan(
+  return firstSpellsPlan(
     klass,
     of.level,
     { spells: setting.all.filter((e) => e.kind === 'spell'), lists: inPlay.filter((e) => e.kind === 'spellList'), tables: inPlay.filter((e) => e.kind === 'table'), choices: campaignChoices(setting) },
@@ -40,8 +38,19 @@ export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstS
     classListOf(setting, of),
     pickedListOf(of.creation),
   );
+}
+
+/**
+ * The step to finish here; null for no step, and for a choice of spell lists not made yet (cl-4: the list goes on the
+ * creation record, which is the GM's after approval).
+ */
+export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstSpellsPlan | null {
+  const plan = stepPlan(setting, of);
   return plan && (plan.lists.length === 0 || plan.listPicked) ? plan : null;
 }
+
+/** The name of this character's creation step: its line on To finish and its pop-up have the one name (Francis, 2026-12-30). */
+export const spellsLeftName = (setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): string => spellsStepTitle(stepPlan(setting, of), stepTitle(setting.rulesSets, 'spells', toFinishName('spells')));
 
 /** Whether the book holds all that the step asks for: it then leaves To finish. */
 export function spellsDone(setting: CampaignSetting, of: SpellsLeft): boolean {
@@ -49,7 +58,7 @@ export function spellsDone(setting: CampaignSetting, of: SpellsLeft): boolean {
   return !!plan && !firstSpellsProblem(plan, picksFromBook(plan, spellsKnown(of.spellBook)));
 }
 
-export function FinishSpells({ db, user, character, plan, left, tables, onClose, onSaved }: { db: Db; user: CurrentUser; character: SpellBookCharacter; plan: FirstSpellsPlan; left: SpellsLeft; tables: CampaignSetting['all']; onClose: () => void; onSaved: () => void }) {
+export function FinishSpells({ db, user, character, name, plan, left, tables, onClose, onSaved }: { db: Db; user: CurrentUser; character: SpellBookCharacter; name: string; plan: FirstSpellsPlan; left: SpellsLeft; tables: CampaignSetting['all']; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const book = spellsKnown(left.spellBook);
   const start = picksFromBook(plan, book);
@@ -64,7 +73,7 @@ export function FinishSpells({ db, user, character, plan, left, tables, onClose,
   }
   return (
     <SpellPicker
-      title={spellsStepTitle(plan, 'First spells')}
+      title={name}
       plan={plan}
       start={start}
       level={left.level}

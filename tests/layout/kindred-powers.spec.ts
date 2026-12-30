@@ -89,7 +89,8 @@ for (const size of SIZES) {
         await openMagic(page, scheme, 'pick');
         await openTab(page, 'Player');
         await page.getByRole('button', { name: /^Notices/ }).first().click();
-        await page.getByRole('button', { name: /First spells/ }).click();
+        // The step's line, not the Magic tab.
+        await page.getByRole('region', { name: 'To finish' }).getByText('Magic', { exact: true }).click();
         const pop = page.getByRole('dialog', { name: 'Magic' });
         await expect(pop.getByRole('radio')).toHaveCount(2);
         await expect(pop.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });

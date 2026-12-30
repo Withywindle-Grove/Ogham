@@ -45,16 +45,18 @@ interface Table {
   caster?: boolean;
   /** The class stands in for its kindred's traits (cs-4). */
   replaces?: boolean;
+  /** The pack's own name for creation's spells step. */
+  stepName?: string;
 }
 
-async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false }: Table = {}) {
+async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false, stepName }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
-  entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }] });
+  entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }], ...(stepName ? { creationGuide: { spells: { title: stepName } } } : {}) });
   entry('class', 'marsh-keeper', 'Marsh keeper', {
     ...(powers ? { spellcasting: { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 1 }] } } } : {}),
     ...(caster ? { spellcasting: { listId: 'lamp-lore', type: 'book', firstSpells: { choose: 2 } } } : {}),
@@ -195,23 +197,32 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
 });
 
 describe('First spells put off, from To finish (#2577)', () => {
-  // Purpose: the card's line opens creation's groups, Done writes the book, keeps a spell the step does not offer, and
-  // takes the line off.
-  it('opens and finishes', async () => {
+  // Purpose: the card's line has the name of the character's creation step, as its pop-up has; it opens creation's
+  // groups, Done writes the book, keeps a spell the step does not offer, and takes the line off.
+  it('opens under the step’s own name, and finishes', async () => {
     const user = await sedge({ book: ['read-the-mud'], later: true });
     await user.click(await screen.findByRole('button', { name: /^Notices/ }));
-    await user.click(await screen.findByRole('button', { name: /First spells/ }));
+    await user.click(within(await screen.findByRole('region', { name: 'To finish' })).getByRole('button', { name: 'Magic' }));
+    expect(await screen.findByRole('dialog', { name: 'Magic' })).toBeTruthy();
     await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(sedgeRow().spell_book).toEqual(['frog-friend', 'read-the-mud']));
     await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
   });
 
+  // Purpose: a step that the pack names in its own words has that name on the line and on the pop-up.
+  it('has the pack’s own name for the step', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: [], later: true, stepName: 'Lamps you know' });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'Lamps you know' }));
+    expect(await screen.findByRole('dialog', { name: 'Lamps you know' })).toBeTruthy();
+  });
+
   // Purpose: a caster whose book holds more of the class's spells than the step asks for loses none of them.
   it('keeps every spell the book gained since', async () => {
     const user = await sedge({ caster: true, book: ['dim-lamp', 'fog-bell', 'marsh-light'], later: true });
     await user.click(await screen.findByRole('button', { name: /^Notices/ }));
-    await user.click(await screen.findByRole('button', { name: /First spells/ }));
+    await user.click(await screen.findByRole('button', { name: 'Magic' }));
     await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'fog-bell', 'frog-friend', 'marsh-light']));
