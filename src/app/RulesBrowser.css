@@ -191,6 +191,19 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The label over nested lines is their heading, not a line with nothing in it (approved 2026-12-29, 2516-pack-list). */
+:is(.rules-browser, .gm-reference) .rules-browser__line:has(> dd > dl) {
+  gap: var(--space-1);
+  padding-block-start: var(--space-4);
+}
+
+:is(.rules-browser, .gm-reference) .rules-browser__line:has(> dd > dl) > dt {
+  color: var(--book-label);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
 /* A line's other words before its text in blocks ("From level 3"). */
 .rules-browser__line-rest {
   margin: 0 0 var(--space-2);

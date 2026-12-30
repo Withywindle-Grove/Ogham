@@ -5,11 +5,17 @@
 //      so too in Larger text.
 //   2. The page's title is red, 24 px; a heading is 20 px; the picked row has the wash and no frame.
 //   3. A list is one raised tile with thin solid lines, none under its last row; so are an entry's lines.
-//   4. The packs are one row of joined pills; five, with long names, stand whole as a list; one pack has no row.
+//   4. The packs are one row of joined pills while their names fit one row; five, with long names, are one tile with the
+//      open pack, which opens the list: a tap or a key picks a pack and closes it, Escape closes the list alone and the
+//      focus goes back to the tile; on a wider page the row comes back. One pack has neither (2516-pack-list, 2026-12-29).
 //   5. An entry's lines in Reference are as wide as the tile's own words.
 //   6. By keyboard: a row opens with Enter, on a phone the focus goes to the entry's name, and Back returns to the list.
 //   7. On a phone "Back to the list" stands above the tile, not in it.
 //   8. A group's arrow stands at the left of its name, and turns as the group opens.
+//   9. "Abilities" over a class's abilities is a red heading, 18 px, in both pages, not a line with nothing in it.
+//  10. On a phone the first row, on one line with the ✕, holds the title "Reference" over the list, and Back in its place
+//      over an open panel or table, whose own name is then the only heading over it; each Back goes one step. A wide
+//      page keeps its title and has no Back over a panel.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -19,6 +25,11 @@ const campaignRow = (page: Page) => page.getByRole('button', { name: /^The Drown
 const book = (page: Page) => page.locator('.gm-reference');
 const rules = (page: Page) => page.locator('.rules-screen');
 const panels = (page: Page) => page.getByRole('navigation', { name: 'Panels' });
+const packs = (page: Page) => page.getByRole('dialog', { name: 'Packs' });
+const packTile = (page: Page) => page.getByRole('button', { name: /, \d+ packs$/ });
+const LONG_PACK = 'The Abbey of the Seventeen Lanterns and its Drowned Undercroft';
+/** The label over nested lines, "Abilities" over a class's abilities. */
+const nested = (part: Locator) => part.locator('dt', { hasText: /^Abilities$/ });
 
 async function reference(page: Page, query = '') {
   await page.goto(`/layout.html?as=gm${query}`);
@@ -56,11 +67,38 @@ const STATES: State[] = [
   { name: 'reference-one', part: book, open: (page) => reference(page, '&reference=one') },
   { name: 'reference-five', part: book, open: (page) => reference(page, '&reference=five') },
   {
+    name: 'reference-packs',
+    part: packs,
+    open: async (page) => {
+      await reference(page, '&reference=five');
+      await packTile(page).click();
+      await expect(packs(page).getByRole('radio')).toHaveCount(5);
+    },
+  },
+  {
+    name: 'reference-long-pack',
+    part: book,
+    open: async (page) => {
+      await reference(page, '&reference=five');
+      await packTile(page).click();
+      await packs(page).getByRole('radio', { name: LONG_PACK }).click();
+      await expect(packTile(page)).toHaveAccessibleName(`Pack: ${LONG_PACK}, 5 packs`);
+    },
+  },
+  {
+    name: 'reference-class',
+    part: book,
+    open: async (page) => {
+      await reference(page);
+      await panels(page).getByRole('button', { name: 'Class abilities' }).click();
+      await expect(nested(book(page)).first()).toBeVisible();
+    },
+  },
+  {
     name: 'reference-long-list',
     part: book,
     open: async (page) => {
       await reference(page, '&reference=five');
-      await page.getByRole('button', { name: 'River Rules' }).click();
       await panels(page).getByRole('button', { name: 'Equipment' }).click();
       await expect(book(page).getByRole('article', { name: /^Lantern pole/ })).toBeAttached();
     },
@@ -70,7 +108,6 @@ const STATES: State[] = [
     part: book,
     open: async (page) => {
       await reference(page, '&reference=five');
-      await page.getByRole('button', { name: 'River Rules' }).click();
       await panels(page).getByRole('button', { name: /^Tables/ }).click();
       await expect(book(page).getByRole('button', { name: /^What the river gives back/ })).toBeVisible();
     },
@@ -80,7 +117,6 @@ const STATES: State[] = [
     part: book,
     open: async (page) => {
       await reference(page, '&reference=five');
-      await page.getByRole('button', { name: 'River Rules' }).click();
       await panels(page).getByRole('button', { name: /^Wading/ }).click();
       await page.getByRole('button', { name: 'Open the table ›' }).click();
       await expect(book(page).getByText('Nothing but mud')).toBeVisible();
@@ -113,6 +149,17 @@ const STATES: State[] = [
       await page.getByText(/^Classes: /).click();
       await page.getByRole('button', { name: /^Lantern Warden/ }).click();
       await expect(page.getByRole('article', { name: 'Lantern Warden' })).toBeVisible();
+    },
+  },
+  {
+    name: 'setting-rules-class',
+    part: rules,
+    open: async (page) => {
+      await settingRules(page);
+      await page.getByText(/^Classes: /).click();
+      await page.getByRole('button', { name: /^Lantern Warden/ }).click();
+      await page.getByRole('button', { name: 'See the River Rules version' }).click();
+      await expect(nested(rules(page)).first()).toBeVisible();
     },
   },
   {
@@ -163,6 +210,20 @@ const token = (page: Page, name: string) =>
     return color;
   }, name);
 
+// Purpose 4: the row and the tile change places as the page's width does.
+test('five packs on a page that grows and shrinks', async ({ page }) => {
+  const row = page.getByRole('group', { name: 'Packs' });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await reference(page, '&reference=five');
+  await expect(packTile(page)).toBeVisible();
+  await page.setViewportSize({ width: 2400, height: 820 });
+  await expect(row).toBeVisible();
+  await expect(packTile(page)).toHaveCount(0);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(packTile(page)).toBeVisible();
+  await expect(row).toHaveCount(0);
+});
+
 for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) {
   const wide = size.width > 1000;
   for (const scheme of ['light', 'dark'] as const) {
@@ -185,7 +246,7 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
     const state = (name: string) => STATES.find((s) => s.name === name)!;
 
     // Purpose 1, in Larger text.
-    for (const name of ['reference-five', 'reference-page', 'setting-rules-entry', 'setting-rules-long']) {
+    for (const name of ['reference-five', 'reference-packs', 'reference-long-pack', 'reference-class', 'reference-page', 'setting-rules-entry', 'setting-rules-class', 'setting-rules-long']) {
       test(`${name}, Larger text`, async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
         await state(name).open(page);
@@ -197,10 +258,11 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
 
     // Purposes 2, 3 and 5.
     test('the titles, the picked row, the tiles and the lines', async ({ page }) => {
-      await state('reference-page').open(page);
+      await reference(page);
       const red = await token(page, '--book-label');
       const title = page.getByRole('heading', { name: 'Reference', exact: true });
       expect([await style(title, 'color'), await style(title, 'font-size')]).toEqual([red, '24px']);
+      await state('reference-page').open(page);
       expect(await style(book(page).getByRole('heading', { name: 'Equipment' }), 'font-size')).toBe('20px');
       const group = book(page).locator('.gm-reference__group-name').first();
       expect([await style(group, 'color'), await style(group, 'font-size'), await style(group, 'border-bottom-width')]).toEqual([red, '18px', '0px']);
@@ -220,19 +282,48 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
     });
 
     // Purpose 4.
-    test('the row of packs: one, two and five', async ({ page }) => {
+    test('the packs: none for one, a row for two, a tile and its list for five', async ({ page }) => {
       const row = page.getByRole('group', { name: 'Packs' });
+      const tile = packTile(page);
       await reference(page, '&reference=one');
       await expect(row).toHaveCount(0);
+      await expect(tile).toHaveCount(0);
       await reference(page);
       await expect(row).toHaveAttribute('data-shape', 'row');
+      await expect(tile).toHaveCount(0);
       const other = row.locator('[aria-pressed="false"]');
       const name = await other.innerText();
       await other.click();
       await expect(row.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
       await reference(page, '&reference=five');
-      await expect(row.getByRole('button')).toHaveCount(5);
-      expect(await row.evaluate((el) => [...el.children].filter((part) => part.scrollWidth > part.clientWidth + 1).length)).toBe(0);
+      await expect(row).toHaveCount(0);
+      // The page opens on the pack last read: the one just picked in the row of two.
+      await expect(tile).toHaveAccessibleName(`Pack: ${name}, 5 packs`);
+      expect((await tile.boundingBox())!.height).toBeLessThanOrEqual(72);
+      const parts = packs(page).getByRole('radio');
+      await tile.click();
+      await expect(parts).toHaveCount(5);
+      await expect(parts.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+      const left = await parts.evaluateAll((all) => new Set(all.map((el) => el.getBoundingClientRect().left)).size);
+      expect(left).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(packs(page)).toHaveCount(0);
+      await expect(tile).toBeFocused();
+      await page.keyboard.press('Enter');
+      await parts.filter({ hasText: 'Herons' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(packs(page)).toHaveCount(0);
+      await expect(tile).toHaveAccessibleName('Pack: Herons, 5 packs');
+      await expect(tile).toBeFocused();
+    });
+
+    // Purpose 9.
+    test('the heading over a class’s abilities', async ({ page }) => {
+      for (const name of ['reference-class', 'setting-rules-class']) {
+        await state(name).open(page);
+        const label = nested(state(name).part(page)).first();
+        expect([await style(label, 'color'), await style(label, 'font-size'), await style(label, 'font-weight')]).toEqual([await token(page, '--book-label'), '18px', '700']);
+      }
     });
 
     // Purpose 6, and Back by tap.
@@ -256,6 +347,54 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       expect(above.y + above.height).toBeLessThanOrEqual(tile.y);
       await back.click();
       await expect(page.getByLabel('Search these rules')).toBeVisible();
+    });
+
+    // Purpose 10.
+    test('one title, and Back in the first row on a phone', async ({ page }) => {
+      const sheet = page.getByRole('dialog', { name: 'Reference' });
+      const top = sheet.getByTestId('log-sheet-handle');
+      const title = sheet.getByRole('heading', { name: 'Reference', exact: true });
+      // The middle of the words themselves (a stretched box can hold them at its top), or of the ✕ button.
+      const middle = (part: Locator) =>
+        part.evaluate((el) => {
+          const words = [...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          const range = document.createRange();
+          if (words) range.selectNodeContents(words);
+          const box = words ? range.getBoundingClientRect() : el.getBoundingClientRect();
+          return box.top + box.height / 2;
+        });
+      await reference(page, '&reference=five');
+      await expect(title).toBeVisible();
+      const close = await middle(top.getByRole('button', { name: 'Close' }));
+      if (!wide) expect(Math.abs((await middle(title)) - close)).toBeLessThanOrEqual(1);
+      await expect(top.getByRole('button', { name: /^Back/ })).toHaveCount(0);
+      await panels(page).getByRole('button', { name: /^Wading/ }).click();
+      const open = sheet.getByRole('button', { name: 'Open the table ›' });
+      if (wide) {
+        await expect(open).toBeVisible();
+        await expect(title).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^Back|^‹/ })).toHaveCount(0);
+        await open.click();
+        await sheet.getByRole('button', { name: /^‹ Wading/ }).click();
+        await expect(open).toBeVisible();
+        return;
+      }
+      const name = sheet.getByRole('heading', { name: /^Wading/ }).first();
+      await expect(name).toBeFocused();
+      await expect(title).toHaveCount(0);
+      const toList = top.getByRole('button', { name: 'Back to Reference' });
+      expect(await toList.innerText()).toBe('Back');
+      expect(Math.abs((await middle(toList)) - close)).toBeLessThanOrEqual(1);
+      expect(await middle(toList)).toBeLessThan(await middle(name));
+      await open.click();
+      await expect(title).toHaveCount(0);
+      await expect(toList).toHaveCount(0);
+      await top.getByRole('button', { name: /^Back to Wading/ }).click();
+      await expect(name).toBeVisible();
+      await toList.click();
+      await expect(panels(page)).toBeVisible();
+      await expect(title).toBeVisible();
+      await expect(top.getByRole('button', { name: /^Back/ })).toHaveCount(0);
     });
 
     // Purpose 8.
