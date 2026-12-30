@@ -124,18 +124,20 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(onAsk).toHaveBeenCalledWith({ mentorId: 'm1', weeks: 3, cost: { heron: 450 }, text: 'Wren asks to train for level 4' });
   });
 
-  // Purpose (story 43; the pack's alone factor): alone goes straight to the weeks, doubled.
-  it('trains alone for twice the weeks', async () => {
+  // Purpose (story 43; the pack's alone factors; #2642, point 3): alone goes straight to the weeks, doubled, and the
+  // whole price is half of the price with a mentor.
+  it('trains alone for twice the weeks and half the price', async () => {
     const user = userEvent.setup();
     const onAsk = vi.fn(async () => null);
-    render(<TrainingSheet plan={PLAN} onClose={() => {}} onAsk={onAsk} />);
+    render(<TrainingSheet plan={{ ...PLAN, rule: { ...RULE, alone: { weeksTimes: 2, costTimes: 0.5 } } }} onClose={() => {}} onAsk={onAsk} />);
     await user.click(screen.getByRole('button', { name: 'Alone' }));
     expect(screen.queryByRole('dialog', { name: 'Mentors' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Raise Weeks' }));
     expect(screen.getByText('Your roll, × 2 alone: 6 weeks.')).toBeTruthy();
-    expect(screen.getByText('6 weeks at level 3 × 50 herons a week')).toBeTruthy();
+    expect(screen.getByText('3 weeks at level 3 × 50 herons a week, × 0.5 alone')).toBeTruthy();
+    expect(screen.getByText('225 herons')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Ask the GM' }));
-    expect(onAsk).toHaveBeenCalledWith({ mentorId: null, weeks: 6, cost: { heron: 900 }, text: 'Wren asks to train for level 4' });
+    expect(onAsk).toHaveBeenCalledWith({ mentorId: null, weeks: 6, cost: { heron: 225 }, text: 'Wren asks to train for level 4' });
   });
 
   // Purpose (hard rule 10; #1406, 92-8): where the pack asks for a mentor, Alone stays tappable and says why in the

@@ -147,7 +147,7 @@ export interface RequirementGate extends GateBase {
   cost: { coin: number; perWeek: boolean; timesLevel: boolean } | null;
   /** Who may train the character: of the same class, of a higher level. */
   by: { sameClass: boolean; levelAbove: boolean };
-  /** Training alone: the weeks and the cost multiplied; null when it can't be done alone. */
+  /** Training alone: the weeks multiplied, and the whole cost with a mentor multiplied; null when it can't be done alone. */
   alone: { weeksTimes: number; costTimes: number } | null;
   /** XP while training: lost (the share is lost, lu-18) or kept; absent, kept. */
   xpWhile: 'lost' | 'kept';

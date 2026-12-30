@@ -29,10 +29,19 @@ describe('trainingOf', () => {
     expect(trainingOf(RULE, { level: 2, alone: false, roll: 3, classId: 'lantern-warden', mentors: [] }).cost).toBe(150);
   });
 
-  it('alone, the weeks are doubled by the pack’s factor, and the cost with them', () => {
-    const read = trainingOf({ ...RULE, alone: { weeksTimes: 2, costTimes: 3 } }, { level: 4, alone: true, roll: 3, classId: 'lantern-warden', mentors: [] });
-    expect(read.weeks).toBe(6);
-    expect(read.cost).toBe(6 * 3 * 50 * 3);
+  // Purpose (#2642, point 3; Francis, 30 Dec 2026, "Half in all"): the pack's cost factor for training alone is held
+  // against the whole price with a mentor, so the longer weeks do not raise it.
+  it('alone, the weeks are doubled and the whole cost is halved, by the pack’s factors', () => {
+    const rule = { ...RULE, alone: { weeksTimes: 2, costTimes: 0.5 } };
+    const asked = { level: 4, roll: 2, classId: 'lantern-warden', mentors: [] };
+    expect(trainingOf(rule, { ...asked, alone: false })).toMatchObject({ weeks: 2, cost: 300 });
+    expect(trainingOf(rule, { ...asked, alone: true })).toMatchObject({ weeks: 4, cost: 150 });
+  });
+
+  // Purpose (#2642, point 3; hard rule 8): half of an odd price is still a whole number of coins.
+  it('alone, half of an odd price is a whole number of coins', () => {
+    const rule: RequirementGate = { ...RULE, cost: { coin: 25, perWeek: true, timesLevel: true }, alone: { weeksTimes: 2, costTimes: 0.5 } };
+    expect(trainingOf(rule, { level: 2, alone: true, roll: 1, classId: 'lantern-warden', mentors: [] })).toMatchObject({ weeks: 2, cost: 13 });
   });
 
   it('a pack with no alone factor trains only with a mentor: alone reads as with one', () => {
@@ -82,7 +91,16 @@ describe('the weeks and the cost in words', () => {
     const one = trainingOf(RULE, { level: 4, alone: false, roll: 1, classId: null, mentors: [] });
     expect(costWords({ ...RULE, cost: { coin: 50, perWeek: true, timesLevel: false } }, one, 4, false, coin)).toBe('1 week × 50 herons a week');
     expect(costWords({ ...RULE, cost: { coin: 50, perWeek: false, timesLevel: true } }, read, 4, false, coin)).toBe('Level 3 × 50 herons');
-    expect(costWords({ ...RULE, alone: { weeksTimes: 2, costTimes: 2 } }, read, 4, true, coin)).toBe('3 weeks at level 3 × 50 herons a week, × 2 alone');
+  });
+
+  // Purpose (#2642, point 3): alone, the words name the weeks that are paid for, not the longer weeks it takes, so the
+  // working gives the sum beside it (3 × 3 × 50 × 0.5 = 225).
+  it('alone, the working names the weeks paid for and the cost’s factor', () => {
+    const coin = (n: number) => `${n} herons`;
+    const rule = { ...RULE, alone: { weeksTimes: 2, costTimes: 0.5 } };
+    const read = trainingOf(rule, { level: 4, alone: true, roll: 3, classId: null, mentors: [] });
+    expect(read).toMatchObject({ weeks: 6, cost: 225 });
+    expect(costWords(rule, read, 4, true, coin)).toBe('3 weeks at level 3 × 50 herons a week, × 0.5 alone');
   });
 });
 
