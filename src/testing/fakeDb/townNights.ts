@@ -16,7 +16,7 @@
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.town_dawn from 20270102001120_town_2273_rest.sql
+// mirrors: private.town_dawn from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: public.pay_town_night from 20270102000570_town_2271_dawn.sql
 // mirrors: private.town_night_sum from 20270102000570_town_2271_dawn.sql
 // mirrors: public.town_nights_due from 20270102000570_town_2271_dawn.sql
@@ -57,6 +57,9 @@ export interface NightParts<Tag> {
   resting(): Pick<TownRest<Tag>, 'live' | 'stops' | 'pass' | 'takeBack' | 'undoRefusal'>;
   /** private.room_left: a room that was left with a question (#2272), asked as the clock moves too. */
   leftAs: TownLeaving<Tag>['leftAs'];
+  /** private.dawn_results: the check results that a dawn opens (#2683); whether one may wait. */
+  results(campaign: unknown, at: number, undo: boolean): void;
+  resultsWait(campaign: unknown): boolean;
   /** private.pay_price, with its line of the log. */
   pay(campaign: unknown, actor: unknown, sum: Coins, name: string, tag: Tag, reason: string, as: LineAs): { purse: unknown } | { refusal: Result };
   /** private.pay_service. */
@@ -223,11 +226,12 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       return rests.takeBack(campaign, to, undo, tag);
     }
     const units = parts.units(campaign);
-    if (to === from || (liveRooms(campaign).length === 0 && parts.living.livePicks(campaign).length === 0 && rests.live(campaign).length === 0)) return;
+    if (to === from || (liveRooms(campaign).length === 0 && parts.living.livePicks(campaign).length === 0 && rests.live(campaign).length === 0 && !parts.resultsWait(campaign))) return;
     const stops = [...dawnsAndDusks(from, to, hoursOf(campaign), units), ...rests.stops(campaign, from, to)].sort((a, b) => a.at - b.at || (a.what < b.what ? -1 : 1));
     for (const { at, what } of stops) {
       if (what !== 'rest') pass(campaign, { at, what }, undo, units.day!, tag);
       if (what !== 'dusk') rests.pass(campaign, { at, what }, undo, tag);
+      if (what === 'dawn') parts.results(campaign, at, undo);
     }
   };
 

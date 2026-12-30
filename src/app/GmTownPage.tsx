@@ -53,6 +53,7 @@ import { commonOf } from './townOffers.ts';
 import { GreyTiles, useWatchTile } from './TownTiles.tsx';
 import { GmTownTrade } from './TownTrade.tsx';
 import type { TownPerson } from './TownMap.tsx';
+import { useTownWho } from './TownWho.tsx';
 import { useTownMapTile } from './townMapTile.tsx';
 import { TownEncounterSheet, useTownEncounter } from './TownEncounter.tsx';
 import { useTownRead } from './townRead.ts';
@@ -94,7 +95,6 @@ export interface GmTownPageProps {
 }
 
 export const TOWN_UNREAD = 'Couldn’t read this place. Check your connection and try again.';
-const NO_ENCOUNTER_BETWEEN = 'Encounters run during an expedition: open ⋯ and tap Start expedition.';
 const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
 const NO_PIECES: Piece[] = [];
 type PackAt = Pick<PackPlace, 'packId' | 'entryId'>;
@@ -141,7 +141,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const madePage = reading && !away && page && !page.place.id.startsWith('ahead:') ? page : null;
   const own: GroupPlace | null = reading ? madePage && { ...row, placeId: madePage.place.id, place: madePage.place, pieces: madePage.pieces, picture: null } : coming ? null : row;
   const pieces = own?.pieces ?? NO_PIECES;
-  const standing: Standing = { ahead: reading !== null && own === null, underWay: !between, coming, eyesAnywhere: !away };
+  const standing: Standing = { ahead: reading !== null && own === null, underWay: !between, coming, eyesAnywhere: !away, fightsAnywhere: between && !away };
   const explainStill = (button?: Element | null) => blocked.explain(STILL_SAVING.title, STILL_SAVING.why, button);
   const eyeRefused = refusedAt(standing, 'eye');
   const trapRefused = refusedAt(standing, 'trap');
@@ -169,7 +169,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     onEdit: setEditing,
     onChanged,
   });
-  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: own?.place?.id ?? null, group: groupLabel ? group : null });
+  const inIt = useTownWho({ db, campaignId: campaign.id, between, people, at: shown && !samePlace(shown, town) ? `place:${shown.entryId}` : null });
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: own?.place?.id ?? null, group: groupLabel ? group : null, askWho: inIt.ask, unmade: pack && { packId: pack.packId, entryId: pack.entryId, regionalTables } });
   // A person's sheet keeps a slot for the eye of their row, which the card draws there (M36).
   const [onSheet, setOnSheet] = useState<{ personId: string; slot: HTMLElement } | null>(null);
   const titled = useCallback((personId: string, slot: HTMLElement | null) => setOnSheet(slot && { personId, slot }), []);
@@ -235,13 +236,13 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const sceneMover = useSceneMover();
   useGmScenePageGroup(group);
   // The Encounter tile: the town's own checks, and from there the encounter's own sheet.
-  const townChecks = useTownEncounter({ db, user, campaignId: campaign.id, group, town, now: strip?.town ?? null, between, explain: blocked.explain, onChanged });
+  const townChecks = useTownEncounter({ db, user, campaignId: campaign.id, group, town, now: strip?.town ?? null, askWho: inIt.ask, explain: blocked.explain, onChanged });
   const openEncounter = useCallback(() => setEncounterOpen('town'), [setEncounterOpen]);
   useGmScenePageEncounter(openEncounter);
   const cardData = cardEntry?.data;
   const meetable = useMemo(
-    () => (!between && !coming && cardLines ? { meetables: meetablesAt(pieces, pack && { packId: pack.packId, entryId: pack.entryId, data: cardData ?? {} }, cardLines.read), read: cardLines.read } : null),
-    [between, coming, cardLines, pieces, pack, cardData],
+    () => (!coming && cardLines ? { meetables: meetablesAt(pieces, pack && { packId: pack.packId, entryId: pack.entryId, data: cardData ?? {} }, cardLines.read), read: cardLines.read } : null),
+    [coming, cardLines, pieces, pack, cardData],
   );
 
   // Out of the town, on the GM's word: Relocate at a place read ahead, or the caller's ask.
@@ -370,9 +371,9 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={read} onClose={() => setFinding(null)} />}
       {townMap.sheet}
       {blocked.sheet}
-      {encounterOpen === 'town' && <TownEncounterSheet checks={townChecks} onRead={(id, button, home) => taps.openEntry('statBlock', id, button, undefined, home)} onStart={(row) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTER_BETWEEN, row) : setEncounterOpen('start'))} onClose={() => setEncounterOpen(null)} />}
-      {encounterOpen === 'start' && <EncounterSheet group={group} here={meetable} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(null)} />}
-      {meeting.sheet}
+      {encounterOpen === 'town' && <TownEncounterSheet checks={townChecks} onRead={(id, button, home) => taps.openEntry('statBlock', id, button, undefined, home)} onStart={(row) => (between && eyeRefused ? blocked.explain(eyeRefused.title, eyeRefused.why, row) : setEncounterOpen('start'))} onClose={() => setEncounterOpen(null)} />}
+      {encounterOpen === 'start' && <EncounterSheet group={group} here={meetable} first={between ? 'location' : 'table'} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(null)} />}
+      {inIt.sheet}{meeting.sheet}
       {own?.place && editing && (
         <EditPiece
           key={`edit:${editing.id}:${editing.version}`}

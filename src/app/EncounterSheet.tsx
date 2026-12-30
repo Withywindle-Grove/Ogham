@@ -36,11 +36,13 @@ export interface EncounterSheetProps {
   /** Who the party can meet where it is (`meetablesAt`), and the entries they were read from; null while not yet read. */
   here: { meetables: readonly Meetable[]; read: AtHandRead } | null;
   onMeet: (picked: readonly Meetable[], button: Element | null) => void;
+  /** The tab it opens on. Location in a town between expeditions (#2278): the Scene has no table then, and the town's own are in the pop-up before. */
+  first?: Tab;
   onClose: () => void;
 }
 
-export function EncounterSheet({ group, here, onMeet, onClose }: EncounterSheetProps) {
-  const [tab, setTab] = useState<Tab>('table');
+export function EncounterSheet({ group, here, onMeet, first = 'table', onClose }: EncounterSheetProps) {
+  const [tab, setTab] = useState<Tab>(first);
   return (
     <BookFacesScope.Provider value>
       <SheetScope.Provider value>

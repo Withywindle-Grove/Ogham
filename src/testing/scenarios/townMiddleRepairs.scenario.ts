@@ -38,7 +38,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "the places visited by one who stays name nothing above them, for that is what the party knows; the player who travels reads it",
+    says: "the places visited by one who stays name above them what the party knew before it left (twn-84), as the player who travels reads it",
     mirrors: mirrors('private.visited_places'),
     async run(ctx) {
       const locations = inMarket().map((l): Row => (l.id === 'leech-house' ? { ...l, gm: { text: { blocks: [{ id: 'jars', p: 'Jars of leeches line the wall.' }] } } } : l));
@@ -55,7 +55,7 @@ export const scenarios: Scenario[] = [
         (await everything(ctx, who, m.h)).visited_place_names.filter((r) => r.place_id === house.id).map((r) => (r.above as Row[]).map((a) => a.name));
       expect([await aboveIt('playerA'), await aboveIt('playerB')], `in the town together (${ctx.side})`).toEqual([[[TOWN]], [[TOWN]]]);
       await leaveWithout(ctx, m, m.h.wren, m.hut);
-      expect(await aboveIt('playerA'), `Wren stays (${ctx.side})`).toEqual([[]]);
+      expect(await aboveIt('playerA'), `Wren stays (${ctx.side})`).toEqual([[TOWN]]);
       expect(await aboveIt('playerB'), `Ash travels (${ctx.side})`).toEqual([[TOWN]]);
     },
   },

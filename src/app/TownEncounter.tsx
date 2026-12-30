@@ -2,8 +2,8 @@
 //   The tile glows while one of the setting's checks of a town is due (townChecks.ts) and the town's switch is on.
 //   The pop-up: a row for each check that has a table, Start an encounter, and the town's switch Encounter checks. With
 //   no check in the setting: Start an encounter alone.
-//   A row opens its table, with Back. The GM taps the row rolled: the check is answered, and on an expedition the
-//   encounter waits. The die at a row's end answers it with no encounter.
+//   A row opens its table, with Back. The GM taps the row rolled: the check is answered and the encounter waits; between
+//   expeditions the GM says first who is in it (TownWho.tsx, #2278). The die at a row's end answers it with no encounter.
 // The app rolls nothing, and nobody works out who is out: the GM decides who is active. A roll, a switch and a check
 // that is due are the GM's alone (L13; hard rule 5).
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,6 +29,7 @@ import { TablePath } from './EncounterSheet.tsx';
 import { useResolvedRows, type TableTap } from './EncounterTables.tsx';
 import { useEyeTaps, type Explain } from './eyeTaps.tsx';
 import type { TownNow } from './gmScenePageNow.tsx';
+import type { AskWho } from './TownWho.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
@@ -55,7 +56,7 @@ export interface TownEncounter {
 }
 
 /** `town`: null while its pack is read, and for a place of no pack. `now`: null while the strip reads. */
-export function useTownEncounter({ db, user, campaignId, group, town, now, between, explain, onChanged }: { db: Db; user: CurrentUser; campaignId: string; group: number; town: PackPlace | null; now: TownNow | null; between: boolean; explain: Explain; onChanged: () => void }): TownEncounter {
+export function useTownEncounter({ db, user, campaignId, group, town, now, askWho, explain, onChanged }: { db: Db; user: CurrentUser; campaignId: string; group: number; town: PackPlace | null; now: TownNow | null; askWho: AskWho; explain: Explain; onChanged: () => void }): TownEncounter {
   const show = useToast();
   const logChanged = useLogChanged();
   const { asked, tap } = useEyeTaps(explain);
@@ -102,7 +103,7 @@ export function useTownEncounter({ db, user, campaignId, group, town, now, betwe
   };
 
   /** Records a check's roll; the glow ends at the tap. A tap that isn't saved says so and puts it back. */
-  async function roll(check: TownCheck, row: TableTap | null) {
+  async function roll(check: TownCheck, row: TableTap | null, who: readonly string[] | null = null) {
     if (!now || !townId) return;
     const said = row ? `${row.roll}: ${row.words}` : `${TIME_NAMES[check.time]}: no encounter`;
     const failed = (why: string) => show({ text: `${row ? said : `The check for ${TIME_NAMES[check.time]}`} wasn’t saved. ${why}`, error: true });
@@ -120,8 +121,8 @@ export function useTownEncounter({ db, user, campaignId, group, town, now, betwe
       }
       const result = recorded.value;
       const problems: string[] = [];
-      if (row && !between) {
-        const queued = await runCommand(registry, db, user, queueEncounter, { campaignId, result });
+      if (row) {
+        const queued = await runCommand(registry, db, user, queueEncounter, { campaignId, result, who });
         if (!queued.ok) problems.push(queued.message);
       }
       const set = row && (await runCommand(registry, db, user, setCheckRoll, { campaignId, result, tableId: row.table.id, roll: row.roll, rowText: row.rowText }));
@@ -156,7 +157,7 @@ export function useTownEncounter({ db, user, campaignId, group, town, now, betwe
   };
 
   const failed = answered && chain === null;
-  return { due: due.length > 0, checks: town ? checks : [], failed, retry: useCallback(() => setTries((n) => n + 1), []), switch: town && chain ? { on, flip } : null, onHit: (check, row) => void roll(check, row), onNone: (check) => void roll(check, null) };
+  return { due: due.length > 0, checks: town ? checks : [], failed, retry: useCallback(() => setTries((n) => n + 1), []), switch: town && chain ? { on, flip } : null, onHit: (check, row) => askWho((who) => void roll(check, row, who)), onNone: (check) => void roll(check, null) };
 }
 
 /** The pop-up of M76. `onRead` opens a creature's stat block over it, `onStart` the encounter's own sheet. */

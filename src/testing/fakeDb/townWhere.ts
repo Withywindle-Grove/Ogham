@@ -1,7 +1,7 @@
 // The stand-in's copy of where each character is in a town (#2245; …_town_2245_who_is_where.sql): the moves, who is where
 // for a reader, and who stayed when the party left. Held to the database by src/testing/scenarios/townWhere.scenario.ts and
 // townStayers.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.went_without from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.went_without from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.stays_behind from 20270102001090_town_2254_start_with_who_goes.sql
 // mirrors: private.hireling_stays from 20270102001090_town_2254_start_with_who_goes.sql
 // mirrors: private.characters_in_towns from 20270102000180_town_2245_who_is_where.sql
@@ -20,32 +20,16 @@
 // mirrors: private.town_mark from 20270102000270_town_2247_players_read.sql
 // mirrors: private.town_names_in from 20270102001420_town_2256_inn_named.sql
 import { offersOf } from '../../modules/expedition/townFields.ts';
+import { leftWithout, madeAt, type ReturnTables, tripsOf, wentOn } from './townReturn.ts';
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
-export interface WhereTables {
-  actors: Row[];
-  character_settlements: Row[];
-  expeditions: Row[];
-  events: Row[];
-}
+export type WhereTables = ReturnTables;
 
 const isLive = (row: Row) => (row.left_by ?? null) === null && row.undone !== true;
-/** When a row was made, by its line in the log: two rows of one moment keep their order. One a test placed there comes first. */
-const madeAt = (tables: WhereTables, id: unknown) => Number(tables.events.find((e) => e.target_id === id && e.before === null)?.seq ?? -1);
-const newestTrip = (tables: WhereTables, campaign: unknown) =>
-  tables.expeditions
-    .filter((x) => x.campaign_id === campaign && x.undone !== true)
-    .map((trip, at) => ({ trip, at, made: madeAt(tables, trip.id) }))
-    .sort((a, b) => b.made - a.made || b.at - a.at)[0]?.trip;
-const wentOn = (trip: Row, actor: unknown) => ((trip.who_went as unknown[] | null) ?? []).includes(actor);
+const newestTrip = (tables: WhereTables, campaign: unknown) => tripsOf(tables, campaign)[0];
 
-const leftWithout = (tables: WhereTables, actor: unknown): boolean => {
-  const here = tables.character_settlements.find((s) => s.actor_id === actor && isLive(s));
-  const newest = here && newestTrip(tables, here.campaign_id);
-  return !!newest && newest.id !== here.expedition_id && !wentOn(newest, actor);
-};
 /** A player's hireling stays where the player's characters in play all stay (#2254). */
 const hirelingStays = (tables: WhereTables, hireling: Row | undefined): boolean => {
   if (hireling?.kind !== 'hireling' || (hireling.owner_type ?? 'user') !== 'user' || !hireling.owner_user_id) return false;
@@ -370,5 +354,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
   /** Whether private.characters_in_towns has this character: in a town, with no expedition under way for them. */
   const isInTown = (campaign: unknown, actor: unknown): boolean => inTowns(campaign).some((c) => c.actor.id === actor);
 
-  return { rpcs, placesKnown, townParts, isInTown, whereOf, together, namesTo, keyNow, stayInTowns };
+  /** The expedition that brought a character to the town where it is. */
+  const broughtBy = (campaign: unknown, id: unknown): unknown => inTowns(campaign).find((c) => c.actor.id === id)?.trip;
+  return { rpcs, placesKnown, townParts, isInTown, broughtBy, whereOf, together, namesTo, keyNow, stayInTowns };
 }

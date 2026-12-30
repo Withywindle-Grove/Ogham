@@ -271,7 +271,7 @@ export function useBookTaps({
   };
   /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */
   const fight = (who: Meetable[], from: Element, close: () => void) => {
-    if (sheetAt.held) sheetAt.held(from);
+    if (sheetAt.held && !standing.fightsAnywhere) sheetAt.held(from);
     else if (meetWho(who, from)) close();
   };
 
@@ -281,7 +281,7 @@ export function useBookTaps({
   const openRows: BookTaps['openRows'] = (tableId, from, button, home = packs[from]) => {
     if (!read) return explain(STILL_READING, '', button);
     const opened = openedTable(read, home, tableId);
-    if (opened) setOpenTable({ ...opened, ahead: from === 'card' && standing.ahead });
+    if (opened) setOpenTable({ ...opened, ahead: from === 'card' && standing.ahead && !standing.fightsAnywhere });
     else explain(NOT_IN_PACKS, '', button);
   };
 

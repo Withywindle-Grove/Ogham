@@ -10,6 +10,7 @@
 //   &name=long       the town's name of 72 characters;
 //   &between=1        after the expedition ended;
 //   &clock=22         the hour of the day it is (#2276);
+//   &meet=1           two creatures of the checks' tables are at the inn (#2278), with &checks;
 //   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00;
 //   &checks=both|day|night|whole|bare|long  the setting's encounter checks of a town (#2277): one by day and one by night
 //                     (the town has the day's table), one of the two, one a day, one with no table at all, or both with a
@@ -83,6 +84,7 @@ function placesOf(query: URLSearchParams) {
       type: 'location',
       parentId: 'lake-town',
       ...offers(['lodging', 'service']),
+      ...(query.get('meet') === '1' ? { contents: [{ kind: 'monster', statBlockId: 'lamp-eater', count: 2 }] } : {}),
       gm: {
         text: {
           blocks: [

@@ -34,6 +34,8 @@ export interface TownRoll {
 const KEY = 'town:';
 /** The key a roll is recorded under; the database keeps each result with one for the GM. */
 export const townCheckKey = (townId: string, checkId: string): string => `${KEY}${townId}:${checkId}`;
+/** The campaign's place of the town that a key is for; null: the key of another check. */
+export const townOfCheckKey = (key: string): string | null => (key.startsWith(KEY) ? (key.split(':')[1] ?? null) : null);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
