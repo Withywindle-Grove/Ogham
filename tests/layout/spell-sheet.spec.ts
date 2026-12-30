@@ -14,6 +14,8 @@
 //   5. A power has the same pop-up with Use; with none left Use says why; with no limit it has no embers and no Use.
 //   6. 999 castings and 0 castings fit, and with larger text at 375 px nothing spills.
 //   7. From a pinned spell on the Player tab the same pop-up writes the count in words, beside its embers (99-P19).
+//   8. While a spell may fail (#2426, approved 2026-12-28), the setting's words are the last line over Cast, with the
+//      book's red label, in the pop-up with one way and in the one with Reverse.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2132-*), beside the approved frames.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -31,9 +33,9 @@ const SIZES = [
 ] as const;
 type Scheme = 'light' | 'dark';
 
-async function toMagicTab(page: Page, scheme: Scheme, { magicTab = '1', larger = false } = {}) {
+async function toMagicTab(page: Page, scheme: Scheme, { magicTab = '1', larger = false, risk = '' } = {}) {
   await dress(page, scheme, larger);
-  await page.goto(`/layout.html?as=player&magic=1&embers=arcane&spellSheet=1&magicTab=${magicTab}`);
+  await page.goto(`/layout.html?as=player&magic=1&embers=arcane&spellSheet=1&magicTab=${magicTab}${risk && `&spellRisk=${risk}`}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
   await expect(page.getByRole('button', { name: /^Glimmer, \d+ of \d+ left/ })).toBeVisible();
@@ -212,6 +214,30 @@ for (const size of SIZES) {
         await embersAfterName(await open('long'));
         await shot(page, 'A8-power-long');
       });
+
+      for (const { risk, label, spell, buttons } of [
+        { risk: 'watch', label: 'After a watch', spell: 'Glimmer', buttons: ['Cast'] },
+        { risk: 'badRest', label: 'After a bad night', spell: 'Mire grip', buttons: ['Reverse', 'Cast'] },
+      ]) {
+        test(`8. ${label.toLowerCase()} the setting's words stand over Cast, ${spell} (${at})`, async ({ page }) => {
+          await toMagicTab(page, scheme, { risk });
+          await page.getByRole('button', { name: new RegExp(`^${spell}, `) }).click();
+          const sheet = page.getByRole('dialog', { name: new RegExp(`^${spell}, `) });
+          await settled(page, sheet);
+          const line = sheet.locator('.cast-sheet__fact').last();
+          await expect(line).toHaveText(`${label} Roll 1d8 for each spell you cast. On a 1 it fizzles.`);
+          const [own, needs] = [line.locator('.book-label'), sheet.locator('.cast-sheet__fact').filter({ hasText: /^To cast/ }).locator('.book-label')];
+          const colourOf = (label: Locator) => label.evaluate((el) => getComputedStyle(el).color);
+          expect(await colourOf(own), 'the label has the colour of the others').toBe(await colourOf(needs));
+          await expect(inFoot(sheet)).toHaveText(buttons);
+          await inFoot(sheet).last().scrollIntoViewIfNeeded();
+          const [words, cast] = [(await line.boundingBox())!, (await inFoot(sheet).first().boundingBox())!];
+          expect(words.y + words.height, 'the words end over Cast').toBeLessThanOrEqual(cast.y);
+          await sound(page, sheet);
+          await shot(page, `2426-${risk}`);
+          await sheet.screenshot({ path: `test-results/layout-screens/2426-popup-${risk}-${at}.png`, animations: 'disabled' });
+        });
+      }
 
       test(`7. from a pinned spell on the Player tab, the count in words (${at})`, async ({ page }) => {
         await dress(page, scheme);

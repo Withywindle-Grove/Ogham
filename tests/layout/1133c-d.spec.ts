@@ -4,8 +4,8 @@
 //   * the GM's Parties: Rename and Delete draw their icons left of the words (R3-4);
 //   * the player's Party page in a party: Invite (R3-7); in no party (`&partyless=1`): Accept and Decline on an
 //     invitation (R3-6), Ask to join and Take back the request (R3-8);
-//   * Share party XP, capped: the ⓘ beside the capped figure, no line under the split; Keep with its tick (R3-45, R4-43);
-//   * XP from the GM: the ⓘ at the form's right, no line (R4-44);
+//   * Share party XP, capped: the ⓘ after "Capped, N lost", no line under the split; Keep with its tick (R3-45, R4-43);
+//   * XP from the GM: the ⓘ after the form's title, no line (R4-44; std-21);
 //   * the GM's Mentors: the ⓘ beside the heading, no line (R4-40);
 //   * Share party XP with nothing waiting: "Nothing waiting." and its ⓘ (R4-42); the GM's New party form and an empty
 //     party's Rename and Delete (R3-5, R3-4); the player's Invite and Take back the invite (R3-7); the GM's town with
@@ -130,7 +130,7 @@ for (const size of SIZES) {
       await sound(page);
     });
 
-    // Purpose (R3-45, R4-43): the capped row's figure has its ⓘ, no capped line stands under the split, Keep has its
+    // Purpose (R3-45, R4-43; std-21): the capped row's "Capped, N lost" has its ⓘ after it, no capped line stands under the split, Keep has its
     // tick, and a tap on the ⓘ opens "Why it is capped", not the row's where-from (review of #1436, finding 1).
     test('Share party XP, capped', async ({ page }) => {
       const sheet = await shareSheet(page);
@@ -148,11 +148,12 @@ for (const size of SIZES) {
       const why = page.getByRole('dialog', { name: 'Why it is capped' });
       await expect(why).toBeVisible();
       await expect(why.getByText(/^Capped: one level at a time\./)).toBeVisible();
-      // The ⓘ and Keep stand 8 px apart, one above the other (06: 8 px between targets; delta review of #1436, nit 5).
+      // The ⓘ and Keep stand 8 px apart, side by side or one above the other (06: 8 px between targets; delta review of
+      // #1436, nit 5).
       await page.keyboard.press('Escape');
-      const infoBox = await info.boundingBox();
-      const keepBox = await split.getByRole('button', { name: /^Keep: / }).first().boundingBox();
-      expect(keepBox!.y - (infoBox!.y + infoBox!.height)).toBeGreaterThanOrEqual(8);
+      const infoBox = (await info.boundingBox())!;
+      const keepBox = (await split.getByRole('button', { name: /^Keep: / }).first().boundingBox())!;
+      expect(Math.max(keepBox.x - (infoBox.x + infoBox.width), keepBox.y - (infoBox.y + infoBox.height))).toBeGreaterThanOrEqual(8);
     });
 
     // Purpose (R4-44): XP from the GM shows no line about where the XP goes; its ⓘ does.

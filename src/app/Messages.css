@@ -245,18 +245,11 @@
   font-size: var(--text-weather-line);
 }
 
-/* To and its ⓘ: the tap of the ⓘ reaches over the space above the word, which stays the space at the sides. */
+/* To and its ⓘ (WithInfo): the tap of the ⓘ reaches over the space above the word, which stays the space at the sides. */
 .messages__to {
-  display: flex;
-  align-items: center;
-  margin: calc(0px - var(--space-4)) 0 var(--space-1);
+  margin: calc(0px - var(--space-2)) 0 var(--space-3);
   font-size: var(--text-weather-line);
   font-weight: var(--weight-book-name);
-}
-
-/* The ⓘ stands right after To: its tap is wider than its sign. */
-.messages__to > .info-button {
-  margin-inline-start: calc(0px - var(--space-1));
 }
 
 /* The two in the pop-up behind Attach: equal widths. The note under them is about A file, the first. */

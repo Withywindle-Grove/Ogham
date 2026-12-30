@@ -11,7 +11,6 @@
 //   quickKit      with ?creation=full, the quick kit option on: the Gear step's kit with a roll sequence (R3-11).
 //   manyLanguages with ?creation=full, sixteen languages: the Languages step's search, and a name none has (R4-55).
 //   season        with ?date=1, the Wet Road reads the mere's calendar, has no start, and its sky goes by season: Which season? (R4-6).
-//   unshown       the Long Fen Road's place and its words not shown to the players: What we know, empty (R4-60).
 import type { FakeWorld } from './fakeDb.ts';
 
 export function seed1133cC(world: FakeWorld, scene: string, ids: { gm: string; sam: string; campaign: string; wren: string }): void {
@@ -57,10 +56,6 @@ export function seed1133cC(world: FakeWorld, scene: string, ids: { gm: string; s
       const data = sky.data as Record<string, unknown> & { weather: Record<string, unknown> };
       sky.data = { ...data, weather: { ...data.weather, tables: { winter: 'fen-sky', spring: 'fen-sky', summer: 'fen-sky', autumn: 'fen-sky' } } };
     }
-  }
-  if (scene === 'unshown') {
-    const road = campaignNamed('The Long Fen Road');
-    for (const row of [...world.tables.group_places, ...world.tables.piece_shows, ...world.tables.knowledge_shares]) if (row.campaign_id === road) row.undone = true;
   }
   if (scene === 'unshared') for (const table of entries('pack-fen-full', 'table').filter((t) => t.pack_entry_id === 'first-whispers')) table.data = { ...(table.data as Record<string, unknown>), gmOnly: true };
 }

@@ -41,6 +41,7 @@ import {
 import { BackButton, BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -487,8 +488,9 @@ function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void
           <div className="messages__names">
             {gm && (
               <p className="messages__to">
-                <span aria-hidden="true">To</span>
-                <InfoWords title="To" words="Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud." />
+                <WithInfo info={<InfoWords title="To" words="Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud." />}>
+                  <span aria-hidden="true">To</span>
+                </WithInfo>
               </p>
             )}
             <Names label={gm ? 'To' : 'Write as'} characters={own} picked={to} onPick={toggle} />

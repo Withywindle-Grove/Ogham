@@ -137,7 +137,7 @@ describe('the way of exploring and the Region\'s switches, in the database', () 
     ]);
     expect([...(await loadGroupWays(asDb(world.playerA), world.campaignId))!]).toEqual([[1, 'waterborne']]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Row };
-    expect(scene.parts.group_exploration).toEqual([{ group_number: 1, way: 'waterborne' }]);
+    expect(scene.parts.group_exploration).toEqual([{ group_number: 1, way: 'waterborne', outdoors: true }]);
     expect(scene.parts.visited_place_names).toEqual([
       { group_number: 1, at: 1, place_id: earlier, place_name: 'White pans', place_number: null, kind: null, above: [] },
       { group_number: 1, at: 2, place_id: sluice, place_name: 'The Old Sluice', place_number: null, kind: 'location', above: [] },

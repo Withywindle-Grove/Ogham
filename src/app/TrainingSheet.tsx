@@ -21,6 +21,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import './Portrait.css';
 import './TrainingSheet.css';
@@ -134,14 +135,19 @@ export function TrainingSheet({
   }
 
   const dice = opening.dice;
+  // After the rule's last word; after the title where the rule has no words (std-21, #2456).
+  const sourceInfo = plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} />;
   return (
-    <Dialog label={`Training for level ${level}`} onClose={onClose} preview={preview}>
+    <Dialog label={`Training for level ${level}`} titleInfo={rule.note ? null : sourceInfo} onClose={onClose} preview={preview}>
       <div className="training">
-        {rule.note && <p className="reading training__quote">{rule.note}</p>}
+        {rule.note && (
+          <p className="reading training__quote">
+            <WithInfo info={sourceInfo}>{rule.note}</WithInfo>
+          </p>
+        )}
         <div className="training__who">
           <p className="label training__label">
-            {`Who trains ${name}`}
-            <InfoWords title={`Who trains ${name}`} words={WHO_TRAINS_HOW} />
+            <WithInfo info={<InfoWords title={`Who trains ${name}`} words={WHO_TRAINS_HOW} />}>{`Who trains ${name}`}</WithInfo>
           </p>
           <ButtonRow
             label={`Who trains ${name}`}
@@ -221,7 +227,6 @@ export function TrainingSheet({
             </p>
           </>
         )}
-        {plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} end />}
         {missing && (
           <p className="reading training__missing" role="alert">
             {missing}
@@ -254,8 +259,9 @@ export function TrainingSheet({
         )}
         {rules && rule.note && (
           <Dialog label={rule.name || 'Training'} onClose={() => setRules(false)} reading>
-            <p className="reading training__quote">{rule.note}</p>
-            {plan.source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${plan.source}`} end />}
+            <p className="reading training__quote">
+              <WithInfo info={sourceInfo}>{rule.note}</WithInfo>
+            </p>
           </Dialog>
         )}
       </SheetScope.Provider>

@@ -93,17 +93,19 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/nfg-rf2-92-11-going-out-${size.width}-light.png` });
     });
 
-    // Purpose (P1; 92-11): the weather roll's Enter roll is one plain button with the dice, the card's whole width.
-    test('the player’s weather roll: Enter roll plain and card-wide', async ({ page }) => {
+    // Purpose (P1; 92-11; #2452): the weather roll's Enter roll is one plain button with the dice, beside the field on one
+    // row where both fit, inside the card.
+    test('the player’s weather roll: Enter roll plain, inside the card', async ({ page }) => {
       await openPlayer(page, '', /The Wet Road/);
       await door(page, 'Urgent').click();
       const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'The GM asks' });
-      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
       const enter = item.getByRole('button', { name: 'Enter roll' });
       await expect(enter).not.toHaveClass(/button-primary/);
       await expect(enter.locator('svg')).toBeVisible();
+      expect((await enter.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
       const w = await widths(item, enter);
-      expect(Math.abs(w.button - w.inner)).toBeLessThanOrEqual(1);
+      expect(w.button).toBeLessThanOrEqual(w.inner + 1);
       await expect(page.getByRole('dialog', { name: 'Urgent' }).locator('.button-primary')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/nfg-rf2-92-11-roll-${size.width}-light.png` });

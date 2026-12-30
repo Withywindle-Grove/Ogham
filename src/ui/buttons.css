@@ -1,8 +1,8 @@
 /*
  * Buttons, in one place (docs/06 "Buttons", ruled 2026-10-25; component inventory: Button, primary / secondary /
  * quiet). Round ends on every one (std-1; page 105, 105-1): no other stylesheet gives an ordinary button its corners. A soft shadow and the 1.5 px control border; pressed drops 1 px and loses the shadow; busy shows a wait
- * cursor (a button is never greyed out as "disabled": a blocked action explains why in a pop-up).
- * Settled, see 09 2026-10-25 (conventions: never disabled, never greyed): don't add a disabled state.
+ * cursor (a button is never `disabled`: a blocked action explains why in a pop-up).
+ * One look for a blocked one, `.button--unavailable`, only where docs/06 lists it (hr10-1; Next turn on the big map, #2424).
  */
 
 .button-primary,
@@ -66,6 +66,21 @@
 
 .button-secondary:active {
   background: var(--button-press);
+}
+
+/* Unavailable (#2424): the Raised tile's look on a button, flat, an edge in place of the fill and the shadow, the words muted
+   and light. The tap still answers. Beside `.button-secondary`, so it is never the accent. */
+.button--unavailable,
+.button--unavailable:active {
+  border-color: var(--rule);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.button--unavailable > svg {
+  opacity: 0.45;
 }
 
 /* The button-like controls take the button's fill and its pressed fill too (la-3; page 79, 79-3): the GM row's ⋯ (GmCampaign.css), a

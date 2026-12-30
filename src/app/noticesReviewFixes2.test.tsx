@@ -18,18 +18,16 @@ const enter = async () => true;
 describe("the weather's Enter roll (P1)", () => {
   // Purpose: in the Urgent pop-up Enter roll is a plain, card-wide stacked button with the dice, no accent.
   it('in the Urgent pop-up: plain, card-wide, with the dice', () => {
-    render(<RollForm label="Weather due: roll d6" inUrgent onEnter={enter} />);
+    render(<RollForm die="d6" plain onEnter={enter} />);
     const button = screen.getByRole('button', { name: 'Enter roll' });
-    expect(button.className).toContain('button-secondary');
-    expect(button.className).toContain('stacked-button--wide');
-    expect(button.className).not.toContain('button-primary');
+    expect(button.className).toBe('button-secondary');
     expect(button.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['rolling-dices'].d);
-    expect(screen.getByLabelText('Weather due: roll d6')).toBeTruthy();
+    expect(screen.getByLabelText('Roll 1d6 for the weather, starts at the average')).toBeTruthy();
   });
 
   // Purpose: in the notices box Enter roll stays the box's one accent (row C1), unchanged.
   it('in the notices box: still the accent', () => {
-    render(<RollForm label="Weather due: roll d6" inNotice onEnter={enter} />);
+    render(<RollForm die="d6" onEnter={enter} />);
     expect(screen.getByRole('button', { name: 'Enter roll' }).className).toBe('button-primary');
   });
 });

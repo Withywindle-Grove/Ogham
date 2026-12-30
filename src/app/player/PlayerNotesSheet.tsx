@@ -87,7 +87,7 @@ function OwnNotes({ db, user, campaignId, onClose }: { db: Db; user: CurrentUser
   }, [writer, show]);
   const info = <InfoButton label="Notes" onOpen={() => about.explain('Your GM can read this.', '', tappedButton())} />;
   return (
-    <Dialog label="Notes" firstRow={info} onClose={onClose}>
+    <Dialog label="Notes" titleInfo={info} onClose={onClose}>
       {now.status === 'loading' ? (
         <SkeletonRows rows={4} label="Loading your notes" />
       ) : now.status === 'unread' ? (

@@ -26,6 +26,7 @@ async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand
 const POINT_TO_POINT = 'app:point-to-point';
 const TURN = 600;
 const DAY = 86_400;
+const DAWN = DAY / 4;
 const NOT_ROLLED = "The weather isn't rolled on this expedition.";
 const NOT_DUE = "That isn't the weather that's due. Enter today's.";
 
@@ -119,21 +120,23 @@ const rollsOf = async (t: Trip) =>
 
 describe("point to point's weather falls due once a day", () => {
   // Purpose: on a point-to-point expedition in a setting with day weather, the weather is due at the start and then
-  // once a day: turns passing don't make a new step due, a day does, and each step's start is the database's.
-  it('the setting’s day weather: due at the start, not again after turns, again after a day', async () => {
+  // once a day, at dawn (#2464): turns passing don't make a new step due, a dawn does, and each step's start is the
+  // database's.
+  it('the setting’s day weather: due at the start, not again after turns, again at dawn', async () => {
     const t = await freshTrip(packs.weather, POINT_TO_POINT);
     expect(await enter(world.playerA, t, 0)).toBe(0);
     // Six turns on: still the first day's weather, so a second step isn't due.
     await setClock(t, 6 * TURN);
     expect(await enter(world.playerB, t, 1)).toBe(NOT_DUE);
-    // Just short of a day: still not.
-    await setClock(t, DAY - 1);
+    // Just short of dawn: still not.
+    await setClock(t, DAWN - 1);
     expect(await enter(world.playerB, t, 1)).toBe(NOT_DUE);
-    // A day on: the second step is due and starts on the day; the one after it isn't due yet.
-    await setClock(t, DAY);
+    // At dawn: the second step is due and starts then; the one after it isn't due until just before the next dawn.
+    await setClock(t, DAWN);
+    expect(await enter(world.playerB, t, 1)).toBe(DAWN);
+    await setClock(t, DAY + DAWN - 1);
     expect(await enter(world.playerB, t, 2)).toBe(NOT_DUE);
-    expect(await enter(world.playerB, t, 1)).toBe(DAY);
-    expect(await rollsOf(t)).toEqual([[0, 0], [1, DAY]]);
+    expect(await rollsOf(t)).toEqual([[0, 0], [1, DAWN]]);
   });
 
   // Purpose: point to point takes the setting's day weather even where the setting has turn modes of its own, and a
@@ -144,8 +147,8 @@ describe("point to point's weather falls due once a day", () => {
     await setClock(t, TURN);
     expect(await enter(world.playerB, t, 1)).toBe(NOT_DUE);
     await setClock(t, DAY);
-    expect(await enter(world.playerB, t, 1)).toBe(DAY);
-    expect(await rollsOf(t)).toEqual([[0, 0], [1, DAY]]);
+    expect(await enter(world.playerB, t, 1)).toBe(DAWN);
+    expect(await rollsOf(t)).toEqual([[0, 0], [1, DAWN]]);
   });
 
   // Purpose: "Day weather" means the setting's; a setting with no weather gives point to point none, as in any mode.
@@ -165,14 +168,14 @@ describe('the other modes are unchanged', () => {
     expect(await enter(world.playerA, t, 1)).toBe(NOT_ROLLED);
   });
 
-  // Purpose: the plain Wilderness still takes the setting's day weather, once a day.
-  it('Wilderness (the plain fallback): once a day, as before', async () => {
+  // Purpose: the plain Wilderness still takes the setting's day weather, once a day, at dawn (#2464).
+  it('Wilderness (the plain fallback): once a day, at dawn', async () => {
     const t = await freshTrip(packs.weather, 'wilderness');
     expect(await enter(world.playerA, t, 0)).toBe(0);
     await setClock(t, 6 * TURN);
     expect(await enter(world.playerB, t, 1)).toBe(NOT_DUE);
     await setClock(t, DAY);
-    expect(await enter(world.playerB, t, 1)).toBe(DAY);
+    expect(await enter(world.playerB, t, 1)).toBe(DAWN);
   });
 
   // Purpose: a rules set's own turn mode whose procedure reads the sky still has its weather due every turn, by its

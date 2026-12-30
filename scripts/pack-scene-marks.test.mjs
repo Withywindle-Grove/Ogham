@@ -1,6 +1,6 @@
 // The pack checker's notes on the four optional marks of #1795 (spec scene-build; 07): a door's `stuck` (SB21, in
 // scripts/pack-adventure-marks.mjs), a trap's `kind` (SB24, in pack-dungeon-turn.mjs), a sleep step's
-// `newSpellsOnBadRest` (SB26, G-317, in pack-exploration.mjs) and a class's `spellcasting.recoverMinutes` (SB26, G-318,
+// `newSpellsOnBadRest` (SB26, G-317, in pack-exploration.mjs; its `spellRisk` of #2426 is here too) and a class's `spellcasting.recoverMinutes` (SB26, G-318,
 // in pack-format.mjs). The invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json (the test seam,
 // pfs-1) holds each one once, written right; the wrong ones are written here (a stuck door written wrong, in
 // pack-adventure-marks.test.mjs). Every name is invented.
@@ -15,7 +15,7 @@ import { formatNotes } from './pack-format.mjs';
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(CHECKOUT, 'scripts', 'fixtures');
 const FIXTURE = join(FIXTURES, 'pack-format-for-the-scene.fixture.json');
-const MARKS = /\bstuck\b|: kind .* isn't one the app knows|newSpellsOnBadRest|recoverMinutes/;
+const MARKS = /\bstuck\b|: kind .* isn't one the app knows|newSpellsOnBadRest|recoverMinutes|spellRisk/;
 const marksOf = (file) => [...formatNotes(file), ...adventureMarkNotes(file)].filter((n) => MARKS.test(n));
 
 describe('the checker on the test pack', () => {
@@ -48,6 +48,21 @@ describe('a mark written wrong', () => {
     expect(note).toMatch(/^rulesSets: "fen", mode "roam".*"sleep".*: newSpellsOnBadRest is true or false; it is read as false \(a bad night gives no new spells\)\.$/);
     expect(more).toEqual([]);
     for (const value of [true, false]) expect(marksOf(pack(value))).toEqual([]);
+  });
+
+  // Purpose (#2426): a sleep step's spellRisk with a night the app doesn't know, no night or no words is named; one or
+  // both nights with the words are not.
+  it('names a spellRisk without its nights or its words', () => {
+    const pack = (spellRisk) => ({
+      rulesSets: [{ id: 'fen', exploration: { modes: [{ id: 'roam', step: { value: 1, unit: 'day' }, camp: { procedure: [{ id: 'sleep', kind: 'roll', spellRisk }] } }] } }],
+    });
+    const text = 'Roll 1d8 for each spell you cast. On a 1 it fizzles.';
+    for (const wrong of ['watch', null, { after: ['watch'] }, { after: [], text }, { after: 'watch', text }, { after: ['watch', 'rain'], text }, { after: ['watch'], text: '' }]) {
+      const [note, ...more] = marksOf(pack(wrong));
+      expect(note, JSON.stringify(wrong)).toMatch(/^rulesSets: "fen", mode "roam".*"sleep".*: spellRisk should be /);
+      expect(more).toEqual([]);
+    }
+    for (const after of [['badRest'], ['watch'], ['badRest', 'watch']]) expect(marksOf(pack({ after, text }))).toEqual([]);
   });
 
   // Purpose: a class's recoverMinutes that isn't a whole number of 1 or more is named; a whole number is not.

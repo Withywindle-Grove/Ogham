@@ -1,6 +1,6 @@
-// Six older pop-ups of the Scene without a title (#1745; Francis, 2026-12-24: "Yes, remove all six"), in a real browser
-// on the layout page: Camp, Grant XP, To day, Split party, a place's picture and What we know. What it checks, in plain
-// words:
+// Five older pop-ups of the Scene without a title (#1745; Francis, 2026-12-24: "Yes, remove all six"; the sixth, What we
+// know, went with #2452), in a real browser on the layout page: Camp, Grant XP, To day, Split party and a place's
+// picture. What it checks, in plain words:
 //   1. No title is drawn: the pop-up's spoken name is nowhere to see, and it has no heading but the one it begins with.
 //   2. The ✕ is 44 px, at the pop-up's top right, and what the pop-up begins with stands beside it, never under it.
 //   3. Nothing runs past the screen, no target is under 44 px (layoutProblems), and axe finds no serious problem; at
@@ -9,7 +9,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { timeOption } from './depart.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -89,20 +88,6 @@ const POPUPS: { shot: string; name: string | RegExp; words: string; begins: ((po
       await page.getByRole('button', { name: FEN }).click();
       await page.getByRole('button', { name: 'Picture: open it' }).click();
       await expect(page.getByRole('dialog').locator('img.place-picture__full')).toBeVisible();
-    },
-  },
-  {
-    shot: 'what-we-know',
-    name: 'What we know',
-    words: 'What we know',
-    begins: (pop) => pop.getByRole('heading', { name: 'Places' }),
-    headings: ['Places', 'Heron Rise'],
-    open: async (page) => {
-      await page.goto('/layout.html?as=player');
-      await page.getByRole('button', { name: /The Long Fen Road/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      await expect(page.getByRole('dialog').getByText('Heron Rise')).toBeVisible();
     },
   },
 ];
