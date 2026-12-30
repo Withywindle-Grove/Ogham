@@ -2,7 +2,8 @@
 // approved 2026-12-28; the phone by Claude), in a real browser on the layout page's invented harbour
 // (?placePage=spot&ways=1&map=shown). Sam plays Wren, the caller, at the jetty. What it checks, in plain words:
 //   * a ring stands on the number of each place of the Travel list, as the drawing prints it, and on no other: not on the
-//     sea cave, whose way is hidden, nor on the jetty, where the party is; each is a tap of 44 px, fitted and zoomed;
+//     sea cave, whose way is hidden; each is a tap of 44 px, fitted and zoomed; the jetty, where the party is, has the
+//     amber ring, which is no tap;
 //   * a tap on a ring opens the pop-up beside it, on a phone from the foot; it never covers the ring, zoomed too;
 //   * its button is the one accent button; it sends at one tap, the map stays, and the toast has Undo;
 //   * a tap on sand, on the cave's printed number or at the end of a drag opens nothing;
@@ -27,6 +28,7 @@ const SPOTS = [
   [820, 660],
 ] as const;
 const CAVE = [160, 130] as const;
+const JETTY = [315, 300] as const;
 
 async function openMap(page: Page, extra = '&caller=1') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -38,9 +40,10 @@ async function openMap(page: Page, extra = '&caller=1') {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const rings = (page: Page) => page.locator('.map-ring');
+const rings = (page: Page) => page.locator('button.map-ring');
+const amber = (page: Page) => page.getByRole('img', { name: 'The party is here' });
 
-/** Each ring's middle is on its number, and its tap is 44 px or more. */
+/** Each ring's middle is on its number, and its tap is 44 px or more; the amber one is on the jetty's. */
 async function onTheNumbers(page: Page) {
   const found = await allOf(rings(page), { atLeast: 3 });
   expect(found).toHaveLength(3);
@@ -54,6 +57,9 @@ async function onTheNumbers(page: Page) {
     const [toX, toY] = await pointOf(page, x, y);
     expect(middles.some(([atX, atY]) => Math.hypot(atX! - toX, atY! - toY) < 3), `a ring on ${x}, ${y}`).toBe(true);
   }
+  const [hereX, hereY] = await pointOf(page, ...JETTY);
+  const own = await box(amber(page));
+  expect(Math.hypot(own.x + own.width / 2 - hereX, own.y + own.height / 2 - hereY), 'the amber ring').toBeLessThan(3);
 }
 
 /** The pop-up and its ring do not touch, and the ring is on the picture's frame. */
@@ -95,7 +101,7 @@ for (const size of [
 
         await page.mouse.click(...(await pointOf(page, 640, 450)));
         const known = page.getByRole('dialog', { name: 'The breakwater', exact: true });
-        await expect(known.getByText('rowing, 1 turn')).toBeVisible();
+        await expect(known.getByText('Rowing, 1 turn', { exact: true })).toBeVisible();
         await clearOfItsRing(page, known);
         if (phone) {
           const at = await box(known);
@@ -109,7 +115,7 @@ for (const size of [
 
         await page.mouse.click(...(await pointOf(page, 820, 660)));
         const unknown = page.getByRole('dialog', { name: 'Unexplored', exact: true });
-        await expect(unknown.getByText('walking, 2 turns')).toBeVisible();
+        await expect(unknown.getByText('Walking, 2 turns', { exact: true })).toBeVisible();
         await clearOfItsRing(page, unknown);
         await page.screenshot(shot('C2-unexplored'));
         const go = unknown.getByRole('button', { name: 'Suggest to GM' });
@@ -128,7 +134,7 @@ for (const size of [
         await openMap(page);
         await page.mouse.click(...(await pointOf(page, 470, 600)));
         const wreck = page.getByRole('dialog', { name: 'The wreck', exact: true });
-        await expect(wreck.getByRole('group', { name: 'Which way' }).getByRole('button')).toHaveText(['rowing, 1 turn', 'swimming, 3 turns']);
+        await expect(wreck.getByRole('group', { name: 'Which way' }).getByRole('button')).toHaveText(['Rowing, 1 turn', 'Swimming, 3 turns']);
         await clearOfItsRing(page, wreck);
         await clean(page);
         await page.screenshot(shot('two-ways'));
@@ -140,6 +146,7 @@ for (const size of [
         await openMap(page);
         const map = page.getByRole('dialog');
         await page.mouse.click(...(await pointOf(page, ...CAVE)));
+        await page.mouse.click(...(await pointOf(page, ...JETTY)));
         await page.mouse.click(...(await pointOf(page, 560, 200)));
         const [toX, toY] = await pointOf(page, 640, 450);
         await page.mouse.move(toX - 60, toY);
@@ -180,6 +187,7 @@ for (const size of [
         await openMap(page, '');
         await expect(page.getByRole('button', { name: 'Fit' })).toBeVisible();
         await expect(rings(page)).toHaveCount(0);
+        await expect(amber(page)).toHaveCount(0);
       });
     });
   }

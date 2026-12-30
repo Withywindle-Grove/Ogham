@@ -52,6 +52,10 @@ export interface PlayersSuggestionsProps {
   /** The player whose Scene the GM looks at; undefined on a person's own. */
   viewed?: string | undefined;
   read: WaysRead;
+  /** The place the group is at. */
+  placeKey?: string | undefined;
+  /** The page's last read of that place: a new one may show something more of it. */
+  placeRead?: unknown;
   /** How the group explores here: which of a way's times shows. */
   mode: WayMode;
   units: TimeUnits;
@@ -66,7 +70,7 @@ export interface PlayersSuggestionsProps {
   children: ReactNode;
 }
 
-export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
+export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, placeKey = '', placeRead, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
   const show = useToast();
   const playerOnly = usePlayerOnly();
   const blocked = useBlockedSheet();
@@ -149,7 +153,9 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
   const loadSpots = useCallback(async () => (await loadMapWays(db, campaignId))?.filter((way) => way.groupNumber === group) ?? null, [db, campaignId, group]);
   const map: MapSuggestView | null = isCaller
     ? {
-        ways: wayRows ?? [],
+        at: placeKey,
+        asOf: placeRead,
+        ways: wayRows,
         loadSpots,
         send: (way) => {
           if (playerOnly.blocked('suggest') || sending.current) return false;

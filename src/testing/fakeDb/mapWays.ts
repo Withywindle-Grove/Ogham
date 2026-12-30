@@ -4,7 +4,7 @@
 // mirrors: public.map_ways_for_players from 20270102001060_map_2390_ways_on_the_map.sql
 
 type Row = Record<string, unknown>;
-type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets', Row[]>;
+type Tables = Record<'assets' | 'places' | 'library_entries' | 'library_entry_secrets' | 'campaign_packs', Row[]>;
 
 const idOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const onPicture = (value: unknown): boolean => typeof value === 'number' && value >= 0 && value <= 100;
@@ -15,26 +15,35 @@ export interface MapWaysParts {
   waysOn: (campaign: unknown, asPlayer: unknown) => Row[];
   currentVisit: (campaign: unknown, group: number) => Row | undefined;
   entryNow: (pack: unknown, entryId: unknown) => unknown;
+  /** private.place_shown. */
+  placeShown: (campaign: unknown, group: number, place: unknown) => boolean;
 }
 
-export function mapWays(tables: Tables,{ shownMaps, waysOn, currentVisit, entryNow }: MapWaysParts) {
+export function mapWays(tables: Tables, { shownMaps, waysOn, currentVisit, entryNow, placeShown }: MapWaysParts) {
   const wholeOf = (entry: Row): Row => ({ ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row) });
   return ({ campaign, as_player }: Row): Row[] => {
     const ways = waysOn(campaign, as_player);
     return shownMaps(campaign, as_player).flatMap((shown) => {
       const copy = tables.assets.find((a) => a.id === shown.asset_id);
       const map = tables.library_entries.find((e) => e.id === copy?.map_entry_id && e.kind === 'map');
-      const here = map && tables.places.find((p) => p.id === currentVisit(campaign, Number(shown.group_number))?.place_id && p.pack_id === map.pack_id);
+      const here = map && tables.places.find((p) => p.id === currentVisit(campaign, Number(shown.group_number))?.place_id && p.pack_id === map.pack_id && !p.undone);
       const pins = map && wholeOf(map).pins;
       if (!map || !here || !Array.isArray(pins)) return [];
-      return ways.flatMap((way) => {
+      const pinOf = (named: unknown) => (pins as (Row | null)[]).find((p) => !!p && [named, entryNow(map.pack_id, named)].includes(idOf(p.locationId)) && onPicture(p.x) && onPicture(p.y));
+      const hereNow = entryNow(here.pack_id, here.pack_entry_id);
+      const entries = tables.library_entries.filter((e) => e.pack_id === map.pack_id && e.kind === 'location' && [here.pack_entry_id, hereNow].includes(e.pack_entry_id));
+      const open = entries.length > 0 && !entries.some((e) => 'parentId' in ((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row));
+      const attached = tables.campaign_packs.some((l) => l.campaign_id === campaign && l.pack_id === map.pack_id);
+      const own = attached && open && placeShown(campaign, Number(shown.group_number), here.id) ? pinOf(here.pack_entry_id) : undefined;
+      const ownRow = own ? [{ group_number: shown.group_number, route_id: null, x: own.x, y: own.y }] : [];
+      const wayRows = ways.flatMap((way) => {
         const route = tables.library_entries.find((e) => e.id === way.route_id && e.pack_id === map.pack_id);
         if (way.group_number !== shown.group_number || way.elsewhere || !route) return [];
         const { from, to } = wholeOf(route);
-        const far = [here.pack_entry_id, entryNow(here.pack_id, here.pack_entry_id)].includes(idOf(from)) ? idOf(to) : idOf(from);
-        const pin = (pins as (Row | null)[]).find((p) => !!p && [far, entryNow(map.pack_id, far)].includes(idOf(p.locationId)) && onPicture(p.x) && onPicture(p.y));
+        const pin = pinOf([here.pack_entry_id, hereNow].includes(idOf(from)) ? idOf(to) : idOf(from));
         return pin ? [{ group_number: way.group_number, route_id: way.route_id, x: pin.x, y: pin.y }] : [];
       });
+      return [...ownRow, ...wayRows];
     });
   };
 }

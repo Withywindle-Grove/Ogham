@@ -11,19 +11,25 @@ import { PlayersSuggestionsContext, type MapSuggestView, type PlayersSuggestions
 afterEach(cleanup);
 
 /** The caller's map whose one way, the same way at both its ends, leads to `place`; each ask for the spots waits for `answer`. */
-function openAt(first: string) {
+function openAt(first: string, { wayless = false } = {}) {
   const asks: ((spots: MapWay[] | null) => void)[] = [];
   const loadSpots = () => new Promise<readonly MapWay[] | null>((done) => void asks.push(done));
   let place = first;
+  let reads = 0;
   const wrapper = ({ children }: { children: ReactNode }) => {
-    const map: MapSuggestView = { ways: [{ way: { routeId: 'causeway', by: 'walk' }, place, words: '1 turn' }], loadSpots, send: () => true };
+    const map: MapSuggestView = { at: `across from ${place}`, asOf: reads, ways: wayless ? [] : [{ way: { routeId: 'causeway', by: 'walk' }, place, words: '1 turn' }], loadSpots, send: () => true };
     return <PlayersSuggestionsContext.Provider value={{ map } as PlayersSuggestionsView}>{children}</PlayersSuggestionsContext.Provider>; // the hook reads `map` alone
   };
   const { result, rerender } = renderHook(() => useMapRings(), { wrapper });
   return {
     rings: () => result.current.rings.map((ring) => [ring.name, ring.x]),
+    here: () => result.current.here?.x ?? null,
     answer: (spots: MapWay[] | null) => act(async () => asks.shift()!(spots)),
     asked: () => asks.length,
+    readAgain: () => {
+      reads += 1;
+      rerender();
+    },
     moveTo: (next: string) => {
       place = next;
       rerender();
@@ -43,6 +49,35 @@ describe("the rings of the caller's open map after a move", () => {
     await waitFor(() => expect(map.asked()).toBe(1));
     await map.answer(at(80));
     expect(map.rings()).toEqual([['The landing', 80]]);
+  });
+
+  // Purpose (Francis, 2026-12-30): the party's own place has its ring where no way leads on too, and after a move from
+  // one such place to another the old ring is not drawn.
+  it("marks the party's own place, with no way on too, and never the last one", async () => {
+    const own = (x: number): MapWay[] => [{ groupNumber: 1, routeId: null, x, y: 50 }];
+    const map = openAt('The mill', { wayless: true });
+    await map.answer(own(30));
+    expect([map.here(), map.rings()]).toEqual([30, []]);
+    map.moveTo('The landing');
+    expect(map.here()).toBeNull();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer(own(70));
+    expect(map.here()).toBe(70);
+  });
+
+  // Purpose: a place shown only after the party came gets its ring when the page reads the place again, the list the same;
+  // until that answer the rings stay as they are.
+  it('asks again with each new read of the place', async () => {
+    const map = openAt('The mill', { wayless: true });
+    await map.answer([]);
+    expect(map.here()).toBeNull();
+    map.readAgain();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer([{ groupNumber: 1, routeId: null, x: 30, y: 50 }]);
+    expect(map.here()).toBe(30);
+    map.readAgain();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    expect(map.here()).toBe(30);
   });
 
   // Purpose: a read that fails after a move leaves no ring, not the last place's.

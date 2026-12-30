@@ -28,8 +28,6 @@ vi.mock('./services.ts', async () => {
 const FLAGSTONE = 'One flagstone sits lower than the rest.';
 const DELVE = { id: 'delve', name: 'Dungeon', pace: 'turn' } as Mode;
 const DUNGEON: DungeonTurnParts = {
-  modeName: 'Dungeon',
-  step: 'turn 14',
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],

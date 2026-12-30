@@ -117,8 +117,8 @@ test.describe("the GM's place page in a dungeon (1180, light)", () => {
     await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
     await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six&hireling=1');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-    // The turn tile comes with the page's reads (the encounter check tile went with gpp-2): wait for it, as dungeonPlacePage does.
-    await expect(page.locator('.gm-turn')).toContainText('120 of 120 ft left');
+    // The book's words come with the page's reads: wait for them, as dungeonPlacePage does.
+    await expect(page.locator('.book-rows__box--danger')).toBeVisible();
     await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expectCirclesOnly(page);

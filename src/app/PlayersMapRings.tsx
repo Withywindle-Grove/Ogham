@@ -4,6 +4,7 @@
 // as Travel has them, and Suggest to GM. A way with no spot on the map stays Travel's alone, and so does every way when
 // the spots can't be read. The map asks for the spots when it opens, and again when the list changes.
 import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { capitalised } from '../core/chargeUnit.ts';
 import type { MapWay } from '../modules/expedition/placeMap.ts';
 import type { SuggestWayRow } from '../modules/expedition/suggestionRows.ts';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
@@ -30,27 +31,30 @@ export function ringsOf(ways: readonly SuggestWayRow[], spots: readonly MapWay[]
   });
 }
 
-/** The rings of the open map and what a tapped one's pop-up holds; none for anyone but the caller. */
-export function useMapRings(): { rings: readonly MapRing[]; ringPopUp: (ring: MapRing, shut: () => void) => ReactNode } {
+/** The rings of the open map, the spot of the party's own place (amber, Francis, 2026-12-30), and what a tapped one's pop-up holds; none for anyone but the caller. */
+export function useMapRings(): { rings: readonly MapRing[]; here: MapWay | null; ringPopUp: (ring: MapRing, shut: () => void) => ReactNode } {
   const map = useContext(PlayersSuggestionsContext)?.map ?? null;
   // With the list they were read for: a way back leads to another place after a move, so an older list's spots are nobody's.
   const [read, setRead] = useState<{ listed: string; spots: readonly MapWay[] } | null>(null);
-  const listed = map ? map.ways.map((row) => `${keyOf(row)}|${row.place}`).join('\n') : '';
+  const listed = map?.ways ? [map.at, ...map.ways.map((row) => `${keyOf(row)}|${row.place}`)].join('\n') : null;
   const load = map?.loadSpots;
+  const asOf = map?.asOf;
   useEffect(() => {
-    if (!load || !listed) return;
+    if (!load || listed === null) return;
     let live = true;
     void load().then((spots) => live && setRead(spots && { listed, spots }));
     return () => {
       live = false;
     };
-  }, [load, listed]);
-  const rings = map && read?.listed === listed ? ringsOf(map.ways, read.spots) : [];
+  }, [load, listed, asOf]);
+  const spots = map?.ways && read?.listed === listed ? read.spots : [];
+  const rings = ringsOf(map?.ways ?? [], spots);
   return {
     rings: rings.map(({ ring }) => ring),
+    here: spots.find((spot) => spot.routeId === null) ?? null,
     ringPopUp: (ring, shut) => {
-      const here = rings.find((r) => r.ring.id === ring.id);
-      return here && map ? <SuggestPlace ways={here.ways} onSuggest={(way) => map.send(way.way) && shut()} /> : null;
+      const tapped = rings.find((r) => r.ring.id === ring.id);
+      return tapped && map ? <SuggestPlace ways={tapped.ways} onSuggest={(way) => map.send(way.way) && shut()} /> : null;
     },
   };
 }
@@ -61,7 +65,7 @@ export function SuggestPlace({ ways, onSuggest }: { ways: readonly SuggestWayRow
   const chosen = ways.find((way) => keyOf(way) === picked) ?? ways[0]!;
   return (
     <>
-      {ways.length === 1 ? <p className="map-ring__words">{chosen.words}</p> : <ButtonRow label="Which way" options={ways.map((way) => ({ value: keyOf(way), label: way.words }))} value={keyOf(chosen)} onChange={setPicked} />}
+      {ways.length === 1 ? <p className="map-ring__words">{capitalised(chosen.words)}</p> : <ButtonRow label="Which way" options={ways.map((way) => ({ value: keyOf(way), label: capitalised(way.words) }))} value={keyOf(chosen)} onChange={setPicked} />}
       <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => onSuggest(chosen)}>
           <StepIcon name="travel" size={24} />

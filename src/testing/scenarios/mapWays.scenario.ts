@@ -23,7 +23,7 @@ const PLACES: Entry[] = [
   { id: 'rm-shrine', name: 'Mud shrine', type: 'site', parentId: 'rm', key: '5' },
   { id: 'rm-later', name: 'Low bank', type: 'site', parentId: 'rm', key: '6' },
   // The pack keeps what it lies in for the GM.
-  { id: 'rm-den', name: 'Otter den', type: 'site', parentId: 'rm', key: '8', gmOnly: ['parentId'] },
+  { id: 'rm-den', name: 'Otter den', type: 'site', parentId: 'rm', key: '8', ...look, gmOnly: ['parentId'] },
   { id: 'rf', name: 'The Rush Fen', type: 'area' },
   { id: 'rf-isle', name: 'Rush isle', type: 'site', parentId: 'rf', key: '7' },
 ];
@@ -85,17 +85,17 @@ async function showHere(ctx: ScenarioContext, m: March, group = 1) {
 /** The rows as the database sends them. */
 const raw = (ctx: ScenarioContext, m: March, who: Who, asPlayer?: Who) =>
   ctx.read(who, async (db) => ((await db.rpc('map_ways_for_players', { campaign: m.campaign.id, ...(asPlayer ? { as_player: ctx.who(asPlayer).userId } : {}) })).data ?? []) as Row[]);
-/** The ways with a spot, by their pack ids, each with its spot. */
+/** The ways with a spot, by their pack ids, each with its spot; `here` is the group's own place, the row with no way. */
 async function spots(ctx: ScenarioContext, m: March, who: Who = 'playerA', asPlayer?: Who): Promise<Record<string, [number, number]>> {
   const rows = await raw(ctx, m, who, asPlayer);
   const routes = await ctx.read('gm', async (db) => rowsOf(await readEntries(db, { packIds: [m.packId], kinds: ['route'] })));
-  return Object.fromEntries(rows.map((r) => [routes!.find((e) => e.id === r.route_id)?.packEntryId ?? 'a way of no route', [Number(r.x), Number(r.y)]] as [string, [number, number]]).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(rows.map((r) => [r.route_id === null ? 'here' : routes!.find((e) => e.id === r.route_id)?.packEntryId ?? 'a way of no route', [Number(r.x), Number(r.y)]] as [string, [number, number]]).sort(([a], [b]) => a.localeCompare(b)));
 }
-const HUT_AND_FORD = { 'to-ford': SPOT['rm-ford']!, 'to-hut': SPOT['rm-hut']!, 'to-hut-by-boat': SPOT['rm-hut']! };
+const HUT_AND_FORD = { here: SPOT['rm-camp']!, 'to-ford': SPOT['rm-ford']!, 'to-hut': SPOT['rm-hut']!, 'to-hut-by-boat': SPOT['rm-hut']! };
 
 export const scenarios: Scenario[] = [
   {
-    says: "a player's map tells the spot of a place only when a way to it stands in that player's own list, and never of a hidden way, a way not open yet, a way that leads elsewhere, a place whose whereabouts the pack keeps, a place no way reaches or the place they are at",
+    says: "a player's map tells the spot of the place they are at and of a place that a way in that player's own list leads to, and never of a hidden way, a way not open yet, a way that leads elsewhere, a place whose whereabouts the pack keeps or a place no way reaches",
     mirrors,
     async run(ctx) {
       const m = await atTheCamp(ctx);
@@ -108,14 +108,15 @@ export const scenarios: Scenario[] = [
       await eye(ctx, m, true);
       expect(await spots(ctx, m), ctx.side).toEqual(HUT_AND_FORD);
 
-      // Each row is a way of the list, and holds the group, the way and the spot, and nothing else.
+      // Each row but the own place's is a way of the list, and holds the group, the way and the spot, and nothing else.
       const rows = await raw(ctx, m, 'playerA');
       const listed = (await ctx.read('playerA', (db) => loadWaysOn(db, m.campaign.id)))!.map((w) => w.routeId);
-      expect(rows.filter((r) => !listed.includes(String(r.route_id))), `in the list (${ctx.side})`).toEqual([]);
+      expect(rows.filter((r) => r.route_id !== null && !listed.includes(String(r.route_id))), `in the list (${ctx.side})`).toEqual([]);
+      expect(rows.filter((r) => r.route_id === null), `one own place (${ctx.side})`).toHaveLength(1);
       for (const row of rows) expect(Object.keys(row).sort(), ctx.side).toEqual(['group_number', 'route_id', 'x', 'y']);
-      const others = ['rm-camp', 'rm-well', 'rm-shrine', 'rm-later', 'rf-isle', 'rm-den'].flatMap((id) => SPOT[id]!.map(String));
+      const others = ['rm-well', 'rm-shrine', 'rm-later', 'rf-isle', 'rm-den'].flatMap((id) => SPOT[id]!.map(String));
       expect(others.filter((n) => readText(rows).includes(n)), `another place's spot (${ctx.side})`).toEqual([]);
-      expect(await ctx.read('playerA', (db) => loadMapWays(db, m.campaign.id)), `as the app reads it (${ctx.side})`).toHaveLength(3);
+      expect(await ctx.read('playerA', (db) => loadMapWays(db, m.campaign.id)), `as the app reads it (${ctx.side})`).toHaveLength(4);
 
       await eye(ctx, m, false);
       expect(await raw(ctx, m, 'playerA'), `the map hidden again (${ctx.side})`).toEqual([]);
@@ -149,7 +150,7 @@ export const scenarios: Scenario[] = [
       await showHere(ctx, m, 1);
       expect(await raw(ctx, m, 'playerB'), `the other group, nothing of the ford shown to it (${ctx.side})`).toEqual([]);
       await showHere(ctx, m, 2);
-      const theirs = { 'ford-to-shrine': SPOT['rm-shrine'], 'to-ford': SPOT['rm-camp'] };
+      const theirs = { here: SPOT['rm-ford'], 'ford-to-shrine': SPOT['rm-shrine'], 'to-ford': SPOT['rm-camp'] };
       expect(await spots(ctx, m, 'playerB'), `the other group (${ctx.side})`).toEqual(theirs);
       expect(await spots(ctx, m, 'playerA'), `the first group (${ctx.side})`).toEqual(HUT_AND_FORD);
       expect(await spots(ctx, m, 'gm', 'playerA'), `the GM as the first (${ctx.side})`).toEqual(HUT_AND_FORD);
@@ -157,6 +158,33 @@ export const scenarios: Scenario[] = [
       expect(await raw(ctx, m, 'playerA', 'playerB'), `one player as another (${ctx.side})`).toEqual([]);
       expect(await raw(ctx, m, 'outsider'), `someone outside (${ctx.side})`).toEqual([]);
       expect(await raw(ctx, m, 'outsider', 'playerA'), `someone outside, as a player (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "the spot of the place a group has come to waits until the GM shows something of that place, though the last place's map is still up, and never comes for a place whose whereabouts the pack keeps",
+    mirrors,
+    async run(ctx) {
+      const m = await atTheCamp(ctx);
+      await eye(ctx, m, true);
+      await showHere(ctx, m);
+      const goTo = async (id: string, name: string) => ctx.build.visit({ ...(await placeOf(ctx, m, id)), campaignId: m.campaign.id, name });
+      const maps = async () => ((await ctx.read('playerA', async (db) => (await db.rpc('map_for_players', { campaign: m.campaign.id })).data)) ?? []) as Row[];
+
+      await goTo('rm-ford', 'Heron ford');
+      expect(await maps(), `the camp's map is still up (${ctx.side})`).toHaveLength(1);
+      expect(await raw(ctx, m, 'playerA'), `nothing of the ford shown (${ctx.side})`).toEqual([]);
+      await showHere(ctx, m);
+      expect((await spots(ctx, m)).here, `the ford shown (${ctx.side})`).toEqual(SPOT['rm-ford']);
+
+      await goTo('rm-den', 'Otter den');
+      await showHere(ctx, m);
+      // The GM ties the map to the den's own place: it is up there, and so the pin behind it could be told.
+      const den = await placeOf(ctx, m, 'rm-den');
+      const [row] = await ctx.stored('places', { id: den.id });
+      await ctx.as('gm', setPlaceMap, { campaignId: m.campaign.id, place: { id: den.id, version: Number(row!.version) }, assetId: m.assetId });
+      expect(await maps(), `the map is up at the den (${ctx.side})`).toHaveLength(1);
+      expect((await raw(ctx, m, 'playerA')).filter((r) => r.route_id === null), `the den shown (${ctx.side})`).toEqual([]);
+      expect(readText(await raw(ctx, m, 'playerA')), `the den shown (${ctx.side})`).not.toContain(String(SPOT['rm-den']![0]));
     },
   },
   {

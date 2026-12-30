@@ -152,8 +152,6 @@ async function table({ marked = false, shown = true, hides = true } = {}) {
 type Table = Awaited<ReturnType<typeof table>>;
 
 const DUNGEON: DungeonTurnParts = {
-  modeName: 'Dungeon',
-  step: 'turn 14',
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],

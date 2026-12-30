@@ -44,8 +44,12 @@ export interface PlayersLineView {
 
 /** What the caller's own map needs to suggest a place from it (#2390; mbm-6; PlayersMapRings.tsx). */
 export interface MapSuggestView {
-  /** The ways of the caller's Travel list, as Travel says them. */
-  ways: readonly SuggestWayRow[];
+  /** Where the group is: spots read at another place are not drawn. */
+  at: string;
+  /** Changes with each new read of that place, when the spots are asked for again: the GM may have shown it since. */
+  asOf?: unknown;
+  /** The ways of the caller's Travel list, as Travel says them; null: not read yet. */
+  ways: readonly SuggestWayRow[] | null;
   /** Where they lead on the map: asked when the map opens. Null when it can't be read. */
   loadSpots: () => Promise<readonly MapWay[] | null>;
   /** Sends one to the GM, as a row of Travel does. False when it could not start: the pop-up then stays. */

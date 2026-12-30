@@ -94,7 +94,7 @@ describe('terrainOf', () => {
   });
 });
 
-describe("the turn tile's travellers (DT1; #946)", () => {
+describe("the travellers of the feet left on the GM's map (DT1; #946)", () => {
   const marcher = (id: string, name: string, archived = false): Marcher => ({ id, campaignId: 'c', name, kind: 'pc', ownerUserId: null, level: 1, hpCurrent: 4, hpMax: 4, archived });
   const party = [marcher('wenna', 'Wenna'), marcher('orrin', 'Orrin'), marcher('pell', 'Pell'), marcher('gone', 'Gone', true)];
   const setting = (rulesSets: Record<string, unknown>[]) => ({ rulesSets, encumbrance: rules }) as unknown as CampaignSetting;

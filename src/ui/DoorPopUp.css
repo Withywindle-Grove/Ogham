@@ -21,6 +21,14 @@
   padding-inline: var(--space-2);
 }
 
+/* On a phone (97-H24) three words fit their thirds of the row, at their own size, only with less room inside. */
+@media (max-width: 599px) {
+  .door-pop__acts > .button-group > button {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+}
+
 /* One alone (97-G101: Reveal, Unblock, Block) takes the row's width, where a lone button of a group keeps its own. */
 .door-pop__acts > .button-group > :only-child {
   justify-self: stretch;

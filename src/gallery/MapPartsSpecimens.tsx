@@ -86,8 +86,8 @@ export function MapPartsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <MapPopup source={HARBOUR} place={PLACE} headTools={<Eye />} mapKey={LONG_KEY} onKey={() => undefined} onClose={() => undefined} preview />
         <MapPopup source={HARBOUR} place={PLACE} onClose={() => undefined} preview />
       </Specimen>
-      <Specimen name="Map pop-up, the caller's (#2390, C1): a ring on each place to suggest; a tap opens its pop-up beside it">
-        <MapPopup source={HARBOUR} place={PLACE} rings={RINGS} ringPopUp={(ring) => <SuggestPlace ways={RING_WAYS[ring.id]!} onSuggest={() => undefined} />} onClose={() => undefined} preview />
+      <Specimen name="Map pop-up, the caller's (#2390, C1): a ring on each place to suggest, amber where the party is; a tap opens its pop-up beside it">
+        <MapPopup source={HARBOUR} place={PLACE} rings={RINGS} here={{ x: 26.3, y: 37.5 }} ringPopUp={(ring) => <SuggestPlace ways={RING_WAYS[ring.id]!} onSuggest={() => undefined} />} onClose={() => undefined} preview />
       </Specimen>
       <Specimen name="Map pop-up: the picture on its way (a still block), and a picture that didn't load">
         <MapPopup source={ON_ITS_WAY} place={PLACE} onClose={() => undefined} preview />
