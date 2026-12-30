@@ -17,6 +17,8 @@ export interface Standing {
 export type BookDeed =
   /** Show something to the players. */
   | 'eye'
+  /** The same of a line of the place's text: read ahead, the line waits for the party (#2388). */
+  | 'line'
   /** Share a Knowledge section, on the Region sheet; its rules and switches are `region`. */
   | 'section'
   | 'region'
@@ -40,11 +42,11 @@ export interface Refusal {
 }
 
 /**
- * The pop-up a tap on an eye (or on any change to the place) opens while reading ahead (the driver's ruling "A",
- * 2026-11-19: never a disabled button; the blocked action's pattern in 06: a short title, why, the way forward). The
- * words are a ⚑ for Francis.
+ * The pop-up that a change to the place opens while reading ahead: a picture's eye, treasure, a fight, a trap (the
+ * blocked action's pattern in 06). The eyes of the text's lines work there (#2388; bookRowEyes.tsx). The words are a ⚑
+ * for Francis.
  */
-export const NOT_HERE = { title: "The party isn't here", why: "You're reading ahead. Show and change what is here once the party arrives." } as const;
+export const NOT_HERE = { title: "The party isn't here", why: 'Do this once the party arrives.' } as const;
 /**
  * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
@@ -57,6 +59,7 @@ export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown t
 /** What is refused between expeditions, and the words that say so. Treasure still opens, and a sheet's buttons work. */
 const BETWEEN: Partial<Record<BookDeed, Refusal>> = {
   eye: NOT_SHOWN_YET,
+  line: NOT_SHOWN_YET,
   section: NOT_SHOWN_YET,
   fight: { title: NOT_UNDER_WAY.title, why: 'Encounters start during an expedition: open ⋯ and tap Start expedition.' },
   hit: { title: NOT_UNDER_WAY.title, why: 'A place’s rules catch people during an expedition: open ⋯ and tap Start expedition.' },
@@ -66,7 +69,8 @@ const BETWEEN: Partial<Record<BookDeed, Refusal>> = {
 /** Why `deed` does nothing where the reader stands; null when it works. */
 export function refusedAt({ ahead, underWay, coming = false, eyesAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
   if (coming) return STILL_SAVING;
-  if (deed === 'eye' && eyesAnywhere) return null;
+  if ((deed === 'eye' || deed === 'line') && eyesAnywhere) return null;
+  if (deed === 'line' && ahead) return null;
   const between = underWay ? null : (BETWEEN[deed] ?? null);
   // The database refuses a share between expeditions wherever the section belongs, so that is what is said first.
   if (deed === 'section') return between ?? (ahead ? NOT_HERE : null);

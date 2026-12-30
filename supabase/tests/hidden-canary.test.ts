@@ -872,6 +872,8 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   pack: () => sceneRun.packId,
   the_kind: () => 'statBlock',
   the_entry: () => LURKER,
+  // The GM's eyes at a place read ahead (#2388): the cave, where a line waits.
+  place_entry: () => 'cn-cave',
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
   // The read behind Draw (#1871), asked of Wren's thing with a table (PR 2193); of no line until it is given out.
@@ -885,6 +887,7 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   magic_item_rows: () => [{ the_place: sceneRun.places[0], item_key: '0:thing' }],
   // The names of a thing's own table, then each of its two rows (#1871).
   item_table: () => [{}, { row_at: 0 }, { row_at: 1 }],
+  place_rows_ready: () => [sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
   // What a pack said of its ways and places, for each pack with a level (#1955).
   door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
 };

@@ -595,7 +595,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       packId={packId}
       entryId={packEntryId}
       read={cardLines?.read ?? null}
-      eyes={coming && !reading ? { coming: stillSaving, group } : eyeBlocked || !place ? { blocked: eyeBlocked ?? notHere, group } : { placeId: place.id, group }}
+      eyes={coming && !reading ? { coming: stillSaving, group } : reading && !refusedAt(standing, 'line') ? { ahead: notHere, group } : eyeBlocked || !place ? { blocked: eyeBlocked ?? notHere, group } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={taps.tapBox}
       onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
@@ -638,10 +638,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     />
   );
 
-  // The place read ahead (B2; LA3): its words as the party's place has them, every eye shut (a show belongs to a visit,
-  // and this place has none). A tap on an eye, or a send or a give in the Calls sheet, explains in a pop-up (the driver's
-  // ruling "A", 2026-11-19, and the local review of #1044): nothing is written. The rules and the calls stay readable;
-  // Region's own eyes: regionEyes.tsx.
+  // The place read ahead (B2; LA3): its words as the party's place has them. A line's eye works: the group reads the line
+  // when it arrives (#2388). A picture's eye, or a send or a give in the Calls sheet, explains in a pop-up. The rules and
+  // the calls stay readable; Region's own eyes: regionEyes.tsx.
   const aheadPart =
     reading &&
     (aheadNow === null ? (

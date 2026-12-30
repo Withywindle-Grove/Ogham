@@ -58,6 +58,8 @@ export const COPY_TABLES = [
   'town_piece_shows',
   // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
   'place_row_shows',
+  // #2388: the rows that wait for a group, after the visits and the shows they name.
+  'place_rows_ahead',
   // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
   'place_units_gone',
   // M2 of the Scene build (#1665): which magic item is which, then its rows the GM has shown.

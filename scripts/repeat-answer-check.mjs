@@ -26,6 +26,7 @@ export const ANSWERS = {
   'public.destroy_treasure': GM_ONLY,
   'public.end_hook': GM_ONLY,
   'public.give_treasure_outside': GM_ONLY,
+  'public.ready_place_row': GM_ONLY,
   'public.show_magic_row': GM_ONLY,
   'public.show_picture': GM_ONLY,
   'public.show_place_row': GM_ONLY,

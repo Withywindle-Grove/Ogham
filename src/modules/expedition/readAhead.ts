@@ -3,8 +3,7 @@
 // page is read from the campaign's place for that pack entry when the party has been there before (its pieces and
 // notes as the GM left them), else composed from the pack's entry exactly as a move there would make it
 // (`composePackPlace`). No piece is shown while reading ahead: a show belongs to a visit (`piece_shows`), and this
-// place has none. The eyes' real behaviour while reading ahead is for a design sitting (the driver's ruling "A",
-// 2026-11-19): until then a tap on one explains, on the page.
+// place has none. The eyes of the book's text work there all the same (#2388; rowsAhead.ts).
 import type { Db } from '../../core/supabase.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
 import { NOTE_HEADINGS, PIECE_KINDS, PLACE_COLUMNS, toPlace, type Piece, type PieceKind, type Place, type PlaceNotes } from './placePlay.ts';

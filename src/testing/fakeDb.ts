@@ -33,6 +33,7 @@ import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
+import { rowsAhead } from './fakeDb/rowsAhead.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
@@ -127,6 +128,7 @@ export interface FakeWorld {
     | 'piece_shows'
     | 'town_piece_shows'
     | 'place_row_shows'
+    | 'place_rows_ahead'
     | 'place_units_gone'
     | 'place_rule_switches'
     | 'exploration_choices'
@@ -312,6 +314,8 @@ export function createFakeDb(): FakeWorld {
     // The rows of a place's book text the GM has shown (M1 of the Scene build, …_m1_1657_place_rows_shown.sql): the GM's
     // alone; players read the words through scene_place_rows.
     place_row_shows: [],
+    // Those that wait for a group's arrival (#2388, …_scene_2388_eyes_ahead.sql): the GM's alone.
+    place_rows_ahead: [],
     // Units of a treasure destroyed at a place (M5 of the Scene build, …_m5_1659_part_of_a_stack.sql): the GM's alone.
     place_units_gone: [],
     // The GM's switches on a place's rules (December dec-7 piece 3): the GM's alone; players read through
@@ -732,6 +736,7 @@ export function createFakeDb(): FakeWorld {
             table === 'piece_shows' ||
             table === 'town_piece_shows' ||
             table === 'place_row_shows' ||
+            table === 'place_rows_ahead' ||
             table === 'place_units_gone' ||
             // Like the database (#1825): a player is never told that their adds made a note.
             table === 'added_note_marks' ||
@@ -1217,7 +1222,10 @@ export function createFakeDb(): FakeWorld {
     }
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
     // Like private.place_row_show_rules (M1 of the Scene build) and private.picture_show_rules (M3): what an earlier group of that number was shown is kept as it is.
-    if (changes.some((e) => ['place_row_shows', 'picture_shows'].includes(String(e.target_table)) && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
+    if (changes.some((e) => ['place_row_shows', 'place_rows_ahead', 'picture_shows'].includes(String(e.target_table)) && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
+    // Like private.place_row_ahead_rules (#2388): what an arrival took along is no longer the eye's to undo.
+    if (changes.some((e) => e.target_table === 'place_rows_ahead' && !e.before && rowOf(e)?.arrival_id)) return refused('That group has arrived there since.');
+    if (changes.some((e) => e.target_table === 'place_rows_ahead' && (e.before as Row | null)?.waiting === true && rowOf(e)?.waiting === false && aheadRows.isThere(rowOf(e)!))) return refused('That group has arrived there since.');
     // Like private.place_units_gone_rules (M5 of the Scene build): a destroy undone never comes back. Nor does a hook's
     // end (#1728, private.hook_send_end_rules).
     if (changes.some((e) => ['place_units_gone', 'hook_send_ends'].includes(String(e.target_table)) && rowOf(e)?.undone === true && e.before)) return refused("That can't be changed.");
@@ -1230,7 +1238,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_rows_ahead', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1448,6 +1456,7 @@ export function createFakeDb(): FakeWorld {
       row.version = Number(row.version ?? 1) + 1;
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
       if (change.target_table === 'expeditions') switchAtTripEnd(tables, row, changeSwitch(tag, change));
+      if (change.target_table === 'group_places') aheadRows.takenBack(row);
     }
     for (const change of changes.filter((e) => e.after)) {
       const row = rowOf(change)!;
@@ -1768,6 +1777,7 @@ export function createFakeDb(): FakeWorld {
       | 'piece_shows'
       | 'town_piece_shows'
       | 'place_row_shows'
+      | 'place_rows_ahead'
       | 'magic_row_shows'
       | 'picture_shows'
       | 'place_rule_switches'
@@ -1866,6 +1876,7 @@ export function createFakeDb(): FakeWorld {
     const made: Row = { id: newId('group-place'), campaign_id: campaign, expedition_id: expedition, group_number: group, place_id: placeId, shown: false, moved_on: false, undone: false, created_at: new Date(Date.now() + nextId).toISOString() };
     tables.group_places.push(made);
     log('group_places', null, structuredClone(made), tag);
+    aheadRows.arrived(made, tag);
     endSuggestions(campaign, group, 'moved', tag);
     return made;
   };
@@ -2626,6 +2637,21 @@ export function createFakeDb(): FakeWorld {
     change: (row, patch, tag) => changeRow('door_states', row, patch, tag),
     log: (table, row, tag) => log(table, null, row, tag),
     holdCopies: (grid) => hideLevelCopies(grid, null),
+  });
+  const aheadRows = rowsAhead<Tag>(tables, {
+    isGm: isGmOf,
+    newId,
+    now: () => seq,
+    madeBefore: (tag) => madeBy('place_rows_ahead', tag)?.target_id,
+    change: (table, row, patch, tag) => changeRow(table, row, patch, tag),
+    log: (table, row, tag) => log(table, null, structuredClone(row), tag),
+    currentVisit,
+    plain: plainText,
+    withNames: (place, words) => withMagicNames(tables, place, words, () => newId('magic-item')),
+    routeWhole: routeWholeOf,
+    wayHidden: doorsOfLevels.wayHidden,
+    wayShown: doorsOfLevels.wayShown,
+    inPlay: (campaign, entry, anyPart) => entryInPlay(tables, campaign, entry, anyPart),
   });
   // Like private.add_grid_move (DM-C; M11): a move on a live grid of the campaign, by the GM, and what comes into sight.
   const gridMove = (args: Row, kind: 'step' | 'place', path: unknown, tag: Tag): Result => {
@@ -5903,6 +5929,8 @@ export function createFakeDb(): FakeWorld {
     },
     // A door's state, and which door is which way (M11).
     ...doorsOfLevels.rpcs,
+    // The rows of a place read ahead (#2388).
+    ...aheadRows.rpcs,
     // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
     dismiss_check: ({ campaign, check_key, name }, tag) => {
       const made = madeBy('check_dismissals', tag);
@@ -9719,7 +9747,7 @@ class Query implements PromiseLike<Result> {
     // Like the access rules (M5 step 11; M5b g2): the GM reads every place, piece and group row; a player their own
     // group's row only; places, pieces and the GM's notes never leave the GM (players read shown pieces through
     // scene_pieces).
-    if (MAGIC_TABLES.includes(this.table) || this.table === 'picture_shows' || this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'town_piece_shows' || this.table === 'place_row_shows' || this.table === 'place_units_gone' || this.table === 'place_rule_switches' || this.table === 'exploration_choices' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (MAGIC_TABLES.includes(this.table) || this.table === 'picture_shows' || this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'town_piece_shows' || this.table === 'place_row_shows' || this.table === 'place_rows_ahead' || this.table === 'place_units_gone' || this.table === 'place_rule_switches' || this.table === 'exploration_choices' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'places' || this.table === 'group_places' || this.table === 'place_notes') {
       const mine = (campaignId: unknown) =>
         this.tables.actors
@@ -10144,7 +10172,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'added_note_marks', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_rows_ahead', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'added_note_marks', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'removed_players', 'place_moves', 'purses',

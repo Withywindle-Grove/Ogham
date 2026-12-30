@@ -9,6 +9,7 @@
 // A row that a hazard of the place names is a trap (#1697; SB24): its name opens the trap's pop-up, which holds the row's
 // own eye, so an eye tapped in either is the same one. Nothing opens by itself when the party comes in.
 // The eye of a row that describes a hidden way shows and hides the way with the row (#2437; bookRowEyes.tsx).
+// At a place read ahead a row's eye works too: the group reads the row when it arrives (#2388).
 import { useMemo, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -45,10 +46,11 @@ export interface PlaceBookProps {
   /** The campaign's entries: what a box opens, and the tables; null while they are read. */
   read: AtHandRead | null;
   /**
-   * The place and the group the eyes show to; or why an eye shows nothing here (read ahead, between expeditions); or the
-   * party is on its way there (#2302): which eyes are open is not known, so none is drawn on a row, and a picture's says so.
+   * The place and the group the eyes show to; or a place read ahead, where a row's eye waits for that group (#2388) and
+   * a picture's says why not (`ahead`); or why an eye shows nothing here (between expeditions); or the party is on its
+   * way there (#2302): which eyes are open is not known, so none is drawn on a row, and a picture's says so.
    */
-  eyes: { placeId: string; group: number } | { blocked: () => void; group: number } | { coming: () => void; group: number };
+  eyes: { placeId: string; group: number } | { ahead: () => void; group: number } | { blocked: () => void; group: number } | { coming: () => void; group: number };
   /** The screen's pop-up for a refusal. */
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
@@ -84,9 +86,9 @@ export function PlaceBook({ db, user, campaignId, data, packId, entryId, read, e
   const [open, setOpen] = useState<string | null>(null);
   const parts = allParts(card);
   const hasRows = parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
-  const live = useBookRowEyes({ db, user, campaignId, at: hasRows && 'placeId' in eyes ? eyes : null, book: { packId, entryId }, explain });
+  const live = useBookRowEyes({ db, user, campaignId, at: !hasRows ? null : 'placeId' in eyes ? eyes : 'ahead' in eyes ? { placeId: null, group: eyes.group } : null, book: { packId, entryId }, explain });
   const pictures = allPictures(card);
-  const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : null, explain });
+  const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : 'ahead' in eyes ? eyes.ahead : null, explain });
 
   if (parts.length === 0 && pictures.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   const shownEyes = 'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes;

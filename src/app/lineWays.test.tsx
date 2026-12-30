@@ -5,7 +5,7 @@
 //   * a way with a line at each end stays while a group reads either, and goes with the last;
 //   * the way fails: the line stays shown, the pop-up says so, and the next tap tries the way alone, once;
 //   * a refused line sends no way; a line with no way asks for nothing more; a table's row, a way that is not in play and
-//     a place read ahead show no way;
+//     a place read ahead show no way (its arrival does: src/testing/scenarios/rowsAhead.scenario.ts);
 //   * a way with a door on a drawn level goes with what the party has in sight.
 // That no player's read tells of a way before its eye: src/testing/scenarios/lineWays.scenario.ts.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -293,15 +293,38 @@ describe('what stays as before', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // Purpose (hard rule 5): the GM reads the far end ahead of the party and taps the eye of its line: nothing is sent, so
-  // players learn of the way no sooner than of the line.
-  it('shows nothing from a place read ahead of the party', async () => {
+  // Purpose (hard rule 5; #2388): the GM reads the far end ahead of the party and taps the eye of its line: the line waits
+  // and no way is shown, so players learn of the way no sooner than of the line.
+  it('shows no way from a place read ahead of the party; the line waits', async () => {
     const user = await atShed();
     await user.click(await screen.findByRole('link', { name: 'the cellar' }));
     const ahead = within(await screen.findByRole('region', { name: /^Reading ahead: / }));
     await user.click(await ahead.findByRole('switch', { name: 'Show players: Wet steps go up.' }));
     await settled();
     expect([linesShown(), world.tables.way_reveals]).toEqual([[], []]);
+    expect(world.tables.place_rows_ahead.map((r) => [r.row_id, r.waiting])).toEqual([['steps', true]]);
+  });
+
+  // Purpose (#2388): read ahead, a shut eye of a line that players read already hides its way too, as at the party's
+  // place; the shut eye of a line that only waited leaves a way that Reveal on the map showed.
+  it.each([
+    ['takes the way along when players read the line already', true, []],
+    ['leaves the way when the line only waited', false, ['gap-way']],
+  ])('read ahead, a shut eye %s', async (_what, readBefore, ways) => {
+    const user = await atShed();
+    if (readBefore) await cellarLine(true, 1);
+    world.tables.way_reveals.push({ id: 'by-the-map', campaign_id: campaign, pack_id: PACK, route_entry_id: 'gap-way', label: null, shown: true, undone: false, version: 1 } as never);
+    await user.click(await screen.findByRole('link', { name: 'the cellar' }));
+    const ahead = within(await screen.findByRole('region', { name: /^Reading ahead: / }));
+    const steps = () => ahead.findByRole('switch', { name: 'Show players: Wet steps go up.' });
+    if (!readBefore) await user.click(await steps());
+    await waitFor(async () => expect(isOpen(await steps())).toBe(true));
+    await settled();
+    await user.click(await steps());
+    await both([], ways);
+    await settled();
+    expect(waysShown()).toEqual(ways);
+    expect(isOpen(await steps())).toBe(false);
   });
 });
 

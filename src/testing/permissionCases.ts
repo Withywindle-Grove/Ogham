@@ -152,6 +152,7 @@ import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamilia
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { readyBookRow, unreadyBookRow } from '../modules/expedition/rowsAhead.ts';
 import { hideMagicRow, showMagicRow } from '../modules/expedition/magicItemRows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
 import { addPictureCopy, hidePicture, putPictureAway, showPicture, type PicturedEntry } from '../modules/expedition/pictureShows.ts';
@@ -477,6 +478,11 @@ export interface CaseWorld {
    * a pack whose book text has one row, hidden or (`shown`) shown to the party. Gives back what the GM's eye sends.
    */
   freshBookRow(shown?: boolean): Promise<{ placeId: string; group: number; rowId: string }>;
+  /**
+   * A row of a place read ahead (#2388): a place of an attached pack that nobody has been to, whose book text has one
+   * row, its eye shut or (`ready`) open for the party. Gives back what the GM's eye sends.
+   */
+  freshRowAhead(ready?: boolean): Promise<{ packId: string; entryId: string; group: number; rowId: string }>;
   /**
    * A property of a magic item in a place's treasure (M2 of the Scene build, #1665), hidden or (`shown`) shown to
    * everyone. Gives back what the GM's eye sends.
@@ -1986,6 +1992,12 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't show a row of a place's book text", 'playerA', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), false),
   rule("the GM can hide a row of a place's book text", 'gm', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), true),
   rule("a player can't hide a row of a place's book text", 'playerB', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), false),
+  // The same at a place read ahead (#2388): the GM readies the row for a group's arrival, or shuts its eye; nobody else can.
+  rule('the GM can ready a row of a place read ahead', 'gm', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), true),
+  rule("a player can't ready a row of a place read ahead", 'playerA', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), false),
+  rule("someone outside the campaign can't ready a row of a place read ahead", 'outsider', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), false),
+  rule('the GM can shut the eye of a row at a place read ahead', 'gm', unreadyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead(true)) }), true),
+  rule("a player can't shut the eye of a row at a place read ahead", 'playerB', unreadyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead(true)) }), false),
   // A row of a magic item (M2 of the Scene build, #1665): the GM shows or hides it to everyone; nobody else can.
   rule('the GM can show players a row of a magic item', 'gm', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), true),
   rule("a player can't show a row of a magic item", 'playerA', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),

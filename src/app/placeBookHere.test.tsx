@@ -32,10 +32,11 @@ const AHEAD_BETWEEN: Standing = { ahead: true, underWay: false };
 
 describe('what is refused where the reader stands (#2303)', () => {
   // Purpose: the whole table: at the party's place on an expedition nothing is refused; reading ahead everything that
-  // changes the place is; between expeditions, what the database refuses then, and no more. A share between expeditions
+  // changes the place is, but a line's eye, which waits for the party (#2388); between expeditions, what the database refuses then, and no more. A share between expeditions
   // says that first, ahead or not.
   it.each<[BookDeed, string | null, string | null, string | null]>([
     ['eye', NOT_HERE.title, NOT_SHOWN_YET.title, NOT_HERE.title],
+    ['line', null, NOT_SHOWN_YET.title, null],
     ['section', NOT_HERE.title, NOT_SHOWN_YET.title, NOT_SHOWN_YET.title],
     ['region', NOT_HERE.title, null, NOT_HERE.title],
     ['fight', NOT_HERE.title, NOT_UNDER_WAY.title, NOT_HERE.title],
