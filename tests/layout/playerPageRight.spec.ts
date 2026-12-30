@@ -4,7 +4,7 @@
 //   1. The star line, then the pinned tiles two across, 48 px or more, then the three groups; with nothing pinned the
 //      groups alone.
 //   2. Each group opens its three tiles under the row, whole on the screen, clear of a phone's tab bar; only the groups'
-//      icons have colour, and no tile a wash.
+//      icons have colour, and the open group alone has the picked wash (#2452).
 //   3. An unavailable tile is flat and edged, and its tap says why in the middle of a tablet.
 //   4. Long names, larger text, and each sheet a tile opens keep inside the screen: no sideways scroll, targets of 44 px,
 //      axe clean. Each is saved as a picture.
@@ -102,7 +102,6 @@ for (const scheme of ['light', 'dark'] as const) {
         const tints = [];
         for (const icon of await allOf(page.locator('.page-groups .raised-tile__icon > svg'), { atLeast: 3 })) tints.push(await icon.evaluate((el) => getComputedStyle(el).color));
         expect(tints).toEqual([await colourOf(page, '--group-gold'), await colourOf(page, '--group-red'), await colourOf(page, '--group-blue')]);
-        const plain = await page.locator('.pinned-tile').first().evaluate((el) => getComputedStyle(el).backgroundColor);
         for (const name of ['Character', 'Domain', 'Rules']) {
           await group(page, name).click();
           const small = page.locator('.page-groups .open-tiles');
@@ -113,7 +112,9 @@ for (const scheme of ['light', 'dark'] as const) {
             const shown = (await small.boundingBox())!;
             expect(shown.y + shown.height).toBeLessThanOrEqual(bar.y);
           }
-          await expect(group(page, name)).toHaveCSS('background-color', plain);
+          await expect(group(page, name)).toHaveCSS('background-color', await colourOf(page, '--selected'));
+          for (const other of ['Character', 'Domain', 'Rules'].filter((n) => n !== name)) await expect(group(page, other)).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
+          await expect(page.locator('.pinned-tile').first()).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
           for (const icon of await allOf(small.locator('.raised-tile__icon'), { atLeast: 3 })) await expect(icon).toHaveCSS('color', await colourOf(page, '--muted'));
           await save(page, `player-right-${name.toLowerCase()}-${at}`);
           await clean(page);
@@ -205,7 +206,7 @@ for (const scheme of ['light', 'dark'] as const) {
               const [wholeName, , whole] = [...tile.querySelectorAll('.pinned-check__ruler > *')].map((el) => el.getBoundingClientRect().width);
               const room = tile.querySelector('.pinned-check__ruler')!.getBoundingClientRect().width;
               const shown = tile.querySelector(':scope > .pinned-check__figure')!;
-              return { label: tile.getAttribute('aria-label')!, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
+              return { label: tile.getAttribute('aria-label')!, dice: shown.querySelector('.die-glyph--d100') !== null, shown: shown.textContent, nameLines: lines(name), figureHeight: shown.getBoundingClientRect().height, fits: wholeName! + 8 + whole! + 1 <= room, wideAsWhole: Math.abs(shown.getBoundingClientRect().width - whole!) < 1 };
             }),
           );
           expect(tiles.map((t) => t.label)).toEqual(['Hark, 6 or more on d6, 4+ when wading', 'Climb, 35%', 'Sound the water, 9 or more on d12', 'Forage, 2-in-6']);
@@ -216,6 +217,8 @@ for (const scheme of ['light', 'dark'] as const) {
           }
           expect(tiles[0]!.shown).toBe(tiles[0]!.fits ? '6+ on 1d6' : '6+');
           expect(tiles[2]!.shown).toBe(tiles[2]!.fits ? '9+ on 1d12' : '9+');
+          // A percent has its two dice where the line stays whole, and stands alone where it would not (#2555).
+          expect(tiles[1]!.dice).toBe(tiles[1]!.fits);
           if (size.width === 1180 && text === 'standard') expect([tiles[0]!.shown, tiles[2]!.shown]).toEqual(['6+ on 1d6', '9+']);
           expect(await formsSeen(page)).toEqual(tiles.map((t) => [t.label, [t.shown]]));
           await save(page, `player-right-checks-${text}-${at}`);

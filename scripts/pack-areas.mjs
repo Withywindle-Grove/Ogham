@@ -1,7 +1,7 @@
 // An adventure's Areas in the pack checker (lb-19; spec adventure-format, B1, ticket #372): an Area's `mode`, its
 // `arrivalId` and its `settlement` block, checked as 07 Adventure packs §2 says, and each Area's entrances listed (routes
 // into it from another Area), and the links the Pack Creator added counted per Area (#373): notes and lists only,
-// and the exit code stays. And a place's `exploration` (SB1, #1655), where another value is an error.
+// and the exit code stays. And a place's `exploration` (SB1, #1655) and `outdoors` (#2438), where another value is an error.
 // The app's one reading of an Area (src/modules/expedition/areas.ts) decides what an Area is and which Area a place sits
 // in; a place's type is read by the file's version there (placeTypeOf), never compared here.
 //
@@ -9,7 +9,7 @@
 
 import { AREA_MODES, areaOf, areaPlacesOf, readArea } from '../src/modules/expedition/areas.ts';
 import { isLocation } from '../src/modules/expedition/placeTree.ts';
-import { explorationMark, WAYS_OF_EXPLORING } from '../src/modules/expedition/wayOfExploring.ts';
+import { explorationMark, outdoorsMark, WAYS_OF_EXPLORING } from '../src/modules/expedition/wayOfExploring.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -33,6 +33,14 @@ export function explorationErrors(file) {
   return file.locations
     .filter((loc) => isObject(loc) && loc.exploration !== undefined && !explorationMark(loc))
     .map((loc) => `locations: "${label(loc)}": exploration ${JSON.stringify(loc.exploration)} isn't one of ${WAYS_OF_EXPLORING.join(', ')}.`);
+}
+
+/** The places whose `outdoors` is not true or false (#2438): errors, as the app would read no mark, unseen. */
+export function outdoorsErrors(file) {
+  if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  return file.locations
+    .filter((loc) => isObject(loc) && loc.outdoors !== undefined && outdoorsMark(loc) === null)
+    .map((loc) => `locations: "${label(loc)}": outdoors ${JSON.stringify(loc.outdoors)} isn't true or false.`);
 }
 
 /** The notes on a file's Areas (lb-19): plain lines, empty when all is as 07 says. Never throws. */

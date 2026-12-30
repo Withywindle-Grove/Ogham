@@ -835,7 +835,6 @@ function StatusSheet({
               {setBy && <ListRow label title="Set by" sub={setBy} />}
               {log?.line && (onOpenLog ? <ListRow label title="Log" sub={log.line} onOpen={onOpenLog} openLabel={`Log: ${log.line}. Open the log`} /> : <ListRow label title="Log" sub={log.line} />)}
             </RowList>
-            {!count && timeInfo && <InfoWords title="Time left" words={STATUS_INFO_WORDS.timeLeft} end />}
           </>
         )}
         {viewer === 'gm' && may && onSetTime && <TimeLeftStepper status={status} book={book} onSetTime={onSetTime} />}

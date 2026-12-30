@@ -67,7 +67,7 @@ describe("a class skill on its own die (F11)", () => {
     // Purpose: a 2 on the class skill's own d6 is 2 in 6, better than everyone's 1-in-6, so the class's counts; read on
     // the class's percentage it would be 2 in 100 and lose.
     const skill = { id: 'snare', die: 'd6', fill: { best: ['base', { classSkill: 'snare' }] } };
-    const best = bestFill(skill, 1, { skills }, () => 2);
+    const best = bestFill(skill, 1, { skills }, () => 2, { die: 'd6' });
     expect(best?.value).toBe(2);
     expect(best?.classCounted).toBe('snare');
   });

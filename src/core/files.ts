@@ -62,11 +62,17 @@ const LINK_SECONDS = 60 * 60;
 const REUSE_MS = (LINK_SECONDS - 10 * 60) * 1000;
 
 const cache = new Map<string, { url: string; until: number }>();
+/** Counts the times all links were forgotten, so an answer asked for before one is not kept after it. */
+let forgotten = 0;
 
-/** Forget cached links (after a picture changes, or between tests). */
+/** Forget cached links (after a picture changes, when the signed-in person changes, or between tests). */
 export function forgetFileLinks(path?: string): void {
-  if (path) cache.delete(path);
-  else cache.clear();
+  if (path) {
+    cache.delete(path);
+    return;
+  }
+  forgotten += 1;
+  cache.clear();
 }
 
 /**
@@ -83,11 +89,12 @@ export async function fileLinks(db: Db, paths: string[], now = Date.now(), bucke
     else missing.push(path);
   }
   if (missing.length > 0) {
+    const asked = forgotten;
     const { data } = await db.storage.from(bucket).createSignedUrls(missing, LINK_SECONDS);
     for (const item of data ?? []) {
       if (item.path && item.signedUrl && !item.error) {
         links.set(item.path, item.signedUrl);
-        cache.set(key(item.path), { url: item.signedUrl, until: now + REUSE_MS });
+        if (asked === forgotten) cache.set(key(item.path), { url: item.signedUrl, until: now + REUSE_MS });
       }
     }
   }

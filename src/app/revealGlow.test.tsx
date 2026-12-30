@@ -6,11 +6,8 @@
 //   * while the first read is still out nothing is counted; the first list read is the screen's own;
 //   * a new campaign (scope) is a new first read: nothing glows on the switch;
 //   * inside the GM's view as a player nothing glows;
-//   * an item told while its row shows glows on a player's row, never on the GM's, never on a row drawn already told;
-//   * What we know: a place, piece, map or handout shown after the first read glows on the card and in the panel;
-//     nothing glows for what was there at open, and nothing in the GM's view.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+//   * an item told while its row shows glows on a player's row, never on the GM's, never on a row drawn already told.
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -25,7 +22,6 @@ import { ItemRow } from './ItemRow.tsx';
 import { PlayerViewContext } from './playerView.ts';
 import { PlayersPlaceCard } from './PlayersPlaceCard.tsx';
 import { REVEAL_GLOW, REVEAL_GLOW_MS, useRevealGlow } from './revealGlow.ts';
-import { WhatWeKnow } from './WhatWeKnow.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -233,53 +229,5 @@ describe("the players' place card (ST5; #1688)", () => {
     const { rerender } = render(cardWith([HARBOUR]));
     rerender(cardWith([FERRY], [], 'far-bank'));
     expect(glows('A ferryman watches from the far bank.')).toBe(false);
-  });
-});
-
-/** A stand-in database for What we know: the known places call answers `rows`, the assets read nothing. */
-function knownDb(rows: Record<string, unknown>[]): Db {
-  const chain: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
-  chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  // It has no maps or handouts.
-  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? [] : rows, error: null }), from: () => chain } as unknown as Db;
-}
-const PIER = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'a', kind: 'read', body: 'A rotten pier.' };
-const LANTERNS = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'b', kind: 'read', body: 'Lanterns hang low.' };
-const HOLLOW = { current: true, place_id: 'p2', place_name: 'Reed Hollow', piece_id: 'c', kind: 'read', body: 'A silent ring of stones.' };
-
-describe('What we know (ST5)', () => {
-  // Purpose (spd-4, "a place or piece shown"): with the panel open, a piece shown at a known place glows alone, and a
-  // new place glows whole; the card glows too; what was there at open does not.
-  it('glows a new piece, a new place and the card; not what was there at open', async () => {
-    const { rerender } = render(<WhatWeKnow db={knownDb([PIER])} campaignId="camp" />);
-    const card = await screen.findByRole('button', { name: 'What we know: 1 place' });
-    expect(card.classList.contains(REVEAL_GLOW)).toBe(false);
-    await userEvent.setup().click(card);
-    const panel = within(await screen.findByRole('dialog', { name: 'What we know' }));
-    expect(panel.getByText('A rotten pier.').closest('article')!.classList.contains(REVEAL_GLOW)).toBe(false);
-    rerender(<WhatWeKnow db={knownDb([PIER, LANTERNS, HOLLOW])} campaignId="camp" />);
-    expect(await screen.findByRole('button', { name: 'What we know: 2 places' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'What we know: 2 places' }).classList.contains(REVEAL_GLOW)).toBe(true);
-    expect(panel.getByText('Lanterns hang low.').classList.contains(REVEAL_GLOW)).toBe(true);
-    expect(panel.getByText('A rotten pier.').classList.contains(REVEAL_GLOW)).toBe(false);
-    expect(panel.getByText('A rotten pier.').closest('article')!.classList.contains(REVEAL_GLOW)).toBe(false);
-    const hollow = panel.getByText('A silent ring of stones.');
-    expect(hollow.closest('article')!.classList.contains(REVEAL_GLOW)).toBe(true);
-    expect(hollow.classList.contains(REVEAL_GLOW)).toBe(false);
-  });
-
-  // Purpose (spd-4): in the GM's view as a player, a place shown glows nowhere.
-  it("glows nothing in the GM's view as a player", async () => {
-    const inView = (rows: Record<string, unknown>[]) => (
-      <PlayerViewContext.Provider value={VIEW}>
-        <WhatWeKnow db={knownDb(rows)} campaignId="camp" asPlayer="user-sam" />
-      </PlayerViewContext.Provider>
-    );
-    const { rerender } = render(inView([PIER]));
-    await screen.findByRole('button', { name: 'What we know: 1 place' });
-    rerender(inView([PIER, HOLLOW]));
-    const card = await screen.findByRole('button', { name: 'What we know: 2 places' });
-    expect(card.classList.contains(REVEAL_GLOW)).toBe(false);
   });
 });

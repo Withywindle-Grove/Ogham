@@ -14,19 +14,16 @@
   min-inline-size: 0;
   min-block-size: calc(var(--space-8) + var(--space-3));
   padding: var(--space-2) var(--space-4);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  border: var(--line-hair) solid transparent;
   color: var(--ink);
   cursor: pointer;
 }
 
-/* The edge grows inward, so nothing moves with the choice. */
+/* The picked look, with no glow (std-16). The edge grows inward, so nothing moves with the choice. */
 .rest-length:has(:checked) {
-  border-color: var(--accent);
-  box-shadow:
-    inset 0 0 0 var(--line-control) var(--accent),
-    0 0 var(--glow-peak) color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--selected-edge);
 }
 
 .rest-length:has(:focus-visible) {
@@ -80,6 +77,19 @@
 
 .rest-length-sheet .rest-rule > .notice-words {
   font-size: var(--text-20);
+}
+
+/* The hour the GM sets (#2424): the words at the left, bold as every word beside a − and + (Francis,
+   2026-12-28), and the two at the right. */
+.rest-length-sheet__until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
 }
 
 .rest-length-sheet__countdown {

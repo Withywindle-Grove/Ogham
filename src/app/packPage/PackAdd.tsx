@@ -35,7 +35,7 @@ const MOST = 999;
 
 const iconOf = (entry: ResolvedEntry, rules: EncumbranceRules) => {
   const item = copyOf(entry);
-  return itemKindIcon({ category: item.category, details: entry.data, stack: item.stack, qty: 1, equipped: false }, { rules });
+  return itemKindIcon({ name: item.name, category: item.category, details: entry.data, stack: item.stack, qty: 1, equipped: false }, { rules });
 };
 
 /** The icon that most of these things have. */

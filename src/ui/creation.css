@@ -2090,6 +2090,17 @@ body:has(.creation-step__bar--app) .top-row {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* An ⓘ in the title bar or in a head (std-21, #2456): in the bar it takes the bar's color, and the box, which clips,
+   keeps the room its 44 px need above. */
+.book-table caption .info-button {
+  color: inherit;
+}
+
+.book-table__box:has(:is(caption, th) .info-button) {
+  margin-block-start: 0;
+  padding-block-start: var(--space-2);
+}
+
 /* Variant "title at the start" (`titleStart`; frame M2h, the Burden pop-up, Francis's fix of 2026-11-20): the title
    bar's words left-aligned. Creation's tables keep theirs centred. */
 .book-table--title-start caption {

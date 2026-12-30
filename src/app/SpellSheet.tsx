@@ -14,6 +14,7 @@ import { StackedButton } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
+import { CastRiskLine, type CastRisk } from './SpellRisk.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -52,6 +53,8 @@ function CastSheet({
   castings,
   countInWords = false,
   back = '',
+  limit = '',
+  die,
   star,
   roll,
   opening = [],
@@ -71,6 +74,10 @@ function CastSheet({
   countInWords?: boolean;
   /** When its uses come back, after the count in words ("back each day", 99-P20). */
   back?: string;
+  /** A limit that the app does not count, in words, where the count stands ("Once a turn"; #2536). */
+  limit?: string;
+  /** The dice alone, at the right of that line (#2536). */
+  die?: ReactNode;
   star?: ReactNode;
   /** What the player rolls at the table, first under the head (104-E9). */
   roll?: ReactNode;
@@ -87,6 +94,7 @@ function CastSheet({
 }) {
   const beside = castings && !countInWords;
   const count = castings && countWords(castings);
+  const marked = look === 'power' ? 'ability' : true;
   const marks = castings && <Embers left={castings.left} spent={castings.times - castings.left} kind={kind} {...(beside ? { said: `, ${count}` } : {})} />;
   return (
     <ThingPopUp
@@ -101,18 +109,21 @@ function CastSheet({
           <>
             {marks} {back ? `${castings.left} of ${castings.times} left, ${back}` : count}
           </>
-        ) : null
+        ) : (
+          limit
+        )
       }
+      act={die}
       rolls={roll}
       source={source}
       foot={foot}
       onClose={onClose}
     >
-      {opening.length > 0 && <RuleText marked blocks={opening} />}
+      {opening.length > 0 && <RuleText marked={marked} blocks={opening} />}
       <Facts facts={facts} />
-      {blocks.length > 0 && <RuleText marked blocks={blocks} />}
+      {blocks.length > 0 && <RuleText marked={marked} blocks={blocks} />}
       {results.length > 0 && <RuleText blocks={results} />}
-      {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !die && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {children}
     </ThingPopUp>
   );
@@ -166,9 +177,9 @@ export function SpellSheet({
   spell: string;
   /**
    * The spell as it is ready today: `castings` its embers (null: at will), `onCast` its Cast, `reversed` true while a
-   * two-way spell's pop-up is turned. Null where the spell is only to read.
+   * two-way spell's pop-up is turned, `risk` why it may fail (#2426). Null where the spell is only to read.
    */
-  cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void } | null;
+  cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void; risk?: CastRisk | null } | null;
   onClose: () => void;
   onChanged: () => void;
   /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so no ⓘ says so. */
@@ -231,7 +242,7 @@ export function SpellSheet({
         )
       }
     >
-      {(second || facts.castingNeeds) && (
+      {(second || facts.castingNeeds || cast?.risk) && (
         <>
           {second && (
             <>
@@ -251,6 +262,7 @@ export function SpellSheet({
               )}
             </p>
           )}
+          {cast?.risk && <CastRiskLine risk={cast.risk} />}
         </>
       )}
     </CastSheet>
@@ -286,6 +298,8 @@ export function PowerSheet({
   act,
   countInWords = false,
   back = '',
+  limit = '',
+  die,
   onUse,
   onClose,
 }: {
@@ -300,6 +314,9 @@ export function PowerSheet({
   countInWords?: boolean;
   /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
   back?: string;
+  /** With no count: its limit in words, and its dice alone (`CastSheet`; #2536). */
+  limit?: string;
+  die?: ReactNode;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -313,6 +330,8 @@ export function PowerSheet({
       castings={uses}
       countInWords={countInWords}
       back={back}
+      limit={limit}
+      die={die}
       star={star}
       roll={roll}
       opening={power.opening}

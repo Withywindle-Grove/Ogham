@@ -46,7 +46,7 @@ export const scenarios: Scenario[] = [
         expect(leaksIn(await everything('gm'), secrets), `the GM's own reads hold each, ${when} (${ctx.side})`).toEqual(secrets);
         for (const who of ['playerA', 'playerB', 'outsider'] as Who[]) expect(leaksIn(await everything(who), secrets), `${who} reads none, ${when} (${ctx.side})`).toEqual([]);
         const ways = await ctx.read('playerA', async (db) => (await db.rpc('group_exploration', { campaign: campaign.id })).data);
-        expect(ways, `the way alone, ${when} (${ctx.side})`).toEqual([{ group_number: 1, way: 'dungeon' }]);
+        expect(ways, `the way alone, ${when} (${ctx.side})`).toEqual([{ group_number: 1, way: 'dungeon', outdoors: false }]);
       };
 
       const hit = await ctx.as('gm', hitByRule, { campaignId: campaign.id, group: 1, placeId: loft.id, entryId: CRYPT.id, ruleId: BEAM.id, people: [{ characterId: wren.id, damage: 2 }], condition: null });

@@ -19,6 +19,7 @@ import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
@@ -39,13 +40,16 @@ export interface TradeView {
 
 type Answering = (answer: Answer, words: string, costText?: string) => void;
 
-function NoteField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** `about`: what happens with the note, behind the ⓘ after its label (#1133 rule 4, R4-51; #2456). */
+function NoteField({ value, onChange, about }: { value: string; onChange: (v: string) => void; about?: string }) {
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>
-        <SmallName>A note for them</SmallName>
-      </label>
+      <WithInfo info={about && <InfoWords title="A note for them" words={about} />}>
+        <label htmlFor={id}>
+          <SmallName>A note for them</SmallName>
+        </label>
+      </WithInfo>
       <input id={id} className="field__input" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
@@ -244,9 +248,7 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       <p className="pack__name">{`${who}: ${prompt?.name || request.text}${request.costText ? `, ${request.costText}` : ''}`}</p>
       {prompt?.townActivity === null && <p className="request__text">{`“${request.text}”`}</p>}
       {rule && <p className="request__note">{rule}</p>}
-      <NoteField value={note} onChange={setNote} />
-      {/* The note's how-to behind ⓘ beside the note field; "Money is in words until purses" removed (#1133 rule 4, R4-51). */}
-      <InfoWords title="A note for them" words={NOTE_GOES_WITH_ANSWER} end />
+      <NoteField value={note} onChange={setNote} about={NOTE_GOES_WITH_ANSWER} />
       <div className="pack__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>

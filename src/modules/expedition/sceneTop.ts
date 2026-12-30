@@ -125,11 +125,11 @@ export interface Fact {
   state: FactState;
   /** The warning sign before the value (no light). */
   warn: boolean;
-  /** The die named in the small line ("d6"), drawn as its glyph (ds-3). */
+  /** The die named in the small line ("d6"), drawn as its glyph (ds-3); the dice to roll while the weather is due. */
   die: string | null;
   /** What the tap does, said after the fact in its accessible name ("Advance time"); absent where it opens the fact's own rule. */
   tap?: string;
-  /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
+  /** The weather's state as an icon (weatherIconOf: the rolled row's own, else a tag's); absent: the cloud. */
   icon?: WeatherIcon;
 }
 
@@ -137,14 +137,17 @@ const fact = (f: Pick<Fact, 'id' | 'label' | 'value'> & Partial<Fact>): Fact => 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
+/** What asks for the weather's roll, on the tile, the card and every sheet (#2452; Francis, 29 Dec 2026). */
+export const ROLL_FOR_WEATHER = 'Roll for weather';
+
 /**
- * Weather (st-1): "To roll" while due, with the table's name; today's weather and its first effect once in. `again`: the
- * weather is in, and the session just begun asks for its roll (SB6), so it reads as due.
+ * Weather (st-1): "Roll for weather" while due (#2452), with the table's name and its dice; today's weather and its first
+ * effect once in.
  */
-export function weatherFact(view: { kind: 'due' | 'in' | 'none'; again?: boolean; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
+export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null; die?: string | null; icon?: WeatherIcon | null }): Fact | null {
   if (view.kind === 'none') return null;
-  if (view.kind === 'due' || view.again) return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
-  // Today's icon only once the weather is in (DT2): before it, the built cloud.
+  if (view.kind === 'due') return fact({ id: 'weather', label: 'Weather', value: ROLL_FOR_WEATHER, sub: view.table ? sentence(view.table) : null, state: 'due', die: view.die ?? null });
+  // Today's icon only once the weather is in (DT2): before it, the cloud.
   return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
 }
 

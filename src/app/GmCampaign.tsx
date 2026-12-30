@@ -63,6 +63,7 @@ import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { printedSheetOf } from './printedCharacter.ts';
 import { PrintSheet } from './PrintSheet.tsx';
@@ -86,7 +87,7 @@ import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { characterFigures } from './fromSetting.ts';
-import { runesHeld } from './listLevelGroup.ts';
+import { kindredGives, runesHeld } from './listLevelGroup.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
@@ -285,6 +286,11 @@ export function GmCampaign({
   // (the Conductor's ruling, 2026-11-13: Approve never skips a check).
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const reload = () => setVersion((v) => v + 1);
+  // The fields a new or updated pack brings, taken with no step for the GM (#2572).
+  useFieldsFromPacks(db, user, campaign, { setting, fields: fieldsLoaded ? fieldDefs : null, settings }, () => {
+    reload();
+    setFieldsVersion((v) => v + 1);
+  });
   // The GM's flag (#329; sp-15, 56-4): the switched-off pieces the characters use, read with a supplement attached.
   const flags = useSwitchedOffFlags(db, campaign.id, setting, version + flagsVersion);
   const flagged = () => setFlagsVersion((n) => n + 1);
@@ -329,7 +335,7 @@ export function GmCampaign({
     if (!setting) return false;
     if (prepared.has(character.id)) return true;
     const figures = characterFigures(setting, character, fieldsInPlay(fieldDefs, fieldsOffFor(setting, character)));
-    return hasSpells(figures, null, character.level, settledChoices(setting), runesHeld(setting, figures, character));
+    return hasSpells(figures, null, character.level, settledChoices(setting), runesHeld(setting, figures, character), kindredGives(setting, figures, character));
   };
 
   /** "Remove player" in the ⋯ of each of a player's rows (#2453); not in a retired campaign. */

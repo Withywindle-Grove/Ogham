@@ -18,12 +18,14 @@
 //   &packPage=worth  100-P1's, and what a thing is worth (#2224): a whistle its player made, a wand that costs coin, a vial
 //                    never hidden with a long name, a ring whose truth is told, and one nobody knows (`UNKNOWN_RING`)
 //   &packPage=held   100-P1's with long names and a held shield too: more in hand than two hands hold (#1876)
+//   &packPage=flask  100-P1's with a flask of oil and a vial, gear that can be thrown as a weapon (Francis, 30 Dec 2026)
 // The purse holds 12 gold and 30 silver; `long` 999 of each, `slots` nothing. By weight, each level has a figure for a turn
 // and one for a round, and the setting has a rule named "Encumbrance" (#1885).
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
+import { BLESSED_VIAL, OIL_FLASK } from './layoutPlayerLeft.ts';
 
-export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'over', 'limit', 'limitlong', 'bare', 'conditions', 'conditionslong', 'held', 'worth'] as const;
+export const PACK_PAGE_FLAGS = ['1', 'full', 'long', 'slots', 'none', 'armour', 'marks', 'over', 'limit', 'limitlong', 'bare', 'conditions', 'conditionslong', 'held', 'worth', 'flask'] as const;
 export type PackPageFlag = (typeof PACK_PAGE_FLAGS)[number];
 export const isPackPageFlag = (flag: string | null): flag is PackPageFlag => PACK_PAGE_FLAGS.some((f) => f === flag);
 
@@ -128,6 +130,10 @@ export function addPackPage(world: FakeWorld, character: string, flag: PackPageF
   line('rations', 'Dry rations', 5, { ...FROM_PACK, category: 'food', qty: 3, stack: 1, item_data: RATIONS }, 'backpack');
   line('draught', 'Moss draught', 3, { category: 'draught', qty: 2, stack: 1, pinned: true }, 'backpack');
   line('waterskin', 'Waterskin', 10, {}, 'backpack');
+  if (flag === 'flask') {
+    line('oil', 'Oil flask', 10, OIL_FLASK, 'backpack');
+    line('vial', 'Blessed water (vial)', 10, BLESSED_VIAL, 'backpack');
+  }
   if (long) line('pole', 'Iron-shod boat pole in three parts', 372, {}, 'backpack');
   line('pouch', 'Belt pouch', null, { item_data: bag(45, 1) });
   line('chalk', 'Chalk', null, marks ? { item_data: { unencumbering: true } } : {}, 'pouch');

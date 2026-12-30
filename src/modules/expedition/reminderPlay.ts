@@ -394,7 +394,3 @@ export function unitWords(n: number, unit: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${/(ch|sh|s|x|z)$/i.test(one) ? `${one}es` : `${one}s`}`;
 }
 
-/** "Every 2 turns", "Every day", "Every 2 watches". */
-export function everyWords(every: Amount): string {
-  return every.value === 1 ? `Every ${unitOne(every.unit)}` : `Every ${unitWords(every.value, every.unit)}`;
-}

@@ -46,7 +46,7 @@ const untouched = new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined 
 const tag = (name: string) => ({ name, note: null, budget: null, warn: null, icon: null });
 const known = { wet: tag('Wet'), fog: tag('Fog'), mired: tag('Mired') };
 const now: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: known };
-const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
+const view = (kind: 'due' | 'in' | 'waiting' | 'unset',extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
   kind,
   campaignId: 'c',
   expeditionId: 'x',
@@ -59,7 +59,6 @@ const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView
   enteredBy: null,
   enteredByGm: false,
   changedBy: null,
-  again: false,
   ...extra,
 });
 
@@ -83,7 +82,7 @@ describe('the Weather sheet (S10)', () => {
       ['Squall', 'Wet. Mired'],
     ]);
     expect([...document.querySelectorAll('.book-tap-head__row > span')].map((head) => head.textContent)).toEqual(['d8', 'Weather', 'Effect']);
-    expect(s.getByText('Rolled at the start of each day and each session.')).toBeTruthy();
+    expect(s.getByText('Rolled at the start of each day.')).toBeTruthy();
     expect(s.queryByRole('heading')).toBeNull();
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
     // Who rolls is behind the ⓘ beside the roll (#1133 C-49), not on the face.
@@ -104,7 +103,7 @@ describe('the Weather sheet (S10)', () => {
   });
 
   // Purpose: a weather table whose rows have no effect has no Effect column, so no row of "None"; and a setting that
-  // rolls on another beat than the day's is not said to roll each session.
+  // rolls on another beat than the day's is not said to roll each day.
   it('leaves out the Effect column where no row has one, and the foot where the roll is not a day’s', () => {
     const plain = readTable('fen-sky', 'Fen sky', { ...FEN_SKY, rows: FEN_SKY.rows.map(({ roll, result }) => ({ roll, result })) })!;
     const s = sheet(gm, view('due', { now: { ...now, daily: false } }), new Map([['fen-sky', plain]]));
@@ -145,18 +144,36 @@ describe('the Weather sheet (S10)', () => {
     expect(s.getAllByRole('radio', { checked: true }).map((row) => row.textContent)).toEqual([expect.stringContaining('Drizzle')]);
   });
 
+  // Purpose (#2432): the open book beside the row of seasons has the pack's words on each: when it starts, how long it lasts
+  // and what it does; what the pack doesn't say is left out. A pack with no special season has no row and no book.
+  it("the open book beside the seasons has the pack's words; without special seasons there is neither", async () => {
+    const seasons = [
+      { id: 'gloam', name: 'Gloam', weatherTableId: 'gloam-sky', weatherFrom: null, encounterSwap: null, start: 'At a new moon.', lasts: '1d6 days', effects: null },
+      { id: 'longmist', name: 'Longmist', weatherTableId: null, weatherFrom: 'frost', encounterSwap: null, effects: 'Sound carries far.' },
+    ];
+    const s = sheet(gm, view('due', { special: { seasons, on: 'gloam' } }));
+    expect(within(s.getByRole('group', { name: 'Season' })).getByRole('button', { pressed: true }).textContent).toBe('Gloam');
+    await userEvent.setup().click(s.getByRole('button', { name: 'Special seasons' }));
+    const book = within(screen.getByRole('dialog', { name: 'Special seasons' }));
+    expect(book.getAllByRole('heading', { level: 3 }).map((h) => [h.textContent, ...[...h.parentElement!.querySelectorAll('.book-line')].map((l) => l.textContent)])).toEqual([
+      ['Gloam', 'Starts. At a new moon.', 'Lasts. 1d6 days.'],
+      ['Longmist', 'Effect. Sound carries far.'],
+    ]);
+    cleanup();
+    const plain = sheet(gm, view('due'));
+    expect(plain.queryByRole('group', { name: 'Season' })).toBeNull();
+    expect(plain.queryByRole('button', { name: 'Special seasons' })).toBeNull();
+  });
+
+  // Purpose (#2432): a season whose weather table the rules don't have still leaves the row, so the GM can pick another.
+  it('a season with no weather table keeps the row of seasons', () => {
+    const s = sheet(gm, view('unset', { special: { seasons: [{ id: 'gloam', name: 'Gloam', weatherTableId: null, weatherFrom: null, encounterSwap: null, effects: null }], on: 'gloam' } }));
+    expect(within(s.getByRole('group', { name: 'Season' })).getByRole('button', { name: 'Calendar' })).toBeTruthy();
+  });
+
   // Purpose: weather with no effect says so, rather than an empty first line.
   it('says "No effect." for weather that has none', () => {
     expect(sheet(gm, view('in', { weather: { ...drizzle, result: 'Clear', tags: [] } })).getByText('No effect.')).toBeTruthy();
-  });
-
-  // Purpose (SB6: "each session"): when the session's roll is due over the day's weather, the table shows at once with no
-  // row marked, and the sheet says what stands until the roll.
-  it('a session’s roll shows the table at once, no row marked, and says what stands until then', () => {
-    const s = sheet(gm, view('in', { ...inDrizzle, again: true }));
-    expect(s.getAllByRole('radio')).toHaveLength(4);
-    expect(s.queryAllByRole('radio', { checked: true })).toHaveLength(0);
-    expect(s.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeTruthy();
   });
 
   // Purpose (97-G8, "Rolled at the start of the day: 4."; T6's names, the lead 2026-11-15): the roll line names a player
@@ -175,17 +192,17 @@ describe('the Weather sheet (S10)', () => {
   // even if one were handed to it; it reads nothing from the database to draw; its Enter is its one accent.
   it("a player's sheet is a number box: no table, no rows, no read, and Enter its one accent", () => {
     const s = sheet(player, view('due'));
-    expect(s.getByLabelText('Roll d8 for the weather')).toBeTruthy();
-    // T6's plain line with the die over the box, "Roll d8.", not a small-capitals field label.
-    expect(s.getByText('Roll d8.')).toBeTruthy();
-    expect(s.queryByText('Roll d8 for the weather')).toBeNull();
+    expect(s.getByLabelText('Roll 1d8 for the weather, starts at the average')).toBeTruthy();
+    // The dice and what to roll stand once, on the ✕'s row, not again over the box (#2452).
+    expect(s.getAllByText('1d8')).toHaveLength(1);
+    expect(s.queryByText(/^Roll 1?d8/)).toBeNull();
     expect(s.queryByRole('radio')).toBeNull();
     expect(s.queryByText('Fen sky')).toBeNull();
     for (const row of FEN_SKY.rows) expect(s.queryByText(row.result)).toBeNull();
     expect(s.queryByText(/tap the row/)).toBeNull();
     const accents = document.querySelectorAll('.button-primary');
     expect(accents).toHaveLength(1);
-    expect(accents[0]!.textContent).toBe('Enter');
+    expect(accents[0]!.textContent).toBe('Enter roll');
   });
 
   // Purpose: a player who doesn't roll it reads who does; while the season is unknown, the player waits.
@@ -206,7 +223,7 @@ describe('the Weather sheet (S10)', () => {
       return s.getByRole('button', { name: 'Close' }).closest('.dialog__head')!.querySelector('.dialog__first-row')!.textContent;
     };
     expect(headOf(view('in', inDrizzle))).toBe('Drizzle.');
-    expect(headOf(view('due'))).toBe("Today's roll: yours");
+    expect(headOf(view('due'))).toBe('1d8Roll for weather');
     expect(headOf(view('due', { rolledBy: 'gm' }))).toBe("The GM rolls today's weather.");
     expect(headOf(view('waiting'))).toBe('Waiting for the GM to set the season');
     expect(headOf({ kind: 'loading' } as WeatherView)).toBe("Loading today's weather…");

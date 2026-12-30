@@ -9,8 +9,12 @@
 //   5. In an ability's pop-up the star of a pinned one is the accent red with no ground, as a spell's (99-P20).
 //   6. A worn thing the class may not use says "Not allowed" with the warning sign on a line of its own, a weapon in hand
 //      in its line; with no light burning, a pinned light's button is Light, and its tap lights it.
+//   7. A turning with no numbers by kind is one short row (its die and its limit). Its pop-up has the die at the right of
+//      the limit's line and red labels, with nothing cut.
+//   8. Gear that can be thrown (a flask of oil) stands as gear, in hand and pinned; each roll has its die before it and
+//      keeps to one line where it has room.
 import { expect, type Page } from '@playwright/test';
-import { NOTED } from '../../src/testing/layoutPlayerLeft.ts';
+import { NOTED, TURNING } from '../../src/testing/layoutPlayerLeft.ts';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook } from './checks.ts';
 
@@ -88,6 +92,17 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
+      // Purpose 8: no roll of a pinned thing is broken over two lines where it has room on one.
+      test('gear that can be thrown, with the die before each roll', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=flask');
+        const oil = page.locator('.player-page .hand-row').filter({ hasText: 'Oil flask' });
+        await expect(oil.locator('.die-glyph')).toHaveCount(2);
+        const knife = page.locator('.player-page .hand-row').filter({ hasText: 'Eel knife' });
+        for (const roll of await allOf(knife.locator('.quiet-roll'), { atLeast: 2 })) expect((await roll.boundingBox())!.height).toBeLessThanOrEqual(24);
+        await save(page, `player-left-flask-${at}`);
+        await clean(page);
+      });
+
       // Purpose 2: long names, 999 of a thing.
       test('long names and 999', async ({ page }) => {
         await openPage(page, 'p1=spells&left=long');
@@ -143,6 +158,31 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.locator('.player-page .hand-row__open').filter({ hasText: 'Steady flame' }).click();
         const sheet = page.getByRole('dialog', { name: /Steady flame/ });
         await expect.poll(() => pinStarLook(sheet.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
+      });
+
+      // Purpose 7: a turning's short row, and its whole text in the pop-up.
+      test('a turning is one short row, its text behind the tap', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=turning');
+        const row = page.locator('.player-page .hand-row').filter({ hasText: TURNING });
+        await expect(row.locator('.hand-row__line')).toHaveText('3d8, once a turn');
+        // One line of words under the name, at every width.
+        expect(await row.locator('.hand-row__line').evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)))).toBe(1);
+        await clean(page);
+        await save(page, `player-left-turning-${at}`);
+        await row.locator('.hand-row__open').click();
+        const sheet = page.getByRole('dialog', { name: new RegExp(TURNING) });
+        await expect(sheet.locator('.turn-die')).toHaveCount(1);
+        // The die ends where the line ends, once the pop-up stands still.
+        await expect
+          .poll(async () => {
+            const [line, die] = [await sheet.locator('.thing-popup__now').boundingBox(), await sheet.locator('.turn-die').boundingBox()];
+            return line && die && Math.round(die.x + die.width - line.x - line.width);
+          })
+          .toBe(0);
+        const label = sheet.locator('.rule-text .book-label').first();
+        expect(await label.evaluate((e) => getComputedStyle(e).color)).toBe(await sheet.locator('.dialog__title').evaluate((e) => getComputedStyle(e).color));
+        await clean(page);
+        await save(page, `player-left-turning-open-${at}`, false);
       });
 
       // Purpose 4: hold to move, and no moves in a pop-up.

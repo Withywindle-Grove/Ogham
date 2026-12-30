@@ -1,7 +1,21 @@
 /* The GM's night (scene-build SB26; #1805; 97-G95 to 97-G99; the phone 97-H45 to 97-H48). Tokens only. */
-/* The title is a size up from a one-line notice's, as the frames draw it. */
+/* A notice's title is red, 24 px, and a night's moon amber, as the color of time (std-24, std-33; #2462). Under the last
+   button is as much room as at its sides. */
+.notice-tile--gm:has(.night) {
+  padding-block-end: 0;
+}
+
 .notice-tile--gm:has(.night) .notice-tile__title {
-  font-size: var(--text-30);
+  color: var(--book-label);
+  font-size: var(--text-24);
+}
+
+.notice-tile--gm:has(.night) .notice-mark {
+  color: var(--sky-amber);
+}
+
+.notice-tile--gm > .notice-tile__below:has(> .night) {
+  padding-block-end: var(--space-5);
 }
 
 .night {
@@ -87,13 +101,43 @@
   color: inherit;
 }
 
-/* Slept well: the accent's ring, drawn inward so that nothing moves. */
+/* Slept well: the picked look (std-16), the wash and the 2 px edge, drawn inward so that nothing moves; no glow. */
 .night__circle[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--page);
-  box-shadow:
-    inset 0 0 0 var(--line-selected) var(--accent),
-    0 0 var(--glow-peak) color-mix(in srgb, var(--accent) 45%, transparent);
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-hair)) var(--selected-edge);
+}
+
+/* A bad sleeper's effects "until rest" (#2425): the words, then Ends and Stays at the right. */
+.night__effects {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.night__effect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The book's words small beneath the name (#2462); the choice stands level with the name, one place in each row. */
+.night__effect--words {
+  align-items: start;
+}
+
+.night .night__effect-words {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-16);
+}
+
+@media (min-width: 600px) {
+  /* The name in the middle of the choice beside it. */
+  .night__effect--words .night__effect-name {
+    padding-block-start: calc((var(--tap-step) + 2 * var(--line-hair) - var(--text-20) * var(--line-body)) / 2);
+  }
 }
 
 .night__morning {
@@ -101,8 +145,12 @@
 }
 
 @media (max-width: 599px) {
-  .notice-tile--gm:has(.night) .notice-tile__title {
-    font-size: var(--text-20);
+  .notice-tile--gm:has(.night) {
+    padding-block-start: var(--space-4);
+  }
+
+  .notice-tile--gm > .notice-tile__below:has(> .night) {
+    padding-block-end: var(--space-4);
   }
 
   .night {
@@ -125,6 +173,16 @@
 
   .night__circles {
     gap: var(--space-2);
+  }
+
+  /* The choice stands under the name. */
+  .night__effect {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .night__effect > .button-row {
+    inline-size: 204px;
   }
 
   .night__circle {
