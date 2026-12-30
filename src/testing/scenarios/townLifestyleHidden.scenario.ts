@@ -15,6 +15,18 @@ const PRICE = { bit: 7575757 };
 const SECRET = { name: 'Heronish', id: 'fancy', rate: PRICE, option: 'fen-living=on', note: 'Down pillows.' };
 const LIVING_WORDS = ['7575757', 'Heronish', 'Down pillows', 'lifestyle.', 'paidLate', '"due"', 'free with'];
 
+/** Ash's player beside Wren, who lives in the dear way with a room that it pays for (`picks`), or in none. */
+async function besideOne(ctx: Parameters<Scenario['run']>[0], picks: boolean) {
+  const m = await atHome(ctx, { coins: PRICE, lifestyles: [SECRET, { name: 'Common', rate: '–', option: 'fen-living=on' }] });
+  const reads: string[][] = [];
+  if (picks) {
+    await undoPick(ctx, 'playerA', m, await lives(ctx, m, COMMON));
+    await lives(ctx, m, 'fancy');
+    await taken(ctx, 'playerA', await ask(ctx, m, SILK));
+  }
+  return { m, reads, read: async () => reads.push(await masked(ctx, 'playerB', m)) };
+}
+
 export const scenarios: Scenario[] = [
   {
     says: 'while the switch is off, each player reads word for word what they read in a setting that has no ways: at noon, with a room, and after a dawn and a dusk',
@@ -38,18 +50,11 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "another character's player reads the same, word for word, whether this one lives in a way that is paid, due, paid late, taken back and changed, with a room free because of it, or in none",
+    says: "another character's player reads the same, word for word, whether this one lives in a way that is changed, paid, taken back with the dawn and due, with a room free because of it, or in none",
     mirrors: mirrors('private.log_audience_lifestyle_picks, private.log_audience_lifestyle_days, the access rules of both tables'),
     async run(ctx) {
       const world = async (picks: boolean) => {
-        const m = await atHome(ctx, { coins: PRICE, lifestyles: [SECRET, { name: 'Common', rate: '–', option: 'fen-living=on' }] });
-        const reads: string[][] = [];
-        const read = async () => reads.push(await masked(ctx, 'playerB', m));
-        if (picks) {
-          await undoPick(ctx, 'playerA', m, await lives(ctx, m, COMMON));
-          await lives(ctx, m, 'fancy');
-          await taken(ctx, 'playerA', await ask(ctx, m, SILK));
-        }
+        const { m, reads, read } = await besideOne(ctx, picks);
         await read();
         await clockTo(ctx, m, dawn(1));
         await read();
@@ -57,6 +62,20 @@ export const scenarios: Scenario[] = [
         await read();
         await clockTo(ctx, m, dawn(2));
         await read();
+        expect([(await daysDue(ctx, 'playerA', m)).length, await daysDue(ctx, 'playerB', m)], ctx.side).toEqual([picks ? 1 : 0, []]);
+        return reads;
+      };
+      const without = await world(false);
+      for (const [at, read] of (await world(true)).entries()) expect(read, `read ${at} (${ctx.side})`).toEqual(without[at]);
+    },
+  },
+  {
+    says: "and the same when a day of it is paid late and that is taken back, at dusk, and with the clock back at noon; which ways there are, everyone may read, not who lives in one",
+    mirrors: mirrors('private.log_audience_lifestyle_picks, private.log_audience_lifestyle_days, the access rules of both tables, public.lifestyles_for_players, public.lifestyles_for_gm'),
+    async run(ctx) {
+      const world = async (picks: boolean) => {
+        const { m, reads, read } = await besideOne(ctx, picks);
+        await clockTo(ctx, m, dawn(2));
         expect([(await daysDue(ctx, 'playerA', m)).length, await daysDue(ctx, 'playerB', m)], ctx.side).toEqual([picks ? 1 : 0, []]);
         await ctx.as('gm', addCoin, { to: carrierOf(m.h.wren), coins: PRICE });
         if (picks) expect(await undoDay(ctx, 'playerA', m, await livingPaid(ctx, 'playerA', m, PRICE)), ctx.side).toBeNull();
