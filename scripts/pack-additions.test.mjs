@@ -383,7 +383,7 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       return additionNotes(pack).filter((n) => /adds the two/.test(n));
     };
     expect(notesOf([{ level: 1, armourClass: 11, acBonus: 1 }, { level: 2, acBonus: 2 }, { level: 3, armourClass: 13 }])).toEqual([
-      'classes: "reed-singer": progression gives both armourClass and acBonus at level 1, 2, and the app adds the two; if they are the same gain, take acBonus out.',
+      'classes: "reed-singer": progression gives both armourClass and acBonus in the rows of level 1, 2, and the app adds the two; if they are the same gain, take acBonus out.',
     ]);
     expect(notesOf([{ level: 1, armourClass: 11 }, { level: 2, armourClass: 12 }])).toEqual([]);
     expect(notesOf([{ level: 1, acBonus: 1 }, { level: 2, acBonus: 2 }])).toEqual([]);

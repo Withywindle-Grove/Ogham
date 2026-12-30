@@ -28,7 +28,7 @@ describe('the Counts line', () => {
     expect(countsSentences({ acBonus: { value: 2, when: 'unarmoured or light armour' } }, ctx)).toEqual(['+2 to armour class, unarmoured or light armour only.']);
     expect(countsSentences({ acBonus: -1 }, ctx)).toEqual(['−1 to armour class.']);
     // A list (#2583): a sentence for each part.
-    expect(countsSentences({ acBonus: [1, { value: -1, when: 'in lantern light' }] }, ctx)).toEqual(['+1 to armour class.', '−1 to armour class, in lantern light only (shown on your Armour class tile).']);
+    expect(countsSentences({ acBonus: [1, { value: -2, when: 'in deep water' }] }, ctx)).toEqual(['+1 to armour class.', '−2 to armour class, in deep water only (shown on your Armour class tile).']);
   });
 
   // Purpose 3.

@@ -374,11 +374,11 @@ describe('pack:check on the bonuses', () => {
   it('checks each part of an acBonus list', () => {
     const notesOf = (acBonus) => creationNotes({ rulesSets: [bonusRules], races: [{ id: 'a', name: 'A', acBonus }] }).filter((n) => /acBonus/.test(n));
     expect(notesOf([1, { value: 1, when: 'unarmoured' }])).toEqual([]);
-    expect(notesOf([{ value: 2, when: 'vs Large' }, { value: -1, when: 'in lantern light' }])).toEqual([
-      expect.stringMatching(/^races: "a": acBonus when "vs Large"/),
-      expect.stringMatching(/^races: "a": acBonus when "in lantern light"/),
+    expect(notesOf([{ value: 3, when: 'vs bog lurkers' }, { value: -2, when: 'in deep water' }])).toEqual([
+      expect.stringMatching(/^races: "a": acBonus when "vs bog lurkers"/),
+      expect.stringMatching(/^races: "a": acBonus when "in deep water"/),
     ]);
-    expect(notesOf([1, 'one', { when: 'vs Large' }])).toEqual([expect.stringMatching(/acBonus should be .* or a list of them\.$/), expect.stringMatching(/acBonus should be/)]);
+    expect(notesOf([1, 'one', { when: 'vs bog lurkers' }])).toEqual([expect.stringMatching(/acBonus should be .* or a list of them\.$/), expect.stringMatching(/acBonus should be/)]);
   });
 
   // Purpose (#2594): a class's own literacy in the wrong shape is named, and so is one the pack's literacyNote has no

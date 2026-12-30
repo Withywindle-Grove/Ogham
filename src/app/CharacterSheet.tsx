@@ -196,7 +196,7 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
-import { classLiteracyAt, literacyFollowsRules } from "../modules/characters/literacy.ts";
+import { classLiteracyAt, literacyFollowsRules, ownLiteracyWords } from "../modules/characters/literacy.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -2712,7 +2712,11 @@ function SheetView({
       key,
       typeof score === "number" ? score : null,
       row,
-      ownLiteracy === null ? {} : { literacy: ownLiteracy },
+      ownLiteracy === null
+        ? {}
+        : {
+            literacy: `${ownLiteracy}, ${ownLiteracyWords(figures.className, character.level)}`,
+          },
     );
     const affects = effects.length === 0 ? captionOf(key) : undefined;
     const others =

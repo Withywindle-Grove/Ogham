@@ -1,6 +1,7 @@
 // A class's own literacy (#2594): a class whose book says that it cannot read, whatever the score, says so in
 // `classes[].literacy: { value, toLevel? }` (07, Creation rules as data). `value` is the literacy in the words the
 // score's table uses, `toLevel` the last level it holds at; after it the score decides again. Pure.
+import { possessive } from '../../core/nameWords.ts';
 import type { Filled } from '../library/fills.ts';
 import { plainTrimmed } from '../library/linkMarks.ts';
 import { filledAt } from './whoTheyAre.ts';
@@ -27,6 +28,9 @@ export function classLiteracyAt(klass: Data | null, level: number): string | nul
   const own = ownLiteracy(klass);
   return own && (own.toLevel === null || level <= own.toLevel) ? own.value : null;
 }
+
+/** Whose a class's own literacy is, for the Breakdown and the score's pop-up: "Mire Reaver’s own at level 1". */
+export const ownLiteracyWords = (className: string | null | undefined, level: number): string => `${possessive(className || 'your class')} own at level ${level}`;
 
 /**
  * The literacy the fields show, by fill name, for a class with a literacy of its own: the class's while it holds, else

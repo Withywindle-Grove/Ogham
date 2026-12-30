@@ -4,7 +4,8 @@
 //      its figure and shows a line for each, and its Breakdown names both.
 //   2. (#2594) A class that cannot read at this level says so on the Languages page of Details, though the
 //      score would let the character read.
-//   3. At 1,180 × 820 and 375, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
+//   3. (#2594) The score's pop-up says the same, where it lists what the score gives.
+//   4. At 1,180 × 820 and 375, light and dark: nothing runs past the screen, no target under 44 px, nothing too small
 //      (layoutProblems), and no serious accessibility problem.
 // Named pictures go to test-results/layout-screens.
 import { expect } from '@playwright/test';
@@ -23,7 +24,7 @@ for (const size of SIZES) {
 
     test(`1. two armour class bonuses of one kindred (${size.name}, ${scheme})`, async ({ page }) => {
       await openNewP1(page, 'classfacts', size.width, size.height, scheme);
-      const tile = page.getByRole('button', { name: "Armour class 13, 15 against giants, 12 in lantern light: how it's worked out" });
+      const tile = page.getByRole('button', { name: "Armour class 13, 16 against bog lurkers, 11 in deep water: how it's worked out" });
       await expect(tile.locator('.stat-tile__value')).toHaveText('13');
       await expect(tile.locator('.stat-tile__at-line')).toHaveCount(2);
       expect(await layoutProblems(page)).toEqual([]);
@@ -31,8 +32,8 @@ for (const size of SIZES) {
       await page.screenshot({ path: shot('armour-page') });
       await tile.click();
       const pop = page.getByRole('dialog', { name: 'Armour class' });
-      await expect(pop.getByText('Bog folk: +2 against giants, counted at the table')).toBeVisible();
-      await expect(pop.getByText('Bog folk: −1 in lantern light, counted at the table')).toBeVisible();
+      await expect(pop.getByText('Bog folk: +3 against bog lurkers, counted at the table')).toBeVisible();
+      await expect(pop.getByText('Bog folk: −2 in deep water, counted at the table')).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await pop.screenshot({ path: shot('armour-breakdown') });
@@ -48,6 +49,16 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await details.screenshot({ path: shot('languages') });
+    });
+
+    test(`3. the score's pop-up names the class's own literacy (${size.name}, ${scheme})`, async ({ page }) => {
+      await openNewP1(page, 'classfacts', size.width, size.height, scheme);
+      await page.getByRole('button', { name: /^Wit 10/ }).click();
+      const pop = page.getByRole('dialog', { name: 'Wit' });
+      await expect(pop.getByText('Literacy: Cannot read, Lantern Warden’s own at level 3.', { exact: true })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+      await pop.screenshot({ path: shot('score') });
     });
   }
 }

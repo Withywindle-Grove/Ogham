@@ -61,6 +61,7 @@ import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
+import { classLiteracyAt } from '../modules/characters/literacy.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
 import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
@@ -1560,7 +1561,7 @@ function CreateCharacterSteps({
           why={guide.why === APP_WHY.languages ? languagesLine(guide.why, languagePlan, abilityNames(setting.rulesSets, fieldDefs)(languagePlan.ability).long) : guide.why}
           help={guide.help ?? APP_HELP.languages ?? null}
           counter={shellAt}
-          derived={languageDerived(fieldDefs, derivedRows(fieldDefs, guidedFills, derivedNotes), languagePlan.ability)}
+          derived={languageDerived(fieldDefs, derivedRows(fieldDefs, guidedFills, derivedNotes), languagePlan.ability, chosen && classLiteracyAt(chosen.klass.data, level) !== null ? chosen.klass.name : null)}
           onBack={() => back()}
           onSave={async (list, picks) => {
             const next = { ...fieldInputs, [languagesField.key]: languageText(list) };

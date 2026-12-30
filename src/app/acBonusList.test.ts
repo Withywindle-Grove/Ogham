@@ -31,35 +31,35 @@ const acOf = (race: unknown, klass: unknown = undefined, gift = '') =>
     FIELDS,
   ).ac([]);
 
-const TWO = [{ value: 3, when: 'against giants' }, { value: -1, when: 'in lantern light' }];
+const TWO = [{ value: 3, when: 'against bog lurkers' }, { value: -2, when: 'in deep water' }];
 
 describe('an armour class bonus written as a list (#2583)', () => {
   // Purpose 1.
   it('gives two situations a line each, and leaves the figure', () => {
     const worked = acOf(TWO);
     expect(worked.value).toBe(10);
-    expect(worked.lines).toEqual(['Unarmoured: 10', 'Mole kin: +3 against giants, counted at the table', 'Mole kin: −1 in lantern light, counted at the table']);
+    expect(worked.lines).toEqual(['Unarmoured: 10', 'Mole kin: +3 against bog lurkers, counted at the table', 'Mole kin: −2 in deep water, counted at the table']);
     expect(acAtTimesLines(null, worked)).toEqual([
-      { number: '13', words: 'against giants' },
-      { number: '9', words: 'in lantern light' },
+      { number: '13', words: 'against bog lurkers' },
+      { number: '8', words: 'in deep water' },
     ]);
   });
 
   // Purpose 2.
   it('counts the part that always holds', () => {
-    const worked = acOf([1, { value: -1, when: 'in lantern light' }]);
+    const worked = acOf([1, { value: -2, when: 'in deep water' }]);
     expect(worked.value).toBe(11);
     expect(worked.lines).toContain('Mole kin: +1');
-    expect(acAtTimesLines(null, worked)).toEqual([{ number: '10', words: 'in lantern light' }]);
+    expect(acAtTimesLines(null, worked)).toEqual([{ number: '9', words: 'in deep water' }]);
   });
 
   // Purpose 3.
   it('adds up one situation from the class and from a trait', () => {
-    const worked = acOf(undefined, [{ value: 1, when: 'in the dark' }, { value: 4, when: 'against giants' }], 'owl-eye');
+    const worked = acOf(undefined, [{ value: 1, when: 'in the dark' }, { value: 4, when: 'against bog lurkers' }], 'owl-eye');
     expect(worked.value).toBe(12);
     expect(acAtTimesLines(null, worked)).toEqual([
       { number: '14', words: 'in the dark' },
-      { number: '16', words: 'against giants' },
+      { number: '16', words: 'against bog lurkers' },
     ]);
   });
 

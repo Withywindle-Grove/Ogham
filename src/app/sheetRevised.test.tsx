@@ -633,11 +633,11 @@ describe("the saves rule line and the literacy line", () => {
   });
 
   // Purpose (#2594): a class that cannot read at level 1 says so under Languages and in the score's pop-up, though the
-  // score gives better and creation had saved the score's word; at level 2 both say what the score gives.
+  // score gives better and creation had saved the score's word, and the pop-up names the class; at level 2 both say what the score gives.
   it.each([
-    [1, "Cannot read"],
-    [2, "Reads"],
-  ])("says the class’s own literacy at level %i: %s", async (level, words) => {
+    [1, "Cannot read", ", Lantern Warden’s own at level 1"],
+    [2, "Reads", ""],
+  ])("says the class’s own literacy at level %i: %s", async (level, words, whose) => {
     const { me, wren } = fenWorld({ literacyNote: { Reads: "Reads the languages above.", "Cannot read": "Needs a reader." } });
     const klass = world.tables.library_entries.find((e) => e.kind === "class" && e.pack_entry_id === "lantern-warden")!;
     klass.data = { ...(klass.data as Record<string, unknown>), literacy: { value: "Cannot read", toLevel: 1 } };
@@ -646,7 +646,7 @@ describe("the saves rule line and the literacy line", () => {
     const user = await openSheet(me);
     expect(within(screen.getByRole("region", { name: "Languages" })).getByText(new RegExp(`^Literacy: ${words},`))).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Wit\w* 14/ }));
-    expect(within(await screen.findByRole("dialog")).getByText(`Literacy: ${words}.`)).toBeTruthy();
+    expect(within(await screen.findByRole("dialog")).getByText(`Literacy: ${words}${whose}.`)).toBeTruthy();
   });
 
   // Purpose: a checkbox or a number is no word to say, so it gives no line.
