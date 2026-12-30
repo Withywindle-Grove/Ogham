@@ -4,7 +4,7 @@ One file per pack, private, beside the pack as `<source-slug>-answers.md` ([`SKI
 
 ## Answers
 
-One line per question, newest last, written when it is asked and finished when it is answered: the doubt's kind, the question (with the skill's suggestion and the page), the answer, who answered, the date, and whether the answer kept the suggestion. The kinds are [`SKILL.md`](SKILL.md) §5's rows and §4's compare: `shape`, `format`, `reading` (an entry built on the suggestion), `compare`. The hand-over's counts are these lines for the job, counted by kind and by `overturned`.
+One line per question, newest last, written when it is asked and finished when it is answered: the doubt's kind, the question (with the skill's suggestion and the page), the answer, who answered, the date, and whether the answer kept the suggestion. The kinds are [`SKILL.md`](SKILL.md) §5's rows, §4's compare, and §5's misprints and gaps: `shape`, `format`, `reading` (an entry built on the suggestion), `compare`, `misprint` (the question holds what the book prints and what the pack holds; `kept` or `overturned` says whether the owner took the suggestion), `missing` (something the book does not give; suggest nothing added). The hand-over's counts are these lines for the job, counted by kind and by `overturned`.
 
 ```
 - <kind> | <the question; suggested: <the suggestion>; p. <page>> | <the answer> | <who> | <YYYY-MM-DD> | <kept | overturned>
@@ -15,6 +15,8 @@ An invented example:
 ```
 - reading | Is the fog table rolled each crossing or each turn? suggested: each crossing; p. 13 | each crossing | the owner | 2026-12-04 | kept
 - shape | Are the three sizes of Bog lurker one stat block or three? suggested: three; p. 16 | one, with a size note | the owner | 2026-12-04 | overturned
+- misprint | The book prints "Lantern Wraden"; the pack holds the same; suggested: "Lantern Warden"; p. 18 | "Lantern Warden" | the owner | 2026-12-04 | kept
+- missing | A weir is drawn from the mill to the sluice, no rule and no time given; suggested: add neither; p. 12 | add neither | the owner | 2026-12-04 | kept
 ```
 
 ## Conversion

@@ -205,6 +205,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
+| `place.setGridFeet` | simple | GM: the GM can change the feet in one square of a level's map | Player A: a player can't change the feet in one square of a level's map<br>Outsider: an outsider can't change the feet in one square of a level's map |
 | `place.setMap` | verbose | GM: the GM can take a place's map off | Player A: a player can't change a place's map |
 | `place.setPicture` | verbose | GM: the GM can take a place's picture off | Player A: a player can't change a place's picture |
 | `place.setSafety` | verbose | GM: the GM can mark a place safe | Player A: a player can't mark a place hostile |

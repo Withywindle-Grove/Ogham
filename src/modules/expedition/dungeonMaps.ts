@@ -47,7 +47,7 @@ export interface LevelGridInput {
   assetId: string;
   width: number;
   height: number;
-  /** A square's size in feet (the pack's, else 5). */
+  /** A square's size in feet (the pack's, else what the GM typed). */
   feet: number;
   /** The picture's pixels a square. */
   pixels: number;

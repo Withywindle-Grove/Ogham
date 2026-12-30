@@ -3,6 +3,7 @@
 // the GM's place page. Every map, place and file here is invented ("The Gull Tower", gull-ground.uvtt). In plain words:
 //   * a level whose pack names a VTT file, and which keeps no grid yet, shows "This level's map file" and "Add the map
 //     file…"; a level that keeps a grid, or a place with no file, shows no such tile;
+//   * where the pack gives no size for a square, the GM types it before the map is kept, and changes it on the tile;
 //   * a picked file is read and its pop-up says what it holds before anything is saved; "Use this map" keeps the
 //     picture as the level's hidden map and its grid beside it (place.addGrid), with one Undo taking both back;
 //   * a picture with no grid says so and "Use it as a picture" keeps it as today's map, no grid;
@@ -99,6 +100,8 @@ describe("adding a level's map file (82-7)", () => {
     expect(await screen.findByText(/The pack’s room numbers sit on the map’s squares\./)).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText(/The pack’s room numbers sit on the map’s squares\./)).toBeNull());
+    // The pack gives the size: no question (#2429).
+    expect(within(dialog).queryByText('Feet in one square')).toBeNull();
     expect(world.tables.assets.some((a) => a.kind === 'map')).toBe(false);
     await user.click(within(dialog).getByRole('button', { name: 'Use this map' }));
     await screen.findByText('Map added (hidden): Ground floor');
@@ -172,8 +175,8 @@ describe("adding a level's map file (82-7)", () => {
     expect(world.tables.level_grids[0]?.undone).toBe(true);
   });
 
-  // Purpose: a level that keeps a grid already, and a place with no map file, show no tile.
-  it('shows no tile on a level with a grid, or a place with no file', async () => {
+  // Purpose: a level that keeps a grid already, its size the pack's, shows no tile.
+  it('shows no tile on a level with a grid whose size the pack gives', async () => {
     world.tables.assets.push({ id: 'asset-kept', campaign_id: campaign, kind: 'map', name: 'Ground floor', visibility: 'gm' });
     world.tables.places[0]!.map_asset_id = 'asset-kept';
     world.tables.level_grids.push({ id: 'grid-kept', campaign_id: campaign, place_id: place.id, asset_id: 'asset-kept', width: 24, height: 16, feet: 5, pixels: 100, walls: [], doors: [], replaced: false, undone: false, version: 1 });
@@ -182,6 +185,86 @@ describe("adding a level's map file (82-7)", () => {
     await screen.findByText('The map’s picture couldn’t load.');
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText('This level’s map file')).toBeNull();
+  });
+
+  describe('a pack that gives no size for a square (tsr-34, #2429)', () => {
+    const box = () => screen.findByRole<HTMLInputElement>('textbox', { name: 'Feet in one square' });
+    const keepsMap = (feet = 5) => {
+      world.tables.assets.push({ id: 'asset-kept', campaign_id: campaign, kind: 'map', name: 'Ground floor', visibility: 'gm' });
+      world.tables.places[0]!.map_asset_id = 'asset-kept';
+      world.tables.level_grids.push({ id: 'grid-kept', campaign_id: campaign, place_id: place.id, asset_id: 'asset-kept', width: 24, height: 16, feet, pixels: 100, walls: [], doors: [], replaced: false, undone: false, version: 1 });
+    };
+    beforeEach(() => {
+      const level = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-ground')!;
+      (level.data as Record<string, unknown>).vtt = { file: 'maps/gull-ground.uvtt' };
+    });
+
+    // Purpose: the map waits for the number: an empty box, then 0, says why and adds nothing; 10 is kept as the grid's
+    // feet. The old line that counts a square as 5 ft is gone.
+    it('asks for the feet, says why without a number, and keeps the number typed', async () => {
+      const user = userEvent.setup();
+      show();
+      await screen.findByText('This level’s map file');
+      await user.upload(picker(), uvtt());
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A grid of 24 by 16 squares', 'Walls that block sight: 1', 'Doors: 2, of them 1 secret (the pack’s list)', 'A picture, 1 by 1']);
+      const typed = await box();
+      expect(typed.value).toBe('');
+      const useMap = within(dialog).getByRole('button', { name: 'Use this map' });
+      await user.click(useMap);
+      expect(await screen.findByText('Type the feet in one square first.')).toBeTruthy();
+      await user.keyboard('{Escape}');
+      await user.type(typed, '0');
+      await user.click(useMap);
+      expect(await screen.findByText('Type a whole number from 1 to 1000.')).toBeTruthy();
+      await user.keyboard('{Escape}');
+      expect(world.tables.assets).toHaveLength(0);
+      expect(world.tables.level_grids).toHaveLength(0);
+      await user.clear(typed);
+      await user.type(typed, '10');
+      await user.click(useMap);
+      await screen.findByText('Map added (hidden): Ground floor');
+      expect(world.tables.level_grids).toMatchObject([{ feet: 10 }]);
+      // The size can be changed later, on the level's page.
+      await waitFor(async () => expect((await box()).value).toBe('10'));
+    });
+
+    // Purpose: a map from before shows its 5 ft on the level's page; three quick taps are one change of the same grid and one log line.
+    it('shows the size of a map from before, and saves some taps as one change', async () => {
+      keepsMap();
+      const user = userEvent.setup();
+      show();
+      expect((await box()).value).toBe('5');
+      for (let i = 0; i < 3; i += 1) await user.click(screen.getByRole('button', { name: 'Raise Feet in one square' }));
+      await waitFor(() => expect(world.tables.level_grids).toMatchObject([{ id: 'grid-kept', feet: 8, replaced: false }]), { timeout: 3000 });
+      expect(world.tables.events.filter((e) => e.type === 'place.setGridFeet')).toHaveLength(1);
+      expect((await box()).value).toBe('8');
+    });
+
+    // Purpose: a number that is no size is never saved: leaving the box says why, and the size it has comes back.
+    it('puts the size back when what is typed is no size', async () => {
+      keepsMap();
+      const user = userEvent.setup();
+      show();
+      await user.clear(await box());
+      await user.type(await box(), '0');
+      await user.tab({ shift: true });
+      await user.tab({ shift: true });
+      expect(await screen.findByText('It stays 5 ft.')).toBeTruthy();
+      expect((await box()).value).toBe('5');
+      expect(world.tables.level_grids).toMatchObject([{ feet: 5 }]);
+    });
+
+    // Purpose: a size typed just before the GM leaves the page is saved.
+    it('saves what was typed when the page is left', async () => {
+      keepsMap();
+      const user = userEvent.setup();
+      const page = show();
+      await user.clear(await box());
+      await user.type(await box(), '20');
+      page.unmount();
+      await waitFor(() => expect(world.tables.level_grids).toMatchObject([{ feet: 20 }]));
+    });
   });
 
   // Purpose: a level that names no map file (the app is to draw it; crosshatch-maps CM1) has no file to add; the same

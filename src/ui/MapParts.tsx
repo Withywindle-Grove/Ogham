@@ -33,10 +33,13 @@ import {
   type View,
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
+import { useBlockedSheet } from './BlockedSheet.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
-import { InfoButton, WarningLine } from './parts.tsx';
+import { InfoButton, TypedStepper, WarningLine } from './parts.tsx';
 import { InfoWords } from './InfoWords.tsx';
+import { tappedButton } from './onScreen.ts';
 import { PlaceRow, PlaceRows } from './PlaceRows.tsx';
 import './MapParts.css';
 
@@ -500,18 +503,20 @@ export function MapWanted({
 
 /**
  * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10, redrawn 17 Dec): where the level's map
- * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ at the
- * right with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
- * file is read and sent, one line in the button's place (finding 7 of the PR 972 review).
+ * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ right after
+ * the words (std-21) with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
+ * file is read and sent, one line in the button's place (finding 7 of the PR 972 review). `feet`: the row "Feet in one
+ * square" (`SquareFeet`), on a level that keeps a map whose pack gives no size (#2429).
  */
-export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', onAdd }: { file: string; sending: boolean; sendingWords?: string; onAdd: () => void }) {
+export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', feet, onAdd }: { file: string; sending: boolean; sendingWords?: string; feet?: ReactNode; onAdd: () => void }) {
   const [info, setInfo] = useState(false);
   return (
-    <div className="level-file">
+    <div className="tile-surface level-file">
       <span className="level-file__head">
         <b>This level’s map file</b>
         <InfoButton label="this level’s map file" onOpen={() => setInfo(true)} />
       </span>
+      {feet}
       {sending ? (
         <p className="level-file__sending" role="status">
           {sendingWords}
@@ -531,9 +536,20 @@ export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…
   );
 }
 
+/** "Feet in one square" (tsr-34, #2429): the words in bold, then − [the box] +; on a phone the box stands under the words. */
+export function SquareFeet({ value, onChange, onStep, onLeave }: { value: string; onChange: (text: string) => void; onStep: (by: 1 | -1) => void; onLeave?: () => void }) {
+  return (
+    <div className="square-feet" onBlur={onLeave && ((e) => e.currentTarget.contains(e.relatedTarget) || onLeave())}>
+      <b className="square-feet__words">Feet in one square</b>
+      <TypedStepper label="Feet in one square" value={value} onChange={onChange} onStep={onStep} />
+    </div>
+  );
+}
+
 /**
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
- * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then the foot:
+ * with a grid: "What the file holds", ⓘ right after the title's words (std-21) with the note behind it, its lines, `SquareFeet` with an empty box
+ * where the pack gives no size (`asksFeet`, #2429: "Use this map" without a number says why), then the foot:
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
  * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
  * and a tap outside still close it).
@@ -546,12 +562,15 @@ export function LevelFileFound({
   onClose,
 }: {
   fileName: string;
-  found: { kind: 'map'; lines: readonly string[]; rooms: boolean } | { kind: 'picture' };
+  found: { kind: 'map'; lines: readonly string[]; rooms: boolean; asksFeet: boolean } | { kind: 'picture' };
   onPickAnother: () => void;
-  onUse: () => void;
+  /** `feet`: what the GM typed; null where the pack gives the size, and for a picture. */
+  onUse: (feet: number | null) => void;
   onClose: () => void;
 }) {
   const [info, setInfo] = useState(false);
+  const [feet, setFeet] = useState('');
+  const blocked = useBlockedSheet();
   const pickAnother = (
     <button type="button" className="button-secondary" onClick={onPickAnother}>
       <Icon name="refresh" size={20} />
@@ -567,30 +586,40 @@ export function LevelFileFound({
         </span>
         <div className="dialog__actions">
           {pickAnother}
-          <button type="button" className="button-secondary" onClick={onUse}>
+          <button type="button" className="button-secondary" onClick={() => onUse(null)}>
             <Icon name="easel" size={20} />
             Use it as a picture
           </button>
         </div>
       </Dialog>
     );
+  const step = (by: 1 | -1) => {
+    const next = stepFeet(feet, by);
+    if ('limit' in next) blocked.explain(next.limit, '', tappedButton());
+    else setFeet(String(next.feet));
+  };
+  const use = (button: Element) => {
+    const typed = found.asksFeet ? typedFeet(feet) : null;
+    if (!found.asksFeet || typed !== null) return onUse(typed);
+    const { title, why } = noFeetWords(feet);
+    blocked.explain(title, why, button);
+  };
   return (
-    <Dialog label="What the file holds" over={fileName} onClose={onClose}>
+    <Dialog label="What the file holds" over={fileName} onClose={onClose} titleMark={<InfoButton label="what happens next" onOpen={() => setInfo(true)} />}>
       <ul className="level-file__found">
         {found.lines.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <span className="level-file__info">
-        <InfoButton label="what happens next" onOpen={() => setInfo(true)} />
-      </span>
+      {found.asksFeet && <SquareFeet value={feet} onChange={setFeet} onStep={step} />}
       <div className="dialog__actions">
         {pickAnother}
-        <button type="button" className="button-primary" onClick={onUse}>
+        <button type="button" className="button-primary" onClick={(e) => use(e.currentTarget)}>
           <Icon name="check-mark" size={20} />
           Use this map
         </button>
       </div>
+      {blocked.sheet}
       {info && (
         <Dialog label="What happens next" onClose={() => setInfo(false)}>
           <p>

@@ -17,7 +17,7 @@
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntry, type EntryRead, type WholeEntryRow } from '../library/entryRead.ts';
-import { plainLinks } from '../library/linkMarks.ts';
+import { plainLinks, styledWords } from '../library/linkMarks.ts';
 import { loadFormatVersions, readsAs, withPlaceType } from './placePlay.ts';
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import { ofKindByRef } from '../library/stack.ts';
@@ -99,6 +99,9 @@ export const CHAIN_MAX = 12;
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const words = (value: unknown): string => (typeof value === 'string' ? plainLinks(value).trim() : typeof value === 'number' && Number.isFinite(value) ? String(value) : '');
 
+/** Words of a rule's text: its links as their labels, the book's bold, italic and underlined words still marked (#2366). */
+const textWords = (value: unknown): string => (typeof value === 'string' ? styledWords(value).trim() : words(value));
+
 /**
  * A rule's `button` (pf-12e): non-empty words, or `{ icon, words? }` with a non-empty icon name ('' words when none);
  * null for anything else (no button).
@@ -139,24 +142,24 @@ const allWords = (value: unknown): string[] =>
  * (ruleTextWords): its name lives in the table.
  */
 function readBlock(value: unknown): RuleBlock[] {
-  if (typeof value === 'string') return value.trim() ? [{ kind: 'p', lead: '', text: words(value) }] : [];
+  if (typeof value === 'string') return value.trim() ? [{ kind: 'p', lead: '', text: textWords(value) }] : [];
   if (!isObject(value)) return [];
   if (isObject(value.table)) {
     const t = value.table;
     const columns = Array.isArray(t.columns) ? t.columns.map(words) : [];
-    const rows = Array.isArray(t.rows) ? t.rows.filter(Array.isArray).map((row: unknown[]) => row.map(words)) : [];
+    const rows = Array.isArray(t.rows) ? t.rows.filter(Array.isArray).map((row: unknown[]) => row.map(textWords)) : [];
     return [{ kind: 'table', title: words(t.title), columns, rows }];
   }
   if (Array.isArray(value.box)) return [{ kind: 'box', title: words(value.title), blocks: value.box.flatMap(readBlock) }];
   if (typeof value.tableRef === 'string') return [];
   if (typeof value.source === 'string') return [{ kind: 'source', text: words(value.source) }];
   // A danger box's stat line (PF1): its words, never its stat block's id.
-  if (typeof value.statLine === 'string') return value.statLine.trim() ? [{ kind: 'p', lead: '', text: words(value.statLine) }] : [];
+  if (typeof value.statLine === 'string') return value.statLine.trim() ? [{ kind: 'p', lead: '', text: textWords(value.statLine) }] : [];
   const heading = words(value.h) || words(value.heading);
   if (heading) return [{ kind: 'h', text: heading }];
   const items = Array.isArray(value.list) ? value.list : Array.isArray(value.items) ? value.items : Array.isArray(value.ul) ? value.ul : null;
-  if (items) return [{ kind: 'list', items: items.map(words).filter(Boolean), ...(value.numbered === true ? { numbered: true as const } : {}) }];
-  const text = words(value.p) || words(value.text);
+  if (items) return [{ kind: 'list', items: items.map(textWords).filter(Boolean), ...(value.numbered === true ? { numbered: true as const } : {}) }];
+  const text = textWords(value.p) || textWords(value.text);
   const lead = words(value.lead);
   if (text || lead) return [{ kind: 'p', lead, text }];
   return allWords(value).map((text) => ({ kind: 'p' as const, lead: '', text }));
@@ -215,7 +218,7 @@ export function tableEntriesOf(entries: readonly TableEntry[], home: string | nu
 /** A table named by id, drawn as a titled table block (pp-9): its title the table's name, then the whole table. */
 export function tableBlock(table: ReadTable): RuleBlock {
   const { columns, rows } = wholeTable(table);
-  return { kind: 'table', title: words(table.name), columns, rows: rows.map(([label = '', ...results]) => [label, ...results.map(words)]), ...(table.die ? { byRoll: true as const } : {}) };
+  return { kind: 'table', title: words(table.name), columns, rows: rows.map(([label = '', ...results]) => [label, ...results.map(textWords)]), ...(table.die ? { byRoll: true as const } : {}) };
 }
 
 /**
@@ -223,7 +226,8 @@ export function tableBlock(table: ReadTable): RuleBlock {
  * description): plain words are paragraphs split at blank lines; a lead-in is a paragraph with its lead; a numbered list
  * keeps its numbers; a box keeps its blocks. A table named only by its id draws as a titled table from `tableOf` (pp-9:
  * a spell's notes, a class ability's note), and adds nothing when there is no `tableOf` (a place's text, as ruleBlocks)
- * or it finds no table; a box with no title left with nothing to draw is left out. Link marks show as their labels.
+ * or it finds no table; a box with no title left with nothing to draw is left out. Link marks show as their labels;
+ * the book's styles stay marked, for `RuleText` to print (#2366).
  */
 export function blocksOfRead(value: ReadRuleText | null, tableOf?: TableOf): RuleBlock[] {
   if (value === null) return [];
@@ -235,16 +239,16 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
   switch (block.kind) {
     case 'p':
     case 'statLine':
-      return [{ kind: 'p', lead: '', text: words(block.text) }];
+      return [{ kind: 'p', lead: '', text: textWords(block.text) }];
     case 'lead':
-      return [{ kind: 'p', lead: words(block.lead), text: words(block.text) }];
+      return [{ kind: 'p', lead: words(block.lead), text: textWords(block.text) }];
     case 'h':
     case 'source':
       return [{ kind: block.kind, text: words(block.text) }];
     case 'list':
-      return [{ kind: 'list', items: block.items.map(words), ...(block.numbered ? { numbered: true as const } : {}) }];
+      return [{ kind: 'list', items: block.items.map(textWords), ...(block.numbered ? { numbered: true as const } : {}) }];
     case 'table':
-      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)), ...(block.die ? { byRoll: true as const } : {}) }];
+      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(textWords)), ...(block.die ? { byRoll: true as const } : {}) }];
     case 'tableRef': {
       const table = tableOf?.(block.tableId) ?? null;
       return table ? [tableBlock(table)] : [];
