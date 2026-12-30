@@ -12,15 +12,19 @@
 // fitted; zoom and drag; Fit to return, marked when fitted, its tools over the picture's foot; the figure at the left of
 // the two magnifiers; the mouse wheel zooms about the pointer, + and − zoom, the arrows move, 0 is Fit. While the
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
-// The GM's key (FX3-6, fx3-6): given one, the numbered places as words at the right of the picture (under it on a
-// phone), the party's row marked; the players' opener gives none.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
+// The GM's key (FX3-6, fx3-6): given one, the numbered places at the right of the picture (under it on a
+// phone), the party's row marked, each a tap that reads its place ahead (#2387; mbm-1); the players' opener gives none.
+// The GM's pins (#2389): a tap on a number of the picture means its place, as the key's row does. Nothing is drawn for
+// them (mc-32); the key is the way there by the keyboard and for a screen reader.
+// A town's map (#2250; TownMap.tsx) gives its own key with circles, marks over the picture, an eye on it, and a foot.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import {
   clampView,
   fitView,
   isFitted,
   mapKeyAction,
   pan,
+  pinAt,
   wheelFactor,
   zoomAbout,
   zoomIn,
@@ -33,6 +37,7 @@ import {
   type View,
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
+import type { MapPin } from '../modules/library/packMaps.ts';
 import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
 import { useBlockedSheet } from './BlockedSheet.tsx';
 import { Dialog } from './Dialog.tsx';
@@ -120,7 +125,7 @@ function MagnifierIcon({ plus }: { plus: boolean }) {
 
 /**
  * The picture in its frame: measured, placed by the view, moved by a drag or a pinch. The
- * wheel zooms about the pointer.
+ * wheel zooms about the pointer. `onTap`: a touch that was no drag and no pinch, where it was let go in the frame.
  */
 function MapPicture({
   source,
@@ -128,12 +133,17 @@ function MapPicture({
   load,
   setLoad,
   attempt,
+  onTap,
+  over,
 }: {
   source: MapSource;
   map: MapViewState;
   load: Load;
   setLoad: (load: Load) => void;
   attempt: number;
+  onTap?: ((at: Point) => void) | undefined;
+  /** Drawn over the picture, in the frame. */
+  over?: ReactNode;
 }) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const { setFrame, setPicture } = map;
@@ -155,6 +165,8 @@ function MapPicture({
   // The touches on the frame: where each started and is now; whether this one has become a drag.
   const touches = useRef(new Map<number, Point>());
   const gesture = useRef<{ start: Point; dragged: boolean; from: View; pinch: { distance: number; mid: Point } | null } | null>(null);
+  /** The touch that ends now was a tap, and `onTap` has it. */
+  const tapped = useRef(false);
   // The latest view and sizes, for the handlers that outlive a render (a drag's moves, the wheel, the keys).
   const latest = useRef(map);
   useLayoutEffect(() => {
@@ -168,6 +180,7 @@ function MapPicture({
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (load !== 'ready' || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    tapped.current = false;
     const at = local(event);
     touches.current.set(event.pointerId, at);
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -214,6 +227,16 @@ function MapPicture({
       return;
     }
     gesture.current = null;
+    // A touch the system took over (pointercancel) is no tap.
+    if (event.type !== 'pointerup' || g.dragged || !onTap) return;
+    tapped.current = true;
+    onTap(local(event));
+  };
+  // The browser's click comes after the finger is lifted, to what is under it by then: a sheet that the tap has opened
+  // must not take it for a press of its button (#2390). The tap is taken already, so that click is not wanted.
+  const onTouchEnd = (event: ReactTouchEvent<HTMLElement>) => {
+    if (tapped.current && event.cancelable) event.preventDefault();
+    tapped.current = false;
   };
 
   // The wheel zooms about the pointer. Not passive, so the
@@ -256,8 +279,9 @@ function MapPicture({
     );
 
   return (
-    <div className="map-picture" style={shape} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} ref={frameRef}>
+    <div className="map-picture" style={shape} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onTouchEnd={onTouchEnd} ref={frameRef}>
       {body}
+      {over}
     </div>
   );
 }
@@ -310,11 +334,15 @@ export const FAILED_NOTE = 'Everything else about the place still works: the loc
  * its edges, with no words and no tools. A tap opens the map whole, where its eye and its zoom are.
  * While the picture loads the part is busy, never the button: a busy button takes no tap (busyGuard.ts).
  */
-export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry, label = 'The map', failedNote = FAILED_NOTE }: { source: MapSource; onOpen: () => void; /** What a tap does, for a screen reader. */ opens?: string; onRetry?: () => void; label?: string; /** The failed picture's last line; null for none (the Player tab). */ failedNote?: string | null }) {
+export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry, label = 'The map', failedNote = FAILED_NOTE, opensFailed = false }: { source: MapSource; onOpen: () => void; /** What a tap does, for a screen reader. */ opens?: string; onRetry?: () => void; label?: string; /** The failed picture's last line; null for none (the Player tab). */ failedNote?: string | null; /** The pop-up has more than the picture (a town's key, M119), so the tile opens it also when the picture failed. */ opensFailed?: boolean }) {
   const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
   return (
     <section className="map-tile" aria-label={label} aria-busy={shown === 'loading' || undefined}>
-      {shown === 'failed' ? (
+      {shown === 'failed' && opensFailed ? (
+        <button type="button" className="tile-surface map-tile__open map-tile__open--failed" onClick={onOpen}>
+          <WarningLine>The map’s picture couldn’t load.</WarningLine>
+        </button>
+      ) : shown === 'failed' ? (
         <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
       ) : (
         <button type="button" className="tile-surface map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
@@ -325,11 +353,24 @@ export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry,
   );
 }
 
+/** What a town's map adds to the pop-up (#2250). It has no zoom tools: they would lie over a circle (M54); a pinch, the wheel and the keys zoom. */
+export interface TownMapParts {
+  /** The key, in the place of `mapKey`'s rows; nothing: the picture alone. */
+  side: ReactNode;
+  /** On the picture's top right corner: the eye of the map itself. */
+  corner?: ReactNode;
+  /** Under the picture and the key. */
+  foot?: ReactNode;
+  /** Over the picture, placed by its view. */
+  marks: (map: MapViewState) => ReactNode;
+  onTap: (at: Point, map: MapViewState) => void;
+}
+
 /**
  * The map pop-up (page 97, 97-G38, 97-H8): the picture whole in the Picture variant of the pop-up, fitted first, with no
  * title (#1745): `place` is in its spoken name; `headTools` beside the ✕ (the GM's eye); over the picture's foot the
  * figure, zoom out, zoom in and Fit. The wheel and the keys work while it's open. On a phone it is a sheet.
- * `mapKey` (the GM's, FX3-6): the key's rows beside the picture, words only; none, or an empty one, draws no key.
+ * `mapKey` (the GM's, FX3-6): the key's rows beside the picture, each a tap with `onKey`; none, or an empty one, draws no key.
  * `preview` shows it in place (the gallery).
  */
 export function MapPopup({
@@ -337,6 +378,9 @@ export function MapPopup({
   place,
   headTools,
   mapKey,
+  onKey,
+  pins,
+  town,
   onClose,
   onRetry,
   failedNote = FAILED_NOTE,
@@ -348,13 +392,25 @@ export function MapPopup({
   headTools?: ReactNode;
   /** The GM's key (FX3-6): the numbered places, in the order to show them. The players' map passes none. */
   mapKey?: readonly MapKeyRow[];
+  /** A row of the key, or a number on the picture, was tapped (#2387, #2389): its place's id in the pack. The caller closes the map. */
+  onKey?: (entryId: string) => void;
+  /** Where the numbers stand on the picture (#2389), the GM's. The players' map passes none. */
+  pins?: readonly MapPin[] | undefined;
+  town?: TownMapParts;
   onClose: () => void;
   onRetry?: () => void;
-  failedNote?: string;
+  failedNote?: string | null;
   preview?: boolean;
 }) {
   const map = useMapView({});
-  const keyed = !!mapKey && mapKey.length > 0;
+  const rows = !!mapKey && mapKey.length > 0 && (
+    <PlaceRows>
+      {mapKey.map(({ entryId, ...row }, at) => (
+        <PlaceRow key={`${row.number}:${at}`} {...row} {...(onKey && entryId !== undefined ? { onOpen: () => onKey(entryId) } : {})} />
+      ))}
+    </PlaceRows>
+  );
+  const side = town ? town.side : rows;
   const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
   // The latest view and sizes, for the handlers that outlive a render (a drag's moves, the wheel, the keys).
   const latest = useRef(map);
@@ -364,36 +420,39 @@ export function MapPopup({
 
   const body = useRef<HTMLDivElement>(null);
   useMapKeys(latest, body, !preview && shown === 'ready');
+  const onTap = (at: Point) => {
+    if (town) return town.onTap(at, map);
+    const pin = onKey && pins && pinAt(pins, at, map.view, map.picture);
+    if (pin) onKey(pin.locationId);
+  };
 
   return (
     <Dialog label="The map" over={place} firstRow={null} picture preview={preview} onClose={onClose} headAction={headTools}>
-      <div ref={body} className={`map-popup__body map-popup__body--whole${keyed ? ' map-popup__body--keyed' : ''}`}>
+      <div ref={body} className={`map-popup__body map-popup__body--whole${side ? ' map-popup__body--keyed' : town ? ' map-popup__body--alone' : ''}`}>
         <div className="map-popup__stage">
           {shown === 'failed' ? (
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
           ) : (
             <>
-              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} />
+              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} onTap={onTap} over={shown === 'ready' && town?.marks(map)} />
               {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
-              {shown === 'ready' && (
+              {shown === 'ready' && !town && (
                 <div className="map-popup__over">
                   <MapZoom map={map} />
                 </div>
               )}
             </>
           )}
+          {town?.corner && <div className="map-popup__corner">{town.corner}</div>}
         </div>
-        {keyed && (
+        {side && (
           // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable).
           <section className="map-key" aria-label="Key" tabIndex={0}>
-            <PlaceRows>
-              {mapKey.map((row, at) => (
-                <PlaceRow key={`${row.number}:${at}`} {...row} />
-              ))}
-            </PlaceRows>
+            {side}
           </section>
         )}
       </div>
+      {town?.foot}
     </Dialog>
   );
 }

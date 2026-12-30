@@ -3,8 +3,9 @@
 // room, with the reason in bold and, where there is one, a second line. No timer and no bar. The next tap anywhere
 // closes it, and that tap does nothing else; Escape closes it; it goes when its button leaves the page. A screen reader
 // hears it as a status at once. Opened by `useBlockedSheet`'s `explain` when the caller gives the tapped button.
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { BookFacesScope, BookTypeScope } from './Dialog.tsx';
 import { useAnchored } from './useAnchored.ts';
 import './ButtonTip.css';
 
@@ -34,6 +35,9 @@ export function ButtonTipPreview({ title, why }: { title: string; why: string })
 const CLICK_WAIT_MS = 600;
 
 export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
+  // It stands in the body, out of its page's faces, so it takes them along (as `ButtonAsk`; #2250).
+  const bookType = useContext(BookTypeScope);
+  const faces = useContext(BookFacesScope) || bookType ? ' book-faces' : '';
   const card = useRef<HTMLDivElement>(null);
   const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`);
 
@@ -99,7 +103,7 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
   return createPortal(
     <div
       ref={card}
-      className="button-tip"
+      className={`button-tip${faces}`}
       data-side={side}
       style={style}
     >

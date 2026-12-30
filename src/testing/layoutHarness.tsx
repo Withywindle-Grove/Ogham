@@ -140,6 +140,14 @@ Object.assign(world.tables.actors.find((a) => a.id === wren)!, {
   notes: 'Owes the lamplighters’ guild a favour.',
   fields: { folk: 'Marsh folk', path: 'Lantern Warden', might: 13, wits: 15, oath: 'Keep the beacons lit' },
 });
+/** Where the invented harbour's drawing (src/gallery/invented-harbour-map.svg, 1200 by 800) prints its numbers (#2389). */
+const HARBOUR_PINS = [
+  { locationId: 'the-jetty', x: 26.25, y: 37.5 },
+  { locationId: 'the-wreck', x: 39.2, y: 75 },
+  { locationId: 'the-breakwater', x: 53.3, y: 56.25 },
+  { locationId: 'customs-shed', x: 68.3, y: 82.5 },
+  { locationId: 'sea-cave', x: 13.3, y: 16.25 },
+];
 const field = (key: string, label: string, type: string, sort: number, extra: Record<string, unknown> = {}) =>
   world.tables.field_definitions.push({
     id: `field-${key}`,
@@ -4079,10 +4087,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (mapFlag === 'wanted' || mapFlag === 'added' || mapFlag === 'shown') {
       // &mapTitle=long: a long title, so the card's title takes its own line above the tools (#851's round).
       const chartTitle = new URLSearchParams(window.location.search).get('mapTitle') === 'long' ? 'The Drowned Harbour and the Saltwick Breakwater at the turn of the tide' : 'The Drowned Harbour, the harbour chart';
-      const chart = { file: 'harbour-chart.png', title: chartTitle, alt: 'A silted harbour, its bar and five spots', locationIds: ['drowned-harbour'] };
+      const chart = { file: 'harbour-chart.png', title: chartTitle, alt: 'A silted harbour, its bar and five spots', locationIds: ['drowned-harbour'], pins: HARBOUR_PINS };
       world.tables.library_entries.push({ id: 'entry-reed-harbour-chart', pack_id: 'pack-reed', kind: 'map', pack_entry_id: 'harbour-chart', name: chart.title, data: chart });
       if ((mapFlag === 'added' || mapFlag === 'shown') && row) {
-        world.tables.assets.push({ id: 'asset-harbour-chart', campaign_id: campaign, kind: 'map', name: chart.title, visibility: mapFlag === 'shown' ? 'all' : 'gm' });
+        world.tables.assets.push({ id: 'asset-harbour-chart', campaign_id: campaign, kind: 'map', name: chart.title, visibility: mapFlag === 'shown' ? 'all' : 'gm', map_entry_id: 'entry-reed-harbour-chart' });
         await world.db.storage.from('campaign-files').upload(`${campaign}/asset-harbour-chart`, new Blob(['a chart'], { type: 'image/png' }));
         const tied = world.tables.places.find((p) => p.id === row.place?.id);
         if (tied) tied.map_asset_id = 'asset-harbour-chart';

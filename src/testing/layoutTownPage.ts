@@ -18,6 +18,7 @@
 //   &read=wait        the campaign's settings never come (loading);
 //   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
 //                     player), &read=fail: the place can't be read.
+// The big map's own settings: layoutTownMap.ts (#2250).
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -25,6 +26,7 @@ import { setPlace, toPlace } from '../modules/expedition/placePlay.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { FakeWorld } from './fakeDb.ts';
+import { addTownPeople, morePlaces, setTownMap, TOWN_PINS } from './layoutTownMap.ts';
 import { showInTown } from './showInTown.ts';
 import { crabPng } from './shownPictures.ts';
 
@@ -105,6 +107,7 @@ function placesOf(query: URLSearchParams) {
       },
     },
     { id: 'lake-stair', name: 'The Ferry Stair', key: '7', type: 'location', parentId: 'lake-town', gm: { text: { blocks: [{ id: 'stair', p: 'Nine wet steps and a rope.' }] } } },
+    ...morePlaces(query),
     { id: 'lake-tower', name: 'The Leaning Light', type: 'location', parentId: 'lake-shore', gm: { text: { blocks: [{ id: 'light', p: 'A tower on the shore, one floor of it under water.' }] } } },
   ];
 }
@@ -133,6 +136,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   const was = (await world.db.auth.getUser()).data.user?.id;
   world.signInAs(gm);
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
+  addTownPeople(world, campaign, query);
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
   // The town first, so that it is in the campaign with its map, then the place in it where the party stands.
   const at = query.get('townPage') as keyof typeof AT;
@@ -144,8 +148,8 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   const rowOf = (id: string) => world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === id && !p.undone);
   if (query.get('map') !== 'none') {
     // The pack's map names the town, so it stands at each place of the town too.
-    entry('map', { id: 'lake-map', name: 'Sallowmere', title: 'Sallowmere', file: 'lake-map.png', alt: 'A town on the shore of a lake', locationIds: ['lake-town'] });
-    world.tables.assets.push({ id: 'asset-lake-map', campaign_id: campaign, kind: 'map', name: 'Sallowmere', visibility: 'gm' });
+    entry('map', { id: 'lake-map', name: 'Sallowmere', title: 'Sallowmere', file: 'lake-map.png', alt: 'A town on the shore of a lake', locationIds: ['lake-town'], pins: TOWN_PINS });
+    world.tables.assets.push({ id: 'asset-lake-map', campaign_id: campaign, kind: 'map', name: 'Sallowmere', visibility: 'gm', map_entry_id: 'entry-lake-map' });
     await world.db.storage.from('campaign-files').upload(`${campaign}/asset-lake-map`, new Blob(['a map'], { type: 'image/png' }));
     rowOf('lake-town')!.map_asset_id = 'asset-lake-map';
   }
@@ -159,12 +163,13 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   if (query.get('between') === '1') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
     await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
+    await setTownMap(world, { campaign, signed, registry }, query);
   }
 
-  const refused = query.get('refuse') === '1' ? 'show_place_row' : query.get('refuse') === 'undo' ? 'undo_request_said' : null;
+  const refused = query.get('refuse') === '1' ? ['show_place_row', 'show_town_place'] : query.get('refuse') === 'undo' ? ['undo_request_said'] : null;
   if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === refused ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (refused.includes(name) ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
   }
   if (query.has('clock')) world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = Number(query.get('clock')) * 3600;
   const row = world.tables.campaigns.find((c) => c.id === campaign)!;
@@ -234,6 +239,7 @@ async function playersTown(world: FakeWorld, { campaign, signed, registry, place
     const who = world.tables.actors.filter((a) => a.campaign_id === campaign && a.owner_user_id && (a.kind ?? 'pc') === 'pc' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active');
     await run(moveInTown, { campaignId: campaign, who: who.map((a) => ({ id: String(a.id), campaignId: campaign, ownerUserId: String(a.owner_user_id) })), to: `place:${here}` });
   }
+  await setTownMap(world, { campaign, signed, registry }, query);
   if (query.get('read') === 'wait') {
     // The campaign's settings, which the page reads beside the Scene's own answer.
     const from = world.db.from.bind(world.db) as unknown as (table: string) => { select: (columns: string) => unknown };

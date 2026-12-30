@@ -3,6 +3,7 @@
 // or a place in it. It stands in the frame of the GM's page (GmTownPage.tsx) and shares its parts:
 //   The card (PlayersPlaceCard.tsx): the name, and the words the GM opened, whole. A person's name is plain words.
 //   The top row: the group's shared map. With none, Places where the player knows a place here, else a grey Map (M110).
+//   Behind both, #2250's: pick a place, then Move on (PlayersTownMap.tsx).
 //   The action tiles, on the town's own page: Shops and Services. Their lists come with #2256: until then a tap says so.
 //   The full tiles: the boxes and the rules open to this player, all of one look.
 // Nothing of the marching order, the caller, light, Rules, Next turn or Move on (twn-2). Weather waits for #2421.
@@ -10,6 +11,7 @@
 // Hidden means hidden: everything here is what the player was sent (`PlayersScene.town`, its open words, the group's map).
 // A list with nothing in it says "You know of no shops here.", whether the town has none or the GM hides them (L5).
 import { useContext, useEffect, useState, type ReactNode } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import type { PlayersMap } from '../modules/expedition/placeMap.ts';
@@ -30,6 +32,8 @@ import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
+import { PlayersTownMap } from './PlayersTownMap.tsx';
+import type { TownPerson } from './TownMap.tsx';
 import type { TownOffers } from './townOffers.ts';
 import { GreyTiles, TownListTiles } from './TownTiles.tsx';
 import { useWide } from './useWide.ts';
@@ -158,6 +162,8 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   map: PlayersMap | null;
   /** Null: not read yet since a change. */
   known: TownKnown | null;
+  /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
+  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[] };
   /** Under the card: today's parts of a day's travel. */
   foot?: ReactNode;
 }
@@ -169,16 +175,18 @@ export function placeInTown(town: PlayersScene['town'], actor: string, here: Pla
   return { placeId: here.placeId ?? '', name: name && keyedName(town.where?.get(actor)?.at?.mapNumber, name) };
 }
 
-export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, foot, ...card }: PlayersTownPageProps) {
+export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, moves, foot, ...card }: PlayersTownPageProps) {
   const online = useOnline();
   const blocked = useBlockedSheet();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const townMap = { db, campaignId, group, explain: blocked.explain, ...moves };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
   const top = map ? (
     <RaisedTiles columns={2} label="The town now">
       <div className="town-page__map">
-        <PlayersMapCard db={db} campaignId={campaignId} map={map} label="The map" />
+        <PlayersMapCard db={db} campaignId={campaignId} map={map} label="The map" town={(given) => <PlayersTownMap {...townMap} given={given} onClose={given.onClose} />} />
       </div>
     </RaisedTiles>
   ) : !known ? (
@@ -186,7 +194,7 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   ) : (
     <RaisedTiles columns={2} label="The town now">
       {known.places ? (
-        <RaisedTile wide icon={mapIcon} word="Places" onClick={explain('The list of places isn’t ready yet.')} />
+        <RaisedTile wide icon={mapIcon} word="Places" onClick={() => setListOpen(true)} />
       ) : (
         <RaisedTile wide unavailable icon={mapIcon} word="Map" onClick={explain('You have no map of this place.')} />
       )}
@@ -208,7 +216,12 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
         }
         tiles={<div ref={setSlot} className="town-page__tiles" />}
       />
-      {blocked.sheet}
+      {listOpen && (
+        <BookFaces>
+          <PlayersTownMap {...townMap} given={null} onClose={() => setListOpen(false)} />
+        </BookFaces>
+      )}
+      <BookFaces>{blocked.sheet}</BookFaces>
     </>
   );
 }

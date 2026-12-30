@@ -42,6 +42,7 @@ Hand back, per file: its squares, walls, doors, secret doors, windows, stairs, t
 - Every picture gets its alt text: a plain line of what it shows. For a crop, say what it is for, never its text.
 - Each creature's and person's picture: its id and whose it is, for the Pack Creator to set the entry's `imageId`. In the bundle, `pack:check` names a picture whose file is missing.
 - A map names the places it belongs to; list every key you can read on it, so the Reviewer can check each has a place.
+- A map with printed numbers gets its `pins` ([07 §9](../../../../docs/07-content-packs.md#9-images-ruling-9)): one for each numbered place, at the middle of the number, in percentages of the picture as it goes into the bundle, after any cut. Read each from the picture, then draw the pins on a copy of it and look: each stands on its own number.
 
 ## The bundle
 
