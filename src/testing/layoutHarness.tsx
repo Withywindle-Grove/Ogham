@@ -5557,6 +5557,15 @@ if (playersMap) {
       <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('innWait')) {
+  // What waits about a room or a day of living (#2271, #2272, #2275; innWaitScenes.tsx), alone until the town's pages mount it.
+  const { InnWaitScene, innWaitScene } = await import('./innWaitScenes.tsx');
+  const waits = await innWaitScene(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <InnWaitScene db={harnessDb(world.db)} {...waits} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('inn')) {
   // The two pop-ups of an inn (#2269; innPopUp.spec.ts): no page of the app opens them until #2256, so each is drawn alone.
   const { innScene } = await import('./innScenes.tsx');

@@ -1,0 +1,42 @@
+// What waits for a player and the GM about a room or a way of living in a town (#2271, #2272, #2275; docs/specs/town.md,
+// TWN11, TWN12, L9): a night not paid, a day of living not paid, and a room left behind. The database sends a player what
+// is due for their own characters alone; for the GM all. Its notices: InnNotices.tsx; its pop-up: InnWaitPopUp.tsx.
+import { possessive } from '../core/nameWords.ts';
+import { loadParty, type PartyMember } from '../core/party.ts';
+import type { Db } from '../core/supabase.ts';
+import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
+import { loadRoomsLeft, type RoomLeft } from '../modules/requests/townLeaving.ts';
+import { loadDaysDue, type DayDue } from '../modules/requests/townLifestyle.ts';
+import { loadNightsDue, type NightDue } from '../modules/requests/townNights.ts';
+import { loadCampaignSetting } from './campaignSetting.ts';
+
+/** One thing that waits. `id`: the same for as long as it waits. */
+export type InnWait = { id: string; actorId: string } & ({ kind: 'night'; due: NightDue } | { kind: 'day'; due: DayDue } | { kind: 'left'; left: RoomLeft });
+
+export interface InnWaits {
+  waits: InnWait[];
+  party: readonly PartyMember[];
+  coins: readonly Denomination[];
+}
+
+/** Null: it couldn't be read. The party and the coins are read only where something waits. `asPlayer`: the GM's view as that player. */
+export async function loadInnWaits(db: Db, userId: string, campaignId: string, asPlayer?: string): Promise<InnWaits | null> {
+  const [left, nights, days] = await Promise.all([loadRoomsLeft(db, campaignId, asPlayer), loadNightsDue(db, campaignId, asPlayer), loadDaysDue(db, campaignId, asPlayer)]);
+  if (!left || !nights || !days) return null;
+  const waits: InnWait[] = [
+    ...left.map((one) => ({ kind: 'left' as const, id: one.id, actorId: one.actorId, left: one })),
+    ...nights.map((due) => ({ kind: 'night' as const, id: due.roomId, actorId: due.actorId, due })),
+    ...days.map((due) => ({ kind: 'day' as const, id: due.dayId, actorId: due.actorId, due })),
+  ];
+  if (waits.length === 0) return { waits, party: [], coins: [] };
+  const [party, setting] = await Promise.all([loadParty(db, campaignId), loadCampaignSetting(db, userId, campaignId)]);
+  return party && setting && { waits, party, coins: denominationsOf(setting.rulesSets) };
+}
+
+/** The line of its notice. */
+export function waitWords(wait: InnWait, who: string): string {
+  if (wait.kind === 'left' && wait.left.pay === 'byDay') return `Does ${who} keep the room?`;
+  return `${possessive(who)} ${wait.kind === 'day' ? 'lifestyle' : 'room'} is not paid.`;
+}
+/** The title of its pop-up. */
+export const waitTitle = (wait: InnWait, who: string): string => `${possessive(who)} ${wait.kind === 'day' ? 'lifestyle' : 'room'}`;

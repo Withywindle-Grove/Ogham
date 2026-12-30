@@ -146,7 +146,8 @@ describe('a room that another pays for', () => {
     const s = await shared();
     await s.openAsPlayer({ who: 'playerB', character: s.m.h.ash, name: 'Ash' });
     expect(await button('Staying in The attic')).toBeTruthy();
-    expect(rows('Rooms')[0]).toBe('The attic (2 beds)Paid by Wren of the Lantern WardensStaying');
+    // W and A: the circles of the two in it (M92).
+    expect(rows('Rooms')[0]).toBe('The attic (2 beds)WAPaid by Wren of the Lantern WardensStaying');
     expect(screen.getByRole('dialog').textContent).not.toMatch(/advance|2 nights|6 herons/i);
     await tap('Leave the room');
     expect(await button('Take The attic')).toBeTruthy();
@@ -208,13 +209,13 @@ describe('food and more', () => {
     expect(s.asked.filter((name) => name === 'buy_at_town_inn')).toHaveLength(1);
   });
 
-  // Purpose: with too little coin the button still takes the tap, the database's words say what is missing, and nothing moves.
+  // Purpose: with too little coin the button still takes the tap, the coins that are missing are said in the campaign's own words, and nothing moves.
   it('says what is missing with too little coin', async () => {
     const s = await innScreen({ coins: { bit: 1 } });
     const before = await wrens(s);
     await s.openAsPlayer();
     await tap('Buy Eel stew ×1, 2 herons');
-    expect(await says(/^Wren of the Lantern Wardens needs .+ more\./)).toBeTruthy();
+    expect(await says(/^You need .+ more\.$/)).toBeTruthy();
     expect(await wrens(s)).toEqual(before);
   });
 

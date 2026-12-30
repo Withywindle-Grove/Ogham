@@ -4,15 +4,15 @@
 //   * Take opens the ways to pay that the setting allows. With one way that takes no coin now, and no room to lose, it
 //     takes the room at once. Only "In advance" pays at the tap, so only it has a sum in its button.
 //   * Every answer is drawn as it comes: another price, a row that is gone, too little coin.
-//   * Not here yet: Share (#2270), Rest here (#2273), the words of a room that a way of living pays for (#2275), and the
-//     ask of a price (#2261).
+//   * Share, Rest here and Leave the room stand under the rooms (InnActs.tsx). Not here: the ask of a price (#2261).
 import { useEffect, useRef, useState } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
-import { possessive } from '../core/nameWords.ts';
+import { namesWords } from '../core/marchingRows.ts';
+import type { PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { PayWay } from '../modules/expedition/betweenAdventures.ts';
-import { buyAtInn, leaveRoom, loadOpenInn, takeRoom, type InnRow, type OpenInn, type OpenRoom, type RoomAsk, type TakenRoom } from '../modules/requests/townInn.ts';
+import { buyAtInn, leaveRoom, loadOpenInn, shareRoom, takeRoom, type InnRow, type OpenInn, type OpenRoom, type RoomAsk } from '../modules/requests/townInn.ts';
 import type { NotBought } from '../modules/requests/townShopBuy.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
@@ -22,28 +22,14 @@ import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { PriceButton } from '../ui/PriceButton.tsx';
 import { useToast, type ToastRequest } from '../ui/ToastHost.tsx';
-import { INN_TITLE, InnList, innPrice, isFree, priceLine, RowName, useInn, useRowWords } from './innParts.tsx';
+import { InnActs } from './InnActs.tsx';
+import { INN_TITLE, InnList, innPrice, isFree, priceLine, RowName, Sleepers, sleepersOf, useInn, useRowWords } from './innParts.tsx';
+import { lostWords, MOST, nightsWords, paidWords, WAYS } from './innWords.ts';
 import { usePlayerView } from './playerView.ts';
 import { registry } from './services.ts';
+import { SHOP_WORDS } from './shopRows.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
-
-const WAYS: Record<PayWay, string> = { byDay: 'By the day', inAdvance: 'In advance', afterwards: 'Afterwards' };
-const nightsWords = (n: number) => `${n} ${n === 1 ? 'night' : 'nights'}`;
-const MOST = 99;
-
-/** How a room of the character is paid, under its name. */
-function paidWords(room: TakenRoom & { free: boolean }): string {
-  if (room.free) return '';
-  if (room.pay !== 'inAdvance') return `Paid ${WAYS[room.pay].toLowerCase()}`;
-  return `${nightsWords(room.nightsAhead)} in advance${room.nightsSlept > 0 ? `, ${room.nightsSlept} slept` : ''}`;
-}
-/** What the character loses by taking another room than the one they have. */
-function lostWords(who: string, room: TakenRoom & { here: boolean }): string {
-  const left = room.pay === 'inAdvance' ? room.nightsAhead - room.nightsSlept : 0;
-  const ends = `${who} gives up ${room.name}${room.here ? '' : ' in another inn'}.`;
-  return left > 0 ? `${ends} The coins for ${nightsWords(left)} not slept there don’t come back.` : ends;
-}
 
 export interface InnGuest {
   id: string;
@@ -64,13 +50,14 @@ export function InnPopUp({ db, user, campaignId, placeKey, character, onClose, o
   onChanged?: () => void;
 }) {
   const inView = usePlayerView()?.player != null;
+  const asPlayer = inView ? (character.ownerUserId ?? undefined) : undefined;
   const { held, online, instead, again, change } = useInn<OpenInn>({
     db,
     user,
     campaignId,
     at: `${character.id}|${placeKey}`,
-    load: () => loadOpenInn(db, { campaignId, who: character.id, key: placeKey }, inView ? (character.ownerUserId ?? undefined) : undefined),
-    needsPeople: (inn) => inn.shared !== null,
+    load: () => loadOpenInn(db, { campaignId, who: character.id, key: placeKey }, asPlayer),
+    needsPeople: (inn) => inn.shared !== null || (inn.mine?.sharerIds.length ?? 0) > 0,
   });
   const show = useToast();
   const toast = (request: ToastRequest) => show({ ...request, book: true });
@@ -141,7 +128,7 @@ export function InnPopUp({ db, user, campaignId, placeKey, character, onClose, o
         return null;
       }
     }
-    sayFailed(explain, toast, answer.message, button);
+    sayFailed(explain, toast, answer.why === 'coins' ? SHOP_WORDS.missing(innPrice(held!.setting, answer.missing)) : answer.message, button);
     return null;
   }
 
@@ -178,6 +165,15 @@ export function InnPopUp({ db, user, campaignId, placeKey, character, onClose, o
     void send('leave', leaveRoom.name, () => runCommand(registry, db, user, leaveRoom, { sharer: buyer, roomId }), () => {
       change((inn) => ({ ...inn, shared: null }));
       return `${character.name} left ${name}.`;
+    });
+  }
+
+  function share({ id: roomId, name }: NonNullable<OpenInn['mine']>, sharers: readonly PartyMember[], close: () => void) {
+    void send('share', shareRoom.name, () => runCommand(registry, db, user, shareRoom, { payer: buyer, roomId, sharerIds: sharers.map((one) => one.id) }), (row) => {
+      close();
+      again();
+      // The same characters as before: nothing changed.
+      return row && (sharers.length > 0 ? `${character.name} shares ${name} with ${namesWords(sharers.map((one) => one.name))}.` : `${character.name} has ${name} alone.`);
     });
   }
 
@@ -224,10 +220,16 @@ export function InnPopUp({ db, user, campaignId, placeKey, character, onClose, o
             {all.map((row) => {
               const own = mine?.here && mine.ref === row.ref ? mine : null;
               const stays = !own && shared?.here && shared.ref === row.ref;
+              const circles = sleepersOf(held!.party, own ? { payerId: character.id, sharerIds: own.sharerIds } : stays ? { payerId: shared.payerId, sharerIds: [character.id, ...shared.sharerIds] } : null);
               return (
                 <div key={row.ref} role="row" className="inn-list__row" data-picked={pick?.ref === row.ref || undefined}>
                   <RowName row={row} room onOpen={words.open(row)} {...(own ? { under: paidWords(own) } : {})} />
                   <span role="cell" className="inn-list__price">
+                    {circles.length > 0 && (
+                      <span className="inn-list__who">
+                        <Sleepers db={db} campaignId={campaignId} people={circles} />
+                      </span>
+                    )}
                     {stays ? `Paid by ${payer}` : row.price && priceLine(setting, row.price)}
                   </span>
                   <span role="cell" className="inn-list__cell">
@@ -267,14 +269,7 @@ export function InnPopUp({ db, user, campaignId, placeKey, character, onClose, o
           </p>
         )}
         {pick && chosen && payFor(chosen, pick, inn)}
-        {shared && (
-          <div className="inn__acts">
-            <button type="button" className="button-secondary" aria-busy={busy === 'leave' || undefined} onClick={() => leave(shared.id, shared.here && shared.name ? shared.name : `${possessive(payer!)} room`)}>
-              <Icon name="exit-door" size={24} />
-              Leave the room
-            </button>
-          </div>
-        )}
+        <InnActs db={db} user={user} guest={buyer} asPlayer={asPlayer} inn={inn} payer={payer ?? ''} busy={busy} onShare={share} onLeave={leave} />
       </>
     );
   }

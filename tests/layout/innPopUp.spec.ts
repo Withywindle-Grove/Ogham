@@ -147,7 +147,7 @@ for (const width of [1180, 375] as const) {
       test('too little coin, and a purchase', async ({ page }) => {
         await open(page, 'inn=player&state=short');
         await page.getByRole('button', { name: /^Buy Smoked perch/ }).click();
-        await expect(page.getByText(/needs .+ more\./)).toBeVisible();
+        await expect(page.getByText(/^You need .+ more\.$/)).toBeVisible();
         await shot(page, 'short');
         await open(page, 'inn=player');
         await page.getByRole('button', { name: /^Buy Smoked perch/ }).click();

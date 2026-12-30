@@ -15,6 +15,8 @@ import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
+import { circleInitials } from './partyCircles.ts';
+import { Portrait } from './Portrait.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 import './InnPopUp.css';
 
@@ -165,4 +167,17 @@ export function RowName({ row, room = false, onOpen, under }: { row: Pick<InnRow
       ))}
     </div>
   );
+}
+
+/** Who sleeps in a room that is shared, the one who pays first, the others in the party's order; nobody for a room that is not. */
+export const sleepersOf = (party: readonly PartyMember[], room: { payerId: string; sharerIds: readonly string[] } | null): PartyMember[] =>
+  room && room.sharerIds.length > 0 ? [...party.filter((one) => one.id === room.payerId), ...party.filter((one) => one.id !== room.payerId && room.sharerIds.includes(one.id))] : [];
+
+/** Small circles, each with its name for a screen reader. `letters`: where more circles stand beside these. */
+export function Sleepers({ db, campaignId, people, letters = circleInitials(people) }: { db: Db; campaignId: string; people: readonly PartyMember[]; letters?: ReadonlyMap<string, string> }) {
+  return people.map((one) => (
+    <span key={one.id} role="img" aria-label={one.name} title={one.name}>
+      <Portrait db={db} campaignId={campaignId} assetId={one.portraitAssetId} name={one.name} initials={letters.get(one.id) ?? '?'} size="small" />
+    </span>
+  ));
 }

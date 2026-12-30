@@ -4,8 +4,9 @@
 //   ?inn=player | gm
 //   &state=…   the player's: taken (by the day), ahead (paid in advance), shared (another pays), elsewhere (a room in
 //              another inn), away (a room in another inn that another pays), short (one coin), food (no room to let), rooms (no food), noways (the setting names no way to
-//              pay), long (long names and high prices), empty (nothing); the GM's: food, rooms, long, empty
+//              pay), crowd (eight share a room of nine beds), alone (a room for two, and nobody else in the town), long (long names and high prices), empty (nothing); the GM's: food, rooms, long, empty, resting (Wren sleeps till dawn)
 //   &read=wait | fail | offline | closed (the inn is not in the pack any more)
+//   &people=wait | fail   the same for who is in the town, which Share the room reads
 //   &refuse=gone | price | asked   what a request that pays is answered: the row is gone, has another price, or is an Ask now
 import type { ReactNode } from 'react';
 import { createAppRegistry } from '../app/commandRegistry.ts';
@@ -17,6 +18,7 @@ import { toPlace } from '../modules/expedition/placePlay.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { shareRoom, takeRoom, type RoomAsk } from '../modules/requests/townInn.ts';
+import { restHere } from '../modules/requests/townRest.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ScenePopUpScope, SheetScope } from '../ui/Dialog.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -51,6 +53,7 @@ function linesOf(state: string) {
   if (state === 'empty') return [];
   if (state === 'food') return [...FOOD, line('feast', 'A feast for the whole house', 'Ask the keeper')];
   if (state === 'rooms') return ROOMS;
+  if (state === 'crowd') return [...ROOMS, room('loft', 'The long loft', { heron: 99 }, { sleeps: 9 }), ...FOOD];
   if (state !== 'long') return [...ROOMS, ...FOOD];
   return [
     room('long', LONG, { crown: 999, heron: 11, bit: 99 }, { sleeps: 7, per: 'night' }),
@@ -114,10 +117,27 @@ export async function innScene(world: FakeWorld, { campaign, gm, sam, jo, wren }
   }
   await go(wren, sam, INN);
   await go(briar, jo, INN);
+  if (state === 'crowd') {
+    const names = ['Ash', 'Ashling Marrowmere-of-the-Drowned-Causeway', 'Cy', 'Dov', 'Fern', 'Moss', 'Tansy', 'Yarrow'];
+    const others = names.map((name) => world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' }));
+    for (const id of others) await go(id, jo, INN);
+    const loft = await take(wren, sam, { key: INN, ref: serviceRowId(HOST, 'loft'), price: { heron: 99 }, pay: 'byDay' });
+    await as(sam, shareRoom, { payer: guest(wren, sam), roomId: loft, sharerIds: others });
+  }
+  if (query.get('more')) for (const name of ['Ash', 'Moss']) await go(world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' }), jo, INN);
+  if (state === 'alone') {
+    for (const actor of world.tables.actors) if (actor.campaign_id === campaign && actor.id !== wren) actor.status = 'archived';
+    await take(wren, sam, { ...shared, pay: 'byDay' });
+  }
   if (state === 'taken') await take(wren, sam, { ...shared, pay: 'byDay' });
   if (state === 'ahead') await take(wren, sam, { ...shared, pay: 'inAdvance', nights: 4 });
   if (state === 'shared' || (query.get('inn') === 'gm' && state === '')) await as(jo, shareRoom, { payer: guest(briar, jo), roomId: await take(briar, jo, { ...shared, pay: 'byDay' }), sharerIds: [wren] });
   if (state === 'long') await take(briar, jo, { key: INN, ref: serviceRowId(HOST, 'long'), price: { crown: 999, heron: 11, bit: 99 }, pay: 'byDay' });
+
+  if (state === 'resting') {
+    await take(wren, sam, { ...shared, pay: 'byDay' });
+    await as(sam, restHere, { guest: guest(wren, sam), kind: 'sleep' });
+  }
 
   const refused = { gone: { code: 'GR427', message: "That isn't here now. You paid nothing." }, price: { code: 'GR426', message: 'The price is different now. You paid nothing.', details: '{"price":{"heron":9}}' }, asked: { code: 'GR426', message: 'Ask your GM about the price. You paid nothing.', details: '{"price":null}' } }[query.get('refuse') ?? ''];
   if (refused) {
@@ -128,10 +148,11 @@ export async function innScene(world: FakeWorld, { campaign, gm, sam, jo, wren }
   const held = query.get('read');
   if (held === 'closed') world.tables.library_entries = world.tables.library_entries.filter((one) => one.id !== 'entry-lake-inn');
   if (held === 'offline') Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
-  if (held === 'wait' || held === 'fail') {
+  for (const [how, read] of [[held, 'town_inn_for_'], [query.get('people'), 'town_whereabouts']] as const) {
+    if (how !== 'wait' && how !== 'fail') continue;
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    const answer = held === 'wait' ? new Promise(() => undefined) : Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name.startsWith('town_inn_for_') ? answer : rpc(name, args)) });
+    const answer = how === 'wait' ? new Promise(() => undefined) : Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name.startsWith(read) ? answer : rpc(name, args)) });
   }
 
   const asGm = query.get('inn') === 'gm';
