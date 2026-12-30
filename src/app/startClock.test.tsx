@@ -16,7 +16,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { openTab } from '../testing/playerTabs.ts';
 import { notWaiting, openDue } from '../testing/openWaiting.ts';
 import { encounterSheet, nextStep } from '../testing/nextStep.ts';
-import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
+import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -134,10 +134,11 @@ describe('Where? (DG1)', () => {
     await openEndCard(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    // Through the picker (pull request 2): the place is under Recently visited, and Where? names it (B7: no Clear,
-    // as Where? is required and DP1 draws none).
-    await pickListedPlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
-    expect(screen.getByRole('button', { name: /^Where: / }).textContent).toBe('The Drowned Stair');
+    // From the town the party ended in, the places are in the sheet itself (#2254): the place is under Recently visited,
+    // and a tap picks it (B7: no Clear, as a place is required and DP1 draws none).
+    const visited = within(await (await openDepart(user)).findByRole('region', { name: 'Recently visited' }));
+    await user.click(visited.getByRole('button', { name: /^The Drowned Stair/ }));
+    expect(visited.getByRole('button', { pressed: true }).textContent).toMatch(/^The Drowned Stair/);
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
 
     // A player reads none of it.
@@ -161,7 +162,7 @@ describe('Where? (DG1)', () => {
     await endAtSettlement(user);
     await openEndCard(user);
     await user.click(await screen.findByRole('button', { name: 'Done' }));
-    await pickListedPlace(user, 'Reed Hollow', /^Where: /, await openDepart(user));
+    await user.click(await (await openDepart(user)).findByRole('button', { name: 'Reed Hollow' }));
     expect((await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent).toBe('Waterborne');
   });
 

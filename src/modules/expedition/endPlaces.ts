@@ -12,7 +12,7 @@ import { ancestorsOf, childrenOf, isArea, listedPlaces, placeOf, type PackPlace 
 /** Near here has three rows at most. */
 const NEAR_MOST = 3;
 /** How many of the campaign's own places are read, newest first: Recently visited, and World's places typed by name. */
-const KNOWN_MOST = 200;
+export const KNOWN_MOST = 200;
 
 export interface NearToEnd {
   places: readonly PackPlace[];

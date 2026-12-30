@@ -175,3 +175,14 @@
 .party-circle__share {
   max-inline-size: 100%;
 }
+
+/* The toggle with no words (#2254; M70 to M73): who goes on an expedition, the circle alone. */
+.party-circle--bare {
+  --circle: var(--space-8);
+  flex: none;
+  border-radius: 50%;
+}
+
+.party-circle--bare[aria-pressed='true'] .party-circle__disc .portrait {
+  border-width: var(--line-strong);
+}

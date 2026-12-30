@@ -57,6 +57,11 @@ export async function startExpedition(user: Clicker, where: string = ANY_PLACE, 
     await typePlace(user, where, WHERE, sheet);
     // Start says why until the campaign's rules are read (#1227); a typed place has the row once they are.
     await sheet.findByRole('group', { name: 'Way of exploring' });
+  } else if (!sheet.queryByRole('button', { name: WHERE }) && !sheet.queryByRole('group', { name: 'Way of exploring' })) {
+    // From a town (#2254) the places are in the sheet itself: the name is typed under New place.
+    await user.click(await sheet.findByRole('button', { name: 'New place' }));
+    await user.type(sheet.getByRole('textbox', { name: 'New place' }), where);
+    await sheet.findByRole('group', { name: 'Way of exploring' });
   }
   if (way) await user.click((await wayOfExploring(user)).getByRole('button', { name: way }));
   await user.click(await sheet.findByRole('button', { name: 'Start' }));

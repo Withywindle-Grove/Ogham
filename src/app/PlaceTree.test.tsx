@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { canBeAt, holdersOfLocations, pathTo, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { usePlaceTree, type TreePlace } from './PlaceTree.tsx';
+import { levelOf, usePlaceTree, type TreePlace } from './PlaceTree.tsx';
 
 afterEach(() => cleanup());
 
@@ -58,6 +58,31 @@ it('puts each hex under its Region, and opens each step of the path', async () =
 
   await user.click(within(level('The South Fen')).getByRole('button'));
   expect(onPick).toHaveBeenCalledExactlyOnceWith({ kind: 'pack', place: place('h0312') });
+});
+
+// Purpose (#2254): `opensAt` has a level open before any tap, the one that holds a place or World, and takes no focus; a
+// tap opens another as ever. Without it nothing is open (the first test): End expedition's pop-up stays as it is.
+it('opens on a level when it is told one', async () => {
+  const user = userEvent.setup();
+  function Opened({ of }: { of: PackPlace | null }) {
+    const tree = usePlaceTree({ places: PLACES, known: [], here: { pack: null, id: null }, opensAt: levelOf(PLACES, of), isPicked: () => false, onPick: () => undefined });
+    return (
+      <>
+        {tree.path}
+        {tree.level}
+      </>
+    );
+  }
+  const { unmount } = render(<Opened of={place('h0312')} />);
+  expect(names(level('The South Fen'))).toHaveLength(1);
+  expect(names(screen.getByRole('navigation'))).toEqual(['World', 'The Mere']);
+  expect(document.activeElement).toBe(document.body);
+  await user.click(screen.getByRole('button', { name: 'The Mere' }));
+  expect(names(level('The Mere'))).toHaveLength(2);
+  unmount();
+  render(<Opened of={null} />);
+  expect(names(level('World'))).toEqual(['The Mere']);
+  expect(screen.queryByRole('navigation')).toBeNull();
 });
 
 // Purpose: a Region with many hexes shows forty, and the rest on a tap.

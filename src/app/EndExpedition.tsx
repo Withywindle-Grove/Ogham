@@ -55,7 +55,7 @@ const RECENT_MOST = 2;
 const BUTTON_NAME_MAX = 24;
 
 /** Whether the list holds more than it shows, so it takes the hair line under it. */
-function useLongList(list: RefObject<HTMLElement | null>): boolean {
+export function useLongList(list: RefObject<HTMLElement | null>): boolean {
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
     const el = list.current;
@@ -89,7 +89,7 @@ function useEndWords(button: RefObject<HTMLElement | null>, name: string | null)
 }
 
 /** New place's field: kept in view while the keyboard comes up. `focus`: the GM's own tap opened it. */
-function NewPlaceField({ value, focus, onChange }: { value: string; focus: boolean; onChange: (name: string) => void }) {
+export function NewPlaceField({ value, focus, onChange }: { value: string; focus: boolean; onChange: (name: string) => void }) {
   const field = useRef<HTMLLabelElement>(null);
   useEffect(() => {
     const seen = window.visualViewport;
@@ -108,7 +108,7 @@ function NewPlaceField({ value, focus, onChange }: { value: string; focus: boole
 }
 
 /** A place to pick, one tile: its name over what it is and its Region. */
-function PlaceTile({ name, line, picked, onPick }: { name: string; line: string; picked: boolean; onPick: () => void }) {
+export function PlaceTile({ name, line, picked, onPick }: { name: string; line: string; picked: boolean; onPick: () => void }) {
   return (
     <button type="button" className="end-place tile-surface" aria-pressed={picked} onClick={onPick}>
       <span className="end-place__words">
