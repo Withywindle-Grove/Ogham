@@ -25,6 +25,7 @@ import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
 import { readGmArrival, type GmArrival } from './townArrival.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
+import { readTownRolls, type TownRoll } from './townChecks.ts';
 import { trapStatesOf, type TrapStates } from './trapState.ts';
 import { weatherPeopleOf } from './weatherPlay.ts';
 
@@ -103,6 +104,8 @@ export interface GmTown {
   here: Map<number, string>;
   /** The arrival that waits for the GM's answer (#2252), the oldest one; null: none. */
   arrival: GmArrival | null;
+  /** The rolls of the towns' encounter checks that stand (#2277), the newest first. */
+  encounters: TownRoll[];
 }
 
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
@@ -208,7 +211,7 @@ export function gmSceneOf(answer: { parts?: unknown; campaign?: unknown }): GmSc
     clockMoves: { expedition: moves.expedition === true, move: moves.move === true },
     card: gmCardOf(parts),
     place: gmPlaceOf(parts, campaign),
-    town: isObject(parts.town) ? { where: readWhereabouts(rowsOf(parts.town.where)), here: new Map(rowsOf(parts.town.here).map((row) => [Number(row.group_number), String(row.town_id)])), arrival: readGmArrival(parts.town.arrival) } : null,
+    town: isObject(parts.town) ? { where: readWhereabouts(rowsOf(parts.town.where)), here: new Map(rowsOf(parts.town.here).map((row) => [Number(row.group_number), String(row.town_id)])), arrival: readGmArrival(parts.town.arrival), encounters: readTownRolls(parts.town.encounters) } : null,
     parts,
   };
 }

@@ -10,7 +10,11 @@
 //   &name=long       the town's name of 72 characters;
 //   &between=1        after the expedition ended;
 //   &clock=22         the hour of the day it is (#2276);
-//   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00.
+//   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00;
+//   &checks=both|day|night|whole|bare|long  the setting's encounter checks of a town (#2277): one by day and one by night
+//                     (the town has the day's table), one of the two, one a day, one with no table at all, or both with a
+//                     long table and long names; &checksOff=1: the town's switch is off; &ended=1: the encounter of the day
+//                     table's row 3 has ended; &refuse=check: a roll and the switch are refused.
 // Without ?as=gm it is the page of the player whose character is there (#2248), after the expedition ended, with every row
 // shown and the names of the town's places; `map`, `offers` (none is known) and `name` as above, and:
 //   &open=none        nothing is shown, and no place is named: the name alone;
@@ -22,6 +26,7 @@ import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { setPlace, toPlace } from '../modules/expedition/placePlay.ts';
+import { setRegionSwitch } from '../modules/expedition/placeRules.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { FakeWorld } from './fakeDb.ts';
@@ -45,6 +50,7 @@ function placesOf(query: URLSearchParams) {
       name,
       type: 'area',
       parentId: 'lake-shore',
+      ...(query.has('checks') && query.get('checks') !== 'bare' ? { encounterCheck: { chance: { die: 'd6', on: [1] }, tableId: 'lake-day', atNight: { chance: { die: 'd6', on: [1, 2] }, tableId: 'lake-night' } } } : {}),
       settlement: {
         size: 'small town',
         population: 900,
@@ -115,6 +121,22 @@ const PEOPLE = [
   { id: 'hob-garrick', name: 'Hob Garrick', role: 'smith', description: 'A broad man in a scorched apron.', imageId: 'art-smith', imageAlt: 'The smith’s sign: a crab in black iron' },
 ];
 
+/** The setting's encounter checks of a town, and the tables that the town names (#2277). */
+const DAY_CHECK = { id: 'day-crowd', name: 'The day crowd', parts: ['morning', 'afternoon'] };
+const NIGHT_CHECK = { id: 'after-bell', name: 'After the bell', parts: ['night'] };
+const CHECKS: Record<string, object[]> = { both: [DAY_CHECK, NIGHT_CHECK], long: [DAY_CHECK, NIGHT_CHECK], day: [DAY_CHECK], night: [NIGHT_CHECK], whole: [{ id: 'street', name: 'On the street' }], bare: [{ ...DAY_CHECK, chance: { die: 'd6', on: [1] } }] };
+const DAY_ROWS = [
+  { min: 1, max: 2, result: 'A bargeman who swears that you owe him for a [[mark:i|crossing]]' },
+  { min: 3, max: 3, result: '[[mark:b|Lamp-eater]], fat with oil and too slow to hide', count: '1d2', statBlockId: 'lamp-eater' },
+  { min: 4, max: 5, result: 'Children who sell the same herring twice' },
+  { min: 6, max: 6, result: 'A procession for the drowned; whoever crosses it is [[mark:u|hushed]]' },
+];
+const NIGHT_ROWS = [
+  { min: 1, max: 3, result: 'A light under the water that keeps pace' },
+  { min: 4, max: 6, result: '[[mark:b|Lamp-eaters]] on the drawn bridge', count: '2d4', statBlockId: 'lamp-eater' },
+];
+const LONG_ROWS = Array.from({ length: 20 }, (_, i) => ({ min: i + 1, max: i + 1, result: i % 4 === 0 ? `[[mark:b|The Lamp-eaters of the Seventh Landing]] quarrel over a lantern that none of them can lift, and each wants the party to judge (${i + 1})` : `A bell rings ${i + 1} times, and the whole street counts aloud`, ...(i % 4 === 0 ? { statBlockId: 'lamp-eater', count: '1d6' } : {}) }));
+
 const AT = { town: 'lake-town', inn: 'lake-inn', trade: 'lake-smithy' } as const;
 
 /** Adds the town and sends the party there, by the GM's own commands. */
@@ -126,6 +148,14 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   world.tables.campaign_packs.push({ id: `campaign-${PACK}`, campaign_id: campaign, pack_id: PACK, option_choices: {}, overrides: {}, priority: 20 });
   const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
   for (const place of places) entry('location', place);
+  const checks = CHECKS[query.get('checks') ?? ''];
+  if (checks) {
+    const long = query.get('checks') === 'long';
+    entry('rulesSet', { id: 'lake-rules', name: 'Lake rules', betweenAdventures: { checks } });
+    entry('table', { id: 'lake-day', name: long ? 'Who Walks the Landings of Sallowmere Between the First Bell and the Lighting of the Lamps' : 'On the landings', die: long ? 'd20' : 'd6', rows: long ? LONG_ROWS : DAY_ROWS });
+    entry('table', { id: 'lake-night', name: 'When the bridges are up', die: 'd6', rows: NIGHT_ROWS });
+    entry('statBlock', { id: 'lamp-eater', name: 'Lamp-eater', stats: 'Wick 2, Soot 11', description: 'A pale eel with hands, and a glow in its belly.' });
+  }
   for (const person of PEOPLE) entry('npc', { ...person, playerView: { description: person.description } });
 
   await world.db.storage.from('pack-files').upload(`${PACK}/art-smith`, await crabPng());
@@ -165,6 +195,15 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
     Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === refused ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
+  }
+  if (query.get('checksOff') === '1') await runCommand(registry, world.db, signed, setRegionSwitch, { campaignId: campaign, packId: PACK, entryId: 'lake-town', which: 'encounters', on: false });
+  if (query.get('ended') === '1') {
+    world.tables.check_results.push({ id: 'check-ended', campaign_id: campaign, expedition_id: null, check_key: 'place:lake-tower', name: 'The day crowd', source: 'location', outcome: 'hit', at_seconds: 0, modifiers: [], note: null, table_id: 'lake-day', roll: '3', row_text: 'Lamp-eater', revealed: false, secret: true, undone: false, version: 1 });
+    world.tables.waiting_encounters.push({ id: 'met-ended', campaign_id: campaign, check_result_id: 'check-ended', state: 'started', undone: false, version: 1 });
+  }
+  if (query.get('refuse') === 'check') {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === 'record_check' || name === 'set_place_rule_switch' ? Promise.resolve({ data: null, error: { message: 'The campaign is held for a backup.' } }) : rpc(name, args)) });
   }
   if (query.has('clock')) world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = Number(query.get('clock')) * 3600;
   const row = world.tables.campaigns.find((c) => c.id === campaign)!;

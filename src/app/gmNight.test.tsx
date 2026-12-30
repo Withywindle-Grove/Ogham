@@ -336,7 +336,7 @@ describe("the sleeping group's page", () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>

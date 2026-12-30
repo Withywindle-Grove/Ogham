@@ -29,7 +29,7 @@ import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.t
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
-import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
+import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow, type TownNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -2078,6 +2078,14 @@ export function SceneTime({
     },
   };
 
+  /** What the page of a town works its encounter checks out from (#2277). */
+  function townNow(): TownNow | null {
+    const town = gmValue?.town;
+    if (!town || town.here.size === 0 || !units.day) return null;
+    const { checks, time } = readBetweenAdventures(rulesSets, choices);
+    return { here: [...town.here], checks, time, rolls: town.encounters, switches: gmCard?.ruleSwitches ?? [], now: headingNow, hours: dawnAndDusk(settings, time, units), units };
+  }
+
   /** The encounter check due that the Encounter tile's sheet shows and a tapped row answers: one with a table first. `group` null: whichever group's. */
   function dueLine(group: number | null): CardLine | null {
     const lines = cardShown.filter((l) => checksDue.includes(l.key) && (group === null || checkDueFor([l.key], group) !== null));
@@ -2630,7 +2638,7 @@ export function SceneTime({
   });
   // Whether the current mode has a check that reads this town switch (onlyWhen), for the ⋯ items (sw-2).
   const usesSwitch = (which: keyof TownSwitches) => !!mode?.checks.some((c) => c.onlyWhen === which);
-  const switchOffered = (which: keyof TownSwitches) => (expedition || inTown) && !page?.switches && (switches?.[which] || usesSwitch(which));
+  const switchOffered = (which: keyof TownSwitches) => (expedition || inTown) && !page?.switches && (switches?.[which] || (!onTownPage && usesSwitch(which)));
   // The ⋯ menu (scene-build SB2; #1670; 97-G2), in the spec's order; a row stands only while it works, and a later
   // ticket's row goes under the line that names it. Camp is the band's Make camp, kept until the wilderness is designed.
   // Last, downtime's own rows, until its loop: Start and End downtime, +1 week, To day, none of them in a town (#2276; the
@@ -3198,6 +3206,7 @@ export function SceneTime({
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
           encounter: encounterNow(),
           nights: expedition ? [...nights.keys()] : [],
+          town: townNow(),
         }}
       />
       {stripRow}

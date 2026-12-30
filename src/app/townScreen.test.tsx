@@ -256,18 +256,24 @@ describe('the town screen (M5b step 6c)', () => {
     expect(await within(town()).findByText('Closed today.')).toBeTruthy();
   });
 
-  // Purpose (#1670; #2246): the town's switch always has a way: the town's own page draws no Safety and encounters, so ⋯
-  // keeps the switch's row there, and its tap turns the switch on.
-  it('⋯ has Out and about today on the town’s own page too', async () => {
+  // Purpose (#1670; #2246; #2277): on the town's own page the switch Encounter checks takes this one's place, so ⋯ has it
+  // only while it is still on, for its way off; a tap turns it off, and the row goes.
+  it('⋯ has Out and about today on the town’s own page only while it is on', async () => {
     const { gm, campaign } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
+    const row = () => world.tables.campaigns.find((c) => c.id === campaign)!;
+    row().out_day = true;
     await makeTown();
     await screen.findByRole('region', { name: 'Quay Gate' });
+    const menu = () => within(document.querySelector<HTMLElement>('.more-menu__panel')!);
     await openTimeOptions(user);
-    await user.click(await within(document.querySelector<HTMLElement>('.more-menu__panel')!).findByRole('button', { name: 'Out and about today: Off' }));
-    await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.out_day).toBe(true));
-    expect(await within(screen.getByRole('region', { name: 'Time' })).findByText('Out and about today')).toBeTruthy();
+    await user.click(await menu().findByRole('button', { name: 'Out and about today: On' }));
+    await waitFor(() => expect(row().out_day).toBe(false));
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Time' })).queryByText('Out and about today')).toBeNull());
+    await openTimeOptions(user);
+    await menu().findByRole('button', { name: 'Advance time' });
+    expect(menu().queryByRole('button', { name: /^Out and about today/ })).toBeNull();
   });
 
   // Purpose (step 6d, sw-2; page 92 part 2, 92-6): the town screen's switch is the strip's own: On there is one Simple

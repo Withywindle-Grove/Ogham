@@ -27,6 +27,7 @@ import { moneyChangers } from './fakeDb/moneyChanger.ts';
 import { storedCoins } from './fakeDb/storedCoins.ts';
 import { townShops } from './fakeDb/townShops.ts';
 import { townArrival } from './fakeDb/townArrival.ts';
+import { betweenAdventuresForPlayers, checksLeak, gmTownEncounters, isTownCheck } from './fakeDb/townChecks.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, suggestionsKnowTowns, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
@@ -924,7 +925,7 @@ export function createFakeDb(): FakeWorld {
       group_user_ids: suggestionLine ? suggestionLine.readers : shareLine ? shareLine.readers : audience !== 'group' ? null : table === 'notes' ? ((row.group_user_ids as string[] | null) ?? []) : table === 'scene_votes' ? sceneVoteReaders(tables, row) : groupReaders(campaignId, Number(row.group_number)),
       // Like the database (private.log_reveal_check_results): a secret check result's lines wait for Downtime (or show
       // while the result is open: ./fakeDb/eventsRead.ts), an open check's show now.
-      reveal_at: table === 'check_results' && row.secret !== false ? 'downtime' : 'now',
+      reveal_at: table === 'check_results' && (row.secret !== false || isTownCheck(row.check_key)) ?'downtime' : 'now',
       request_id: tag?.requestId ?? null,
       created_at: new Date().toISOString(),
     };
@@ -940,7 +941,7 @@ export function createFakeDb(): FakeWorld {
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
       // mirrors: private.tick_town_piece_show from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
-      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows' || table === 'place_row_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
+      if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || (table === 'place_rule_switches' && (after ?? before)?.which !== 'encounters') || table === 'town_piece_shows' || table === 'place_row_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       // A picture shown, hidden or undone (#1673) moves its group's signal, and only that reaches the players.
       // mirrors: private.tick_picture_show from 20261226021551_m3_1664_shown_picture.sql
       if (table === 'picture_shows' && watcher.campaignId === campaignId && watcher.onSignal) queueMicrotask(watcher.onSignal);
@@ -965,7 +966,7 @@ export function createFakeDb(): FakeWorld {
     const sections =
       entry.kind === 'rulesSet'
         ? Object.entries(data)
-            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (key === 'gmReference' && panelsLeak) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
+            .filter(([key, value]) => RULES_SET_SECRET_SECTIONS.includes(key) || (key === 'specialSeasons' && seasonsLeak) || (key === 'gmReference' && panelsLeak) || (key === 'betweenAdventures' && checksLeak(value)) || (value !== null && typeof value === 'object' && (value as Row).gmOnly === true))
             .map(([key]) => key)
             // An optional rule's override that carries a hidden section is kept apart whole; players get it without.
             .concat(overridesLeak ? ['byOption'] : [])
@@ -1005,6 +1006,10 @@ export function createFakeDb(): FakeWorld {
       const panels = panelsLeak ? gmReferenceForPlayers(data.gmReference) : null;
       if (panels && panels.length > 0 && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('gmReference'))) visible.gmReference = panels;
       if (overridesLeak) visible.byOption = playersOverrides;
+      // The checks of a town are the GM's; players keep the rest of the section (#2277).
+      if (entry.kind === 'rulesSet' && checksLeak(data.betweenAdventures) && data.betweenAdventures.gmOnly !== true && !(Array.isArray(data.gmOnly) && (data.gmOnly as unknown[]).map(String).includes('betweenAdventures'))) {
+        visible.betweenAdventures = betweenAdventuresForPlayers(data.betweenAdventures);
+      }
       entry.data = visible;
       tables.library_entry_secrets = tables.library_entry_secrets.filter((s) => s.id !== entry.id);
       tables.library_entry_secrets.push({ id: entry.id, pack_id: entry.pack_id, data: hidden });
@@ -1079,7 +1084,7 @@ export function createFakeDb(): FakeWorld {
   // mirrors: private.reveal_check_results from 20261225030000_fix_1589_downtime_undo_checks.sql
   const openCheckResults = (campaignId: unknown, byUndo = false) => {
     for (const r of tables.check_results) {
-      if (r.campaign_id !== campaignId || r.revealed || r.undone) continue;
+      if (r.campaign_id !== campaignId || r.revealed || r.undone || isTownCheck(r.check_key)) continue;
       if (!byUndo || openedByDowntime(tables.events, r)) r.revealed = true;
     }
   };
@@ -3833,6 +3838,8 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place || !place.pack_id) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
+        // A town keeps its checks for the GM (#2277).
+        if (place.settlement || place.safety || chain.some((e) => isPlainObject(wholeEntry(e).settlement))) return [];
         // The whole entry decides whose check is in force; one the pack keeps for the GM is sent as none at all
         // (…_reads_1970_players_check.sql).
         const owner = chain.find((e) => isPlainObject(wholeEntry(e).encounterCheck));
@@ -6072,7 +6079,8 @@ export function createFakeDb(): FakeWorld {
         row_text: null,
         // Like the database (ruled 2026-10-29): an open check, or one recorded in Downtime, shows to players at once.
         secret: args.secret !== false,
-        revealed: args.secret === false || (tables.campaigns.find((c) => c.id === args.campaign)?.mode ?? 'downtime') === 'downtime',
+        // A town's check never does (#2277).
+        revealed: !isTownCheck(args.check_key) && (args.secret === false || (tables.campaigns.find((c) => c.id === args.campaign)?.mode ?? 'downtime') === 'downtime'),
         revealed_by_hand: false,
         created_by: me(),
         undone: false,
@@ -9270,7 +9278,7 @@ export function createFakeDb(): FakeWorld {
             // The place, the travel, the rest and the camp (ST3c, #1203), as the SQL's parts send them.
             ...(await gmPlaceParts(campaign)),
             // The page of a town (#2246).
-            // mirrors: private.gm_scene_part_town from 20270102001140_town_2246_gm_page.sql
+            // mirrors: private.gm_scene_part_town from 20270102001340_town_2277_encounter_checks.sql
             // mirrors: private.gm_scene_town_here from 20270102001140_town_2246_gm_page.sql
             town: {
               where: ((await db.rpc('town_whereabouts', { campaign: id })) as Result).data,
@@ -9282,6 +9290,7 @@ export function createFakeDb(): FakeWorld {
               orders: [],
               rooms: [],
               arrival: arrivals.gmPart(campaign),
+              encounters: gmTownEncounters(tables.check_results, campaign),
             },
           },
         },
@@ -9793,6 +9802,7 @@ function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) =>
       const charges = ((override as Row).magicItems as Row | undefined)?.charges;
       if (charges && typeof charges === 'object' && !Array.isArray(charges)) out.magicItems = { charges };
       if (Array.isArray(out.specialSeasons)) out.specialSeasons = seasonsForPlayers(out.specialSeasons);
+      if (checksLeak(out.betweenAdventures)) out.betweenAdventures = betweenAdventuresForPlayers(out.betweenAdventures);
       return [spec, out];
     }),
   );
