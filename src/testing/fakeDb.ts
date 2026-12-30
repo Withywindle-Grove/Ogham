@@ -59,6 +59,7 @@ import { overSize } from './fakeDb/sizeLimits.ts';
 import { boughtStays, buyRpc, isOwnTrade, isPayment, paid, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { roomReadable, townInn } from './fakeDb/townInn.ts';
 import { shareLineReaders, shareReadable } from './fakeDb/townShare.ts';
+import { townLeaving, type TownLeaving } from './fakeDb/townLeaving.ts';
 import { townLeftItems } from './fakeDb/townLeftItems.ts';
 import { askUndoRefusal, isTownRequest, townOrders, townRequestReadable } from './fakeDb/townOrders.ts';
 import { lifestylesIn, townLifestyle } from './fakeDb/townLifestyle.ts';
@@ -222,6 +223,7 @@ export interface FakeWorld {
     | 'town_coin_asks'
     | 'town_rests'
     | 'town_rest_gains'
+    | 'town_leavings'
     | 'town_left_items'
     | 'town_left_answers'
     | 'town_room_shares'
@@ -493,6 +495,8 @@ export function createFakeDb(): FakeWorld {
     // Who rests in a town, and what each night and full day gave (#2273): ./fakeDb/townRest.ts.
     town_rests: [],
     town_rest_gains: [],
+    // The rooms that characters left behind at a start, and the answers (#2272): ./fakeDb/townLeaving.ts.
+    town_leavings: [],
     town_left_items: [],
     town_left_answers: [],
     // Who shares them (#2270): written by share_town_room, leave_town_room and what ends a share, and by Undo.
@@ -736,7 +740,9 @@ export function createFakeDb(): FakeWorld {
           // And their rest there, with what it gave (#2273).
           // mirrors: private.log_audience_town_rests from 20270102001120_town_2273_rest.sql
           // mirrors: private.log_audience_town_rest_gains from 20270102001120_town_2273_rest.sql
-          (table === 'requests' && isTownRequest(row.kind)) || table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights' || table === 'lifestyle_picks' || table === 'lifestyle_days' || table === 'town_rests' || table === 'town_rest_gains' || table === 'town_deposits' || table === 'town_coin_asks' || table === 'town_left_items'
+          // And a room that they left (#2272).
+          // mirrors: private.log_audience_town_leavings from 20270102001190_town_2272_leave.sql
+          (table === 'requests' && isTownRequest(row.kind)) || table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights' || table === 'lifestyle_picks' || table === 'lifestyle_days' || table === 'town_rests' || table === 'town_rest_gains' || table === 'town_leavings' || table === 'town_deposits' || table === 'town_coin_asks' || table === 'town_left_items'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -904,7 +910,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((shareLine ? shareLine.owner : table === 'purses' ? purseOwner(row) : (table === 'requests' && isTownRequest(row.kind)) || table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights' || table === 'lifestyle_picks' || table === 'lifestyle_days' || table === 'town_rests' || table === 'town_rest_gains' || table === 'town_deposits' || table === 'town_coin_asks' || table === 'town_left_items' || table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((shareLine ? shareLine.owner : table === 'purses' ? purseOwner(row) : (table === 'requests' && isTownRequest(row.kind)) || table === 'character_settlements' || table === 'town_rooms' || table === 'town_nights' || table === 'lifestyle_picks' || table === 'lifestyle_days' || table === 'town_rests' || table === 'town_rest_gains' || table === 'town_leavings' || table === 'town_deposits' || table === 'town_coin_asks' || table === 'town_left_items' || table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -1331,7 +1337,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'character_settlements', 'town_rooms', 'town_room_shares', 'lifestyle_picks', 'town_rests', 'town_deposits', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'town_shop_marks', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'character_settlements', 'town_rooms', 'town_room_shares', 'lifestyle_picks', 'town_rests', 'town_leavings', 'town_deposits', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'town_shop_marks', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1372,7 +1378,7 @@ export function createFakeDb(): FakeWorld {
     if (waitsAgain) return refused(waitsAgain);
     // A night stays paid after its dusk, and the clock goes back over a dawn only while what it did stands (#2271).
     const clockLine = changes.find((e) => e.target_table === 'campaign_clocks' && e.before && e.after);
-    const nightStands = nights.payUndoRefusal(changes) ?? rest.restUndoRefusal(changes, madeRows) ?? waking.undoRefusal(changes) ?? (clockLine && nights.undoRefusal(picked.campaign_id, Number((clockLine.before as Row).seconds)));
+    const nightStands = nights.payUndoRefusal(changes) ?? rest.restUndoRefusal(changes, madeRows) ?? waking.undoRefusal(changes) ?? leaving.answerUndoRefusal(madeRows) ?? (clockLine && nights.undoRefusal(picked.campaign_id, Number((clockLine.before as Row).seconds)));
     if (nightStands) return refused(nightStands);
     // Like private.scene_vote_rules (M8 of the Scene build): a call is taken back by its caller alone, while it is open.
     for (const change of changes.filter((e) => e.target_table === 'scene_votes')) {
@@ -1564,6 +1570,7 @@ export function createFakeDb(): FakeWorld {
       row.version = Number(row.version ?? 1) + 1;
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
       if (change.target_table === 'expeditions') switchAtTripEnd(tables, row, changeSwitch(tag, change));
+      if (change.target_table === 'expeditions') leaving.startUndone(row.id, tag);
       // What a room or a share ended when it was made is open again (#2270).
       if (change.target_table === 'town_rooms' || change.target_table === 'town_room_shares') inns.shares.reopen(row.id, tag);
     }
@@ -2999,6 +3006,7 @@ export function createFakeDb(): FakeWorld {
     sharersOf: inns.shares.sharersOf,
     living,
     resting: (): TownRest<Tag> => rest,
+    leftAs: (...room) => leaving.leftAs(...room),
     pay: (campaign, actor, sum, name, tag, reason, as) => payInn(campaign, actor, sum, name, linedAs(tag, as), reason),
     payFor: inns.payFor,
     paidBefore: (tag) => requestTargets('town_nights', tag)[0],
@@ -3050,6 +3058,30 @@ export function createFakeDb(): FakeWorld {
       const was = patch ? structuredClone(row) : null;
       if (patch) Object.assign(row, patch);
       else tables[table].push(row);
+      log(table, was, structuredClone(row), linedAs(tag, as), as.reverting);
+    },
+    allOrNothing,
+  });
+  // The rooms that characters leave behind at a start (#2272).
+  const leaving: TownLeaving<Tag> = townLeaving<Tag>(tables, {
+    living,
+    me,
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    guestOf: inns.guestOf,
+    whereOf: inTowns.whereOf,
+    clock: (campaign) => clockNow(campaign),
+    dayOf: (campaign) => campaignUnits(campaign).day!,
+    dawnAfter: nights.dawnAfter,
+    rest,
+    shares: inns.shares,
+    payFor: inns.payFor,
+    before: (tag) => requestTargets('town_leavings', tag)[0],
+    write: (table, row, patch, tag, as) => {
+      const was = patch ? structuredClone(row) : null;
+      if (patch) Object.assign(row, patch);
+      else tables[table].push(row);
+      if (patch && 'version' in row) row.version = Number(row.version) + 1;
       log(table, was, structuredClone(row), linedAs(tag, as), as.reverting);
     },
     allOrNothing,
@@ -4253,6 +4285,7 @@ export function createFakeDb(): FakeWorld {
     ...lifestyle.rpcs,
     ...rest.rpcs,
     ...waking.rpcs,
+    ...leaving.rpcs,
     ...services.rpcs,
     ...stored.rpcs,
     ...leftItems.rpcs,
@@ -7053,7 +7086,7 @@ export function createFakeDb(): FakeWorld {
     const party = activeIn(campaign).filter((a) => (a.kind ?? 'pc') === 'pc');
     return [...new Set(party.length > 0 ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1])].sort((a, b) => a - b);
   }
-  // mirrors: private.begin_expedition from 20270102001090_town_2254_start_with_who_goes.sql
+  // mirrors: private.begin_expedition from 20270102001190_town_2272_leave.sql
   function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, who: unknown, tag: Tag): Result {
     {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
@@ -7090,6 +7123,7 @@ export function createFakeDb(): FakeWorld {
       if (typeof place_name === 'string' && place_name.trim().length > 200) return plain("A place's name is at most 200 characters.");
       const cannotStay = going && inTowns.stayInTowns(campaign, going, tag);
       if (cannotStay) return cannotStay;
+      leaving.leave(campaign, going, row.id, tag);
       tables.expeditions.push(row);
       log('expeditions', null, structuredClone(row), tag);
       // No answer, and no called rest, outlives its expedition (#1517, #1662).
@@ -10430,7 +10464,7 @@ class Query implements PromiseLike<Result> {
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (this.table === 'character_settlements') rows = rows.filter((row) => !this.patch && !this.deleting && settlementReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'town_room_shares') rows = rows.filter((row) => !this.patch && !this.deleting && shareReadable(this.tables as unknown as Record<string, Row[]>, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
-    if (this.table === 'town_rooms' || this.table === 'town_nights' || this.table === 'lifestyle_picks' || this.table === 'lifestyle_days' || this.table === 'town_rests' || this.table === 'town_rest_gains' || this.table === 'town_deposits' || this.table === 'town_coin_asks') rows = rows.filter((row) => !this.patch && !this.deleting && roomReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
+    if (this.table === 'town_rooms' || this.table === 'town_nights' || this.table === 'lifestyle_picks' || this.table === 'lifestyle_days' || this.table === 'town_rests' || this.table === 'town_rest_gains' || this.table === 'town_leavings' || this.table === 'town_deposits' || this.table === 'town_coin_asks') rows = rows.filter((row) => !this.patch && !this.deleting && roomReadable(this.tables.actors, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     if (this.table === 'town_left_items' || this.table === 'town_left_answers') rows = [];
     // Like the access rules (#2453): the members read who was removed; nobody writes it.
     if (this.table === 'removed_players') rows = rows.filter((row) => !this.patch && !this.deleting && this.isMember(row.campaign_id));
@@ -10798,7 +10832,7 @@ const LOGGED = [
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'character_switches', 'removed_players', 'character_settlements', 'place_moves', 'purses',
-  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days', 'town_rests', 'town_rest_gains', 'town_deposits', 'town_coin_asks', 'town_left_items', 'town_left_answers', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
+  'finds_seen', 'calls_seen', 'shop_stock', 'town_shop_marks', 'town_rooms', 'town_nights', 'lifestyle_picks', 'lifestyle_days', 'town_rests', 'town_rest_gains', 'town_leavings', 'town_deposits', 'town_coin_asks', 'town_left_items', 'town_left_answers', 'town_room_shares', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.

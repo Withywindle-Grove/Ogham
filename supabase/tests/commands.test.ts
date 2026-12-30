@@ -1064,6 +1064,14 @@ beforeAll(async () => {
       const gain = { campaign_id, rest_id: restId, actor_id, town_id, at_seconds: 0, what: 'night', heal: 1 };
       return { guest: { id: actor_id, campaignId: campaign_id, ownerUserId: owner_user_id }, gainId: must(await world.admin.from('town_rest_gains').insert(gain).select('id').single()).id as string };
     },
+    async freshRoomLeft(who) {
+      // #2272: that bunk's payer left with an expedition, and its question is open.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: payer.campaignId, mode: 'wilderness' }).select('id').single()).id as string;
+      const question = { campaign_id: payer.campaignId, expedition_id: trip, actor_id: payer.id, town_id, room_id: roomId, left_seconds: 0 };
+      return { guest: payer, questionId: must(await world.admin.from('town_leavings').insert(question).select('id').single()).id as string, nights: 0, price: { heron: 0 } };
+    },
     async freshItemToLeave(of) {
       // #2265: a torn map in that person's pack, at the inn where a page is mended for nothing.
       const at = await this.freshAtInn(of, 'mend');

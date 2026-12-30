@@ -70,7 +70,7 @@ describe('the log of a night', () => {
     [{ what: 'paid', name: 'Reed bed', sum: { heron: 3 } }, 'Wren paid a night: Reed bed (3 heron).'],
     [{ what: 'due', name: 'Reed bed', sum: { heron: 3 } }, 'Wren could not pay a night: Reed bed (3 heron). It is due before dusk.'],
     [{ what: 'counted', name: 'Reed bed', sum: null }, 'Wren slept a night: Reed bed.'],
-    [{ what: 'over', name: 'Reed bed', sum: null }, 'Wren slept the last night paid in advance: Reed bed.'],
+    [{ what: 'over', name: 'Reed bed', sum: null }, 'The nights that Wren paid for in advance are over: Reed bed.'],
     [{ what: 'lost', name: 'Reed bed', sum: null }, 'Wren lost a room with a night not paid: Reed bed.'],
     [{ who: 'moss', what: 'ended' }, 'The room that Moss shared is over.'],
   ])('%j', (night, sentence) => {

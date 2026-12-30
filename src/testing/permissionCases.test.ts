@@ -100,6 +100,7 @@ const world: CaseWorld = {
   freshDueDay: async (who) => ({ buyer: who === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), price: { heron: 0 } }),
   freshRest: async (who) => ({ campaignId, restId: `rest-${who}` }),
   freshWaking: async (who) => ({ guest: who === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), gainId: `gain-${who}` }),
+  freshRoomLeft: async (payer) => ({ guest: payer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), questionId: `left-${payer}`, nights: 0, price: { heron: 0 } }),
   freshItemToLeave: async (of) => ({ buyer: of === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), key: 'place:rest', ref: 'service:host:mend', price: { heron: 0 }, line: { id: `line-${of}` } }),
   freshLeftItem: async (of) => ({ id: `left-${of}`, campaignId, ownerUserId: of === 'wren' ? users.playerA.id : users.playerB.id }),
   freshAtInn: async (buyer, row) => ({ buyer: buyer === 'wren' ? character('actor-wren', 'playerA', 'approved') : character('actor-ash', 'playerB', 'approved'), ...(row === 'teller' ? { key: 'service:teller', ref: 'service:teller' } : { key: 'place:rest', ref: `service:host:${row}` }), price: { heron: 0 } }),

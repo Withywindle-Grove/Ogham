@@ -5,6 +5,7 @@ import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAs
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
 import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
+import { answerLeaving } from '../../modules/requests/townLeaving.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
 import { healInTown, prepareInTown } from '../../modules/requests/townHeal.ts';
@@ -114,6 +115,12 @@ function slept(w: RowWorld) {
   w.fake.tables.town_rest_gains.push({ id: 'gain-wren', campaign_id: payer.campaignId, rest_id: 'rest-wren', actor_id: payer.id, town_id: 'place-market', at_seconds: 0, what: 'night', heal: 1, used: false, prepared: false, undone: false });
   return payer;
 }
+/** Wren left that room with an expedition, and its question waits (#2272). */
+function leftBunk(w: RowWorld) {
+  const { payer, roomId } = sharedBunk(w, false);
+  w.fake.tables.town_leavings.push({ id: 'left-bunk', campaign_id: payer.campaignId, expedition_id: 'trip-2', actor_id: payer.id, town_id: 'place-market', room_id: roomId, left_seconds: 0, answers: null, nights: null, until_seconds: null, paid: null, undone: false });
+  return { guest: payer, questionId: 'left-bunk', nights: 2, price: { heron: 1 } };
+}
 /** At that inn a page is mended too, and Wren has a torn map (#2265); `left`: it is there already. */
 function mapToLeave(w: RowWorld, left: string | null = null): LeaveAsk {
   const { buyer, key, price } = atInn(w, 'stew');
@@ -189,6 +196,7 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('the GM ends a rest early', endRest, 'gm', resting, { table: 'town_rests' }),
   rowCase('a player heals after a night', healInTown, 'player', (w) => ({ guest: slept(w), rolls: { 'gain-wren': null } }), { table: 'town_rest_gains' }),
   rowCase('a player prepares spells after a night in a town', prepareInTown, 'player', (w) => ({ guest: slept(w), chosen: [{ spell: 'mire-lamp', level: 1 }], slots: [1] }), { table: 'town_rest_gains' }),
+  rowCase('a player answers about a room that was left', answerLeaving, 'player', leftBunk, { table: 'town_leavings' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
   rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),

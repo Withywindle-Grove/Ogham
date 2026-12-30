@@ -66,6 +66,7 @@ import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
 import { loadStoredCoins } from '../../src/modules/requests/storedCoins.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
+import { loadRoomsLeft } from '../../src/modules/requests/townLeaving.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { healInTown, loadWaking } from '../../src/modules/requests/townHeal.ts';
 import { loadRest } from '../../src/modules/requests/townRest.ts';
@@ -192,6 +193,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   // What the nights there gave Wren (#2274).
   134: { what: 'what a night gave Wren, which waits for them (#2274)', told: ['A'], tells: 'function town_waking', gm: 'function town_waking' },
   135: { what: 'what a night gave Wren, who healed by it (#2274)', told: ['A'], tells: 'table town_rest_gains, column heal', gm: 'table town_rest_gains, column heal' },
+  // What Wren answered about a room left behind there (#2272).
+  136: { what: 'the coins that Wren paid to keep a room (#2272)', told: ['A'], tells: 'table town_leavings, column paid', gm: 'table town_leavings, column paid' },
+  137: { what: 'until when Wren keeps that room (#2272)', told: ['A'], tells: 'table town_leavings, column until_seconds', gm: 'table town_leavings, column until_seconds' },
   // The merchants' lines at both (#2264).
   110: { what: 'a hidden line that names an item, its eye shut (#2264)', told: [], gm: 'function town_services_for_gm' },
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
@@ -685,6 +689,11 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect((await did(world.playerA, healInTown, { guest: wren, rolls: { [await nightThere(135)]: 2 } })).done, 'Wren healed').toBe(true);
   await nightThere(134);
   expect((await loadWaking(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id }))?.waking?.heals.length, 'the night and the day that wait').toBe(2);
+  // Wren left the first room behind once, and kept it for a long time (#2272).
+  const kept = must(await world.admin.from('town_rooms').select('id').eq('actor_id', wren.id).eq('town_id', town_id).not('ended_by', 'is', null).limit(1).single()).id as string;
+  const about = { ...inTown, expedition_id: expedition, room_id: kept, left_seconds: 0 };
+  const question = must(await world.admin.from('town_leavings').insert(about).select('id').single()).id as string;
+  must(await world.admin.from('town_leavings').insert({ ...about, answers: question, nights: 9, until_seconds: numberMark(137), paid: { [`bit ${mark(136)}`]: 9 } }).select('id'));
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
   const clock = (await loadScene(db, campaignId))!.clock!;
@@ -700,6 +709,9 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   // the show and the start are undone.
   const weir = await placeRow(`The ${mark(132)} weir`, 'cn-weir');
   const without = await gm(startExpedition, { campaignId, mode: 'wilderness', placeId: weir, who: [world.wrenId] });
+  // The room that Ash shares waits for its payer's answer, and Ash's player reads no question (#2272).
+  const leftBy = async (person: typeof world.playerA) => (await loadRoomsLeft(person.db as unknown as typeof db, campaignId))?.map((q) => q.name);
+  expect([await leftBy(world.playerA), await leftBy(world.playerB)], 'the question').toEqual([[`Dorm ${mark(115)}`], []]);
   const foam = await gm(showBookRow, { campaignId, placeId: weir, group: 1, rowId: 'cn-foam' });
   await sweepHere('the weir, without Ash');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.showRow', world.gm.id, { table: 'place_row_shows', id: foam! })), authorUserId: world.gm.id });

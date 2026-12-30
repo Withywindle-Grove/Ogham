@@ -4178,6 +4178,110 @@ export type Database = {
           },
         ]
       }
+      town_leavings: {
+        Row: {
+          actor_id: string
+          answers: string | null
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          expedition_id: string
+          id: string
+          left_seconds: number
+          nights: number | null
+          paid: Json | null
+          room_id: string | null
+          town_id: string
+          undone: boolean
+          until_seconds: number | null
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          answers?: string | null
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id: string
+          id?: string
+          left_seconds: number
+          nights?: number | null
+          paid?: Json | null
+          room_id?: string | null
+          town_id: string
+          undone?: boolean
+          until_seconds?: number | null
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          answers?: string | null
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          expedition_id?: string
+          id?: string
+          left_seconds?: number
+          nights?: number | null
+          paid?: Json | null
+          room_id?: string | null
+          town_id?: string
+          undone?: boolean
+          until_seconds?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_leavings_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_answers_fkey"
+            columns: ["answers"]
+            isOneToOne: false
+            referencedRelation: "town_leavings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "town_rooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_leavings_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       town_rest_gains: {
         Row: {
           actor_id: string
@@ -9477,6 +9581,19 @@ export type Database = {
       }
       lifestyles_for_players: {
         Args: { as_player?: string; campaign: string; who: string }
+        Returns: Json
+      }
+      answer_town_leaving: {
+        Args: {
+          campaign: string
+          keep: number
+          question: string
+          seen_price: Json
+        }
+        Returns: string
+      }
+      town_rooms_left: {
+        Args: { as_player?: string; campaign: string }
         Returns: Json
       }
       end_town_rest: {

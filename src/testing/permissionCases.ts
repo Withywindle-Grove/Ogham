@@ -63,6 +63,7 @@ import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../module
 import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { healInTown, prepareInTown } from '../modules/requests/townHeal.ts';
 import { endRest, restHere, setRestEnd } from '../modules/requests/townRest.ts';
+import { answerLeaving, type LeavingAnswer } from '../modules/requests/townLeaving.ts';
 import { payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
@@ -323,6 +324,8 @@ export interface CaseWorld {
   freshRest(who: 'wren' | 'ash'): Promise<{ campaignId: string; restId: string }>;
   /** A character with a wound in that town, after a night that heals 1 (#2274). */
   freshWaking(who: 'wren' | 'ash'): Promise<{ guest: InnAsk['buyer']; gainId: string }>;
+  /** That bunk again, whose payer left the town, with its question open (#2272): given up, it costs nothing. */
+  freshRoomLeft(payer: 'wren' | 'ash'): Promise<LeavingAnswer>;
   /** A torn map of Wren's or Ash's to leave at that inn, for a page mended (#2265). */
   freshItemToLeave(of: 'wren' | 'ash'): Promise<LeaveAsk>;
   /** That map, left there and ready (#2265). */
@@ -2142,6 +2145,8 @@ export const permissionCases: PermissionCase[] = [
       return { guest, rolls: { [gainId]: null } };
     }, allowed),
     rule(`${may} prepare the spells of ${whose} after a night in a town`, who, prepareInTown, async (w) => ({ guest: (await w.freshWaking(of)).guest, chosen: [{ spell: 'mire-lamp', level: 1 }], slots: [1] }), allowed),
+    // So is the answer about a room that was left there (#2272).
+    rule(`${may} answer about the room that ${whose} left behind`, who, answerLeaving, (w) => w.freshRoomLeft(of), allowed),
   ]),
   ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
     rule(`${may} change when a full day of rest ends`, who, setRestEnd, async (w) => ({ ...(await w.freshRest('wren')), ends: 9 * 24 * 3600 }), who === 'gm'),

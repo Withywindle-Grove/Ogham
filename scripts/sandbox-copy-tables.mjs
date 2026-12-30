@@ -86,6 +86,8 @@ export const COPY_TABLES = [
   // #2273: who rests in a town, and what each night and each full day gave.
   'town_rests',
   'town_rest_gains',
+  // #2272: the rooms that characters left behind, and the answers.
+  'town_leavings',
   'weather_rolls',
   'group_lost',
   'camps',
