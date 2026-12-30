@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { StyledWords } from './BookMarks.tsx';
 import './RuleText.css';
 
 /**
@@ -14,6 +15,7 @@ import './RuleText.css';
  * setting holds (pp-9). `className` adds the host's spacing (an entry's paragraph gap in the book format).
  * `marked`: a lead-in paragraph is a special case, with the book's red pointer before it (a spell's and a power's pop-up;
  * page 104).
+ * The book's bold, italic and underlined words print as the book has them (#2366).
  * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
 export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
@@ -58,7 +60,9 @@ function ruleBlock(block: RuleBlock, i: number) {
     return (
       <Items key={i} className="rule-text__list">
         {block.items.map((item, j) => (
-          <li key={j}>{item}</li>
+          <li key={j}>
+            <StyledWords>{item}</StyledWords>
+          </li>
         ))}
       </Items>
     );
@@ -91,7 +95,9 @@ function ruleBlock(block: RuleBlock, i: number) {
             {block.rows.map((row, j) => (
               <tr key={j}>
                 {row.map((cell, k) => (
-                  <td key={k}>{cell}</td>
+                  <td key={k}>
+                    <StyledWords>{cell}</StyledWords>
+                  </td>
                 ))}
               </tr>
             ))}
@@ -102,7 +108,7 @@ function ruleBlock(block: RuleBlock, i: number) {
   return (
     <p key={i} className={block.lead ? 'rule-text__p rule-text__p--lead' : 'rule-text__p'}>
       {block.lead && <strong>{`${block.lead}${/[.:!?]$/.test(block.lead) ? '' : '.'} `}</strong>}
-      {block.text}
+      <StyledWords>{block.text}</StyledWords>
     </p>
   );
 }

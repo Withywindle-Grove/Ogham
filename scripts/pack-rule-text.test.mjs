@@ -222,6 +222,111 @@ describe('pack:check on rule text (pf-18)', () => {
   });
 });
 
+describe("pack:check on the book's bold, italic and underlined words (#2365)", () => {
+  /** The errors of one place text in blocks. */
+  const errorsOf = (...blocks) => {
+    const p = pack();
+    p.locations[0].gm.text = { blocks };
+    return ruleTextFileCheck(p).errors;
+  };
+  const block = 'locations[0].gm.text.blocks[0]';
+
+  // Purpose: right marks say nothing at all, wherever words may be marked: a paragraph, a lead's text, a list, a cell, a
+  // box, a table's row, with a whole link inside.
+  it('says nothing about right marks', () => {
+    const p = pack();
+    p.tables[0].rows[0].result = '[[mark:i|Leeches]]';
+    const before = formatNotes(p);
+    p.locations[0].gm.text = {
+      blocks: [
+        { p: '[[mark:b|Low hall]] (deep), [[mark:bu|the [[table:mire-hazards|bog]]]].' },
+        { lead: 'Sinking', text: 'To the [[mark:u|waist]].' },
+        { list: ['[[mark:biu|Drop]] the pack'] },
+        { table: { title: 'Mire hazards', columns: ['d4', 'Hazard'], rows: [['1-4', '[[mark:i|Leeches]]']] } },
+        { box: [{ p: '[[mark:b|Benches]] float here.' }] },
+      ],
+    };
+    expect(ruleTextFileCheck(p)).toEqual({ errors: [], warnings: [] });
+    expect(formatNotes(p)).toEqual(before);
+  });
+
+  // Purpose: each wrong form is an error that names its place.
+  it('names each wrong form with its place', () => {
+    const letters = (words, given) => [`${block}.p: the mark on "${words}" has the letters "${given}"; they are b (bold), i (italic) and u (underline), each once and in that order.`];
+    expect(errorsOf({ p: '[[mark:x|Low hall]]' })).toEqual(letters('Low hall', 'x'));
+    expect(errorsOf({ p: '[[mark:ub|Low hall]]' })).toEqual(letters('Low hall', 'ub'));
+    expect(errorsOf({ p: 'The [[mark:b|Low hall is wet.' })).toEqual([`${block}.p: "[[mark:b|Low hall is wet." isn't a whole mark; write [[mark:b|words]], with no ], no | and no [[ in the words but a whole link's.`]);
+    expect(errorsOf({ p: 'The [[mark|Low hall]] is wet.' })[0]).toContain("isn't a whole mark");
+    for (const empty of ['[[mark:b|]]', '[[mark:b| ]]', '[[mark:b]]']) expect(errorsOf({ p: `The ${empty} hall` })).toEqual([`${block}.p: the mark [[mark:b|]] has no words.`]);
+    expect(errorsOf({ list: ['Fine.', '[[mark:b|Low [[mark:i|wet]] hall]]'] })).toEqual([`${block}.list[1]: the mark on "wet" stands inside a mark; a mark may hold a link, and neither holds a mark.`]);
+    expect(errorsOf({ p: '[[table:mire-hazards|the [[mark:b|old]] bog]]' })).toEqual([`${block}.p: the mark on "old" stands inside a link; a mark may hold a link, and neither holds a mark.`]);
+    expect(errorsOf({ p: '[[mark:b|Hush: ]]he sings' })).toEqual([`${block}.p: the mark on "Hush:" starts or ends with a space; write the space outside the mark.`]);
+    expect(errorsOf({ p: '[[mark:b|Low | hall]]' })).toEqual([`${block}.p: the mark on "Low | hall" has a | in its words.`]);
+  });
+
+  // Purpose: a mark in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id is
+  // an error, in a place and anywhere else in the pack: the app sends players those words with no mark.
+  it("refuses a mark in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id", () => {
+    const p = pack();
+    p.locations[0].name = 'The [[mark:i|causeway]]';
+    p.tables[0].name = '[[mark:b|Mire]] hazards';
+    p.locations[0].gm.sections[0].heading = '[[mark:b|Dusk]]';
+    p.locations[0].gm.text = { blocks: [{ h: '[[mark:i|Crossing]]' }, { lead: '[[mark:b|Sinking]]', text: 'Fine.' }, { table: { title: '[[mark:b|Mire]]', columns: ['[[mark:b|d4]]'], rows: [['1']] } }, { p: 'Fine.', id: '[[mark:b|x]]' }, { source: '[[mark:i|Page 3]]' }] };
+    p.rulesSets = [{ id: 'fen-rules', name: 'Fen rules', encumbrance: { slot: { tiers: [{ label: '[[mark:b|Laden]]', maxSlots: 10, effect: '[[mark:i|Slowed]]' }] } } }];
+    p.tables[0].die = '[[mark:b|d4]]';
+    p.tables[0].group = '[[mark:b|Fen]]';
+    const why = ": a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id; write the words alone.";
+    expect(ruleTextFileCheck(p).errors.filter((line) => line.endsWith(why)).map((line) => line.slice(0, -why.length))).toEqual([
+      'tables[0].name',
+      'tables[0].die',
+      'tables[0].group',
+      'rulesSets[0].encumbrance.slot.tiers[0].label',
+      'locations[0].name',
+      `${block}.h`,
+      'locations[0].gm.text.blocks[1].lead',
+      'locations[0].gm.text.blocks[2].table.title',
+      'locations[0].gm.text.blocks[2].table.columns[0]',
+      'locations[0].gm.text.blocks[3].id',
+      'locations[0].gm.text.blocks[4].source',
+      'locations[0].gm.sections[0].heading',
+    ]);
+  });
+
+  // Purpose: a magic thing's true name that a mark cuts is an error, in any case and with either apostrophe (the app
+  // hides the name by finding it whole): a magic item's on a treasure line, and an item's that starts unidentified. The
+  // name whole inside one mark, outside all, or as part of a longer word is fine, and so is a cut name that is no secret.
+  it('refuses a mark that cuts a true name', () => {
+    const p = pack();
+    p.items = [
+      { id: 'ring-07', name: "Heron's Eye", category: 'ring', startsUnidentified: true },
+      { id: 'rope', name: 'Reed rope', category: 'gear' },
+    ];
+    p.locations[0].treasure = [{ text: 'A green blade', magicItem: { name: 'Sliver of the Mere', text: 'Never dulls.' } }];
+    p.locations[0].gm.text = {
+      blocks: [
+        { p: 'The [[mark:b|sliver]] of the mere lies here.' },
+        { p: 'So does [[mark:i|Heron’s]] Eye.' },
+        { p: 'The [[mark:b|Sliver of the Mere]], the Sliver of the Mere, [[mark:i|and Heron’s Eye too]], a [[mark:b|Reed]] rope, a [[mark:b|Sliver]] of the Meres.' },
+      ],
+    };
+    expect(ruleTextFileCheck(p).errors).toEqual([
+      `${block}.p: a mark cuts the true name "Sliver of the Mere"; put the whole name inside one mark, or outside all.`,
+      `locations[0].gm.text.blocks[1].p: a mark cuts the true name "Heron's Eye"; put the whole name inside one mark, or outside all.`,
+    ]);
+  });
+
+  // Purpose: from the command line a wrong mark makes pack:check exit 1, and right ones leave it at 0.
+  it('makes pack:check fail', () => {
+    const p = pack();
+    p.locations[0].rules[0].text = 'Wade [[mark:b|slowly]].';
+    expect(run(p).code).toBe(0);
+    p.locations[0].rules[0].text = 'Wade [[mark:z|slowly]].';
+    const failed = run(p);
+    expect(failed.code).toBe(1);
+    expect(failed.out).toContain('locations[0].rules[0].text: the mark on "slowly" has the letters "z"');
+  });
+});
+
 /** An invented pack whose class and kindred carry trait notes: plain words, in blocks, and a kindred's option's. */
 const traitPack = () => ({
   format: 'tabletop-pack',

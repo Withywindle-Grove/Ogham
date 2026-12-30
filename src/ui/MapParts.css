@@ -275,18 +275,38 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-4);
   margin-block-start: var(--space-2);
-  background: var(--surface);
-  border-radius: var(--radius-card);
   min-width: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+/* "Feet in one square" and its − [ ] + (#2429): the words at the left, the pill at the right; on a phone under them. */
+.square-feet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-3);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+}
+
+.level-file .square-feet {
+  margin-block: var(--space-2);
+}
+
+@media (max-width: 599px) {
+  .square-feet {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .level-file__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -303,7 +323,7 @@
 .level-file__sending {
   margin-block-end: 0;
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
 }
 
 .level-file__info {
@@ -314,6 +334,7 @@
 .level-file__found {
   margin: 0;
   padding-inline-start: var(--space-5);
+  font-family: var(--font-book-text);
 }
 
 .level-file__found li {

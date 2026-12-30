@@ -13,7 +13,7 @@ import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { ButtonRow } from '../ui/parts.tsx';
 import { CreatureWords } from './CreatureBox.tsx';
-import { TableRows, type TableTap } from './EncounterTables.tsx';
+import { TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -66,6 +66,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
   const now = useGmScenePage()?.now?.encounter ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const [path, setPath] = useState<Opened[]>([]);
+  const resolved = useResolvedRows(() => mover()?.encounterTables().loadResolved() ?? Promise.resolve(null));
   const offer = now && mover()?.encounterTables();
   if (!now || !offer) return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
   const { tables, describe } = offer;
@@ -106,6 +107,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
         column={now.column}
         lit={null}
         describe={describe}
+        resolved={resolved}
         leadsTo={(row, column) => {
           const id = rowLeadsTo(table, row, column, known, now.ground);
           return id ? nameOf(id) : null;

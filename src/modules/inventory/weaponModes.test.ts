@@ -62,6 +62,12 @@ const EEL_SPEAR = {
 };
 
 describe('weapon modes (G-211)', () => {
+  // Purpose: a mode's note is drawn in one plain line, so the book's marks and a link in it are their words (#2505).
+  it("reads a mode's note as plain words", () => {
+    const marked = { weapon: { modes: { button: 'quiver', list: [{ id: 'bone', name: 'Bone-tipped arrows', note: '[[mark:b|Counts]] as [[item:bone|bone]]' }] } } };
+    expect(weaponModesOf(marked)!.list[0]!.note).toBe('Counts as bone');
+  });
+
   // Purpose: the pack's block is read as written: its button word from the short list, each mode's fields; anything else
   // (no block, a word off the list such as "Mode", no readable mode) gives no modes.
   it('reads `weapon.modes` as the pack writes it, and nothing from a block the app cannot read', () => {
