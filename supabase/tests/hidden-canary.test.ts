@@ -391,7 +391,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '', deck: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -867,7 +867,7 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   the_line: () => sceneRun.deck || '00000000-0000-0000-0000-000000000000',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
-const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
+const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId, sceneRun.deepGridId].filter(Boolean).map((grid) => ({ grid }));
 /** Reads that answer nothing with their defaults, each with the arguments it is asked with (#1959). */
 const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The GM's eyes on the dagger's properties, by its place in the mill's treasure.

@@ -4,6 +4,7 @@
 // 69 to 73, the Magic tab's (PR 2182): a cast and a copy by a player, whose answers could tell what a pack keeps closed,
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
+// 79 to 82, what a level that the app draws hides (#1863), are in hiddenCanaryDeep.ts.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -33,6 +34,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { DEEP_KEPT, DEEP_PLACES, DEEP_ROUTES, keepDeepSecrets } from './hiddenCanaryDeep.ts';
 import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
 import { must } from './world.ts';
 
@@ -94,6 +96,7 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   76: { what: "an unidentified thing's own quality that is a name alone (PR 2193)", told: [], gm: 'table library_entries, column data' },
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
+  ...DEEP_KEPT,
 };
 
 /**
@@ -287,8 +290,10 @@ function laterPack(updated: boolean) {
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
         { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
         { id: 'cn-store', name: 'Lower store', type: 'room', parentId: 'cn-floor' },
+        ...DEEP_PLACES,
       ],
       routes: [
+        ...DEEP_ROUTES,
         { id: updated ? 'cn-hatch' : 'cn-old-hatch', ...(updated ? { replaces: ['cn-old-hatch'] } : {}), from: hut, to: 'cn-mere', type: 'path', hidden: true, travel: travel(`Crawl ${mark(58)}`) },
         { id: 'cn-path', from: hut, to: 'cn-mere', type: 'path', travel: travel(`Path ${mark(59)}`) },
         { id: 'cn-lane', from: hut, to: 'cn-byre', type: 'path', travel: travel('Lane') },
@@ -398,6 +403,7 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   run.rows.set(sent.shape, 51);
   await gm(placeParty, { campaignId, group: 1, gridId, at: [0, 0] });
   await gm(stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight: { doors: [0, 1], rooms: [] } });
+  run.deepGridId = await keepDeepSecrets(world, packId, gm);
   await sweepHere('the lower floor');
   for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ doors: [], looks: [] });
 }

@@ -62,6 +62,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
 | `level_door_ties` | the GM reads | — | — | — |
+| `level_drawings` | the GM reads | — | — | — |
 | `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
 | `level_grids` | the GM reads | — | an undo by the GM | — |
 | `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |

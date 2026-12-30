@@ -52,12 +52,14 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 
-// The Reed Stair's level: 10 by 8 squares of 5 ft. Each wall and door names the squares it touches.
+// The Reed Stair's level: 10 by 8 squares of 5 ft. Each wall and door names the squares it touches. A wall lies along the
+// foot of the first of them, for players are sent a wall by the squares that its line parts (#1590).
 const wall = (squares: [number, number][]): GridWall => ({ line: [[squares[0]![0], squares[0]![1]], [squares[0]![0] + 1, squares[0]![1]]], squares });
+const foot = (squares: [number, number][]): GridWall => ({ line: [[squares[0]![0], squares[0]![1] + 1], [squares[0]![0] + 1, squares[0]![1] + 1]], squares });
 const WALLS: GridWall[] = [
-  wall([[2, 0], [2, 1]]), // touches the corridor the party walks
-  wall([[6, 6]]), // far off, never seen
-  wall([[9, 7]]), // inside the room revealed below
+  foot([[2, 0], [2, 1]]), // touches the corridor the party walks
+  foot([[6, 6]]), // far off, never seen
+  foot([[9, 7]]), // inside the room revealed below
 ];
 const DOORS: GridDoor[] = [
   { ...wall([[3, 1], [4, 1]]), closed: true }, // on the corridor
