@@ -200,8 +200,9 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     titled,
   });
 
-  // The map: the town's, whichever of its places is read. With none, the Places tile (twn-16).
-  const mapRoom = useMapRoom(place, coming ? 'wait' : !place?.pack || packPlaces ? 'read' : packTried ? 'never' : 'wait');
+  // The map: the town's, whichever of its places is read; it stands when the pack can't be read too (M117). With none,
+  // the Places tile (twn-16).
+  const mapRoom = useMapRoom(place, coming || opening ? 'wait' : 'read');
   const [mapStands, setMapStands] = useState<{ of: string; stands: boolean } | null>(null);
   const noMap = mapRoom.maps.length === 0 || mapStands?.stands === false;
   const upTrail = (entryId: string) => {
@@ -312,7 +313,13 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const card = (
     <section className="place-page__card" aria-label={away ? `Reading ahead: ${placeName}` : placeName}>
       {away && <ReadAheadBar partyAt={current ? keyedName(current.key, current.name) : (place?.name ?? '')} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setOutside(null)} />}
-      <PlaceTrail up={trail} onOpen={setFinding} />
+      {opening ? (
+        <span className="town-page__trail-waiting" aria-hidden="true">
+          <span className="skeleton__row" />
+        </span>
+      ) : (
+        <PlaceTrail up={trail} onOpen={setFinding} />
+      )}
       <h2 className="place-page__name">{placeName}</h2>
       {book}
     </section>
@@ -322,7 +329,9 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const onTownsPage = !away && (shown ? samePlace(shown, town) : true);
   const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
   const onEncounter = (tile: Element) => (coming ? explainStill(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter());
-  const places = noMap && inside.length > 0 && town;
+  const unread = fromPack && !packPlaces && packTried;
+  const places = noMap && ((inside.length > 0 && !!town) || unread);
+  const onPlaces = (tile: Element) => (town ? setFinding(town) : blocked.explain(TOWN_UNREAD, '', tile));
 
   return (
     <BookFaces>
@@ -338,7 +347,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           ) : (
             <RaisedTiles columns={2} label="The town now">
               <EncounterTile checkDue={checkDue} wide={noMap && !places} onTap={onEncounter} />
-              {places && <RaisedTile icon={<Icon name="treasure-map" size={TILE_ICON} />} word="Places" onClick={() => setFinding(town)} />}
+              {places && <RaisedTile icon={<Icon name="treasure-map" size={TILE_ICON} />} word="Places" onClick={(e) => onPlaces(e.currentTarget)} />}
               <div className="town-page__map" data-held={mapRoom.held || undefined}>
                 {maps}
               </div>

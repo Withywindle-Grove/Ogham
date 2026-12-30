@@ -54,7 +54,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-inline-start: var(--line-strong) solid var(--muted);
-  background: var(--tint);
+  /* A grey in light and dark alike (look.md: the grey band). */
+  background: color-mix(in srgb, var(--ink) 8%, var(--tile-fill));
 }
 
 .town-page__unread > p {
@@ -85,6 +86,29 @@
   .town-page__waiting > .skeleton__row {
     block-size: var(--tile-height-phone);
   }
+}
+
+/* The room of the trail above the name, so that the name does not move when the trail comes. */
+.town-page__trail-waiting {
+  display: flex;
+  align-items: center;
+  block-size: var(--tap);
+}
+
+.town-page__trail-waiting > .skeleton__row {
+  inline-size: calc(2 * var(--tap));
+  block-size: var(--space-4);
+}
+
+/* The eye beside a short row reaches into the gap under it, so the gaps look alike. No further: the eyes of two short
+   rows never lie over each other. */
+.town-page .place-page__card .book-rows__eye {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
+/* No line under the last row (look.md). */
+.town-page .place-page__card .book-rows__section:last-child {
+  border-block-end: 0;
 }
 
 /* The watch's own box is the tile's: no second box, and its name stands in the head. */

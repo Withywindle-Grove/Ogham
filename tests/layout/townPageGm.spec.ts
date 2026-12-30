@@ -64,6 +64,24 @@ for (const width of [1180, 820, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (look.md; the driver, 30 Dec): a row of one line has the same gap under it as a longer one, but for the
+      // few pixels that keep two eyes apart, and no line stands under the last row of the card.
+      test('the gaps between the rows, and the last row', async ({ page }) => {
+        await openTown(page);
+        const card = page.locator('.place-page__card');
+        const rows = await card.locator('.book-rows > .book-rows__row--eye').evaluateAll((els) =>
+          els.map((el) => {
+            const [said, eye] = [el.querySelector('.book-rows__words')!.getBoundingClientRect(), el.querySelector('.eye-toggle')!.getBoundingClientRect()];
+            return { top: said.top, bottom: said.bottom, eyeTop: eye.top, eyeBottom: eye.bottom };
+          }),
+        );
+        expect(rows.length).toBeGreaterThanOrEqual(3);
+        const gaps = rows.slice(1).map((row, i) => row.top - rows[i]!.bottom);
+        expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(8.5);
+        for (const [i, row] of rows.slice(1).entries()) expect(row.eyeTop).toBeGreaterThanOrEqual(rows[i]!.eyeBottom - 0.5);
+        expect(await card.locator('.book-rows__section').last().evaluate((el) => getComputedStyle(el).borderBlockEndWidth)).toBe('0px');
+      });
+
       // Purpose (twn-7, M61): an opened full tile holds its words, its title in the accent, and its eye beside the arrow.
       test('the full tiles, open', async ({ page }) => {
         await openTown(page);
@@ -114,18 +132,98 @@ for (const width of [1180, 820, 375] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (M115, M117): grey blocks in the tiles' room while the place is read; a band with Try again when it can't be.
+      // Purpose (M36): a person's own picture stands beside their words; on a phone, over them.
+      test('a person with a picture', async ({ page }) => {
+        await openTown(page, 'trade');
+        await page.getByRole('button', { name: 'Hob Garrick', exact: true }).click();
+        await page.getByRole('button', { name: 'Open Hob Garrick' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Hob Garrick' });
+        const picture = sheet.getByRole('img', { name: 'The smith’s sign: a crab in black iron' });
+        await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+        const [drawn, said] = [(await picture.boundingBox())!, (await sheet.locator('.entry-sheet__words').boundingBox())!];
+        if (width === 375) expect(drawn.y + drawn.height).toBeLessThanOrEqual(said.y + 0.5);
+        else expect(drawn.x + drawn.width).toBeLessThanOrEqual(said.x + 0.5);
+        await shot(page, 'person-picture', false);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (M115, M117): grey blocks in the tiles' room while the place is read, and the name stands where it will
+      // stand; when it can't be read, a band with Try again, and the region and the map stay; when nothing of the pack
+      // can be read, Places stands in the map's room and says why.
       test('loading, and not read', async ({ page }) => {
+        const nameTop = async () => (await page.locator('.place-page__name').boundingBox())!.y;
+        await openTown(page);
+        await expect(page.locator('.place-trail')).toBeVisible();
+        const stands = await nameTop();
         await openTown(page, 'town&read=wait');
+        expect(Math.abs((await nameTop()) - stands)).toBeLessThanOrEqual(1);
         await expect(page.getByLabel('Reading the place')).toBeAttached();
         await expect(page.locator('.town-page__waiting > *')).toHaveCount(4);
         await shot(page, 'loading');
         await clean(page);
-        await openTown(page, 'town&read=fail');
+        await openTown(page, 'town&read=entry');
         await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t read this place.' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+        await expect(page.locator('.town-page__map .map-tile img')).toBeVisible();
+        await expect(page.locator('.place-trail')).toHaveText('The Pale Shore');
         await shot(page, 'not-read');
         await clean(page);
+        await openTown(page, 'town&read=fail');
+        await expect(words(page)).toHaveText(['Encounter', 'Places', 'Shops', 'Services']);
+        await clean(page);
+        await shot(page, 'not-read-nothing');
+        await page.getByRole('button', { name: 'Places', exact: true }).click();
+        await expect(page.getByText('Couldn’t read this place. Check your connection and try again.')).toHaveCount(2);
+      });
+
+      // Purpose: a place outside the town is read ahead on the same page: the bar says where the party is and holds
+      // Relocate, and the town's Shops and Services are not offered there. Between expeditions Relocate says why not.
+      test('a place outside the town, and Relocate refused between expeditions', async ({ page }) => {
+        await openTown(page, 'town&between=1');
+        await page.locator('.town-page').getByRole('button', { name: 'The Pale Shore' }).click();
+        await page.getByRole('button', { name: /The Leaning Light/ }).click();
+        await expect(page.getByText('A tower on the shore, one floor of it under water.')).toBeVisible();
+        await expect(words(page)).toHaveText(['Encounter']);
+        await shot(page, 'outside');
+        await clean(page);
+        await page.getByRole('button', { name: /^Relocate / }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await shot(page, 'relocate-refused', false);
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      // Purpose: a watch whose stat block can't be read keeps its words and offers Try again.
+      test("the watch's stat block, not read", async ({ page }) => {
+        await openTown(page, 'town&read=watch');
+        await page.getByRole('button', { name: 'The watch', exact: true }).click();
+        await expect(page.getByText('Couldn’t load the watch’s stat block.')).toBeVisible();
+        await expect(page.getByText('Lamp-bearers in waxed coats, two to a street after dusk.')).toBeVisible();
+        await shot(page, 'watch-not-read');
+        await clean(page);
+      });
+
+      // Purpose: a refused eye goes back to what the players see, and the page says that it was refused.
+      test('an eye that is refused', async ({ page }) => {
+        await openTown(page, 'town&refuse=1');
+        const eye = page.locator('.place-page__card').getByRole('switch', { checked: false }).first();
+        await eye.click();
+        await expect(page.getByText('That row isn’t in this place any more.')).toBeInViewport({ ratio: 1 });
+        await shot(page, 'eye-refused', false);
+        expect(await layoutProblems(page)).toEqual([]);
+        await expect(page.locator('.place-page__card').getByRole('switch', { checked: true })).toHaveCount(2);
+      });
+
+      // Purpose (#2244): an Undo that is refused, in "Players still see", says so in the standard toast.
+      test('Players still see: an Undo that is refused', async ({ page }) => {
+        await openTown(page, 'town&refuse=undo');
+        await page.getByRole('button', { name: 'Time options' }).click();
+        await page.getByRole('button', { name: / still see / }).click();
+        await page.getByRole('dialog', { name: 'Players still see' }).getByRole('switch').first().click();
+        await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+        await expect(page.locator('.toast[role="alert"], [role="alert"] .toast, .toast [role="alert"]').first()).toBeVisible();
+        await shot(page, 'undo-refused', false);
+        expect(await layoutProblems(page)).toEqual([]);
       });
     });
   }
