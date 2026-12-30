@@ -552,7 +552,7 @@ describe('no :has() on what a part changes while it measures', () => {
   // Purpose: no sheet asks with `:has()` for an attribute that a part changes while it measures (ButtonRow's data-shape,
   // RaisedTile's data-measuring and data-smallest). With such a rule, each change makes the browser work through the
   // whole page again: two of them made the gallery take 25 s to open in place of 5, and every page of the app loaded them.
-  it.fails('no sheet has such a rule', () => {
+  it('no sheet has such a rule', () => {
     const slowRules = (css: string): string[] =>
       [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, selector]) => (/:has\(.*\[data-(shape|measuring|smallest)\b/s.test(selector!) ? [selector!.trim()] : []));
     expect(Object.entries(styles).flatMap(([path, css]) => slowRules(css).map((s) => `${path} ${s}`))).toEqual([]);
