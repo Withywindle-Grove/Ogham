@@ -1,0 +1,1 @@
+- 2026-12-30 — [data] A wrongly written link in a pack keeps its words for players, even where a name's id can then show in a rare case; only two broken forms with a bar straight after the id lose it (Francis, 02:42 UTC, card: "No, keep the words"; follow-up to #2505) — a wider rule took plain words out of players' text.
