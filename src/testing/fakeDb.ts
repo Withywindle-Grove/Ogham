@@ -28,7 +28,7 @@ import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, 
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
-import { entryInPlay } from './fakeDb/entriesInPlay.ts';
+import { entryInPlay, entryByOldId } from './fakeDb/entriesInPlay.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
@@ -46,7 +46,7 @@ import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
-import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { oldIdsIn, oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
@@ -4209,19 +4209,26 @@ export function createFakeDb(): FakeWorld {
   // Like private.item_open_in (…_dec_hd2_ways_on_read.sql): the campaign has opened the item to its players: known to
   // the party, for sale by its readable part, listed in a starting kit, or named as a patron's holy garb.
   // mirrors: private.item_open_in from 20261111190000_dec_hd2_ways_on_read.sql
+  // mirrors: private.item_in_kit from 20270102001390_batch3_old_ids_and_camps.sql
+  // mirrors: private.item_in_patron_garb from 20270102001390_batch3_old_ids_and_camps.sql
   const itemOpenIn = (campaign: unknown, item: string): boolean => {
     if (tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === item)) return true;
     const winner = winningItem(campaign, item) ?? winningItem(campaign, item, true);
     if (winner && entryForSale((winner.data ?? {}) as Row)) return true;
     const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((v): v is Row => typeof v === 'object' && v !== null) : []);
-    const names = (value: unknown) => rows(value).some((v) => v.itemId === item);
-    return tables.library_entries
-      .filter((e) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id))
-      .some((e) => {
+    const attached = tables.library_entries.filter((e) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id));
+    const named = (id: string) =>
+      attached.some((e) => {
         const data = (e.data ?? {}) as Row;
+        const names = (value: unknown) => rows(value).some((v) => v.itemId === id);
         if (e.kind === 'startingKit') return names(data.items) || rows(data.rolls).some((roll) => rows(roll.rows).some((row) => names(row.items)));
-        return e.kind === 'patron' && rows(data.holyGarb).some((garb) => Array.isArray(garb.itemIds) && garb.itemIds.includes(item));
+        return e.kind === 'patron' && rows(data.holyGarb).some((garb) => Array.isArray(garb.itemIds) && garb.itemIds.includes(id));
       });
+    if (named(item)) return true;
+    // By an old id that is the item's alone now (#1858), and that no copy of it keeps for the GM.
+    const copies = attached.filter((e) => e.kind === 'item' && !e.removed && e.pack_entry_id === item);
+    const kept = copies.flatMap((e) => oldIdsIn(tables.library_entry_secrets.find((x) => x.id === e.id)?.data));
+    return copies.flatMap((e) => oldIdsIn(e.data)).some((old) => old !== item && !kept.includes(old) && named(old) && entryByOldId(tables, campaign, 'item', old) === item);
   };
   // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
   // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).

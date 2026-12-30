@@ -10,6 +10,7 @@
 // mirrors: private.patch_open_to_me from 20261222121000_fix_1584_log_follows_mask.sql
 // mirrors: private.patch_open_in from 20261226021528_rules_read_lists_once.sql
 // mirrors: private.patch_names_unknown_target from 20261222121000_fix_1584_log_follows_mask.sql
+import { ID } from '../../modules/library/entryId.ts';
 import { patchIds, playerFacingEntry, type PatchTargets } from '../../modules/library/packFile.ts';
 
 type Row = Record<string, unknown>;
@@ -62,6 +63,12 @@ export function replacesOf(tables: Pick<LibraryTables, 'library_entry_secrets'>,
   const hidden = (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data ?? {}) as Row;
   const was = { ...((entry.data ?? {}) as Row), ...hidden }.replaces;
   return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => r !== '') : [];
+}
+
+/** An entry's old ids that count as a claim, as private.old_ids_of: strings only, trimmed, and only what is an id. `data`: the part to read. */
+export function oldIdsIn(data: unknown): string[] {
+  const was = data && typeof data === 'object' ? (data as Row).replaces : undefined;
+  return Array.isArray(was) ? was.filter((r): r is string => typeof r === 'string').map(trimBlanks).filter((r) => ID.test(r)) : [];
 }
 
 /**

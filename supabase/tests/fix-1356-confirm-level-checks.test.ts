@@ -459,11 +459,12 @@ describe('5. the garb', () => {
     expect(await packOf(t.odo)).toEqual(['Heron lamp', 'Reed mantle']);
   });
 
-  // Purpose (hard rule 5): finding the renamed item for a level opens nothing to read: the player's direct read of its
-  // library entry is as before. An old id two items claim is neither's, and an item no garb names is refused.
-  it('opens no read, and refuses an id two items claim and an item that is no garb', async () => {
+  // Purpose (hard rule 5): a player's direct read has the renamed garb item, as the level gives it (#1858), and no more:
+  // an old id two items claim is neither's, and an item no garb names is neither read nor given.
+  it('opens the renamed item alone, and refuses an id two items claim and an item that is no garb', async () => {
     const t = await table();
-    expect(must(await world.playerB.db.from('library_entries').select('pack_entry_id').eq('pack_id', packIds.fen).in('pack_entry_id', ['heron-lamp', 'reed-mantle']))).toEqual([{ pack_entry_id: 'reed-mantle' }]);
+    const asked = ['heron-lamp', 'marsh-lamp', 'reed-mantle', 'tin-bell'];
+    expect(must(await world.playerB.db.from('library_entries').select('pack_entry_id').eq('pack_id', packIds.fen).in('pack_entry_id', asked).order('pack_entry_id'))).toEqual([{ pack_entry_id: 'heron-lamp' }, { pack_entry_id: 'reed-mantle' }]);
     for (const id of ['tin-bell', 'marsh-lamp']) expect(said(await odoLevels(t, [id]))).toBe("That item isn't in this campaign's setting rules.");
     expect([await levelOf(t.odo), await packOf(t.odo)]).toEqual([3, []]);
   });
