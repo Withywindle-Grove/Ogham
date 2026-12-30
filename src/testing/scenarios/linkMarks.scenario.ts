@@ -22,7 +22,7 @@ const spellMirrors = {
   test: 'supabase/tests/mgt3-2143-spell-links.test.ts K1 to K3',
 };
 const weatherMirrors = {
-  rule: 'private.weather_reading (supabase/migrations/20261226021540_fix_2103_link_marks_for_players.sql)',
+  rule: 'private.weather_reading (supabase/migrations/20270102000980_scene_2459_weather_icon.sql)',
   test: 'supabase/tests/fix-2103-link-marks-for-players.test.ts L9',
 };
 

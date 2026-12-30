@@ -58,7 +58,7 @@ describe('several creatures on one row (pf-2)', () => {
   // once, as How many; it never reads as that many of each.
   it('lists plain ids without a count each, and the group’s count once', () => {
     expect(details('2', 'Harbour by night: Lurkers, 2d4')).toEqual(['Bog lurker', 'Eel mother']);
-    expect(screen.getByText('How many: 2d4')).toBeTruthy();
+    expect([...document.querySelectorAll('.encounter-panel__note')].map((note) => note.textContent)).toContain('How many: 2d4');
   });
 
   // Purpose (review of #640): tapping a row whose creatures each have their own count records the row without the

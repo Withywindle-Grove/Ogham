@@ -29,7 +29,7 @@ for (const size of [
         const sheet = page.getByRole('dialog', { name: 'Region' });
         await sheet.waitFor();
         await expect(sheet.getByRole('group', { name: 'Facts' })).toBeVisible();
-        await expect(sheet.locator('.headed-piece__heading')).toHaveText(['What everyone knows', 'The wreck’s cargo', 'What the Tidewife wants']);
+        await expect(sheet.locator('.headed-piece .section-heading')).toHaveText(['What everyone knows', 'The wreck’s cargo', 'What the Tidewife wants']);
         const eyes = sheet.getByRole('switch');
         await expect(eyes).toHaveCount(3);
         for (const box of await Promise.all((await eyes.all()).map((e) => e.boundingBox()))) expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
@@ -54,7 +54,7 @@ for (const size of [
       test('a lone section, and nothing written', async ({ page }) => {
         await page.goto('/layout.html?knowledge=one');
         const sheet = page.getByRole('dialog', { name: 'Region' });
-        await expect(sheet.locator('.headed-piece__heading')).toHaveText(['The wreck’s cargo']);
+        await expect(sheet.locator('.headed-piece .section-heading')).toHaveText(['The wreck’s cargo']);
         await expect(sheet.getByText('It is the reason she sailed at night.')).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -70,7 +70,7 @@ for (const size of [
         await page.goto('/layout.html?knowledge=area');
         const sheet = page.getByRole('dialog', { name: 'Region' });
         await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['2. The Wreck', 'The Drowned Harbour']);
-        await expect(sheet.locator('.headed-piece__heading')).toHaveText(['Who strips her', 'How the harbour silted', 'The wreck’s cargo', 'What the Tidewife wants']);
+        await expect(sheet.locator('.headed-piece .section-heading')).toHaveText(['Who strips her', 'How the harbour silted', 'The wreck’s cargo', 'What the Tidewife wants']);
         await expect(sheet.getByRole('switch')).toHaveCount(4);
         await expect(sheet.getByRole('switch', { checked: true })).toHaveCount(1);
         await expect(sheet.getByRole('switch', { name: 'Shown to the players: How the harbour silted' })).toHaveAttribute('aria-checked', 'true');
@@ -85,7 +85,7 @@ for (const size of [
         await page.goto('/layout.html?knowledge=area');
         const sheet = page.getByRole('dialog', { name: 'Region' });
         const eye = sheet.getByRole('switch', { name: 'Shown to the players: The wreck’s cargo' });
-        const heading = sheet.locator('.headed-piece__heading').filter({ hasText: 'The wreck’s cargo' });
+        const heading = sheet.locator('.headed-piece .section-heading').filter({ hasText: 'The wreck’s cargo' });
         await expect(eye).toHaveAttribute('aria-checked', 'false');
         const [e, h] = await Promise.all([eye.boundingBox(), heading.boundingBox()]);
         expect(Math.min(e!.width, e!.height)).toBeGreaterThanOrEqual(44);
@@ -99,12 +99,13 @@ for (const size of [
         await expect(sheet.getByRole('switch', { name: 'Shown to the players: How the harbour silted' })).toHaveAttribute('aria-checked', 'true');
       });
 
-      // Purpose: a place with nothing of its own is left out and the Area's stands; neither says so in one line; long
-      // names wrap and nothing scrolls sideways.
+      // Purpose: a place with nothing of its own is left out and the Area's stands, with no name over it (#2452); neither
+      // says so in one line; long names wrap and nothing scrolls sideways.
       test('nothing of its own, neither, and long names', async ({ page }) => {
         await page.goto('/layout.html?knowledge=alone');
         const alone = page.getByRole('dialog', { name: 'Region' });
-        await expect(alone.getByRole('heading', { level: 3 })).toHaveText(['The Drowned Harbour']);
+        await expect(alone.getByRole('switch').first()).toBeVisible();
+        await expect(alone.getByRole('heading', { name: 'The Drowned Harbour' })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.goto('/layout.html?knowledge=neither');
@@ -132,13 +133,14 @@ for (const size of [
     test.describe(`the Region sheet's Knowledge at a room in an Area (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: a room two levels inside its Area, with nothing of its own, shows the Area's knowledge under the Area's
-      // name, both sections with their eyes, the shared one's on; nothing overflows, before a tap on an eye and after.
+      // Purpose: a room two levels inside its Area, with nothing of its own, shows the Area's knowledge alone, with no name
+      // over it (#2452), both sections with their eyes, the shared one's on; nothing overflows, before a tap on an eye and
+      // after.
       test("shows the Area's knowledge where the room has none", async ({ page }) => {
         await page.goto('/layout.html?knowledge=room');
         const sheet = page.getByRole('dialog', { name: 'Region' });
         await sheet.waitFor();
-        await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['The Sunken Mill']);
+        await expect(sheet.getByRole('heading', { name: 'The Sunken Mill' })).toHaveCount(0);
         await expect(sheet.getByRole('switch')).toHaveCount(2);
         await expect(sheet.getByRole('switch', { name: 'Shown to the players: Who drowned the mill' })).toHaveAttribute('aria-checked', 'true');
         if (size.name === 'phone') expect(Math.round((await sheet.boundingBox())!.width)).toBe(size.width);

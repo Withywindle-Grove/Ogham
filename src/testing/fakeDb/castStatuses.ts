@@ -27,6 +27,8 @@ export interface CastHost {
   log: (table: 'character_statuses', before: Row | null, after: Row | null, tag: Tag) => void;
   changeRow: (table: 'character_statuses', row: Row, patch: Row, tag: Tag) => void;
   newId: (kind: string) => string;
+  /** The trigger `until_dawn` (untilDawn.ts). */
+  endAtDawn: (row: Row) => void;
   clockNow: (campaign: unknown) => number;
 }
 
@@ -204,6 +206,7 @@ export function castStatusesIn(host: CastHost) {
         total_seconds: seconds, unit, secret: false, until_rest: rests, ended_at: null, end_reason: null, caster_id: caster, length_figures: figures, ended_for: null, concentration_id: ring,
         undone: false, version: 1, created_at: new Date().toISOString(), ...row,
       };
+      host.endAtDawn(made);
       tables.character_statuses.push(made);
       host.log('character_statuses', null, structuredClone(made), tag);
     };
@@ -233,7 +236,11 @@ export function castStatusesIn(host: CastHost) {
         levels: levels.length > 0 ? levels : null, level: levels.length > 0 ? 0 : null, source: 'condition', note: (words(whole.notes) ?? words(whole.note))?.slice(0, 2000) ?? null, until_rest: rests && !hides,
         ...(hides ? { ends_at: null, total_seconds: null, unit: null, length_figures: null, secret: seconds !== null } : {}),
       });
-      if (hides && seconds !== null) tables.status_secrets.push({ id: newId, campaign_id: campaign, ends_at: now + seconds, total_seconds: seconds, unit, length_figures: figures, version: 1 });
+      if (hides && seconds !== null) {
+        const kept: Row = { id: newId, campaign_id: campaign, ends_at: now + seconds, total_seconds: seconds, unit, length_figures: figures, version: 1 };
+        host.endAtDawn(kept);
+        tables.status_secrets.push(kept);
+      }
     }
   }
 

@@ -149,7 +149,7 @@
   text-align: start;
 }
 
-.rules-browser__line .rules-browser__line:last-child {
+.rules-browser__lines > .rules-browser__line:last-child {
   border-bottom: 0;
 }
 

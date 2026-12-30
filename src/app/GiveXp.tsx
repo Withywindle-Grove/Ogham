@@ -23,6 +23,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { giveLevel } from '../modules/characters/levelUpData.ts';
@@ -168,9 +169,24 @@ export function GiveXp({
     >
       <div className="give-xp">
         <div className="field">
-          <span className="label" id="give-xp-to">
-            To
-          </span>
+          {/* What happens, behind the ⓘ after To (page 75's redraw, 75-G1, G3, D6; #1330; std-21, #2456). */}
+          <WithInfo
+            className="label"
+            info={
+              <InfoWords
+                title="What happens"
+                words={
+                  kind === 'level'
+                    ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
+                    : party
+                      ? 'Goes into party XP and waits for safety. The log says why.'
+                      : 'Taken at once, with no wait for safety. The log says why.'
+                }
+              />
+            }
+          >
+            <span id="give-xp-to">To</span>
+          </WithInfo>
           <button type="button" className="give-xp__to" aria-labelledby="give-xp-to give-xp-to-words" onClick={() => setPicking(true)}>
             {to === 'party' ? (
               <span className="give-xp__faces" aria-hidden="true">
@@ -216,18 +232,6 @@ export function GiveXp({
           </label>
           <input id="give-xp-why" className="field__input" type="text" autoComplete="off" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        {/* What happens, behind ⓘ (page 75's redraw, 75-G1, G3, D6; #1330). */}
-        <InfoWords
-          title="What happens"
-          words={
-            kind === 'level'
-              ? 'Each can level up at once, with no gate. XP below the level’s start rises to it.'
-              : party
-                ? 'Goes into party XP and waits for safety. The log says why.'
-                : 'Taken at once, with no wait for safety. The log says why.'
-          }
-          end
-        />
         {missing && (
           <p className="reading give-xp__missing" role="alert">
             {missing}

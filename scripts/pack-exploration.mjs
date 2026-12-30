@@ -130,6 +130,12 @@ function stepNotes(where, step, ctx) {
     else if (key === 'onBadRest' && step[key].some((e) => !isText(e.condition))) notes.push(`${where}: each onBadRest effect names a condition: { "condition": "<condition id>" }.`);
   }
   if (step.newSpellsOnBadRest !== undefined && typeof step.newSpellsOnBadRest !== 'boolean') notes.push(`${where}: newSpellsOnBadRest is true or false; it is read as false (a bad night gives no new spells).`);
+  if (step.spellRisk !== undefined) {
+    const { after, text } = isObject(step.spellRisk) ? step.spellRisk : {};
+    if (!textList(after) || after.length === 0 || !after.every((a) => ['badRest', 'watch'].includes(a)) || !isText(text)) {
+      notes.push(`${where}: spellRisk should be { "after": ["badRest", "watch"], "text": "<the book's words>" }, with one of the two or both; what the app can't read is left out.`);
+    }
+  }
   return notes;
 }
 

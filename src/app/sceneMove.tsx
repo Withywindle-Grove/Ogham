@@ -112,7 +112,7 @@ export interface SceneMover {
   beginSession: () => void;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
-  /** The GM takes a player's suggestion of a rest (SB26, #1805): until morning starts the group's night, the shorter one opens the Rest sheet. */
+  /** The GM takes a player's suggestion of a rest (SB26, #1805): a sleep starts the group's night, the shorter one opens the Rest sheet. */
   rest: (group: number, length: RestLength) => void;
 }
 
