@@ -9686,6 +9686,30 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      end_group_night: {
+        Args: {
+          campaign: string
+          days?: Json
+          next_due?: Json
+          night: string
+          results: Json
+          seen_version: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          seconds: number
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_clocks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       end_night: {
         Args: {
           campaign: string

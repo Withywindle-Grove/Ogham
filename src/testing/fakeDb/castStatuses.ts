@@ -9,7 +9,7 @@
 // mirrors: private.spell_says from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.caster_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.power_of from 20261230000110_mgt_2182_closed_patches_and_tables.sql
-// mirrors: private.cast_statuses from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+// mirrors: private.cast_statuses from 20270102001220_town_middle_repairs.sql
 import { patchHeads, patchIds } from '../../modules/library/packFile.ts';
 import { powerStarted } from '../../modules/library/magicTabFields.ts';
 import { playerFacingIn } from './library.ts';
@@ -28,6 +28,8 @@ export interface CastHost {
   changeRow: (table: 'character_statuses', row: Row, patch: Row, tag: Tag) => void;
   newId: (kind: string) => string;
   clockNow: (campaign: unknown) => number;
+  /** private.together: both travel, or both are in one town. */
+  together: (campaign: unknown, one: unknown, other: unknown) => boolean;
 }
 
 const isObject = (value: unknown): value is Row => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -167,7 +169,7 @@ export function castStatusesIn(host: CastHost) {
     const inParty = (id: string) => {
       const who = tables.actors.find((a) => a.id === id && a.campaign_id === campaign);
       const kind = who?.kind ?? 'pc';
-      return !!who && (who.approval ?? 'approved') === 'approved' && (who.status ?? 'active') === 'active' && (kind === 'animal' || (['pc', 'hireling'].includes(String(kind)) && groupOf(id) === groupOf(actor.id)));
+      return !!who && (who.approval ?? 'approved') === 'approved' && (who.status ?? 'active') === 'active' && (kind === 'animal' || (['pc', 'hireling'].includes(String(kind)) && groupOf(id) === groupOf(actor.id) && host.together(campaign, actor.id, id)));
     };
     let whole: Row = {};
     if (targets.length > 0) {

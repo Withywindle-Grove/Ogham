@@ -2,8 +2,8 @@
 // what each night and each full day gave, the way back, and the reads. ./townNights.ts calls it as the clock moves. Held to the
 // database by townRest.scenario.ts, townRestUndo.scenario.ts and townRestHidden.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
-// mirrors: private.dawn_rest from 20270102001120_town_2273_rest.sql
-// mirrors: private.write_town_rest from 20270102001120_town_2273_rest.sql
+// mirrors: private.dawn_rest from 20270102001220_town_middle_repairs.sql
+// mirrors: private.write_town_rest from 20270102001220_town_middle_repairs.sql
 // mirrors: private.take_back_town_rests from 20270102001120_town_2273_rest.sql
 // mirrors: private.town_rest_rules from 20270102001120_town_2273_rest.sql
 // mirrors: private.town_rest_heals from 20270102001120_town_2273_rest.sql
@@ -78,6 +78,17 @@ export function townRest<Tag>(tables: Tables, parts: RestParts<Tag>) {
   const stops = (campaign: unknown, from: number, to: number): RestStop[] =>
     [...new Set(live(campaign).filter((r) => r.kind === 'day').map((r) => Number(r.ends_seconds)))].filter((at) => at > from && at <= to).map((at) => ({ at, what: 'rest' as const }));
 
+  /** Whether the night that ends at this dawn had a bed. None, when the room was lost in this rest: not paid for by dusk, or its paid
+   *  nights ran out. One who left a room by their own choice rests on. */
+  const hadBed = (rest: Row, at: number): boolean => {
+    const rooms = tables.town_rooms!.filter((r) => r.town_id === rest.town_id && r.undone !== true);
+    const shares = (room: Row, test: (share: Row) => boolean) =>
+      room.actor_id === rest.actor_id || tables.town_room_shares!.some((s) => s.room_id === room.id && s.actor_id === rest.actor_id && s.undone !== true && test(s));
+    const stood = (row: Row) => (row.ended_by ?? null) === null || Number(row.ended_seconds) === at;
+    const lost = (r: Row) => ['unpaid', 'over'].includes(String(r.ended_by)) && Number(r.ended_seconds) >= Number(rest.began_seconds) && Number(r.ended_seconds) < at;
+    return rooms.some((r) => stood(r) && shares(r, stood)) || !rooms.some((r) => lost(r) && shares(r, (s) => (s.ended_by ?? null) === null || Number(s.ended_seconds) === Number(r.ended_seconds)));
+  };
+
   /** private.dawn_rest and private.write_town_rest at one stop. */
   const pass = (campaign: unknown, { at, what }: RestStop, undo: boolean, tag: Tag) => {
     const day = parts.dayOf(campaign);
@@ -87,10 +98,10 @@ export function townRest<Tag>(tables: Tables, parts: RestParts<Tag>) {
       const over = rest.kind === 'sleep' || Number(rest.ends_seconds) <= at;
       const slept = gains().some((g) => g.actor_id === rest.actor_id && g.what === 'night' && !g.undone && Math.floor(Number(g.at_seconds) / day) === Math.floor(at / day));
       const gave: [string, unknown][] = [];
-      if (here && what === 'dawn' && !slept) gave.push(['night', townNightHeal(parts.rulesSets(campaign), campaignChoices(tables, campaign), parts.living.wayOf(campaign, rest.actor_id) ?? null)]);
+      if (here && what === 'dawn' && !slept && hadBed(rest, at)) gave.push(['night', townNightHeal(parts.rulesSets(campaign), campaignChoices(tables, campaign), parts.living.wayOf(campaign, rest.actor_id) ?? null)]);
       if (here && over && rest.kind === 'day') gave.push(['day', fullDay(campaign)?.heal ?? null]);
       if (here && !over && gave.length === 0) continue;
-      const as: LineAs = { type: 'town.restNight', request: crypto.randomUUID(), reason: JSON.stringify({ rest: { who: rest.actor_id, what: gave.at(-1)?.[0] ?? 'left' } }) };
+      const as: LineAs = { type: 'town.restNight', request: crypto.randomUUID(), reason: JSON.stringify({ rest: { who: rest.actor_id, what: gave.at(-1)?.[0] ?? (here && over ? 'over' : 'left') } }) };
       for (const [kind, heal] of gave) parts.write('town_rest_gains', made({ campaign_id: campaign, rest_id: rest.id, actor_id: rest.actor_id, town_id: rest.town_id, at_seconds: at, what: kind, heal, used: false }), null, tag, as);
       if (!here || over) parts.write('town_rests', rest, { ended_by: here ? 'over' : 'left', ended_seconds: at }, tag, as);
     }

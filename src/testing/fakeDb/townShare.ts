@@ -5,7 +5,7 @@
 // mirrors: private.room_has_bed from 20270102000550_town_2270_share_room.sql
 // mirrors: private.end_share_of from 20270102000550_town_2270_share_room.sql
 // mirrors: private.end_undone_reopens from 20270102000550_town_2270_share_room.sql
-// mirrors: private.town_room_share_rules from 20270102000550_town_2270_share_room.sql
+// mirrors: private.town_room_share_rules from 20270102001220_town_middle_repairs.sql
 // mirrors: private.log_audience_town_room_shares from 20270102000550_town_2270_share_room.sql
 // mirrors: public.share_town_room from 20270102000550_town_2270_share_room.sql
 // mirrors: public.leave_town_room from 20270102000550_town_2270_share_room.sql

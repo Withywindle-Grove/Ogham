@@ -53,10 +53,11 @@ describe('the answers', () => {
 });
 
 describe('the lines that the clock writes', () => {
-  // Purpose: a night, a full day and one who left each have a sentence of their own, and a character nobody can name has one too.
+  // Purpose: a night, a full day, a rest that ended with nothing and one who left each have a sentence of their own, and a character nobody can name has one too.
   it.each([
     ['night', 'Wren slept a night in the town.'],
     ['day', 'Wren finished a full day of rest.'],
+    ['over', 'Wren rests no longer.'],
     ['left', 'Wren left the town and rests no longer.'],
   ])('%s', (what, sentence) => {
     const names = {

@@ -157,7 +157,7 @@ export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
   nextDue?: NextDue | null;
 };
 
-/** What each character got, as public.end_night reads it: a key left out here is left out there. Pure. */
+/** What each character got, as public.end_group_night reads it: a key left out here is left out there. Pure. */
 export const nightResultsSent = (results: readonly NightResult[]): Json =>
   results.map(({ characterId, well, spells, uses, heal, conditions }) => ({
     actor: characterId,
@@ -181,7 +181,7 @@ export const endNight = defineCommand({
   wrote: (input) => nightRow(input.nightId),
   run: async (db, _user, input, meta): Promise<CommandResult<Clock>> => {
     const days = await input.days;
-    const { data, error } = await db.rpc('end_night', {
+    const { data, error } = await db.rpc('end_group_night', {
       campaign: input.campaignId,
       night: input.nightId,
       seen_version: input.clock.version,

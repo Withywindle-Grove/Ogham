@@ -144,7 +144,7 @@ describe('1. at the same moment', () => {
 });
 
 describe('2. what others learn', () => {
-  const ticks = async () => must(await world.admin.from('campaign_ticks').select('user_id, tick, place_at, rest_at').eq('campaign_id', campaignId)) as { user_id: string | null; tick: number; place_at: number; rest_at: number }[];
+  const ticks = async () => must(await world.admin.from('campaign_ticks').select('user_id, tick, place_at, rest_at').eq('campaign_id', campaignId).order('user_id')) as { user_id: string | null; tick: number; place_at: number; rest_at: number }[];
   const own = (rows: Awaited<ReturnType<typeof ticks>>, person: Person | null) => rows.find((r) => r.user_id === (person?.id ?? null))?.tick ?? 0;
   const newest = async (type: string, table: string) => String((await lines()).filter((l) => l.type === type && l.target_table === table).at(-1)!.id);
   const readsOf = async (person: Person, wrote: Row[]) => (must(await person.db.from('events').select('id').in('id', wrote.map((l) => String(l.id)))) as Row[]).length;
