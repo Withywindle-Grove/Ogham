@@ -160,7 +160,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
       held: open,
       caller: group && callerName(open, group.marchers, group.members),
       mine: called,
-      // The caller's Yay is no secret: it is given with the call.
+      // The Yay of the one who called is no secret: it is given with the call.
       choice: called ? 'yay' : shown,
     },
     result,

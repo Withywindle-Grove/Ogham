@@ -54,7 +54,10 @@ async function castWay(way: 'Lantern glow' | 'Lantern gloom', times: number) {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Magic');
   await user.click(within(await screen.findByRole('region', { name: 'Spells' })).getByRole('button', { name: 'Cast Lantern glow' }));
-  await user.click(within(await screen.findByRole('dialog', { name: /^Lantern glow/ })).getByRole('button', { name: `Cast ${way}` }));
+  // The pop-up opens on the spell's own way; Reverse turns it to the other, and Cast casts the one that shows (#2370).
+  const sheet = await screen.findByRole('dialog', { name: /^Lantern glow/ });
+  if (way === 'Lantern gloom') await user.click(within(sheet).getByRole('button', { name: 'Reverse' }));
+  await user.click(within(await screen.findByRole('dialog', { name: new RegExp(`^${way}`) })).getByRole('button', { name: `Cast ${way}` }));
   await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:lantern-glow': times }));
   cleanup();
 }

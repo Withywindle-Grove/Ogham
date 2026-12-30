@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import {
   describeEntry,
@@ -32,10 +32,12 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 import { reversedForm } from '../modules/characters/magicTabView.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
+import { PanelFirstRow } from './LogPanel.tsx';
 import { registry } from './services.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
-import { StackedButton } from '../ui/parts.tsx';
+import { InfoButton, StackedButton, Switch } from '../ui/parts.tsx';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
@@ -102,18 +104,23 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 // neither Scene shows lines of it (scene-build SB3; #1671, #2312).
 // Anyone writes a note (optionally about a character). Tap a line for its actions: add a note to it, Undo
 // (your own lines; the GM's on every line; not for making or deleting things), or edit your note.
-export function LogView({
-  db,
-  user,
-  campaignId,
-  onChanged,
-}: {
+interface LogViewProps {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   /** Something changed through the log (an undo), so the screen around it can refresh. */
   onChanged?: () => void;
-}) {
+}
+
+export function LogView(props: LogViewProps) {
+  return (
+    <MainForms>
+      <LogPage {...props} />
+    </MainForms>
+  );
+}
+
+function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
   const [events, setEvents] = useState<LogEvent[] | null | 'error'>(null);
   const [notes, setNotes] = useState<Note[]>([]);
   const [party, setParty] = useState<PartyMember[]>([]);
@@ -238,16 +245,18 @@ export function LogView({
 
   return (
     <section className="log" aria-label="Log">
-      <div className="log__head">
-        <h2 className="log__title">Log</h2>
-        <label className="check log__verbose">
-          <input type="checkbox" checked={verbose} onChange={(event) => setVerbose(event.target.checked)} />
-          <span>Verbose: every change, like each HP tick</span>
-        </label>
-      </div>
+      <PanelFirstRow>
+        {!writing && (
+          <button type="button" className="button-secondary" onClick={() => setWriting(true)}>
+            Write a note
+          </button>
+        )}
+        <Switch label="Verbose: every change, like each HP tick" on={verbose} onChange={setVerbose} />
+      </PanelFirstRow>
 
-      {writing ? (
+      {writing && (
         <NoteForm
+          tile
           label="Note"
           submit="Save note"
           busy={busy}
@@ -265,10 +274,6 @@ export function LogView({
             }
           }}
         />
-      ) : (
-        <button type="button" className="button-secondary log__write" onClick={() => setWriting(true)}>
-          Write a note
-        </button>
       )}
 
       {tip}
@@ -279,15 +284,13 @@ export function LogView({
       )}
       {events === null && <p role="status">Opening…</p>}
       {events === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load the log. Check your connection and try again.
-        </p>
+        <ErrorLine>Couldn't load the log. Check your connection and try again.</ErrorLine>
       )}
       {Array.isArray(events) && entries.length === 0 && (
-        <p className="auth__meta">The log is blank. What happens at the table is kept here.</p>
+        <p className="log__empty">The log is blank. What happens at the table is kept here.</p>
       )}
       {entries.length > 0 && names && (
-        <ol className="log__list">
+        <ol className="log__list tile-surface">
           {entries.map((entry) => (
             <LogLine
               key={entry.main.id}
@@ -491,10 +494,29 @@ function LogLine({
 // clear them (ruled 2026-10-24). Kept on this device until the page reloads.
 const drafts = new Map<string, string>();
 
+// The note forms open on the page, oldest first: a page has one main button (std-26), so only the newest form's Save is it.
+const OpenForms = createContext<{ open: readonly string[]; add: (id: string) => () => void }>({ open: [], add: () => () => undefined });
+
+function MainForms({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<readonly string[]>([]);
+  const value = useMemo(
+    () => ({
+      open,
+      add: (id: string) => {
+        setOpen((now) => [...now, id]);
+        return () => setOpen((now) => now.filter((x) => x !== id));
+      },
+    }),
+    [open],
+  );
+  return <OpenForms.Provider value={value}>{children}</OpenForms.Provider>;
+}
+
 // Writing or editing a note: the text, and (for a new note) which character it's about, if any.
 function NoteForm({
   label,
   submit,
+  tile = false,
   initial = '',
   about,
   busy,
@@ -504,6 +526,8 @@ function NoteForm({
 }: {
   label: string;
   submit: string;
+  /** In a tile of its own: a new note. A form under a line stands in the list's tile. */
+  tile?: boolean;
   initial?: string;
   about?: PartyMember[];
   busy: boolean;
@@ -512,6 +536,9 @@ function NoteForm({
   onDraft?: (text: string) => void;
 }) {
   const id = useId();
+  const { open, add } = useContext(OpenForms);
+  const added = useRef(add);
+  useLayoutEffect(() => added.current(id), [id]);
   const [text, setText] = useState(initial);
   const [aboutId, setAboutId] = useState('');
   // "About…" stays quiet until wanted (ruled 2026-10-24, tentative): one-tap name buttons, the choice as a chip.
@@ -524,14 +551,14 @@ function NoteForm({
   }
 
   return (
-    <form className="log__form" onSubmit={save} noValidate>
+    <form className={tile ? 'log__form tile-surface' : 'log__form'} onSubmit={save} noValidate>
       <div className="field">
         <label className="label" htmlFor={`${id}-text`}>
           {label}
         </label>
         <textarea
           id={`${id}-text`}
-          className="field__input field__textarea"
+          className="field__input field__textarea field__textarea--tile"
           rows={3}
           maxLength={2000}
           value={text}
@@ -567,22 +594,20 @@ function NoteForm({
               ))}
             </div>
           ) : (
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setPicking(true)}>
+            <button type="button" className="button-secondary" onClick={() => setPicking(true)}>
               About
             </button>
           )}
-          <button type="button" className="pack__info" aria-expanded={explained} aria-label="What About does" onClick={() => setExplained(!explained)}>
-            ⓘ
-          </button>
-          {explained && <p className="auth__meta">A note about a character is seen by whoever can see that character.</p>}
+          <InfoButton label="About" said="What About does" expanded={explained} onOpen={() => setExplained(!explained)} />
+          {explained && <p className="log__explained">A note about a character is seen by whoever can see that character.</p>}
         </div>
       )}
-      <div className="log__form-actions">
-        <button type="submit" className="button-secondary" aria-busy={busy}>
-          {busy ? 'Saving…' : submit}
-        </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+      <div className="dialog__actions dialog__actions--near">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
           Cancel
+        </button>
+        <button type="submit" className={open.at(-1) === id ? 'button-primary' : 'button-secondary'} aria-busy={busy}>
+          {busy ? 'Saving…' : submit}
         </button>
       </div>
     </form>

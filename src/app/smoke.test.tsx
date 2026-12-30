@@ -355,7 +355,7 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: '+ Start a new campaign (as GM)' }));
     await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
     await user.click(screen.getByRole('button', { name: 'Create campaign now' }));
-    // The form is open from the start (#2374).
+    // The invite form is open from the start (#2374).
     await user.click(await screen.findByRole('button', { name: 'Make invite link' }));
     const code = (await screen.findByText(/\/join\/[A-Z2-9]{8}$/)).textContent!.slice(-8);
     const stored = () => world.tables.invites.find((invite) => invite.code === code)!.status;
@@ -473,9 +473,22 @@ describe("the GM's Campaign screen", () => {
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
     await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {
@@ -1126,14 +1139,14 @@ describe('invites', () => {
     await user.click(screen.getByRole('checkbox', { name: "Pick Fen walker's kit" }));
     const rolls = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     expect(rolls.getByText('Roll 1 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^4 to 6 Quilted coat/ }));
+    await user.click(rolls.getByRole('radio', { name: /^4–6 Quilted coat/ }));
     await user.click(rolls.getByRole('button', { name: 'Next' }));
     expect(rolls.getByText('Roll 2 of 2')).toBeTruthy();
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
-    await user.click(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
+    await user.click(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }));
     // Rolled twice: ✓✓ on the row, no count in words (R3-8, retest 4 T3; phone test 2026-11-09).
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).textContent).toBe('1 to 4 Hooked staff✓✓');
-    expect(rolls.getByRole('radio', { name: /^1 to 4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).textContent).toBe('1–4 Hooked staff✓✓');
+    expect(rolls.getByRole('radio', { name: /^1–4 Hooked staff/ }).getAttribute('aria-checked')).toBe('true');
     const reed = world.tables.actors.find((a) => a.name === 'Reed')!;
     expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id)).toEqual([]);
     // Done on the last step takes the kit.
@@ -1153,7 +1166,7 @@ describe('invites', () => {
     const kitEntry = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
     await user.click(kitEntry.getByRole('button', { name: 'Change Armour' }));
     const again = within(await screen.findByRole('dialog', { name: "Fen walker's kit" }));
-    await user.click(again.getByRole('radio', { name: /^1 to 3 nothing/ }));
+    await user.click(again.getByRole('radio', { name: /^1–3 nothing/ }));
     await user.click(again.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.actor_id === reed.id).map((l) => l.name)).toEqual(['Reed lamp', 'Hooked staff', 'Hooked staff']));
   });
@@ -3482,7 +3495,7 @@ describe('the Player screen', () => {
     await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openTab(user, 'Player');
@@ -3653,7 +3666,7 @@ describe('the log', () => {
 
     await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
-    await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
   });
 
@@ -3706,7 +3719,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(10));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     expect(await screen.findByText('Undone.')).toBeTruthy();
@@ -3754,7 +3767,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).

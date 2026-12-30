@@ -5,7 +5,7 @@
 //   RuleSheet: one rule opened, for the GM and for a player alike: the rule's name, the place it belongs to, its text.
 //     The ✕ closes it; it runs, proposes and sends nothing (mc-49a).
 import { useState } from 'react';
-import type { PlayersRule, RuleBlock } from '../modules/expedition/placeRules.ts';
+import { blocksUnderName, type PlayersRule, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import './PlaceRules.css';
@@ -19,7 +19,7 @@ export function RuleSheet({ placeName, line, name, blocks, onClose }: { placeNam
   return (
     <Dialog wide label={name} onClose={onClose}>
       {over && <p className="auth__meta rule-sheet__place">{over}</p>}
-      {blocks.length > 0 ? <RuleText blocks={blocks} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
+      {blocks.length > 0 ? <RuleText blocks={blocksUnderName(name, blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
     </Dialog>
   );
 }

@@ -2,8 +2,8 @@
 // Notices and the urgent "!" for the GM (spec docs/specs/notices-for-the-gm.md, ticket T2; page 92, frames 92-1, 92-2,
 // 92-4, 92-5), on the provider with invented sources, as the GM's campaign screen mounts them. In plain words:
 //   1. Notices counts the players' items and the Scene's slow items, and a tap opens the Notices pop-up: "Notices",
-//      "N waiting" and ✕ in its head, the Scene's group then the Players' group, each item's source line over its whole
-//      card; an urgent item is never in it.
+//      "N waiting" and ✕ in its head, the Scene's group then the Players' group, each a heading over whole cards with no
+//      source line (#2484); an urgent item is never in it.
 //   2. A card answered in Notices leaves the list, and the counts go down.
 //   3. The "!" is named "Urgent, N waiting" while something urgent waits; a tap opens the Urgent pop-up with its cards;
 //      the last answered, it closes and the "!" is "Urgent, nothing waiting".
@@ -16,8 +16,8 @@
 //   8. No accent inside the pop-ups: a card that holds the page's accent while closed draws its button plain in one.
 //   9. One card in one place: while Notices is open its card is in the pop-up, not in the Players tab's place; closed,
 //      it is back.
-//  10. "A new version is ready" (#1340) is a slow item: it counts in Notices, last under Scene ("Scene, app"), with no
-//      toast, and still counts off Scene.
+//  10. "A new version is ready" (#1340) is a slow item: it counts in Notices, last under Scene, with no toast, and still
+//      counts off Scene.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
@@ -103,17 +103,16 @@ const lurkers: Thing = { id: 'encounter:1', kind: 'encounter', title: '3 bog lur
 const odo: Thing = { id: 'request:1', kind: 'playerItem', title: 'Muscle 16 to 17', player: 'Odo Marsh' };
 
 describe('Notices and the urgent "!"', () => {
-  it('1. Notices counts both sides and opens every slow item, grouped, each with its source line', async () => {
+  it('1. Notices counts both sides and opens every slow item, grouped under its heading, with no source line', async () => {
     const user = userEvent.setup();
     render(<Screen scene={[weather, lurkers]} players={[odo]} />);
     await user.click(await screen.findByRole('button', { name: 'Notices, 2 waiting' }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(popUp.getByText('2 waiting')).toBeTruthy();
     expect(popUp.getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(popUp.getAllByRole('heading', { level: 3 }).filter((h) => h.className.includes('label')).map((h) => h.textContent)).toEqual(['Scene', 'Players']);
-    expect(within(popUp.getByRole('region', { name: 'Scene' })).getByText('Scene, weather')).toBeTruthy();
+    expect(popUp.getAllByRole('heading', { level: 3 }).filter((h) => h.className.includes('section-heading')).map((h) => h.textContent)).toEqual(['Scene', 'Players']);
+    expect(popUp.queryByText(/^(Scene|Players), /)).toBeNull();
     expect(within(popUp.getByRole('region', { name: 'Scene' })).getByRole('button', { name: 'Answer Roll the weather' })).toBeTruthy();
-    expect(within(popUp.getByRole('region', { name: 'Players' })).getByText('Players, Odo Marsh')).toBeTruthy();
     expect(within(popUp.getByRole('region', { name: 'Players' })).getByRole('button', { name: 'Answer Muscle 16 to 17' })).toBeTruthy();
     expect(popUp.queryByText('3 bog lurkers')).toBeNull();
   });
@@ -165,7 +164,8 @@ describe('Notices and the urgent "!"', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByText('Scene, rest')).toBeTruthy();
     await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Notices, 1 waiting' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByText('Scene, reminder')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Notices' })).getByRole('button', { name: 'Answer Turn 18' })).toBeTruthy();
+    expect(document.querySelector('.waiting-pop__item')?.getAttribute('data-kind')).toBe('reminder');
   });
 
   it('6. rules in order, a stub against quiet: off Scene the stub keeps the "!" on, and a tap goes to Scene and opens it', async () => {
@@ -231,7 +231,7 @@ describe('Notices and the urgent "!"', () => {
   });
 
   // Purpose (#1340, table 92-T): "A new version is ready" is a slow item in Notices, not a toast: it counts in Notices,
-  // sits last in the Scene group as "Scene, app", and stays counted off Scene (it is read on every tab).
+  // sits last in the Scene group, and stays counted off Scene (it is read on every tab).
   it('10. a new version held is an item in Notices: counted, last under Scene, with no toast', async () => {
     const user = userEvent.setup();
     render(
@@ -245,8 +245,7 @@ describe('Notices and the urgent "!"', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Notices, 2 waiting' }));
     const scene = within(within(await screen.findByRole('dialog', { name: 'Notices' })).getByRole('region', { name: 'Scene' }));
-    expect(scene.getAllByText(/^Scene, /).map((line) => line.textContent)).toEqual(['Scene, weather', 'Scene, app']);
-    expect(scene.getByRole('button', { name: 'Answer A new version is ready' })).toBeTruthy();
+    expect(scene.getAllByRole('button', { name: /^Answer / }).map((b) => b.textContent)).toEqual(['Answer Roll the weather', 'Answer A new version is ready']);
     expect(document.querySelector('.toast')).toBeNull();
     expect(screen.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
   });

@@ -17,12 +17,13 @@ import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { buildReference, searchReference, type RefEntry, type RefPack, type RefPanel } from '../modules/library/gmReference.ts';
 import { Icon } from '../ui/icons.tsx';
-import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
+import { BackButton, BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { ButtonRow } from '../ui/ButtonRow.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
-import { LogPanel, useLogUserId } from './campaignLog.tsx';
+import { useLogUserId } from './campaignLog.tsx';
+import { LogPanel, PanelFirstRow } from './LogPanel.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
@@ -117,6 +118,7 @@ function keepPlace(campaignId: string, packId: string, panelId: string) {
 export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }) {
   const [loaded, setLoaded] = useState<{ entries: CampaignEntry[]; packs: CampaignPack[]; asOf?: string } | null | 'error'>(null);
   const userId = useLogUserId();
+  const wide = useWide();
   useEffect(() => {
     let current = true;
     // The kept copy of the setting rules when there is one (perf fix 2a), through the device's store (2b).
@@ -132,10 +134,8 @@ export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }
 
   return (
     <BookFacesScope.Provider value>
-      <section className="gm-reference book-faces" aria-labelledby="gm-reference-title">
-        <h2 id="gm-reference-title" className="gm-reference__title">
-          Reference
-        </h2>
+      <section className="gm-reference book-faces" aria-label="Reference">
+        {wide ? <Title /> : (loaded === null || loaded === 'error') && <TitleRow />}
         {loaded === null && <p role="status">Opening…</p>}
         {loaded === 'error' && (
           <p className="form-error" role="alert">
@@ -151,6 +151,19 @@ export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }
         {loaded && loaded !== 'error' && <ReferenceBook campaignId={campaign.id} entries={loaded.entries} packs={loaded.packs} />}
       </section>
     </BookFacesScope.Provider>
+  );
+}
+
+function Title() {
+  return <h2 className="gm-reference__title">Reference</h2>;
+}
+
+/** On a phone the title stands in the first row, on one line with the ✕; over an open panel or table Back takes its place. */
+function TitleRow() {
+  return (
+    <PanelFirstRow>
+      <Title />
+    </PanelFirstRow>
   );
 }
 
@@ -188,7 +201,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     return withRowLinks(map, { packs, entries });
   }, [packs, entries]);
   // The reader of a link's book entry over the setting read here (#2071): no second load.
-  const links = useMemo(() => linkDetailsOf({ packs, entries }), [packs, entries]);
+  const links = useMemo(() => linkDetailsOf({ packs, entries, gm: true }), [packs, entries]);
   // A row's one-line description (B2): its note, or the description of the stat block it names.
   // A block's description may be another pack's than the table's: its links are labels here (#2071).
   const statBlockLines = useMemo(() => {
@@ -204,7 +217,14 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
   const trail = tablePath.map((id) => tables.get(id)?.name ?? id);
   const known = tableLookup(tables.keys());
 
-  if (!pack || !panel) return <p className="auth__meta">No reference in this setting.</p>;
+  if (!pack || !panel) {
+    return (
+      <>
+        {!wide && <TitleRow />}
+        <p className="auth__meta">No reference in this setting.</p>
+      </>
+    );
+  }
 
   const go = (packId: string, panelId: string) => {
     setPlace({ packId, panelId });
@@ -265,11 +285,17 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     </nav>
   );
 
+  // Back from an open table: to the table before it, the search or the panel.
+  const beforeTable = tablePath.length > 1 ? trail[trail.length - 2]! : searching ? 'Search' : panel.title;
+  const leaveTable = () => setTablePath((p) => p.slice(0, -1));
+
   const content = tableId ? (
     <div className="gm-reference__content">
-      <button type="button" className="button-quiet gm-reference__back" onClick={() => setTablePath((p) => p.slice(0, -1))}>
-        ‹ {tablePath.length > 1 ? trail[trail.length - 2] : searching ? 'Search' : panel.title}
-      </button>
+      {wide && (
+        <button type="button" className="button-quiet gm-reference__back" onClick={leaveTable}>
+          ‹ {beforeTable}
+        </button>
+      )}
       {table ? (
         // For reading, as from Table library ›: nothing is recorded; a row leading to another table offers it below.
         <div key={tablePath.join('/')}>
@@ -324,7 +350,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       )}
     </div>
   ) : (
-    <PanelView pack={pack} panel={panel} onTable={setTableId} links={links} onBack={wide ? undefined : () => setInPanel(false)} />
+    <PanelView pack={pack} panel={panel} onTable={setTableId} links={links} takeFocus={!wide} />
   );
 
   if (wide) {
@@ -339,10 +365,18 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       </div>
     );
   }
-  // Phone: the list first; a panel, a table or the search's results full screen.
-  if (inPanel || tableId) return <div className="gm-reference__book">{content}</div>;
+  // Phone: the list first; a panel or a table full screen, with Back in the first row in place of the title.
+  if (inPanel || tableId) {
+    return (
+      <div className="gm-reference__book">
+        <PanelFirstRow>{tableId ? <BackButton to={beforeTable} onBack={leaveTable} /> : <BackButton to="Reference" onBack={() => setInPanel(false)} />}</PanelFirstRow>
+        {content}
+      </div>
+    );
+  }
   return (
     <div className="gm-reference__book">
+      <TitleRow />
       {search}
       {searching ? (
         content
@@ -401,11 +435,11 @@ function PackSwitch({ packs, picked, onPick }: { packs: RefPack[]; picked: RefPa
   );
 }
 
-function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; links: LinkDetails; onBack?: () => void }) {
+function PanelView({ pack, panel, onTable, links, takeFocus }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; links: LinkDetails; takeFocus: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (onBack) heading.current?.focus({ preventScroll: true });
-  }, [onBack, panel.id]);
+    if (takeFocus) heading.current?.focus({ preventScroll: true });
+  }, [takeFocus, panel.id]);
   // Entries under the pack's own subheadings (the player actions' groups, the items' categories), in order.
   const groups: { name: string | null; entries: RefEntry[] }[] = [];
   for (const entry of panel.entries) {
@@ -415,11 +449,6 @@ function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; pan
   }
   return (
     <div className="gm-reference__content">
-      {onBack && (
-        <button type="button" className="button-quiet gm-reference__back" onClick={onBack}>
-          ‹ Reference
-        </button>
-      )}
       <div>
         <SectionHeading level={3} focusRef={heading}>
           {panel.title}

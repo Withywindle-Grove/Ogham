@@ -197,7 +197,7 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
         <LogView db={world.db} user={gm()} campaignId={campaign} />
       </ToastHost>,
     );
-    await user.click(await screen.findByRole('checkbox', { name: /Verbose/ }));
+    await user.click(await screen.findByRole('switch', { name: /Verbose/ }));
     // Newest first: the rope's flip is the second line.
     const flips = await screen.findAllByRole('button', { name: /^You changed something/ });
     expect(flips).toHaveLength(2);

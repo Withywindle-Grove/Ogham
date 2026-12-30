@@ -13,6 +13,9 @@
 //   7. On a phone "Back to the list" stands above the tile, not in it.
 //   8. A group's arrow stands at the left of its name, and turns as the group opens.
 //   9. "Abilities" over a class's abilities is a red heading, 18 px, in both pages, not a line with nothing in it.
+//  10. On a phone the first row, on one line with the ✕, holds the title "Reference" over the list, and Back in its place
+//      over an open panel or table, whose own name is then the only heading over it; each Back goes one step. A wide
+//      page keeps its title and has no Back over a panel.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -255,10 +258,11 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
 
     // Purposes 2, 3 and 5.
     test('the titles, the picked row, the tiles and the lines', async ({ page }) => {
-      await state('reference-page').open(page);
+      await reference(page);
       const red = await token(page, '--book-label');
       const title = page.getByRole('heading', { name: 'Reference', exact: true });
       expect([await style(title, 'color'), await style(title, 'font-size')]).toEqual([red, '24px']);
+      await state('reference-page').open(page);
       expect(await style(book(page).getByRole('heading', { name: 'Equipment' }), 'font-size')).toBe('20px');
       const group = book(page).locator('.gm-reference__group-name').first();
       expect([await style(group, 'color'), await style(group, 'font-size'), await style(group, 'border-bottom-width')]).toEqual([red, '18px', '0px']);
@@ -343,6 +347,54 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       expect(above.y + above.height).toBeLessThanOrEqual(tile.y);
       await back.click();
       await expect(page.getByLabel('Search these rules')).toBeVisible();
+    });
+
+    // Purpose 10.
+    test('one title, and Back in the first row on a phone', async ({ page }) => {
+      const sheet = page.getByRole('dialog', { name: 'Reference' });
+      const top = sheet.getByTestId('log-sheet-handle');
+      const title = sheet.getByRole('heading', { name: 'Reference', exact: true });
+      // The middle of the words themselves (a stretched box can hold them at its top), or of the ✕ button.
+      const middle = (part: Locator) =>
+        part.evaluate((el) => {
+          const words = [...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+          const range = document.createRange();
+          if (words) range.selectNodeContents(words);
+          const box = words ? range.getBoundingClientRect() : el.getBoundingClientRect();
+          return box.top + box.height / 2;
+        });
+      await reference(page, '&reference=five');
+      await expect(title).toBeVisible();
+      const close = await middle(top.getByRole('button', { name: 'Close' }));
+      if (!wide) expect(Math.abs((await middle(title)) - close)).toBeLessThanOrEqual(1);
+      await expect(top.getByRole('button', { name: /^Back/ })).toHaveCount(0);
+      await panels(page).getByRole('button', { name: /^Wading/ }).click();
+      const open = sheet.getByRole('button', { name: 'Open the table ›' });
+      if (wide) {
+        await expect(open).toBeVisible();
+        await expect(title).toBeVisible();
+        await expect(sheet.getByRole('button', { name: /^Back|^‹/ })).toHaveCount(0);
+        await open.click();
+        await sheet.getByRole('button', { name: /^‹ Wading/ }).click();
+        await expect(open).toBeVisible();
+        return;
+      }
+      const name = sheet.getByRole('heading', { name: /^Wading/ }).first();
+      await expect(name).toBeFocused();
+      await expect(title).toHaveCount(0);
+      const toList = top.getByRole('button', { name: 'Back to Reference' });
+      expect(await toList.innerText()).toBe('Back');
+      expect(Math.abs((await middle(toList)) - close)).toBeLessThanOrEqual(1);
+      expect(await middle(toList)).toBeLessThan(await middle(name));
+      await open.click();
+      await expect(title).toHaveCount(0);
+      await expect(toList).toHaveCount(0);
+      await top.getByRole('button', { name: /^Back to Wading/ }).click();
+      await expect(name).toBeVisible();
+      await toList.click();
+      await expect(panels(page)).toBeVisible();
+      await expect(title).toBeVisible();
+      await expect(top.getByRole('button', { name: /^Back/ })).toHaveCount(0);
     });
 
     // Purpose 8.

@@ -79,7 +79,7 @@ export async function undoClockInLog(user: UserEvent, said = 'Undone.', ready: (
   await user.click(screen.getByRole('button', { name: 'Menu' }));
   await user.click(await screen.findByRole('button', { name: 'Log' }));
   const log = within(await screen.findByRole('dialog', { name: 'Log' }));
-  await user.click(log.getByRole('checkbox', { name: /^Verbose/ }));
+  await user.click(log.getByRole('switch', { name: /^Verbose/ }));
   await user.click((await log.findAllByRole('button', { name: /^You moved the clock on/ }))[0]!);
   const undo = await log.findByRole('button', { name: /^Undo: You moved the clock on/ });
   await ready();
@@ -113,8 +113,8 @@ export async function cardLines(user: UserEvent): Promise<string[]> {
   return titles;
 }
 
-/** Opens Travel's list, behind the page's Move on tile. */
+/** Opens the list of ways, by the page's Move on tile. */
 export async function openMoveOn() {
   await travelOn();
-  return within(await screen.findByRole('dialog', { name: 'Travel' }));
+  return within(await screen.findByRole('dialog', { name: 'Move on' }));
 }

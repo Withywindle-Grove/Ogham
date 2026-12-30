@@ -24,6 +24,16 @@
   resize: vertical;
 }
 
+/* Variant "On a tile" (#2506, #2507; the log's note, a message): the words stand as far from the field's top line as
+   from its side: a line of them holds the rest above its letters. */
+.field__input.field__textarea--tile {
+  padding-block: calc(var(--pad) - 0.35 * var(--text-20));
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+  font-size: var(--text-20);
+}
+
 /* Back and Next side by side, as in the design (1 : 2). */
 .footer-buttons {
   display: grid;
@@ -47,38 +57,34 @@
 .character-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--pad) var(--space-4);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--sheet);
+  gap: var(--space-2);
+  padding: var(--space-4);
 }
 
+/* Sent back by the GM: the tile keeps an edge of its own. */
 .character-card--sent-back {
-  gap: var(--pad);
-  border-color: var(--warning);
+  border: var(--line-control) solid var(--warning);
 }
 
 .character-card__name {
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
   font-size: var(--text-item);
+  overflow-wrap: anywhere;
 }
 
-.character-card__note {
-  margin: 0;
-  padding: var(--gap) var(--pad);
-  border-left: 4px solid var(--rule);
-  background: var(--surface);
-  white-space: pre-wrap;
-}
-
+/* The foot (#2518): its buttons fill the row, one alone too. */
 .character-card__actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap);
-  padding-top: var(--space-1);
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+}
+
+.characters-page :is(.character-card__actions .button-secondary, .characters-page__button) {
+  align-self: stretch;
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-20);
 }
 
 .character-notice {
@@ -86,7 +92,7 @@
   color: var(--accent);
 }
 
-/* Archived characters: collapsed by default so they don't take up the page. */
+/* The GM's Hidden fields (FieldsEditor.tsx): collapsed by default so they don't take up the page. */
 .archived {
   display: flex;
   flex-direction: column;
@@ -192,16 +198,52 @@
   display: block;
 }
 
-/* Edit, with the quill, at the card's top right (tfr-4; M1's second frame): the name keeps the line beside it and wraps. */
-.character-card__edit {
-  flex: none;
-  align-self: flex-start;
+/* Your characters (#2518; project files 2479/6-characters-party, approved by Francis 2026-12-29), in the standard look:
+   what stands in a tile has no box of its own, and what follows the cards has 28 px above it. */
+.characters-page .auth__meta {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
 }
 
+.characters-page .top-row__back {
+  padding-inline: 0;
+}
 
-/* Your characters → Setting rules: reachable before a character is made. */
-.character-rules {
-  align-self: flex-start;
+.characters-page .remove-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.characters-page > .characters-page__button {
+  margin-block-start: var(--space-4);
+}
+
+.characters-page > .party,
+.characters-page__archived {
+  margin-block-start: var(--space-3);
+}
+
+/* Archived characters: folded by default, so they don't take up the page. */
+.characters-page__archived > * + * {
+  margin-block-start: var(--space-3);
+}
+
+.characters-page__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+.characters-page__summary > .section-heading {
+  margin-block: 0;
+}
+
+.characters-page__archived[open] > .characters-page__summary > svg {
+  transform: rotate(180deg);
 }
 
 /* The two ways to make a character (Guided, or the form): one card each. */

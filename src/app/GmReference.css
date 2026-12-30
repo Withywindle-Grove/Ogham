@@ -19,6 +19,12 @@
   line-height: var(--line-heading);
 }
 
+/* In a phone's first row the title is as high as the ✕, its words at the middle. */
+.log-panel__first > .gm-reference__title {
+  display: flex;
+  align-items: center;
+}
+
 .gm-reference__book {
   display: flex;
   flex-direction: column;

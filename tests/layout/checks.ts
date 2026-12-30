@@ -65,6 +65,18 @@ export async function allOf(locator: Locator, { atLeast }: { atLeast: number }):
   return locator.all();
 }
 
+/** The words and boxes under `root` in an old typeface, by the browser's computed style: the look has Bitter, and Alegreya
+ *  Sans SC for a tile's small name (docs/design/look.md, Typeface). An empty box counts too: its first word has its face. */
+export const oldTypefaces = (root: Locator): Promise<string[]> =>
+  root.evaluate((top) =>
+    [top, ...top.querySelectorAll('*')].flatMap((el) => {
+      const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\p{L}|\d/u.test(n.textContent ?? ''));
+      if ((!own && !el.matches('input, textarea')) || el.getClientRects().length === 0) return [];
+      const face = getComputedStyle(el).fontFamily.split(',')[0]!.replace(/["']/g, '');
+      return /^(Bitter|Alegreya Sans SC)$/.test(face) ? [] : [`${face}: ${el.getAttribute('aria-label') ?? el.textContent}`];
+    }),
+  );
+
 /** Problems with the page as it stands: sideways scrolling, small tap targets, small text. It first waits for the
  *  page to settle (waitForSettled), so each box is measured where it comes to rest. */
 export async function layoutProblems(page: Page): Promise<string[]> {

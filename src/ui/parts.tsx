@@ -79,9 +79,9 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
  * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
  * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
  */
-export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
+export function InfoButton({ label, onOpen, said, expanded }: { label: string; onOpen: () => void; said?: string; /** Its words open in place (a note's About): whether they are open. */ expanded?: boolean }) {
   return (
-    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} aria-expanded={expanded} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
@@ -333,8 +333,9 @@ export function TickConfirm({
 
 /**
  * **Spark** (MG-4 #1034; pt-25; page 85, frames 85-A1 and 85-F1b, approved 2026-12-10): the blue crystal before a magic
- * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic. Hidden from a screen
- * reader: the row's line says "Magic" in words.
+ * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic; and before the name of a
+ * light that a spell lit, in the Player tab's light tile (#2371). Hidden from a screen reader: the row's line says
+ * "Magic" in words, and the light has its spell's name.
  */
 export function Spark() {
   return (

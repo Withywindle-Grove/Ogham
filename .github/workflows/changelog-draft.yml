@@ -17,6 +17,12 @@ on:
 permissions:
   contents: read
 
+# A silent download from GitHub stops after a minute, and the checkout then tries again. Without these two lines a
+# download that hung used up its job's whole time (29 Dec 2026, twice).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
   # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
   # retired for good (2026-12-02). Every other job reads its answer.

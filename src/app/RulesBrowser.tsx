@@ -157,7 +157,7 @@ export function RulesBrowser({
   }, [given]);
   // The reader of a link's book entry over these setting rules (#2071). One pack's entries alone (the library) have none:
   // a link there is its label.
-  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])) }) : null), [stack, entries]);
+  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])), gm }) : null), [stack, entries, gm]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
   // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
   // A kindred's skill targets (#2101) take each skill's name from the same rules sets.

@@ -470,13 +470,15 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
   });
 
   // Purpose: `valueOf` says whether the worth is each one's or the lot's (the lot when left out): "each" is worth its
-  // value times how many she still has; a lot its value while she has all of it, and no worth once part of it went.
+  // value times how many she still has; a lot its value while she has all of it, its share once part of it went, and no
+  // worth where the price does not divide (#2360).
   it('reads the worth as each one’s or the lot’s, for what she still has', () => {
     const stones = { text: 'Moon stone', qty: 20, value: { heron: 50 } };
     expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }), HERONS)).toBe('Worth about 1,000 herons');
     expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }, 3), HERONS)).toBe('Worth about 850 herons');
     for (const valueOf of ['lot', undefined, 'some']) expect(heldWorthWords(lineOf({ ...stones, valueOf }), HERONS)).toBe('Worth about 50 herons');
     expect(heldWorthWords(lineOf(stones, 3), HERONS)).toBeNull();
+    expect(heldWorthWords(lineOf({ ...stones, value: { heron: 40 } }, 5), HERONS)).toBe('Worth about 30 herons');
     expect(heldWorthWords(lineOf({ text: 'A lock of hair' }), HERONS)).toBeNull();
     // `units` are the pieces of one thing, which "each" does not count: part of it gone, the rest's worth isn't known.
     const fan = { text: 'A fan of darts', units: 12, value: { heron: 6 }, valueOf: 'each' };

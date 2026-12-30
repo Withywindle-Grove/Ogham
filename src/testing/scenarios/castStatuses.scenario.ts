@@ -265,6 +265,18 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "a power whose limit the pack gives in words alone has no count of its own: the class's uses a day stand (#2520)",
+    mirrors,
+    async run(ctx) {
+      const { campaignId } = await party(ctx);
+      const hero = await ctx.build.character({ id: campaignId, name: '' }, { owner: 'playerA', name: 'Tansy', level: 1, classes: [{ classRef: 'mere-walker', level: 1, xp: 0 }], spell_book: ['mud-tongue'] });
+      await cast(ctx, hero, 'mud-tongue');
+      await cast(ctx, hero, 'mud-tongue');
+      expect(await whyNot(ctx, hero, 'mud-tongue'), ctx.side).toBe('Every casting of that spell is spent.');
+      expect(await spent(ctx, hero), ctx.side).toEqual({ '1:mud-tongue': 2 });
+    },
+  },
+  {
     says: 'a power is cast from the first level of its own limit and not before; where an option may give that level, the device decides',
     mirrors,
     async run(ctx) {
