@@ -1,6 +1,7 @@
 // What the GM sets in a town's shop, with the row each command answers (#2257; answeredRows.ts). Every name is invented
 // (hard rule 2).
 import { changeCoins, setChangeFee, type CoinsToChange } from '../../modules/requests/moneyChanger.ts';
+import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAsk, type StoredRequestRef } from '../../modules/requests/storedCoins.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../../modules/requests/townInn.ts';
 import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef } from '../../modules/requests/townLeftItems.ts';
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
@@ -43,6 +44,21 @@ function coinsToChange(w: RowWorld): CoinsToChange {
   changer(w);
   w.fake.tables.purses.push({ id: 'purse-wren', campaign_id: w.campaignId, actor_id: w.wrenId, location_id: null, coins: { bit: 10 }, version: 1 });
   return { who: buyer, key: commonShop('scales'), from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } };
+}
+/** The party stands in that town, whose money changer stores coins; Wren has ten bits there, and ten in the purse (#2268). */
+function atStore(w: RowWorld, fee: boolean): CoinsToAsk & { request: StoredRequestRef } {
+  const { who, key } = coinsToChange(w);
+  const t = w.fake.tables;
+  Object.assign(t.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { downtime: { storedPlaces: [{ name: 'The strongbox', kind: 'bank', ...(fee ? { fee: { share: 10, unit: 'percent' } } : {}) }] } });
+  const place = { campaign_id: w.campaignId, actor_id: w.wrenId, town_id: 'place-market', coin: 'bit', count: 10 };
+  t.town_deposits.push({ id: 'deposit-wren', ...place, count_left: 10, stored_seconds: 0, undone: false, created_at: '2026-12-29T12:00:00Z' });
+  return { who, key, coin: 'bit', count: 10, seen: { bit: 1 }, request: { id: 'ask-wren', campaignId: w.campaignId, ownerUserId: w.player.id } };
+}
+/** And a request of Wren's for those ten waits for the GM. */
+function asked(w: RowWorld): StoredRequestRef {
+  const { request } = atStore(w, true);
+  w.fake.tables.town_coin_asks.push({ id: request.id, campaign_id: w.campaignId, actor_id: w.wrenId, town_id: 'place-market', coin: 'bit', count: 10, asked_seconds: 0, ended_by: null, ended_seconds: null, fee: null });
+  return request;
 }
 /** The expedition ended there, and Wren stands in an inn with coin (#2269). */
 function atInn(w: RowWorld, row: 'bunk' | 'stew'): InnAsk {
@@ -112,6 +128,12 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
     return { ...at, fee: 3 };
   }, { table: 'town_shop_marks' }),
   rowCase('a player changes coins', changeCoins, 'player', coinsToChange, { table: 'purses' }),
+  rowCase('a player stores coins', storeCoins, 'player', (w) => atStore(w, true), { table: 'town_deposits' }),
+  rowCase('a player takes stored coins out', takeCoins, 'player', (w) => atStore(w, false), { table: 'purses' }),
+  // Cancel takes a request back, not Undo.
+  rowCase('a player asks for stored coins', askCoins, 'player', (w) => atStore(w, true), { table: 'town_coin_asks', noUndo: true }),
+  rowCase('a player cancels a request for stored coins', cancelCoins, 'player', (w) => ({ request: asked(w) }), { table: 'town_coin_asks' }),
+  rowCase('the GM confirms a request for stored coins', giveCoins, 'gm', (w) => ({ request: asked(w), seen: { bit: 1 }, fee: {} }), { table: 'town_coin_asks' }),
   rowCase('a player takes a room at an inn', takeRoom, 'player', (w) => ({ ...atInn(w, 'bunk'), pay: 'byDay' as const }), { table: 'town_rooms' }),
   rowCase('a player buys a meal at an inn', buyAtInn, 'player', (w) => ({ ...atInn(w, 'stew'), count: 1 }), { table: 'purses' }),
   rowCase('a player shares a room', shareRoom, 'player', (w) => {

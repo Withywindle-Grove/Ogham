@@ -44,7 +44,10 @@ export const COPY_TABLES = [
   'company_invitations',
   'finds_seen',
   'places',
-  // #2265: the items left at a service, after the places and the characters; the line of each points at it, so the lines come next.
+  // #2268: the coins stored in a town, after the places and the characters.
+  'town_deposits',
+  'town_coin_asks',
+  // #2265: the items left at a service, after the same; the line of each points at it, so the lines come next.
   'town_left_items',
   'town_left_answers',
   'inventory_lines',

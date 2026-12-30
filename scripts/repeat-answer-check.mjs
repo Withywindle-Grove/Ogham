@@ -20,6 +20,7 @@ const GM_ONLY = 'only the GM calls it, and it asks for the GM first';
 const OWN_CAMPAIGN = 'asks first, and looks for the row in the campaign asked about';
 const ID_ONLY = 'gives back only an id, no row';
 const OWN_CHARACTER = 'private.inn_guest asks for the character first, and the repeat gives back only an id';
+const OWN_REQUEST = 'private.stored_ask_for asks for the request first, and the repeat gives back only the id that the caller named';
 const NO_ROW = 'asks first, and the repeat gives back no row the request made';
 
 /** Functions whose repeat is safe another way: why. */
@@ -34,9 +35,12 @@ export const ANSWERS = {
   'public.add_spell_book': 'private.hold_spell_books_of asks first, and the row is looked for among that character\'s books',
   'private.pay_price': 'only the database\'s own functions call it, after they ask, and the repeat gives back no row',
   'public.add_to_town_shop': OWN_CAMPAIGN,
+  'public.ask_stored_coins': OWN_CHARACTER,
   'public.buy_at_town_inn': OWN_CHARACTER,
   'public.buy_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
   'public.buy_service_thing': OWN_CHARACTER,
+  'public.cancel_stored_coins': OWN_REQUEST,
+  'public.give_stored_coins': OWN_REQUEST,
   'public.leave_at_town_service': OWN_CHARACTER,
   'public.leave_town_room': OWN_CHARACTER,
   'public.move_in_town': 'asks for each character first, and gives back only their rows in the campaign asked about',
@@ -46,6 +50,8 @@ export const ANSWERS = {
   'public.pick_lifestyle': OWN_CHARACTER,
   'public.set_in_town_shop': OWN_CAMPAIGN,
   'public.share_town_room': OWN_CHARACTER,
+  'public.store_coins_in_town': OWN_CHARACTER,
+  'public.take_stored_coins': OWN_CHARACTER,
   'public.take_town_room': OWN_CHARACTER,
   'public.clear_group_plan': OWN_CAMPAIGN,
   'public.put_added_away': OWN_CAMPAIGN,

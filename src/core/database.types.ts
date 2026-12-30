@@ -7426,6 +7426,151 @@ export type Database = {
           },
         ]
       }
+      town_coin_asks: {
+        Row: {
+          actor_id: string
+          asked_seconds: number
+          campaign_id: string
+          coin: string
+          count: number
+          created_at: string
+          created_by: string | null
+          ended_by: string | null
+          ended_seconds: number | null
+          fee: Json | null
+          id: string
+          town_id: string
+        }
+        Insert: {
+          actor_id: string
+          asked_seconds: number
+          campaign_id: string
+          coin: string
+          count: number
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          fee?: Json | null
+          id?: string
+          town_id: string
+        }
+        Update: {
+          actor_id?: string
+          asked_seconds?: number
+          campaign_id?: string
+          coin?: string
+          count?: number
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_seconds?: number | null
+          fee?: Json | null
+          id?: string
+          town_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_coin_asks_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_coin_asks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_coin_asks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_coin_asks_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      town_deposits: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          coin: string
+          count: number
+          count_left: number
+          created_at: string
+          created_by: string | null
+          id: string
+          stored_seconds: number
+          town_id: string
+          undone: boolean
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          coin: string
+          count: number
+          count_left: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          stored_seconds: number
+          town_id: string
+          undone?: boolean
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          coin?: string
+          count?: number
+          count_left?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          stored_seconds?: number
+          town_id?: string
+          undone?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "town_deposits_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_deposits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_deposits_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "town_deposits_town_id_fkey"
+            columns: ["town_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       town_left_items: {
         Row: {
           actor_id: string
@@ -9123,6 +9268,52 @@ export type Database = {
       left_item_answers: {
         Args: { as_player?: string; campaign: string }
         Returns: Json
+      }
+      ask_stored_coins: {
+        Args: {
+          actor: string
+          campaign: string
+          coin: string
+          entry_key: string
+          how_many: number
+          seen_fee: Json
+        }
+        Returns: string
+      }
+      cancel_stored_coins: { Args: { ask: string }; Returns: string }
+      give_stored_coins: {
+        Args: { ask: string; fee: Json; seen_fee: Json }
+        Returns: string
+      }
+      store_coins_in_town: {
+        Args: {
+          actor: string
+          campaign: string
+          coin: string
+          entry_key: string
+          how_many: number
+        }
+        Returns: string
+      }
+      stored_coins_for_gm: { Args: { campaign: string }; Returns: Json }
+      stored_coins_for_players: {
+        Args: {
+          as_player?: string
+          campaign: string
+          entry_key: string
+          who: string
+        }
+        Returns: Json
+      }
+      take_stored_coins: {
+        Args: {
+          actor: string
+          campaign: string
+          coin: string
+          entry_key: string
+          how_many: number
+        }
+        Returns: string
       }
       left_items_for_gm: { Args: { campaign: string }; Returns: Json }
       left_items_for_players: {

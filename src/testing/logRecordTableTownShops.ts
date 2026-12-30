@@ -6,6 +6,12 @@ const row = (label: string, sentence: string, value: unknown): LogRecordRow => (
   label, names: gmReads, sentence, events: [event(label, 'town_shop_marks', 'mark-1', null, { value })],
 });
 
+/** Forty of Wren's herons, stored or taken out (#2268). */
+const stored = (label: string, sentence: string, table: string, before: Record<string, unknown> | null, after: Record<string, unknown>, fee?: Record<string, number>): LogRecordRow => ({
+  label, names: gmReads, sentence,
+  events: [event(label, table, 'stored-1', before, after, { reason: JSON.stringify({ stored: { who: 'actor-wren', coin: 'heron', count: 40, ...(fee ? { fee } : {}) } }) })],
+});
+
 export const LOG_RECORD: LogRecordRow[] = [
   row('shop.setStock', 'You took an item out of stock at a shop.', false),
   row('shop.setPrice', 'You set a price at a shop.', { heron: 2 }),
@@ -27,6 +33,12 @@ export const LOG_RECORD: LogRecordRow[] = [
       event('shop.changeCoins', 'purses', 'purse-wren', { coins: { bit: 1000 } }, { coins: { crown: 9, heron: 7 } }, { reason: JSON.stringify({ changed: { give: { bit: 1000 }, fee: { heron: 3 }, get: { crown: 9, heron: 7 }, who: 'actor-wren' } }) }),
     ],
   },
+  // #2268: coins stored in a town and taken out, from what the database wrote on each line.
+  stored('shop.storeCoins', 'You stored 40 heron for Wren.', 'town_deposits', null, { count: 40, count_left: 40 }),
+  stored('shop.takeCoins', 'You took 40 heron out of the store for Wren.', 'purses', { coins: {} }, { coins: { heron: 40 } }),
+  stored('shop.askCoins', 'You asked to take 40 heron out of the store for Wren (fee 4 heron).', 'town_coin_asks', null, { count: 40, ended_by: null }, { heron: 4 }),
+  stored('shop.cancelCoins', 'You cancelled taking 40 heron out of the store for Wren.', 'town_coin_asks', { ended_by: null }, { ended_by: 'cancelled' }),
+  stored('shop.giveCoins', 'You confirmed 40 heron out of the store for Wren (fee 4 heron).', 'town_coin_asks', { ended_by: null }, { ended_by: 'given' }, { heron: 4 }),
   // #2269: a room and a meal at an inn, their sums and counts from the payment's own record.
   {
     label: 'lodging.takeRoom', names: gmReads, sentence: 'You took a room for Wren: Reed bed, 3 nights in advance (3 heron).',

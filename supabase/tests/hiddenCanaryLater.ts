@@ -20,6 +20,7 @@
 // And 118 to 120 (#2275): a way of living that the pack keeps for the GM, Wren's pick, and the day of it that is due.
 // And 122 to 125 (#2265): the GM's words on an item that Wren left at a service there, before its day and after it came back,
 // the service, and words that the GM changed before anyone could read them.
+// And 129 to 131 (#2268): a coin that Wren stored in the market, the one that Wren's request to the GM is for, and Ash's.
 // And 132 and 133 (#2254): the place that Wren leaves for while Ash stays in that town, and what is shown there.
 // Every name is invented.
 import { expect } from 'vitest';
@@ -53,6 +54,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addCoin } from '../../src/modules/inventory/purse.ts';
 import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
+import { loadStoredCoins } from '../../src/modules/requests/storedCoins.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
@@ -167,6 +169,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
   112: { what: 'the line that Wren bought a thing from (#2264)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   113: { what: 'the service that Ash paid for, where Ash alone is (#2264)', told: ['B'], tells: 'table events, column reason', gm: 'table events, column reason' },
+  // The coins that both store there (#2268).
+  129: { what: 'the coin that Wren stored in the town (#2268)', told: ['A'], tells: 'function stored_coins_for_players', gm: 'function stored_coins_for_gm' },
+  130: { what: "the coin of Wren's request that waits for the GM (#2268)", told: ['A'], tells: 'function stored_coins_for_players', gm: 'function stored_coins_for_gm' },
+  131: { what: 'the coin that Ash stored in the town (#2268)', told: ['B'], tells: 'function stored_coins_for_players', gm: 'function stored_coins_for_gm' },
   // What Wren left at a service there (#2265).
   122: { what: "the GM's words on an item at a service, written before its day (#2265)", told: [], gm: 'function left_items_for_gm' },
   123: { what: 'the words that came back with an item that Wren collected (#2265)', told: ['A'], tells: 'function left_item_answers', by: ['function left_item_answers'], gm: 'function left_item_answers' },
@@ -421,7 +427,7 @@ function laterPack(updated: boolean) {
       ...(updated
         ? {
             rulesSets: [
-              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
+              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { storedPlaces: [{ name: 'The strongbox', kind: 'bank' }], lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
               {
                 id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime'],
                 settlement: { services: [{ id: `cn-${idMark(98)}`, name: `The ${mark(98)} scales`, kind: 'change' }] },
@@ -553,6 +559,16 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const dorm = await did(world.playerA, takeRoom, { ...guest(inn!.rooms[1]!), pay: 'byDay' as const });
   if (!dorm.bought) throw new Error(dorm.message);
   expect(await did(world.playerA, shareRoom, { payer: wren, roomId: dorm.roomId, sharerIds: [world.ashId] }), 'the room is shared').not.toBeNull();
+  // Both store coins in that town, and Wren's wait for the GM; a coin's own name is the secret, as after an Update of the
+  // pack that dropped it (#2268). Each player's read of the store opens, so the sweep asks beside a full answer.
+  const store = (actor_id: string, n: number) => ({ campaign_id: campaignId, actor_id, town_id: market, coin: `bit ${mark(n)}`, count: 5, count_left: 5, stored_seconds: 0 });
+  must(await world.admin.from('town_deposits').insert([store(world.wrenId, 129), store(world.ashId, 131)]).select('id'));
+  must(await world.admin.from('town_coin_asks').insert({ campaign_id: campaignId, actor_id: world.wrenId, town_id: market, coin: `bit ${mark(130)}`, count: 2, asked_seconds: 0 }).select('id'));
+  const storedOf = async (person: typeof world.playerA, who: string) => {
+    const read = (await loadStoredCoins(person.db as unknown as typeof db, { campaignId, who, key: 'service:cn-scales' }))?.store;
+    return read ? [Object.keys(read.coins), read.request?.coin ?? null] : null;
+  };
+  expect([await storedOf(world.playerA, world.wrenId), await storedOf(world.playerB, world.ashId)], 'each store').toEqual([[[`bit ${mark(129)}`], `bit ${mark(130)}`], [[`bit ${mark(131)}`], null]]);
   // A line there sells a thing, and Ash's player pays for a service where Ash is (#2264).
   const ash = { id: world.ashId, campaignId, ownerUserId: world.playerB.id };
   const linesOf = async (person: typeof world.playerA, who: string, key: string) => (await loadOpenServices(person.db as unknown as typeof db, { campaignId, who, key }))?.services?.rows ?? [];

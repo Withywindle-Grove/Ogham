@@ -58,6 +58,7 @@ import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
+import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAsk, type StoredRequestRef } from '../modules/requests/storedCoins.ts';
 import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
 import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { payNight } from '../modules/requests/townNights.ts';
@@ -297,6 +298,10 @@ export interface CaseWorld {
   freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
   /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
   freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
+  /** That town, whose money changer stores coins too (#2268), and ten bits that Wren or Ash has there and in the purse; `fee`: one bit is due on them. */
+  freshStoredCoins(of: 'wren' | 'ash', fee: boolean): Promise<CoinsToAsk>;
+  /** The same, with a request for those ten that waits for the GM; its fee is one bit. */
+  freshStoredRequest(of: 'wren' | 'ash'): Promise<StoredRequestRef>;
   /** A town like it after the expedition, where both stand in an inn (#2269), and a room, its stew, the town's teller (#2264), or a page mended (#2265), which cost nothing. */
   freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller' | 'mend'): Promise<InnAsk>;
   /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
@@ -2000,6 +2005,23 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't change the coins of another player's character", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, false),
   rule("an outsider can't change a character's coins", 'outsider', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, false),
   rule("the GM can change the coins of a player's character", 'gm', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, true),
+  // Coins stored in a town (#2268): a player their own character's, the GM anyone's; only the GM confirms a request.
+  ...([
+    ["a player can %s their own character's", 'playerA', 'wren', true],
+    ["a player can't %s another player's character's", 'playerA', 'ash', false],
+    ["an outsider can't %s a character's", 'outsider', 'wren', false],
+    ["the GM can %s a player's character's", 'gm', 'ash', true],
+  ] as const).flatMap(([says, who, of, may]) => [
+    rule(`${says.replace('%s', 'store')} coins`, who, storeCoins, (w) => w.freshStoredCoins(of, false), may),
+    rule(`${says.replace('%s', 'take out')} stored coins`, who, takeCoins, (w) => w.freshStoredCoins(of, false), may),
+    rule(`${says.replace('%s', 'ask for')} stored coins`, who, askCoins, (w) => w.freshStoredCoins(of, true), may),
+    rule(`${says.replace('%s', 'cancel')} request for stored coins`, who, cancelCoins, async (w) => ({ request: await w.freshStoredRequest(of) }), may),
+  ]),
+  ...([
+    ["a player can't confirm their own character's request for stored coins", 'playerA', false],
+    ["an outsider can't confirm a character's request for stored coins", 'outsider', false],
+    ["the GM can confirm a player's character's request for stored coins", 'gm', true],
+  ] as const).map(([says, who, may]) => rule(says, who, giveCoins, async (w) => ({ request: await w.freshStoredRequest('wren'), seen: { bit: 1 }, fee: { bit: 1 } }), may)),
   rule('the GM can set the fee of a money changer', 'gm', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), true),
   rule("a player can't set the fee of a money changer", 'playerA', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
   rule("an outsider can't set the fee of a money changer", 'outsider', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),

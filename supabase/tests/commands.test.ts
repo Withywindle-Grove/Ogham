@@ -965,6 +965,23 @@ beforeAll(async () => {
       must(await world.admin.from('purses').update({ coins: { bit: 10 } }).in('actor_id', [wren.id, ash.id]).select('id'));
       return { town: { campaignId, townId, shop: 'service:scales' }, change: { who: { wren, ash }[of], key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } } };
     },
+    async freshStoredCoins(of, fee) {
+      // #2268: that town with a place to store coins, and ten bits of theirs in it.
+      const { town, change } = await this.freshCoinChange(of);
+      const { campaignId, townId } = town;
+      const { pack_id: packId } = must(await world.admin.from('places').select('pack_id').eq('id', townId).single());
+      const rules = must(await world.admin.from('library_entries').select('id, data').eq('pack_id', packId!).eq('kind', 'rulesSet').single());
+      const storedPlaces = [{ name: 'The strongbox', kind: 'bank', ...(fee ? { fee: { share: 10, unit: 'percent' } } : {}) }];
+      must(await world.admin.from('library_entries').update({ data: { ...(rules.data as object), downtime: { storedPlaces } } }).eq('id', rules.id).select('id'));
+      must(await world.admin.from('town_deposits').insert({ campaign_id: campaignId, actor_id: change.who.id, town_id: townId, coin: 'bit', count: 10, count_left: 10, stored_seconds: 0 }).select('id'));
+      return { who: change.who, key: change.key, coin: 'bit', count: 10, seen: { bit: 1 } };
+    },
+    async freshStoredRequest(of) {
+      const { who, coin, count } = await this.freshStoredCoins(of, true);
+      const { town_id } = must(await world.admin.from('town_deposits').select('town_id').eq('actor_id', who.id).single());
+      const id = must(await world.admin.from('town_coin_asks').insert({ campaign_id: who.campaignId, actor_id: who.id, town_id, coin, count, asked_seconds: 0 }).select('id').single()).id as string;
+      return { id, campaignId: who.campaignId, ownerUserId: who.ownerUserId };
+    },
     async freshAtInn(buyer, row) {
       // #2269: an expedition that ended in a town, and both in its inn, where a bunk and a stew cost nothing.
       const { caller: wren, other: ash } = await this.freshCaller();

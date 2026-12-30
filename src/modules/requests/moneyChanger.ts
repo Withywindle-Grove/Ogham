@@ -27,14 +27,17 @@ export interface ChangeSum {
  */
 export type NoChange = 'coin' | 'small' | 'rest';
 
-type Coin = readonly [key: string, worth: bigint];
+export type Coin = readonly [key: string, worth: bigint];
 const byKey = ([a]: Coin, [b]: Coin) => (a < b ? -1 : 1);
-const roundUp = (n: bigint, by: bigint) => (n + by - 1n) / by;
+export const roundUp = (n: bigint, by: bigint) => (n + by - 1n) / by;
 /** A percentage is read to six places, as the database reads it. */
-const PLACES = 1_000_000;
+export const PLACES = 1_000_000;
+/** The setting's coins with their worths, and the least of them (the first by its key, where two are worth the same). */
+export const coinsOf = (worths: Worths): Coin[] => Object.entries(worths).map(([key, worth]): Coin => [key, BigInt(worth)]);
+export const leastOf = (coins: readonly Coin[]): Coin => coins.reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && byKey(b, a) < 0) ? b : a));
 
 /** Coins worth `owed`, none dearer than `most`, that coin first, then the dearest; null when no coins make it. */
-function coinsWorth(coins: readonly Coin[], owed: bigint, most: string): Coins | null {
+export function coinsWorth(coins: readonly Coin[], owed: bigint, most: string): Coins | null {
   const top = coins.find(([key]) => key === most)![1];
   const said: Coins = {};
   const inOrder = coins.filter(([, worth]) => worth <= top).sort((a, b) => (a[1] === b[1] ? Number(b[0] === most) - Number(a[0] === most) || byKey(a, b) : a[1] > b[1] ? -1 : 1));
@@ -51,11 +54,11 @@ function coinsWorth(coins: readonly Coin[], owed: bigint, most: string): Coins |
  * fee is rounded up to whole smallest coins and comes out of what is given; the rest comes in the next smaller coins. Pure.
  */
 export function changeSum(worths: Worths, from: string, count: number, into: string, share: number): ChangeSum | { no: NoChange } {
-  const coins = Object.entries(worths).map(([key, worth]): Coin => [key, BigInt(worth)]);
+  const coins = coinsOf(worths);
   const worthOf = (key: string) => coins.find(([coin]) => coin === key)?.[1];
   const [each, wanted] = [worthOf(from), worthOf(into)];
   if (each === undefined || wanted === undefined || from === into) return { no: 'coin' };
-  const [leastCoin, least] = coins.reduce((a, b) => (b[1] < a[1] || (b[1] === a[1] && byKey(b, a) < 0) ? b : a));
+  const [leastCoin, least] = leastOf(coins);
   const given = each * BigInt(count);
   const fee = roundUp(given * BigInt(Math.round(share * PLACES)), BigInt(100 * PLACES) * least) * least;
   if (given - fee < wanted) return { no: 'small' };

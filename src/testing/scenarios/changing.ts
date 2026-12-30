@@ -27,6 +27,8 @@ export interface Setting {
   /** The money changer as the pack has it. */
   service?: Row;
   coins?: Coins;
+  /** The pack's other parts. */
+  more?: Row;
 }
 /** Everyone in town, Wren with these coins. */
 export async function changing(ctx: ScenarioContext, { service = SCALES, coins = { bit: 1234, heron: 5 }, ...setting }: Setting = { coinChanging: true }): Promise<Changing> {
@@ -35,7 +37,7 @@ export async function changing(ctx: ScenarioContext, { service = SCALES, coins =
     ...('coinChanging' in setting ? { betweenAdventures: { coinChanging: setting.coinChanging } } : {}),
     ...(setting.storedPlaces ? { downtime: { storedPlaces: setting.storedPlaces } } : {}),
   };
-  const m = await inTheMarket(ctx, { more: { rulesSets: [rules] } });
+  const m = await inTheMarket(ctx, { more: { ...setting.more, rulesSets: [rules] } });
   await endTrip(ctx, m);
   if (Object.keys(coins).length > 0) await ctx.as('gm', addCoin, { to: carrierOf(m.h.wren), coins });
   return { ...m, scales: { campaignId: m.h.campaign.id, townId: m.market.id, shop: CHANGER.key } };
