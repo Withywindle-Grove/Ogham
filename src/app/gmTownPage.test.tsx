@@ -8,8 +8,8 @@
 //   * a Tables row carries the table's mark and its name in the regular weight's class;
 //   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
 //   * between expeditions Move on and every eye open their pop-up and write nothing, and Move on is plain;
-//   * on the whole app: the GM in a town sees the place page during an expedition and after it ends, and a player there
-//     is sent none of the GM's Overview.
+//   * on the whole app the GM in a town sees the town's own page (#2246, townPageGm.test.tsx) during an expedition and
+//     after it ends, and a player there gets none of it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
@@ -296,9 +296,9 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     return user;
   }
 
-  // Purpose (stories 1, 2 and 12): the GM in a town sees the place page during an expedition and after it ends, where
-  // the party stayed, with the old town screen's own card gone; a player there is sent none of the GM's Overview.
-  it('shows the GM the place page in town, during an expedition and between them; a player gets none of it', async () => {
+  // Purpose (#2246): the GM in a town sees the town's page during an expedition and after it ends, where the party
+  // stayed: the town's name once, Shops and Services, and no Move on and no Overview; a player there gets none of it.
+  it("shows the GM the town's page, during an expedition and between them; a player gets none of it", async () => {
     const { sam } = table();
     const user = await openAs(gmId);
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
@@ -307,27 +307,28 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     await screen.findByRole('heading', { name: 'Quay Gate', level: 2 });
     const quay = world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
     await world.db.from('places').update({ safety: 'safe', version: Number(quay.version) }).eq('id', String(quay.id));
-    const overview = await screen.findByRole('group', { name: 'Overview' });
-    expect(overview.textContent).toBe('Overview. Safe. Living: Comfortable, 2 sp a day.');
-    expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Move on' })).toHaveLength(1);
+    const isTheTownsPage = async () => {
+      const quayCard = await screen.findByRole('region', { name: 'Quay Gate' });
+      expect(within(quayCard).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
+      expect(screen.getAllByRole('heading', { name: 'Quay Gate' })).toHaveLength(1);
+      for (const word of ['Shops', 'Services', 'Encounter']) expect(screen.getByRole('button', { name: word })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Move on' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
+    };
+    await isTheTownsPage();
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
     // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('raised-tile--accent'));
-    expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Comfortable, 2 sp a day.');
-    // The old town screen's own card (its name over Safe) is gone: the town's name is the page's heading alone.
-    expect(screen.getAllByRole('heading', { name: 'Quay Gate' })).toHaveLength(1);
+    await isTheTownsPage();
 
     const player = await openAs(sam);
     await openTab(player, 'Scene');
     await screen.findByRole('region', { name: 'Time' });
-    expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Where the party is' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Quay Gate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Encounter' })).toBeNull();
   });
 
   // Purpose (story 11): a refresh that fails keeps the town's page as it was, says so with Try again, and Try again
@@ -340,7 +341,8 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     await startExpedition(user);
     const quay = () => world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
     await world.db.from('places').update({ safety: 'safe', version: Number(quay().version) }).eq('id', String(quay().id));
-    await screen.findByRole('group', { name: 'Overview' });
+    const heading = { name: 'Quay Gate', level: 2 };
+    await screen.findByRole('heading', heading);
     // The Scene's one read fails from now on (offline): the page draws from it (#2301).
     const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => unknown;
     const spy = vi
@@ -348,11 +350,10 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
       .mockImplementation(((name: string, args: unknown) => (name === 'scene_for_gm' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args))) as unknown as typeof world.db.rpc);
     await (world.db.from('places').update({ notes: 'Mud to the knee.', version: Number(quay().version) } as never) as unknown as { eq: (c: string, v: string) => Promise<unknown> }).eq('id', String(quay().id));
     const row = await screen.findByText("Couldn't load the party's groups. Check your connection and try again.");
-    expect(screen.getByRole('group', { name: 'Overview' })).toBeTruthy();
-    expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
+    expect(screen.getByRole('heading', heading)).toBeTruthy();
     spy.mockRestore();
     await user.click(within(row.closest('.refresh-failed') as HTMLElement).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByText("Couldn't load the party's groups. Check your connection and try again.")).toBeNull());
-    expect(screen.getByRole('group', { name: 'Overview' })).toBeTruthy();
+    expect(screen.getByRole('heading', heading)).toBeTruthy();
   });
 });

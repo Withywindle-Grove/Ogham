@@ -99,6 +99,7 @@ const GM_PARTS = [
   'weather_people',
   'actor_classes',
   'who_went',
+  'town',
 ] as const;
 /** The words and the eyes of the places the groups stand at (#2300). */
 const PLACE_PARTS = ['place_notes', 'place_pieces', 'piece_shows', 'groups_meeting'] as const;
@@ -117,7 +118,7 @@ const gmSceneOf = async (person: Person, campaign = campaignId) => must(await pe
 /** Rows in a stable order (by id, or by the named key), so two reads with no order of their own compare. */
 const sorted = (rows: unknown, key = 'id') => [...((rows ?? []) as Record<string, unknown>[])].sort((a, b) => String(a[key] ?? JSON.stringify(a)).localeCompare(String(b[key] ?? JSON.stringify(b))));
 const KEY_OF: Record<string, string> = { piece_shows: 'piece_id', groups_meeting: 'group_number', expedition_places: 'created_at', rule_switches: 'rule_id', way_states: 'route_entry_id', trap_states: 'row_id', weather_people: 'user_id' };
-const ARRAYS = new Set<string>(GM_PARTS.filter((p) => p !== 'clock_moves' && p !== 'start_place'));
+const ARRAYS = new Set<string>(GM_PARTS.filter((p) => p !== 'clock_moves' && p !== 'start_place' && p !== 'town'));
 
 /** What today's reads give the GM, one read each, as the screen makes them (src/modules/expedition/*, src/app/*). */
 async function todaysGmReads(person: Person, c: string): Promise<Record<string, unknown>> {
@@ -201,6 +202,8 @@ async function todaysGmReads(person: Person, c: string): Promise<Record<string, 
             .in('id', whoWent),
         )
       : [],
+    // The party is in no town here (#2246): the full part is townGmPage.scenario.ts's.
+    town: { where: must(await db.rpc('town_whereabouts', { campaign: c })), here: [], shops: [], orders: [], rooms: [], arrival: null },
   };
 }
 

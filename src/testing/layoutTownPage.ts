@@ -1,0 +1,144 @@
+// The GM's page of a town for the layout checks (#2246; docs/specs/town.md, TWN3), only with ?as=gm&townPage=…: an invented
+// lake town with its map, its people, a gang, a boxed rule and its watch, two of its rows shown; the party stands there on
+// an expedition. Invented names and words only (hard rule 2).
+//   ?townPage=town | inn | trade   where the party stands: the town itself, its inn, its smithy;
+//   &map=none         the town has no map: the Places tile (twn-16);
+//   &offers=none      no shop and no service in the town (twn-18);
+//   &read=wait|fail   the pack's places never come (loading), or can't be read;
+//   &name=long        the town's name of 72 characters;
+//   &between=1        after the expedition ended.
+import { createAppRegistry } from '../app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { setPlace } from '../modules/expedition/placePlay.ts';
+import type { FakeWorld } from './fakeDb.ts';
+
+const PACK = 'pack-lake';
+const box = (title: string, words: string, more: Record<string, unknown> = {}) => ({ title, box: [{ p: words }], ...more });
+
+function placesOf(query: URLSearchParams) {
+  const none = query.get('offers') === 'none';
+  const name = query.get('name') === 'long' ? 'Sallowmere-under-the-Seven-Lanterns, Where the Old Causeway Meets the Lake' : 'Sallowmere';
+  const offers = (what: string | string[]) => (none ? {} : { offers: what });
+  return [
+    { id: 'lake-shore', name: 'The Pale Shore', type: 'region' },
+    {
+      id: 'lake-town',
+      name,
+      type: 'area',
+      parentId: 'lake-shore',
+      settlement: {
+        size: 'small town',
+        population: 900,
+        watch: { text: 'Lamp-bearers in waxed coats, two to a street after dusk.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised, and twice as many at night.' }, { lead: 'At the gate', text: 'They ask each stranger for a name, and write it down.' }] },
+      },
+      gm: {
+        text: {
+          blocks: [
+            { id: 'arrive', aloud: true, p: 'Tall houses of grey timber lean together over the water, a lantern on every landing. Bells answer one another across the lake.' },
+            { id: 'folk', lead: 'Inhabitants', text: 'Net menders, bargemen and glass blowers, most of them cousins. They are kind to strangers, and count the spoons after.' },
+            { id: 'ruler', lead: 'Ruler', text: 'Reeve [[npc:reeve-anselm|Anselm Pike]], who would rather be fishing.' },
+            { id: 'faith', lead: 'Faith', text: 'The Seven Lanterns. Each household keeps one flame for the drowned, and never lets a guest put it out.' },
+            { h: 'After dark' },
+            { id: 'dark', p: 'The bridges are drawn up at the second bell. Whoever is still out must ask a bargeman, and pay what the bargeman likes.' },
+            box('The Tallow Hands', 'Seven smugglers with a boathouse, a grudge and one good boat.', { id: 'gang', group: true }),
+            box('Drawn bridges', 'After the second bell a crossing costs 1 herring or a song.', { id: 'bridges' }),
+            box('Anselm Pike', 'He knows who owes whom, and says so at supper.', { id: 'reeve', tap: { npc: 'reeve-anselm' } }),
+          ],
+        },
+      },
+    },
+    {
+      id: 'lake-inn',
+      name: 'The Drowned Bell',
+      key: '3',
+      type: 'location',
+      parentId: 'lake-town',
+      ...offers(['lodging', 'service']),
+      gm: {
+        text: {
+          blocks: [
+            { id: 'room', aloud: true, p: 'Warm light, wet cloaks and the smell of smoked perch. A cracked bell hangs over the bar.' },
+            { id: 'bell', lead: 'The bell', text: 'It rings by itself on the night before a drowning. Nobody here will talk of it before the third cup.' },
+            { h: 'Upstairs' },
+            { id: 'loft', p: 'Four rooms and a loft. The end room is always let, and nobody has seen who sleeps there.' },
+            box('Widow Tamsel', 'She keeps the house, the ledger and most secrets.', { id: 'keeper', tap: { npc: 'widow-tamsel' } }),
+          ],
+        },
+      },
+    },
+    {
+      id: 'lake-smithy',
+      name: 'Hob Garrick’s Forge',
+      key: '5',
+      type: 'location',
+      parentId: 'lake-town',
+      ...offers('shop'),
+      gm: {
+        text: {
+          blocks: [
+            { id: 'forge', aloud: true, p: 'Sparks fall into the lake through a hole in the floor.' },
+            { id: 'work', lead: 'His work', text: 'Hooks, hinges and boat nails; a blade if he likes your face.' },
+            box('Hob Garrick', 'Broad, deaf in one ear, and proud of both facts.', { id: 'smith', tap: { npc: 'hob-garrick' } }),
+            box('A promise in iron', 'He never breaks a promise that he made with a hammer in his hand.', { id: 'promise' }),
+          ],
+        },
+      },
+    },
+    { id: 'lake-stair', name: 'The Ferry Stair', key: '7', type: 'location', parentId: 'lake-town', gm: { text: { blocks: [{ id: 'stair', p: 'Nine wet steps and a rope.' }] } } },
+    { id: 'lake-tower', name: 'The Leaning Light', type: 'location', parentId: 'lake-shore', gm: { text: { blocks: [{ id: 'light', p: 'A tower on the shore, one floor of it under water.' }] } } },
+  ];
+}
+
+const PEOPLE = [
+  { id: 'reeve-anselm', name: 'Anselm Pike', role: 'reeve of Sallowmere', description: 'A stooped man with ink on his cuffs and a rod by the door.' },
+  { id: 'widow-tamsel', name: 'Widow Tamsel', role: 'keeper of the Drowned Bell', description: 'Small, quick, a ring of keys at her belt.' },
+  { id: 'hob-garrick', name: 'Hob Garrick', role: 'smith', description: 'A broad man in a scorched apron.' },
+];
+
+const AT = { town: 'lake-town', inn: 'lake-inn', trade: 'lake-smithy' } as const;
+
+/** Adds the town and sends the party there, by the GM's own commands. */
+export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign: string; gm: string }, query: URLSearchParams): Promise<void> {
+  const signed = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+  const registry = createAppRegistry();
+  const places = placesOf(query);
+  world.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'The Pale Shore', version: '0.1', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', extra_meta: {}, updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.campaign_packs.push({ id: `campaign-${PACK}`, campaign_id: campaign, pack_id: PACK, option_choices: {}, overrides: {}, priority: 20 });
+  const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
+  for (const place of places) entry('location', place);
+  for (const person of PEOPLE) entry('npc', { ...person, playerView: { description: person.description } });
+
+  world.signInAs(gm);
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
+  await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  // The town first, so that it is in the campaign with its map, then the place in it where the party stands.
+  const at = query.get('townPage') as keyof typeof AT;
+  for (const id of new Set(['lake-town', AT[at] ?? AT.town])) {
+    const data = places.find((p) => p.id === id)!;
+    const moved = await runCommand(registry, world.db, signed, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: id, name: data.name, data } });
+    if (!moved.ok) throw new Error(moved.message);
+  }
+  const rowOf = (id: string) => world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === id && !p.undone);
+  if (query.get('map') !== 'none') {
+    // The pack's map names the town, so it stands at each place of the town too.
+    entry('map', { id: 'lake-map', name: 'Sallowmere', title: 'Sallowmere', file: 'lake-map.png', alt: 'A town on the shore of a lake', locationIds: ['lake-town'] });
+    world.tables.assets.push({ id: 'asset-lake-map', campaign_id: campaign, kind: 'map', name: 'Sallowmere', visibility: 'gm' });
+    await world.db.storage.from('campaign-files').upload(`${campaign}/asset-lake-map`, new Blob(['a map'], { type: 'image/png' }));
+    rowOf('lake-town')!.map_asset_id = 'asset-lake-map';
+  }
+  for (const rowId of ['arrive', 'folk']) await runCommand(registry, world.db, signed, showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town')!.id), group: 1, rowId });
+  if (!world.tables.sessions?.some((s) => s.campaign_id === campaign && !s.ended_at)) await world.db.rpc('start_session' as never, { campaign } as never);
+  if (query.get('between') === '1') {
+    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
+    await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
+  }
+
+  const held = query.get('read');
+  if (held === 'wait' || held === 'fail') {
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    const answer = held === 'wait' ? new Promise<never>(() => undefined) : Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
+    const chain: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'then' ? answer.then.bind(answer) : () => chain), apply: () => chain });
+    Object.assign(world.db, { from: (table: string) => (table === 'library_entries' ? chain : from(table)) });
+  }
+}

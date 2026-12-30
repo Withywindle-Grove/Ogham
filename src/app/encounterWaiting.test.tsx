@@ -523,11 +523,10 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(card.queryByRole('button', { name: /Message/ })).toBeNull();
   });
 
-  // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too; notices-for-the-gm, "Move on"):
-  // in a town during an expedition Move on keeps its accent while a card waits (⚑ 13 of page 92, taken as drawn), the
-  // card's own tiers beside it (F-059, 92-12b: Start encounter the card's accent, Done plain), and Next turn is never
-  // the accent.
-  it('in a town, on the place page, Move on keeps the accent while a card waits, and Next turn is never the accent', async () => {
+  // Purpose (F-059, 92-12b; the town's own page, #2246): a card that waits still shows and works once the party stands in
+  // a town, with its own tiers: Start encounter the card's accent, Done plain. The town's page has no Move on and no
+  // Next turn beside it; its Shops and Services are its action tiles.
+  it('in a town, on the town’s page, the card that waits keeps its own accent, with no Move on or Next turn', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
@@ -537,14 +536,14 @@ describe('Encounter waiting (M5b step 2)', () => {
       for (const p of world.tables.places) p.safety = 'safe';
     });
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
-    await screen.findByRole('group', { name: 'Overview' });
-    expect(document.querySelector('.scene-page')).not.toBeNull();
-    expect((await nextStep()).className).not.toMatch(/button-primary|raised-tile--accent/);
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--accent');
+    await screen.findByRole('region', { name: 'Quay Gate' });
+    expect(document.querySelector('.town-page')).not.toBeNull();
+    for (const name of ['Move on', 'Next turn']) expect(screen.queryByRole('button', { name })).toBeNull();
     // The card's row names a creature: Start encounter leads its row, the card's accent (EN4; F-059's tiers).
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary');
-    expect([...document.querySelectorAll('.button-primary, .raised-tile--accent')].map((b) => b.textContent)).toEqual(['Move on', 'Start encounter']);
+    // This typed town has no shops and no services, so its two tiles are quiet.
+    expect([...document.querySelectorAll('.button-primary, .raised-tile--accent')].map((b) => b.textContent)).toEqual(['Start encounter']);
   });
 
   // Purpose (sf-6a; EN3, F5 c; sf-4: on the card itself): the creature's detail row on the card is one button, "<name>: read it"; its

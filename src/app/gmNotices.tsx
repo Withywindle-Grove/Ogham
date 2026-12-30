@@ -166,7 +166,7 @@ export function GmNoticeTiles() {
     left.current = null;
     const at = document.activeElement;
     if (at && at !== document.body) return;
-    const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? box.current?.closest('.scene-page')?.querySelector<HTMLElement>('.raised-tile');
+    const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? box.current?.closest('.scene-page, .town-page')?.querySelector<HTMLElement>('.raised-tile');
     next?.focus({ preventScroll: true });
   }, [notices]);
   function tapped(notice: Shown, which: 'onClose' | 'onTap') {

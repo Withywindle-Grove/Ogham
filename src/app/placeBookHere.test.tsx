@@ -14,7 +14,7 @@ import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import type { GoneLog } from './bookGiving.tsx';
 import type { BookEntry } from './PlaceBook.tsx';
-import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
+import { NOT_HERE, NOT_SHOWN_YET, NOT_THERE, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 
 vi.mock('./services.ts', async () => {
@@ -48,12 +48,12 @@ describe('what is refused where the reader stands (#2303)', () => {
   });
 
   // Purpose (#2246): with `eyesAnywhere` an eye works reading ahead and between expeditions; everything else is refused
-  // as before.
-  it('lets a town ask for eyes that work anywhere, and changes nothing else', () => {
+  // as before, and reading ahead the words no longer say that nothing can be shown.
+  it('lets a town ask for eyes that work anywhere, and refuses the same deeds as before', () => {
     for (const standing of [HERE, AHEAD, BETWEEN, AHEAD_BETWEEN]) {
       const town = { ...standing, eyesAnywhere: true };
       expect(refusedAt(town, 'eye')).toBeNull();
-      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
+      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed) === NOT_HERE ? NOT_THERE : refusedAt(standing, deed));
     }
   });
 });

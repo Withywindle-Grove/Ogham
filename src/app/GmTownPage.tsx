@@ -1,0 +1,384 @@
+// The GM's page of a town (#2246; docs/specs/town.md, TWN3; mockups M58, M59, M61, M62, M36, M115 and M117, approved
+// 2026-12-27), on an expedition and between them: chosen in `pageOf` (PartyGroups.tsx) where the group's place is a
+// settlement or stands in one. It is a page beside the place page (GmPlacePage.tsx) and shares its parts:
+//   The card: the trail, the name, the book's whole text with an eye on each row (PlaceBook.tsx). A place of the town read
+//   from the trail's lists is read as if the party stood there: nobody moves, and each eye works (`eyesAnywhere`); its
+//   first open eye makes it in the campaign. The page opens on the place last read or moved to (townRead.ts).
+//   The top row: Encounter, and the map's own tile; with no map, Places (twn-16). Weather waits for #2421.
+//   The action tiles, on the town's own page: Shops and Services, always (twn-18). A trade's and an inn's come with their
+//   pop-ups (#2257, #2269), and the two lists with #2256: until then a tap says so.
+//   The full tiles at the right: people, groups, rules, then the watch (twn-7; r32).
+// Not in a town (twn-2, twn-5, twn-8): Caller, marching order, light, Rules, Next turn, Move on. On an expedition the way
+// on is the caller's ask, or a place outside the town read ahead and Relocate. What a tap opens is drawn as on the Scene.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { mapKeyOf } from '../modules/expedition/mapKey.ts';
+import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
+import { loadPackPlaces, readableEntryAtHand, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import { isComing } from '../modules/expedition/placeTaps.ts';
+import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
+import type { TownRules } from '../modules/expedition/town.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { peopleNamed } from './bookItemTap.tsx';
+import { CallerAsks } from './CallerAsks.tsx';
+import type { OpenCampaign } from './Campaigns.tsx';
+import { EncounterSheet } from './EncounterSheet.tsx';
+import { EncounterStage } from './EncounterStage.tsx';
+import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
+import { EncounterTile } from './GmScenePage.tsx';
+import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
+import { GmNoticeTiles } from './gmNotices.tsx';
+import { GmSuggestions } from './GmSuggestions.tsx';
+import { useHeaderFoldSlots } from './headerFold.tsx';
+import { useHoards } from './HoardSheet.tsx';
+import { useMeetAtPlace } from './MeetAtPlace.tsx';
+import type { PartyMemberShown } from './PartyFigures.tsx';
+import { usePersonThings } from './PersonSheet.tsx';
+import { usePlaceActions } from './placeActions.ts';
+import { PlaceBook } from './PlaceBook.tsx';
+import { NOT_UNDER_WAY, refusedAt, sheetHeld, STILL_SAVING, useBookTaps, usePlaceReads, type Standing } from './placeBookHere.tsx';
+import { EditPiece } from './PlaceCard.tsx';
+import { useCardLines } from './placeLinesAtHand.ts';
+import { PlaceMapPart } from './PlaceMap.tsx';
+import { useMapRoom } from './placeMapRoom.ts';
+import { meetablesAt } from './placeMeet.ts';
+import { NIGHT_WORDS } from './restWords.ts';
+import { useSceneMover, type MoveRequest } from './sceneMove.tsx';
+import { registry } from './services.ts';
+import { townOffers } from './townOffers.ts';
+import { GreyTiles, TownListTiles, useWatchTile } from './TownTiles.tsx';
+import { useTownRead } from './townRead.ts';
+import { usePhone } from './useWide.ts';
+import './PlaceCard.css';
+import './GmPlacePage.css';
+import './GmScenePage.css';
+import './GmTownPage.css';
+
+const TILE_ICON = 56;
+
+export interface GmTownPageProps {
+  db: Db;
+  user: CurrentUser;
+  campaign: OpenCampaign;
+  /** The expedition under way; null between them. */
+  expeditionId: string | null;
+  group: number;
+  /** "Group 2" when the party is split, else null. */
+  groupLabel: string | null;
+  /** The group's place: the town, or a place in it. */
+  row: GroupPlace;
+  regionalTables?: Record<string, unknown>;
+  /** The expedition's step on the clock, for what is written about the place's treasure. */
+  turns?: TurnClock | null;
+  /** What the setting says about towns (readTown): its common shops and services. */
+  rules: TownRules | null;
+  /** The characters whose figures stand over a trap's rules. */
+  party: readonly PartyMemberShown[];
+  /** What stands last at the right: Change groups and Join up of a split party. */
+  foot?: ReactNode;
+  onChanged: () => void;
+}
+
+export const TOWN_UNREAD = 'Couldn’t read this place. Check your connection and try again.';
+const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: open ⋯ and tap Start expedition.';
+const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
+const NO_PIECES: Piece[] = [];
+type PackAt = Pick<PackPlace, 'packId' | 'entryId'>;
+const samePlace = (a: PackAt | null | undefined, b: PackAt | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
+
+export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel, row, regionalTables, turns = null, rules, party, foot = null, onChanged }: GmTownPageProps) {
+  const place = row.place;
+  const coming = isComing(row);
+  const between = expeditionId === null;
+  const blocked = useBlockedSheet();
+  const phone = usePhone();
+  const fold = useHeaderFoldSlots();
+
+  // The pack's places: the trail, its lists and the map's key.
+  const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
+  const [packTried, setPackTried] = useState(false);
+  const [packTry, setPackTry] = useState(0);
+  const fromPack = !!place?.pack;
+  useEffect(() => {
+    if (!fromPack) return;
+    let live = true;
+    void loadPackPlaces(db, campaign.id).then((found) => {
+      if (!live) return;
+      setPackPlaces(found);
+      setPackTried(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, campaign.id, fromPack, packTry]);
+  const placeAt = (at: PackAt | null | undefined) => (at && packPlaces ? (placeOf(packPlaces, at.packId, at.entryId) ?? null) : null);
+  const current = placeAt(place?.pack);
+  const upFrom = (at: PackPlace) => (packPlaces ? [at, ...ancestorsOf(packPlaces, at)] : [at]);
+  const town = current && (upFrom(current).find((p) => p.settlement) ?? null);
+  const isInTown = (at: PackPlace) => !!town && upFrom(at).some((p) => samePlace(p, town));
+
+  // What the card reads: the town's place last read in this visit, a place outside the town read ahead, or the party's own.
+  const [finding, setFinding] = useState<PackPlace | null>(null);
+  const lastRead = useTownRead(user.id, campaign.id, group, row.id);
+  const [outside, setOutside] = useState<{ at: PackPlace; from: string } | null>(null);
+  const away = outside?.from === row.id && !samePlace(outside.at, current) ? outside.at : null;
+  const kept = placeAt(lastRead.at);
+  const reading = coming ? null : (away ?? (kept && isInTown(kept) && !samePlace(kept, current) ? kept : null));
+  const shown = reading ?? current;
+  const relocating = useRef(false);
+  const read = (at: PackPlace) => {
+    setFinding(null);
+    relocating.current = false;
+    if (isInTown(at) || samePlace(at, current)) {
+      setOutside(null);
+      lastRead.read(at);
+    } else setOutside({ at, from: row.id });
+  };
+
+  const reads = usePlaceReads({ db, userId: user.id, campaignId: campaign.id, party: place?.pack ?? null, reading, again: !!useGmScenePage()?.exploringOpen });
+  // The card's own place in the campaign: the party's, or a place of the town that was made before. Null: not made yet.
+  const page = reads.ahead?.page ?? null;
+  const madePage = reading && !away && page && !page.place.id.startsWith('ahead:') ? page : null;
+  const own: GroupPlace | null = reading ? madePage && { ...row, placeId: madePage.place.id, place: madePage.place, pieces: madePage.pieces, picture: null } : coming ? null : row;
+  const pieces = own?.pieces ?? NO_PIECES;
+  const standing: Standing = { ahead: reading !== null && own === null, underWay: !between, coming, eyesAnywhere: !away };
+  const explainStill = (button?: Element | null) => blocked.explain(STILL_SAVING.title, STILL_SAVING.why, button);
+  const eyeRefused = refusedAt(standing, 'eye');
+  const trapRefused = refusedAt(standing, 'trap');
+
+  // Nothing of the town is known yet: its tiles are grey blocks (M115).
+  const opening = fromPack && !packPlaces && !packTried;
+  const pack = shown ?? place?.pack ?? null;
+  const cardEntry = reading ? (reads.ahead?.entry ?? null) : reads.entry;
+  const cardComing = fromPack && (reading ? reads.ahead === null : reads.entryComing || opening);
+  const cardLines = useCardLines(db, campaign.id);
+
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
+  const { editing, setEditing, who } = actions;
+  const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: setEditing, onChanged });
+  const person = usePersonThings({
+    db,
+    user,
+    campaign,
+    row: own,
+    named: peopleNamed(cardEntry?.data ?? null, pieces),
+    hands: sheetHeld(standing, blocked.explain),
+    placePack: pack?.packId ?? null,
+    turns,
+    keyOf: (packId, entryId) => placeAt({ packId, entryId })?.key ?? null,
+    onEdit: setEditing,
+    onChanged,
+  });
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: own?.place?.id ?? null, group: groupLabel ? group : null });
+  // A person's sheet keeps a slot for the eye of their row, which the card draws there (M36).
+  const [onSheet, setOnSheet] = useState<{ personId: string; slot: HTMLElement } | null>(null);
+  const titled = useCallback((personId: string, slot: HTMLElement | null) => setOnSheet(slot && { personId, slot }), []);
+  const taps = useBookTaps({
+    db,
+    user,
+    campaignId: campaign.id,
+    group,
+    standing,
+    place: own?.place ?? null,
+    pieces,
+    chain: reads.chain,
+    read: cardLines?.read ?? null,
+    packs: { card: pack?.packId ?? null, party: pack?.packId ?? null },
+    linked: { places: packPlaces, shown, onPlace: read },
+    cardData: cardEntry?.data ?? null,
+    hoards,
+    person,
+    meeting,
+    explain: blocked.explain,
+    onChanged,
+    titled,
+  });
+
+  // The map: the town's, whichever of its places is read. With none, the Places tile (twn-16).
+  const mapRoom = useMapRoom(place, coming ? 'wait' : !place?.pack || packPlaces ? 'read' : packTried ? 'never' : 'wait');
+  const [mapStands, setMapStands] = useState<{ of: string; stands: boolean } | null>(null);
+  const noMap = mapRoom.maps.length === 0 || mapStands?.stands === false;
+  const upTrail = (entryId: string) => {
+    const at = place?.pack ? placeAt({ packId: place.pack.packId, entryId }) : null;
+    return at ? upFrom(at).map((p) => p.entryId) : [entryId];
+  };
+  const inside = town && packPlaces ? placesInside(packPlaces, town) : [];
+  const maps = mapRoom.maps.map(({ place: at, held }) => (
+    <PlaceMapPart
+      key={at.id}
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      place={at}
+      held={held}
+      onRead={(stands) => {
+        mapRoom.onRead(at);
+        setMapStands({ of: at.id, stands });
+      }}
+      upTrail={upTrail}
+      nameOf={(entryId) => (current ? (placeAt({ packId: current.packId, entryId })?.name ?? null) : null)}
+      keyOf={(entryId) => (current && packPlaces ? mapKeyOf(packPlaces, current.packId, entryId, current) : [])}
+    />
+  ));
+
+  // The strip's: a check that is due, and an open night.
+  const strip = useGmScenePage()?.now ?? null;
+  const night = strip?.nights.includes(group) === true;
+  const sceneMover = useSceneMover();
+  useGmScenePageGroup(group);
+  const [encounterOpen, setEncounterOpen] = useState(false);
+  const openEncounter = useCallback(() => {
+    if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
+  }, [sceneMover, group]);
+  useGmScenePageEncounter(openEncounter);
+  const cardData = cardEntry?.data;
+  const meetable = useMemo(
+    () => (!between && !coming && cardLines ? { meetables: meetablesAt(pieces, pack && { packId: pack.packId, entryId: pack.entryId, data: cardData ?? {} }, cardLines.read), read: cardLines.read } : null),
+    [between, coming, cardLines, pieces, pack, cardData],
+  );
+
+  // Out of the town, on the GM's word: Relocate at a place read ahead, or the caller's ask.
+  const moveTo = (at: PackPlace, ask: string | null = null) => actions.move({ kind: 'pack', place: at }, undefined, ask);
+  const relocate = async () => {
+    if (!away || relocating.current) return;
+    if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_RELOCATE_BETWEEN);
+    relocating.current = true;
+    if (!(await moveTo(away))) relocating.current = false;
+  };
+  const moveNoTime = async (to: MoveRequest['to'], openLock: () => Promise<boolean>, ask: string | null = null): Promise<boolean> => {
+    const far = placeAt(to);
+    if (night) blocked.explain(NIGHT_WORDS.open, '');
+    else if (coming) explainStill();
+    else if (!far) blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
+    else if (await openLock()) return moveTo(far, ask);
+    return false;
+  };
+
+  const more = useWatchTile(db, cardEntry && shown?.settlement ? cardEntry.data : null, pack?.packId ?? '', cardLines, reads);
+  const [tilesSlot, setTilesSlot] = useState<HTMLElement | null>(null);
+  const makePlace = async () => {
+    const entry = pack && (await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, pack.packId, pack.entryId));
+    if (!entry) return { ok: false as const, reason: 'failed' as const, message: `Couldn't read ${shown?.name ?? 'this place'} from its pack. Check your connection and try again.` };
+    return runCommand(registry, db, user, placeFromPack, { campaignId: campaign.id, entry, regionalTables });
+  };
+  const placeName = shown ? keyedName(shown.key, shown.name) : (place?.name ?? '');
+  const bookKey = pack ? `${pack.packId}/${pack.entryId}` : '';
+  const retry = () => {
+    setPackTry((n) => n + 1);
+    if (reading) reads.retryAhead();
+    else reads.retry();
+  };
+  const book = cardComing ? (
+    <SkeletonRows rows={5} label="Reading the place" />
+  ) : cardEntry && pack ? (
+    <PlaceBook
+      key={bookKey}
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      data={cardEntry.data}
+      packId={pack.packId}
+      read={cardLines?.read ?? null}
+      eyes={coming ? { coming: explainStill, group } : eyeRefused ? { blocked: () => blocked.explain(eyeRefused.title, eyeRefused.why), group } : { placeId: own?.place?.id ?? null, group, make: { key: bookKey, place: makePlace } }}
+      explain={blocked.explain}
+      onTap={taps.tapBox}
+      onCreature={(id, button, box) => taps.openEntry('statBlock', id, button, box)}
+      onTable={(id, button) => taps.openRows(id, 'card', button)}
+      giving={taps.giving}
+      links={taps.links}
+      traps={{ group, placeId: own?.place?.id ?? null, party, held: trapRefused, onDone: onChanged }}
+      tiles={{ slot: tilesSlot, place: `${campaign.id}/${bookKey}`, more, onSheet }}
+    />
+  ) : (
+    fromPack && (
+      <div className="town-page__unread" role="alert">
+        <p>{TOWN_UNREAD}</p>
+        <button type="button" className="button-secondary" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    )
+  );
+
+  // The places up from the one shown. A town that nothing holds stands there itself, or its own places had no way in.
+  const above = shown && packPlaces ? ancestorsOf(packPlaces, shown).reverse() : [];
+  const trail = above.length === 0 && inside.length > 0 && town ? [town] : above;
+  const card = (
+    <section className="place-page__card" aria-label={away ? `Reading ahead: ${placeName}` : placeName}>
+      {away && <ReadAheadBar partyAt={current ? keyedName(current.key, current.name) : (place?.name ?? '')} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setOutside(null)} />}
+      <PlaceTrail up={trail} onOpen={setFinding} />
+      <h2 className="place-page__name">{placeName}</h2>
+      {book}
+    </section>
+  );
+
+  const offers = cardLines && (packPlaces || !fromPack) ? townOffers(cardLines.read, packPlaces ?? [], town, rules) : null;
+  const onTownsPage = !away && (shown ? samePlace(shown, town) : true);
+  const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
+  const onEncounter = (tile: Element) => (coming ? explainStill(tile) : between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter());
+  const places = noMap && inside.length > 0 && town;
+
+  return (
+    <BookFaces>
+      <div className="town-page">
+        {phone && (
+          <div className="town-page__area" data-area="notices">
+            <GmNoticeTiles />
+          </div>
+        )}
+        <div ref={fold?.setFirst} className="town-page__area" data-area="top">
+          {opening ? (
+            <GreyTiles />
+          ) : (
+            <RaisedTiles columns={2} label="The town now">
+              <EncounterTile checkDue={checkDue} wide={noMap && !places} onTap={onEncounter} />
+              {places && <RaisedTile icon={<Icon name="treasure-map" size={TILE_ICON} />} word="Places" onClick={() => setFinding(town)} />}
+              <div className="town-page__map" data-held={mapRoom.held || undefined}>
+                {maps}
+              </div>
+            </RaisedTiles>
+          )}
+        </div>
+        <div className="town-page__area" data-area="actions">
+          {opening ? <GreyTiles /> : onTownsPage && <TownListTiles offers={offers} explain={blocked.explain} />}
+        </div>
+        <div className="town-page__area" data-area="card">
+          {!phone && <GmNoticeTiles />}
+          <EncounterStage place={card} name={placeName || 'the place'} />
+        </div>
+        <div className="town-page__area" data-area="tiles">
+          <div ref={setTilesSlot} className="town-page__tiles" />
+          {cardComing && !opening && <GreyTiles />}
+          {foot}
+        </div>
+      </div>
+      {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={read} onClose={() => setFinding(null)} />}
+      {blocked.sheet}
+      {encounterOpen && <EncounterSheet group={group} here={meetable} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
+      {meeting.sheet}
+      {own?.place && editing && (
+        <EditPiece
+          key={`edit:${editing.id}:${editing.version}`}
+          editing={editing}
+          who={who}
+          onSave={(kind, text) => actions.edit(editing, kind, text)}
+          onRemove={() => void actions.remove(editing)}
+          onReopen={() => setEditing(editing)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : blocked.explain('Still reading the pack…', ''))} onRest={(length) => sceneMover()?.rest(group, length)} />}
+      <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
+      <ExploringOffer now={coming ? null : { placeId: place?.id ?? null, way: between ? null : 'wilderness', groupLabel, expeditionId, settlement: true }} />
+      {hoards.sheets}
+      {person.sheets}
+      {taps.sheets}
+    </BookFaces>
+  );
+}

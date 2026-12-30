@@ -106,9 +106,6 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
-  // Read, never claimed: `EncounterStage` is the one that holds the panels.
-  const waiting = useWaitingPopUps();
-  const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
   // One glow at a time: the notice's (97-G39).
   const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;
@@ -137,7 +134,7 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
         ) : sky ? (
           <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}
-        <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
+        <EncounterTile checkDue={checkDue} onTap={onEncounter} />
       </RaisedTiles>
       {open && (
         <RaisedTiles columns={2} label="Caller">
@@ -150,6 +147,15 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
       {refusal.sheet}
     </div>
   );
+}
+
+/** The Encounter tile, here and on a town's page (#2246). It glows while a check is due, unless a waiting encounter's panel or a notice does. */
+export function EncounterTile({ checkDue, wide = false, onTap }: { checkDue: boolean; wide?: boolean; onTap: (tile: Element) => void }) {
+  // Read, never claimed: `EncounterStage` is the one that holds the panels.
+  const waiting = useWaitingPopUps();
+  const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
+  const noticeShows = useGmNoticeShows();
+  return <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} wide={wide} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onTap(event.currentTarget)} />;
 }
 
 export interface GmBottomTilesProps {

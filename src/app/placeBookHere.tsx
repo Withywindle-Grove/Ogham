@@ -1,6 +1,6 @@
 // The book of the place a page shows: what is read of it, and what a tap on it opens (#2303; it stood in GmPlacePage.tsx).
 // The page keeps the drawing. The GM's place page uses it; a town's page (#2246) uses the same, and copies nothing.
-//   * `Standing` says where the reader stands, and `refusedAt` what is refused there: the one place that says it.
+//   * `Standing` says where the reader stands, and `refusedAt` what is refused there: the one place that says it (placeBookDeeds.ts).
 //   * `usePlaceReads` reads the entry of the party's place, its tables, the chain of places above the card's own place, and
 //     the place read ahead.
 //   * `useBookTaps` opens what a box, a row or a table of the book names, and holds the sheets it opened.
@@ -29,77 +29,10 @@ import type { BookEntry } from './PlaceBook.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { entryToMeet, foesToMeet, type Meetable } from './placeMeet.ts';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
+import { NOT_HERE, refusedAt, type BookDeed, type Refusal, type Standing } from './placeBookDeeds.ts';
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
 
-/** Where the reader of the book stands. */
-export interface Standing {
-  /** Reading a place the party isn't in. */
-  ahead: boolean;
-  /** An expedition is under way. */
-  underWay: boolean;
-  /** The party's move is shown and its answer is not in: nothing of the new place may be shown or changed yet (#2302). */
-  coming?: boolean;
-  /** The eyes work wherever the reader stands (a town's page, #2246). Left out: only where the party is, on an expedition. */
-  eyesAnywhere?: boolean;
-}
-
-/** What a tap on the book asks for. */
-export type BookDeed =
-  /** Show something to the players. */
-  | 'eye'
-  /** Share a Knowledge section, on the Region sheet; its rules and switches are `region`. */
-  | 'section'
-  | 'region'
-  /** Start an encounter with who a box or a row names. */
-  | 'fight'
-  /** Open the treasure that stands here. */
-  | 'hoard'
-  /** Say who a rule caught. */
-  | 'hit'
-  /** Change a trap. */
-  | 'trap'
-  /** Use what a creature's or a person's sheet, or a table read ahead, hands out. */
-  | 'use';
-
-/** A refusal's pop-up: a short title, and why. */
-export interface Refusal {
-  title: string;
-  why: string;
-}
-
-/**
- * The pop-up a tap on an eye (or on any change to the place) opens while reading ahead (the driver's ruling "A",
- * 2026-11-19: never a disabled button; the blocked action's pattern in 06: a short title, why, the way forward). The
- * words are a ⚑ for Francis.
- */
-export const NOT_HERE = { title: "The party isn't here", why: "You're reading ahead. Show and change what is here once the party arrives." } as const;
-/**
- * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
- * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
- */
-export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works on an expedition: open ⋯ and tap Start expedition.' } as const;
-/** A tap at a place the party's move has shown before the database agreed (#2302): the strip's own words for a save under way. */
-export const STILL_SAVING = { title: 'Still saving…', why: '' } as const;
-export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition: open ⋯ and tap Start expedition.' } as const;
-
-/** What is refused between expeditions, and the words that say so. Treasure still opens, and a sheet's buttons work. */
-const BETWEEN: Partial<Record<BookDeed, Refusal>> = {
-  eye: NOT_SHOWN_YET,
-  section: NOT_SHOWN_YET,
-  fight: { title: NOT_UNDER_WAY.title, why: 'Encounters start during an expedition: open ⋯ and tap Start expedition.' },
-  hit: { title: NOT_UNDER_WAY.title, why: 'A place’s rules catch people during an expedition: open ⋯ and tap Start expedition.' },
-  trap: { title: NOT_UNDER_WAY.title, why: 'A trap changes during an expedition: open ⋯ and tap Start expedition.' },
-};
-
-/** Why `deed` does nothing where the reader stands; null when it works. */
-export function refusedAt({ ahead, underWay, coming = false, eyesAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
-  if (coming) return STILL_SAVING;
-  if (deed === 'eye' && eyesAnywhere) return null;
-  const between = underWay ? null : (BETWEEN[deed] ?? null);
-  // The database refuses a share between expeditions wherever the section belongs, so that is what is said first.
-  if (deed === 'section') return between ?? (ahead ? NOT_HERE : null);
-  return ahead ? NOT_HERE : between;
-}
+export * from './placeBookDeeds.ts';
 
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
 const NOT_IN_PACKS = 'That isn’t in your packs.';
@@ -272,6 +205,7 @@ export function useBookTaps({
   meeting,
   explain,
   onChanged,
+  titled,
 }: {
   db: Db;
   user: CurrentUser;
@@ -296,6 +230,8 @@ export function useBookTaps({
   meeting: Pick<ReturnType<typeof useMeetAtPlace>, 'meet'>;
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
+  /** A town's page: a person's sheet has their name as its title, and room for their row's eye (`EntrySheetAt`). */
+  titled?: EntrySheetAt['titled'];
 }): BookTaps {
   const [creature, setCreature] = useState<{ words: EntryWords; who: Meetable[] } | null>(null);
   const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
@@ -330,7 +266,7 @@ export function useBookTaps({
     if (!words) return explain(NOT_IN_PACKS, '', button);
     if (kind === 'statBlock') return setCreature({ words, who });
     const piece = standing.ahead ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
-    person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
+    person.open({ words, piece, at: titled ? { ...sheetAt, titled } : sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
   };
   /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */
   const fight = (who: Meetable[], from: Element, close: () => void) => {

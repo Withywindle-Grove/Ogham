@@ -2056,7 +2056,7 @@ export function createFakeDb(): FakeWorld {
       if (['time.advanceBy', 'time.partOfDay'].includes(String(tag?.type))) endSuggestions(campaign, null, 'waited', tag);
       else endSuggestions(campaign, null, 'turn', tag, true);
     }
-    if (now > from) burnLights(campaign, now, tag);
+    if (now > from) burnLights(campaign, from, now, tag);
     // Like the database (M5 step 9): an advance applies the rest choices; any move forwards ends the status timers
     // that ran out.
     if (now > from && rest) applyRests(campaign, from, rest, tag);
@@ -2103,8 +2103,20 @@ export function createFakeDb(): FakeWorld {
     fuel ? (tables.inventory_lines.find((l) => l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1 && l.source_entry_id === fuel)?.id ?? null) : null;
   // Like the database (…_keep_lit_goes_1132.sql): lights whose time ran out burn out with the clock, logged as
   // light.burnOut (Simple). None is lit again, whatever its stored Keep lit (#1132): someone taps Light.
-  const burnLights = (campaign: unknown, to: number, tag: Tag) => {
+  // A light in a town burns nothing (#2246): its start moves on with the clock, in the move's own line.
+  // mirrors: private.burn_lights from 20270102001140_town_2246_gm_page.sql
+  // mirrors: private.lights_kept_in_town from 20270102001140_town_2246_gm_page.sql
+  const keptInTown = (campaign: unknown, tag: Tag) => (light: Row): boolean => {
+    if (inTowns.settledInTown(campaign, light.actor_id)) return true;
+    const group = groupNumberOf(light.actor_id);
+    if (staysBehind(tables, light.actor_id) || !names.townOfGroup(campaign, group)) return false;
+    // A move writes its place before it moves the clock: a group whose visit this request made was on its way there.
+    const visit = townVisit(campaign, group);
+    return !tables.events.some((e) => tag?.requestId && e.request_id === tag.requestId && e.target_id === visit?.id && e.before === null);
+  };
+  const burnLights = (campaign: unknown, from: number, to: number, tag: Tag) => {
     withLightRows();
+    for (const light of tables.character_lights.filter((l) => l.campaign_id === campaign && l.lit_at !== null && l.burn_seconds !== null).filter(keptInTown(campaign, tag))) changeRow('character_lights', light, { lit_at: Number(light.lit_at) + to - from }, tag);
     const burnTag = tag ? { ...tag, type: 'light.burnOut', level: 'simple' } : tag;
     const due = tables.character_lights
       .filter((l) => l.campaign_id === campaign && l.lit_at !== null && l.burn_seconds !== null && Number(l.lit_at) + Number(l.burn_seconds) <= to)
@@ -8939,6 +8951,20 @@ export function createFakeDb(): FakeWorld {
             groups_meeting: ((await db.rpc('groups_meeting', { campaign: id })) as Result).data,
             // The place, the travel, the rest and the camp (ST3c, #1203), as the SQL's parts send them.
             ...(await gmPlaceParts(campaign)),
+            // The page of a town (#2246).
+            // mirrors: private.gm_scene_part_town from 20270102001140_town_2246_gm_page.sql
+            // mirrors: private.gm_scene_town_here from 20270102001140_town_2246_gm_page.sql
+            town: {
+              where: ((await db.rpc('town_whereabouts', { campaign: id })) as Result).data,
+              here: tables.party_groups.flatMap((g) => {
+                const town = g.campaign_id === campaign ? names.townOfGroup(campaign, Number(g.number)) : undefined;
+                return town ? [{ group_number: g.number, town_id: town.id }] : [];
+              }),
+              shops: [],
+              orders: [],
+              rooms: [],
+              arrival: null,
+            },
           },
         },
         error: null,

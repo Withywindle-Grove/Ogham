@@ -4,7 +4,7 @@
 import type { AllowedCopy, ListedCopy } from './partCopies.ts';
 
 export const KNOWN_COPIES: ListedCopy[] = [
-  { file: '/src/app/GmScenePage.css', kind: 'tile', selector: '.scene-page .place-page__card, .scene-page .place-page__box, .scene-page .gm-mentors, .scene-page .marching' },
+  { file: '/src/app/GmScenePage.css', kind: 'tile', selector: '.scene-page .place-page__card, .town-page .place-page__card, .scene-page .place-page__box, .scene-page .gm-mentors, .scene-page .marching' },
   { file: '/src/app/PlayersScenePage.css', kind: 'tile', selector: '.players-page__area > .tile, .players-facts > .tile, .players-page .marching' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'tile', selector: '.player-page .vitals__tiles > .tile' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'tile', selector: '.page-figures :is(.score-row, .save-tiles) > .stat-tile' },

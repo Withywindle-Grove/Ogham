@@ -197,7 +197,7 @@ export function PlaceMapPart({
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
   held?: boolean;
-  onRead?: () => void;
+  onRead?: (stands: boolean) => void;
   /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
   upTrail?: UpTrail;
@@ -327,7 +327,7 @@ export function PlaceMapPart({
   const levelToRead = state?.kind === 'wanted' && !level && !tying && gm && levelHere === undefined;
   const allRead = read?.placeKey === placeKey && !levelToRead;
   useLayoutEffect(() => {
-    if (allRead) onRead?.();
+    if (allRead) onRead?.(state !== null && (state.kind !== 'none' || level !== null || levelFile !== null));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each place read
   }, [allRead, placeKey]);
 

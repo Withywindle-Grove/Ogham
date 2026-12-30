@@ -648,7 +648,7 @@ it("the compact strip's toast Undo takes this advance's line off the card and ke
 
 // Purpose: in town (no expedition), the step's toast Undo puts the clock back and takes nothing off the card,
 // because the step put nothing there; the line an earlier advance left on the card stays.
-it("the town step's toast Undo puts the clock back and leaves the card's earlier line alone", async () => {
+it("in a town, Advance time's toast Undo puts the clock back and leaves the card's earlier line alone", async () => {
   const { gm, campaign, clock } = table();
   // The GM's own wandering check, every 2 turns (a GM's reminder stays on the card when the expedition ends).
   world.signInAs(gm);
@@ -677,12 +677,10 @@ it("the town step's toast Undo puts the clock back and leaves the card's earlier
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
   // In town, the GM's check from the last advance is still on the card.
   await due();
-  // The mode's step moves the clock, with a toast whose Undo puts it back.
-  await user.click(await screen.findByRole('button', { name: 'Advance time' }));
+  // Advance time (⋯: the town's page has no step button, #2246) moves the clock, with a toast whose Undo puts it back.
+  await user.click(await advanceTimeAt(user, 1));
   await waitFor(() => expect(clock().seconds).toBe(1800));
-  // The toast says the time it moved to, as the strip's clock does.
-  const toast = (await screen.findByText('Day 1, Month 1, 00:30', { selector: '.toast__text' })).closest('.toast') as HTMLElement;
-  await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+  await user.click(await toastUndo('1 turn passed'));
   await waitFor(() => expect(clock().seconds).toBe(1200));
   await due();
 });
@@ -771,8 +769,8 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByText(/, nothing due$/)).toBeNull());
-  // In town, the mode's step moves the clock; the card still says nothing about the expedition's last turn.
-  await user.click(await screen.findByRole('button', { name: 'Advance time' }));
+  // In town, Advance time moves the clock (⋯, #2246); the card still says nothing about the expedition's last turn.
+  await user.click(await advanceTimeAt(user, 1));
   await waitFor(() => expect(clock().seconds).toBe(1200));
   await waitFor(() => expect(screen.queryByText(/, nothing due$/)).toBeNull());
 });
@@ -893,8 +891,8 @@ it("after End expedition, a town Next turn, then a new expedition, the Scene sho
   await endFromMenu(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
-  // In town, the mode's step moves the clock.
-  await user.click(await screen.findByRole('button', { name: 'Advance time' }));
+  // In town, Advance time moves the clock (⋯, #2246).
+  await user.click(await advanceTimeAt(user, 1));
   await waitFor(() => expect(clock().seconds).toBe(1800));
   // A new expedition, before its first advance.
   await startExpedition(user);
