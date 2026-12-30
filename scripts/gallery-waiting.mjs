@@ -6,6 +6,7 @@
 /** Section id to its reason. */
 export const WAITING = {
   skyline: 'new in #2253; its pictures come from the first full picture run of the town (WebKit)',
+  'price-button': 'new in #2259; its pictures come from the first full picture run of the town (WebKit)',
 };
 
 /** The four views each gallery section is drawn in. */

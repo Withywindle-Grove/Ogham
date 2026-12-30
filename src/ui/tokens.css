@@ -292,6 +292,7 @@
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   --popup-width-purse: 760px; /* the Purse, up to three coins across (100-P14) */
   --popup-width-purse-four: 900px; /* four coins across (100-P15) */
+  --popup-width-shop: 1000px; /* a town's shop with its place at the left (#2259, sw-2259) */
   /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
   --open-book-width: 1000px;
   --open-book-height: 640px;
