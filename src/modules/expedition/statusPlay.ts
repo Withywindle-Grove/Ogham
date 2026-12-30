@@ -124,9 +124,11 @@ function rowLevelsOf(value: unknown): StatusLevel[] | null {
 /**
  * KG-4 (P-3): a status from a secret condition that still hides a part from players: the row holds no condition id
  * while any part is hidden (#968). On such a status a secret timer is the pack's secret length, which shows players
- * no time words at all.
+ * no time words at all. One put on by a rest (Push on) shows it by its tone, which no other such row holds; with no
+ * tone in the pack the row can't tell, and the database alone refuses its player's Remove (#1273).
  */
-export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId'>): boolean => status.source === 'condition' && status.conditionId === null;
+export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId' | 'tone'>): boolean =>
+  status.conditionId === null && (status.source === 'condition' || (status.source === 'rest' && (status.tone ?? null) !== null));
 
 export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus {
   const source = row.source === 'condition' || row.source === 'rest' ? row.source : 'typed';
@@ -812,6 +814,15 @@ type Character = { id: string; campaignId: string; ownerUserId: string | null };
 export const mayChangeStatus = (user: CurrentUser, character: Character) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);
 
+/** A status about to end: whose it is, and whether it is the GM's alone to end. */
+type StatusEndTarget = Character & { gmEnds: boolean };
+
+/**
+ * Ending a status (Remove, or a step down from its first level): who may change it, but one whose secret condition
+ * still hides a part from players is the GM's alone to end (kpgc-2). The database refuses it too.
+ */
+export const mayEndStatus = (user: CurrentUser, target: StatusEndTarget) => mayChangeStatus(user, target) && (!target.gmEnds || isGm(user, target.campaignId));
+
 /** What adding a status is about: whose characters, and whether its timer is secret (the GM's only). */
 export interface StatusTarget {
   campaignId: string;
@@ -965,8 +976,8 @@ const seenStatusVersion = (status: CharacterStatus, meta?: { seenVersion?: numbe
 export const removeStatus = defineCommand({
   name: 'status.remove',
   describe: removeStatusSentence,
-  target: (input: StatusChange) => input.character,
-  allowed: mayChangeStatus,
+  target: (input: StatusChange): StatusEndTarget => ({ ...input.character, gmEnds: fromSecretCondition(input.status) }),
+  allowed: mayEndStatus,
   change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
   answered: statusAnswered,
   wrote: (input) => onStatus(input.status.id),
@@ -977,8 +988,11 @@ export const removeStatus = defineCommand({
 export const stepStatus = defineCommand({
   name: 'status.step',
   describe: stepStatusSentence,
-  target: (input: StatusChange & { step: 1 | -1 }) => input.character,
-  allowed: mayChangeStatus,
+  target: (input: StatusChange & { step: 1 | -1 }): StatusEndTarget => ({
+    ...input.character,
+    gmEnds: input.step === -1 && (input.status.level ?? 0) <= 0 && fromSecretCondition(input.status),
+  }),
+  allowed: mayEndStatus,
   change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
   answered: statusAnswered,
   wrote: (input) => onStatus(input.status.id),

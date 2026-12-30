@@ -241,18 +241,19 @@ const world: CaseWorld = {
     rows: [['actor-wren'], ['actor-ash']],
   }),
   party: async (state) => (state === 'split' ? 2 : 1),
-  freshStatus: async (on, levels = false, timed = false) => ({
+  freshStatus: async (on, levels = false, timed = false, secretName) => ({
     id: `status-${on}`,
     campaignId,
     actorId: `actor-${on}`,
-    name: levels ? 'Dazed' : 'Muddy boots',
-    conditionId: levels ? 'dazed' : null,
+    name: secretName ? (secretName === 'shown' ? 'Fen lure' : 'Restless') : levels ? 'Dazed' : 'Muddy boots',
+    // A secret condition's status holds its condition's id only once nothing is hidden (KG-2).
+    conditionId: secretName ? (secretName === 'shown' ? 'fen-lure' : null) : levels ? 'dazed' : null,
     icon: null,
     stacks: 1,
     stacking: false,
     levels: levels ? [{ id: 'dazed', name: 'Dazed' }, { id: 'reeling', name: 'Reeling' }, { id: 'out-cold', name: 'Out cold' }] : null,
     level: levels ? 0 : null,
-    source: levels ? 'condition' : 'typed',
+    source: levels || secretName ? 'condition' : 'typed',
     note: null,
     startedAt: 0,
     endsAt: timed ? 1800 : null,

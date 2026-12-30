@@ -4468,6 +4468,9 @@ export function createFakeDb(): FakeWorld {
     changeRow('character_statuses', st, { ...patch, condition_id: allShown ? t.condition_id : null }, tag);
     return copy(st);
   };
+  // Like private.gm_alone_ends (#1273): a status whose secret condition still hides a part is the GM's alone to end.
+  // mirrors: private.gm_alone_ends from 20270102001130_db_1273_secret_status_end_and_reminder_table.sql
+  const gmAloneEnds = (st: Row) => st.condition_id === null && !isGmOf(st.campaign_id) && tables.status_hidden_parts.some((h) => h.id === st.id);
   const statusRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     add_status: (args, tag) => {
       const done = requestTargets('character_statuses', tag);
@@ -4585,6 +4588,7 @@ export function createFakeDb(): FakeWorld {
       if (!row || !mayPlayActor(row.campaign_id, row.actor_id)) return refused("You don't have permission to do that.");
       if (repeated(tag, row.id)) return copy(row);
       if (row.undone || row.ended_at !== null) return plain('That status has already ended.');
+      if (gmAloneEnds(row)) return refused("You don't have permission to do that.");
       if (isStale(row, args.seen_version)) return staleResult;
       changeRow('character_statuses', row, { ended_at: clockNow(row.campaign_id), end_reason: 'removed' }, tag);
       return copy(row);
@@ -4595,10 +4599,11 @@ export function createFakeDb(): FakeWorld {
       if (repeated(tag, row.id)) return copy(row);
       if (row.undone || row.ended_at !== null) return plain('That status has already ended.');
       if (!Array.isArray(row.levels)) return plain('That status has no levels.');
-      if (isStale(row, args.seen_version)) return staleResult;
       const levels = row.levels as Row[];
       const at = Number(row.level ?? 0);
-      if (args.step === 1 && at >= levels.length - 1) return plain(`It's at its last level already: ${String(levels[levels.length - 1]!.name)}.`);
+      if (args.step === -1 && at <= 0 && gmAloneEnds(row)) return refused("You don't have permission to do that.");
+      if (isStale(row, args.seen_version)) return staleResult;
+      if (args.step === 1 && at >= levels.length - 1) return plain(`It's at its last level already: ${String(levels[levels.length - 1]!.name ?? row.name)}.`);
       if (args.step === -1 && at <= 0) changeRow('character_statuses', row, { ended_at: clockNow(row.campaign_id), end_reason: 'stepped' }, tag);
       else changeRow('character_statuses', row, { level: at + Number(args.step) }, tag);
       return copy(row);
@@ -5353,7 +5358,9 @@ export function createFakeDb(): FakeWorld {
       const c = (changes ?? {}) as Row;
       const patch: Row = {};
       for (const key of ['label', 'kind', 'encounter_check', 'every_value', 'every_unit', 'is_public', 'chance', 'table_id', 'note', 'active']) if (key in c) patch[key] = c[key];
-      patch.table_id = tableRowId(row.campaign_id, 'table_id' in patch ? patch.table_id : row.table_id);
+      // An edit that names no table keeps the one it holds when no pack in play has it, but on a reminder that players read (#2209).
+      const held = (patch.is_public ?? row.is_public) === true ? null : row.table_id;
+      patch.table_id = 'table_id' in patch ? tableRowId(row.campaign_id, patch.table_id) : (tableRowId(row.campaign_id, row.table_id) ?? held);
       if ('note' in patch) patch.note = trimmed(patch.note);
       const kind = (patch.kind ?? row.kind) === 'check' ? 'check' : 'reminder';
       if (kind !== 'check') Object.assign(patch, { encounter_check: false, chance: null, table_id: null });
