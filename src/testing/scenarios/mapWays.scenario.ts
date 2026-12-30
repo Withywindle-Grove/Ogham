@@ -4,7 +4,8 @@
 import { expect } from 'vitest';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { addPlaceMap, loadMapWays, setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
-import { loadGroupPlaces, showPiece } from '../../modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, showPiece } from '../../modules/expedition/placePlay.ts';
+import { detachPack } from '../../modules/library/campaignPacks.ts';
 import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { loadWaysOn } from '../../modules/library/waysOn.ts';
 import { placeOf, reveal, tower, type Entry, type Tower } from './gullTower.ts';
@@ -185,6 +186,39 @@ export const scenarios: Scenario[] = [
       expect(await maps(), `the map is up at the den (${ctx.side})`).toHaveLength(1);
       expect((await raw(ctx, m, 'playerA')).filter((r) => r.route_id === null), `the den shown (${ctx.side})`).toEqual([]);
       expect(readText(await raw(ctx, m, 'playerA')), `the den shown (${ctx.side})`).not.toContain(String(SPOT['rm-den']![0]));
+    },
+  },
+  {
+    says: 'the spot of the own place never comes for a place taken back, a place of a pack no longer attached, or a place the pack no longer holds',
+    mirrors,
+    async run(ctx) {
+      const undone = await atTheCamp(ctx);
+      await eye(ctx, undone, true);
+      await showHere(ctx, undone);
+      expect((await spots(ctx, undone)).here, `before (${ctx.side})`).toEqual(SPOT['rm-camp']);
+      await ctx.read('gm', async (db) => db.from('places').update({ undone: true }).eq('id', undone.camp.id).select('undone'));
+      expect(await raw(ctx, undone, 'playerA'), `the place taken back (${ctx.side})`).toEqual([]);
+
+      const off = await atTheCamp(ctx);
+      await eye(ctx, off, true);
+      await showHere(ctx, off);
+      const [link] = await ctx.stored('campaign_packs', { campaign_id: off.campaign.id, pack_id: off.packId });
+      await ctx.as('gm', detachPack, { campaignId: off.campaign.id, campaignPackId: String(link!.id) });
+      expect(await raw(ctx, off, 'playerA'), `the pack not attached (${ctx.side})`).toEqual([]);
+
+      // A place the group came to under an id its pack has no entry for, with a pin for that id and a piece of the GM's.
+      const gone = await atTheCamp(ctx, { pins: [...PINS, { locationId: 'rm-gone', x: 91.25, y: 92.5 }] });
+      await eye(ctx, gone, true);
+      const campaignId = gone.campaign.id;
+      const [camp] = await ctx.stored('places', { id: gone.camp.id });
+      const place = await ctx.build.place(gone.campaign, { name: 'Lost stage', pack_id: gone.packId, pack_entry_id: 'rm-gone', map_asset_id: String(camp!.map_asset_id) });
+      await ctx.build.visit({ ...place, campaignId, name: 'Lost stage' });
+      await ctx.as('gm', addPiece, { campaignId, placeId: place.id, kind: 'clue', text: 'A broken post.' });
+      await showHere(ctx, gone);
+      // The map is up there, so the pin behind it could be told.
+      const maps = await ctx.read('playerA', async (db) => (await db.rpc('map_for_players', { campaign: campaignId })).data as Row[] | null);
+      expect(maps, `its map is up (${ctx.side})`).toHaveLength(1);
+      expect(await raw(ctx, gone, 'playerA'), `the pack no longer holds it (${ctx.side})`).toEqual([]);
     },
   },
   {

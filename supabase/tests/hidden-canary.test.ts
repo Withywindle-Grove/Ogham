@@ -1102,7 +1102,10 @@ async function planOnTheMap() {
   fen.sill = await comeTo('The Fen Sill', { pack_entry_id: 'fen-sill', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0013' });
   // The ledge's map is still up and nothing of the sill is shown: its pin is a canary here too.
   expect(must(await world.playerA.db.rpc('map_for_players', { campaign: campaignId }))).toHaveLength(1);
-  hitsIn(await spots(), 'player A at the sill, nothing shown', 'function map_ways_for_players', onTheWay.hits);
+  const atTheSill = await spots();
+  hitsIn(atTheSill, 'player A at the sill, nothing shown', 'function map_ways_for_players', onTheWay.hits);
+  // Nor any other figure: a plain pin is no canary.
+  expect(atTheSill).toEqual([]);
   await did(showBookRow, { campaignId, placeId: fen.sill, group: 1, rowId: 'silt' });
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });

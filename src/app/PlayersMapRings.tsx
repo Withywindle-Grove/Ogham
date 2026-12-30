@@ -2,7 +2,7 @@
 // a button"; frames C1 and C2 of the notes' scratch/move-by-map, approved that day; the phone by Claude): a ring on each
 // place that a way of their Travel list leads to, and the small pop-up of a tapped one, with the place, the way's words
 // as Travel has them, and Suggest to GM. A way with no spot on the map stays Travel's alone, and so does every way when
-// the spots can't be read. The map asks for the spots when it opens, and again when the list changes.
+// the spots can't be read. The map asks for the spots when it opens, and again when the list changes or the place is read again.
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { capitalised } from '../core/chargeUnit.ts';
 import type { MapWay } from '../modules/expedition/placeMap.ts';
@@ -42,7 +42,8 @@ export function useMapRings(): { rings: readonly MapRing[]; here: MapWay | null;
   useEffect(() => {
     if (!load || listed === null) return;
     let live = true;
-    void load().then((spots) => live && setRead(spots && { listed, spots }));
+    // A read that fails keeps what was read for this same list; after a move there is none to keep.
+    void load().then((spots) => live && setRead((last) => (spots ? { listed, spots } : last?.listed === listed ? last : null)));
     return () => {
       live = false;
     };

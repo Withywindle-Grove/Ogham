@@ -90,6 +90,16 @@ describe("the rings of the caller's open map after a move", () => {
     expect(map.rings()).toEqual([]);
   });
 
+  // Purpose: a short failure while the party has not moved clears no ring.
+  it('keeps the rings when a new read of the same list fails', async () => {
+    const map = openAt('The mill');
+    await map.answer(at(20));
+    map.readAgain();
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer(null);
+    expect(map.rings()).toEqual([['The mill', 20]]);
+  });
+
   // Purpose: an answer that comes after the party has moved on is dropped.
   it('drops an answer that comes late', async () => {
     const map = openAt('The mill');
