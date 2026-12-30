@@ -2,7 +2,8 @@
 // seam A; mp-11 to mp-13, G-138). Invented class and table: a Lantern Warden who "sends back the restless", a table by
 // the warden's level and the restless's Hit Dice.
 import { describe, expect, it } from 'vitest';
-import { turningOf, turnsAt } from './turning.ts';
+import { limitedAbilities } from './playState.ts';
+import { countedUses, turningOf, turnsAt } from './turning.ts';
 
 const TABLE = {
   name: 'Sending back the restless',
@@ -128,7 +129,19 @@ describe('turning, read from the class (seam A)', () => {
   it('uses: the turning block’s, else the ability’s, else none', () => {
     expect(turningOf(warden({ ...SEND, turning: { outcomes: ['sent back'], uses: { count: 3, per: 'turn' } } }), 1, tables)!.uses).toEqual({ count: 3, per: 'turn' });
     expect(turningOf(warden({ ...SEND, uses: { count: 2, per: 'day' } }), 1, tables)!.uses).toEqual({ count: 2, per: 'day' });
+    expect(turningOf(warden({ ...SEND, uses: { count: 1, per: 'turn' } }), 1, tables)!.uses).toEqual({ count: 1, per: 'turn' });
     expect(turningOf(warden(SEND), 1, tables)!.uses).toBeNull();
+  });
+
+  // Purpose: a turning allowed once a turn is counted nowhere (#2536): not by the turning, nor among the limited powers
+  // that the full sheet marks. One a day is counted, and so is another ability's use each turn.
+  it('once a turn is not counted, on the sheet either', () => {
+    const each = (per: string) => ({ ...SEND, uses: { count: 1, per } });
+    expect(countedUses({ uses: { count: 1, per: 'Turn' } })).toBeNull();
+    expect(countedUses({ uses: { count: 1, per: 'day' } })).toEqual({ count: 1, per: 'day' });
+    expect(limitedAbilities(warden(each('turn')), null, 1)).toEqual([]);
+    expect(limitedAbilities(warden(each('day')), null, 1)).toHaveLength(1);
+    expect(limitedAbilities(warden({ name: 'Lamp craft', uses: { count: 1, per: 'turn' } }), null, 1)).toHaveLength(1);
   });
 
   // Purpose: a class that turns only from a later level has no turning before it (story 35), and one at that level.

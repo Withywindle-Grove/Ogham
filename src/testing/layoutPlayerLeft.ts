@@ -19,10 +19,11 @@
 //               what it inflicts and a note under each roll; worn and pinned the coat, not allowed either; pinned a ring not
 //               identified, with what the character notices, and a lantern to light. Best with &p1=unlit: no light burns
 //   &left=noteslong  the same with long names and long words
+//   &left=turning  a turning with no numbers by kind and one attempt a turn, its text in every shape (#2536), pinned
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -110,6 +111,23 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     line('held', 'Reed torch', { ...torch, equipped: true, pinned: false });
     line('shield', 'Reed shield', { category: 'armour', equipped: true, pinned: false, item_data: { slot: 'shield', armour: { acBonus: 1 } } });
     line('charm', 'Heron charm', { at_hand_hidden: true });
+  }
+  if (flag === 'turning') {
+    const note = {
+      blocks: [
+        { p: 'Ring the ferry bell three times and hold the lantern low over the water.' },
+        { lead: 'The bell:', text: 'Without a bell, an iron pot will do, but the ferryman wants his toll twice.' },
+        { list: ['8 or lower: The bell cracks.', '9–17: They stand on the bank until the oil runs dry, and the frogs fall silent with them.', '18 or higher: The ferryman takes them all.'] },
+        { lead: 'The toll', text: 'Every bell costs a silver coin, dropped in the reeds. A warden who keeps it back hears the oars behind the boat for a month, and so does everyone who sleeps under the same roof.' },
+        { lead: 'After dark on the long water:', text: 'Nobody rings alone.' },
+      ],
+    };
+    (warden.data as { abilities: unknown[] }).abilities.push({ name: TURNING, note, source: 'p. 19', turningTableId: 'fen-calling', turning: { outcomes: ['stand', 'cross over'], uses: { count: 1, per: 'turn' } } });
+    world.tables.library_entries.push({
+      id: 'entry-left-calling', pack_id: 'pack-p1-fen', kind: 'table', pack_entry_id: 'fen-calling', name: 'The ferry bell',
+      data: { id: 'fen-calling', name: 'The ferry bell', gmOnly: false, die: '3d8', rows: [{ min: 3, max: 17, result: 'Stand' }, { min: 18, max: 24, result: 'Cross over' }] },
+    });
+    play.pins = [spell('marsh-light'), trait(TURNING), trait('Steady flame')];
   }
   if (flag === 'long') {
     abilities(ability(LONG_POWER, 999));

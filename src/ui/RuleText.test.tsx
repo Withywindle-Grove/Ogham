@@ -21,6 +21,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("an ability's text in its pop-up (#2536)", () => {
+  const blocks: RuleBlock[] = [
+    { kind: 'p', lead: 'Range:', text: 'Within sight.' },
+    { kind: 'p', lead: 'Barrow kings', text: 'Never.' },
+    { kind: 'list', items: ['8 or lower: Nothing.', '9–17: They stop: all.', '18+: Gone.', 'Reeds: They bend.', '3 eels'] },
+  ];
+
+  // Purpose: a lead-in with a colon is a label with no pointer, any other keeps the pointer; a list has pointers, and only
+  // a roll result that starts an item is bold; no word is lost.
+  it('has labels, pointers and bold roll results', () => {
+    const { container } = render(<RuleText marked="ability" blocks={blocks} />);
+    expect([...container.querySelectorAll('.book-label')].map((el) => el.textContent)).toEqual(['Range:']);
+    expect(container.querySelectorAll('.rule-text__p--lead')).toHaveLength(1);
+    expect(container.querySelectorAll('.rule-text__list--pointers')).toHaveLength(1);
+    expect([...container.querySelectorAll('li strong')].map((el) => el.textContent)).toEqual(['8 or lower:', '9–17:', '18+:']);
+    expect([...container.querySelectorAll('li')].map((el) => el.textContent)).toEqual(['8 or lower: Nothing.', '9–17: They stop: all.', '18+: Gone.','Reeds: They bend.', '3 eels']);
+  });
+
+  // Purpose: a spell's text stays as it was: every lead-in has the pointer, and a list has bullets with nothing in bold.
+  it("leaves a spell's text as it was", () => {
+    const { container } = render(<RuleText marked blocks={blocks} />);
+    expect(container.querySelectorAll('.rule-text__p--lead')).toHaveLength(2);
+    expect(container.querySelector('.book-label, .rule-text__list--pointers, li strong')).toBeNull();
+  });
+});
+
 describe("a rule's table and the keyboard", () => {
   // Purpose: a wide table is a named stop, by its title, or as "Table" where the pack gives none.
   it('is a stop where it is wider than its box, titled or not', () => {
