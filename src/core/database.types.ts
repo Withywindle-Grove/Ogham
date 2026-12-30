@@ -14312,7 +14312,7 @@ export type Database = {
         }
       }
       start_expedition: {
-        Args: { campaign: string; mode_id: string; place_name?: string }
+        Args: { campaign: string; mode_id: string; place_name?: string; who?: string[] }
         Returns: {
           campaign_id: string
           created_at: string
@@ -14339,7 +14339,7 @@ export type Database = {
         }
       }
       start_expedition_at: {
-        Args: { campaign: string; mode_id: string; place: string }
+        Args: { campaign: string; mode_id: string; place: string; who?: string[] }
         Returns: {
           campaign_id: string
           created_at: string

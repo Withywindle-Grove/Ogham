@@ -2,7 +2,8 @@
 // for a reader, and who stayed when the party left. Held to the database by src/testing/scenarios/townWhere.scenario.ts and
 // townStayers.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.went_without from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.stays_behind from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.stays_behind from 20270102001090_town_2254_start_with_who_goes.sql
+// mirrors: private.hireling_stays from 20270102001090_town_2254_start_with_who_goes.sql
 // mirrors: private.characters_in_towns from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_where from 20270102000480_town_2259_buy.sql
 // mirrors: private.town_key_now from 20270102000180_town_2245_who_is_where.sql
@@ -11,6 +12,7 @@
 // mirrors: private.character_settlement_rules from 20270102000180_town_2245_who_is_where.sql
 // mirrors: public.town_whereabouts from 20270102000270_town_2247_players_read.sql
 // mirrors: public.move_in_town from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.stay_in_towns from 20270102001090_town_2254_start_with_who_goes.sql
 // What a player reads there (#2247), held to it by townRead.scenario.ts:
 // mirrors: private.town_places_known from 20270102000270_town_2247_players_read.sql
 // mirrors: private.scene_part_town from 20270102000270_town_2247_players_read.sql
@@ -20,6 +22,7 @@ type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
 export interface WhereTables {
+  actors: Row[];
   character_settlements: Row[];
   expeditions: Row[];
   events: Row[];
@@ -35,17 +38,33 @@ const newestTrip = (tables: WhereTables, campaign: unknown) =>
     .sort((a, b) => b.made - a.made || b.at - a.at)[0]?.trip;
 const wentOn = (trip: Row, actor: unknown) => ((trip.who_went as unknown[] | null) ?? []).includes(actor);
 
-/** Whether a character stays in a town while the party is away: the last expedition left without them. */
-export const staysBehind = (tables: WhereTables, actor: unknown): boolean => {
+const leftWithout = (tables: WhereTables, actor: unknown): boolean => {
   const here = tables.character_settlements.find((s) => s.actor_id === actor && isLive(s));
   const newest = here && newestTrip(tables, here.campaign_id);
   return !!newest && newest.id !== here.expedition_id && !wentOn(newest, actor);
 };
+/** A player's hireling stays where the player's characters in play all stay (#2254). */
+const hirelingStays = (tables: WhereTables, hireling: Row | undefined): boolean => {
+  if (hireling?.kind !== 'hireling' || (hireling.owner_type ?? 'user') !== 'user' || !hireling.owner_user_id) return false;
+  const own = tables.actors.filter(
+    (a) =>
+      a.campaign_id === hireling.campaign_id && a.owner_user_id === hireling.owner_user_id && (a.owner_type ?? 'user') === 'user' &&
+      (a.kind ?? 'pc') === 'pc' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active',
+  );
+  return own.length > 0 && own.every((a) => leftWithout(tables, a.id));
+};
+/** Whether a character stays in a town while the party is away: the last expedition left without them, or without their player's characters. */
+export const staysBehind = (tables: WhereTables, actor: unknown): boolean =>
+  leftWithout(tables, actor) || hirelingStays(tables, tables.actors.find((a) => a.id === actor));
 
-/** Why an Undo of a move is refused, if it is: an expedition left since. A later move is refused as any later change. */
+/** Why an Undo of a move is refused, if it is: an expedition left since (not the one that the same request started). A later move is refused as any later change. */
 export const moveUndoRefusal = (tables: WhereTables, change: Row): string | null =>
   change.target_table === 'character_settlements' && !change.before &&
-  tables.expeditions.some((x) => x.campaign_id === change.campaign_id && x.undone !== true && madeAt(tables, x.id) > Number(change.seq))
+  tables.events.some(
+    (e) =>
+      e.target_table === 'expeditions' && e.before === null && e.campaign_id === change.campaign_id && Number(e.seq) > Number(change.seq) && e.request_id !== change.request_id &&
+      tables.expeditions.some((x) => x.id === e.target_id && x.undone !== true),
+  )
     ? "That's changed since. Undo the later change first."
     : null;
 
@@ -255,6 +274,26 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     return hash.toString(16);
   };
 
+  /** private.stay_in_towns: those in play who don't go keep their town. The refusal, or null when it is done. */
+  const stayInTowns = (campaign: unknown, going: readonly unknown[], tag: Tag): Result | null => {
+    const party = inPlay(campaign);
+    if (going.some((id) => !party.some((a) => a.id === id))) return refused('Only a character in play can go.');
+    const settled = inTowns(campaign);
+    const staying = party.filter((a) => !going.includes(a.id)).map((actor) => ({ actor, at: settled.find((c) => c.actor === actor) }));
+    if (staying.some(({ at }) => !at)) return refused('Only a character in a town can stay behind.');
+    for (const { actor, at } of staying) {
+      const old = tables.character_settlements.find((s) => s.actor_id === actor.id && isLive(s));
+      if (old && old.place_id === at!.town.id && old.expedition_id === at!.trip) continue;
+      if (old) parts.change(old, { left_by: 'expedition' }, tag);
+      const now = new Date().toISOString();
+      const arrived = Number(tables.expeditions.find((x) => x.id === at!.trip)?.ended_at ?? 0);
+      const row: Row = { id: parts.newId(), campaign_id: campaign, actor_id: actor.id, place_id: at!.town.id, spot: null, named_by_move: false, arrived_seconds: arrived, expedition_id: at!.trip, left_by: null, undone: false, created_by: parts.me(), created_at: now, updated_at: now };
+      tables.character_settlements.push(row);
+      parts.logMade(row, tag);
+    }
+    return null;
+  };
+
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     town_whereabouts: ({ campaign, as_player }) => {
       if (!parts.isMember(campaign)) return { data: [], error: null };
@@ -300,5 +339,5 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       return { data: made, error: null };
     },
   };
-  return { rpcs, placesKnown, townParts, whereOf, namesTo, keyNow };
+  return { rpcs, placesKnown, townParts, whereOf, namesTo, keyNow, stayInTowns };
 }
