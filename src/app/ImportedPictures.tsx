@@ -2,10 +2,9 @@ import { useRef } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { ListRow, RowList, StackedButton, StackedGroup, WarningLine, WarningSign } from '../ui/parts.tsx';
+import { ListRow, RowList, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { notInWords, outTitle, outWords, type ImportedPack } from './importPictures.ts';
 import { countsLine } from './PackPreview.tsx';
-import './ImportedPictures.css';
 
 /** What the sheet says of the import: the pack's name, whether it was an Update, and the file it came from. */
 export interface ImportedSheet extends Pick<ImportedPack, 'pack' | 'found' | 'out'> {
@@ -67,7 +66,22 @@ export function ImportedPictures({
             />
           ))}
         </RowList>
-        <div className={`sheet-foot sheet-foot--end imported-pictures__foot${onUndo ? ' sheet-foot--split' : ''}`} data-toast-above="">
+        {wanted.length > 0 && (
+          <input
+            ref={picker}
+            type="file"
+            accept="image/*"
+            multiple={wanted.length > 1}
+            hidden
+            aria-label={`Choose the missing ${wanted.length === 1 ? 'picture' : 'pictures'}: ${wanted.map((picture) => picture.file).join(', ')}`}
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = '';
+              onAdd(files);
+            }}
+          />
+        )}
+        <div className="dialog__actions" data-toast-above="">
           {onUndo && (
             <button type="button" className="button-secondary button-secondary--small" onClick={(event) => onUndo(event.currentTarget)}>
               <Icon name="anticlockwise-rotation" size={20} />
@@ -75,27 +89,12 @@ export function ImportedPictures({
             </button>
           )}
           {lost ? (
-            <StackedGroup>
+            <>
               {wanted.length > 0 && add('Add from a file', 'secondary')}
               <StackedButton icon="none" label="Try again" variant="primary" onClick={() => onTryAgain(tappedButton())} />
-            </StackedGroup>
+            </>
           ) : (
             add(wanted.length === 1 ? 'Add it' : 'Add them', 'primary')
-          )}
-          {wanted.length > 0 && (
-            <input
-              ref={picker}
-              type="file"
-              accept="image/*"
-              multiple={wanted.length > 1}
-              hidden
-              aria-label={`Choose the missing ${wanted.length === 1 ? 'picture' : 'pictures'}: ${wanted.map((picture) => picture.file).join(', ')}`}
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                event.target.value = '';
-                onAdd(files);
-              }}
-            />
           )}
         </div>
       </Dialog>

@@ -3,7 +3,7 @@
 // line. Invented condition: "Fen lure", which players see as "Restless".
 import { describe, expect, it } from 'vitest';
 import { ringView } from '../../app/statusRings.ts';
-import { engineStatuses, readCondition, shownName, statusEffect, statusEffects, toCharacterStatus, type CharacterStatus, type Condition, type StatusTruth } from './statusPlay.ts';
+import { readCondition, shownName, statusEffect, statusEffects, toCharacterStatus, type CharacterStatus, type Condition, type StatusTruth } from './statusPlay.ts';
 import { partToastWords, playersSeeWords, secretPartRows, withTruth, withTruths } from './statusTruth.ts';
 
 const TURN = 600;
@@ -44,7 +44,6 @@ describe('the truth laid over on the GM’s device', () => {
     expect(statusEffect(b.statuses[0]!, b.conditions)).toBe('Must follow the marsh lights at night.');
     const nameOf = () => 'Wren';
     expect(statusEffects(b.statuses, secrets, nameOf)[0]!.name).toMatch(/Drawn to the water/);
-    expect(engineStatuses(b.statuses, secrets, 0, nameOf)[0]!.name).toMatch(/Drawn to the water/);
   });
 
   // Purpose: with no truth (a player's device, or the GM's view as the player), each reader reads the row as players do.

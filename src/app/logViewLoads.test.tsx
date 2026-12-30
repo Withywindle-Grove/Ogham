@@ -1,17 +1,14 @@
 // @vitest-environment jsdom
 // How often the log loads when it opens (perf P3e, #739; docs/specs/performance-store.md, What counts; pa-5, pa-6).
-// Seam 2: the Scene's "Recently" lines rendered over the stand-in database, every name invented (hard rule 2).
-// Purposes, in plain words:
-//   1. The Scene's "Recently" lines, opened as a player's device opens them (a production build, no StrictMode), read
-//      the log's names once: one request, public.log_names.
+// Seam 2: the log rendered over the stand-in database, every name invented (hard rule 2). The Scene's "Recently" lines,
+// which these tests first opened, are gone (#2312). Purposes, in plain words:
+//   1. The log, opened as a player's device opens it (a production build, no StrictMode), reads its names once: one
+//      request, public.log_names.
 //   2. Under React's StrictMode, which only a development server runs, the same opening mounts the log twice and reads
 //      its names twice: the request counter's double load (#739) came from serving the app that way, not from the app.
-// Perf P3f (#759; the log view's party read):
-//   3. The Scene's "Recently" lines read no party of their own (no `actors`, `members` or `companies` request): they
-//      never show it; only the full log's note form does (its About chips).
-//   4. They name the same things as before, for the GM and for a player: a name the player may not read stays out of
-//      the player's line (the dropped salt's name, whose copy only the GM's log shows) and is in the GM's.
-//   5. The full log still offers the party in its note's About chips (read on its own path, as before).
+//   3. A name the player may not read stays out of the player's line (the dropped salt's name, whose copy only the GM's
+//      log shows) and is in the GM's.
+//   4. The log offers the party in its note's About chips.
 import { StrictMode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,9 +20,6 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { LogView } from './LogView.tsx';
 
 afterEach(cleanup);
-
-/** The party's tables, which the log view read on each load before P3f (`loadParty`). */
-const PARTY_TABLES = ['actors', 'members', 'companies'];
 
 /** A campaign with a GM and one player, and the player's database counting each rpc and table read by name. */
 function table() {
@@ -66,8 +60,8 @@ async function saltDropped(t: ReturnType<typeof table>) {
   t.world.tables.events.find((e) => e.target_id === 'line-salt' && e.after === null)!.audience = 'gm';
 }
 
-/** The Recently lines' words, once they are in. */
-async function recentWords() {
+/** The log's lines' words, once they are in. */
+async function lineWords() {
   const list = await screen.findByRole('list');
   return [...list.querySelectorAll('.log__line')].map((line) => line.textContent ?? '');
 }
@@ -76,11 +70,11 @@ const namesReads = (rpcs: string[]) => rpcs.filter((name) => name === 'log_names
 
 describe('the log opens with one read of its names', () => {
   // Purpose 1.
-  it('reads the names once when the Scene’s recent lines open', async () => {
+  it('reads the names once when the log opens', async () => {
     const t = table();
-    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} recent={5} />);
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
     await vi.waitFor(() => expect(namesReads(t.rpcs)).toBe(1));
-    await screen.findByText('Nothing logged yet.');
+    await screen.findByText(/^The log is blank\./);
     await new Promise((done) => setTimeout(done, 50));
     expect(namesReads(t.rpcs)).toBe(1);
   });
@@ -90,41 +84,31 @@ describe('the log opens with one read of its names', () => {
     const t = table();
     render(
       <StrictMode>
-        <LogView db={t.db} user={t.user} campaignId={t.campaign} recent={5} />
+        <LogView db={t.db} user={t.user} campaignId={t.campaign} />
       </StrictMode>,
     );
     await vi.waitFor(() => expect(namesReads(t.rpcs)).toBe(2));
   });
 });
 
-describe('the Scene’s recent lines read no party (P3f)', () => {
+describe('what the log names and offers', () => {
   // Purpose 3.
-  it('sends no actors, members or companies request when they open', async () => {
-    const t = table();
-    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} recent={5} />);
-    await screen.findByText('Nothing logged yet.');
-    await new Promise((done) => setTimeout(done, 50));
-    expect(t.tables.filter((name) => PARTY_TABLES.includes(name))).toEqual([]);
-  });
-
-  // Purpose 4.
-  it('names the same things as before, for the GM and for a player', async () => {
+  it('names a thing only the GM may read in the GM’s line, and not in the player’s', async () => {
     const t = table();
     await saltDropped(t);
-    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} recent={5} />);
-    const player = await recentWords();
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    const player = await lineWords();
     cleanup();
     t.world.signInAs(t.gm);
-    render(<LogView db={t.db} user={t.gmUser} campaignId={t.campaign} recent={5} />);
-    const gm = await recentWords();
+    render(<LogView db={t.db} user={t.gmUser} campaignId={t.campaign} />);
+    const gm = await lineWords();
     expect(player.join(' | ')).not.toContain('Grey salt');
     expect(gm.join(' | ')).toContain('Grey salt');
     expect(player.length).toBeGreaterThan(0);
-    expect(t.tables.filter((name) => PARTY_TABLES.includes(name))).toEqual([]);
   });
 
-  // Purpose 5.
-  it('the full log still offers the party in a note’s About chips', async () => {
+  // Purpose 4.
+  it('offers the party in a note’s About chips', async () => {
     const t = table();
     const user = userEvent.setup();
     render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);

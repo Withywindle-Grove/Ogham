@@ -6,6 +6,7 @@
 // (the class's `known` block, its own count) · Learned at level N (dec-1b: a character made above level 1 picks the
 // spells its class's `learnByLevel` gives at each level from 2 to the start level). Then what Next says, the foot's hint, the spell row's words, its full
 // rules, and the book the picks make. A list only: prepare, cast and Lost when hit stay in M7.
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { workOut } from '../library/formula.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
@@ -17,7 +18,7 @@ import { listChoicesOf } from './spellListPick.ts';
 import { knownListId } from '../library/minorCaster.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
+const text = (value: unknown) => (typeof value === 'number' ? String(value) : plainTrimmed(value));
 
 /** A library entry as creation reads it (a spell, a spell list, a table, the class). */
 export interface SpellEntry {
@@ -322,11 +323,13 @@ export function spellHeadings(choice: SpellChoice, keys: readonly string[], atLe
  */
 export function spellDescription(choice: SpellChoice, keys: readonly string[]): { text: RuleText | null; source: string } {
   const d = choice.entry?.data ?? {};
-  const read = (field: unknown): RuleText | null => {
-    const { value } = readRuleText(forClass(field, keys));
-    return typeof value === 'string' ? value.trim() || null : value;
-  };
-  return { text: read(d.notes) ?? read(d.blurb), source: pageOf(d, keys) };
+  return { text: ruleTextFor(d.notes, keys) ?? ruleTextFor(d.blurb, keys), source: pageOf(d, keys) };
+}
+
+/** A field of rule text for this class or list (`forClass`), read by the shared reader; null when it is empty. */
+export function ruleTextFor(field: unknown, keys: readonly string[]): RuleText | null {
+  const { value } = readRuleText(forClass(field, keys));
+  return typeof value === 'string' ? value.trim() || null : value;
 }
 
 /**
@@ -414,6 +417,15 @@ function anyListLevel(id: string, lists: readonly SpellEntry[], spells: readonly
 
 /** The given ids of a `firstSpells` block, blanks and repeats left out. */
 const givenIds = (first: Record<string, unknown>) => (Array.isArray(first.given) ? first.given.map(String) : []).filter((id, i, all) => id.trim() && all.indexOf(id) === i);
+
+/** Whether a class's `firstSpells` holds any at creation: spells given, a pick, or a roll. */
+export function hasFirstSpells(casting: Record<string, unknown>): boolean {
+  const first = isRecord(casting.firstSpells) ? casting.firstSpells : {};
+  return givenIds(first).length > 0 || pickCount(first) > 0 || rollTableIds(first.rollTable).length > 0;
+}
+
+/** How many a `firstSpells` block lets the player pick (`choose`, a whole number); 0 without one. */
+const pickCount = ({ choose }: Record<string, unknown>): number => (typeof choose === 'number' && Number.isInteger(choose) && choose > 0 ? choose : 0);
 
 /**
  * The rows of a class's `learnByLevel` (an older `knownByLevel` read the same way, 07) from level 2 up to the starting
@@ -538,8 +550,7 @@ export function firstSpellsPlan(
   const given = classPart ? givenIds(classPart.first).map((id) => choice(id)) : [];
   // Pick N from the class list's first level (the lowest level above the cantrips), the given ones left out.
   const firstLevel = Math.min(...[...byLevel.keys()].filter((l) => l >= 1), Infinity);
-  const raw = classPart?.first.choose;
-  const count = typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : 0;
+  const count = classPart ? pickCount(classPart.first) : 0;
   const choose = count > 0 ? pickPlan(count, (byLevel.get(firstLevel) ?? []).filter((id) => !given.some((g) => g.id === id)).map((id) => choice(id, firstLevel))) : null;
 
   // The class's rolls first, then the kindred's (cs-2: added to the class's).
@@ -688,6 +699,24 @@ export function rowAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, 
   return row.spells.every((s) => others.has(s.id));
 }
 
+/**
+ * The class's roll table when it holds the same powers as the `known` group (#2379: one glamour rolled at level 1, the
+ * next at a later level): the group is then drawn as that table, not as Pick rows. Null when any row or option differs.
+ */
+export function knownOnTable(plan: FirstSpellsPlan): Extract<RollGroup, { rows: RollRow[] }> | null {
+  const options = new Set(plan.cantrips?.options.map((o) => o.id));
+  if (options.size === 0) return null;
+  const same = (rows: RollRow[]) => rows.every((r) => r.spells.length === 1 && options.has(r.spells[0]!.id)) && new Set(rows.map((r) => r.spells[0]!.id)).size === options.size;
+  return plan.rolls.find((g): g is Extract<RollGroup, { rows: RollRow[] }> => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
+}
+
+/** A power of the `known` group the character has from elsewhere on the step, while the group still has one they don't. */
+export function knownAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, id: string): boolean {
+  if (picks.cantrips.includes(id)) return false;
+  const others = bookOf(plan, { ...picks, cantrips: [] });
+  return others.includes(id) && !!plan.cantrips?.options.some((o) => !others.includes(o.id) && !picks.cantrips.includes(o.id));
+}
+
 /** What a tap on a group's row answers when it can't pick: given, full ("1 of 1 picked · take one off to pick another"). Null: it picks. */
 export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group: 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey, id: string): string | null {
   if (group === 'given') return `Given by your ${plan.kindredGiven.some((s) => s.id === id) && !plan.given.some((s) => s.id === id) ? 'kindred' : 'class'}: always ${plan.magic ? 'yours' : 'in your book'}.`;
@@ -714,6 +743,7 @@ export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group
   if (taken.length >= count) return `${taken.length} of ${count} picked: take one off to pick another.`;
   // A spell the roll or the given ones already put in the book.
   if (group === 'choose' && bookOf(plan, { ...picks, chosen: [] }).includes(id)) return 'Already yours: pick another.';
+  if (group === 'cantrips' && knownAlreadyYours(plan, picks, id)) return `Already yours: ${knownOnTable(plan) ? 'roll again' : 'pick another'}.`;
   return null;
 }
 

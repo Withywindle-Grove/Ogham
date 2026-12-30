@@ -53,9 +53,10 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
-import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
+import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingPopUps, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
@@ -98,6 +99,8 @@ export interface WaitingForYouProps {
    * goes, and never a waiting encounter card hidden behind a slow read (the #785 reviews).
    */
   quiet?: boolean;
+  /** A section heading over one raised tile, thin lines between what waits (the Players page, #2461). */
+  raised?: boolean;
 }
 
 /**
@@ -121,11 +124,11 @@ function HostedWaiting(props: WaitingForYouProps) {
   const fed = useWaitingFeed()?.playersFed ?? false;
   const reading = useWaitingState()?.playersReading ?? false;
   if (!panel?.hosting) return null;
-  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} />;
+  if (fed) return <WaitingPanel quiet={props.quiet ?? false} loading={reading} raised={props.raised ?? false} />;
   return (
     <>
       <PlayersWaitingSource {...props} />
-      <WaitingPanel quiet={props.quiet ?? false} loading={reading} />
+      <WaitingPanel quiet={props.quiet ?? false} loading={reading} raised={props.raised ?? false} />
     </>
   );
 }
@@ -173,20 +176,23 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   const logVersion = useLogVersion();
   // logVersion: an undo from the log reloads the list.
   const load = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
-    if (!inventory || !carriers) return null;
-    return inventory.lines
-      .filter((l) => l.approval === 'pending')
-      .flatMap((line) => {
-        const carrier = carriers.find((c) => (c.actorId ? c.actorId === line.actorId : c.locationId === line.locationId));
-        return carrier ? [{ line, carrier }] : [];
-      });
+    const inventory = await inventoryNow(db, campaign.id);
+    if (!inventory) return null;
+    const pending = inventory.lines.filter((l) => l.approval === 'pending');
+    // Who carries them is read only while one waits (#2304).
+    const carriers = pending.length > 0 ? await loadCarriers(db, campaign.id) : [];
+    if (!carriers) return null;
+    return pending.flatMap((line) => {
+      const carrier = carriers.find((c) => (c.actorId ? c.actorId === line.actorId : c.locationId === line.locationId));
+      return carrier ? [{ line, carrier }] : [];
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, campaign.id, logVersion]);
 
   const loadBases = useCallback(async () => {
-    const [inventory, carriers] = await Promise.all([inventoryNow(db, campaign.id), loadCarriers(db, campaign.id)]);
-    const list = (inventory?.lines ?? []).filter(waitingForBase).flatMap((line) => {
+    const unbased = ((await inventoryNow(db, campaign.id))?.lines ?? []).filter(waitingForBase);
+    const carriers = unbased.length > 0 ? await loadCarriers(db, campaign.id) : [];
+    const list = unbased.flatMap((line) => {
       const carrier = (carriers ?? []).find((c) => c.actorId === line.actorId);
       const choices = baseArmourChoices(line.details.armour);
       return carrier && choices ? [{ line, carrier, choices }] : [];
@@ -451,20 +457,18 @@ function KindMark({ kind, mark = null, size }: { kind: WaitingKind; mark?: Waiti
  * as one-line rows, "N more" past four, "Nothing waits." when empty. `loading`: its own list is still being read (it
  * says "Opening…" under what else waits, and, when `quiet`, stays out while nothing else waits).
  */
-export function WaitingPanel({ quiet = false, loading = false }: { quiet?: boolean; loading?: boolean }) {
+export function WaitingPanel({ quiet = false, loading = false, raised = false }: { quiet?: boolean; loading?: boolean; raised?: boolean }) {
   const panel = useWaitingState();
+  const popup = useWaitingPopUps()?.popup;
   if (!panel) return null;
   const { view, items, openRow: open, act } = panel;
   // "N more" opens the first it holds after the open one (wrapping round), so taps on it go through them all.
   const at = (id: string) => items.findIndex((i) => i.id === id);
   const nextHeld = (ids: string[]) => ids.find((id) => at(id) > (view.openId ? at(view.openId) : -1)) ?? ids[0]!;
-  const hidden = quiet && view.empty;
-  return (
-    <section className="waiting-card" aria-label="Waiting for you" hidden={hidden}>
-      <div className="waiting-card__head">
-        <h2 className="waiting-card__title">Waiting for you</h2>
-        {view.count && <span className="waiting-card__count">{`${view.count.open} of ${view.count.total}`}</span>}
-      </div>
+  // While the open Notices holds the cards, no heading and no empty tile stand on the page behind it (#2484).
+  const hidden = (quiet && view.empty) || (raised && popup === 'notices');
+  const rows = (
+    <>
       {view.empty && !loading && <p className="waiting-card__none">Nothing waits.</p>}
       {view.entries.map((entry) =>
         'card' in entry ? (
@@ -491,6 +495,15 @@ export function WaitingPanel({ quiet = false, loading = false }: { quiet?: boole
           Opening…
         </p>
       )}
+    </>
+  );
+  return (
+    <section className={raised ? 'waiting-card waiting-card--raised' : 'waiting-card'} aria-label="Waiting for you" hidden={hidden}>
+      <div className="waiting-card__head">
+        {raised ? <SectionHeading level={2}>Waiting for you</SectionHeading> : <h2 className="waiting-card__title">Waiting for you</h2>}
+        {view.count && <span className="waiting-card__count">{`${view.count.open} of ${view.count.total}`}</span>}
+      </div>
+      {raised ? <div className="waiting-card__tile tile-surface">{rows}</div> : rows}
     </section>
   );
 }

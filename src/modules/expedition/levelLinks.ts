@@ -5,7 +5,7 @@ import type { AreaFields } from './areas.ts';
 import type { Square } from './dungeonMaps.ts';
 import { levelOf, type LevelPlace } from './levelFile.ts';
 import type { LevelRoom } from './levelMap.ts';
-import { renamesIn } from './renamedPlaces.ts';
+import { isHiddenWay } from './packWays.ts';
 import type { SquarePoint } from './vttReader.ts';
 
 /**
@@ -24,32 +24,6 @@ export interface LevelLink {
   oneWay: boolean;
   /** A secret or hidden route the players were not shown. */
   hidden: boolean;
-}
-
-/** What the big map reads of a route. */
-export const ROUTE_FIELDS = ['from', 'to', 'type', 'hidden', 'oneWay', 'door', 'fromSquare', 'toSquare'] as const;
-
-/** The routes as the GM reads them, each marked `hidden` when the pack keeps any of `ROUTE_FIELDS` for the GM: the
- *  readable part (`open`) then says something else. A way players can't read whole is no open way. Pure. */
-export function keptAsHidden<R extends { id: string; data: Record<string, unknown> }>(whole: readonly R[], open: readonly { id: string; data: Record<string, unknown> }[]): R[] {
-  const openOf = new Map(open.map((r) => [r.id, r.data]));
-  const same = (r: R) => ROUTE_FIELDS.every((f) => JSON.stringify(r.data[f]) === JSON.stringify(openOf.get(r.id)?.[f]));
-  return whole.map((r) => (same(r) ? r : { ...r, data: { ...r.data, hidden: true } }));
-}
-
-/** The id a place goes by now, for an id as the pack writes it: without its blanks, and through the pack's renames
- *  (`replaces`, #546); null for no id. `locations`: every place of the pack, with its `replaces`. Pure. */
-export function idNow(locations: readonly { packEntryId: string; data: Record<string, unknown> }[]): (id: unknown) => string | null {
-  const renames = renamesIn(locations.map((row) => ({ pack_entry_id: row.packEntryId, replaces: row.data.replaces })));
-  return (id) => {
-    const written = typeof id === 'string' ? id.trim() : '';
-    return renames.get(written) ?? (written || null);
-  };
-}
-
-/** A route with both its ends under the ids their places go by now (`idNow`). Pure. */
-export function withEndsNow<R extends { data: Record<string, unknown> }>(route: R, now: (id: unknown) => string | null): R {
-  return { ...route, data: { ...route.data, from: now(route.data.from), to: now(route.data.to) } };
 }
 
 /** The level of a place inside the dungeon that is on none of these levels: no way from it opens anything, as the app
@@ -119,7 +93,7 @@ export function levelLinks(
     if (!route) return [];
     const from = end(route.from, route.fromSquare);
     const to = end(route.to, route.toSquare);
-    const hidden = (row.data.type === 'secret' || route.hidden) && !shown.has(route.id);
+    const hidden = isHiddenWay(row.data) && !shown.has(route.id);
     if ((!from && !to) || (from?.level === to?.level && !hidden)) return [];
     return [{ from, to, oneWay: route.oneWay, hidden }];
   });

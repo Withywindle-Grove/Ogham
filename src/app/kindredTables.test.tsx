@@ -15,6 +15,7 @@ import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openMenuItem } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { tableOf, type CharacterDetails, type CreationTable } from '../modules/characters/kindredTables.ts';
 import { CreationLeave } from '../ui/creation.tsx';
@@ -138,11 +139,11 @@ describe('the Name field’s roll (cs-1)', () => {
     // The only box is the typed roll (any table with a die, #571 round 3); the row is still the tap.
     expect(within(sheet).getAllByRole('textbox').map((box) => box.id)).toEqual([within(sheet).getByLabelText('What you rolled').id]);
     // In the book's style (cs-7, dec-10 D; 19-D2): the part's title bar, a head row naming the die, the rows one banded
-    // block; the parts are the two-sided switch, its chosen side marked without a tick (ds-1d).
+    // block; the parts are the row of choices (#2322), its chosen part pressed.
     const head = sheet.querySelector('.book-tap-head')!;
     expect(head.querySelector('.book-tap-head__bar')?.textContent).toBe(within(sheet).getByRole('group', { name: 'Parts of the name' }).querySelector('[aria-pressed="true"]')?.textContent);
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
-    expect(sheet.querySelector('.button-row--switch')).not.toBeNull();
+    expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
     await user.click(within(sheet).getByRole('radio', { name: /^2 Mudfoot/ }));
     // Marked only: the typed name stays until Use this name.
@@ -240,7 +241,7 @@ describe('the trinket in Gear (cs-1)', () => {
     // Said from Take it (92-8); its pop-up takes the next tap, so it is closed first.
     expect(await tipSays('Mark a row first.')).toBeTruthy();
     await closeTip(user);
-    await user.click(within(sheet).getByRole('radio', { name: /^11 to 12 A pebble that is always warm/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^11–12 A pebble that is always warm/ }));
     // Marked, not taken.
     expect(tamLines()).toEqual([]);
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
@@ -255,13 +256,13 @@ describe('the trinket in Gear (cs-1)', () => {
     await user.click(screen.getByRole('button', { name: /^Trinket \(Stone kin\): Rolled 11/ }));
     sheet = await screen.findByRole('dialog', { name: 'Trinket' });
     expect(within(sheet).getByRole('radio', { name: /A pebble that is always warm/ }).getAttribute('aria-checked')).toBe('true');
-    await user.click(within(sheet).getByRole('radio', { name: /^1 to 2 A reed whistle that only frogs can hear/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^1–2 A reed whistle that only frogs can hear/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(tamLines().map((l) => l.name)).toEqual(['A pebble that is always warm']);
     // Change again, mark another row and Take it: it replaces the trinket, one trinket in the pack.
     await user.click(screen.getByRole('button', { name: /^Trinket \(Stone kin\): Rolled 11/ }));
     sheet = await screen.findByRole('dialog', { name: 'Trinket' });
-    await user.click(within(sheet).getByRole('radio', { name: /^1 to 2 A reed whistle that only frogs can hear/ }));
+    await user.click(within(sheet).getByRole('radio', { name: /^1–2 A reed whistle that only frogs can hear/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
     await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A reed whistle that only frogs can hear']));
     // Undo on the toast: the pebble again.
@@ -270,6 +271,41 @@ describe('the trinket in Gear (cs-1)', () => {
     // Next never waits for a trinket: it's in the pack already, or the player leaves it.
     await pastGear(user);
     await screen.findByRole('heading', { name: 'Details' });
+  });
+
+  // Purpose (#2036): the character's record and the pack always name the same trinket. A change whose save fails keeps
+  // the old one in both, and the new one is not in the pack; the next Take it swaps them.
+  it('a change of trinket whose save fails keeps the old one, in the pack and on the record', async () => {
+    fenWorld();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toGear(user, 'Stone kin');
+    const swap = async (row: RegExp) => {
+      await user.click(screen.getByRole('button', { name: /^(Open Trinket|Trinket) \(Stone kin/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Trinket' });
+      await user.click(within(sheet).getByRole('radio', { name: row }));
+      await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
+    };
+    const onRecord = () => (tam().creation as { trinket?: { text: string; lineId: string } }).trinket;
+    await swap(/^11–12 A pebble that is always warm/);
+    await waitFor(() => expect(onRecord()?.text).toBe('A pebble that is always warm'));
+    const pebble = onRecord()!.lineId;
+    let broken = true;
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { update: (v: Record<string, unknown>) => { failing: (error: { message: string }) => unknown } };
+      const update = query.update.bind(query);
+      if (table === 'actors') query.update = (v) => (broken && 'creation' in v ? update(v).failing({ message: 'The connection dropped.' }) : update(v)) as ReturnType<typeof update>;
+      return query;
+    }) as never);
+    await swap(/^1–2 A reed whistle that only frogs can hear/);
+    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A pebble that is always warm']));
+    expect(onRecord()).toMatchObject({ text: 'A pebble that is always warm', lineId: pebble });
+    broken = false;
+    await swap(/^1–2 A reed whistle that only frogs can hear/);
+    await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A reed whistle that only frogs can hear']));
+    expect(onRecord()?.text).toBe('A reed whistle that only frogs can hear');
   });
 
   it('bog folk have no trinket table, so no trinket row', async () => {
@@ -367,7 +403,7 @@ describe('the Details step (cs-1)', () => {
     await user.click(roll);
     const about = await screen.findByRole('dialog', { name: 'Rolling at the table' });
     expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
-    await user.click(within(about).getByRole('button', { name: 'Got it' }));
+    await user.click(within(about).getByRole('button', { name: 'Close' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });
@@ -515,8 +551,7 @@ describe('the details on the sheet (cs-1: all editable later from the sheet)', (
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-    await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
+    await openMenuItem(user, 'Full character sheet');
     // The Combat block is gone (plan m5b-sheet-revised A1); the sheet is open once its Level row is there.
     await screen.findByRole('region', { name: 'Level' });
     return user;

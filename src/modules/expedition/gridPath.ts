@@ -73,8 +73,9 @@ function meet(p1x: number, p1y: number, p2x: number, p2y: number, q1x: number, q
 }
 
 /**
- * The grid the party walks (review of PR 972, finding 5; hard rule 5): the walls, and each secret door not found yet
- * (`unfound`, its index in `doors`) as a wall too, so a walked path never gives one away. Other doors never block.
+ * The grid the party walks (review of PR 972, finding 5; hard rule 5): the walls, and each door of `unfound` (its index
+ * in `doors`) as a wall too, so a walked path never goes through one. Other doors never block. For the GM's own marker
+ * these are the doors known to be secret (`walled`), for what players are sent every door kept from them.
  */
 export function walkGrid(level: GridShape & { doors: readonly Pick<GridDoor, 'line'>[] }, unfound: ReadonlySet<number>): OpenGrid {
   return openGrid({ width: level.width, height: level.height, walls: [...level.walls, ...level.doors.filter((_, i) => unfound.has(i))] });
@@ -120,6 +121,24 @@ export function canStep(grid: OpenGrid, from: Square, to: Square): boolean {
   const back = FORWARD.findIndex(([fx, fy]) => fx === -dx && fy === -dy);
   return (grid.shut[to[1] * grid.width + to[0]]! & (1 << back)) === 0;
 }
+
+/** The same grid with every step open that isn't between two squares of `known` (their indexes, row by row). */
+export function openBeyond(grid: OpenGrid, known: ReadonlySet<number>): OpenGrid {
+  const { width, height } = grid;
+  const shut = grid.shut.map((bits, at) => {
+    if (bits === 0) return 0;
+    if (!known.has(at)) return 0;
+    return FORWARD.reduce((kept, [dx, dy], bit) => {
+      const [x, y] = [(at % width) + dx, Math.floor(at / width) + dy];
+      const both = x >= 0 && x < width && y < height && known.has(y * width + x);
+      return both ? kept : kept & ~(1 << bit);
+    }, bits);
+  });
+  return { width, height, shut };
+}
+
+/** Two readings of one grid as one: a step that either shuts is shut. */
+export const shutWhereEither = (a: OpenGrid, b: OpenGrid): OpenGrid => ({ ...a, shut: a.shut.map((bits, at) => bits | b.shut[at]!) });
 
 /** The answer: the squares moved into (the start left out, the last where the marker stops), or why there is none. */
 export type GridPath =

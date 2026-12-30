@@ -1,0 +1,39 @@
+/* The time row (page 97, 97-G3, 97-G77, 97-H32): the number between − and +, then the units (the row of choices), then
+   the eye. */
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* Below zero too (97-G4): room for the minus and three figures, clear of − and +. */
+.time-row--signed .stepper__value {
+  min-inline-size: 88px;
+}
+
+.time-row__units {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* The eye's place stays when it is not drawn, so the group does not move. */
+.time-row__end {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-inline-size: var(--tap-step);
+}
+
+/* A phone (97-H32): the number and the eye on one line, the units under them. */
+@media (max-width: 699px) {
+  .time-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .time-row__units {
+    order: 1;
+    flex-basis: 100%;
+  }
+}

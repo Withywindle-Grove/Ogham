@@ -1,4 +1,4 @@
-/* Foes' XP (LU13; page 86, 86-A2 to A4, 86-P1): its parts 12 px apart, as the Party XP pop-up's; the pack's own words in
+/* The XP tab of Resolve encounter (LU13; page 86, 86-A2 to A4; page 97, 97-G20): its parts 12 px apart; the pack's own words in
    italic; each foe's XP each, and a dice count's average line, quiet under it. */
 .foes-xp {
   display: flex;
@@ -20,7 +20,7 @@
   font-style: italic;
 }
 
-/* How many: the stepper at the column's start (86-A2), its average line wrapping under it rather than widening the table. */
+/* Defeated: the stepper at the column's start (86-A2), its average line wrapping under it rather than widening the table. */
 .foes-xp__table td:nth-child(2) {
   text-align: start;
   white-space: normal;
@@ -30,29 +30,109 @@
   max-inline-size: calc(var(--space-8) * 3);
 }
 
-/* On a phone (86-P1) the table keeps its three columns: a long foe's name breaks between syllables, and the stepper's
-   parts sit closer, its box as wide as three digits, so a seven-digit row's XP still shows whole at 375 px (86-A4). */
+/* On a phone the pill has no room beside the foe's name (#2477): a row takes two lines, the name first, then the pill
+   at the left and its XP at the right; the heads keep one line, each over its own part. Measured in the text's own size,
+   so Larger text stacks sooner. The table's roles are written out (BookTable), so it still reads as a table. */
 .foes-xp {
   container-type: inline-size;
 }
 
 @container (max-width: 26em) {
+  .foes-xp__table,
+  .foes-xp__table :is(thead, tbody) {
+    display: block;
+  }
+
+  .foes-xp__table tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: var(--line-hair) solid var(--rule);
+  }
+
+  .foes-xp__table thead tr {
+    border-bottom: var(--line-control) solid var(--ink);
+  }
+
+  .foes-xp__table tbody tr {
+    padding-block: var(--space-1);
+  }
+
+  /* The last row's shade is the whole row's, its padding too; no line under it. */
+  .foes-xp__table tbody tr:last-child {
+    border-bottom: 0;
+    background: var(--book-band);
+  }
+
+  .foes-xp__table :is(th, td):is(:first-child, :nth-child(2), :last-child) {
+    border-bottom: 0;
+    padding-inline: var(--space-2);
+  }
+
+  .foes-xp__table td:first-child {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+  }
+
+  /* "Defeated" stands over the middle of the pill: − is under "Foe", the number and + under this one's box. */
+  .foes-xp__table th:first-child {
+    inline-size: var(--tap-hp);
+    box-sizing: border-box;
+  }
+
+  .foes-xp__table th:nth-child(2) {
+    inline-size: calc(var(--tap-hp) + var(--tap));
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  /* One width for every pill, also beside a seven-digit sum (a little less there with Larger text), so each + stands
+     under the last. */
+  .foes-xp__table .typed-stepper__input {
+    flex-basis: calc(var(--tap-step) + var(--space-6));
+    inline-size: calc(var(--tap-step) + var(--space-6));
+  }
+
+  /* The least a whole pill needs with three figures of Larger text: beside a sum that leaves less, the XP takes a line
+     of its own. */
+  .foes-xp__table td:nth-child(2) {
+    flex: 1 0 calc(2 * var(--tap-hp) + var(--tap-step) + var(--space-3) + var(--space-1) + 2 * var(--space-2));
+    box-sizing: border-box;
+  }
+
+  .foes-xp__table :is(th, td):last-child {
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  /* The XP stands beside the pill, not beside the pill and the line under it. */
+  .foes-xp__table td:last-child {
+    align-content: center;
+    block-size: calc(var(--tap-step) + 2 * var(--space-1));
+    box-sizing: border-box;
+  }
+
+  /* A foe with no XP has no pill: its 0 stands beside its name. */
+  .foes-xp__table tr:has(> td:nth-child(2):empty) > td:first-child {
+    flex: 1 0 0;
+  }
+
+  .foes-xp__table td:nth-child(2):empty {
+    display: none;
+  }
+
   .foes-xp__foe {
     hyphens: auto;
     overflow-wrap: anywhere;
   }
 
-  .foes-xp__table .typed-stepper {
-    gap: var(--space-1);
+  /* As wide as its cell, so the pill gives way beside a long sum in Safari too: there a pill in a box that is only as
+     wide as the pill itself keeps its whole width. */
+  .foes-xp__table .average-stepper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .foes-xp__table .typed-stepper__input {
-    inline-size: calc(var(--space-7) + var(--space-2));
+  .foes-xp__table .average-stepper__line {
+    max-inline-size: none;
   }
-}
-
-/* No XP at the start, Add N XP at the end, on one row (86-A2; 86-P1 on a phone). */
-.dialog__actions.foes-xp__foot {
-  /* The foot is one button group (#1330): it fills the row. */
-  display: block;
 }

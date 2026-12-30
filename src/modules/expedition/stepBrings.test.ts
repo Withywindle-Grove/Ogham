@@ -75,23 +75,25 @@ describe('what falls due with a step', () => {
   // Purpose 2 (a fault of 2026-11-03: the turn named was one lower than the turn the band reads).
   it('a check that names turn 5 as its next falls due when the band reads turn 5, not before', async () => {
     const s = stepAsker(world, await withBells());
+    /** The turn the band reads after a step: turn 1 stands at 0. */
+    const bandTurn = (step: Stepped) => dueStep(movedBy(step).at, 0, TURN);
     await s.ask();
     const due = await s.ask();
-    expect(movedBy(due).toasts.at(-1)!.text).toBe('Creeping, turn 3.');
+    expect(bandTurn(due)).toBe(3);
     expect(dueStep(bells(due)!.nextAt!, 0, TURN)).toBe(5);
     const fourth = await s.ask();
-    expect([movedBy(fourth).toasts.at(-1)!.text, bells(fourth)]).toEqual(['Creeping, turn 4.', undefined]);
+    expect([bandTurn(fourth), bells(fourth)]).toEqual([4, undefined]);
     const fifth = await s.ask();
-    expect(movedBy(fifth).toasts.at(-1)!.text).toBe('Creeping, turn 5.');
+    expect(bandTurn(fifth)).toBe(5);
     expect(bells(fifth)).toBeTruthy();
   });
 
   // Purpose 3.
   it('a setting’s rule that can’t be checked is a line on the card, and it is not "nothing due"', async () => {
     const t = await creeping({});
-    const step = await stepAsker(world, t).ask({ over: { skippedHooks: ['damp-boots'] } });
+    const step = await stepAsker(world, t).ask({ step: 'advanceBy', by: { value: 1, unit: 'turn' }, title: '1 turn', over: { skippedHooks: ['damp-boots'] } });
     expect(movedBy(step).lines.map((l) => [l.name, l.decision])).toEqual([["A rule couldn't be checked: damp-boots", 'info']]);
-    expect(movedBy(step).toasts.map((toast) => toast.text)).toEqual(['Creeping, turn 2.']);
+    expect(movedBy(step).toasts.map((toast) => toast.text)).toEqual(['Turn 2.']);
   });
 });
 
@@ -139,7 +141,7 @@ describe('the camp closed with a step', () => {
 
     const s = stepAsker(world, t);
     const step = await s.ask();
-    expect(step.did).toEqual(['say Fen trek, day 2.', 'send time.advance', 'saved time.advance']);
+    expect(step.did).toEqual(['sending','send time.advance', 'saved time.advance']);
     expect([t.clock(), t.travelDays(), applied()]).toEqual([DAY, ['1: 1'], [true]]);
     await s.undo(movedBy(step).undo);
     expect([t.clock(), t.travelDays(), applied()]).toEqual([0, ['1: 0'], [false]]);

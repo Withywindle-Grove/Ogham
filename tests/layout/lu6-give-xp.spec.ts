@@ -1,12 +1,13 @@
 // LU6 (#829; the level-up loop; frames 75-G1, 75-G2, 75-P5 and 75-P6 of
-// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): "Give XP or a level" under the
-// GM console's ⋯ (Time options), its pop-up with XP · A level, To, How much each and Why, and Give to with Party XP and
+// docs/design/mockups/december/75-level-up-loop-sitting-a.html, approved 2026-12-08): "Give XP or a level", behind
+// "Grant XP" in the Scene's ⋯ (Time options; #1670), its pop-up with XP · A level, To, How much each and Why, and Give to with Party XP and
 // the party's circles (`layout.html?as=gm&givexp=1`, src/testing/layoutHarness.tsx). Tablet 1180 × 820, the PC
 // 1440 × 900 and a phone 375 × 812, light and dark; `givexp=messy`: long names and 99,999 XP.
 // It saves pictures in test-results/layout-screens for sitting C to set beside the frames; not compared pixel by pixel.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { timeOption } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -21,8 +22,7 @@ async function openGive(page: Page, width: number, height: number, scheme: Schem
   await page.setViewportSize({ width, height });
   await page.goto(`/layout.html?as=gm&givexp=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
-  await page.getByRole('button', { name: 'Time options' }).click();
-  await page.getByRole('button', { name: 'Give XP or a level' }).click();
+  await timeOption(page, 'Grant XP');
   const pop = page.getByRole('dialog', { name: 'Give XP or a level' });
   await expect(pop).toBeVisible();
   await expect(pop.getByText(/^Wren.*, Odo, Sister Hale/)).toBeVisible();

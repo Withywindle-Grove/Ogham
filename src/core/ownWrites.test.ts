@@ -40,6 +40,25 @@ describe('this device’s own writes', () => {
     expect(isOwnRequest(id)).toBe(true);
   });
 
+  // A command that says which row it wrote tells the listeners its table, so a part that reads one table alone can read
+  // it at once (#2304); a command that says nothing, and one that failed, name no table.
+  it('tells the listeners the table a command says it wrote, and none for one that failed', async () => {
+    const setSeason = defineCommand({
+      name: 'test.setSeason',
+      target: () => ({}),
+      allowed: () => true,
+      wrote: () => ({ table: 'campaigns', id: 'reedmouth' }),
+      run: async (_db: Db, _user, input: { works: boolean }) => (input.works ? ok('set') : { ok: false as const, reason: 'failed' as const, message: 'No answer.' }),
+    });
+    const tables: (string | undefined)[] = [];
+    const stop = onOwnWrite((_id, table) => void tables.push(table));
+    const registry = registryWith(setSeason);
+    await runCommand(registry, db, player, setSeason, { works: true });
+    await runCommand(registry, db, player, setSeason, { works: false });
+    stop();
+    expect(tables).toEqual(['campaigns', undefined]);
+  });
+
   // A command that failed may still have changed something before it failed: the screens reload all the same.
   it('a logged command that throws still tells the listeners', async () => {
     const explodes = defineCommand({

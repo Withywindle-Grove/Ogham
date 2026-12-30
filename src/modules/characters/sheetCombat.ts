@@ -65,14 +65,19 @@ export function levelCaption(xp: number | null, level: number, xpTable: Record<s
   return next === null ? `${xp.toLocaleString('en')} XP` : `${xp.toLocaleString('en')} / ${next.toLocaleString('en')} XP`;
 }
 
+/** The experience the next level starts at; null at the table's top or without a table. */
+export function nextLevelXp(level: number, xpTable: Record<string, unknown> | null): number | null {
+  const rows = (Array.isArray(xpTable?.levels) ? xpTable.levels : []).filter(isRecord);
+  return num(rows.find((r) => r.level === level + 1)?.xp);
+}
+
 /**
  * Level's caption on the players' standard (plan m5b-players-screens-standard D): the same figures as `levelCaption`
  * in words, "120 of 2,000 experience"; the experience alone at the top or without a table.
  */
 export function levelExperience(xp: number | null, level: number, xpTable: Record<string, unknown> | null): string {
   if (xp === null) return '';
-  const rows = (Array.isArray(xpTable?.levels) ? xpTable.levels : []).filter(isRecord);
-  const next = num(rows.find((r) => r.level === level + 1)?.xp);
+  const next = nextLevelXp(level, xpTable);
   return next === null ? `${xp.toLocaleString('en')} experience` : `${xp.toLocaleString('en')} of ${next.toLocaleString('en')} experience`;
 }
 

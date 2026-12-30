@@ -1,7 +1,7 @@
 // The calendar start (ruled 2026-10-29; docs/04 calendarStart, 05 "Seasons, weather and the calendar", 06 Time
 // line). Until it's set, the time strip reads "Day N" with a quiet Set date › for the GM; nothing blocks.
-//   * CalendarStartForm: the month and the day the campaign's clock starts on. The same form serves Set date › on
-//     Scene and Calendar start in Rules for this campaign. A pack's `calendar.defaultStart` prefills it.
+//   * CalendarStartForm: the month and the day the campaign's clock starts on. Calendar start in Rules
+//     for this campaign; on Scene the date is set in SetDateSheet.tsx. A pack's `calendar.defaultStart` prefills it.
 //   * WhichSeason: the first step that needs the season asks "Which season?" with one chip per season; a tap makes
 //     the day the advance lands on that season's first day (today, outside an advance), the start worked back from
 //     the clock (ruled 2026-10-30; editable later). "Not
@@ -9,9 +9,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { CalendarMonth, CalendarStart } from '../modules/expedition/clock.ts';
 import type { StartTime } from '../modules/expedition/play.ts';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { ActionBar, Chip, InfoButton, OptionRow, StackedButton } from '../ui/parts.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { ActionBar, Chip, InfoButton } from '../ui/parts.tsx';
 import './SceneTime.css';
 
 /**
@@ -28,7 +27,7 @@ export function startWords(months: readonly CalendarMonth[], start: CalendarStar
 /** The time step's how-to words, behind their ⓘ (#1133 R4-6, R4-7, R4-8, Francis 2026-12-19). */
 export const START_WORDS = {
   season: 'This step reads the season. Pick it, and today becomes its first day; change the date later in Rules for this campaign.',
-  moved: 'The clock has moved since, so this only shows. To change the time, use Advance by → To a time on Scene.',
+  moved: 'The clock has moved since, so this only shows. To change the time, use Advance time on Scene.',
   notMoved: "The time the adventure's first day starts. The clock hasn't moved yet, so setting it puts the clock there.",
 } as const;
 
@@ -139,9 +138,11 @@ export function WhichSeason({
           </Chip>
         ))}
       </div>
-      <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
-        Not now
-      </button>
+      <div className="dialog__actions">
+        <button type="button" className="button-secondary button-secondary--small" onClick={onNotNow}>
+          Not now
+        </button>
+      </div>
     </Dialog>
   );
 }
@@ -150,7 +151,7 @@ export function WhichSeason({
  * The first day's start time (B13; ruled 2026-11-01, g1's scope check, option A), in Rules for this campaign's Time
  * and calendar group. While the clock hasn't moved (Day 1, no expedition, no advances), saving it puts the clock at
  * that time (logged); once the clock has moved, the start time only shows, and the way to change the time is Advance
- * by… → To a time. The hour runs to the campaign's day length, the minute to its hour.
+ * time. The hour runs to the campaign's day length, the minute to its hour.
  */
 export function StartTimeForm({
   start,
@@ -217,9 +218,8 @@ export function StartTimeForm({
 }
 
 /**
- * The hour play starts, as the sheets ask it (mc-25; the lead, 2026-11-15): today's Hour and Minute, everywhere. Dawn,
- * noon and dusk as three stacked buttons with their icons wait until a setting carries them (no pack-format field
- * names them yet). This is the one place that choice is made: the Start session sheet asks the hour through it too.
+ * The start time's Hour and Minute in Rules for this campaign, two plain boxes until that page's redraw. Set the date
+ * (SetDateSheet.tsx) asks the same two in the standard look.
  */
 export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void; /** An ⓘ after the fields (#1133 R4-8). */ info?: ReactNode }) {
   const hourId = useId();
@@ -237,121 +237,5 @@ export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour
       </label>
       {info}
     </div>
-  );
-}
-
-/**
- * Set the date (S10; st-3; page 16, T6), the band's date line while it is unset: one sheet for the day, the month and
- * the hour play starts, asking only what isn't known (mc-24). The day is a field; the month is one field that opens a
- * sheet of the calendar's months in order (a tap picks one); the hour is today's Hour and Minute (`StartHourFields`),
- * asked only while the clock hasn't moved (once it has, the time changes through Advance by…). Its one accent is the
- * stacked "Set the date". Today's options are kept: a pack's default start prefills it; a day past the month's last
- * names one of its extra days.
- */
-export function SetDateSheet({
-  months,
-  start,
-  time,
-  hoursInDay,
-  minutesInHour,
-  over,
-  onSave,
-  onClose,
-}: {
-  months: readonly CalendarMonth[];
-  /** Whether the date is asked, and what it starts at (what it's set to, the pack's default, or null for the year's first day). */
-  start: { ask: false } | { ask: true; from: CalendarStart | null };
-  /** The start time to ask (the saved one, or the default); null when it isn't asked (the clock has moved). */
-  time: StartTime | null;
-  hoursInDay: number;
-  minutesInHour: number;
-  over?: string;
-  /** Resolves true when saved; the sheet then closes. */
-  onSave: (next: { date: CalendarStart | null; time: StartTime | null }) => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const dayId = useId();
-  const asksDate = start.ask && months.length > 0;
-  const from = start.ask ? start.from : null;
-  const [month, setMonth] = useState(from?.month ?? 1);
-  const [day, setDay] = useState(String(from?.day ?? 1));
-  const [hour, setHour] = useState(String(time?.hour ?? 0));
-  const [minute, setMinute] = useState(String(time?.minute ?? 0).padStart(2, '0'));
-  const [picking, setPicking] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const chosen = months[month - 1];
-  const monthName = chosen?.name ?? `Month ${month}`;
-
-  async function save() {
-    const date = asksDate ? checkStart(months, month, day) : null;
-    if (date && 'problem' in date) return setProblem(date.problem);
-    const at = time ? checkStartTime(hour, minute, hoursInDay, minutesInHour) : null;
-    if (at && 'problem' in at) return setProblem(at.problem);
-    setProblem(null);
-    if (await onSave({ date, time: at })) onClose();
-  }
-
-  return (
-    <SheetScope.Provider value>
-      <Dialog label="Set the date" over={over} onClose={onClose}>
-        <div className="top-sheet calendar-start">
-          {asksDate && (
-            <>
-              <div className="top-sheet__field">
-                <label className="label" htmlFor={dayId}>
-                  Day
-                </label>
-                <input id={dayId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={day} onChange={(e) => setDay(e.target.value)} />
-              </div>
-              <div className="top-sheet__field">
-                <span className="label" aria-hidden="true">
-                  Month
-                </span>
-                <button type="button" className="field__input set-date__month" aria-label={`Month: ${monthName}. Change`} onClick={() => setPicking(true)}>
-                  <span className="set-date__month-name">{monthName}</span>
-                  <Icon name="chevron" size={20} />
-                </button>
-              </div>
-            </>
-          )}
-          {time && (
-            <div className="top-sheet__field">
-              <span className="label" aria-hidden="true">
-                The hour play starts
-              </span>
-              <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} />
-            </div>
-          )}
-          {problem && (
-            <p className="form-error" role="alert">
-              {problem}
-            </p>
-          )}
-          <div className="top-sheet__foot">
-            <StackedButton icon="calendar" label="Set the date" variant="primary" onClick={() => void save()} />
-          </div>
-        </div>
-        {picking && (
-          <Dialog label="Month" over="Set the date" onClose={() => setPicking(false)}>
-            {/* The calendar's months in order; a tap picks one and closes (st-3). A long calendar scrolls. */}
-            <div className="set-date__months" role="radiogroup" aria-label="Months">
-              {months.map((m, i) => (
-                <OptionRow
-                  key={`${i}-${m.name}`}
-                  compact
-                  name={m.name}
-                  summary={m.season ?? ''}
-                  selected={month === i + 1}
-                  onPick={() => {
-                    setMonth(i + 1);
-                    setPicking(false);
-                  }}
-                />
-              ))}
-            </div>
-          </Dialog>
-        )}
-      </Dialog>
-    </SheetScope.Provider>
   );
 }

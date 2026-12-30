@@ -5,12 +5,13 @@
 // each and as what. It reads only stored ids (04: a character's classes, kindred, spell book and prepared spells,
 // creation's patron, list fields fed by a trait list, held items' source entry; a pack link's option choices; a
 // place's pack link), which the GM's own reads already give; nothing here reaches a player's device.
+import { spellsKnown } from '../characters/spellBook.ts';
 import type { Choices } from './optionGate.ts';
 
 /** What a character or campaign uses an entry as. */
-export type UseAs = 'kindred' | 'class' | 'spell' | 'background' | 'patron' | 'item' | 'ruleChoice' | 'place';
+export type UseAs = 'kindred' | 'class' | 'spell' | 'background' | 'patron' | 'item' | 'condition' | 'ruleChoice' | 'place';
 
-/** One use of an entry: a character's (with `characterId`), or the campaign's own (a rule choice, a place). */
+/** One use of an entry: a character's (with `characterId`), or the campaign's own (a rule choice, a place, an item no character carries, a condition someone has). */
 export interface EntryUse {
   campaignId: string;
   campaignName: string;
@@ -32,7 +33,7 @@ export interface UsesCharacter {
   classes: unknown;
   /** actors.race_ref. */
   raceRef: string | null;
-  /** actors.spell_book: spell ids. */
+  /** actors.spell_book as stored, either shape (`spellsKnown` reads it: every spell of every book). */
   spellBook: unknown;
   /** The character_play row's `prepared` and `chosen` ([{ spell, level }]), or null without one. */
   play: { prepared: unknown; chosen: unknown } | null;
@@ -54,19 +55,22 @@ export interface UsesCampaign {
   packs: readonly { packId: string; optionChoices: Choices }[];
   /** places: those made from a pack location (`packId`, `packEntryId`); an undone one is left out. */
   places: readonly { name: string; packId: string | null; packEntryId: string | null; undone: boolean }[];
+  /** The soft pointers of the inventory lines no character carries (the Party Stash's, a cache's). Absent: not read. */
+  stash?: readonly { sourcePackId: string | null; sourceEntryId: string | null }[];
+  /** The condition ids of the statuses still on someone. A use of the campaign's, so no list names who. Absent: not read. */
+  conditions?: readonly string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
-const ids = (value: unknown) => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 
 /** Each stored id a character holds, keyed as the entries are, with what it is used as. */
 function characterKeys(character: UsesCharacter, campaign: UsesCampaign, packId: string | null): { key: string; as: UseAs; detail?: string; pick?: string }[] {
   const keys: { key: string; as: UseAs; detail?: string; pick?: string }[] = [];
   if (text(character.raceRef)) keys.push({ key: `race/${text(character.raceRef)}`, as: 'kindred' });
   for (const c of records(character.classes)) if (text(c.classRef)) keys.push({ key: `class/${text(c.classRef)}`, as: 'class' });
-  const spells = [...ids(character.spellBook), ...records(character.play?.prepared).map((s) => text(s.spell)), ...records(character.play?.chosen).map((s) => text(s.spell))];
+  const spells = [...spellsKnown(character.spellBook).map(text), ...records(character.play?.prepared).map((s) => text(s.spell)), ...records(character.play?.chosen).map((s) => text(s.spell))];
   for (const spell of spells) if (spell) keys.push({ key: `spell/${spell}`, as: 'spell' });
   const patron = isRecord(character.creation) && isRecord(character.creation.patron) ? text(character.creation.patron.id) : '';
   if (patron) keys.push({ key: `patron/${patron}`, as: 'patron' });
@@ -83,7 +87,7 @@ function characterKeys(character: UsesCharacter, campaign: UsesCampaign, packId:
 
 /**
  * Who uses each entry asked for ("<kind>/<id>"): its characters by what they use it as, and the campaigns' own uses (a
- * rule choice, a place made in play), in the order of the campaigns and characters given; an entry no one uses gives
+ * rule choice, a place made in play, an item in the stash, a condition someone has), in the order of the campaigns and characters given; an entry no one uses gives
  * an empty list. Only characters of the campaigns given count. With `packId`, the uses that store their pack (a held
  * item, a rule choice, a place) count only for that pack; the rest store a bare id and count whatever the pack.
  * A rule choice is keyed by the option id its pack link stores it under, which may be an old id the option has since
@@ -117,6 +121,8 @@ export function entryUses(
       if (place.undone || !place.packEntryId || (packId !== null && place.packId !== packId)) continue;
       add(`location/${place.packEntryId}`, { ...where, as: 'place', detail: place.name });
     }
+    for (const line of campaign.stash ?? []) if (line.sourceEntryId && (packId === null || line.sourcePackId === packId)) add(`item/${line.sourceEntryId}`, { ...where, as: 'item' });
+    for (const condition of campaign.conditions ?? []) add(`condition/${condition}`, { ...where, as: 'condition' });
   }
   return uses;
 }

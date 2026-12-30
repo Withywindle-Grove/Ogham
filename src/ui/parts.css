@@ -133,177 +133,6 @@
   background: var(--tint);
 }
 
-.button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* Button row, variant "grid" (fx2-24; page 72, 72-G1, P5): two equal columns 8 px apart, the rows going on past four;
-   an odd last button alone at the left. A name wraps inside its button, never past it; the chosen one is bold as well
-   as washed and edged (the switch's mark, as built). */
-.button-row--grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.button-row--grid > button {
-  min-width: 0;
-  min-height: var(--tap);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.button-row--grid > button[aria-pressed='true'] {
-  font-weight: var(--weight-bold);
-}
-
-/* Button row, variant "answers" (page 65, 65-3, 65-5 A): one row of equal buttons, each name on one line; a name that
-   doesn't fit turns the row into the vertical list (65-5 B, 65-13 A), measured in parts.tsx (useAnswerList). */
-.button-row--answers {
-  display: grid;
-  /* One equal column per answer, the count not read from a custom property (WebKit on a phone, review of #647). */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-
-.button-row--answers > button {
-  min-width: 0;
-  padding-inline: var(--space-1);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.button-row--answers.button-row--list {
-  grid-auto-flow: row;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.button-row--answers.button-row--list > button {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* The reaction rows (EN3b; page 65, 65-6, 65-12 D): the range at the left, the result in bold, its meaning under it. */
-.button-row--reaction > button {
-  display: grid;
-  grid-template-columns: 4em minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  min-block-size: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) var(--space-3);
-  text-align: start;
-}
-
-.button-row__range,
-.button-row__meaning {
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-}
-
-.button-row__range {
-  white-space: nowrap;
-}
-
-.button-row__words {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-}
-
-.button-row__result {
-  font-weight: var(--weight-bold);
-}
-
-.stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.stepper__step {
-  /* #1133 R3-51: the − and + icons centred. */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap-step);
-  min-height: var(--tap-step);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--button-fill);
-  font-size: var(--text-24);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.stepper__value {
-  min-width: 3ch;
-  text-align: center;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-24);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-
-/* The figure stepper (G-208, mockup december/29): a skill's figure between − and + ("2-in-6", "5+"), one width for
-   every figure of the list so the buttons line up, never broken. */
-.stepper--figure {
-  flex: none;
-}
-
-.stepper--figure .stepper__value {
-  min-inline-size: 6ch;
-  font-size: var(--text-20);
-  white-space: nowrap;
-}
-
-/* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
-.typed-stepper {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.typed-stepper__step {
-  flex: none;
-  min-inline-size: var(--tap);
-  min-block-size: var(--tap);
-  padding: 0 var(--space-1);
-}
-
-/* 64 px and never shrinking, so two digits never clip. */
-.typed-stepper__input {
-  flex: none;
-  inline-size: 64px;
-  min-block-size: var(--tap);
-  padding: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
-}
-
-.typed-stepper__input--wide {
-  inline-size: 96px;
-}
-
-/* The average stepper, untouched (final drafts A5): the average in the lighter weight, muted; the line under it says so. */
-.typed-stepper__input--average {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.typed-stepper__input::placeholder {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
 /* The toggle (ds-1, ds-1a, ds-1b; frame B of december/05-03, Francis's pick in ds-1c, 2026-11-12): the name at the left, the track at
    the right, the whole row one tap target. No state words: the knob's place and its mark (a cross off, a tick on)
    carry the state, never colour alone. Off: the track on the sheet with the control edge. On: the Selected wash with
@@ -381,6 +210,17 @@
   box-shadow: 0 0 var(--space-3) var(--line-hair) color-mix(in srgb, var(--glow-favoured) 70%, transparent);
 }
 
+/* The boxed switch (#1680; page 97, 97-G24): the row in a box, its name bold at the reading size, for switches side by
+   side. */
+.switch--boxed {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+}
+
 /* The bare switch (tg-1, frame P1 of december/14): the track alone, centred in a 44 px target, the row naming it. */
 .switch--bare {
   flex: none;
@@ -454,10 +294,11 @@
 .chip {
   min-height: var(--tap);
   min-width: var(--tap);
-  padding: 0 var(--space-3);
+  padding: var(--space-1) var(--space-4);
   border: var(--line-control) solid var(--control);
-  /* The square chit (R3-6, 2026-11-08: no pill-shaped chips anywhere). */
-  border-radius: var(--radius);
+  /* Round ends (std-1; page 105, 105-1). Half of one line's height, not the pill token: the same at one line, and the
+     curve keeps off the words of a name that wraps to three (100-P33). */
+  border-radius: calc(var(--tap) / 2);
   background: var(--sheet);
   font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
@@ -469,6 +310,7 @@
   box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
   background: var(--selected);
   color: var(--ink);
+  font-weight: var(--weight-book-name);
 }
 
 /* The traits as chips (tc-1 … tc-4): groups under a small heading, chips wrapping 8 px apart; a long name wraps
@@ -501,7 +343,6 @@
 
 .chip--trait {
   max-inline-size: 100%;
-  border-radius: var(--radius);
   overflow-wrap: anywhere;
   text-align: start;
   color: var(--ink);
@@ -548,7 +389,6 @@
 
 .tick-confirm__chips .chip {
   max-inline-size: 100%;
-  border-radius: var(--radius);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -583,7 +423,6 @@
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
   background: var(--sheet);
   color: var(--ink);
   font: inherit;
@@ -593,8 +432,9 @@
   cursor: pointer;
 }
 
-/* Several values sharing a line (a character's languages): square chits like every chip (R3-6). */
-.tap-value--pill {
+/* A value alone on its line is a box. Several that share a line (a character's languages) are chips, `.chip` with
+   its round ends. */
+.tap-value:not(.chip) {
   border-radius: var(--radius);
 }
 
@@ -809,7 +649,7 @@
   min-height: var(--tap);
   padding: 0 var(--space-4);
   border: var(--line-control) solid var(--info);
-  border-radius: var(--radius);
+  border-radius: var(--radius-pill);
   background: var(--info-1);
   color: var(--ink);
   font-size: var(--text-14);
@@ -1091,24 +931,6 @@
   }
 }
 
-/* Variant stacked foot (page 96, frames 96-1B and 96-P1, approved 2026-12-21; the Give, Move and Drop sheets): the
-   pop-up's sticky foot (Dialog.css) on every width, one column, each button the foot's full width and at least the
-   accent's height, Not now above the accent. Its own column, so the foot's measured stack (`stackFeet`) changes
-   nothing here; three selectors deep to stand over `.dialog__actions.dialog__actions--stacked`. */
-.dialog .dialog__actions.action-bar--stacked {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: stretch;
-  justify-items: stretch;
-  gap: var(--space-2);
-}
-
-.dialog .action-bar--stacked > .button-primary,
-.dialog .action-bar--stacked > .button-secondary {
-  width: 100%;
-  min-height: var(--tap-hp);
-}
-
 /* Open card (What we know, the location view on a phone): a card that opens its panel or sheet. On a phone the ›
    sits at the right edge, centred, and the title and summary wrap in their own column; from 600 px it follows the
    summary's last word. */
@@ -1120,13 +942,17 @@
   min-height: var(--tap);
   margin-block: var(--space-3);
   padding: var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Its box, unless the card is a raised tile (`tile-surface`, tileSurface.css; #2325). */
+.open-card:not(.tile-surface) {
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .open-card__text {
@@ -1179,6 +1005,9 @@
 .open-card.open-card--icon {
   display: flex;
   margin-block: 0;
+}
+
+.open-card.open-card--icon:not(.tile-surface) {
   border-color: var(--control);
   background: var(--sheet);
 }
@@ -1224,7 +1053,6 @@
   text-align: start;
   cursor: pointer;
 }
-
 
 .choice-card__title {
   font-family: var(--font-heading);
@@ -1358,7 +1186,6 @@
   font-size: var(--text-14);
   font-variant-numeric: tabular-nums;
 }
-
 
 .how-many {
   display: flex;
@@ -1588,6 +1415,27 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* A figure typed in Edit over the setting's, which stands under it quietly, a rule under each (99-P35). A title is
+   words, so it may wrap. */
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.breakdown__row--over dt {
+  flex: none;
+}
+
+.breakdown__row:is(.breakdown__row--over, .breakdown__row--given) dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+  white-space: normal;
+}
+
+.breakdown__row--given {
+  color: var(--muted);
+}
+
 /* The to-hit row by AC (descending AC), five ACs to a table: on a phone the two tables stack (AC 9–5 over 4–0), so
    every column is in sight with no sideways scroll (#410's pictures). */
 .breakdown__to-hit-rows {
@@ -1682,27 +1530,43 @@
 
 /* Use dots (ruled 2026-10-26): an ember is a use left, a cold ring a spent one (lsc-b3); the words beside say how many. */
 .use-dots {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.use-dots__dot {
+/* The two targets stand 8 px apart, and so do the marks in them: one even row. */
+.use-dots .embers {
+  gap: var(--space-2);
+}
+
+/* The embers are one target and the rings another, each at least 44 px; their marks meet in the middle. */
+.use-dots__left,
+.use-dots__spent {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
+  padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
 }
 
 .use-dots__left {
-  color: var(--muted);
-  font-size: var(--text-14);
+  justify-content: flex-end;
+}
+
+.use-dots__spent {
+  justify-content: flex-start;
+}
+
+/* The first target begins at its label's end, and its first mark always stands as far from it as a lone ember's 44 px
+   asks: so the row never moves sideways as uses are marked. */
+.use-dots > button:first-child {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline-start: var(--space-5);
 }
 
 /* A disclosure chevron: points right when closed, down when open. */
@@ -1716,7 +1580,7 @@ details[open] > summary > .disclosure::before {
   content: '▾';
 }
 
-/* One spell level on the Magic tab (mm-1, mockup magic/04): the level line quiet, then its rows. */
+/* Prepare's level line (PrepareScreen.tsx), quiet over its rows. */
 .spell-level__title {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--muted);
@@ -1743,32 +1607,11 @@ details[open] > summary > .disclosure::before {
   font-weight: var(--weight-book-name);
 }
 
-/* An always-ready group's fold (MG2; 68-D1): the sheet's "N more", under the rows. */
-.spell-level__fold {
-  margin-top: var(--space-2);
-}
-
-/* A spell with no casting left: crossed out and muted, with "Cast" in words under it (never colour alone). */
-.spell-level__cast {
-  color: var(--muted);
-}
-
 /* The damage pad (M6-3): Damage or Heal, the −5 −1 [N] +1 +5 stepper, then the verb. */
 .damage-pad {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-/* Damage and Heal are equals, so they get the same width, with room around each word. */
-.damage-pad .button-row {
-  display: grid;
-  grid-template-columns: repeat(2, calc(var(--tap) * 3));
-}
-
-.damage-pad .button-row > button {
-  justify-content: center;
-  text-align: center;
 }
 
 .damage-pad__target {
@@ -1777,45 +1620,17 @@ details[open] > summary > .disclosure::before {
 }
 
 .damage-pad__stepper {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-self: flex-start;
 }
 
-.damage-pad__step {
-  min-width: var(--tap-step);
-  min-height: var(--tap-step);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--button-fill);
-  color: var(--ink);
-  font-size: var(--text-20);
-  line-height: 1;
-  cursor: pointer;
-}
-
+/* One width, typed in or not. */
 .damage-pad__amount,
 .damage-pad__field {
-  min-width: calc(var(--tap-step) * 1.5);
-  min-height: var(--tap-step);
-  padding: 0 var(--space-2);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-30);
-  font-variant-numeric: lining-nums tabular-nums;
-  text-align: center;
+  inline-size: 80px;
 }
 
 .damage-pad__amount {
   cursor: pointer;
-}
-
-.damage-pad__field {
-  inline-size: calc(var(--tap-step) * 1.5);
 }
 
 .guided-instruction {
@@ -1829,42 +1644,6 @@ details[open] > summary > .disclosure::before {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-14);
-}
-
-/* A sheet's foot with its one way back at the right (approved 2026-11-12 for the stat block's way back, gone since
-   sf-6a; the same look as the entry panel's foot). */
-.sheet-foot {
-  display: flex;
-  justify-content: flex-end;
-  padding-block-start: var(--space-3);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-/* Variant at the end (B14 audit 4, IM1b): the foot sits at the sheet's bottom, not under the rows; the card's own
-   padding is the air under it (the Side panel's own air went with it, fx3-7, #813). */
-.sheet-foot--end {
-  margin-block-start: auto;
-  /* The inline end inset (re-audit New 1, 2026-11-25): the card scrolls, so it clips; the button's 3 px ring, 2 px out,
-     needs this room to show whole. */
-  padding-inline-end: var(--space-2);
-}
-
-/* Variant split (fxl-12; page 67, 67-18 B, 67-19 B): a plain Undo at the foot's start, the accent at its end, their
-   middles level and 8 px apart at least. */
-.sheet-foot--split {
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.sheet-foot--split > .button-secondary {
-  align-self: center;
-}
-
-/* A plain accent in a sheet's foot keeps its own width on a phone too, as a dialog's accent does (Dialog.css): the
-   phone's full-width primary (App.css) would stretch it across the sheet ("Import the .zip…", page 67, 67-12 E). */
-.sheet-foot > .button-primary {
-  width: auto;
 }
 
 /* Reduced motion: rings, bars and skeletons step or hold still. */
@@ -2395,31 +2174,6 @@ details[open] > summary > .disclosure::before {
   border-radius: var(--radius);
 }
 
-/* The two-sided switch (ds-1d): its sides joined in one frame, no gap between them (06's exception to the 8 px between
-   targets: one control, its sides edge to edge); the chosen side the selected wash, the accent edge and a bold name,
-   never a tick. Three or four parts, or long names at Large text, wrap to a second row on a phone (19-D2), so the frame
-   is the card's corner rather than a pill. */
-.button-row--switch {
-  display: inline-flex;
-  flex-wrap: wrap;
-  max-inline-size: 100%;
-  gap: 0;
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius-card);
-}
-
-.button-row--switch > button {
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-}
-
-.button-row--switch > button[aria-pressed='true'] {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
-  font-weight: 700;
-}
-
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
 .stock-row {
@@ -2528,14 +2282,6 @@ details[open] > summary > .disclosure::before {
   inline-size: 100%;
 }
 
-/* Pinned mark (plan C; dec-13 C8): the small filled star alone at the start of a pinned thing's line. */
-.pinned-mark {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-inline-end: var(--space-1);
-  color: var(--ink);
-}
-
 /* Spark (MG-4; 85-A1, 85-F1b): the blue crystal before a magic item's name, in the info colour (light and dark). */
 .spark {
   display: inline-flex;
@@ -2549,29 +2295,15 @@ details[open] > summary > .disclosure::before {
   background: var(--selected);
 }
 
-/* Pin moves (pg28-7; fx2-1 item 4, page 72, frame 72-B1): a pinned one's pop-up ends with one row over a hair rule,
-   "Order in At hand" at its left and the up and down icon buttons at its right, 44 px squares 8 px apart. */
-.pin-moves {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: var(--line-hair) solid var(--rule);
-}
-
-.pin-moves__words {
-  margin-inline-end: auto;
+/* Plain (page 104; 99-P20, 99-P21, 99-Q11): a spell's and a power's star, in its row and its pop-up, and an item's and
+   an ability's in its pop-up. */
+.pin-star--plain {
   color: var(--muted);
-  font-size: var(--text-16);
 }
 
-.pin-moves__button {
-  align-self: auto;
-  width: var(--tap);
-  min-width: var(--tap);
-  height: var(--tap);
-  padding: 0;
+.pin-star--plain[aria-pressed='true'] {
+  background: none;
+  color: var(--accent);
 }
 
 /* Pinned block and Pinned row (row P3; page 28, M4c, pg28-6): a pinned ability's or trait's box in the Player tab's

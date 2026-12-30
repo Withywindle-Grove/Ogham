@@ -1,0 +1,41 @@
+/* A creature's box (page 97, 97-G13, 97-H3; CreatureBox.tsx). Tokens only. */
+.creature-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--tap-hp);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.creature-box:active {
+  background: var(--tint);
+}
+
+.creature-box:focus-visible {
+  outline: var(--line-strong) solid var(--outline);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+.creature-box strong {
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-book-bar);
+  text-transform: uppercase;
+}
+
+/* The stat line reads at the size of the words over it (97-G13, 97-H3), not at the card's small one. */
+.creature-box .stat-line {
+  font-size: inherit;
+}

@@ -1,5 +1,5 @@
 // One character's full sheet, for its owner or the GM.
-import { keptBonusHpOf, type Approval, type KeptBonusHp } from './myCharacters.ts';
+import { BOOK_PARTS, keptBonusHpOf, spellBooksOfRow, type Approval, type BookRows, type KeptBonusHp, type SpellBookRow, type SpellFailure } from './myCharacters.ts';
 import type { Db } from './supabase.ts';
 import type { Tables } from './database.types.ts';
 import { readAlignments, withAlignment } from './alignments.ts';
@@ -34,8 +34,12 @@ export interface SheetCharacter {
   expertise?: unknown;
   /** The first class's XP ([{classRef, level, xp}]), for the Level tile's caption (sr-1); null when not recorded. */
   xp?: number | null;
-  /** The spell book's ids as saved (`spellBookOf` reads it), for the Magic section (sr-4). */
+  /** The spell book's ids as saved (`spellsKnown` reads it), for the Magic section (sr-4). */
   spellBook?: unknown;
+  /** Its books, each with its state (MGT2, #996; `booksOf` and `spellsAtHand` read them); left out with none read. */
+  spellBooks?: readonly SpellBookRow[];
+  /** The spells it failed to learn. */
+  spellFailures?: readonly SpellFailure[];
   /** The fields typed by hand over what the setting gives (mv-2: a speed counts as written only when marked here). */
   editedFields?: string[];
 }
@@ -47,7 +51,8 @@ type SheetRow = Pick<
   | 'backstory' | 'notes' | 'fields' | 'portrait_asset_id' | 'company_id' | 'classes' | 'race_ref' | 'creation'
   | 'weapon_skills' | 'expertise' | 'spell_book' | 'edited_fields' | 'bonus_hp' | 'bonus_hp_source' | 'bonus_hp_until_rest'
   | 'bonus_hp_ends_at'
->;
+> &
+  BookRows;
 
 /**
  * Null if the character can't be seen (or couldn't be loaded). An alignment that couldn't be read is left out, or, for a
@@ -57,7 +62,7 @@ export async function loadCharacterSheet(db: Db, characterId: string, whole = fa
   const { data, error } = await db
     .from('actors')
     .select(
-      'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at',
+      `id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, ${BOOK_PARTS}`,
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -95,6 +100,7 @@ export function sheetCharacterOf(data: SheetRow, alignment: string | undefined):
     expertise: data.expertise ?? {},
     xp: firstClassXp(data.classes),
     spellBook: data.spell_book,
+    ...spellBooksOfRow(data),
     editedFields: data.edited_fields ?? [],
     bonusHp: keptBonusHpOf(data),
   };
@@ -112,10 +118,14 @@ function firstClassXp(classes: unknown): number | null {
   return typeof first?.xp === 'number' && Number.isFinite(first.xp) ? first.xp : null;
 }
 
-/** A character's creation record as saved now (for the To finish list, M5b step 0); null when it can't be read. */
-export async function loadCreationRecord(db: Db, characterId: string): Promise<{ creation: unknown } | null> {
-  const { data, error } = await db.from('actors').select('creation').eq('id', characterId).maybeSingle();
-  return error || !data ? null : { creation: data.creation };
+/**
+ * A character's creation record as saved now (for the To finish list, M5b step 0), and its row's stamp, for a save that
+ * goes through only on this row (`editCharacter`'s `seen`), with the sheet fields of that same row; null when it can't
+ * be read.
+ */
+export async function loadCreationRecord(db: Db, characterId: string): Promise<{ creation: unknown; fields: unknown; stamp: string } | null> {
+  const { data, error } = await db.from('actors').select('creation, fields, updated_at').eq('id', characterId).maybeSingle();
+  return error || !data ? null : { creation: data.creation, fields: data.fields, stamp: data.updated_at };
 }
 
 /** A character's expertise points as saved now (G-208; Decide later writes only a change); null when they can't be read. */

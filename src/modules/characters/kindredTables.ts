@@ -10,9 +10,9 @@
 // rest of the gear (creation.redo).
 
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
 
 /** One row: its range, its words, and its cells when the table has columns (a name table's first name · surname). */

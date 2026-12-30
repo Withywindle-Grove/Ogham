@@ -27,12 +27,14 @@ import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
 import type { SceneTown } from '../modules/expedition/townPlaces.ts';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { loadRequests, sendRequest, type Request } from '../modules/requests/requests.ts';
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
@@ -48,6 +50,7 @@ import { usePlayersScene } from './useCampaignStore.ts';
 import { searchDone } from '../ui/searchDone.ts';
 import './TownScreen.css';
 import { sayFailed } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export interface TownActionsProps {
   db: Db;
@@ -145,7 +148,7 @@ export function TownActions(props: TownActionsProps) {
   const buyers = shownServices(town, rules, 'sell');
   const shops = askShops(town, rules);
   const lodgings = shownInPlay(town.places, rules).filter((p) => p.kind === 'lodging');
-  const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: [a.result, a.note].filter(Boolean).join(', '), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
+  const todo = [...props.activities.map((a) => ({ id: a.id, name: a.name, rule: plainLinks([a.result, a.note].filter(Boolean).join(', ')), cost: a.cost && 'steps' in a.cost && a.cost.steps > 0 ? props.stepWords(a.cost.steps) : '' })), ...(rules?.services ?? []).filter((s) => s.kind === 'other').map((s) => ({ id: `service:${s.id}`, name: s.name, rule: s.note, cost: '' }))];
   const stay = currentStay(requests, character.id, town.name);
   const asking = { id: character.id, campaignId: campaign.id, ownerUserId: user.id };
 
@@ -322,7 +325,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
       </div>
       {other !== null && <SomethingField label="What you're after" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -355,7 +358,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    void loadInventory(db, campaignId).then((found) => current && setLines(found ? found.lines.filter((l) => l.actorId === characterId && l.approval === 'approved') : 'error'));
+    void loadInventoryAsShown(db, campaignId).then((found) => current && setLines(found ? found.lines.filter((l) => l.actorId === characterId && l.approval === 'approved') : 'error'));
     return () => {
       current = false;
     };
@@ -365,7 +368,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
     <Dialog label="Sell…" onClose={onClose}>
       <h3 className="label">What you sell</h3>
       {lines === null && <p className="place-card__hint">Loading your pack…</p>}
-      {lines === 'error' && <p className="form-error">Couldn't load your pack. Check your connection and try again.</p>}
+      {lines === 'error' && <ErrorLine>Couldn't load your pack. Check your connection and try again.</ErrorLine>}
       {lines !== null && lines !== 'error' && lines.length === 0 && <p className="place-card__hint">Your pack is empty.</p>}
       {lines !== null && lines !== 'error' && (
         <div role="radiogroup" aria-label="What you sell">
@@ -393,7 +396,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
       </div>
       {buyer === 'person' && <SomethingField label="Who" value={person} onChange={setPerson} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -447,7 +450,7 @@ function WhereYouStay({
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"
@@ -495,7 +498,7 @@ function ThingsToDo({ todo, onSend, onClose }: { todo: readonly TodoItem[]; onSe
       {chosen?.rule && <p className="request__note">{chosen.rule}</p>}
       {pick === 'other' && <SomethingField label="What you do" value={other} onChange={setOther} />}
       <Problem text={problem} />
-      <div className="pack__actions">
+      <div className="dialog__actions">
         <button
           type="button"
           className="button-primary"

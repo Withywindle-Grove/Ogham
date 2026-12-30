@@ -30,12 +30,11 @@ export async function pickListedPlace(user: Clicker, words: string | RegExp, ope
 }
 
 /**
- * The GM's place page (5b): Move on, then its last row Somewhere else… (the free jump that took over from Change place),
- * then the name typed under Other…, as typePlace does.
+ * The GM's place page, where the place has no ways of its own (no pack's place): Move on (Set place with no place yet)
+ * opens the picker itself, and the name is typed under Other…, as typePlace does.
  */
-export async function moveSomewhereElse(user: Clicker, name: string): Promise<void> {
+export async function moveToTyped(user: Clicker, name: string): Promise<void> {
   // A town keeps today's card (until 5t), whose Change place opens the picker itself.
   if (screen.queryByRole('button', { name: 'Change place' })) return typePlace(user, name, 'Change place');
-  await user.click(await screen.findByRole('button', { name: /^(Move on|Set place)$/ }));
-  await typePlace(user, name, /Somewhere else/);
+  await typePlace(user, name, /^(Move on|Set place)$/);
 }

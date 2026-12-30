@@ -13,8 +13,8 @@
 //   * with no member's speed, the tile says what is missing and how to fix it; a formula in words shows as written;
 //     0 ft and 999 ft show as they are;
 //   * with no familiar formula in the pack there is no switch;
-//   * the players' turn tile is unchanged: the mode over its count, no distance.
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+//   * the feet are read again for a log line about a move on the map and on coming back, and for no other line (#2304).
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -24,8 +24,8 @@ import type { Traveller } from '../modules/expedition/travel.ts';
 import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog } from './campaignLog.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
-import { PlayersSceneFacts } from './PlayersScenePage.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -159,6 +159,46 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     expect(figure()).toBe('100 ft a turn');
   });
 
+  // Purpose (#2304): the feet are read again after a log line about a move on the map, from another device too, and on
+  // coming back to the app; no other line reads them.
+  it('reads the feet again only for a line about a move on the map, and on coming back', async () => {
+    const heard: ((payload: unknown) => void)[] = [];
+    const channel = world.db.channel.bind(world.db) as unknown as (name: string) => { on: (...args: unknown[]) => unknown };
+    vi.spyOn(world.db, 'channel').mockImplementation(((name: string) => {
+      const real = channel(name);
+      const on = real.on.bind(real);
+      real.on = (kind: unknown, options: unknown, onNew: unknown) => {
+        if ((options as { table?: string }).table === 'events') heard.push(onNew as (payload: unknown) => void);
+        return on(kind, options, onNew);
+      };
+      return real;
+    }) as never);
+    let line = 0;
+    const hear = (table: string) =>
+      act(async () => {
+        line += 1;
+        for (const tell of heard) tell({ new: { id: `line-${line}`, target_table: table, type: `${table}.update`, request_id: crypto.randomUUID() } });
+        await new Promise((done) => setTimeout(done, 600));
+      });
+    render(
+      <ToastHost>
+        <CampaignLog db={db()} user={gm()} campaignId={campaign}>
+          <GmTurnTile db={db()} user={gm()} campaignId={campaign} group={1} modeName="Dungeon" step="turn 14" perStep={RATE} members={PARTY} turnAt={1400} />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
+    move({ feet: 30, seconds: 1400 });
+    await hear('reminders');
+    expect(figure()).toBe('100 of 100 ft left');
+    await hear('grid_moves');
+    expect(figure()).toBe('70 of 100 ft left');
+    move({ feet: 20, seconds: 1400 });
+    act(() => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(figure()).toBe('50 of 100 ft left'));
+    vi.restoreAllMocks();
+  });
+
   // Purpose: with no member's speed, the GM sees what the app cannot count and what to do about it.
   it('says what is missing when no one has a speed', () => {
     tile({ members: [{ id: 'pell', name: 'Pell', speed: null }] });
@@ -186,15 +226,5 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     tile({ perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' } });
     await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.queryByRole('switch')).toBeNull();
-  });
-});
-
-describe("the players' turn tile (unchanged)", () => {
-  // Purpose: the distance is the GM's line only; the players' tile keeps the mode over its count.
-  it('shows the mode over its count and no distance', () => {
-    render(<PlayersSceneFacts view={{ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: [], onOpen: () => undefined, claim: () => undefined }} />);
-    expect(screen.getByText('Dungeon')).toBeTruthy();
-    expect(screen.getByText('Turn 14')).toBeTruthy();
-    expect(screen.queryByText(/a turn/)).toBeNull();
   });
 });

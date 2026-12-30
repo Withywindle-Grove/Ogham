@@ -2,8 +2,8 @@
 // and 20261103201000_m5b_1b_picture_shown_on_its_own.sql; ruled 2026-11-03, m5b-1 ⚑ 2, and B on the follow-up's ⚑:
 // players get it only when the GM shows the picture itself; docs/03, hidden means hidden). TEST project only.
 //   The GM uploads a picture (an asset of kind 'place', the GM's) and makes it the place's picture piece, hidden.
-//   A player reads it (its asset row, a link to its file, public.scene_pictures) only once the GM shows the picture
-//   itself to their group: not while only a piece is shown, not after Hide the picture or Hide all, never as a player
+//   A player reads it (a link to its file, public.scene_pictures) only once the GM shows the picture itself to their
+//   group, and never its asset row, which holds the GM's name of the place (#2037): not while only a piece is shown, not after Hide the picture or Hide all, never as a player
 //   of another group, never from outside the campaign. A return visit brings it back if it was shown at the end of
 //   the last visit (gp-5). Change picture retires the old one; Undo brings it back. Players can't set one.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { addPlacePicture, setPlacePicture } from '../../src/modules/expedition/placePicture.ts';
 import { addPiece, hideAllPieces, hidePiece, loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -48,6 +49,7 @@ async function freshTable() {
   );
   const pc = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
   const [, moss] = must(await world.admin.from('actors').insert([pc('Reed the Ferrywarden', world.playerA), pc('Moss of the Bog Lights', world.playerB)]).select('id')) as { id: string }[];
+  await placeWithPack(world.admin, world.gm.id, campaignId, 'The Heron Jetty');
   const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: 'The Heron Jetty' }));
   const visit = async (group = 1) => (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(group)!;
   const first = await visit();
@@ -55,12 +57,14 @@ async function freshTable() {
   // The GM's picture of the jetty, uploaded and made the place's picture (hidden), and one line players may be shown.
   const assetId = await upload();
   await ok(as(world.gm, setPlacePicture, { campaignId, place: first.place!, assetId }));
-  const piece = await ok(as(world.gm, addPiece, { campaignId, placeId: first.placeId!, kind: 'description', text: 'A rotten jetty over black water' }));
+  // The line is the look of a hazard here, a kind players read while they are at the place (#2019).
+  await giveLooks(world.admin, first.placeId!, ['A rotten jetty over black water']);
+  const piece = await ok(as(world.gm, addPiece, { campaignId, placeId: first.placeId!, kind: 'hazard', text: 'A rotten jetty over black water' }));
   const showPicture = async (group = 1) => ok(as(world.gm, showPiece, { campaignId, row: await visit(group), piece: { id: (await visit(group)).picture!.id } }));
   return { campaignId, visit, assetId, piece, upload, showPicture, place: first.place!, moss: { id: moss!.id, campaignId, ownerUserId: world.playerB.id } };
 }
 
-/** What this person can read of the picture: its asset row, a link to its file, and the scene's picture ids. */
+/** What this person can read of the picture: its asset row (the GM's alone), a link to its file, and the scene's picture ids. */
 async function reads(person: Person, campaignId: string, assetId: string) {
   forgetFileLinks();
   const row = must(await person.db.from('assets').select('id').eq('id', assetId));
@@ -100,7 +104,7 @@ describe("a place's picture: shown on its own (ruled B, 2026-11-03; docs/03)", (
     expect((await loadScenePlaces(asDb(world.playerA), t.campaignId))!.get(1)).toMatchObject({ pictureAssetId: null, pieces: [{ text: 'A rotten jetty over black water' }] });
 
     await t.showPicture();
-    expect(await reads(world.playerA, t.campaignId, t.assetId)).toEqual({ row: true, file: true, scene: [t.assetId] });
+    expect(await reads(world.playerA, t.campaignId, t.assetId)).toEqual({ row: false, file: true, scene: [t.assetId] });
     // The picture reaches the player as the picture, never as a line of text.
     expect((await loadScenePlaces(asDb(world.playerA), t.campaignId))!.get(1)).toMatchObject({ pictureAssetId: t.assetId, pieces: [{ text: 'A rotten jetty over black water' }] });
 
@@ -129,7 +133,7 @@ describe("a place's picture: shown on its own (ruled B, 2026-11-03; docs/03)", (
     const t = await freshTable();
     await ok(as(world.playerB, chooseGroup, { character: t.moss, group: null }));
     await t.showPicture(1);
-    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: true, file: true });
+    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: false, file: true });
     expect(await reads(world.playerB, t.campaignId, t.assetId)).toEqual(nothing);
     expect(await reads(world.outsider, t.campaignId, t.assetId)).toEqual(nothing);
     expect(await reads(world.newcomer, t.campaignId, t.assetId)).toEqual(nothing);
@@ -145,7 +149,7 @@ describe("a place's picture: shown on its own (ruled B, 2026-11-03; docs/03)", (
     const back = await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: 'The Heron Jetty' }));
     expect(back.backShown).toBe(1);
     expect((await t.visit()).picture).toMatchObject({ shown: true });
-    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: true, file: true, scene: [t.assetId] });
+    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: false, file: true, scene: [t.assetId] });
   });
 
   // Purpose: Change picture retires the old one (hidden from players with it), the new one starts hidden, and Undo
@@ -162,7 +166,7 @@ describe("a place's picture: shown on its own (ruled B, 2026-11-03; docs/03)", (
     const latest = async () => must(await world.admin.from('events').select('id').eq('campaign_id', t.campaignId).eq('type', 'place.setPicture').order('seq', { ascending: false }).limit(1))[0]!.id as string;
     await ok(as(world.gm, undoChange, { campaignId: t.campaignId, eventId: await latest(), authorUserId: world.gm.id }));
     expect((await t.visit()).picture).toMatchObject({ assetId: t.assetId, shown: true });
-    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: true, file: true });
+    expect(await reads(world.playerA, t.campaignId, t.assetId)).toMatchObject({ row: false, file: true });
 
     await ok(as(world.gm, setPlacePicture, { campaignId: t.campaignId, place: t.place, assetId: null }));
     expect((await t.visit()).picture).toBeNull();

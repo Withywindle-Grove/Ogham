@@ -3,8 +3,10 @@ import { forgetAllKept } from './keptCreation.ts';
 import { signOut, watchSession } from '../core/auth.ts';
 import { clearCampaignStores } from '../core/campaignStore.ts';
 import type { Db } from '../core/supabase.ts';
+import { keepPlaceEntriesOf } from '../modules/expedition/placeEntriesKept.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { db, missingSettings } from './connection.ts';
+import { keepFirstPlacesOf } from './firstPlace.ts';
 import { ShellMenuItems, ShellMenuProvider } from './shellMenu.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { SignIn } from './SignIn.tsx';
@@ -106,6 +108,10 @@ export function Root({ db }: { db: Db }) {
         void import('./packCache.ts').then((cache) => (id === null ? cache.releaseDevice() : cache.claimDevice(id)));
         // So do the campaign stores in memory (perf P2): sign-out clears them all, another person signing in the others'.
         clearCampaignStores(db, id);
+        // And the packs' place entries in memory, which hold the GM's words (#2299).
+        keepPlaceEntriesOf(id);
+        // And the place picked for a new campaign's first Start, which players may not know of (#2381).
+        keepFirstPlacesOf(id);
         setUserId(id);
       }),
     [db],

@@ -167,22 +167,22 @@ describe('every worked-out figure has its breakdown (ct3-9, 2026-11-03)', () => 
     expect(explainFigure('movement', plain, ctx)).toEqual(['Speed 120: the base speed for everyone in your setting.']);
   });
 
-  it('a skill rolled the target or higher on a d6 reads "Succeeds on a 2+, roll 1d6", on the rules set\'s die or the class\'s (tfs-1)', () => {
-    // Purpose: a 5-in-6 skill reads as its target, "Succeeds on a 2+, roll 1d6", never "Base chance for everyone: 1-in-6"
+  it('a skill at 5-in-6 reads "Succeeds on 1–5, roll 1d6", on the rules set\'s die or the class\'s (tfs-1, #1891)', () => {
+    // Purpose: a 5-in-6 skill reads its low faces, "Succeeds on 1–5, roll 1d6", never "Base chance for everyone: 1-in-6"
     // or the class's line; a class's own skill reads the class's die the same way.
     const rules = [{ skills: [{ id: 'snare', name: 'Set a snare', die: 'd6', default: 1 }] }];
     const stalker = { ...input, klassName: 'Reed Stalker', race: {}, raceName: 'Bog folk', filled: { 'skills.snare': 5 }, klass: { id: 'reed-stalker', skills: { die: 'd6', byLevel: [{ level: 1, snare: 5 }] } } };
-    expect(explainFigure('skills.snare', stalker, { ...ctx, rulesSets: rules, label: () => 'Set a snare' })).toEqual(['Succeeds on a 2+, roll 1d6']);
+    expect(explainFigure('skills.snare', stalker, { ...ctx, rulesSets: rules, label: () => 'Set a snare' })).toEqual(['Succeeds on 1–5, roll 1d6']);
     // A class's own skill, not in the rules set: in the class's die.
     const own = { ...stalker, filled: { 'skills.creep': 3 }, klass: { id: 'reed-stalker', skills: { die: 'd6', names: { creep: 'Creep' }, byLevel: [{ level: 1, creep: 3 }] } } };
-    expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: rules, label: () => 'Creep' })).toEqual(['Succeeds on a 4+, roll 1d6']);
+    expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: rules, label: () => 'Creep' })).toEqual(['Succeeds on 1–3, roll 1d6']);
   });
 
   it("a class skill on its own die in a percentage class is explained on that die, not the class's (F11)", () => {
-    // Purpose: a skill the class's `skills.dice` puts on a d6 reads as its target on that d6 (tfs-1); its percentage siblings keep d100.
+    // Purpose: a skill the class's `skills.dice` puts on a d6 reads its low faces on that d6 (tfs-1, #1891); its percentage siblings keep d100.
     const klass = { id: 'reed-stalker', skills: { die: '%', dice: { creep: 'd6' }, names: { creep: 'Creep', climb: 'Climb' } } };
     const own = { ...input, race: {}, filled: { 'skills.creep': 2, 'skills.climb': 35 }, klass };
-    expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: [], label: () => 'Creep' })).toEqual(['Succeeds on a 5+, roll 1d6']);
+    expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: [], label: () => 'Creep' })).toEqual(['Succeeds on 1–2, roll 1d6']);
     expect(explainFigure('skills.climb', own, { ...ctx, rulesSets: [], label: () => 'Climb' })).toEqual(['Succeeds on 35 or less on d100, 35 in 100']);
   });
 

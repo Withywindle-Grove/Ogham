@@ -1,13 +1,6 @@
-// A player's Where to?: the parts that stand beside its destination rows (plan dec-9-the-players-scene, row P2;
-// page 18 of the December mockups, PL2 and PL9, approved 2026-11-14, ap-10; d5-2). The rows themselves and the list's
-// heading are MoveOnParts' (`WhereTo`, `DestinationRow`, `AreaRows`). Callbacks and props only.
-//
-// - `RefreshFailedRow`: a read that failed, said in a row of its own above the list it kept (PL9), the warning sign, the
-//   words and "Try again" as a stacked button.
-// - `EndExpeditionRow`: the last row at a way out (d5-2: the GM's row of page 24, WY1d: the door mark, the words, the
-//   chevron); a tap opens what the caller gives.
-import { Icon } from './icons.tsx';
-import { ListRow, StackedButton, WarningSign } from './parts.tsx';
+// A read that failed, said in a row of its own (page 18 of the December mockups, PL9, approved 2026-11-14, ap-10).
+// Callbacks and props only.
+import { StackedButton, WarningSign } from './parts.tsx';
 import './WhereToParts.css';
 
 /**
@@ -22,15 +15,6 @@ export function RefreshFailedRow({ words, onRetry }: { words: string; onRetry: (
       </span>
       <p className="refresh-failed__words">{words}</p>
       <StackedButton icon="refresh" label="Try again" onClick={onRetry} />
-    </div>
-  );
-}
-
-/** The "End expedition" row (d5-2; page 24, WY1d's row): the door mark, the words, the chevron. */
-export function EndExpeditionRow({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="where-to__end">
-      <ListRow title="End expedition" icon={<Icon name="exit-door" size={24} />} onOpen={onOpen} />
     </div>
   );
 }

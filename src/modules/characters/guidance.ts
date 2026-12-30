@@ -1,6 +1,8 @@
 // Guided creation's words (A5, ruled 2026-10-25; text: words batch 1, ruled 2026-10-26): the HP prompt line, the
 // ⓘ texts for alignment and literacy (the pack's own, else the fallbacks), and the hint for extra languages. Pure.
 
+import { plainTrimmed } from '../library/linkMarks.ts';
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const top = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => {
   for (const rules of [...rulesSets].reverse()) if (rules[key] !== undefined) return rules[key];
@@ -68,11 +70,12 @@ export function conModifierDice(klass: Record<string, unknown> | null | undefine
 export function alignmentAbout(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');
   if (isRecord(notes)) {
-    const lines = [typeof notes.general === 'string' ? notes.general : '', ...Object.entries(notes).filter(([k, v]) => k !== 'general' && typeof v === 'string').map(([k, v]) => `${k}: ${String(v)}`)];
+    const lines = [plainTrimmed(notes.general), ...Object.entries(notes).filter(([k, v]) => k !== 'general' && typeof v === 'string').map(([k, v]) => `${k}: ${plainTrimmed(v)}`)];
     const text = lines.filter(Boolean).join(' ');
     if (text) return text;
   }
-  if (typeof notes === 'string' && notes.trim()) return notes.trim();
+  const said = plainTrimmed(notes);
+  if (said) return said;
   return "Alignment is your character's broad outlook, in your setting's own words. It can matter to some magic, items and places. Your GM decides what it means at your table.";
 }
 
@@ -80,10 +83,11 @@ export function alignmentAbout(rulesSets: readonly Record<string, unknown>[]): s
 export function literacyAbout(rulesSets: readonly Record<string, unknown>[]): string {
   const note = top(rulesSets, 'literacyNote');
   if (isRecord(note)) {
-    const text = Object.entries(note).filter(([, v]) => typeof v === 'string').map(([k, v]) => `${k}: ${String(v)}`).join(' ');
+    const text = Object.entries(note).filter(([, v]) => typeof v === 'string').map(([k, v]) => `${k}: ${plainTrimmed(v)}`).join(' ');
     if (text) return text;
   }
-  if (typeof note === 'string' && note.trim()) return note.trim();
+  const said = plainTrimmed(note);
+  if (said) return said;
   return 'Literacy is whether your character can read and write. Some settings tie it to a score or a background. Ask your GM how yours works.';
 }
 

@@ -119,8 +119,8 @@ async function encounterWaiting() {
   return { user, me, campaign };
 }
 
-const card = () => within(document.querySelector<HTMLElement>('.waiting-encounter')!);
-const cardShown = () => document.querySelector('.waiting-encounter') !== null;
+const card = () => within(document.querySelector<HTMLElement>('.encounter-panel')!);
+const cardShown = () => document.querySelector('.encounter-panel') !== null;
 
 /** The reveal's eye beside the card's title (F-059, 92-12): closed until revealed. */
 const eye = () => card().getByRole('switch', { name: 'An encounter shown to the players' });

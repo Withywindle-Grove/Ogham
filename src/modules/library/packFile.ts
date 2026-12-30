@@ -8,9 +8,9 @@ import { checkHook, hookContext } from './hooks.ts';
 import { classLimitNotes } from './classLimits.ts';
 import { raceOptionNotes } from './raceOptions.ts';
 import { hookEntries } from './adventureHooks.ts';
-import { mapEntries } from './packMaps.ts';
-import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
-import { ID } from './entryId.ts';
+import { mapEntries, notForPlayers, withoutGmPictures } from './packMaps.ts';
+import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPictures, type PackArt } from './packArt.ts';
+import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
@@ -20,6 +20,7 @@ import { STORED_LISTS } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
 import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
+import { readDowntime } from './packDowntime.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
 export const PACK_PARTS = {
@@ -194,7 +195,7 @@ const startsWithSteps = (path: string[], start: string[]) => start.length <= pat
 
 const VERSION_2_PARTS: PackPart[] = ['options', 'races', 'spells', 'spellLists', 'treasureTypes', 'startingKits', 'hooks', 'traitLists'];
 /** A valid entry id: lowercase letters, digits and dashes (its own file, entryId.ts, shared with adventureHooks.ts). */
-export { ID } from './entryId.ts';
+export { ID, NAME_MAX } from './entryId.ts';
 
 export interface PackEntry {
   kind: EntryKind;
@@ -236,6 +237,8 @@ export interface ReadPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when the file has a `groups` list; absent for a pack without one, which reads as before. */
   groups?: SupplementGroup[];
+  /** The pack's top-level `downtime` section (packDowntime.ts), kept with the pack as parts are; absent without one. */
+  downtime?: Record<string, unknown>;
   /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
   art?: PackArt[];
   /** The pages of its printed character sheet (PRS2 of spec print-sheets), kept with the pack by the import; absent without one. */
@@ -268,13 +271,6 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  * checker's note (scripts/pack-additions.mjs, rowTreasureNotes) names the same field; change both together (cs-23).
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
-
-/**
- * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
- * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
- */
-export const NAME_MAX = 200;
-const nameLength = (name: string) => [...name].length;
 
 /** The entry-level problem for a name the library can't store; the entry is left out. */
 const tooLongName = (key: string, id: string, name: string) =>
@@ -375,13 +371,15 @@ export function readPackJson(fileText: string): ReadResult {
   // Its groups and pick lists (sp-10, sp-11): read on their own, not as entries.
   const groups = file.groups === undefined ? undefined : readGroups(file.groups);
   if (groups) warnings.push(...groups.notes);
+  const downtime = readDowntime(file.downtime);
+  warnings.push(...downtime.notes);
   // An adventure's timeline and premades (07 §10, §11; #374): read and checked, left out of the library, one note each.
   warnings.push(...keptPartNotes(file));
   const changelog = readChangelog(meta.changelog);
   warnings.push(...changelog.notes);
 
   for (const [key, value] of Object.entries(file)) {
-    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
+    if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups' || key === 'downtime') continue;
     if ((KEPT_PARTS as readonly string[]).includes(key)) continue;
     if (!Object.hasOwn(PACK_PARTS, key)) {
       warnings.push(unknownPart(key));
@@ -431,7 +429,11 @@ export function readPackJson(fileText: string): ReadResult {
       // gmOnly hides nothing. Two exceptions: a table's `"gmOnly": false` opens it to players (ruled 2026-11-02, fs-1), and
       // `"gmOnly": true` on a kind kept whole from players (a GM reference panel, 07 7c-18; a table) is the right mark.
       const wholeMark = raw.gmOnly === true && GM_WHOLE_KINDS.includes(kind);
-      if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
+      if (kind === 'npc' && raw.gmOnly !== undefined && typeof raw.gmOnly !== 'boolean' && !Array.isArray(raw.gmOnly)) {
+        // A person's mark that is no list keeps them from players as the giver of a call to adventure (#1906, #1951), so
+        // "nothing is hidden" would be false; a place's shown words of them still reach players (#2012).
+        warnings.push(`${key}: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure you send from now on doesn't say that they gave it. What you show of them at a place still reaches players. Write true to mark them as the GM's, or a list like ["name"].`);
+      } else if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ${kind === 'condition' ? '["name", "notes"]' : '["cursed"]'}.`);
       } else if (kind === 'condition' && Array.isArray(raw.gmOnly)) {
         warnings.push(...secretConditionNotes(key, name, raw));
@@ -636,9 +638,15 @@ export function readPackJson(fileText: string): ReadResult {
   }
 
   // A creature's or a person's picture (PF6, packArt.ts): the art an `imageId` names, its alt and title kept on the entry.
-  const { art } = readNamedArt(file);
+  // The pictures in a place's book text (#2046): their words on the place's entry.
+  entries.splice(0, entries.length, ...withBookPictures(withArtWords(entries, readNamedArt(file).art), readBookPictures(file)));
+  // A level's picture for the players that players may not get (#2046; hard rule 5) is left out, and said.
+  const levels = withoutGmPictures(entries, notForPlayers(file));
+  entries.splice(0, entries.length, ...levels.entries);
+  warnings.push(...levels.notes);
+  const art = keptPictures(file);
   // The setting's printed character sheet (PRS2, printedSheet.ts): `printed` on a layout, and the pages it names.
-  const printed = withPrintedSheets(withArtWords(entries, art), file);
+  const printed = withPrintedSheets(entries, file);
   entries.splice(0, entries.length, ...printed.entries);
   warnings.push(...printed.notes);
 
@@ -662,6 +670,7 @@ export function readPackJson(fileText: string): ReadResult {
       },
       ...(parts ? { parts: parts.parts } : {}),
       ...(groups ? { groups: groups.groups } : {}),
+      ...(downtime.downtime ? { downtime: downtime.downtime } : {}),
       entries,
       ...(art.length > 0 ? { art } : {}),
       ...(printed.sheet.length > 0 ? { sheet: printed.sheet } : {}),

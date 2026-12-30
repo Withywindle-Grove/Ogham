@@ -18,19 +18,19 @@ export interface RouteWay {
   unit: string;
   /**
    * The icon the pack names for this way (pf-25), as written, trimmed: a name meant to be in the app's set. Absent
-   * when the pack names none (the way's `by` is then read; `wayIconOf`, ui/iconSet.ts). The GM's read only: what a
-   * player's device is sent (`campaign_ways_on`) has by, name, value and unit, and no icon.
+   * when the pack names none. No screen draws it now: Travel's rows have footprints or a door. The GM's read only: what a
+   * player's device is sent (`campaign_ways_on`) has by, name, value, unit and mode, and no icon.
    */
   icon?: string;
   /**
    * Who can use this way, as the pack's one word ("wings"; F6, G-230): the GM's call, kept as written, trimmed. Absent
-   * when the pack names none. The GM's read only: a player's device is sent by, name, value and unit, and no word.
+   * when the pack names none. The GM's read only: a player's device is sent by, name, value, unit and mode, and no word.
    */
   requires?: string;
   /**
    * The exploration mode this way's time is for (PF3 of spec pack-format-for-the-scene, G-308): one of WAY_MODES, as
-   * written. Absent when the pack names none, or another word (pack:check names it). Read by `travelFor`; the GM's read
-   * only, as `icon`: a player's device is sent by, name, value and unit.
+   * written. Absent when the pack names none, or another word (pack:check names it). Read by `travelFor`. Players' ways on
+   * carry it too (#1661).
    */
   mode?: WayMode;
 }
@@ -38,6 +38,12 @@ export interface RouteWay {
 /** The exploration modes a way's time may be for (PF3, G-308): the three the spec names (pack-format-for-the-scene, PF3). */
 export const WAY_MODES = ['dungeon', 'wilderness', 'waterborne'] as const;
 export type WayMode = (typeof WAY_MODES)[number];
+
+/** A way's mode as its own field, or no field: only one of the three, written exactly so (private.route_ways too). */
+export const wayModeOf = (raw: unknown): { mode?: WayMode } => {
+  const mode = WAY_MODES.find((known) => known === raw);
+  return mode ? { mode } : {};
+};
 
 /** A route as the app reads it. */
 export interface Route {
@@ -68,6 +74,11 @@ export interface Route {
    * its ways.
    */
   locked?: RouteLock;
+  /**
+   * A door the book calls stuck (07 `stuck`, G-314; pts-18, #1791): present, and true, only when a door's or a secret
+   * way's route writes `stuck: true`. A door with neither this nor `locked` is open (`doorIs`). The GM's alone.
+   */
+  stuck?: true;
   /**
    * A way that waits for the GM to open it (07 `onlyAfter`, G-177, EB1): the pack's words for what opens it ('' when
    * none). Absent: as built (`hidden`, `opensAfter`). Closed until opened (`routeOpen`); the opening is EB8's.
@@ -118,9 +129,7 @@ export function routeWays(travel: unknown): RouteWay[] {
       seen.add(by);
       const icon = words((raw as Record<string, unknown>).icon);
       const requires = words((raw as Record<string, unknown>).requires);
-      const mode = (raw as Record<string, unknown>).mode;
-      const known = (WAY_MODES as readonly unknown[]).includes(mode);
-      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}), ...(requires ? { requires } : {}), ...(known ? { mode: mode as WayMode } : {}) }];
+      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}), ...(requires ? { requires } : {}), ...wayModeOf((raw as Record<string, unknown>).mode) }];
     });
   }
   const time = amount(travel);
@@ -135,6 +144,9 @@ export function routeWays(travel: unknown): RouteWay[] {
 export function travelFor(route: Pick<Route, 'ways'>, mode: WayMode): RouteWay | null {
   return route.ways.find((way) => way.mode === mode) ?? route.ways.find((way) => way.mode === undefined) ?? null;
 }
+
+/** A way's `type` as the pack means it: without blanks, in small letters (#1955); '' for none. */
+export const wayType = (data: Record<string, unknown>): string => (typeof data.type === 'string' ? data.type.trim().toLowerCase() : '');
 
 /** A route entry's data as the app reads it; null without an id, a `from` or a `to`. */
 export function readRoute(id: string, data: Record<string, unknown>): Route | null {
@@ -157,6 +169,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(opensAfter ? { opensAfter } : {}),
     ...(data.added === true ? { added: true as const } : {}),
     ...(locked ? { locked } : {}),
+    ...(data.stuck === true && ['door', 'secret'].includes(wayType(data)) ? { stuck: true as const } : {}),
     ...(onlyAfter ? { onlyAfter } : {}),
     ...(door ? { door } : {}),
     ...(fromSquare ? { fromSquare } : {}),

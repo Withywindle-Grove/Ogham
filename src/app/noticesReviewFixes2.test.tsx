@@ -2,12 +2,11 @@
 // The picture pass's fixes of notices-for-the-gm (review of c6ad5cef, P1 and P3), on the parts themselves:
 //   * P1: in the player's Urgent pop-up the weather's Enter roll is one plain button with the dice, the card's whole
 //     width (92-11), never the accent; in the notices box it stays the box's one accent (row C1);
-//   * P3: an encounter card's Done alone (no run to start) is no accent in a pop-up (92-5, 92-P2), and stays the accent
-//     on the place page's tile (F-059, Francis's ruling); after a run Done is the accent in both.
+//   * P3: an encounter panel's Done alone (no run to start) is no accent in a pop-up (92-5, 92-P2), and stays the accent
+//     on the place page (F-059, Francis's ruling); after a run Resolve encounter is the accent in both (97-G81).
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EncounterButtons } from './EncounterMetCard.tsx';
-import type { EncounterCardLoop } from './EncounterWaiting.tsx';
+import { EncounterPanel, type EncounterPanelLoop } from './EncounterPanel.tsx';
 import { InPopUpContext } from './inPopUp.ts';
 import { RollForm } from './WeatherCard.tsx';
 import { ICON_SET } from '../ui/iconSet.ts';
@@ -35,31 +34,31 @@ describe("the weather's Enter roll (P1)", () => {
   });
 });
 
-describe("an encounter card's Done in a pop-up (P3)", () => {
-  const ran: EncounterCardLoop = { results: [{ step: 'Surprise', words: 'Lurkers surprised' }] as EncounterCardLoop['results'], onStart: () => undefined, onAgain: () => undefined };
-  const done = () => screen.getByRole('button', { name: 'Done' }).className;
-  const inPopUp = (popUp: boolean, loop: EncounterCardLoop | null) =>
+describe("the encounter panel's last button in a pop-up (P3)", () => {
+  const ran: EncounterPanelLoop = { results: [{ step: 'Surprise', words: 'Lurkers surprised' }], onStart: () => undefined, onAgain: () => undefined, onResolve: () => undefined, ended: 0 };
+  const last = (name: string) => screen.getByRole('button', { name }).className;
+  const inPopUp = (popUp: boolean, loop: EncounterPanelLoop | null) =>
     render(
       <InPopUpContext.Provider value={popUp}>
-        <EncounterButtons loop={loop} onDone={() => undefined} />
+        <EncounterPanel name="Bog lurkers" more={null} creatures={[]} treasure={null} loop={loop} onDone={() => undefined} />
       </InPopUpContext.Provider>,
     );
 
-  // Purpose: with no run to start, Done is secondary in a pop-up and the accent on the place page's tile.
-  it('Done alone: secondary in a pop-up, the accent on the tile', () => {
+  // Purpose: with no run to start, Done is secondary in a pop-up and the accent on the place page.
+  it('Done alone: secondary in a pop-up, the accent on the place page', () => {
     inPopUp(true, null);
-    expect(done()).toBe('button-secondary waiting-encounter__done');
+    expect(last('Done')).toBe('button-secondary');
     cleanup();
     inPopUp(false, null);
-    expect(done()).toBe('button-primary waiting-encounter__done');
+    expect(last('Done')).toBe('button-primary');
   });
 
-  // Purpose: after a run Done is the accent in a pop-up too (F-059's second tier).
-  it('after a run: Done the accent in a pop-up and on the tile', () => {
+  // Purpose: after a run Resolve encounter is the accent in a pop-up too (97-G81).
+  it('after a run: Resolve encounter the accent in a pop-up and on the place page', () => {
     inPopUp(true, ran);
-    expect(done()).toBe('button-primary waiting-encounter__done');
+    expect(last('Resolve encounter')).toBe('button-primary');
     cleanup();
     inPopUp(false, ran);
-    expect(done()).toBe('button-primary waiting-encounter__done');
+    expect(last('Resolve encounter')).toBe('button-primary');
   });
 });

@@ -5,6 +5,7 @@
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import type { AreaMode } from './areas.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
@@ -32,7 +33,23 @@ export interface PackPlace {
   areaMode?: AreaMode | null;
   /** An Area's `arrivalId` (lb-19, `readArea`), the Location the party arrives at; absent or null where none (EB2). */
   arrivalId?: string | null;
+  /** The pack's mark for how the place is explored (07 `exploration`, SB1), the GM's side of it included; absent or null where none. */
+  exploration?: WayOfExploring | null;
+  /** Not in play in this campaign (#2078): its part or its option is off, a patch or the pack's newest version took it out. */
+  off?: true;
+  /** The campaign has this place, or one inside it, already (the GM picked it, or the party was there): it stays listed. */
+  known?: boolean;
 }
+
+/** Whether a list of places has it: in play, or the campaign has it already (#2078). */
+const isListed = (place: PackPlace): boolean => !place.off || place.known === true;
+/** The places a list to pick from reads. The list itself when none is off. */
+export const listedPlaces = (places: readonly PackPlace[]): readonly PackPlace[] => (places.every(isListed) ? places : places.filter(isListed));
+/**
+ * Whether a place's own list has the place inside it: all of them inside a place that is itself off, so a party that
+ * stands in a dungeon switched off meanwhile still has its rooms.
+ */
+export const listedInside = (inside: PackPlace, parent: PackPlace | null | undefined): boolean => isListed(inside) || parent?.off === true;
 
 /**
  * The words for a type (`PLACE_TYPES`, the new words every loader gives: `placeTypeOf`); a hex is "Hex" (the mockup).
@@ -79,7 +96,7 @@ export function placeTypeIn(type: PlaceType, formatVersion: number): string {
  * A keyed place's name for the screen (p2p-3, 2026-11-18): the key, the app's full stop, then the name ("1. The Jetty");
  * a name that already starts with its key, with or without the stop ("1 The Jetty", "1. The Jetty"), is not doubled; a
  * name that is only its key, and a name with no key, stay as they are. The name's capitals are the pack's. One helper
- * for the place page (`numberedName`) and Move on's rows (`DestinationRow`).
+ * for the place page (`numberedName`) and the ways on (`DestinationRow`, travelRows.ts).
  */
 export function keyedName(key: string | null | undefined, name: string): string {
   if (!key || name === key) return name;
@@ -108,12 +125,12 @@ export function isArea(place: Pick<PackPlace, 'type'>): boolean {
  * Everything else stays as it was until the dungeon and wilderness sittings: a place with no Locations of its own (a
  * wilderness Region and its hexes, a dungeon's floors and rooms, an Area that holds none) is still a place to pick.
  */
-export function holdersOfLocations(places: readonly PackPlace[]): ReadonlySet<PackPlace> {
+export function holdersOfLocations<P extends Pick<PackPlace, 'packId' | 'entryId' | 'parentId' | 'type' | 'hex'>>(places: readonly P[]): ReadonlySet<P> {
   const idOf = (packId: string, entryId: string) => `${packId}\n${entryId}`;
   const byId = new Map(places.map((p) => [idOf(p.packId, p.entryId), p]));
-  const holders = new Set<PackPlace>();
+  const holders = new Set<P>();
   // Each place is walked up from once: a chain already climbed (or a loop in a pack) ends the climb.
-  const climbed = new Set<PackPlace>();
+  const climbed = new Set<P>();
   for (const place of places) {
     if (!isLocation(place)) continue;
     let at = place.parentId ? byId.get(idOf(place.packId, place.parentId)) : undefined;
@@ -143,15 +160,19 @@ export function placeOf(places: readonly PackPlace[], packId: string, entryId: s
 }
 
 /**
- * The order of a list of Locations (F1 a, ruled 2026-11-25; plan dec-scene-quickfix Q1): those with no map number
- * first, in the order given (the pack's); then by number, as numbers ("0", "1", "2" … "9", "10"; "4a" after "4" and
- * before "5"); two with one number keep the order given. One helper for every list of Locations.
+ * The order of a list of places the party can go to (Francis, 2026-12-22, on #821: "numerically then alphabetically"):
+ * by map number, as numbers ("2" before "10"), two with one number by name, then those with no number, by name.
  */
-export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string | null | undefined): T[] {
-  const number = (item: T) => (numberOf(item) ?? '').trim();
-  const unnumbered = list.filter((item) => !number(item));
-  const numbered = list.filter((item) => number(item)).sort((a, b) => number(a).localeCompare(number(b), undefined, { numeric: true }));
-  return [...unnumbered, ...numbered];
+export function inPlaceOrder<T extends Pick<PackPlace, 'key' | 'name'>>(list: readonly T[]): T[] {
+  const number = (p: T) => (p.key ?? '').trim();
+  const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  const byName = (a: T, b: T) => compare(nameWithoutKey(number(a), a.name), nameWithoutKey(number(b), b.name));
+  return [...list].sort((a, b) => (number(a) && number(b) ? compare(number(a), number(b)) || byName(a, b) : number(a) ? -1 : number(b) ? 1 : byName(a, b)));
+}
+
+/** A place's own places (one level under it) in `inPlaceOrder`, its hexes after the rest: a hex's number is its map square's. */
+export function placesInside(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
+  return childrenOf(places, of);
 }
 
 /**
@@ -163,14 +184,14 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
 export function placesInTown(places: readonly PackPlace[], packId: string, townId: string): (PackPlace & { oldIds: readonly string[] })[] {
   const inPack = places.filter((p) => p.packId === packId);
   const oldIds = oldIdsByEntry(inPack.map((p) => ({ kind: 'location', packEntryId: p.entryId, data: p.replaces ? { replaces: p.replaces } : {} })));
-  const townNow = placeOf(inPack, packId, townId)?.entryId;
-  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === townNow)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
+  const town = placeOf(inPack, packId, townId);
+  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === town?.entryId) && listedInside(p, town)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
 }
 
-/** The children of a place (its own places), in `treeOrder`. */
+/** The children of a place (its own places) that its list has (`listedInside`), in `treeOrder`. */
 export function childrenOf(places: readonly PackPlace[], parent: PackPlace | null, packId?: string): PackPlace[] {
   const found = places.filter((p) => (parent ? p.packId === parent.packId && p.parentId === parent.entryId : p.parentId === null && (!packId || p.packId === packId)));
-  return treeOrder(found);
+  return treeOrder(found.filter((p) => listedInside(p, parent)));
 }
 
 /** The roots of a pack: its places with no parent, or whose parent isn't in the pack (a drop-in place). */
@@ -179,14 +200,10 @@ export function rootsOf(places: readonly PackPlace[], packId: string): PackPlace
   return treeOrder(places.filter((p) => p.packId === packId && (p.parentId === null || !ids.has(p.parentId))));
 }
 
-/**
- * One level of a pack's tree: other kinds first in the pack's order (rooms, floors, buildings, Areas: until their own
- * sittings), then the Locations by `byMapNumber` (Q1), then hexes by map number (the mockup: what the map prints).
- */
+/** One level of a pack's tree: every kind in `inPlaceOrder` (#821, #1695), then hexes by map number (what the map prints). */
 function treeOrder(list: PackPlace[]): PackPlace[] {
   const hexes = list.filter((p) => p.hex).sort((a, b) => String(a.key ?? a.hex).localeCompare(String(b.key ?? b.hex), undefined, { numeric: true }));
-  const rest = list.filter((p) => !p.hex && !isLocation(p));
-  return [...rest, ...byMapNumber(list.filter(isLocation), (p) => p.key), ...hexes];
+  return [...inPlaceOrder(list.filter((p) => !p.hex)), ...hexes];
 }
 
 /** The parent of a place, or null. */
@@ -196,7 +213,7 @@ export function parentOf(places: readonly PackPlace[], place: PackPlace): PackPl
 
 /** How many places sit under this one (its children only). */
 export function countUnder(places: readonly PackPlace[], place: PackPlace): number {
-  return places.filter((p) => p.packId === place.packId && p.parentId === place.entryId).length;
+  return places.filter((p) => p.packId === place.packId && p.parentId === place.entryId && listedInside(p, place)).length;
 }
 
 /**

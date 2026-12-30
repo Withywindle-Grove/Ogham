@@ -254,7 +254,7 @@ describe('where-from and the one-level cap (LU5, #828; 75-B3, 75-M1)', () => {
     expect(screen.queryByText(/lost/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Wren: where Wren’s 8,400 XP comes from' }));
     expect(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByText('Kept past the one-level limit by the GM: 1,781 XP.')).toBeTruthy();
-    await user.click(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByRole('button', { name: 'Got it' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Wren’s 8,400 XP' })).getByRole('button', { name: 'Close' }));
     await user.click(kept);
     expect(screen.getByRole('button', { name: 'Give out 26,619 XP' })).toBeTruthy();
   });

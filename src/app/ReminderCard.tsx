@@ -58,7 +58,7 @@ export interface CardRoll {
 }
 
 /**
- * A check that is a roll on its table (p2p-19; `rollsItsTable` in placeRules.ts, as a card line has it): a check with no
+ * A check that is a roll on its table (p2p-19): a check with no
  * chance, not ruled out, whose hit names a table. It has nothing to hit or miss and no modifier: one Roll….
  */
 export function rollsTable(line: CardLine): boolean {
@@ -78,7 +78,7 @@ export function rollTitle(line: CardLine, tables: ReadonlyMap<string, ReadTable>
 }
 
 /** "Roll 1d6 · on 1–2", "Roll the table", "Not this time", or the GM's call. */
-export function checkWords(line: CardLine): string {
+function checkWords(line: CardLine): string {
   const check = line.check;
   if (!check) return '';
   if (check.ruledOut) return 'Not this time';

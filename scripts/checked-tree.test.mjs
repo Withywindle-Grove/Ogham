@@ -63,9 +63,9 @@ console.log(JSON.stringify(run
   writeFileSync(join(dir, 'scripts', 'github-check.mjs'), switched);
   cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
-  cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
+  for (const name of ['checked-tree.mjs', 'staged-only.mjs']) cpSync(here(`./${name}`), join(dir, 'scripts', name));
   // The Scene's switch is on in it, whatever the real one says.
-  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOP = [^;]+;/, "export const REPEATS_LOOP = 'scene-build';");
+  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOPS = [^;]+;/, `export const REPEATS_LOOPS = ${SCENE_LOOP};`);
   writeFileSync(join(dir, 'scripts', 'github-repeats.mjs'), repeatsOn);
   // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
   cpSync(here('../.gitignore'), join(dir, '.gitignore'));
@@ -300,6 +300,27 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     commitOn('mist-loop-7', 'd.txt');
     expect([checks(), count('quick')]).toEqual([3, 1]);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // Purpose: the quick check reads the folder, so on a ticket branch a commit is refused, before the quick check, while
+  // the folder holds a change or a file that the commit does not; a note at the top is let through, and `git commit -a`
+  // is read by the index it makes (#1927: two commits passed with a correction left on disk).
+  it('refuses a quick-checked commit whose folder differs from what is staged', () => {
+    const { git, status, write, count } = repo({ loops: BOG_LOOP });
+    git('checkout', '-q', '-b', 'bog-loop-7-lamp');
+    const quick = () => count('quick');
+    write('a.txt', 'staged\n');
+    git('add', 'a.txt');
+    write('a.txt', 'corrected on disk\n');
+    expect([status('commit', '-qm', 'half'), quick()]).toEqual([1, 0]);
+    expect([status('commit', '-qam', 'whole'), quick()]).toEqual([0, 1]);
+    write('b.txt', 'b\n');
+    git('add', 'b.txt');
+    write('left-out.txt', 'not in git\n');
+    write('pr-text.md', 'a note\n');
+    expect([status('commit', '-qm', 'b'), quick()]).toEqual([1, 1]);
+    git('add', 'left-out.txt');
+    expect([status('commit', '-qm', 'b'), quick()]).toEqual([0, 2]);
   });
 
   // Purpose: on a trial ticket branch the quick check is told of a merge, with or without a conflict, and only of a merge.

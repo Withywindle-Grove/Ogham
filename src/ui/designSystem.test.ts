@@ -3,6 +3,8 @@
 // text follows the words guide. The browser checks (targets, text sizes, screenshots) are in tests/layout.
 import { describe, expect, it } from 'vitest';
 import { KNOWN_INLINE_BREAKS } from './inlineStyles.known.ts';
+import { copyProblems, footClassesIn, partCopies, styleRules } from './partCopies.ts';
+import { ALLOWED_COPIES, KNOWN_COPIES } from './partCopies.known.ts';
 import { inlineProblems, inlineRawValues, literals, rawValues } from './rawValues.ts';
 import { wordProblems } from './words.ts';
 
@@ -29,6 +31,12 @@ function contrast(a: string, b: string): number {
   };
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** A colour washed over another, as `color-mix(in srgb, top share, ground)` draws it. */
+function mix(top: string, ground: string, share: number): string {
+  const channel = (i: number) => Math.round(parseInt(top.slice(i, i + 2), 16) * share + parseInt(ground.slice(i, i + 2), 16) * (1 - share));
+  return `#${[1, 3, 5].map((i) => channel(i).toString(16).padStart(2, '0')).join('')}`;
 }
 
 describe('contrast, both themes (WCAG 2.2 AA)', () => {
@@ -71,6 +79,34 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       for (const bg of ['button-fill', 'button-press']) if (contrast(c.ink!, c[bg]!) < 4.5) short.push(`ink on ${bg}: ${contrast(c.ink!, c[bg]!).toFixed(2)}`);
       for (const fg of ['muted', 'danger']) if (contrast(c[fg]!, c['button-fill']!) < 4.5) short.push(`${fg} on button-fill: ${contrast(c[fg]!, c['button-fill']!).toFixed(2)}`);
       for (const bg of ['sheet', 'popup']) if (contrast(c['button-fill']!, c[bg]!) < 1.2) short.push(`button-fill on ${bg}: ${contrast(c['button-fill']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // Purpose (prt-8; page 105): the edge and the lines of a joined pill are graphics, so they stand out from the button
+    // fill and from the pop-up. In light the token names another colour token; in dark it has a colour of its own.
+    it(`${theme}: a joined pill's line is at least 3:1 on the button fill and the pop-up`, () => {
+      const named = /--pill-line:\s*var\(--([a-z0-9-]+)\)/.exec(tokensCss)?.[1] ?? '';
+      const line = c['pill-line'] ?? c[named]!;
+      const short = ['button-fill', 'popup'].filter((bg) => contrast(line, c[bg]!) < 3).map((bg) => `pill-line on ${bg}: ${contrast(line, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
+    // Purpose (scene-build #1676, 97-G35): the number of the place where the party is stands on a disc of the lamp's
+    // light, and the other places' numbers on a muted disc: each reads at 4.5:1. The number on the light has one colour
+    // for both modes, so it is read from the light block.
+    it(`${theme}: a place's number reads at 4.5:1 on its disc, the party's and any other`, () => {
+      expect(contrast({ ...colours('light'), ...c }['on-glow']!, c['light-glow']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.popup!, c.muted!)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Purpose (scene-build #1697; 97-G71 to 97-G74): the state a trap is in is a word on a filled button, red, green or
+    // blue: the word reads at 4.5:1 on each; and the trap's ring in that colour is a graphic on the pop-up, 3:1.
+    it(`${theme}: a state's word reads at 4.5:1 on its fill, and its ring at 3:1 on the pop-up`, () => {
+      const short: string[] = [];
+      for (const fill of ['danger', 'safe', 'spent']) {
+        if (contrast(c['on-accent']!, c[fill]!) < 4.5) short.push(`on-accent on ${fill}: ${contrast(c['on-accent']!, c[fill]!).toFixed(2)}`);
+        for (const bg of ['popup', 'sheet']) if (contrast(c[fill]!, c[bg]!) < 3) short.push(`${fill} on ${bg}: ${contrast(c[fill]!, c[bg]!).toFixed(2)}`);
+      }
       expect(short).toEqual([]);
     });
 
@@ -142,7 +178,62 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       );
       expect(short).toEqual([]);
     });
+
+    // Purpose (scene-build, #1654; page 97): a raised tile's words are at least 4.5:1 on its fill and on the accent, and
+    // its icons, the quiet eye and the diagram's sun and moon are graphics of at least 3:1.
+    it(`${theme}: the raised tile's words are at least 4.5:1, its icons and the quiet eye 3:1; the diagram's sun and moon 3:1 on the page`, () => {
+      // The dark fill is a mix of the ink over the page: worked out here from the share the token gives.
+      const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const mixed = (share: number) => `#${channels(c.ink!).map((v, i) => Math.round(v * share + channels(c.page!)[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+      const darkAt = tokensCss.indexOf(":root[data-theme='dark'] {");
+      const share = /--tile-fill: color-mix\(in srgb, var\(--ink\) (\d+)%, var\(--page\)\)/.exec(tokensCss.slice(darkAt));
+      expect(share, 'the dark fill is the ink over the page').not.toBeNull();
+      expect(tokensCss.slice(0, darkAt)).toContain('--tile-fill: var(--page);');
+      const fill = theme === 'light' ? c.page! : mixed(Number(share![1]) / 100);
+      const pairs: [string, string, string, number][] = [
+        ['ink on the fill', c.ink!, fill, 4.5],
+        ['on-accent on accent', c['on-accent']!, c.accent!, 4.5],
+        ['muted (icon, quiet eye) on the fill', c.muted!, fill, 3],
+        ['info icon on the fill', c.info!, fill, 3],
+        ['accent icon and edge on the fill', c.accent!, fill, 3],
+        ['a waiting level (blue edge and bar, #1842) on the fill', c['level-waits']!, fill, 3],
+        ['a level to take (gold edge and bar, #1842) on the fill', c['level-ready']!, fill, 3],
+        ['the gold group’s icon (#1837) on the fill', c['group-gold']!, fill, 3],
+        ['the red group’s icon (#1837) on the fill', c['group-red']!, fill, 3],
+        ['the blue group’s icon (#1837) on the fill', c['group-blue']!, fill, 3],
+        ...['gold', 'silver', 'copper', 'pale'].map((metal): [string, string, string, number] => [`the ${metal} coin’s icon (#1880) on the fill`, c[`coin-${metal}`]!, fill, 3]),
+        ['sun on the page', c['light-glow']!, c.page!, 3],
+        ['moon on the page', c.moon!, c.page!, 3],
+      ];
+      expect(pairs.filter(([, fg, bg, least]) => contrast(fg, bg) < least).map(([what, fg, bg]) => `${what}: ${contrast(fg, bg).toFixed(2)}`)).toEqual([]);
+    });
+
+    // Purpose (MGT4, #2131; page 104): the red of disfavour is an icon's or an edge's colour, 3:1 on every ground page
+    // 104 puts it on, its own wash included (14% on a tile, 18% on a pop-up); words on those washes are ink or muted,
+    // 4.5:1. The raised tile is the page in light, the ink at 11% over the page in dark (97-G1).
+    it(`${theme}: the red of disfavour is at least 3:1 on its grounds and washes; words on the washes at least 4.5:1`, () => {
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      const washes = { 'the tile’s wash': mix(c.disfavour!, tile, 0.14), 'the pop-up’s wash': mix(c.disfavour!, c.popup!, 0.18) };
+      const grounds = { page: c.page!, surface: c.surface!, sheet: c.sheet!, popup: c.popup!, tile, ...washes };
+      const short = Object.entries(grounds).filter(([, bg]) => contrast(c.disfavour!, bg) < 3).map(([name]) => `disfavour on ${name}`);
+      for (const [name, bg] of Object.entries(washes)) for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, bg) < 4.5) short.push(`${fg} on ${name}`);
+      expect(short).toEqual([]);
+    });
+
+    // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.
+    it(`${theme}: ink and muted words are at least 4.5:1 on the open book’s band`, () => {
+      expect(['ink', 'muted'].filter((fg) => contrast(c[fg]!, c['open-book-band']!) < 4.5)).toEqual([]);
+    });
   }
+
+  // Purpose (MGT4; 104-D10): the gold symbol on each spell book's cover is measured against 3:1. Five approved covers
+  // fall short; their numbers stand here until Francis rules (#2131), so a changed colour shows. The book's title under
+  // the picture says which book it is, never the symbol alone.
+  it('the gold symbol on each spell book’s cover: 3:1, or the measured shortfall of the approved colour', () => {
+    const c = colours('light');
+    const measured = Object.fromEntries(['moss', 'slate', 'russet', 'umber', 'plum', 'iron'].map((id) => [id, contrast(c['cover-gold']!, c[`cover-${id}`]!).toFixed(2)]));
+    expect(measured).toEqual({ moss: '2.62', slate: '2.74', russet: '3.13', umber: '2.71', plum: '2.98', iron: '2.78' });
+  });
 });
 
 describe('tokens only', () => {
@@ -261,6 +352,154 @@ describe('tokens only in inline styles', () => {
   });
 });
 
+// A screen's own copy of a shared part (docs/06, The standard look; #2307): each kind of part has one home, and today's
+// copies are a list that only gets shorter.
+describe('no new copy of a shared part', () => {
+  const file = '/src/app/Bog.css';
+  const kindsIn = (css: string, footClasses?: Set<string>) => partCopies({ [file]: css }, footClasses).map((c) => c.kind);
+
+  // Purpose: a new copy of each kind fails, and its message says which shared part to use.
+  it('a new copy of each kind fails, with the part to use in its place', () => {
+    const css = [
+      '.bog { box-shadow: var(--shadow-tile); }',
+      '.dialog__actions > .bog__go { flex: 1; }',
+      '.bog__name { font-family: var(--font-folio-body); }',
+      '.bog__row { border-bottom: var(--line-hair) dotted var(--rule); }',
+    ].join('\n');
+    expect(copyProblems(partCopies({ [file]: css }), [], [])).toEqual([
+      '/src/app/Bog.css:1 .bog draws its own raised tile; give it the class tile-surface (src/ui/tileSurface.css)',
+      "/src/app/Bog.css:2 .dialog__actions > .bog__go lays out a pop-up's foot by itself; use the shared foot (src/ui/Dialog.css)",
+      '/src/app/Bog.css:3 .bog__name names an old typeface; use --font-book-text, or --font-heading and --font-body, which the root sets',
+      '/src/app/Bog.css:4 .bog__row draws a dotted or double line; a line between rows is thin and solid, in --rule',
+    ]);
+  });
+
+  // Purpose: a line hidden behind a token, a style of its own or a custom property is still found; a solid line, a
+  // dotted underline under words, the new typeface's tokens and a comment are no copies.
+  it('finds a line behind a token or a name of its own, and leaves a solid line, an underline and a comment alone', () => {
+    for (const line of ['border-top: var(--divider)', 'border-block-end: var(--row-rule)', 'border-style: dotted', 'border-top: 3px double var(--rule)', '--bog-line: 1px dotted var(--rule)'])
+      expect(kindsIn(`.bog { ${line}; }`), line).toEqual(['line']);
+    expect(kindsIn('.bog { font-weight: var(--weight-folio-heading) }')).toEqual(['typeface']);
+    for (const fine of ['border-top: var(--line-hair) solid var(--rule)', 'text-decoration: underline dotted', 'font-family: var(--font-heading), var(--font-body)', 'box-shadow: var(--tile-glow)'])
+      expect(kindsIn(`.bog { ${fine}; }`), fine).toEqual([]);
+    expect(kindsIn('/* .bog { box-shadow: var(--shadow-tile); } */\n.bog { /* border: 1px dotted; */ color: var(--ink); }')).toEqual([]);
+  });
+
+  // Purpose (#2324): a section heading, a small name and an error band of a page's own are found, each with the part to
+  // use; a button or a row's name in the same size, a thin warning edge and a rule that only places the shared line are not.
+  it('finds a heading, a small name and an error line of its own, and leaves what only looks near them', () => {
+    const css = [
+      '.bog__title { font-size: var(--text-20); font-weight: var(--weight-book-name); }',
+      '.bog__what { font-family: var(--font-book-descriptor); }',
+      '.bog__failed { border-left: 4px solid var(--warning); }',
+    ].join('\n');
+    expect(copyProblems(partCopies({ [file]: css }), [], [])).toEqual([
+      '/src/app/Bog.css:1 .bog__title draws its own section heading; use SectionHeading (src/ui/SectionHeading.tsx)',
+      '/src/app/Bog.css:2 .bog__what draws its own small name; use SmallName (src/ui/SmallName.tsx)',
+      '/src/app/Bog.css:3 .bog__failed draws its own error line; use ErrorLine (src/ui/ErrorLine.tsx), or the warning sign where it is no error',
+    ]);
+    const big = 'font-size: var(--text-20); font-weight: 700';
+    for (const [rule, kinds] of [
+      [`.bog h3 { ${big} }`, ['heading']],
+      [`.bog__head { ${big} }`, ['heading']],
+      ['.bog { font-variant: small-caps }', ['small name']],
+      ['.bog { border-inline-start: 4px solid var(--warning) }', ['error']],
+      ['.bog > .form-error { background: none }', ['error']],
+      [`.bog__name { ${big} }`, []],
+      [`.bog__go { ${big} }`, []],
+      ['.bog__title { font-size: var(--text-20) }', []],
+      ['.bog { border: 1px solid var(--warning) }', []],
+      ['.bog > .form-error { flex: 1; margin: 0 }', []],
+    ] as const)
+      expect(kindsIn(rule), rule).toEqual(kinds);
+  });
+
+  // Purpose (#2322): a page's rule that draws the shared row of choices anew is found; one that only places it, or styles
+  // what holds it, is not.
+  it('finds a page that draws the row of choices its own way', () => {
+    expect(kindsIn('.bog > .button-row { background: none }')).toEqual(['choice']);
+    expect(kindsIn('.bog .button-row > button { font-size: var(--text-16) }')).toEqual(['choice']);
+    expect(kindsIn('.bog > .button-row { flex: none }')).toEqual([]);
+    expect(kindsIn('.bog:has(> .button-row) { background: none }')).toEqual([]);
+  });
+
+  // Purpose (#2323): a page's rule that draws the pill of − and + anew is found; one that only places the pill or gives
+  // its number a width, and the average's line under it, is not.
+  it('finds a page that draws its own − and +', () => {
+    expect(kindsIn('.bog .stepper__step { border: 0 }')).toEqual(['stepper']);
+    expect(kindsIn('.bog > .typed-stepper { background: none }')).toEqual(['stepper']);
+    expect(kindsIn('.bog__stepper { border-radius: var(--radius) }')).toEqual(['stepper']);
+    expect(kindsIn('.bog .stepper__value { min-inline-size: 6em }')).toEqual([]);
+    expect(kindsIn('.bog .average-stepper__line { border: 0 }')).toEqual([]);
+  });
+
+  // Purpose: a part's own home may hold it, and no other file.
+  it("a part's home is no copy", () => {
+    const homes = { '/src/ui/tileSurface.css': '.a { box-shadow: var(--shadow-tile); }','/src/ui/Dialog.css': '.dialog__actions { gap: 0; }', '/src/ui/tokens.css': ':root { --row-rule: 1px dotted red; --font-body: var(--font-folio-body); }' };
+    expect(partCopies(homes)).toEqual([]);
+    expect(partCopies({ '/src/ui/Dialog.css': homes['/src/ui/tileSurface.css'] }).map((c) => c.kind)).toEqual(['tile']);
+  });
+
+  // Purpose: a foot styled through the page's own class counts, where a component writes that class beside
+  // dialog__actions; a class of the same shape that stands elsewhere does not.
+  it("a foot's own class counts where a component puts it beside dialog__actions", () => {
+    const feet = footClassesIn({ '/src/app/Bog.tsx': '<div className="dialog__actions bog__foot">\n// the foot (`.dialog__actions`)\n<p className="fen__foot" />' });
+    expect([...feet]).toEqual(['bog__foot']);
+    expect(kindsIn('.bog__foot > button { flex: 1; }', feet)).toEqual(['foot']);
+    expect(kindsIn('.fen__foot, .bog__foot-note { flex: 1; }', feet)).toEqual([]);
+  });
+
+  // Purpose: rules inside @media count, with their own line and their selector on one line; braces in a string do not
+  // break the reading.
+  it('reads rules inside a media query, and a string that holds a brace', () => {
+    const css = ".bog::before { content: '}'; }\n@media (max-width: 599px) {\n  .bog,\n  .fen {\n    box-shadow: var(--shadow-tile);\n  }\n}\n.fen { color: var(--ink) }";
+    expect(partCopies({ [file]: css })).toEqual([{ file, kind: 'tile', selector: '.bog, .fen', line: 3 }]);
+  });
+
+  // Purpose: the lists count rules, not files. A listed copy passes; a second rule in the same file fails, with the
+  // same selector too; a listed one that is gone must come off the list.
+  it('a listed copy passes; a second one in its file, or a listed one that is gone, fails', () => {
+    const tile = (selector: string) => `${selector} { box-shadow: var(--shadow-tile); }`;
+    const known = [{ file, kind: 'tile' as const, selector: '.bog' }];
+    const problems = (css: string) => copyProblems(partCopies({ [file]: css }), known, [{ file, kind: 'line', selector: '.way', reason: 'a planted hidden way' }]);
+    const way = '.way { border-style: dotted; }';
+    expect(problems(`${tile('.bog')} ${way}`)).toEqual([]);
+    expect(problems(`${tile('.bog')} ${way}\n${tile('.fen')}`)).toEqual(['/src/app/Bog.css:2 .fen draws its own raised tile; give it the class tile-surface (src/ui/tileSurface.css)']);
+    expect(problems(`${tile('.bog')} ${way}\n${tile('.bog')}`)).toEqual(['/src/app/Bog.css:2 .bog draws its own raised tile; give it the class tile-surface (src/ui/tileSurface.css)']);
+    expect(problems(way)).toEqual(['/src/app/Bog.css | tile | .bog is on a list in src/ui/partCopies.known.ts but is gone: take it off the list']);
+    expect(problems(tile('.bog'))).toEqual(['/src/app/Bog.css | line | .way is on a list in src/ui/partCopies.known.ts but is gone: take it off the list']);
+  });
+
+  // Purpose: the real stylesheets hold no copy that is not on a list, and every listed one is still there.
+  it("the app's stylesheets hold no copy of a shared part outside the known list", () => {
+    expect(copyProblems(partCopies(styles, footClassesIn(screens)), KNOWN_COPIES, ALLOWED_COPIES)).toEqual([]);
+  });
+});
+
+// The raised tile's surface (#2308; std-3, std-13): one rule that every tile takes by its class.
+describe('the tile surface', () => {
+  // Purpose: the surface is one rule, weaker than any class, so a part's own edge, corner or fill wins over it.
+  it('is one rule: the fill, the card corner, the shadow and no edge, weaker than any class', () => {
+    expect(styleRules(styles['/src/ui/tileSurface.css']!).map(({ selector, declarations }) => ({ selector, declarations }))).toEqual([
+      {
+        selector: ':where(.tile-surface, .raised-tile)',
+        declarations: [
+          { property: 'border', value: '0' },
+          { property: 'border-radius', value: 'var(--radius-card)' },
+          { property: 'background', value: 'var(--tile-fill)' },
+          { property: 'box-shadow', value: 'var(--shadow-tile)' },
+        ],
+      },
+    ]);
+  });
+
+  // Purpose: no part loads the surface itself, so each page that starts the app, the gallery or the layout checks does.
+  it('is loaded with the base sheets by the app, the gallery and the layout page', () => {
+    for (const [path, source] of Object.entries(read(['/src/main.tsx', '/src/gallery/main.tsx', '/src/testing/layoutHarness.tsx'])))
+      expect(source, path).toMatch(/import '\.{1,2}\/(ui\/)?base\.css';[\s\S]*import '\.{1,2}\/(ui\/)?tileSurface\.css';/);
+  });
+});
+
 describe('one Close (tf-8)', () => {
   it('no screen writes Close as a text button: every Close is the ✕ part (CloseButton)', () => {
     const found = Object.entries(screens).flatMap(([path, source]) =>
@@ -332,5 +571,11 @@ describe('words guide', () => {
   it('the checker catches each kind and passes plain sentence case', () => {
     const source = ['<p>Saved successfully!</p>', "const label = 'Add New Item';", "const hint = 'Add item to the Party stash';", "const x = a !== b;"].join('\n');
     expect(wordProblems(source).map((p) => p.why)).toEqual(['exclamation mark', '"successfully"', 'Title Case']);
+  });
+
+  // Purpose (pkb-26, #1885): the one ruled text with an exclamation mark passes, and only as it was ruled.
+  it('passes "Cannot move!" alone, and no longer text that holds it', () => {
+    expect(wordProblems('<span>Cannot move!</span>')).toEqual([]);
+    expect(wordProblems('<span>You cannot move!</span>').map((p) => p.why)).toEqual(['exclamation mark']);
   });
 });

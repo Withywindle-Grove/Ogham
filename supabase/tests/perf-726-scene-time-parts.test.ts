@@ -21,6 +21,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
+import { smallReadsAsTheWhole } from './sceneSmallReads.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -169,6 +170,11 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the Scene's time part in the players' one read (P3a)", () => {
+  // Purpose (#2318, #2336): the two small reads give each reader these same parts, at the same tick, less exactly eight.
+  it('#2318:gives each player and the GM the same parts in the two small reads', async () => {
+    for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, campaignId);
+  });
+
   // Purpose: each player's time parts equal, part by part, what today's reads give that player, and between the two
   // players every table part sends real rows.
   it("gives each player, part by part, exactly today's reads", async () => {
@@ -212,6 +218,16 @@ describe("the Scene's time part in the players' one read (P3a)", () => {
     expect(timeParts(his)).toEqual(await todaysReads(world.gm));
     expect(JSON.stringify(his.parts.reminders)).toContain(PRIVATE_REMINDER);
     expect((his.parts.group_lost as unknown[]).length).toBe(1);
+  });
+
+  // Purpose (#1697): a trap's alerts are the reader's own, as their own read gives them, and the GM reading as a player
+  // gets no such part: he is caught by nothing, and it would be his own answer, not the player's. (The alerts' rows and
+  // what they name: the shared scenario trapAlert.)
+  it("sends the reader's own trap alerts, and none to the GM reading as a player", async () => {
+    for (const player of [world.playerA, world.playerB]) {
+      expect((await sceneOf(player)).parts.trap_alerts).toEqual(must(await player.db.rpc('trap_alerts_for_me', { campaign: campaignId })));
+      expect(Object.keys((await sceneOf(world.gm, player.id)).parts)).not.toContain('trap_alerts');
+    }
   });
 
   // Purpose (hard rule 5): a player never gets the GM's private reminder or the other player's marks; each gets their

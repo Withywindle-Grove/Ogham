@@ -4,13 +4,12 @@
 //   A remind hook runs on the clock when its test holds, its message filled in; one whose test can't be worked out
 //   is skipped and named, never guessed; one with no `every` comes due each step.
 //   A timed recharge comes due on its own timer ("recharges today"), with its amount; odd shapes are left out.
-//   A chance the GM types ("1 in 6", "1-2 in 6") reads, and reads back the same way.
 import { describe, expect, it } from 'vitest';
 import { cardFrom } from './card.ts';
 import { campaignUnits } from './play.ts';
 import { FALLBACK_MODES, readExploration } from './modes.ts';
 import { nextStep, nextSteps } from './procedure.ts';
-import { chanceTyped, chanceTypedBack, fillMessage, hookSchedules, rechargeSchedules, reminderSchedules, type ReminderSpec } from './reminders.ts';
+import { fillMessage, hookSchedules, rechargeSchedules, reminderSchedules, type ReminderSpec } from './reminders.ts';
 
 const units = campaignUnits({ time: { roundSeconds: 6, turnMinutes: 10, dayHours: 24 } }, []);
 const turn = units.turn!;
@@ -117,22 +116,5 @@ describe('timed recharge', () => {
     ]);
     const card = cardFrom({ prompts: [], rest: null, reminders: [{ id: made[0]!.id, name: made[0]!.name, kind: 'reminder', group: 'gm', count: 1, nextAt: 2 * units.day! }], to: units.day! }, { info: new Map(made.map((s) => [s.id, s.info])) });
     expect(card[0]).toMatchObject({ decision: 'recharge', recharge: { lineId: 'line-wand', amount: '1d4' } });
-  });
-});
-
-describe('a chance the GM types', () => {
-  it('reads "1 in 6", "2 in 6", "1-2 in 6", "3-4 in 6"; refuses what makes no sense', () => {
-    expect(chanceTyped('1 in 6')).toEqual({ die: 'd6', on: [1] });
-    expect(chanceTyped('2 in 6')).toEqual({ die: 'd6', on: [1, 2] });
-    expect(chanceTyped('1-2 in d6')).toEqual({ die: 'd6', on: [1, 2] });
-    expect(chanceTyped('3–4 in 6')).toEqual({ die: 'd6', on: [3, 4] });
-    expect(chanceTyped('7 in 6')).toBeNull();
-    expect(chanceTyped('often')).toBeNull();
-  });
-
-  it('reads back the way it was typed', () => {
-    expect(chanceTypedBack({ die: 'd6', on: [1, 2] })).toBe('2 in 6');
-    expect(chanceTypedBack({ die: 'd6', on: [3, 4] })).toBe('3-4 in 6');
-    expect(chanceTypedBack(null)).toBe('');
   });
 });

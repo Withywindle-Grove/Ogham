@@ -1,7 +1,7 @@
 // The dark pop-up's control edge (sp-22, 2026-11-30; spec supplement-switches, C6, ticket #324), in a real browser on a
 // phone (375 px) and a tablet held sideways (1180 px), on the shared P1-like character (layout.html?as=player&p1=1).
 // Purposes, in plain words:
-//   1. In dark mode, a secondary button's edge in a pop-up ("Got it" on a save's pop-up) stands out at 3 to 1 or more
+//   1. In dark mode, a secondary button's edge in a pop-up (Cancel on Hit points) stands out at 3 to 1 or more
 //      from the pop-up behind it, so the GM sees what they can tap.
 //   2. In dark mode, a secondary button on a sheet (one outside any pop-up) does the same against the ground it sits on.
 //   3. In light mode nothing moved: the same buttons measure at 3 to 1 or more too (the token changed in dark only).
@@ -73,14 +73,12 @@ for (const size of [
       expect(sheet.onGround).toBeGreaterThanOrEqual(3);
       expect(sheet.fill).toBe(sheet.buttonFill);
 
-      // In a pop-up: a save's "Got it".
-      const tile = page.getByRole('button', { name: /: where it comes from$/ }).filter({ hasText: 'Mire' }).first();
-      await tile.scrollIntoViewIfNeeded();
-      await tile.click();
-      const dialog = page.getByRole('dialog').last();
-      const gotIt = dialog.getByRole('button', { name: 'Got it' });
-      await expect(gotIt).toHaveClass(/button-secondary/);
-      const popup = await edge(gotIt);
+      // In a pop-up: Hit points' Cancel.
+      await page.getByRole('button', { name: /^Hit points .*Type a value$/ }).click();
+      const dialog = page.getByRole('dialog', { name: 'Hit points' });
+      const cancel = dialog.getByRole('button', { name: 'Cancel' });
+      await expect(cancel).toHaveClass(/button-secondary/);
+      const popup = await edge(cancel);
       expect(popup.width).toBeGreaterThan(0);
       expect(popup.onGround).toBeGreaterThanOrEqual(3);
       expect(popup.fill).toBe(popup.buttonFill);

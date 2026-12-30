@@ -1,7 +1,7 @@
 // The Link in text on the GM's place page (pw-5, 2026-11-30; spec popups-wide, #297, Seam 2; page 55, frame 55-8 A,
 // approved 2026-11-30), in a real browser on the layout page's invented river town with `&links=1`: a watch lead on
-// the card and a fact in Knowledge, each naming the Heron Wardens and a Bog lurker (in the pack) and Captain Orla (not
-// in it). What it checks, in plain words:
+// the card, naming the Heron Wardens and a Bog lurker (in the pack) and Captain Orla (not in it). (The fact lines left
+// the GM's page with the Knowledge sheet, #1742.) What it checks, in plain words:
 //   * each name the pack has is a link with a dotted underline in the accent, the line as thick as a control's line
 //     (ff-9; page 94, frame 94-9B, approved 2026-12-18); the name it lacks is plain words;
 //   * a link's tap area reaches 22 px above, below and to each side of its middle (44 × 44 px): a tap there lands on it;
@@ -18,8 +18,6 @@ async function openTown(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
-
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/link-in-text-${name}.png`, fullPage: true });
 
 /** Whether a tap 22 px above, below, left and right of the link's middle (just inside a 44 px box) lands on the link. */
 async function tapArea(link: Locator): Promise<boolean[]> {
@@ -106,26 +104,12 @@ for (const size of [
         await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await checkLinks(line);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
         // The watch's own group, not the whole page: scrolled to the line, a full-page picture drew the folded strip
         // mid-page (review of PR 1381, nit 11).
         await watch.screenshot({ path: `test-results/layout-screens/link-in-text-watch-${size.width}-${scheme}.png` });
         await line.getByRole('link', { name: 'Bog lurker' }).click();
         await expect(page.getByRole('dialog', { name: 'Bog lurker' })).toBeVisible();
-      });
-
-      // Purpose: a fact in Knowledge draws its names the same way, and a tap opens the entry over the sheet.
-      test("a fact's names in Knowledge: dotted links, 44 px taps, the line's height kept", async ({ page }) => {
-        await openTown(page);
-        await page.getByRole('button', { name: 'Knowledge' }).click();
-        const sheet = page.getByRole('dialog', { name: /Knowledge/ });
-        const line = sheet.getByRole('group', { name: 'Facts' }).locator('p', { hasText: 'Watch.' });
-        await checkLinks(line);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await shot(page, `knowledge-${size.width}-${scheme}`);
-        await line.getByRole('link', { name: 'Heron Wardens' }).click();
-        await expect(page.getByRole('dialog', { name: 'Heron Warden' })).toBeVisible();
       });
     });
   }

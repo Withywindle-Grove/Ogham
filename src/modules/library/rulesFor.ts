@@ -22,9 +22,9 @@ export function readRulesFor(raw: unknown): { value: RulesFor | null; note: stri
   return { value: null, note: `rulesFor ${JSON.stringify(raw)} isn't a mark the app knows; the marks are ${MARKS}. It is read as no mark.` };
 }
 
-/** Whether a piece of a pack (its data as written) carries the gear mark. */
-export const isGearRule = (data: unknown): boolean =>
-  typeof data === 'object' && data !== null && readRulesFor((data as Record<string, unknown>).rulesFor).value === 'gear';
+/** Whether a piece of a pack (its data as written) carries this mark. */
+export const isRuleFor = (data: unknown, mark: RulesFor): boolean =>
+  typeof data === 'object' && data !== null && readRulesFor((data as Record<string, unknown>).rulesFor).value === mark;
 
 /** Where a rule on characters stands: its chapter (a group of the setting, by id or name) and its place in it, from 1. */
 export interface CharacterPlace {

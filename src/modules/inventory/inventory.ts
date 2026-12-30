@@ -34,7 +34,8 @@ import type { Db } from '../../core/supabase.ts';
 import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
-import { equipPlan } from './wieldHands.ts';
+import { arrivingMarks, readThingMarks, type ThingMark } from './thingConditions.ts';
+import { equipPlan, HANDS_FULL } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
 export interface CarrierRef {
@@ -119,6 +120,15 @@ export interface InventoryLine extends ItemCopy {
   noticed?: string;
   /** The facts told on this line ("magic", "name", "bonus", "cursed", "charges", "power:<n>", "fields.<label>"; K22b). */
   revealedFields?: string[];
+  /** The conditions on it, in the order they were put on (KM1, #1869). Left out: none. */
+  conditions?: readonly ThingMark[];
+  /**
+   * Laid over the line, never stored: something of this magic item is shown, and the properties that are (none: its name
+   * alone; #1674; `asShown`, magicItemRows.ts).
+   */
+  magicShown?: readonly { lead: string; text: string }[];
+  /** Beside it: the name it is stored under, which its players read until its name is shown. */
+  plainName?: string;
   campaignId: string;
   actorId: string | null;
   locationId: string | null;
@@ -131,7 +141,7 @@ export interface InventoryLine extends ItemCopy {
 }
 
 const COLUMNS =
-  'id, campaign_id, actor_id, location_id, library_entry_id, name, category, weight_coin, slots, stack, qty, container_line_id, equipped, how_got, cost, notes, item_data, source_pack_id, source_entry_id, charges_left, charges_hidden, charges_used, spent_shown, pinned, at_hand_hidden, approval, per_units, version, base_armour_id, needs_fuel, fuel_left_seconds, mode_id, identified, appears_as, noticed, revealed_fields';
+  'id, campaign_id, actor_id, location_id, library_entry_id, name, category, weight_coin, slots, stack, qty, container_line_id, equipped, how_got, cost, notes, item_data, source_pack_id, source_entry_id, charges_left, charges_hidden, charges_used, spent_shown, pinned, at_hand_hidden, approval, per_units, version, base_armour_id, needs_fuel, fuel_left_seconds, mode_id, identified, appears_as, noticed, revealed_fields, conditions';
 
 type LineRow = {
   id: string;
@@ -170,6 +180,7 @@ type LineRow = {
   appears_as?: string;
   noticed?: string;
   revealed_fields?: string[] | null;
+  conditions?: unknown;
 };
 
 function toLine(row: LineRow): InventoryLine {
@@ -210,6 +221,7 @@ function toLine(row: LineRow): InventoryLine {
     appearsAs: row.appears_as ?? '',
     noticed: row.noticed ?? '',
     revealedFields: Array.isArray(row.revealed_fields) ? row.revealed_fields : [],
+    conditions: readThingMarks(row.conditions),
   };
 }
 
@@ -329,8 +341,10 @@ export const addItem = defineCommand({
     // The new line's id is the request's, so a retry of the same add finds the line it made instead of a second one.
     const lineId = requestIdOf(meta);
     // A stackable thing from the setting rules joins a same-name stack in the same place (Q2, sw-1 to sw-7): the
-    // database finds it and raises its count in one step, or changes nothing (public.join_added_line).
-    if (input.join !== false && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
+    // database finds it and raises its count in one step, or changes nothing (public.join_added_line). One that comes
+    // with modifiers stands by itself (#2229), as a thing with a condition does.
+    const plain = arrivingMarks(input.item.details ?? {}).length === 0;
+    if (input.join !== false && plain && !input.pinned && input.item.libraryEntryId && !input.equipped && !input.chargesHidden && !input.baseArmourId) {
       const joined = await joinedLine(
         // A null goes through as SQL null (the stash has no character, a loose thing no container).
         db.rpc('join_added_line', {
@@ -534,11 +548,13 @@ export const setItemQty = defineCommand({
 
 /**
  * What a put-on is given beside its line (LR-12, #1083): the carrier's `lines` as the screen shows them, and `first`, the
- * ids the equip warning's offer took off before it. The command works out from them what goes out of hand.
+ * ids the equip warning's offer took off before it. The command works out from them what goes out of hand. `replace`: the
+ * id the player picked where both hands are full (#1876); without it such a put-on is refused.
  */
 interface EquipBeside {
   lines?: readonly InventoryLine[];
   first?: readonly string[];
+  replace?: string | null;
 }
 
 /**
@@ -546,10 +562,16 @@ interface EquipBeside {
  * copy shows: none for a take-off, or when the screen gave no lines or its lines miss the line itself.
  */
 function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): { id: string; version: number }[] {
-  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
-  if (!own || !input.lines) return [];
-  return equipPlan(own, input.lines, input.first).putAway.map((l) => ({ id: l.id, version: l.version }));
+  return planOf(input)?.putAway.map((l) => ({ id: l.id, version: l.version })) ?? [];
 }
+
+function planOf(input: { line: LineRef; equipped?: boolean } & EquipBeside) {
+  const own = input.equipped === false ? undefined : input.lines?.find((l) => l.id === input.line.id);
+  return own && input.lines ? equipPlan(own, input.lines, input.first, input.replace) : null;
+}
+
+/** Whether a put-on still waits for the player to say what it replaces (#1876): it changes nothing. */
+const unanswered = (input: Parameters<typeof planOf>[0]) => (planOf(input)?.ask.length ?? 0) > 0;
 
 /**
  * Worn or in hand, or not. Put on with the carrier's `lines`, it works out its own plan (LR-12, `equipPlan`): the lines
@@ -570,12 +592,14 @@ export const equipItem = defineCommand({
 
 /** A put-on or take-off shown at once, its put-aways with it (#1064, #1078). */
 function equipTap(kind: string, input: { line: LineRef; equipped: boolean } & EquipBeside) {
+  if (unanswered(input)) return null;
   const putAway = putAwayOf(input).map((other) => other.id);
   return lineTap<EquipChange>(input.line, kind, { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
 }
 
 /** The write of `inventory.equip` and `inventory.equipAnyway`: the line, then what it puts away, in one request. */
 async function writeEquip(db: Db, given: { line: LineRef; equipped: boolean } & EquipBeside, meta?: RunMeta): Promise<CommandResult<boolean>> {
+  if (unanswered(given)) return failed(`${HANDS_FULL.title} ${HANDS_FULL.question}`);
   const input = atSend(given, meta);
   const requestId = requestIdOf(meta);
   const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
@@ -998,8 +1022,8 @@ async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryL
   return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
 }
 
-/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
-const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034) or charges (#1995): not identified, or its true name told. */
+const mayCarryFace = (line: Pick<InventoryLine, 'identified' | 'revealedFields'>) => line.identified === false || (line.revealedFields ?? []).includes('name');
 
 /**
  * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is
@@ -1156,13 +1180,20 @@ export function inventoryOf(
   return { lines: withTruths(read, pointsAtTruth(read) ? readTruths(truthRows) : []), stashId: stash ? String(stash.id) : null };
 }
 
-/** A carrier with a name to show ("Ash", "Party Stash"). */
-export type NamedCarrier = CarrierRef & { name: string };
+/**
+ * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
+ * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ * `dead`: a dead character keeps its page and its name, but nothing is offered to it (`living`; #1870).
+ */
+export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null; dead?: true };
 
-/** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
+/** The carriers a thing or coin may go to: all but the dead (PKT2; the database refuses one that dies meanwhile). */
+export const living = (carriers: readonly NamedCarrier[]): NamedCarrier[] => carriers.filter((c) => !c.dead);
+
+/** Who carries things in a campaign: approved characters that are not archived (the dead are marked), and the Party stash. */
 export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCarrier[] | null> {
   const [actors, places] = await Promise.all([
-    db.from('actors').select('id, name, owner_user_id, status').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
+    db.from('actors').select('id, name, owner_user_id, status, kind, portrait_asset_id').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
     db.from('locations').select('id, name').eq('campaign_id', campaignId).eq('kind', 'stash'),
   ]);
   if (actors.error || places.error) return null;
@@ -1175,12 +1206,12 @@ export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCar
  */
 export function carriersOf(
   campaignId: string,
-  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[],
+  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string; portrait_asset_id?: string | null }[],
   places: readonly { id: string; name: string }[],
 ): NamedCarrier[] {
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}), ...(a.status === 'dead' ? { dead: true as const } : {}) })),
     ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }

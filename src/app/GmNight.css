@@ -1,0 +1,134 @@
+/* The GM's night (scene-build SB26; #1805; 97-G95 to 97-G99; the phone 97-H45 to 97-H48). Tokens only. */
+/* The title is a size up from a one-line notice's, as the frames draw it. */
+.notice-tile--gm:has(.night) .notice-tile__title {
+  font-size: var(--text-30);
+}
+
+.night {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.night p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.night__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.night__buttons > button,
+.night__morning {
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding: 0 var(--space-2);
+  align-self: stretch;
+  gap: var(--space-3);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+}
+
+.night__lines {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+  font-size: var(--text-16);
+}
+
+.night__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-label);
+  text-transform: lowercase;
+}
+
+.night__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.night__circles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.night__circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tap-hp);
+  block-size: var(--tap-hp);
+  padding: 0;
+  border: var(--line-hair) solid var(--control);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.night__circle > .portrait {
+  inline-size: 100%;
+  block-size: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+/* Slept well: the accent's ring, drawn inward so that nothing moves. */
+.night__circle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--page);
+  box-shadow:
+    inset 0 0 0 var(--line-selected) var(--accent),
+    0 0 var(--glow-peak) color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.night__morning {
+  inline-size: 100%;
+}
+
+@media (max-width: 599px) {
+  .notice-tile--gm:has(.night) .notice-tile__title {
+    font-size: var(--text-20);
+  }
+
+  .night {
+    font-size: var(--text-16);
+  }
+
+  .night__buttons {
+    gap: var(--space-2);
+  }
+
+  .night__buttons > button {
+    gap: var(--space-2);
+    font-size: var(--text-16);
+  }
+
+  .night__buttons .icon {
+    inline-size: 22px;
+    block-size: 22px;
+  }
+
+  .night__circles {
+    gap: var(--space-2);
+  }
+
+  .night__circle {
+    inline-size: var(--tap);
+    block-size: var(--tap);
+  }
+}

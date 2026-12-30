@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ButtonGroup } from '../../ui/ButtonGroup.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { WarningSign } from '../../ui/parts.tsx';
@@ -26,10 +25,12 @@ export type Notice = {
   said?: string;
 };
 
+/** The level's own notice (LU9): on the Scene it is a tile, so the count there leaves it out (#1689). */
+export const LEVEL_NOTICE_KEY = 'level-up';
+
 /**
  * The notices' sheet (frames M1d, M1e): the book's red heading "Notices" and its ✕; one notice at a time, with "1 of 3"
- * over it and Back and Next at the foot when there are several: one button group (la-4) across the foot when both
- * show, one of them alone at the foot's right (ft-1); "Nothing new." when there is none. A
+ * over it and Back and Next at the foot when there are several; "Nothing new." when there is none. A
  * notice's own button sits under its words. When the last notice is dealt with, the sheet closes by itself.
  */
 export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[]; onClose: () => void }) {
@@ -44,7 +45,7 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
   }, [count, onClose]);
   const notice = notices[shown];
   return (
-    <Dialog label="Notices" bookHeading onClose={onClose}>
+    <Dialog label="Notices" onClose={onClose}>
       {!notice ? (
         <p className="notices__none">Nothing new.</p>
       ) : (
@@ -63,25 +64,21 @@ export function NoticesSheet({ notices, onClose }: { notices: readonly Notice[];
             {notice.action && <div className="notice__action">{notice.action}</div>}
           </div>
           {count > 1 && (
-            <div className="dialog__actions notices__foot">
-              {/* A button group in the foot's own box (la-4; 79-4 G2; #1121). One of them alone stays at the foot's right
-                  (ft-1; `.notices__foot`); the group stays mounted, so a tap on Next keeps its focus. Back carries the
-                  app's back arrow. */}
-              <ButtonGroup>
-                {shown > 0 && (
-                  <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
-                    <Icon name="back" size={20} />
-                    Back
-                  </button>
-                )}
-                {shown < count - 1 && (
-                  <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
-                    {/* #1133 C-29 (Francis, 2026-12-19): Next carries the chevron, as Back its arrow. */}
-                    <Icon name="chevron" size={20} />
-                    Next
-                  </button>
-                )}
-              </ButtonGroup>
+            <div className="dialog__actions">
+              {/* Each keeps its place in the code, so a tap on Next keeps its focus. Back carries the app's back arrow. */}
+              {shown > 0 && (
+                <button type="button" className="button-secondary" onClick={() => setAt(shown - 1)}>
+                  <Icon name="back" size={20} />
+                  Back
+                </button>
+              )}
+              {shown < count - 1 && (
+                <button type="button" className="button-secondary" onClick={() => setAt(shown + 1)}>
+                  {/* #1133 C-29 (Francis, 2026-12-19): Next carries the chevron, as Back its arrow. */}
+                  <Icon name="chevron" size={20} />
+                  Next
+                </button>
+              )}
             </div>
           )}
         </>

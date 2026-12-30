@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HowMany, LimitStepper } from './LimitStepper.tsx';
-import { Stepper } from './parts.tsx';
+import { Stepper, TypedStepper } from './parts.tsx';
 
 const less = () => screen.getByRole('button', { name: 'Less lanterns' });
 const more = () => screen.getByRole('button', { name: 'More lanterns' });
@@ -54,6 +54,30 @@ describe('the stepper at a limit (#1474)', () => {
     expect(onChange).not.toHaveBeenCalled();
     await user.click(less());
     expect(onChange.mock.calls).toEqual([[4]]);
+  });
+});
+
+describe('one pill for every − and + (#2323)', () => {
+  const spoken = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+
+  // Purpose: the new look changes no spoken name: a count, a typed number and a + alone read as they did, and the number is read with its label.
+  it('keeps the spoken names of the buttons and the number', () => {
+    const { rerender } = render(<Stepper label="lanterns" value={2} min={0} max={3} onChange={noop} onLimit={noop} />);
+    expect(spoken()).toEqual(['Less lanterns', 'More lanterns']);
+    expect(screen.getByRole('group', { name: 'lanterns' }).textContent).toBe('2');
+    rerender(<Stepper label="lanterns" value={0} min={0} max={3} onChange={noop} onLimit={noop} fromPlus />);
+    expect(spoken()).toEqual(['Add lanterns']);
+    rerender(<TypedStepper label="Muscle" value="" onChange={noop} onStep={noop} />);
+    expect(spoken()).toEqual(['Lower Muscle', 'Raise Muscle']);
+    expect(screen.getByRole('textbox', { name: 'Muscle' })).toHaveProperty('value', '');
+  });
+
+  // Purpose: a figure and the number before a change stand between the same two buttons.
+  it('shows a figure, and the one before it, between − and +', () => {
+    render(<Stepper label="lanterns" value={2} min={0} max={3} figure="3-in-6" was="2-in-6" onChange={noop} onLimit={noop} />);
+    const [first, number, last] = screen.getByRole('group', { name: 'lanterns' }).children;
+    expect([first, last]).toEqual([less(), more()]);
+    expect(number!.textContent).toBe('was 2-in-6 3-in-6');
   });
 });
 

@@ -80,14 +80,14 @@ async function check(page: Page, picture: string, at?: Locator) {
   } else await page.screenshot({ path, fullPage: true });
 }
 
-/** Opens the ⓘ named by its words, checks its pop-up holds them, pictures it, and closes it with Got it. */
+/** Opens the ⓘ named by its words, checks its pop-up holds them, pictures it, and closes it with ✕. */
 async function openInfo(page: Page, words: string, title: string, picture: string, scope: Page | Locator = page) {
   await scope.getByRole('button', { name: words }).first().click();
   const dialog = page.getByRole('dialog', { name: title });
   await expect(dialog.getByText(words)).toBeVisible();
   // The window, not the whole page: a pop-up's scrim covers the window only.
   await check(page, picture, dialog);
-  await dialog.getByRole('button', { name: 'Got it' }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -300,7 +300,7 @@ for (const size of [
       const info = page.getByRole('dialog', { name: 'The book’s new words' });
       await expect(info.getByText(UNDERLINED)).toBeVisible();
       await check(page, 'compare-info', info);
-      await info.getByRole('button', { name: 'Got it' }).click();
+      await info.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(compare).toBeVisible();
     });
 

@@ -16,7 +16,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
-import { loadPlayersPlaceCards, numbered } from '../../src/modules/expedition/placeKnowledge.ts';
+import { loadPlayersPlaceCards } from '../../src/modules/expedition/placeKnowledge.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
@@ -79,11 +79,11 @@ const go = async (id: string, show = true) => {
   const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(1)!;
   if (show && !visit.pieces[0]!.shown) await ok(showPiece, { campaignId, row: visit, piece: visit.pieces[0]! });
 };
-/** The other places of its Area that player A's card lists, standing in `id`, as "number. name". */
+/** The other places of its Area that player A's card lists, standing in `id`, by name. */
 const listedAt = async (id: string) => {
   await go(id);
   const card = (await loadPlayersPlaceCards(asDb(world.playerA), campaignId))!.get(1)!;
-  return card.known.map(numbered);
+  return card.known.map((k) => k.name);
 };
 const readAll = async (person: Person) => JSON.stringify(must(await person.db.rpc('place_card_for_players', { campaign: campaignId })));
 /** A pack entry added for one case and taken away after it, whatever the case's outcome. */
@@ -123,15 +123,15 @@ afterAll(async () => {
 describe("the players' place card across a rename of the Area (#535)", () => {
   // Purpose: two places both made before the rename stored the same parent id and still list each other, so the card reads.
   it('lists the places made before the rename to each other', async () => {
-    expect(await listedAt('the-race')).toContain('1. The Wheel');
-    expect(await listedAt('the-wheel')).toContain('2. The Race');
+    expect(await listedAt('the-race')).toContain('The Wheel');
+    expect(await listedAt('the-wheel')).toContain('The Race');
   });
 
   // Purpose: the place made after the rename lists those made before it, and each of those lists it; never the loft,
   // which the group was never shown, nor a place of another Area.
   it('lists places made before and after the rename to each other', async () => {
-    expect(await listedAt('the-sluice')).toEqual(['1. The Wheel', '2. The Race']);
-    expect(await listedAt('the-wheel')).toEqual(['2. The Race', '3. A sluice gate']);
+    expect(await listedAt('the-sluice')).toEqual(['The Race', 'The Wheel']);
+    expect(await listedAt('the-wheel')).toEqual(['A sluice gate', 'The Race']);
   });
 
   // Purpose: an old Area id that is still one of the pack's places is no rename: the places stored under it and the one
@@ -139,7 +139,7 @@ describe("the players' place card across a rename of the Area (#535)", () => {
   it('reads no rename where the old Area id is still one of the pack’s places', async () => {
     await withEntry({ pack_entry_id: 'mill-yard', data: { parentId: 'fenmarch' } }, async () => {
       expect(await listedAt('the-sluice')).toEqual([]);
-      expect(await listedAt('the-wheel')).toEqual(['2. The Race']);
+      expect(await listedAt('the-wheel')).toEqual(['The Race']);
     });
   });
 
@@ -147,7 +147,7 @@ describe("the players' place card across a rename of the Area (#535)", () => {
   it('reads no rename where two places claim the old Area id', async () => {
     await withEntry({ pack_entry_id: 'mill-yard-copy', data: { parentId: 'fenmarch', replaces: ['mill-yard'] } }, async () => {
       expect(await listedAt('the-sluice')).toEqual([]);
-      expect(await listedAt('the-wheel')).toEqual(['2. The Race']);
+      expect(await listedAt('the-wheel')).toEqual(['The Race']);
     });
   });
 

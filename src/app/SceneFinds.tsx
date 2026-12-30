@@ -1,9 +1,8 @@
 // The find card on the Scene (K18d of docs/plans/dec-6-the-whole-pack-tab.md; page 45's FD1c C, approved 2026-11-26;
 // p45-3 and p45-23): what another person put in the player's character's pack or purse, in the prompt slot and nowhere
-// else on that tab, at every width. It takes the calls' one place (CallsInPromptSlot's `find`), so it comes after the
-// rest and light prompts and before a call card, one of the two at a time. It is K18b's `FindCard`, given K20a's
-// entries (`usePlayerFinds`, as the Player screen's other tabs read them), drawn with `live={false}` inside the slot's
-// one live region.
+// else on that tab, at every width. It is last in the slot (`FindInPromptSlot`), after the rest
+// and light prompts. It is K18b's `FindCard`, given K20a's entries (`usePlayerFinds`, as the Player screen's other tabs
+// read them), drawn with `live={false}` inside the slot's one live region.
 import { useMemo, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';

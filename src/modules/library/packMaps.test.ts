@@ -66,7 +66,17 @@ describe('reading a pack’s maps', () => {
   it('leaves handouts, art and crops out in one line', () => {
     const read = readPackMaps(pack([MAP, { ...MAP, id: 'bh-art-1', type: 'art' }, { ...MAP, id: 'bh-art-2', type: 'art' }, { ...MAP, id: 'bh-crop-1', type: 'crop' }]));
     expect(read.maps.map((m) => m.id)).toEqual(['bh-map-harbour']);
-    expect(read.notes).toEqual(['images: 2 art, 1 crop left out; the app reads maps, and art a creature or a person names, only so far.']);
+    expect(read.notes).toEqual(["images: 2 art, 1 crop left out; the app reads maps, and the pictures a creature, a person or a place's text names, only so far."]);
+  });
+
+  // Purpose (#2046): a map that a level names as one of its two pictures is in use there, so it isn't noted as a map
+  // that no place offers; one that nothing names still is.
+  it('doesn’t ask a level’s picture for its places', () => {
+    const level = { id: 'bh-cellar', name: 'The cellar', type: 'floor', vtt: { gmPicture: { image: 'bh-labels', grid: [0, 0, 100, 100] }, playersPicture: { image: 'bh-blank', grid: [0, 0, 100, 100] } } };
+    const maps = ['bh-labels', 'bh-blank', 'bh-spare'].map((id) => ({ ...MAP, id, locationIds: [] }));
+    const read = readPackMaps({ ...pack(maps), locations: [level] });
+    expect(read.maps.map((m) => m.id)).toEqual(['bh-labels', 'bh-blank', 'bh-spare']);
+    expect(read.notes).toEqual(['images: "bh-spare" names no place (locationIds), so no place offers it.']);
   });
 
   // Purpose: odd entries never throw: a non-list, a non-entry, a bad id and a repeat are each skipped and said.
@@ -101,7 +111,7 @@ describe('importing a pack’s maps', () => {
     delete asWritten.id;
     expect(maps).toEqual([{ kind: 'map', packEntryId: 'bh-map-harbour', name: 'Brackwater harbour', data: asWritten }]);
     expect(read.pack.counts.map).toBe(1);
-    expect(read.pack.warnings).toEqual(['images: 1 art left out; the app reads maps, and art a creature or a person names, only so far.']);
+    expect(read.pack.warnings).toEqual(["images: 1 art left out; the app reads maps, and the pictures a creature, a person or a place's text names, only so far."]);
     expect(read.pack.warnings.join(' ')).not.toContain(`"images" isn't a part`);
     expect(readStoredMap(maps[0]!)).toMatchObject({ file: 'maps/bh-harbour.webp', alt: MAP.alt, locationIds: ['bh-harbour', 'bh-quay'] });
   });

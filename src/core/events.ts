@@ -1,5 +1,6 @@
 // Reading the event log: loading entries a person may see (the database's rules decide), grouping everything
 // one action did into one line, and saying each line in plain words. Live updates come through Realtime.
+import { lineHeard } from './heardChanges.ts';
 import type { Db } from './supabase.ts';
 import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
@@ -94,6 +95,8 @@ export interface LogNames {
   undoneExpeditionChanges?: Set<string>;
   /** Spells' names by their pack id (dec-8 piece A), when the reader's screen has them; a cast's line names the spell. */
   spells?: Map<string, string>;
+  /** The same spells' reversed names, for those whose pack writes one (#2386): a cast the reversed way is named by it. */
+  reversedSpells?: Map<string, string>;
   /** Sheet changes by id (plan m5b-sheet-revised B): whose, what and to what, for the answer's line. */
   sheetChanges?: Map<string, { actorId: string; label: string; to: number }>;
   /** Purses the reader may read, by id (December step 6b): whose (a character, or the stash when actorId is null). */
@@ -212,7 +215,10 @@ export async function loadLog(
     .from('events')
     .select(EVENT_COLUMNS)
     .eq('campaign_id', campaignId)
-    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple']);
+    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple'])
+    // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
+    // grid is named place.addGrid.
+    .neq('type', 'level_grids.insert');
   if (options.olderThan !== undefined) query = query.lt('seq', options.olderThan);
   const { data, error } = await query.order('seq', { ascending: false }).limit(PAGE + 1);
   if (error) return null;
@@ -244,6 +250,12 @@ async function pagedEvents(
     events.push(...page);
     if (page.length < MAX_ROWS || (await enough(page))) return events;
   }
+}
+
+/** Whether the request with this id changed something already, whoever sent it; null when the log can't be read. */
+export async function loadRequestDone(db: Db, requestId: string): Promise<{ done: boolean } | null> {
+  const { data, error } = await db.from('events').select('id').eq('request_id', requestId).limit(1);
+  return error ? null : { done: data.length > 0 };
 }
 
 /** The events whose `column` is one of `ids`, asked for a few ids at a time. Null on error. */
@@ -303,6 +315,7 @@ export async function loadTargetEnds(db: Db, campaignId: string, targetTable: st
 /** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */
 type LogNameRows = {
   members: { user_id: string; base_role: string; profiles: { display_name: string } | null }[];
+  removed_players: { user_id: string; name: string }[];
   actors: { id: string; name: string }[];
   companies: { id: string; name: string }[];
   field_definitions: { id: string; label: string }[];
@@ -339,7 +352,8 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
   const lines = itemLinesWithGone(rows('inventory_lines'), rows('gone_lines'));
   return {
     me,
-    people: new Map(rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
+    // One the GM removed keeps the name of that day (#2453); a member's own name wins.
+    people: new Map([...rows('removed_players').map((r) => [r.user_id, r.name] as const), ...rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'] as const)]),
     gms: new Set(rows('members').filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
     characters,
     companies: new Map(rows('companies').map((c) => [c.id, c.name])),
@@ -421,9 +435,17 @@ export interface LoggedChange {
   /** The line's own id: the same line can be heard twice, on two channels. */
   id?: string;
   targetTable?: string;
+  /** The row it is about. */
+  targetId?: string;
+  /** The command that wrote it. */
+  type?: string;
+  /** Whether it is an Undo of another line. */
+  reverts?: boolean;
   requestId?: string;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
+  /** When its change was committed, as Realtime says it: the same words on every row of one change. */
+  committedAt?: string;
 }
 
 /**
@@ -433,18 +455,24 @@ export interface LoggedChange {
 export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChange) => void, onReady?: () => void): () => void {
   const channel = db
     .channel(`log-${campaignId}-${crypto.randomUUID()}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown>; commit_timestamp?: string }) => {
       // Reads sent from now on must see this change: none joins a read already in flight (readFetch.ts).
       readsChanged();
       const row = payload?.new;
       const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
-      onNew({
+      const line: LoggedChange = {
         id: typeof row?.id === 'string' ? row.id : undefined,
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
+        targetId: typeof row?.target_id === 'string' ? row.target_id : undefined,
+        type: typeof row?.type === 'string' ? row.type : undefined,
+        reverts: typeof row?.reverts_event_id === 'string',
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
         before: values('before'),
         after: values('after'),
-      });
+        committedAt: payload?.commit_timestamp,
+      };
+      lineHeard(db, campaignId, line);
+      onNew(line);
     })
     .subscribe((status) => {
       if (status === 'SUBSCRIBED') onReady?.();
@@ -457,12 +485,12 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
 /**
  * Calls `onChange` whenever a row this person may read changes in one of these tables of the campaign (Supabase
  * Realtime applies the same rules as reading). For what reaches players without a log line of theirs (M5 step 11: a
- * place the GM shows or hides, a message that burns after reading). Returns a function that stops listening.
+ * place the GM shows or hides, a message that burns after reading). `event`: 'UPDATE' leaves out a row made or deleted. Returns a function that stops listening.
  */
-export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void): () => void {
+export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void, event: '*' | 'UPDATE' = '*'): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
-    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
+    channel = channel.on('postgres_changes', { event: event as '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
       readsChanged();
       onChange(table);
     });
@@ -476,7 +504,9 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
 }
 
 // Which change leads a line when one action changed several things.
-const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'group_nights', 'rule_hits', 'trap_spring_lines', 'trap_changes', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+/** Ended or given back with another change, a suggestion never leads that change's line (#1661). */
+const LAST_TABLE = 'scene_suggestions';
 
 /**
  * Event types that stand as a line of their own inside another command's request: one log line each, though their
@@ -504,12 +534,26 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
  * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
  */
 const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+/**
+ * Kinds the log never shows, whose events are the GM's alone, for they change nothing in the game: a group's plan on a
+ * map (SB20, #1790), and the GM's timer, a vote's pause and a vote's length (SB19, #1666).
+ */
+const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([
+  ...RETIRED_LOG_TYPES,
+  'plan.set',
+  'plan.clear',
+  'timer.start',
+  'timer.pause',
+  'timer.goOn',
+  'timer.stop',
+  'timer.setVoteLength',
+]);
 
-/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+/** Whether the log shows a line: not one of a retired or never shown kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
-  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  if (UNSHOWN_LOG_TYPES.has(entry.main.type)) return false;
   const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
-  return !(undone && RETIRED_LOG_TYPES.has(undone));
+  return !(undone && UNSHOWN_LOG_TYPES.has(undone));
 }
 
 /** Groups events into lines (one per action), newest first. */
@@ -524,7 +568,8 @@ export function groupEntries(events: LogEvent[]): LogEntry[] {
   }
   const rank = (event: LogEvent) => {
     const at = MAIN_TABLES.indexOf(event.targetTable);
-    return at === -1 ? MAIN_TABLES.length : at;
+    if (at !== -1) return at;
+    return event.targetTable === LAST_TABLE ? MAIN_TABLES.length + 1 : MAIN_TABLES.length;
   };
   return [...groups.values()]
     .map((group) => {
@@ -927,10 +972,14 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
         : by('wrote a note');
     case 'note.edit':
       return by('edited a note');
-    case 'member.setActiveCharacter':
+    case 'member.setActiveCharacter': {
+      // On an expedition it sent a request to the GM (#1827), which may have taken an earlier one's place.
+      const asked = entry.events.find((e) => e.targetTable === 'character_switches' && e.before === null);
+      if (asked) return by(`asked the GM to switch to playing ${named(names.characters, asked.after?.actor_id, 'another character')}`);
       return after.active_actor_id
         ? by(`switched to playing ${named(names.characters, after.active_actor_id, 'another character')}`)
         : by('set no active character');
+    }
     case 'campaign.create':
       return by(`started the campaign ${String(after.name ?? '')}`.trim());
     case 'campaign.update': {
@@ -951,9 +1000,9 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     case 'campaign.clearSigil':
       return by('removed the campaign sigil');
     case 'invite.create':
-      return by('made an invite');
+      return by('made an invite link');
     case 'invite.revoke':
-      return by('revoked an invite');
+      return by('deactivated an invite link');
     case 'invite.redeem':
       return by('joined the campaign');
     // Companies run by the players (ruled 2026-10-24): founding, asking, inviting and answering.

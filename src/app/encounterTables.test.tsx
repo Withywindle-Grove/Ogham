@@ -17,7 +17,9 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { startExpedition } from '../testing/depart.ts';
+import { startExpedition, timeOption } from '../testing/depart.ts';
+import { nextStep } from '../testing/nextStep.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 
@@ -98,13 +100,6 @@ async function openScene(who: string) {
   return user;
 }
 
-/** "Encounter tables", the band's ⋯ menu's first item during an expedition (sf-3, ⚑ 4; page 44, EN7 A). */
-async function openTables(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Time options' }));
-  await user.click(await screen.findByRole('button', { name: 'Encounter tables' }));
-  return within(await screen.findByRole('dialog', { name: 'Encounter tables' }));
-}
-
 const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
 /** Starts an expedition and takes the turns up to the wandering check, then taps Hit. */
@@ -113,13 +108,13 @@ async function hitOnTurn3(user: ReturnType<typeof userEvent.setup>) {
   const start = screen.queryByRole('button', { name: 'Start session' });
   if (start) {
     await user.click(start);
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
   }
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await screen.findByRole('heading', { name: 'Creeping, turn 2' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
   const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
@@ -156,7 +151,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const abbey = within(await screen.findByRole('dialog', { name: 'Abbey' }));
     expect(abbey.getByText('Roll d6, then tap the row.')).toBeTruthy();
     await user.click(abbey.getByRole('radio', { name: /Reed cutters/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
     const setRoll = world.tables.events.filter((e) => e.type === 'check.setRoll');
     expect(setRoll.map((e) => e.level)).toEqual(['simple']);
     // The tapped row is washed and ticked (sf-14): a checked radio.
@@ -190,7 +185,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const mortal = within(await screen.findByRole('dialog', { name: 'Abbey › Mortal' }));
     expect(mortal.getByRole('heading', { name: 'Abbey › Mortal' })).toBeTruthy();
     await user.click(mortal.getByRole('radio', { name: /Pilgrims/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'abbey-Mortal', roll: '1–2', row_text: 'Abbey › Mortal: Pilgrims, 1d6' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey-Mortal', roll: '1–2', row_text: 'Abbey › Mortal: Pilgrims, 1d6' }));
     // Back goes up one level, to the Abbey with its row still lit.
     await user.click(mortal.getByRole('button', { name: 'Back' }));
     const again = within(await screen.findByRole('dialog', { name: 'Abbey' }));
@@ -216,14 +211,13 @@ describe('Encounter tables, full screen (B2)', () => {
     expect(wild.getByRole('radio', { name: /Patrol/ })).toBeTruthy();
     await user.click(chips.getByRole('button', { name: 'River' }));
     await user.click(wild.getByRole('radio', { name: /Otters/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'wild-day', row_text: 'Wilderness, by day: Otters' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-wild-day', row_text: 'Wilderness, by day: Otters' }));
   });
 
   it('a long table gets Go to number, which finds the row without recording it', async () => {
     const { gm } = table();
     const user = await openScene(gm);
-    await startExpedition(user);
-    const which = await openTables(user);
+    const which = await hitOnTurn3(user);
     await user.click(which.getByRole('button', { name: /^All 4 tables/ }));
     await user.click(which.getByRole('button', { name: /^Roll call/ }));
     const long = within(await screen.findByRole('dialog', { name: 'Roll call of the drowned' }));
@@ -234,15 +228,16 @@ describe('Encounter tables, full screen (B2)', () => {
     await user.type(long.getByLabelText('Go to number'), '17');
     await user.click(long.getByRole('button', { name: 'Go' }));
     expect(document.activeElement?.textContent).toBe('17 Drowned soul 17');
-    expect(world.tables.table_reads).toEqual([]);
+    expect(world.tables.check_results[0]).toMatchObject({ outcome: 'hit', roll: null, row_text: null });
     // A short table has none.
     await user.click(long.getByRole('button', { name: 'Back' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Encounter tables' })).getByRole('button', { name: /^Abbey/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' })).getByRole('button', { name: /^Abbey/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Abbey' })).queryByLabelText('Go to number')).toBeNull();
   });
 
   it('pins are made in the Table library ›, lead the list for the session, and vanish at End session, reappearing nowhere', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     // Prep, before the session: the pin belongs to the next one.
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
@@ -254,30 +249,23 @@ describe('Encounter tables, full screen (B2)', () => {
     await user.click(library.getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     const which = await hitOnTurn3(user);
     expect(names(which)[0]).toBe('Roll call of the drowned, pinned, d30›');
     await user.click(which.getByRole('button', { name: 'Close' }));
-    // Opened from the ⋯ menu (sf-3, ⚑ 4) the pinned table leads the list too.
-    const pinnedList = await openTables(user);
-    expect(names(pinnedList)[0]).toBe('Roll call of the drowned, pinned, d30›');
-    await user.click(pinnedList.getByRole('button', { name: 'Close' }));
 
     // End session: the pin ends with it (nothing is removed; it just no longer counts).
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'End session' }));
+    await timeOption(user, 'End session');
     await screen.findByRole('button', { name: 'Resume session' });
     await waitFor(async () => expect((await world.db.rpc('table_pins_now', { campaign })).data).toEqual([]));
     expect(world.tables.table_pins).toHaveLength(1);
     // The next session starts with none.
     await user.click(screen.getByRole('button', { name: 'Resume session' }));
-    await screen.findByText('Session 2.');
-    // During an expedition the one way to the tables is the ⋯ menu's "Encounter tables" (sf-3, ⚑ 4); the library sits
-    // at the foot of its screen. The new session's list has no pin.
+    await screen.findByText('Session 2');
+    // Between expeditions the library has the table unpinned; on the expedition there was no way to it.
     expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
-    const fresh = await openTables(user);
-    expect(names(fresh).some((n) => n.includes('pinned'))).toBe(false);
-    await user.click(fresh.getByRole('button', { name: 'Table library ›' }));
+    await timeOption(user, 'End expedition');
+    await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     expect(within(await screen.findByRole('dialog', { name: 'Table library' })).getByRole('button', { name: 'Pin Roll call of the drowned' })).toBeTruthy();
   });
 
@@ -285,6 +273,7 @@ describe('Encounter tables, full screen (B2)', () => {
   // it again.
   it('Unpin takes a pin away with no toast, and the log’s Undo pins it again', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
@@ -342,7 +331,8 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
   // Purpose: an article the campaign doesn't allow offers its table nowhere on the Scene (the GM can't pin or roll it),
   // while an allowed article's table is offered as before.
   it('offers an allowed article’s table, and not an unallowed one’s', async () => {
-    const { gm } = withZine();
+    const { gm, campaign } = withZine();
+    addPastExpedition(world, campaign);
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
@@ -356,10 +346,10 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
     const { gm } = withZine();
     const user = await openScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     // The hook's reminder is an item of Notices (notices-for-the-gm).
     await waitFor(() => openWaiting(user, /Mind the reeds/));

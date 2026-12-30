@@ -5,14 +5,15 @@
 //   Purpose:
 //   1. With an invented cursed spear that reads one figure to its player and a worse one in truth, the GM's view of the
 //      Player tab shows the player's figure and nothing else of it, as the player's own tab does (pg32-3, M3e).
-//   2. For a character with a hidden field and a status with a secret timer, the Player tab's words in the GM's view
-//      equal the player's own: no hidden field, no secret time left, no "+ Status" (pg32-3, M3c).
+//   2. For a character with a hidden field, the Player tab's words in the GM's view equal the player's own (pg32-3,
+//      M3c). The status rings are the exception (gms-2, SB25): the GM reads a secret timer's true time left there and
+//      has the +; the player has neither.
 //   3. The GM's act in the view (hit points) happens at once with no toast, as the player's own, logged as the GM's;
 //      the log's Undo gives it back.
 //   4. The GM pins, moves a pin and unpins in the view, each logged as his, with no toast; the log's Undo gives back an
 //      unpin and a pin (pg32-9).
 //   5. "Take back" in the notices opens "Only Sam can take back this change" with M3f's line, writes no event, and
-//      "Go to Waiting for approval" (before "Got it"; the place its words name, audit fix 1) leaves the view for Players
+//      "Go to Waiting for approval" (its foot's one button; the place its words name, audit fix 1) leaves the view for Players
 //      at the change waiting (pg32-6).
 //   6. The pure words: M3f2's eight pop-ups, word for word; the three that point somewhere, and only those, each naming
 //      the place its words name.
@@ -20,7 +21,7 @@
 //      outside the view, none opens and the button acts (pg32-7c).
 //   8. Cancel on a request, and the answers to the GM's offer, open their pop-ups and write nothing; Cancel's "Go to
 //      Waiting for you" names the request.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -28,6 +29,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
+import { addLeft } from '../testing/layoutPlayerLeft.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { BookPopUpScope } from '../ui/Dialog.tsx';
 import { Root } from './App.tsx';
@@ -101,7 +103,7 @@ async function inGmView(): Promise<User> {
 async function toHit(): Promise<string> {
   const block = await screen.findByRole('region', { name: 'Weapon in hand' });
   const hit = await waitFor(() => {
-    const line = [...block.querySelectorAll('.weapon-in-hand__roll')].map((li) => li.textContent ?? '')[0];
+    const line = [...block.querySelectorAll('.weapon-tile__roll')].map((roll) => (roll.textContent ?? '').trim())[0];
     expect(line).toMatch(/to hit$/);
     return line!;
   });
@@ -136,24 +138,70 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     expect(document.body.textContent).not.toMatch(/hidden from the player/);
   });
 
-  it('shows the Player tab’s words as the player’s: no hidden field, no secret time left, no + Status', async () => {
+  // Purpose: the view hides the GM's field as the player's tab does; only the status rings tell the GM more (gms-2): the
+  // true time left of a secret timer, and the + that opens the list. The player reads "active" and has no +.
+  it('shows the Player tab’s words as the player’s, with no hidden field; on the rings the GM reads the true time left and has the +', async () => {
     await setUp('four', () => {
       // A field only the GM sees, with a value, and a secret timer on one status.
       world.tables.field_definitions.push({ id: 'field-p1-curse', campaign_id: campaignId(), applies_to: 'pc', key: 'curse', label: 'Drowned oath', type: 'text', choices: [], field_group: '', sort_order: 99, show_on_card: false, hidden: true, fill: null, required: false, from_list: null, created_at: '2026-11-15T12:00:00Z' });
       const actor = world.tables.actors.find((a) => a.id === brannoch)!;
       actor.fields = { ...(actor.fields as Record<string, unknown>), curse: 'Sworn to the bog' };
-      Object.assign(world.tables.character_statuses.find((s) => s.id === 'status-p1-chilled')!, { secret: true });
+      // As the database keeps one: the status says nothing of its time, the GM's own table has it.
+      const chilled = world.tables.character_statuses.find((s) => s.id === 'status-p1-chilled')!;
+      world.tables.status_secrets.push({ id: chilled.id, campaign_id: campaignId(), ends_at: chilled.ends_at, total_seconds: chilled.total_seconds, unit: chilled.unit });
+      Object.assign(chilled, { secret: true, ends_at: null, total_seconds: null, unit: null });
     });
     await asSam();
     const vitals = await wordsOf('Vitals');
-    const head = document.querySelector('.char-statuses')?.textContent ?? '';
+    expect(await screen.findByRole('button', { name: 'Chilled, active. Details' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Add a status to/ })).toBeNull();
     cleanup();
-    await inGmView();
+    const user = await inGmView();
     expect(await wordsOf('Vitals')).toBe(vitals);
-    await waitFor(() => expect(document.querySelector('.char-statuses')?.textContent ?? '').toBe(head));
     expect(screen.queryByText('Drowned oath')).toBeNull();
     expect(screen.queryByText('Sworn to the bog')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Add a status to/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Chilled, 3 turns left. Details' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Add a status to/ }));
+    expect(await screen.findByRole('searchbox', { name: 'Find a status' })).toBeTruthy();
+  });
+
+  // Purpose (gms-2, SB25): a tap on a circle of the GM's Scene opens that character's Player tab, whose way back leads to
+  // Scene; a hireling has no Player tab, so their tap keeps the details, the one place to add a status to them.
+  it('a tap on a Scene circle opens the Player tab, "‹ Scene" leads back; a hireling’s opens their details with + Status', async () => {
+    await setUp('four', () => {
+      const bree = world.addCharacter(campaignId(), 'Bree', { ownerId: sam });
+      world.tables.actors.find((a) => a.id === bree)!.kind = 'hireling';
+    });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await openTab(user, /^Scene/);
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${P1_CHARACTER}, .*Open their character$`) }));
+    expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Add a status to/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '‹ Scene' }));
+    await user.click(await screen.findByRole('button', { name: /^Bree.*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Bree' });
+    expect(within(card).getByRole('button', { name: 'Add a status to Bree' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
+  });
+
+  // Purpose: a character whose player is not in the campaign is on no one's list, and the view closes at once for one
+  // (pg32-7b), so the tap keeps the details: the GM can still add a status and never bounces back to Scene.
+  it('a tap on a character whose player is not in the campaign opens the details, not a view that closes at once', async () => {
+    await setUp('four', () => {
+      world.addCharacter(campaignId(), 'Ash', { ownerId: world.addPerson('jo@lantern.example', 'Jo') });
+    });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await openTab(user, /^Scene/);
+    await user.click(await screen.findByRole('button', { name: /^Ash.*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Ash' });
+    expect(within(card).getByRole('button', { name: 'Add a status to Ash' })).toBeTruthy();
+    expect(screen.queryByText('Ash left the campaign.')).toBeNull();
   });
 
   // Purpose: the GM's act in the view (hit points) happens as the player's own does, with no toast (the figure shows it),
@@ -176,34 +224,39 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
   // Purpose: the GM moves, unpins and pins in the view as Sam does on his screen (pg32-9), with no toast; each is logged
   // as the GM's, and the log's Undo gives an unpin and a pin back.
   it('lets the GM move, unpin and pin in the view, each logged as his, with no toast; unpin and pin undone by the log’s Undo', async () => {
-    await setUp('pins');
+    // Two abilities with uses, at the left in this order.
+    await setUp('four', () => {
+      addLeft(world, brannoch, 'ten');
+      world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins = [{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Heron thoughts' }];
+    });
     const gmUser = { id: gm, roles: { [campaignId()]: 'gm' } } as const;
     const user = await inGmView();
     const pins = () => world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins;
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const entryOf = async (name: RegExp, title: string) => {
-      await user.click(await within(list).findByRole('button', { name }));
-      return screen.findByRole('dialog', { name: title });
+    const popUpOf = async (name: string) => {
+      const list = await screen.findByRole('list', { name: 'Pinned abilities' });
+      await user.click(within(list).getByRole('button', { name: new RegExp(`^${name}`) }));
+      return screen.findByRole('dialog', { name: new RegExp(`^${name}`) });
     };
-    // Move: Steady flame up, above Oath of light.
+    // Move: Heron thoughts up, above Steady flame, by its row's arrow key.
     let before = world.tables.events.length;
-    await user.click(within(await entryOf(/^Steady flame, pinned/, 'Steady flame')).getByRole('button', { name: 'Move Steady flame up in At hand' }));
-    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Oath of light' }]));
+    const mover = await screen.findByRole('slider', { name: 'Move Heron thoughts' });
+    act(() => mover.focus());
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }, { kind: 'trait', key: 'Steady flame' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
-    // Unpin from the entry's star, then the log's Undo.
-    await user.click(within(screen.getByRole('dialog', { name: 'Steady flame' })).getByRole('button', { name: 'Close' }));
+    // Unpin from the pop-up's star, then the log's Undo.
     before = world.tables.events.length;
-    await user.click(within(await entryOf(/^Oath of light, pinned/, 'Oath of light')).getByRole('button', { name: 'Unpin' }));
-    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Steady flame' }]));
+    await user.click(within(await popUpOf('Steady flame')).getByRole('button', { name: 'Unpin' }));
+    await waitFor(() => expect(pins()).toEqual([{ kind: 'trait', key: 'Heron thoughts' }]));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, gmUser, campaignId(), 'character.pin')).ok).toBe(true);
     await waitFor(() => expect(pins()).toHaveLength(2));
     // Unpinned again, then pinned from the same star, then Undo.
-    await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Unpin' }));
+    await user.click(await within(screen.getByRole('dialog', { name: /^Steady flame/ })).findByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toHaveLength(1));
     before = world.tables.events.length;
-    await user.click(await within(screen.getByRole('dialog', { name: 'Oath of light' })).findByRole('button', { name: 'Pin to top' }));
+    await user.click(await within(screen.getByRole('dialog', { name: /^Steady flame/ })).findByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toHaveLength(2));
     expect(world.tables.events.slice(before).map((e) => e.actor_user_id)).toEqual([gm]);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -213,19 +266,14 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
 });
 
 describe('a hidden charge count in the view (C15c)', () => {
-  // Purpose: with a wand whose charges are hidden from Sam pinned to At hand, no part of the view's Player tab that is
-  // this batch's shows its count. At hand's own row is C15e's (ItemRow.tsx), fixed when #34 lands, so it is left out.
-  it('shows the hidden count nowhere outside At hand', async () => {
-    await setUp('modes', () => Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!, { charges_hidden: true, charges_left: 7 }));
+  // Purpose: with a pinned wand whose charges are hidden from Sam, no part of the view's Player tab shows its count.
+  it('shows the hidden count nowhere on the Player tab', async () => {
+    await setUp('modes', () => Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!, { charges_hidden: true, charges_left: 7, pinned: true }));
     await inGmView();
-    await screen.findByRole('region', { name: 'At hand' });
-    await new Promise((r) => setTimeout(r, 30));
+    const wand = String(world.tables.inventory_lines.find((l) => l.id === 'line-p1-wand')!.name);
+    await within(await screen.findByRole('region', { name: 'Pinned' })).findByRole('button', { name: new RegExp(`^${wand}`) });
     const main = document.querySelector('.player') as HTMLElement;
-    const outside = [...main.querySelectorAll('section, [role="region"]')]
-      .filter((el) => el.getAttribute('aria-label') !== 'At hand' && !el.closest('[aria-label="At hand"]') && !el.querySelector('[aria-label="At hand"]'))
-      .map((el) => el.textContent ?? '')
-      .join(' ');
-    expect(outside).not.toMatch(/\b7 (left|charges)/);
+    expect(main.textContent).not.toMatch(/\b7 (left|charges)/);
   });
 });
 
@@ -290,24 +338,24 @@ describe('the player-only actions in the GM’s view (C15d; pg32-6)', () => {
     await user.click(await screen.findByRole('button', { name: /^Take back / }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can take back this change' });
     expect(within(pop).getByText('Sam asked you for it. You can answer it instead: Approve or Refuse it in Waiting for approval.')).toBeTruthy();
-    const foot = [...pop.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent);
-    expect(foot).toEqual(['Go to Waiting for approval', 'Got it']);
+    const foot = [...pop.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent);
+    expect(foot).toEqual(['Go to Waiting for approval']);
     expect(world.tables.events.length).toBe(before);
     expect(world.tables.sheet_changes[0]).toMatchObject({ status: 'waiting' });
     await user.click(within(pop).getByRole('button', { name: 'Go to Waiting for approval' }));
     // Out of the view, on Players, the change waiting where the GM answers it.
     await screen.findByRole('button', { name: 'Invite a player' });
     expect(screen.queryByRole('note')).toBeNull();
-    const approval = screen.getByRole('heading', { name: 'Waiting for approval' }).parentElement as HTMLElement;
+    const approval = screen.getByRole('heading', { name: 'Waiting for approval' });
     expect(approval.id).toBe('gm-waiting-approval');
-    expect(within(approval).getByText(/Muscle/)).toBeTruthy();
+    expect(within(approval.nextElementSibling as HTMLElement).getByText(/Muscle/)).toBeTruthy();
   });
 });
 
 describe('the view’s bar on a phone (M3j; pg32-match)', () => {
-  // Purpose: on a phone the view's top row carries only ⋯ at the right; ✉ and Reference are its first rows, and each
-  // opens what its icon opened. On a tablet the bar keeps them (M3c).
-  it('carries only ⋯ at the right, with Messages and Reference first inside it', async () => {
+  // Purpose: on a phone the view's top row carries only ⋯ at the right; Notices, ✉ and Reference are its first rows, and
+  // each opens what its icon opened. On a tablet the bar keeps them (M3c).
+  it('carries only ⋯ at the right, with Notices, Messages and Reference first inside it', async () => {
     const wide = window.innerWidth;
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 });
     window.matchMedia = ((query: string) => {
@@ -323,7 +371,7 @@ describe('the view’s bar on a phone (M3j; pg32-match)', () => {
       expect(within(end).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Character options']);
       await user.click(within(end).getByRole('button', { name: 'Character options' }));
       const more = await screen.findByRole('dialog', { name: 'More' });
-      expect(within(more).getAllByRole('button').map((b) => b.textContent).slice(1, 3)).toEqual(['Messages', 'Reference']);
+      expect(within(more).getAllByRole('button').map((b) => b.textContent).slice(1, 4)).toEqual(['Notices', 'Messages', 'Reference']);
       await user.click(within(more).getByRole('button', { name: 'Reference' }));
       expect(await screen.findByRole('dialog', { name: 'Reference' })).toBeTruthy();
     } finally {
@@ -419,24 +467,25 @@ describe('where a player-only pop-up opens (pg32-7c)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('ends with Got it alone where the way forward is not Waiting for you', async () => {
+  it('has no foot, only its ✕, where the way forward is not Waiting for you', async () => {
     await tap({ player: 'Sam', character: 'Wren', goToWaiting: vi.fn() }, 'answerOffer');
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can answer your offer' });
-    expect([...pop.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Got it']);
+    expect(pop.querySelector('.dialog__reading-foot')).toBeNull();
+    expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close']);
   });
 
-  // Purpose (audit fix 3a): after Got it, keyboard focus is back on the button that opened the pop-up.
-  it('puts focus back on the button that opened it after Got it', async () => {
+  // Purpose (audit fix 3a): after ✕, keyboard focus is back on the button that opened the pop-up.
+  it('puts focus back on the button that opened it after ✕', async () => {
     const { user } = await tap({ player: 'Sam', character: 'Wren', goToWaiting: vi.fn() }, 'answerOffer');
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can answer your offer' });
-    await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tap' }));
   });
 
-  // Purpose (audit fix 4): the pop-up's title is drawn as M3f draws it, in ink and sentence case at the Sheet's title
-  // size, not the book's red heading in capitals, even on the Player tab (inside the book's pop-up scope).
-  it('titles the pop-up in ink, not the book’s red heading, even inside the book’s pop-up scope', async () => {
+  // Purpose (std-5, #2321): the pop-up has the one title every pop-up has, with no look of its own, on the Player tab too
+  // (inside the book's pop-up scope). It replaces M3f's title in ink (audit fix 4).
+  it('titles the pop-up with the one title, inside the book’s pop-up scope too', async () => {
     const user = userEvent.setup();
     render(
       <ToastHost>
@@ -450,8 +499,7 @@ describe('where a player-only pop-up opens (pg32-7c)', () => {
     await user.click(screen.getByRole('button', { name: 'Tap' }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can take back this change' });
     const title = within(pop).getByRole('heading', { name: 'Only Sam can take back this change' });
-    expect(title.className).not.toContain('book-heading');
-    expect(title.className).toContain('dialog__title--plain');
+    expect(title.className).toBe('dialog__title');
   });
 
   it('opens none on the GM’s own character, nor outside the view: the button acts', async () => {

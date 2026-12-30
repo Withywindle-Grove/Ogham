@@ -1,7 +1,7 @@
 // The item fields reader (FX2-8, #749; fx2-6, fx2-7, B21, B22): one case a kind, an unidentified line, and the
 // qualities' words. Invented content only.
 import { describe, expect, it } from 'vitest';
-import { itemFields, qualityLine } from './itemFields.ts';
+import { itemFields, offeredQualities, qualityLine } from './itemFields.ts';
 
 /** A setting's rules sets, lowest first: the fen rules, then a homebrew pack over them. */
 const fenRules = {
@@ -24,6 +24,28 @@ const rulesSets = [fenRules, homebrew];
 /** Every label the reader gives, in its order: no raw field may be among them. */
 const labels = (f: ReturnType<typeof itemFields>) => [...f.lines, ...f.qualities, ...(f.ammunition ? [f.ammunition] : []), ...f.figures].map((l) => l.label);
 const RAW = ['Category', 'Slot', 'Blurb', 'Weapon tags', 'Weight (coins)', 'Slots', 'Hands', 'Qualities', 'Value' /* on a non-treasure */];
+
+describe('the qualities of a made thing (#2229)', () => {
+  // Purpose: a person's own quality says its own words after the setting's, also where the setting has the same name.
+  it('a person’s own say their own words', () => {
+    const data = { category: 'weapon', weapon: { damage: '1d6', qualities: ['Blunt'] }, ownQualities: [{ name: 'Eel bane', words: 'Eels flee.' }, { name: 'Blunt', words: 'Mine.' }, { name: ' ', words: 'No name.' }, 'Odd'] };
+    expect(itemFields({ name: 'Eel hook', data }, { rulesSets }).qualities).toEqual([
+      { label: 'Blunt', value: 'Makes no sound.' },
+      { label: 'Eel bane', value: 'Eels flee.' },
+      { label: 'Blunt', value: 'Mine.' },
+    ]);
+  });
+
+  // Purpose: the form offers each quality the setting names once, by name, with the highest rules set's words.
+  it('the setting’s are offered once each, by name', () => {
+    expect(offeredQualities(rulesSets)).toEqual([
+      { name: 'Blunt', text: 'Makes no sound.' },
+      { name: 'Floats', text: 'Worn in water, it keeps its wearer up.' },
+      { name: 'Missile', text: 'Thrown or shot; uses sling stones.' },
+    ]);
+    expect(offeredQualities([{}, { itemQualities: 'none' }])).toEqual([]);
+  });
+});
 
 describe('the item fields reader', () => {
   // Purpose: a player opening a weapon reads its description, Weapon and Damage, every quality written out, the

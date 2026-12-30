@@ -2,6 +2,23 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** A pin star's look, by the colours the browser computes: is it the accent, the muted ink, and what is its ground? */
+export const pinStarLook = (star: Locator) =>
+  star.evaluate((el) => {
+    const colourOf = (token: string) => {
+      const probe = document.createElement('span');
+      probe.style.color = `var(${token})`;
+      el.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const { color, backgroundColor } = getComputedStyle(el);
+    return { accent: color === colourOf('--accent'), muted: color === colourOf('--muted'), ground: backgroundColor };
+  });
+/** Pinned, a pop-up's star is the accent with no ground (99-P20, P21, Q11). */
+export const PINNED_STAR = { accent: true, muted: false, ground: 'rgba(0, 0, 0, 0)' };
+
 /** Waits until the page has settled: no CSS transition still running anywhere on it (#246). Every shared measuring
  *  helper here calls it before it reads a box or a colour, so no check measures a sheet still rising or a button
  *  still fading (a box read mid-move has the wrong size or place; a colour read mid-fade can be dark on dark). Only
@@ -95,6 +112,23 @@ export async function layoutProblems(page: Page): Promise<string[]> {
         const level = (x: number, y: number) => Math.abs(x - y) <= 1;
         if (!level(a.box.top, b.box.top) && !level(a.box.bottom, b.box.bottom) && !level(a.box.top + a.box.height / 2, b.box.top + b.box.height / 2)) {
           problems.push(`buttons out of line: ${describe(a.el)} and ${describe(b.el)}`);
+        }
+      }
+    }
+
+    // A − + pill stands whole (#2477): −, the number and + wholly inside it, within a pixel, and a typed number inside
+    // its box. The pill cuts off what is wider than it (`overflow: hidden`), so a + that is cut makes nothing scroll.
+    for (const pill of document.querySelectorAll('.stepper')) {
+      if (!visible(pill)) continue;
+      const room = pill.getBoundingClientRect();
+      for (const part of pill.children) {
+        if (!visible(part)) continue; // words for a screen reader alone
+        const at = part.getBoundingClientRect();
+        const over = Math.max(room.left - at.left, at.right - room.right, room.top - at.top, at.bottom - room.bottom);
+        const name = part.getAttribute('aria-label') ?? part.textContent?.trim() ?? '';
+        if (over > 1) problems.push(`− + pill cut off (${Math.round(over)}px past its edge): ${part.tagName.toLowerCase()} "${name}"`);
+        if (part instanceof HTMLInputElement && part.value !== '' && part.scrollWidth > part.clientWidth + 1) {
+          problems.push(`number cut off in its pill (${part.scrollWidth}px in ${part.clientWidth}px): "${part.value}" in "${name}"`);
         }
       }
     }

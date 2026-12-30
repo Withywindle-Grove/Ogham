@@ -8,6 +8,7 @@ import { groupOf, type GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { inSentence } from './moveOn.ts';
+import { marksNow, type PackRoutes } from './renamedWays.ts';
 
 /** The ways of one adventure pack opened in a campaign, by the route's pack id. */
 export interface WayStates {
@@ -20,11 +21,15 @@ export interface WayStates {
 /** No way opened yet. */
 export const NO_WAY_STATES: WayStates = { open: new Set(), opened: new Set() };
 
-/** The ways of `packId` opened in the campaign, its rows not undone. Null when it can't be read. */
-export async function loadWayStates(db: Db, campaignId: string, packId: string): Promise<WayStates | null> {
-  const { data, error } = await db.from('way_states').select('route_entry_id, state').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false);
-  if (error) return null;
-  return wayStatesOf(data ?? []);
+/** The ways of `packId` opened in the campaign, its rows not undone; `routes`: the pack's, for its renames (`marksNow`).
+ *  Null when it can't be read. */
+export async function loadWayStates(db: Db, campaignId: string, packId: string, routes: Promise<PackRoutes | null>): Promise<WayStates | null> {
+  const [{ data, error }, known] = await Promise.all([
+    db.from('way_states').select('route_entry_id, state').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false),
+    routes,
+  ]);
+  if (error || !known) return null;
+  return wayStatesOf(data ?? [], known);
 }
 
 /**
@@ -59,22 +64,26 @@ export async function moveOnStart(db: Db, campaignId: string, expeditionId: stri
   return { visits: { data: (visits.data ?? []) as Visit[] }, herePlace: { data: herePlace.data } };
 }
 
-/** One pack's way states from their rows (`loadWayStates`' turn; the GM's Scene's slice, ST3c). Pure. */
-export function wayStatesOf(rows: readonly Record<string, unknown>[]): WayStates {
-  const open = new Set<string>();
-  const opened = new Set<string>();
-  for (const row of rows) (row.state === 'open' ? open : opened).add(String(row.route_entry_id));
-  return { open, opened };
+/** One pack's way states from their rows (`loadWayStates`' turn; the GM's Scene's slice, ST3c), by the routes' ids now;
+ *  with no `routes`, by the ids as stored. Pure. */
+export function wayStatesOf(rows: readonly Record<string, unknown>[], routes: PackRoutes): WayStates {
+  const idsOf = (open: boolean) => new Set(marksNow(rows.filter((row) => (row.state === 'open') === open), routes).keys());
+  return { open: idsOf(true), opened: idsOf(false) };
 }
 
 /**
  * The `hidden` routes of a pack the GM has shown to the players in the campaign (DT3, `way.reveal`; way_reveals shown,
- * not undone), by the route's pack id. The GM's read (row-level security: a player reads none). Null when it can't be read.
+ * not undone), by the route's pack id; `routes`: the pack's, for its renames (`marksNow`; two marks of one moment: hidden).
+ * The GM's read (row-level security: a player reads none). Null when it can't be read.
  */
-export async function loadWayReveals(db: Db, campaignId: string, packId: string): Promise<Set<string> | null> {
-  const { data, error } = await db.from('way_reveals').select('route_entry_id, shown').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false);
-  if (error) return null;
-  return new Set((data ?? []).filter((r) => r.shown === true).map((r) => String(r.route_entry_id)));
+export async function loadWayReveals(db: Db, campaignId: string, packId: string, routes: Promise<PackRoutes | null>): Promise<Set<string> | null> {
+  const [{ data, error }, known] = await Promise.all([
+    db.from('way_reveals').select('route_entry_id, shown, updated_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false),
+    routes,
+  ]);
+  if (error || !known) return null;
+  const marks = marksNow(data ?? [], known, (a, b) => Number(a.shown) - Number(b.shown));
+  return new Set([...marks].flatMap(([id, mark]) => (mark.shown === true ? [id] : [])));
 }
 
 /** A route as the GM's Move on reads it in the campaign: a hidden one the GM has shown (`loadWayReveals`) reads as not hidden. */
@@ -147,8 +156,6 @@ const sentence = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}
  * core's (`WAY_LOG_WORDS`, src/core/moveWords.ts).
  */
 export const WAY_WORDS = {
-  /** A shut lock's row (69-11 D): "Locked: the strongroom door." (no name: "Locked."). */
-  lockedRow: (name: string | null) => (name ? `Locked: ${inSentence(name)}.` : 'Locked.'),
   /** The step's block heading (69-10): "Locked: the strongroom door" (no name: "Locked"). */
   lockedHead: (name: string | null) => (name ? `Locked: ${inSentence(name)}` : 'Locked'),
   /** The key, before its name in bold (69-10): "Opens with the **Iron key**." */

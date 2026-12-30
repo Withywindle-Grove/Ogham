@@ -295,8 +295,11 @@ export const scenarios: Scenario[] = [
       const faces = [STILLED_HERON_RING, COAT, BLADE].map(({ id }) => `item ${id}`);
       const [gms, players] = [byId(gm.asPlayers), byId(player.asPlayers)];
       for (const id of faces) if (gms[id] && players[id]) expect(players[id], `${id} (${ctx.side})`).toMatchObject(gms[id]);
-      const others = (all: Record<string, Record<string, unknown>>) => Object.fromEntries(Object.entries(all).filter(([id]) => !faces.includes(id)));
-      expect(others(gms), `the GM's entries as players read them (${ctx.side})`).toEqual(others(players));
+      const without = (all: Record<string, Record<string, unknown>>, left: readonly string[]) => Object.fromEntries(Object.entries(all).filter(([id]) => !left.includes(id)));
+      // The database sends no player an item that nobody knows, nor the patch on it; the stand-in sends its face
+      // (campaign_library, src/testing/fakeDb.ts). So those two never count as the player's: on the GM's side they fail.
+      const unknown = [`item ${CROWN.id}`, 'patch crown-mark'];
+      expect(without(gms, faces), `the GM's entries as players read them (${ctx.side})`).toEqual(without(players, [...faces, ...unknown]));
       // From what the player's device holds, the rule takes away no entry of these kinds but the items nobody knows (and
       // the patch on one), which the database never sends it (private.items_open_in).
       const kinds = new Set(player.asPlayers.map(({ kind }) => kind));

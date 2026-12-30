@@ -106,11 +106,11 @@ export function settingKeysOf<E extends SettingEntry>(packs: readonly SettingPac
   return entries.flatMap((e) => (e.kind === kind && refIds.has(e.packId) ? [[`${refIds.get(e.packId)}:${e.packEntryId}`, e] as [string, E]] : []));
 }
 
-/** A stat block's data with a contents line's own hit points in place of its own (EB5, 69-14 B): the number alone. */
-export function withOwnHp(data: Record<string, unknown>, hp: number | null): Record<string, unknown> {
+/** A stat block's data with these hit points in place of its own (EB5, 69-14 B; "9, 4, 4", #2010); null: as it is. */
+export function withOwnHp(data: Record<string, unknown>, hp: string | null): Record<string, unknown> {
   if (hp === null) return data;
   // In the block's own place: its `hp`, else its `hpAverage` (the order of figures is the pack's), else at the end.
   const at = 'hp' in data ? 'hp' : 'hpAverage' in data ? 'hpAverage' : null;
-  const out = Object.fromEntries(Object.entries(data).flatMap(([key, value]): [string, unknown][] => (key === at ? [['hp', String(hp)]] : key === 'hp' || key === 'hpAverage' ? [] : [[key, value]])));
-  return at ? out : { ...out, hp: String(hp) };
+  const out = Object.fromEntries(Object.entries(data).flatMap(([key, value]): [string, unknown][] => (key === at ? [['hp', hp]] : key === 'hp' || key === 'hpAverage' ? [] : [[key, value]])));
+  return at ? out : { ...out, hp };
 }

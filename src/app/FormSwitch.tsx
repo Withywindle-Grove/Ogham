@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { setForm } from '../modules/characters/playState.ts';
+import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
 import { currentForm, equipBlocks, formsOf, type ClassForm } from '../modules/inventory/equipWarnings.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import type { Value } from '../modules/library/expression.ts';
@@ -20,10 +21,10 @@ import { registry } from './services.ts';
 import { listWords, possessive } from '../core/nameWords.ts';
 import { onScreen } from '../ui/onScreen.ts';
 
-/** What the switch to a form takes off: each worn or held line the form can't use, with the reason. */
-export async function gearOffIn(db: Db, user: CurrentUser, character: { id: string; campaignId: string }, formId: string): Promise<{ id: string; name: string; version: number; why: string }[]> {
+/** What the switch to a form takes off: each worn or held line the form can't use, with the reason; null when the pack couldn't be read. */
+export async function gearOffIn(db: Db, user: CurrentUser, character: { id: string; campaignId: string }, formId: string): Promise<{ id: string; name: string; version: number; why: string }[] | null> {
   const [context, inventory] = await Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId)]);
-  if (!context || !inventory) return [];
+  if (!context || !inventory) return null;
   const inForm = { ...(context.character as Record<string, Value>), formId };
   return inventory.lines
     .filter((l) => l.actorId === character.id && l.equipped)
@@ -63,6 +64,12 @@ export function FormSwitch({
   const current = currentForm(klass, formId);
   if (forms.length === 0 || !current) return null;
 
+  /** Refused while the chip is still on screen: from the chip; the sheet gone since, the error toast. */
+  function refused(message: string, chip: Element | null) {
+    if (onScreen(chip)) blocked.explain(message, '', chip);
+    else toast({ text: message, error: true });
+  }
+
   async function switchTo(form: ClassForm, index: number) {
     const chip = chips.current?.children[index] ?? null;
     if (form.id === current!.id) return blocked.explain(`${character.name} is already in ${form.name}.`, '', chip);
@@ -71,11 +78,13 @@ export function FormSwitch({
     setBusy(true);
     try {
       const off = await gearOffIn(db, user, character, form.id);
+      // What is worn isn't known: the form would change with gear left on that it can't use (#1990).
+      if (!off) return refused(carriesUnreadWords(character.name), chip);
       const result = await runCommand(registry, db, user, setForm, { character, form: { id: form.id, name: form.name }, takeOff: off.map((l) => ({ id: l.id, version: l.version })) });
       if (!result.ok) {
-        // Refused while the chip is still on screen: from the chip; the sheet gone since, the error toast.
-        if (onScreen(chip)) blocked.explain(result.message, '', chip);
-        else toast({ text: result.message, error: true });
+        refused(result.message, chip);
+        // Some of the gear may be off already: drawn as it is now.
+        if (off.length > 0) onSwitched();
         return;
       }
       onSwitched();
@@ -92,7 +101,8 @@ export function FormSwitch({
           void (async () => {
             const undone = await runCommand(registry, db, user, setForm, { character, form: before, putOn: off.map((l) => ({ id: l.id })) });
             if (!undone.ok) toast({ text: undone.message, error: true });
-            else onSwitched();
+            // Drawn as it is now after a failure too: the form may be back with part of the gear still off.
+            onSwitched();
           })(),
       });
     } finally {

@@ -18,9 +18,9 @@ export const FIND_CARD_OFFLINE = 'You’re offline. Got it waits until you’re 
 /**
  * The card, inside its own status region (so its arrival and a line turning quiet are read out), with FD9's offline box
  * under it in the same region. With no entries the region is still drawn, empty and without room, so the first find
- * is a change inside a region the screen reader already watches (as the call card's slot does), not a region arriving
+ * is a change inside a region the screen reader already watches (as the Scene's prompt slot does), not a region arriving
  * with its text already in it; with `live={false}`, nothing. A host that must keep one live region of its own
- * across cards (the Scene's prompt slot, as the call card does) passes `live={false}` and wraps it in its region.
+ * across cards (the Scene's prompt slot) passes `live={false}` and wraps it in its region.
  */
 export function FindCard({
   entries,

@@ -1,0 +1,52 @@
+/* The time diagram (scene-build, SB2; #1654; page 97, 97-G1, 97-H1). Tokens only. */
+.time-diagram {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: var(--time-diagram-width);
+  min-inline-size: var(--tap);
+  block-size: var(--time-diagram-height);
+}
+
+.time-diagram--button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.time-diagram--button:active {
+  background: var(--tint);
+}
+
+.time-diagram__picture {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.time-diagram__horizon {
+  stroke: var(--muted);
+  stroke-width: var(--line-control);
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+
+.time-diagram__dot {
+  fill: var(--muted);
+  opacity: 0.45;
+}
+
+.time-diagram__sun {
+  fill: var(--light-glow);
+}
+
+.time-diagram__sun > line {
+  stroke: var(--light-glow);
+  stroke-width: var(--line-selected);
+  stroke-linecap: round;
+}
+
+.time-diagram__moon {
+  fill: var(--moon);
+}

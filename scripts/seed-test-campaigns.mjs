@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { createAppRegistry } from '../src/app/commandRegistry.ts';
-import { createCampaign, createInvite, redeemInvite, updateCampaign } from '../src/core/campaignCommands.ts';
+import { createCampaign, createInvite, redeemInvite, revokeInvite, updateCampaign } from '../src/core/campaignCommands.ts';
 import { DEFAULT_TIME, startingSettings } from '../src/core/campaignSettings.ts';
 import { loadMethodOf } from '../src/app/loadMethod.ts';
 import { campaignPresets } from '../src/modules/library/options.ts';
@@ -24,6 +24,7 @@ import { attachPack } from '../src/modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, updatePack } from '../src/modules/library/library.ts';
 import { readPackJson } from '../src/modules/library/packFile.ts';
 import { layoutFields } from '../src/modules/library/sheetLayout.ts';
+import { patientFetch } from './patient-fetch.mjs';
 import { wearKit } from './seed-equip.mjs';
 import { copyOf, placeLines, planExtras, resolveLines } from './seed-extras.mjs';
 import { heaviestArmour, loadFill, loadPool, planEdgeCases } from './seed-edge.mjs';
@@ -99,7 +100,7 @@ export async function resetSeedCampaigns(admin, onlyEdgeCases = false) {
 }
 
 async function signIn(url, key, account) {
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: patientFetch() } });
   for (let attempt = 1; ; attempt += 1) {
     const result = await db.auth.signInWithPassword(account);
     if (!result.error) return db;
@@ -327,10 +328,9 @@ export async function run({ argv, env, log = console.log }) {
         await need(gmDb, updateCampaign, { campaignId, settings: startingSettings({ encumbranceMode: loadMethodOf(packChoices), time: { ...DEFAULT_TIME, ...presets.time } }) });
         const layout = layoutFields(plan.entries);
         if (layout.length > 0) await need(gmDb, applySheetLayout, { campaignId, fields: layout });
-        for (const db of playerDbs) {
-          const invite = await need(gmDb, createInvite, { campaignId });
-          await need(db, redeemInvite, { code: invite.code });
-        }
+        const invite = await need(gmDb, createInvite, { campaignId });
+        for (const db of playerDbs) await need(db, redeemInvite, { code: invite.code });
+        await need(gmDb, revokeInvite, { campaignId, inviteId: invite.id });
         // What each player's screens read: the campaign's setting and fields (loaded as that player, like the app does).
         // One after the other: the app keeps a loaded setting per campaign, so each must be forgotten before the next load.
         const seen = [];

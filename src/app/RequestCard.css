@@ -60,7 +60,7 @@
 .stock-chance {
   display: inline-flex;
   gap: var(--space-1);
-  align-items: center;
+  align-items: baseline;
   white-space: nowrap;
 }
 
@@ -84,11 +84,6 @@
    right, towards the words' edge. The start half keeps clear of "Stocked?", so its focus ring never covers the word. */
 .request__stocked .stock-toggle {
   margin-inline-end: calc(-1 * var(--space-3));
-}
-
-/* Price…'s Send price, at the pop-up's foot, right-justified (TW4c). */
-.request__send {
-  justify-content: flex-end;
 }
 
 /* Inside "Waiting for you" the ask card is the open item's box itself (TW8g): no second rule or wash. */

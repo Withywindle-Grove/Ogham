@@ -1,7 +1,7 @@
 // Something else… reference list (M5 step 11), pure: the pack's common player actions, read from the highest rules
 // set that lists any, grouped, searched. Invented actions only.
 import { describe, expect, it } from 'vitest';
-import { activitiesWithRules, groupActions, OTHER_GROUP, placeOwnActions, readPlayerActions, type PlayerAction } from './playerActions.ts';
+import { groupActions, OTHER_GROUP, placeOwnActions, readPlayerActions, type PlayerAction } from './playerActions.ts';
 
 const rules = (actions: unknown[]) => ({ exploration: { playerActions: actions } });
 
@@ -37,9 +37,9 @@ describe("an action's rule in words or in blocks (d5-16)", () => {
     expect(groupActions([action!], 'loud').flatMap((g) => g.actions.map((a) => a.id))).toEqual(['force']);
   });
 
-  // Purpose: a rule that can't be read (a number, a bare list, no blocks, nothing usable) gives no words, so the action is not an Activity.
-  it('leaves an unreadable rule out of the Activities', () => {
-    const found = activitiesWithRules([
+  // Purpose: a rule that can't be read (a number, a bare list, no blocks, nothing usable) gives no words.
+  it('gives an unreadable rule no words', () => {
+    const found = readPlayerActions([
       rules([
         { id: 'n', name: 'Count', text: 7 },
         { id: 'l', name: 'Bare list', text: [{ p: 'A bare list.' }] },
@@ -48,7 +48,7 @@ describe("an action's rule in words or in blocks (d5-16)", () => {
         { id: 'ok', name: 'Fine', text: { blocks: [{ p: 'Fine.' }] } },
       ]),
     ]);
-    expect(found.map((a) => a.id)).toEqual(['ok']);
+    expect(found.filter((a) => a.text !== '').map((a) => a.id)).toEqual(['ok']);
   });
 });
 

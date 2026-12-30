@@ -1,33 +1,25 @@
 // @vitest-environment jsdom
 // The find card in the Scene's prompt slot (K18d of docs/plans/dec-6-the-whole-pack-tab.md; page 45's FD1c C, approved
 // 2026-11-26; p45-3 and p45-23, "After rest, before call"). Invented names and coins only (hard rule 2). Purposes:
-//   1. The calls' place holds one live region, and a find card and a call card share it, one at a time: with both due
-//      the find card shows and the call waits; once the find card goes, the call card shows in the same region, and
-//      focus, fallen to the page with the find's "Got it", moves to the call's "Got it".
-//   2. With a find card alone the place names no "Calls to adventure" group; a call already seen stays folded under it.
-//   3. On a player's Scene a find the GM sent shows the card in the prompt slot, after the slot's other prompts (the
+//   1. On a player's Scene a find the GM sent shows the card in the prompt slot, after the slot's other prompts (the
 //      rest and light prompts among them), and nowhere else on the tab.
-//   4. With a call due too, the Scene shows the find card and not the call; after the find's "Got it" (the mark
-//      written once) the call card shows.
-//   5. "Got it" on the Scene clears what the Pack reads as new: the Pack's read finds nothing new afterwards.
-//   6. Offline, the Scene's "Got it" writes nothing and shows the box under the card.
-//   7. Hidden means hidden: another player's Scene, and the GM's view of this player's Scene, draw no find card.
+//   2. After the find's "Got it" (the mark written once) the card's place is its empty live region (callCard.test.tsx).
+//   3. "Got it" on the Scene clears what the Pack reads as new: the Pack's read finds nothing new afterwards.
+//   4. Offline, the Scene's "Got it" writes nothing and shows the box under the card.
+//   5. Hidden means hidden: another player's Scene, and the GM's view of this player's Scene, draw no find card.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
-import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { CallsInPromptSlot } from './CallCard.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { loadPackFinds } from './packFinds.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import { SceneTime } from './SceneTime.tsx';
-import type { CallSend } from '../modules/library/callCards.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -77,13 +69,6 @@ async function sendFind(t: Table, name: string) {
   expect(done.ok).toBe(true);
 }
 
-/** The GM sends the party a call to adventure. */
-async function sendCall(t: Table) {
-  world.signInAs(t.gm);
-  const sent = await runCommand(registry, world.db, t.users.gm, sendHook, { campaignId: t.campaign, packId: 'weirs', hookId: 'bounty', actorId: null, body: 'A bounty on the Bog lurker.', pays: '' });
-  expect(sent.ok).toBe(true);
-}
-
 /** The Scene as one person sees it, with a stand-in rest prompt and light prompt in the slot; `player` is the GM's view. */
 function scene(t: Table, who: 'gm' | 'sam' | 'tess', player?: string) {
   world.signInAs(t[who]);
@@ -114,44 +99,6 @@ function scene(t: Table, who: 'gm' | 'sam' | 'tess', player?: string) {
 }
 
 const marks = () => world.tables.events.filter((e) => e.target_table === 'finds_seen');
-const callSend: CallSend = { id: 'send-1', kind: 'hook', body: 'A bounty on the Bog lurker.', pays: '', actorId: null } as unknown as CallSend;
-const findStandIn = (
-  <div className="find-card-live">
-    <section className="find-card">
-      <h3>New in your pack</h3>
-      <button type="button">Got it: New in your pack</button>
-    </section>
-  </div>
-);
-
-describe('the calls’ one place, shared with a find card (K18d, p45-23)', () => {
-  it('shows the find card in the one live region while it is there, then the call card in the same region', () => {
-    const calls = { card: callSend, count: null, folded: [] };
-    const { container, rerender } = render(<CallsInPromptSlot calls={calls} onGotIt={() => undefined} find={findStandIn} />);
-    const live = container.querySelectorAll('[role="status"]');
-    expect(live).toHaveLength(1);
-    expect(live[0]!.querySelector('.find-card')).toBeTruthy();
-    expect(container.querySelector('.call-card')).toBeNull();
-    // The find's "Got it" went with its card: focus fell to the page.
-    (document.activeElement as HTMLElement | null)?.blur();
-    rerender(<CallsInPromptSlot calls={calls} onGotIt={() => undefined} find={null} />);
-    const after = container.querySelectorAll('[role="status"]');
-    expect(after).toHaveLength(1);
-    expect(after[0]).toBe(live[0]);
-    expect(after[0]!.querySelector('.call-card')).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Got it: A call to adventure/ }));
-  });
-
-  it('names no calls group for a find card alone, and keeps a seen call folded under it', () => {
-    const { container, rerender } = render(<CallsInPromptSlot calls={null} onGotIt={() => undefined} find={findStandIn} />);
-    expect(screen.queryByRole('group', { name: 'Calls to adventure' })).toBeNull();
-    expect(container.querySelector('.calls-slot--empty')).toBeNull();
-    rerender(<CallsInPromptSlot calls={{ card: null, count: null, folded: [callSend] }} onGotIt={() => undefined} find={findStandIn} />);
-    const place = screen.getByRole('group', { name: 'Calls to adventure' });
-    expect(place.querySelector('[role="status"] .find-card')).toBeTruthy();
-    expect(within(place).getByRole('button', { name: 'A call to adventure, for the party' })).toBeTruthy();
-  });
-});
 
 describe('the find card on the Scene (K18d)', () => {
   it('stands in the prompt slot after the rest and light prompts, and nowhere else on the tab', async () => {
@@ -171,16 +118,13 @@ describe('the find card on the Scene (K18d)', () => {
     expect(slot.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
-  it('shows the find card before a call, and the call after its Got it', async () => {
+  it('goes after its Got it, and leaves the place empty', async () => {
     const t = table();
-    await sendCall(t);
     await sendFind(t, 'Bronze ring');
     const { container } = scene(t, 'sam');
-    const got = await screen.findByRole('button', { name: 'Got it: New in your pack' });
-    expect(container.querySelector('.call-card')).toBeNull();
-    await userEvent.setup().click(got);
-    expect(await screen.findByRole('heading', { name: 'A call to adventure, for the party' })).toBeTruthy();
-    expect(container.querySelector('.find-card')).toBeNull();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Got it: New in your pack' }));
+    await waitFor(() => expect(container.querySelector('.find-card')).toBeNull());
+    expect(container.querySelector('.prompt-slot [role="status"]')!.textContent).toBe('');
     expect(marks()).toHaveLength(1);
     expect(document.querySelector('.toast')).toBeNull();
   });

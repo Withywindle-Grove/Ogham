@@ -8,7 +8,8 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { HoardRow } from './hoard.ts';
-import { giveFind, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, TOO_MANY_WORDS, undoFind } from './findSend.ts';
+import { giveFind, goneUnits, liveSends, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, TOO_MANY_WORDS, undoFind } from './findSend.ts';
+import { leftOf, type RowUnits } from './hoardUnits.ts';
 
 const registry = createAppRegistry();
 
@@ -61,14 +62,39 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
   ];
 
   // Purpose: the rows chosen become one send: a known item by its library entry, a one-off by its words, every coin
-  // row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key.
-  it('turns chosen rows into things, coins and row keys', () => {
+  // row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key with all
+  // of its units (M5 of the Scene build).
+  it('turns chosen rows into things, coins and rows with their units', () => {
     expect(sendOf(rows, new Map([['moon-opal', 'entry-opal']]))).toEqual({
       things: [{ libraryEntryId: 'entry-opal', qty: 1 }, { name: 'A silver hook', qty: 1 }],
       coins: { heron: 240 },
-      rows: ['0:coin', '1:coin', '2:thing', '3:thing'],
+      rows: [{ key: '0:coin', coin: 'heron', qty: 40, of: 40 }, { key: '1:coin', coin: 'heron', qty: 200, of: 200 }, { key: '2:thing', qty: 1, of: 1 }, { key: '3:thing', qty: 1, of: 1 }],
     });
     expect(rows.map(rowKey)).toEqual(['0:coin', '1:coin', '2:thing', '3:thing']);
+  });
+
+  // Purpose (#2075): a magic item that is one of the setting's goes with the plain name the book gives it, cut to what a
+  // line holds, and never its real name; an ordinary one goes by its item alone, and one the setting lacks by its words.
+  it('sends a magic item of the setting under the book’s plain name', () => {
+    const opals = rows[2] as Extract<HoardRow, { kind: 'thing' }>;
+    const things = (text: string, items = new Map([['moon-opal', 'entry-opal']])) => sendOf([{ ...opals, text, magic: 'Tears of the Ebb' }, { ...opals, entry: 5 }], items).things;
+    expect(things('Two milky stones')).toEqual([{ libraryEntryId: 'entry-opal', name: 'Two milky stones', qty: 1 }, { libraryEntryId: 'entry-opal', qty: 1 }]);
+    expect(things('m'.repeat(999))[0]).toEqual({ libraryEntryId: 'entry-opal', name: 'm'.repeat(200), qty: 1 });
+    expect(things('Two milky stones', new Map())[0]).toEqual({ name: 'Two milky stones', qty: 1 });
+  });
+
+  // Purpose (#1659): a part of a stack sends that many and says of how many; never more than the row has; a row none of
+  // which goes is left out; a coin row that holds no coin is named by its key alone.
+  it('sends a part of each row', () => {
+    const arrows: HoardRow = { ...(rows[3] as Extract<HoardRow, { kind: 'thing' }>), entry: 4, text: 'Reed arrows', qty: 12 };
+    const part = (n: number) => sendOf([arrows, rows[0]!], new Map(), () => n);
+    expect(part(5)).toEqual({
+      things: [{ name: 'Reed arrows', qty: 5 }], coins: { heron: 5 },
+      rows: [{ key: '4:thing', qty: 5, of: 12 }, { key: '0:coin', coin: 'heron', qty: 5, of: 40 }],
+    });
+    expect(part(999)).toMatchObject({ things: [{ qty: 12 }], coins: { heron: 40 } });
+    expect(part(0)).toEqual({ things: [], coins: {}, rows: [] });
+    expect(sendOf([{ ...(rows[0] as Extract<HoardRow, { kind: 'coin' }>), coins: {} }], new Map()).rows).toEqual(['0:coin']);
   });
 
   // Purpose: a known item whose library entry isn't on this device goes as a one-off by its words, never dropped.
@@ -83,10 +109,10 @@ describe('"Sent to <Name>", read from the log', () => {
     reason: reason ? JSON.stringify(reason) : null, revertsEventId: null, requestId: request, createdAt: '2026-11-15T10:00:00Z', ...extra,
   });
 
-  // Purpose: each row a send names reads as sent to its character (or the stash), for this place only; a later send of
-  // the same row wins; a send that was undone, and another place's send, mark nothing. Each carries its place in the log
-  // (`seq`), for the turn it was sent in (sf-8, TR1).
-  it('marks each row sent, by place, the latest send winning and an undone send left out', () => {
+  // Purpose: each send still in force is read once, oldest first, with whom it went to (or the stash), the place it was
+  // made at and the rows it named; a send that was undone and a line of another kind are left out. Each carries its place
+  // in the log (`seq`), for the turn it was sent in (sf-8, TR1).
+  it('reads each send with its place and its rows, oldest first, an undone send left out', () => {
     const events = [
       event('e1', 'r1', { find: { to: 'wren', placeId: 'stair', rows: ['0:coin', '2:thing'] } }),
       event('e2', 'r2', { find: { to: null, placeId: 'stair', rows: ['3:thing'] } }),
@@ -96,12 +122,35 @@ describe('"Sent to <Name>", read from the log', () => {
       event('e6', 'r6', null, { type: 'find.undo', revertsEventId: 'e5', after: null }),
       event('e7', 'r7', { find: { to: 'wren', placeId: 'stair' } }, { type: 'purse.add' }),
     ];
-    expect(Object.fromEntries(sentRows(events, 'stair'))).toEqual({
-      '0:coin': { to: 'wren', eventId: 'e1', seq: 1 },
-      '2:thing': { to: 'ash', eventId: 'e3', seq: 3 },
-      '3:thing': { to: null, eventId: 'e2', seq: 2 },
-    });
-    expect(sentRows([], 'stair').size).toBe(0);
+    expect(liveSends(events)).toEqual([
+      { to: 'wren', placeId: 'stair', rows: ['0:coin', '2:thing'], units: [], eventId: 'e1', seq: 1 },
+      { to: null, placeId: 'stair', rows: ['3:thing'], units: [], eventId: 'e2', seq: 2 },
+      { to: 'ash', placeId: 'stair', rows: ['2:thing'], units: [], eventId: 'e3', seq: 3 },
+      { to: 'ash', placeId: 'weir', rows: ['0:coin'], units: [], eventId: 'e4', seq: 4 },
+    ]);
+    expect(liveSends([])).toEqual([]);
+  });
+
+  // Purpose (#1659, #1732): what is left of a row is what it has, less the live sends' units and the units destroyed here
+  // or given from here to someone outside the party, coin by coin; an undone send and another place's rows count for nothing, a held thing counts wherever it was sent from, a row sent
+  // before counts were kept is all gone, and a count lowered by a pack update never reads below 0.
+  it('reads what is left of each row', () => {
+    const gm = (id: string, request: string, placeId: string, units: RowUnits[], rows = units.map((u) => u.key)) =>
+      event(id, request, { find: { to: 'wren', placeId } }, { targetTable: 'places', after: { learned: [], rows, units } });
+    const gone = goneUnits(
+      [
+        gm('e1', 'r1', 'stair', [{ key: '2:thing', qty: 5, of: 12 }, { key: '0:coin', coin: 'heron', qty: 10, of: 40 }]),
+        gm('e2', 'r2', 'stair', [{ key: '2:thing', qty: 4, of: 12 }]),
+        event('e3', 'r3', null, { type: 'find.undo', revertsEventId: 'e2', after: null }),
+        gm('e4', 'r4', 'weir', [{ key: '2:thing', qty: 6, of: 12 }, { key: 'held:sedge:oil', qty: 1, of: 3 }]),
+        event('e5', 'r5', { find: { to: 'wren', placeId: 'stair', rows: ['7:thing'] } }),
+      ],
+      [{ placeId: 'stair', key: '2:thing', qty: 1 }, { placeId: 'weir', key: '3:thing', qty: 1 }, { placeId: 'stair', key: '0:coin', coin: 'heron', qty: 5 }, { placeId: 'stair', key: '0:coin', coin: 'gull', qty: 3 }],
+      'stair',
+    );
+    const left = (key: string, of: number, coin?: string) => leftOf(gone)({ key, qty: of, of, ...(coin ? { coin } : {}) });
+    expect([left('2:thing', 12), left('0:coin', 40, 'heron'), left('0:coin', 40, 'bit'), left('0:coin', 8, 'gull'), left('held:sedge:oil', 3), left('3:thing', 2)]).toEqual([6, 25, 40, 5, 2, 2]);
+    expect([left('7:thing', 9), left('2:thing', 4)]).toEqual([0, 0]);
   });
 });
 
@@ -149,7 +198,7 @@ describe('the GM sends a find, through the stand-in database (pk-12)', () => {
     }
     t.world.signInAs(t.gm.id);
     const gmEvents = (await loadLog(t.world.db, t.campaign, { verbose: true }))!.events;
-    expect(Object.fromEntries(sentRows(gmEvents, 'place-stair'))).toMatchObject({ '1:thing': { to: t.wren } });
+    expect(liveSends(gmEvents)).toMatchObject([{ to: t.wren, placeId: 'place-stair', rows: expect.arrayContaining(['1:thing']) }]);
     expect((await logLines(t, t.gm))[0]).toMatch(/, at The Reed Stair\.$/);
   });
 

@@ -1,10 +1,11 @@
-// The map card and the map pop-up (December dec-7 piece 5a; mc-43, mc-43a, mc-44, mc-44a), in a real browser on the
-// layout page's invented harbour (`?mapParts=1`; `loading` and `failed` for those frames). What it checks, in plain words:
-//   * the card is the picture alone at the column's width, its tools in one row under it, each a 44 px target, and
-//     every tool in the row 44 px high (one height in a row, p2p-16; page 23, frame LA1);
+// The map tile (#1669; 97-G1) and the map pop-up (December dec-7 piece 5a; mc-43, mc-43a), in a real browser on the
+// layout page's invented harbour (`?mapParts=1`; `loading` and `failed` for those frames). The old map card left with the
+// old Scene (#1693). What it checks, in plain words:
+//   * the tile is the picture alone at the column's width, with no words and no tools; the pop-up's tools stand in one
+//     row, every one 44 px high (one height in a row, p2p-16; page 23, frame LA1);
 //   * a tap on the picture opens the pop-up fitted, the whole picture inside its frame, Fit marked;
 //   * the figure sits to the left of the two magnifiers; zoom in enlarges the picture past its frame, Fit returns;
-//   * on a phone the pop-up is the whole screen;
+//   * on a phone the pop-up is the screen's whole width (a sheet since #1676);
 //   * the loading and failed frames show their words and no tools;
 //   * the map wanted (5m-2; `wanted`, `sending`, `long`): one row, its title and file, + Map a 44 px target;
 //   * nothing scrolls sideways and axe finds no serious problem, in light and dark.
@@ -28,43 +29,39 @@ for (const size of [
     test.describe(`the map's parts (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the card fits its column with its tools in one row under the picture, each at least 44 px, and the page
-      // passes the layout and accessibility checks.
-      test('the card: the picture, then its tools in one row', async ({ page }) => {
+      // Purpose (#1669; 97-G1): the tile is the picture alone at its column's width, cut at the tile's edges, a target of
+      // 44 px or more, with no words and no tools, and the page passes the layout and accessibility checks.
+      test('the tile: the picture alone, cut at its edges', async ({ page }) => {
         await page.goto('/layout.html?mapParts=1');
         const picture = page.getByRole('button', { name: /show the map whole/ });
-        await expect(page.locator('img.map-picture__img[data-ready]')).toHaveCount(1);
-        const tools = page.locator('.map-tools');
-        const [p, t] = await Promise.all([picture.boundingBox(), tools.boundingBox()]);
-        if (!p || !t) throw new Error('not drawn');
-        expect(t.y).toBeGreaterThanOrEqual(p.y + p.height - 1);
-        for (const name of ['Zoom out', 'Zoom in']) {
-          const box = await page.getByRole('button', { name }).boundingBox();
-          expect(box!.height).toBeGreaterThanOrEqual(44);
-          expect(box!.width).toBeGreaterThanOrEqual(44);
-          expect(Math.abs(box!.y - (await page.getByRole('button', { name: 'Zoom out' }).boundingBox())!.y)).toBeLessThan(1);
-        }
+        await expect(page.locator('img.map-tile__picture[data-ready]')).toHaveCount(1);
+        const tile = page.locator('.map-tile');
+        const [p, t, column] = await Promise.all([picture.boundingBox(), tile.boundingBox(), page.locator('.gallery__map-card').boundingBox()]);
+        if (!p || !t || !column) throw new Error('not drawn');
+        expect(Math.abs(t.width - column.width)).toBeLessThanOrEqual(1);
+        expect(p.height).toBeGreaterThanOrEqual(44);
+        expect(p.x + p.width).toBeLessThanOrEqual(t.x + t.width + 1);
+        expect(p.y + p.height).toBeLessThanOrEqual(t.y + t.height + 1);
+        await expect(tile).toHaveText('');
+        await expect(tile.getByRole('button')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (p2p-16, ruled 2026-11-18; page 23, frame LA1): the map's tools, side by side in one row (zoom out,
-      // zoom in and the eye the page hands in), measure 44 px high each and start on one line.
-      test('the card: every tool in the row measures 44 px high', async ({ page }) => {
+      // Purpose (p2p-16, ruled 2026-11-18; page 23, frame LA1): the map's tools, in one row over the pop-up's foot (zoom
+      // out, zoom in, Fit), measure 44 px high each and start on one line; the eye stands beside the ✕.
+      test('the pop-up: every tool in the row measures 44 px high', async ({ page }) => {
         await page.goto('/layout.html?mapParts=1');
-        await expect(page.locator('img.map-picture__img[data-ready]')).toHaveCount(1);
-        const row = page.locator('.map-tools__buttons').first();
-        await expect(row.getByRole('button', { name: 'Zoom out' })).toBeVisible();
-        const tools = await row.evaluate((el) =>
-          [...el.children].map((tool) => {
+        const dialog = await openPopup(page);
+        const tools = await dialog.getByRole('group', { name: 'Zoom' }).getByRole('button').evaluateAll((els) =>
+          els.map((tool) => {
             const box = tool.getBoundingClientRect();
             return { name: tool.getAttribute('aria-label') ?? tool.textContent ?? '', height: Math.round(box.height), top: Math.round(box.top) };
           }),
         );
-        // The two magnifiers and the eye: three tools at least, so the row really is controls side by side.
-        expect(tools.length).toBeGreaterThanOrEqual(3);
-        expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['Zoom out', 'Zoom in']));
+        expect(tools.map((t) => t.name)).toEqual(['Zoom out', 'Zoom in', 'Fit']);
         for (const tool of tools) expect(tool, tool.name).toEqual({ name: tool.name, height: 44, top: tools[0]!.top });
+        await expect(dialog.locator('.dialog__head .eye-toggle')).toHaveCount(1);
       });
 
       // Purpose: a tap opens the pop-up fitted, the picture whole inside its frame; zoom in makes it larger than its
@@ -170,70 +167,26 @@ for (const size of [
   }
 }
 
-// The map card's title (the lead, 2026-11-15, #851): beside the tools only in full or cut no shorter than its first two
-// words; else on a line of its own above them, whole and wrapping between words, the tools still at the right.
-async function titleRow(card: ReturnType<Page['locator']>) {
-  const row = card.locator('.map-tools');
-  const title = row.locator(':scope > .map-tools__title');
-  return row.evaluate((el) => {
-    const t = el.querySelector<HTMLElement>(':scope > .map-tools__title')!;
-    const b = el.querySelector<HTMLElement>(':scope > .map-tools__buttons')!;
-    const two = el.querySelectorAll<HTMLElement>('.map-tools__measure > .map-tools__title')[1]!;
-    const [r, tr, br] = [el.getBoundingClientRect(), t.getBoundingClientRect(), b.getBoundingClientRect()];
-    return {
-      above: el.classList.contains('map-tools--title-above'),
-      whole: t.scrollWidth <= t.clientWidth + 1,
-      titleBottom: tr.bottom,
-      titleWidth: tr.width,
-      twoWords: two.getBoundingClientRect().width,
-      buttonsTop: br.top,
-      buttonsRightGap: r.right - br.right,
-      lines: Math.round(tr.height / parseFloat(getComputedStyle(t).lineHeight)),
-    };
-  }).then(async (m) => ({ ...m, text: await title.textContent() }));
-}
-
 for (const size of [
-  // The phone's card is the column's width: its first two words ("The Drowned…") fit beside the tools, so the rule keeps
-  // it there, cut. The right column at 680 is too narrow even for those, so the title goes above.
-  { name: 'phone', width: 375, height: 812, url: '/layout.html?mapParts=longTitle', above: false },
-  { name: '680, the right column', width: 680, height: 1000, url: '/layout.html?as=gm&placePage=spot&map=added&mapTitle=long', above: true },
+  { name: 'phone', width: 375, height: 812 },
+  { name: 'a folded phone, 280 px', width: 280, height: 1000 },
 ] as const) {
-  test.describe(`the map card's long title (${size.name})`, () => {
+  test.describe(`the map tile and its pop-up on a narrow screen (${size.name})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
-    // Purpose: a long title is beside the tools only cut no shorter than its first two words; else it takes its own
-    // line above them, whole and wrapping, the tools at the right of their row.
-    test(size.above ? 'a long title: a line of its own above the tools, whole, the tools at the right' : 'a long title: beside the tools, cut no shorter than its first two words', async ({ page }) => {
-      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto(size.url);
-      if (size.url.includes('as=gm')) await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const card = page.locator('.map-card').first();
-      await expect(card.locator('.map-tools')).toBeVisible();
-      await expect(card.locator('.map-tools--title-above')).toHaveCount(size.above ? 1 : 0);
-      const m = await titleRow(card);
-      expect(m.text).toBe('The Drowned Harbour and the Saltwick Breakwater at the turn of the tide');
-      if (size.above) {
-        expect(m.whole).toBe(true);
-        expect(m.lines).toBeGreaterThan(1);
-        expect(m.titleBottom).toBeLessThanOrEqual(m.buttonsTop + 1);
-      } else {
-        expect(m.titleWidth).toBeGreaterThanOrEqual(m.twoWords - 1);
-      }
-      expect(Math.abs(m.buttonsRightGap)).toBeLessThanOrEqual(1);
+    // Purpose (in place of the old card's title, which the tile has not): on a folded phone too, the pop-up's tools stay
+    // on one line inside the screen.
+    test('the tile fits, and the pop-up keeps its tools on one line', async ({ page }) => {
+      await page.goto('/layout.html?mapParts=1');
+      await expect(page.locator('img.map-tile__picture[data-ready]')).toHaveCount(1);
       expect(await layoutProblems(page)).toEqual([]);
-    });
-
-    // Purpose: whatever the title, beside the tools it is never cut shorter than its first two words.
-    test('any title beside the tools shows at least its first two words', async ({ page }) => {
-      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto(size.url.replace('longTitle', '1').replace('&mapTitle=long', ''));
-      if (size.url.includes('as=gm')) await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const card = page.locator('.map-card').first();
-      await expect(card.locator('.map-tools')).toBeVisible();
-      const m = await titleRow(card);
-      if (m.above) expect(m.whole).toBe(true);
-      else expect(m.titleWidth).toBeGreaterThanOrEqual(m.twoWords - 1);
+      const dialog = await openPopup(page);
+      const tools = await dialog.getByRole('group', { name: 'Zoom' }).getByRole('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => ({ top: Math.round(r.top), right: r.right })));
+      expect(tools).toHaveLength(3);
+      for (const tool of tools) {
+        expect(tool.top).toBe(tools[0]!.top);
+        expect(tool.right).toBeLessThanOrEqual(size.width);
+      }
       expect(await layoutProblems(page)).toEqual([]);
     });
   });

@@ -215,7 +215,7 @@ describe("the GM's time-left stepper", () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Only the GM changes the time left.' }));
     const info = await screen.findByRole('dialog', { name: 'Time left' });
     expect(within(info).getByText('Only the GM changes the time left.')).toBeTruthy();
-    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
+    await userEvent.click(within(info).getByRole('button', { name: 'Close' }));
     expect(within(sheet).queryByRole('group', { name: 'turns left' })).toBeNull();
     expect(within(sheet).queryByRole('button', { name: 'More turns left' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();

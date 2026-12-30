@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Denomination } from '../inventory/coinWords.ts';
 import { sendOf } from './findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, thingPieceHoard, thingWords, type ThingRow } from './hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, thingPieceHoard, type ThingRow } from './hoard.ts';
 import { composePackPlace, hoardWordsOf, magicItemOf } from './placeFromPack.ts';
 
 const COINS: Denomination[] = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
@@ -79,7 +79,7 @@ describe("the hoard behind its piece, with how many of each (p2p-28, b15f-1; HM2
     expect(hoard.name).toBe('Strongbox');
     expect(hoard.words).toBe(WORDS);
     const things = hoard.rows.filter((r): r is ThingRow => r.kind === 'thing');
-    expect(things.map(thingWords)).toEqual(['Moon opals ×2', 'Swords ×4', 'Daggers ×5', 'Hooded lantern']);
+    expect(things.map((r) => [r.text, r.qty])).toEqual([['Moon opals', 2], ['Swords', 4], ['Daggers', 5], ['Hooded lantern', 1]]);
     expect(things.map((r) => r.magic)).toEqual([null, null, null, 'Lantern of the Drowned']);
     expect(things.map((r) => r.noticed)).toEqual([null, null, null, NOTICED]);
     expect(hoard.rows.filter((r) => r.kind === 'coin')).toHaveLength(1);
@@ -90,7 +90,7 @@ describe("the hoard behind its piece, with how many of each (p2p-28, b15f-1; HM2
   it('reads a bad qty as one, and ignores count', () => {
     const odd = { treasure: [{ text: 'Cups', qty: 0, hoard: 'Box' }, { text: 'Jars', qty: 2.5, hoard: 'Box' }, { text: 'Pots', qty: 999, hoard: 'Box' }, { text: 'Pans', count: 3, hoard: 'Box' }], hoards: [{ name: 'Box', text: 'Pots and pans.' }] };
     const rows = hoardRows({ kind: 'treasure', text: 'Pots and pans.', lead: 'Box' }, odd, COINS, ITEMS).rows as ThingRow[];
-    expect(rows.map(thingWords)).toEqual(['Cups', 'Jars', 'Pots ×999', 'Pans']);
+    expect(rows.map((r) => [r.text, r.qty])).toEqual([['Cups', 1], ['Jars', 1], ['Pots', 999], ['Pans', 1]]);
   });
 
   // Purpose: what a send carries: each thing as many as its qty, the magic item by its plain words, never its real name.

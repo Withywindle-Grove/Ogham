@@ -1,7 +1,7 @@
 // The wall painted over secret doors not found yet, on the GM's Players' view (#1593; dungeon-maps story 32): the same
 // patches as the players' copy (wallPatches.ts), drawn from the map's own picture, so the view shows what players see.
 import { useId } from 'react';
-import { copyScale } from '../modules/expedition/playersMap.ts';
+import { copyScale } from '../modules/expedition/copyMask.ts';
 import { wallPatches, type PatchGrid } from '../modules/expedition/wallPatches.ts';
 
 export function PaintedWalls({ src, picture, doors, grid }: {

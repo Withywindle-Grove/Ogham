@@ -4,11 +4,14 @@ import type { Db } from '../../core/supabase.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Every item line that recharges on a timer (the GM reads them all): its id, name and its own `recharge`. */
+/**
+ * Every item line that recharges on a timer, for the GM: its id, name and its own `recharge`. An unidentified line holds
+ * none (#2047, hard rule 5), so the database lays the entry's over it here, for the GM alone (public.recharging_lines).
+ */
 export async function loadRecharging(db: Db, campaignId: string): Promise<RechargeItem[]> {
-  const { data, error } = await db.from('inventory_lines').select('*').eq('campaign_id', campaignId);
-  if (error) return [];
-  return rechargeItemsOf((data ?? []) as Record<string, unknown>[]);
+  const { data, error } = await db.rpc('recharging_lines', { campaign: campaignId });
+  if (error || !Array.isArray(data)) return [];
+  return rechargeItemsOf(data as Record<string, unknown>[]);
 }
 
 /** An item line that recharges on a timer: its id, name and its own `recharge`. */

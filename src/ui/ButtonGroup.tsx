@@ -2,8 +2,8 @@
 // of action buttons drawn as one group. Its buttons share one height (the tallest), an equal width across the row,
 // and the icon beside the word, never over it. A count or a note in the row ("4 of 4 shown") stands outside the
 // group. When a button's words don't fit its share of the row, the group becomes a list, one button under another in
-// reading order (B19, as the Button row's answers do). The segmented choice (`ButtonRow`) is not a group. Its J2
-// variant, the track (pt-38), draws a choice: the buttons on a tinted track, the chosen one raised.
+// reading order (B19). A choice is not a group: it is the row of choices (`ButtonRow`). One choice still stands on this
+// group's track, the six types of Make an item, until its own drawing (prt-9; `rowsOfThree`).
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import './ButtonGroup.css';
 
@@ -70,35 +70,22 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
   return [ref, list];
 }
 
-export function ButtonGroup({ children, note, className, variant, several, rowsOfThree, evenRows }: {
+export function ButtonGroup({ children, note, className, rowsOfThree }: {
   /** The buttons, as built (`.button-secondary`, its small size, an icon and a word): the group sets only their layout. */
   children: ReactNode;
   /** A count or a note that stands in the row but outside the group (la-4: "4 of 4 shown"), after it. */
   note?: ReactNode;
   className?: string;
   /**
-   * `track` is J2 (pt-38; page 85, 85-J): a choice drawn as a tinted track, the chosen button (`aria-pressed="true"`)
-   * raised out of it, its words in the accent. Without it the group keeps la-4's look.
-   */
-  variant?: 'track';
-  /** A track where several can be chosen: each chosen button takes a ✓ after its words (pt-38). */
-  several?: boolean;
-  /**
-   * Variant "Rows of three" (85-B1, 85-B2: an item's leaving row; its Move to is radio rows since ff-7): three equal
-   * columns, the buttons running on to the next row, so six stand as two rows. A word that does not fit its third still turns the
-   * group into the list (B19).
+   * The six types of Make an item alone (page 85, 85-J, 85-B1; prt-9): a choice on a tinted track, three equal columns,
+   * the buttons running on to the next row, the chosen one (`aria-pressed="true"`) raised out of the track. A word that
+   * does not fit its third still turns the group into the list (B19).
    */
   rowsOfThree?: boolean;
-  /**
-   * Variant "Even rows" (#1133 rule 3, a pop-up's foot): as the list, every row stands as tall as the tallest button,
-   * so an accent, a plain button and a small one stay one height one under another, as they are side by side.
-   */
-  evenRows?: boolean;
 }) {
   const [ref, list] = useGroupList();
-  const track = variant === 'track' ? ` button-group--track${several ? ' button-group--several' : ''}` : '';
   const group = (
-    <div ref={ref} className={`button-group${track}${rowsOfThree ? ' button-group--threes' : ''}${evenRows ? ' button-group--even' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
+    <div ref={ref} className={`button-group${rowsOfThree ? ' button-group--track button-group--threes' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
       {children}
     </div>
   );

@@ -1,29 +1,32 @@
 // No light (M5 step 10; docs/05 "Expeditions, time and light"; ruled 2026-10-30, DG7, S2-7; the screen dim was
 // removed at the M5 gate, R3 audit item 8, 2026-11-01). On the Player screen (on its Player tab inside the notices box,
 // row C1, tfn-2; on Pack and Magic above the tab; on Scene in the prompt slot): when the player's group
-// has no light (in a turn-by-turn mode, or a day-by-day one while the GM's Travelling in darkness is on), the
-// reminder "No light" with its one-tap "Light a torch (N left)" while the dark lasts. The screen itself never darkens.
+// has no light in a Dungeon (SB1), the reminder "No light" with its one-tap "Light a torch (N left)" while the dark
+// lasts. The screen itself never darkens.
 import { useEffect, useState } from 'react';
-import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
-import { inDarkness, lightButtonWords, lightQuickWords } from '../modules/expedition/darkness.ts';
+import { groupInDark, lightButtonWords, lightQuickWords } from '../modules/expedition/darkness.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { lightable, loadLights, secondsLeft, type CharacterLight, type LightOption } from '../modules/expedition/lightPlay.ts';
 import { FALLBACK_MODES, modeById, readExploration } from '../modules/expedition/modes.ts';
 import { loadScene, type SceneState } from '../modules/expedition/play.ts';
+import { loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import './Darkness.css';
 
 /**
  * The dark's reads as the campaign store holds them (a player's own screen, perf P3b, #727): the scene, the campaign's
- * lights and the group members. The campaign's settings stay outside the store (pa-9), read again with each answer.
+ * lights and the group members.
  */
 export interface StoredDark {
   scene: SceneState;
   lights: readonly CharacterLight[];
   members: GroupOf;
+  /** Each of the player's groups' way of exploring, as the database worked it out. */
+  exploring?: GroupWays;
 }
 
 /**
@@ -38,11 +41,11 @@ function useInDarkness(db: Db, campaignId: string, characterId: string, setting:
     let current = true;
     void Promise.all([
       stored ? stored.scene : loadScene(db, campaignId),
-      loadCampaignSettings(db, campaignId),
       stored ? stored.lights : loadLights(db, campaignId),
       stored ? stored.members : loadGroupMembers(db, campaignId),
+      stored ? stored.exploring : loadGroupWays(db, campaignId),
     ]).then(
-      ([scene, settings, lights, members]) => {
+      ([scene, lights, members, ways]) => {
         if (!current) return;
         // Anything unreadable: no darkness (never remind on a guess).
         if (!scene || !lights || !members) return setDark(false);
@@ -53,10 +56,10 @@ function useInDarkness(db: Db, campaignId: string, characterId: string, setting:
         const mine = groupOf(members, characterId);
         const group = [characterId, ...[...members.entries()].filter(([id, n]) => n === mine && id !== characterId).map(([id]) => id)];
         const litBy = lights.filter((l) => l.litAt !== null && (secondsLeft(l, now) ?? 1) > 0).map((l) => l.actorId);
-        const next = inDarkness({
+        const next = groupInDark({
           underWay: expedition !== null,
-          pace: mode?.pace ?? null,
-          travellingInDarkness: settings?.travellingInDarkness === true,
+          // A player's device can't read its place's mark or Area (they are the GM's): the database gives the way.
+          way: mode && wayOfExploring({ chain: [], known: ways?.get(mine), method: mode }),
           group,
           litBy,
         });

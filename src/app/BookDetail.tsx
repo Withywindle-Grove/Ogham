@@ -4,12 +4,15 @@
 // it, then its stat line (StatLine) or an item's rule (a character with no stat block: the name alone); the short form is the name and one quiet line. Its tap opens one
 // pop-up, the same for all three: the name is the head, with the X on its line, and no title line over it. Named
 // BookDetail* because creation already has a `DetailRow` (the Details step's rows).
-import { useState, type ReactNode } from 'react';
-import type { HandRow } from '../modules/expedition/pieceNames.ts';
+import { useState } from 'react';
+import type { TableOf } from '../modules/expedition/placeRules.ts';
+import type { RuleBlock } from '../modules/library/ruleText.ts';
 import type { Figure, StatBlockShown } from '../modules/library/statBlockLayout.ts';
+import { BookBlocks } from '../ui/BookBlocks.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SourceLine } from '../ui/parts.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import { StatBlock, StatLine } from './StatBlock.tsx';
 import './BookDetail.css';
 import '../ui/creation.css';
@@ -33,6 +36,18 @@ export interface BookDetail {
   rule?: string | null;
   /** An item: its weapon's figures (Damage, Range; fxl-7), on the row before its rule. */
   figures?: Figure[];
+  /** A rule a link names (#2373): its words as the book sets them out, in place of a stat block. */
+  page?: RulePage;
+}
+
+/** A rule's words, the pack they are from, and what their tables and links are read with. */
+export interface RulePage {
+  blocks: RuleBlock[];
+  packId: string;
+  /** An option switches the rule off in this campaign. */
+  off: boolean;
+  tableOf: TableOf;
+  links: LinkDetails;
 }
 
 /** A named character's line when the packs give them no stat block (frame EN3 D). */
@@ -54,7 +69,7 @@ export function countedName(name: string, count?: string | null): string {
  * then its rule; with no rule, its own fields' line as before (fxl-7). The row always reads its name and count, under
  * a piece whose words are only its name too ("Lamp oil ×12"; fx3-13, page 77, 77-G1, replacing 67-3 B's count alone).
  */
-export function BookDetailRow({ detail, short, under }: { detail: BookDetail; short?: string; under?: ReactNode }) {
+export function BookDetailRow({ detail, short }: { detail: BookDetail; short?: string }) {
   const [open, setOpen] = useState(false);
   const { uses } = detail;
   const figures = [...(detail.figures ?? []), ...(detail.rule ? [] : detail.shown.line)];
@@ -76,7 +91,6 @@ export function BookDetailRow({ detail, short, under }: { detail: BookDetail; sh
             <span className="book-detail__name">{countedName(detail.name, detail.count)}</span>
             {detail.kind && <span className="book-detail__quiet">{`, ${detail.kind}`}</span>}
           </span>
-          {under}
           {line}
         </span>
         <Icon name="chevron" size={20} />
@@ -84,16 +98,6 @@ export function BookDetailRow({ detail, short, under }: { detail: BookDetail; sh
       {open && <BookDetailPopUp detail={detail} onClose={() => setOpen(false)} />}
     </>
   );
-}
-
-/**
- * One row of a place's card as piece A places it (sf-6b; page 44, DT1): a full row, the short row (the name and its
- * quiet line), or a line the packs lack, said in its place with the count and no tap. `under`: a line under the name
- * (a person's Carries line on a phone, page 50, finding 5).
- */
-export function BookHandRow({ row, under }: { row: HandRow<BookDetail>; under?: ReactNode }) {
-  if (row.form === 'missing') return <span className="book-detail__missing">{countedName(row.words, row.count)}</span>;
-  return <BookDetailRow detail={{ ...row.detail, count: row.count }} short={row.form === 'short' ? row.words : undefined} under={under} />;
 }
 
 /**
@@ -108,30 +112,58 @@ export function titleWithCount(name: string, count?: string | null): string {
 /**
  * The one pop-up a detail row opens (frame EN3): its count in the title (ff-1), then the detail's own words as a stat block; a named
  * character's descriptor first, then the block they use under its name, or one line when the packs have none. A sheet
- * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from.
+ * from the foot on a phone and a centred card on a tablet (EN4 D), wherever it is opened from. A rule (#2373) shows its
+ * words as Reference does; a link among them opens a pop-up of its own over this one. `onGive`: only for a thing that a
+ * person at the party's place holds (#2356): Give at the foot, the one accent. Anywhere else there is no foot.
  */
-export function BookDetailPopUp({ detail, onClose, preview = false }: { detail: BookDetail; onClose: () => void; preview?: boolean }) {
-  const { shown, uses } = detail;
+export function BookDetailPopUp({ detail, onClose, preview = false, onGive = null }: { detail: BookDetail; onClose: () => void; preview?: boolean; onGive?: (() => void) | null }) {
+  const { shown, uses, page } = detail;
+  const [reading, setReading] = useState<BookDetail | null>(null);
   // "p." never parts from its page (finding 12).
   const source = detail.source?.replace(/\bp\. /g, 'p.\u00a0') ?? null;
   // A character's descriptor stands over their words (EN3 B, D); a creature's under its description (A).
   const character = uses !== undefined;
   return (
-    <SheetScope.Provider value>
-      <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview} bookHeading>
-        <div className="book-detail__body">
-          {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
-          <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
-          {uses && (
-            <>
-              <h3 className="book-detail__uses">{uses.name}</h3>
-              <StatBlock shown={uses.shown} source={null} />
-            </>
+    <>
+      <SheetScope.Provider value>
+        <Dialog label={titleWithCount(detail.name, detail.count)} onClose={onClose} preview={preview}>
+          <div className="book-detail__body">
+            {page ? (
+              <>
+                {page.off && <p className="book-source">Off in this campaign</p>}
+                <BookBlocks
+                  text={{ blocks: page.blocks }}
+                  tableOf={page.tableOf}
+                  links={{ canOpen: (link) => page.links(link, page.packId) !== null, onOpen: (link) => setReading(page.links(link, page.packId)) }}
+                />
+                {source && <SourceLine>{source}</SourceLine>}
+              </>
+            ) : (
+              <>
+                {character && shown.descriptor && <p className="stat-block stat-block__descriptor">{shown.descriptor}</p>}
+                <StatBlock shown={character ? { ...shown, descriptor: null } : shown} source={uses === undefined ? source : null} />
+                {uses && (
+                  <>
+                    <h3 className="book-detail__uses">{uses.name}</h3>
+                    <StatBlock shown={uses.shown} source={null} />
+                  </>
+                )}
+                {uses === null && <p className="book-detail__quiet">{NO_STAT_LINE}</p>}
+                {character && source && <SourceLine>{source}</SourceLine>}
+              </>
+            )}
+          </div>
+          {onGive && (
+            <div className="dialog__actions">
+              <button type="button" className="button-primary" onClick={onGive}>
+                <Icon name="open-palm" size={24} />
+                Give
+              </button>
+            </div>
           )}
-          {uses === null && <p className="book-detail__quiet">{NO_STAT_LINE}</p>}
-          {character && source && <SourceLine>{source}</SourceLine>}
-        </div>
-      </Dialog>
-    </SheetScope.Provider>
+        </Dialog>
+      </SheetScope.Provider>
+      {reading && <BookDetailPopUp detail={reading} onClose={() => setReading(null)} />}
+    </>
   );
 }

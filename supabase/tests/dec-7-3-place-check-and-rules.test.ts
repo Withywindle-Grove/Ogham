@@ -37,6 +37,7 @@ import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPiece, editPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { loadPlayersCheck, loadPlayersRules, setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -234,7 +235,8 @@ describe("link marks never reach a player with their id, in rules or pieces", ()
       id: 'mark-cove',
       name: 'Marker Cove',
       type: 'site',
-      playerView: { text: 'A cove of painted stakes.' },
+      // Its look is a piece players read while they are there (#2019), as are the typed looks below.
+      hazards: [{ name: 'The stakes', appearance: 'A cove of painted stakes.' }],
       rules: [
         {
           id: 'marked-words',
@@ -315,14 +317,16 @@ describe("link marks never reach a player with their id, in rules or pieces", ()
     // Pieces typed by hand (+ Piece: add_place_piece; Edit piece: edit_place_piece) keep a mark as typed for the GM, and
     // reach the player as the label only, through scene_pieces and known_places_campaign. No command writes a lead by
     // hand (a lead comes from a pack, stripped when the place is made), so a raw lead is put in as the database holds it.
-    const added = await ok(as(world.gm, addPiece, { campaignId: markCampaign, placeId: visit.placeId!, kind: 'clue', text: 'Ask [[npc:added-mark-zq|the Ferryman]] at dusk.' }));
+    // Each is also the look of a hazard here, so players read it at the place (#2019).
+    await giveLooks(world.admin, visit.placeId!, ['Ask [[npc:added-mark-zq|the Ferryman]] at dusk.', 'Out past [[place:edited-mark-zq]].', 'A painted stake.']);
+    const added = await ok(as(world.gm, addPiece, { campaignId: markCampaign, placeId: visit.placeId!, kind: 'hazard', text: 'Ask [[npc:added-mark-zq|the Ferryman]] at dusk.' }));
     const editedId = await ok(as(world.gm, addPiece, { campaignId: markCampaign, placeId: visit.placeId!, kind: 'exit', text: 'A plain way out.' }));
     const editedRow = must(await world.admin.from('place_pieces').select('id, version').eq('id', editedId).single()) as { id: string; version: number };
-    await ok(as(world.gm, editPiece, { campaignId: markCampaign, piece: editedRow, kind: 'exit', text: 'Out past [[place:edited-mark-zq]].' }));
+    await ok(as(world.gm, editPiece, { campaignId: markCampaign, piece: editedRow, kind: 'hazard', text: 'Out past [[place:edited-mark-zq]].' }));
     const leadRow = must(
       await world.admin
         .from('place_pieces')
-        .insert({ campaign_id: markCampaign, place_id: visit.placeId!, kind: 'other', body: 'A painted stake.', position: 50, lead: '[[npc:lead-mark-zq|Stakewife]]' })
+        .insert({ campaign_id: markCampaign, place_id: visit.placeId!, kind: 'hazard', body: 'A painted stake.', position: 50, lead: '[[npc:lead-mark-zq|Stakewife]]' })
         .select('id')
         .single(),
     ) as { id: string };

@@ -108,8 +108,10 @@ describe('a split of an approved one-off stays approved (ruled 2026-10-29)', () 
     const wren = carrierOf(world.wrenId, world.playerA);
     const added = await as(world.playerA, addItem, { carrier: wren, item: oneOff('Odd pebbles', 1), qty: 3, howGot: 'found' });
     if (!added.ok) throw new Error(added.message);
-    expect(added.value.approval).toBe('pending');
-    const moved = await as(world.playerA, moveItem, { line: { id: added.value.id, carrier: wren, version: added.value.version }, to: wren, qty: 1, of: 3 });
+    // As a one-off of before #1825 waits.
+    must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', added.value.id).select('id'));
+    const version = (await lineRow(added.value.id))!.version as number;
+    const moved = await as(world.playerA, moveItem, { line: { id: added.value.id, carrier: wren, version }, to: wren, qty: 1, of: 3 });
     if (!moved.ok) throw new Error(moved.message);
     expect(moved.value.approval).toBe('pending');
   });

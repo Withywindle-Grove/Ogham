@@ -2,15 +2,15 @@
 // weaponSkills, 07 weaponProficiency). Pure: whether the step exists, what's offered (the setting's weapons the class
 // may use, grouped by category; restricted ones as reference), how many picks are allowed and unspent, the
 // specialisation, and the penalty or bonus the Attack sheet's rolls count (as-4).
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { allows } from '../inventory/equipWarnings.ts';
 import { isAmmunition } from '../../core/useWords.ts';
-import { layoutKeys, optionSpecOn, specText } from '../library/optionGate.ts';
+import { entriesInPlay, layoutKeys, optionSpecOn, specText } from '../library/optionGate.ts';
 import type { DamageRule } from './weaponDamage.ts';
 import { signedNumber } from './modifierColumns.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const int = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) ? value : null);
 
 export interface WeaponSkill {
@@ -24,6 +24,8 @@ export interface WeaponSkill {
 /** The rules set's weaponProficiency for one class category, when its option is on. */
 export interface Proficiency {
   note: string;
+  /** Its book and page, when the pack gives them. */
+  source?: string;
   start: number;
   gainEvery: number | null;
   penalty: number;
@@ -67,6 +69,7 @@ export function proficiencyFor(rulesSets: readonly Record<string, unknown>[], kl
     const cost = sp ? int(sp.cost) : null;
     return {
       note: text(wp.note),
+      ...(text(wp.source) ? { source: text(wp.source) } : {}),
       start,
       gainEvery: every !== null && every > 0 ? every : null,
       penalty: int(row.penalty) ?? 0,
@@ -162,6 +165,10 @@ export function isNotAWeaponType(item: ItemLike): boolean {
   const weapon = isRecord(item.data.weapon) ? item.data.weapon : null;
   return text(item.data.baseId) !== '' || weapon?.improvised === true;
 }
+
+/** The names of the weapon types in play, sorted: what a trait's second choice `from: "weaponTypes"` offers (G-207, #2107). */
+export const weaponTypeNames = (items: readonly (ItemLike & { optionOff?: string })[]): string[] =>
+  entriesInPlay(items).filter((i) => isWeapon(i) && !isNotAWeaponType(i)).map((i) => i.name).sort((a, b) => a.localeCompare(b));
 
 /** The item id a weapon skill for this weapon is kept under: a variant's base type (R3-12), else its own. */
 export const skillIdOf = (item: ItemLike): string => text(item.data.baseId) || item.packEntryId;

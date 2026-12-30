@@ -4,7 +4,7 @@
 // (its `singular`, else its `name`, else the stored word tidied). In the Rules browser, in a campaign (the highest rules
 // set in the stack that names the category) and in the Rules library (the browsed pack's own rules sets, SB-5); and on
 // the item's sheet in a player's Pack. Invented packs and items only.
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,39 +134,19 @@ describe("the item's sheet in the Pack", () => {
     await user.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
-    return screen.getByRole('region', { name });
+    return screen.findByRole('dialog', { name: new RegExp(`^${name}`) });
   }
 
-  /** The sheet's field lines (FX2-8, #749): since frames 72-B4 and B5 the Pack's pop-up has no Slot or Category row. */
-  const fieldsOf = (sheet: HTMLElement) => [...sheet.querySelectorAll('.item-fields .book-line')].map((l) => l.textContent);
-
-  // Purpose: the sheet has no Part and no Replaces row and prints no id (67-7 B); a weapon reads "Weapon Reed cutter" (FX2-8).
-  it('reads "Weapon Reed cutter", with no Part, no Replaces and no Slot row', async () => {
+  // Purpose: the pop-up on the Pack tab has no Part, no Replaces and no Slot row and prints no id (67-7 B); a weapon's name
+  // is its title, so it has no "Weapon" line either (#1875).
+  it('has the weapon’s name as its title, with no Part, no Replaces and no Slot row', async () => {
+    window.history.replaceState(null, '', '/?new=pack');
     const sheet = await sheetOf('Reed cutter');
-    expect(fieldsOf(sheet)).toEqual(['Weapon Reed cutter']);
-    // Its words and fields, not its buttons (Move to's "Party stash" is a place, not a Part row; LR-7).
+    expect(within(sheet).getByRole('heading', { name: /^Reed cutter/ })).toBeTruthy();
+    expect([...sheet.querySelectorAll('.book-label')].map((l) => l.textContent)).toEqual([]);
+    // Its words and fields, not its buttons.
     const words = [...sheet.querySelectorAll('p, .item-fields')].map((p) => p.textContent).join(' ');
     expect(words).toContain('A hooked blade');
     expect(words).not.toMatch(/Part|Replaces|Slot|Category|rz-arms-and-armour|rz-reed-hook/);
-  });
-
-  /** The facts line that leads a thing's sheet on the Pack tab (85-B1; review of PR 1053, finding 3). */
-  const factsOf = (sheet: HTMLElement) => sheet.querySelector('.pack__facts')?.textContent ?? '';
-
-  // Purpose: a two-word category reads the setting's name for it, as the facts line's Type since page 85 (85-B1;
-  // ruling 8 of sitting C on PR 1053: the category's name, not its word for one), where FX2-8's Gear line stood; the
-  // Gear line, which said the type again, is gone.
-  it('a two-word category reads the setting’s name, "Wondrous items"', async () => {
-    const sheet = await sheetOf('Glass bell');
-    expect(factsOf(sheet)).toContain('Type Wondrous items');
-    expect(fieldsOf(sheet)).toEqual([]);
-  });
-
-  // Purpose: a category the setting doesn't name keeps its kind word: the stored word with a capital and its dashes as
-  // spaces.
-  it('a category with no name in the setting reads the stored word tidied', async () => {
-    const sheet = await sheetOf('Bundle of reeds');
-    expect(factsOf(sheet)).toContain('Type Reed craft');
-    expect(fieldsOf(sheet)).toEqual([]);
   });
 });

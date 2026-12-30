@@ -47,7 +47,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
+import { ButtonRow, Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -62,13 +62,14 @@ import { useSticky } from './stickyState.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { GmBuyCard, GmSellCard, GmStayCard, GmTownActivityCard, PricedAnswerCard, waitsForReply, type TradeView } from './TownRequestCards.tsx';
 import { replyRequest, undoBuy, readBuyPrompt, readSellPrompt, readStayPrompt, readTownActivityPrompt } from '../modules/requests/townRequests.ts';
-import { loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
+import { living, loadCarriers, loadInventory } from '../modules/inventory/inventory.ts';
 import { denominationsOf, readCost } from '../modules/inventory/coinWords.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
 import { purchaseToast } from './purchaseToast.ts';
 import { useSpendSheet } from './spendSheet.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { copyOf, oneOffCopy } from './itemCopy.ts';
+import { SmallName } from '../ui/SmallName.tsx';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -190,7 +191,7 @@ export function PlayerRequests({ db, user, campaign, setting = null, player = us
           onSpend: (spend) =>
             buyer &&
             purse &&
-            spendSheet.open({ carrier: buyer, recipients: (carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
+            spendSheet.open({ carrier: buyer, recipients: living(carriers ?? []).filter((c) => c !== buyer), denominations, coins: purse, spend: { coins: spend, whatFor: what }, onChanged: () => reread() }),
           onUndo: () => void undoPurchase(),
         }),
       );
@@ -601,17 +602,10 @@ function GmRequestCardBody({
           </button>
         )}
         {entering && <EscapeRollCard request={request} forName={who === 'The party' ? 'the party' : who} onEnter={enterFor} />}
-        <div className="request__chips" role="group" aria-label="Outcome">
-          <Chip pressed={out} onClick={() => setOut(true)}>
-            Out safely
-          </Chip>
-          <Chip pressed={!out} onClick={() => setOut(false)}>
-            Lost below
-          </Chip>
-        </div>
+        <ButtonRow<'out' | 'lost'> label="Outcome" options={[{ value: 'out', label: 'Out safely' }, { value: 'lost', label: 'Lost below' }]} value={out ? 'out' : 'lost'} onChange={(picked) => setOut(picked === 'out')} />
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
@@ -626,6 +620,7 @@ function GmRequestCardBody({
               })
             }
           >
+            <Icon name="messages" size={20} />
             Send
           </button>
         </div>
@@ -693,14 +688,18 @@ function GmRequestCardBody({
           </>
         )}
         <div className="field">
-          <label className="label" htmlFor={noteId}>
-            A note for them
+          <label htmlFor={noteId}>
+            <SmallName>A note for them</SmallName>
           </label>
           <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="pack__actions">
           {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
           <ButtonGroup>
+            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              <Icon name="cancel" size={24} />
+              No
+            </button>
             <button
               type="button"
               className="button-secondary"
@@ -713,10 +712,6 @@ function GmRequestCardBody({
               <Icon name="check-mark" size={24} />
               Yes
             </button>
-            <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-              <Icon name="cancel" size={24} />
-              No
-            </button>
           </ButtonGroup>
         </div>
       </li>
@@ -728,14 +723,18 @@ function GmRequestCardBody({
       <p className="pack__name">{`${who} asks`}</p>
       <p className="request__text">{`“${request.text}”`}</p>
       <div className="field">
-        <label className="label" htmlFor={noteId}>
-          A note for them
+        <label htmlFor={noteId}>
+          <SmallName>A note for them</SmallName>
         </label>
         <input id={noteId} className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="pack__actions">
         {/* The yes and no answers as a button group (la-4; 79-4 G2; #1121): one height, equal widths. */}
         <ButtonGroup>
+          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={24} />
+            No
+          </button>
           <button
             type="button"
             className="button-secondary"
@@ -743,10 +742,6 @@ function GmRequestCardBody({
           >
             <Icon name="check-mark" size={24} />
             Yes
-          </button>
-          <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
-            <Icon name="cancel" size={24} />
-            No
           </button>
         </ButtonGroup>
       </div>

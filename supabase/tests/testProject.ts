@@ -14,6 +14,12 @@ export interface TestProject {
 /** Whether the tests run in a cloud thread (vitest.db.config.ts passes the variable on). */
 export const IN_CLOUD = import.meta.env.CLAUDE_CODE_REMOTE === 'true';
 
+/**
+ * Whether the tests run on a hosted project, not a throwaway database. A test that sends a pack near the 25 MB limit never
+ * runs there: on 24 Dec 2026 one took the test project's database down.
+ */
+export const isHosted = (env: Record<string, string | undefined> = import.meta.env): boolean => !/^http:\/\/(127\.0\.0\.1|localhost):/.test(env.VITE_SUPABASE_URL?.trim() ?? '');
+
 /** A cloud thread tests only on a throwaway database on its own machine (docs/testing.md, A database in a cloud thread). */
 export function refuseHostedInCloud(cloud: boolean): void {
   if (cloud) throw new Error('A cloud thread never tests on a hosted database. Start one here: npm run db:local -- start --slot 1.');

@@ -43,69 +43,47 @@ interface Screen {
   labels?: number;
 }
 
+/** A page of the new Player tab's Details book (#1839; page 99, 99-P12), read by its name at the left. */
+async function openDetailsPage(page: Page, size: (typeof SIZES)[number], scheme: Scheme, name: string, heading: string) {
+  await open(page, '/layout.html?as=player&new=player&p1=details', size, scheme);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'Details' });
+  await book.getByRole('button', { name, exact: true }).click();
+  await expect(book.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  await settle(page, book);
+  return book;
+}
+
 const SCREENS: Screen[] = [
   {
-    // cef-1 on the Player tab: a class's entry, opened from Details' Class line, reads as it did at creation.
+    // cef-1 on the Player tab: a class's page in the Details book reads as its entry did at creation. The book sets
+    // each ability as a labelled line, so the page has no sub-heading.
     id: 'player-class-entry',
-    heads: 1,
     pairs: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await page.getByRole('button', { name: 'Class: Lantern Warden. Open' }).click();
-      const entry = page.getByRole('dialog').last();
-      await settle(page, entry);
-      return entry;
-    },
+    labels: 3,
+    open: (page, size, scheme) => openDetailsPage(page, size, scheme, 'Class', 'Lantern Warden'),
   },
   {
-    // G2 of page 70: a kindred opened from the Player tab, ending with Got it alone at the right, no rule over it.
+    // G2 of page 70: a kindred opened from the Player tab, to read: no Got it and no foot (onp-5).
     id: 'player-kindred-entry',
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const fold = page.getByRole('region', { name: 'Details' }).getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await page.getByRole('button', { name: 'Kindred: Bog folk. Open' }).click();
-      const entry = page.getByRole('dialog').last();
-      await settle(page, entry);
-      const foot = await entry.locator('.entry-panel__foot, .dialog__got-it').last().evaluate((f) => ({
-        rule: getComputedStyle(f).borderTopStyle,
-        buttons: [...f.querySelectorAll('button')].map((b) => b.textContent),
-      }));
-      expect(foot).toEqual({ rule: 'none', buttons: ['Got it'] });
-      return entry;
-    },
-  },
-  {
-    // The Details lines on the Player tab (labelled lines).
-    id: 'player-details',
+    pairs: 1,
     labels: 3,
     open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=details', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await expect(page.locator('.player-level')).toBeVisible();
-      const details = page.getByRole('region', { name: 'Details' });
-      const fold = details.getByRole('button', { name: 'Details' });
-      await fold.scrollIntoViewIfNeeded();
-      await fold.click();
-      await settle(page, details);
-      return details;
+      const book = await openDetailsPage(page, size, scheme, 'Kindred', 'Bog folk');
+      await expect(book.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+      await expect(book.locator('.dialog__actions')).toHaveCount(0);
+      return book;
     },
   },
   {
-    // The knowledge sheet: a section opened, its place names as sub-headings.
+    // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?knowledge=1', size, scheme);
-      const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
-      await sheet.getByText('What everyone knows', { exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: 'Region' });
+      await expect(sheet.getByRole('heading', { name: 'What everyone knows', exact: true })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },
@@ -117,7 +95,7 @@ const SCREENS: Screen[] = [
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
       const all = places.getByRole('button', { name: 'Show all 8' });
       if (await all.isVisible()) await all.click();
@@ -129,47 +107,19 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Move on's sheet open (SC2, #914): the page's headings and the sheet's rows.
-    id: 'where-to',
-    heads: 1,
+    // A player's Scene with Travel open (#1690): the sheet's rows. The card's headings are in the accent, not the
+    // sub-heading's look (Headed piece, #1688).
+    id: 'players-travel',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
       await page.getByRole('button', { name: 'Move on' }).first().click();
+      await page.getByRole('button', { name: 'Travel' }).click();
       const sheet = page.getByRole('dialog').last();
-      await expect(sheet.locator('.destination-row').first()).toBeVisible();
+      await expect(sheet.locator('.travel-row').first()).toBeVisible();
       await settle(page, sheet);
       return page.locator('body');
-    },
-  },
-  {
-    // A fact's pop-up on the players' Scene: its labelled lines.
-    id: 'scene-fact',
-    pairs: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Encounter check/ }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
-    },
-  },
-  {
-    // An item's sheet from the Pack (Add item's and the Pack's entry for a thing): Qualities and its lines.
-    id: 'item-sheet',
-    heads: 1,
-    pairs: 3,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&fx2item=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Pack');
-      await page.getByRole('button', { name: /^Reed sling/ }).first().click();
-      const sheet = page.getByRole('region', { name: 'Reed sling' });
-      await settle(page, sheet);
-      return sheet;
     },
   },
   {
@@ -209,43 +159,11 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Add item, one thing chosen (review of PR 713, nit 3; the sheet rebuilt by LR-8, 85-C1): its table and foot.
-    id: 'add-item',
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&coin=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Pack');
-      await page.getByRole('button', { name: 'Add item' }).first().click();
-      const sheet = page.getByRole('dialog', { name: 'Add item' });
-      await sheet.getByLabel('Search items').fill('storm');
-      await sheet.getByRole('button', { name: 'Choose Storm lantern' }).click();
-      await expect(sheet.getByRole('button', { name: 'Add 1 Storm lantern' })).toBeVisible();
-      await settle(page, sheet);
-      return sheet;
-    },
-  },
-  {
-    // At hand's pop-up for a burning light on the Player tab (frame M2n; review of PR 713, Important 2): "Light" and
-    // "Refills", 8 px apart.
-    id: 'at-hand-light',
-    pairs: 1,
-    labels: 2,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      // The light's own tile, beside the level (79-11, la-5).
-      await page.locator('.player-tiles__light').getByRole('button', { name: 'Storm lantern', exact: true }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
-    },
-  },
-  {
     // A status's pop-up on the Player tab (frame M2k; review of PR 713, Important 2): "Source" as a labelled line.
     id: 'status-sheet',
     labels: 1,
     open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&p1=1', size, scheme);
+      await open(page, '/layout.html?as=player&new=player&p1=1', size, scheme);
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await page.getByRole('button', { name: /^Chilled, .*Details$/ }).first().click();
       const pop = page.getByRole('dialog', { name: 'Chilled' });
@@ -267,15 +185,13 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The full sheet: beside the Player screen on a landscape tablet and the PC, from the menu on a phone.
+    // The full sheet, from the menu at every size.
     id: 'full-sheet',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&full=1', size, scheme);
       await page.getByRole('button', { name: /The Fen Ledger/ }).click();
-      if (size.width < 600) {
-        await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
-      }
+      await page.locator('.top-row').getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
       const level = page.getByRole('region', { name: 'Level' });
       await settle(page, level);
       return page.locator('body');

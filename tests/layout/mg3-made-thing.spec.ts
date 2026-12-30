@@ -1,14 +1,14 @@
 // The GM's sheet for a made thing (MG-3, #1033; page 85, 85-D2, approved 2026-12-10, redrawn and approved 17 Dec 2026;
 // its card in Notices, page 92, 92-2), read in a real browser at 1180 and 375 px, light and dark. Purposes, in plain
 // words:
-//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name in the book's heading (in the
-//      accent, as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
-//      Send back and Approve as one group of one height and width, 44 px targets, Approve the one accent.
-//   2. Edit turns the sheet into the make form, the same form the make sheet shows (MG-2's `MakeItemFields`).
+//   1. A tap on the made thing's card in Notices ("Made: …") opens its sheet: the name as a pop-up's one title (red,
+//      as the item sheet's), "Made by …, today. Waiting in Notices.", Type and Weight, its words, and Edit,
+//      Send back and Approve as the shared foot's equal parts (#2321), 56 px targets, Approve the one accent.
+//   2. Edit turns the sheet into the make form (MG-2's `MakeItemFields`).
 //   3. A 45-letter name, 999 of them at 999 coins, wraps: nothing is cut off or scrolls sideways.
 //   4. Each passes the page's checks and axe finds no serious problem.
-//   5. From the GM's own view of Wren's pack (Players › Inventory, its waiting list), the made thing opens the same sheet
-//      (#1456): the heading in the accent, as the item sheet's, and the same one group.
+//   5. From the GM's own view of Wren's pack (Players › Inventory, its row), the made thing opens the same sheet
+//      (#1456): the same red title, as the item sheet's, and the same one group.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -33,32 +33,33 @@ async function openSheet(page: Page, madeUp: '1' | 'messy', name: string) {
 }
 
 /**
- * The sheet's heading is the book's, in the colour the item sheet's heading has: the accent (ItemSheet.css), read from a
- * probe on the page so the light and dark accents are both checked (delta review of PR 1060, finding 2).
+ * The sheet's heading is a pop-up's one title (std-5, #2321), as the item sheet's: the book's label red, read from a
+ * probe on the page so the light and dark reds are both checked (delta review of PR 1060, finding 2).
  */
 async function headingIsTheItemSheets(sheet: ReturnType<Page['getByRole']>, name: RegExp) {
   const heading = sheet.getByRole('heading', { name });
-  await expect(heading).toHaveClass(/book-heading/);
-  const [colour, accent] = await heading.evaluate((el) => {
+  await expect(heading).toHaveClass(/dialog__title/);
+  const [colour, red] = await heading.evaluate((el) => {
     const probe = document.createElement('span');
-    probe.style.color = 'var(--accent)';
+    probe.style.color = 'var(--book-label)';
     document.body.append(probe);
     const want = getComputedStyle(probe).color;
     probe.remove();
     return [getComputedStyle(el).color, want];
   });
-  expect(colour).toBe(accent);
+  expect(colour).toBe(red);
 }
 
-/** The GM's own view of Wren's pack (Players › Inventory › Whose pack), its waiting list, the made thing tapped (#1456). */
+/** The GM's own view of Wren's pack (Players › Inventory › Whose pack), the made thing's own row tapped (#1456, #1887). */
 async function openFromPack(page: Page, name: string) {
-  await page.goto('/layout.html?as=gm&madeUp=1');
+  await page.goto('/layout.html?as=gm&new=pack&madeUp=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: 'Inventory' }).click();
   await page.getByRole('group', { name: 'Whose pack' }).getByRole('button', { name: /^Wren/ }).click();
-  await page.getByRole('button', { name: /waiting for the GM/ }).click();
-  await page.getByRole('dialog', { name: 'Waiting for the GM' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  const waits = page.locator('.pack-page .thing-row__open').filter({ hasText: name });
+  await expect(waits).toContainText('Waits for the GM');
+  await waits.click();
   const sheet = page.getByRole('dialog', { name: new RegExp(`^${name}`) });
   await expect(sheet.getByText(/Waiting in Notices\.$/)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -70,22 +71,22 @@ for (const size of SIZES) {
     test.describe(`${size.name} px, ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose 1 and 4: the sheet, its words and its one group.
+      // Purpose 1 and 4: the sheet, its words and its foot.
       test('85-D2: the made thing’s sheet from its card in Notices', async ({ page }) => {
         const sheet = await openSheet(page, '1', 'Lantern of the drowned ferryman');
         await expect(sheet.getByText('Made by Wren of the Lantern Wardens, today. Waiting in Notices.')).toBeVisible();
-        // The name in the book's heading, as the item sheet's (review of PR 1060, finding 4), in its accent colour
-        // (delta review, finding 2).
+        // The name is the one title, as the item sheet's (review of PR 1060, finding 4), in its red (delta review,
+        // finding 2).
         await headingIsTheItemSheets(sheet, /^Lantern of the drowned ferryman/);
         await expect(sheet.getByText('Type')).toBeVisible();
         await expect(sheet.getByText(/Hooded, its glass green/)).toBeVisible();
-        const buttons = sheet.locator('.dialog__actions .button-group > button');
+        const buttons = sheet.locator('.dialog__actions > button');
         await expect(buttons).toHaveText(['Edit', 'Send back', 'Approve']);
         const boxes = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ w: r.width, h: r.height })));
         for (const b of boxes) {
           expect(Math.abs(b.w - boxes[0]!.w)).toBeLessThanOrEqual(1);
           expect(Math.abs(b.h - boxes[0]!.h)).toBeLessThanOrEqual(1);
-          expect(b.h).toBeGreaterThanOrEqual(44);
+          expect(b.h).toBeGreaterThanOrEqual(56);
         }
         await expect(sheet.locator('.button-primary')).toHaveText(['Approve']);
         expect(await layoutProblems(page)).toEqual([]);
@@ -97,7 +98,7 @@ for (const size of SIZES) {
       test('85-D2: the made thing’s sheet from the GM’s view of the pack', async ({ page }) => {
         const sheet = await openFromPack(page, 'Lantern of the drowned ferryman');
         await headingIsTheItemSheets(sheet, /^Lantern of the drowned ferryman/);
-        await expect(sheet.locator('.dialog__actions .button-group > button')).toHaveText(['Edit', 'Send back', 'Approve']);
+        await expect(sheet.locator('.dialog__actions > button')).toHaveText(['Edit', 'Send back', 'Approve']);
         await expect(sheet.locator('.button-primary')).toHaveText(['Approve']);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -110,7 +111,7 @@ for (const size of SIZES) {
         await sheet.getByRole('button', { name: 'Edit' }).click();
         await expect(sheet.getByLabel('Name')).toHaveValue('Lantern of the drowned ferryman');
         await expect(sheet.getByRole('textbox', { name: 'Weight in coins' })).toHaveValue('3');
-        await expect(sheet.locator('.dialog__actions .button-group > button')).toHaveText(['Send back', 'Approve']);
+        await expect(sheet.locator('.dialog__actions > button')).toHaveText(['Send back', 'Approve']);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/85-D2-made-thing-edit-${size.name}-${scheme}.png` });

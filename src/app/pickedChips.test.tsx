@@ -110,7 +110,7 @@ describe('the Picked chip group on Traits (#691)', () => {
     expect(group.getAllByRole('button').map((c) => c.textContent)).toEqual(['Owl eye', 'Moss cloak']);
     await user.click(group.getByRole('button', { name: 'Moss cloak: open its entry' }));
     expect(within(await screen.findByRole('dialog', { name: 'Moss cloak' })).getByText('+1 to armour class.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(group.getByRole('button', { name: 'Owl eye: open its entry' }));
     expect(within(await screen.findByRole('dialog', { name: 'Owl eye' })).getByText('+1 to armour class, in the dark only (shown on your Armour class tile).')).toBeTruthy();
   });

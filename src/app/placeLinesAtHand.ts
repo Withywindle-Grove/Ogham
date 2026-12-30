@@ -1,36 +1,45 @@
-// What feeds the rule of piece A (`linesAtHand`, pieceNames.ts) for one place's card (spec scene-pack, piece B, #205;
-// sf-6b, ⚑ 9 "Home Two's fix"; page 44, DT1, DT2, TR1, approved 2026-11-26 as redrawn; page 50 for a person's piece,
-// approved 2026-11-28). The lines a piece names come from its GM facts (`idsInFacts`); the lines the place's pack names
-// beyond its pieces are its creatures (`contents`), its treasure's things (`treasure[].itemId`) and the people whose
-// place it is (`npcs[].locationId`, 07 §5, F19: "if an npc is at a location i should be able to quickly access their
-// information"). Each becomes a detail row (`BookDetail`), named from the pack entry, never by its id. All the GM's:
-// read on the GM's device from the campaign's entries, and never sent.
-import { useEffect, useMemo, useState } from 'react';
+// The campaign's entries as the GM's place page reads them (`useCardLines`), and one entry of them by its ref as a detail
+// row (`bookReader`, `BookDetail`): what a box of the book's words, a fact's link and the encounter panel open. Each is
+// named from the pack entry, never by its id. All the GM's: read on the GM's device, and never sent.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
-import { hoardRows } from '../modules/expedition/hoard.ts';
-import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
-import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
-import { contentsHpOf, isAttached, refFromWords, refWords, settingEntryOf, settingKeysOf, settingRefOf, withOwnHp, type SettingKind } from '../modules/expedition/settingEntries.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
-import type { Piece } from '../modules/expedition/placePlay.ts';
+import { isNamedKind, type HandLine } from '../modules/expedition/pieceNames.ts';
+import { isAttached, refFromWords, settingEntryOf, settingRefOf, withOwnHp } from '../modules/expedition/settingEntries.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
-import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { hitPointWords, layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { isItemFace } from '../modules/library/itemFace.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
-import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
+import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
+import { panelNamed } from '../modules/library/gearRules.ts';
+import { entryByRef, ofKindByRef, rulePanelsInPlay, withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
-import type { SourceTitles } from '../modules/library/sourceTitles.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { packAndPage, type SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
-import { useLogUserId, useLogVersion } from './campaignLog.tsx';
+import { loadCampaignPacksAndEntries, useRulesEpoch } from './campaignSetting.ts';
+import { useLogUserId, useLogVersion, useReaderIsGm } from './campaignLog.tsx';
+import { sectionWords } from './sectionWords.ts';
 
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
-  packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[];
+  packs: readonly { packId: string; formatVersion?: number; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
+  /** From the setting in play (a rules set switched off is marked `optionOff`), else as `withRulesSetsInForce` leaves them. */
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string; offLabel?: string; face?: true }[];
+  /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
+  ownEntries?: AtHandRead['entries'];
+  /** What a link to a rule is found in and drawn from (`rulePanelsInPlay`), one an option switches off marked: asked for at the first such link. Without it, `ownEntries` or `entries`. */
+  rulePanels?: () => AtHandRead['entries'];
+  /** The reader is the campaign's GM; left out, a rule the pack keeps for the GM is not there (`ruleDetail`, hard rule 5). */
+  gm?: boolean;
+}
+
+/** A campaign's packs and entries as read from the device's kept copy, for the readers here; `gm`: the reader is its GM. */
+export function atHandOf({ packs, entries }: { packs: CampaignPack[]; entries: CampaignEntry[] }, gm: boolean): AtHandRead {
+  let panels: AtHandRead['entries'] | null = null;
+  return { packs, gm, entries: withRulesSetsInForce(packs, entries), rulePanels: () => (panels ??= rulePanelsInPlay(packs, entries)) };
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -38,14 +47,9 @@ export interface AtHandPlace {
   entryId: string;
   data: Record<string, unknown>;
 }
-/** Where each line stands (piece A). */
-export type CardLines = LinesAtHand<BookDetail>;
-
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-// A creature's count after its id in the stored line: "reed-ferryman ×3 (asleep)" → "3"; "×1d4" → "1d4".
-const COUNT = /^\S+ ×(\S+)/;
 
 /**
  * A range set out in bands (G-219) as the row's one figure (FX1 ⚑ 1, ruled by Francis 2026-12-06, "Bands as one
@@ -93,62 +97,7 @@ export function itemRowParts(
 }
 
 /**
- * The lines a piece's GM facts name (`idsInFacts`), each with the piece's count for a creature. On a place the GM made
- * by hand (`fromPack` false) only an id some pack knows is a line: a typed "asleep" or "wolves ×3" stays the GM's words.
- */
-function pieceRefsOf(gm: GmFacts, fromPack: boolean, known: (ref: string) => boolean): PieceRef[] {
-  return idsInFacts(gm).flatMap((w): PieceRef[] => {
-    const ref = `${w.kind}/${w.id}`;
-    if (!fromPack && !known(ref)) return [];
-    return [{ ref, count: w.kind === 'statBlock' ? (COUNT.exec(gm.statLine)?.[1] ?? null) : null }];
-  });
-}
-
-// A contents line's own hit points ride on its line's ref (EB5), so the same creature with two numbers is two lines.
-const HP_MARK = '#hp=';
-const withHp = (ref: string, hp: number | null): string => (hp === null ? ref : `${ref}${HP_MARK}${hp}`);
-const hpOfRef = (ref: string): { bare: string; hp: number | null } => {
-  const at = ref.indexOf(HP_MARK);
-  return at < 0 ? { bare: ref, hp: null } : { bare: ref.slice(0, at), hp: Number(ref.slice(at + HP_MARK.length)) };
-};
-
-/**
- * The ref of the entry a contents line, a person or a treasure line names (EB5, read through EB1's `settingRefOf`):
- * "statBlock/<id>", or "statBlock/<meta.id>:<id>" for an entry of the setting, with a contents line's own hit points.
- * Null when it names none, or names a pack not attached (no row, 69-14 D).
- */
-function lineRefOf(line: unknown, kind: SettingKind, read: AtHandRead): string | null {
-  const ref = settingRefOf(line, kind);
-  if (!ref || !isAttached(ref, read.packs)) return null;
-  return withHp(`${kind}/${refWords(ref)}`, kind === 'statBlock' ? contentsHpOf(line) : null);
-}
-
-/** The lines the place's own pack names beyond its pieces: its creatures, its things, the people who live there. */
-function placeRefsOf(place: AtHandPlace, read: AtHandRead): string[] {
-  const creatures = list(place.data.contents).flatMap((c) => lineRefOf(c, 'statBlock', read) ?? []);
-  const people = read.entries.filter((e) => e.kind === 'npc' && e.packId === place.packId && text(e.data.locationId) === place.entryId).map((e) => `npc/${e.packEntryId}`);
-  const things = list(place.data.treasure).flatMap((t) => lineRefOf(t, 'item', read) ?? []);
-  return [...creatures, ...people, ...things];
-}
-
-/**
- * The creature line a piece was made from (EB5): the place's `contents` line whose appearance the piece's words are
- * (or a part of), while the piece's stat line is still as it was made. Its ref, with its own hit points and its count;
- * null for any other piece, or a line of a pack not attached. On a place made by hand: none.
- */
-function contentsRefOf(piece: Piece, place: AtHandPlace | null, read: AtHandRead): PieceRef | 'none' | null {
-  if (!place || piece.kind !== 'person') return null;
-  const said = piece.text.trim();
-  const line = list(place.data.contents).find(
-    (c): c is Record<string, unknown> => isObject(c) && text(c.appearance) !== '' && chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX).includes(said) && creatureWordsOf(c) === piece.gm.statLine.trim(),
-  );
-  if (!line) return null;
-  const ref = lineRefOf(line, 'statBlock', read);
-  return ref ? { ref, count: text(line.count) || (typeof line.count === 'number' ? String(line.count) : null) } : 'none';
-}
-
-/**
- * The detail rows a campaign's entries give (piece A's lines, and a Link in text's pop-up, pw-5): each built from its
+ * The detail rows a campaign's entries give (a box's pop-up, the encounter panel, a Link in text's pop-up, pw-5): each built from its
  * pack entry, found in `first` (a place's own pack) before the campaign's order; a named character's block is looked
  * for the same way. `lineOf` gives null for a kind with no row or an entry with no name but its id.
  */
@@ -163,13 +112,12 @@ export function bookReader(read: AtHandRead, first: string | null) {
   };
   // A ref that names its pack ("statBlock/<meta.id>:<id>", EB5) is found in that pack alone, through EB1's reader.
   const byRef = (ref: string) => {
-    const { bare } = hpOfRef(ref);
-    const at = bare.indexOf('/');
-    const kind = bare.slice(0, at);
-    const id = bare.slice(at + 1);
+    const at = ref.indexOf('/');
+    const kind = ref.slice(0, at);
+    const id = ref.slice(at + 1);
     if (!id.includes(':')) return entryOf(kind, id);
     const named = kind === 'statBlock' || kind === 'item' ? refFromWords(kind, id) : null;
-    return named ? settingEntryOf(named, read.packs, read.entries, first) : null;
+    return named ? settingEntryOf(named, read.packs, read.ownEntries ?? read.entries, first) : null;
   };
   // A name by id of any kind (a source's class, a stat block's item), a renamed entry by its old id (arch2-7). Its own
   // kind word ('any'), so its rename map is never the one `entryByRef` keeps for the same list by each entry's kind.
@@ -181,31 +129,27 @@ export function bookReader(read: AtHandRead, first: string | null) {
   };
   const blockOf = (e: { packId: string; data: Record<string, unknown> }) => layOutStatBlock(e.data, packOf(e.packId)?.statBlockLayout ?? null, nameOf);
   // An item's pop-up reads by the item reader (fxl-5): its Slot and Category in words, the category by the campaign's
-  // own word for it (`categoryWord`, over the stack's rules sets), so a stored category never reads as an entry's name.
-  const rulesSets = rulesSetsLowestFirst(read.packs, read.entries);
+  // own word for it (`categoryWord`, over the stack's rules sets in force, #2048), so a stored category never reads as an entry's name.
+  const rulesSets = rulesSetsLowestFirst(read.packs, read.entries.filter((e) => e.kind === 'rulesSet' && !e.optionOff));
   const categoryOf = (category: string) => categoryWord(category, rulesSets);
 
-  // A line's key: the entry itself (its pack and id) and a contents line's own hit points, so the same entry named two
-  // ways is the one line, and the same creature with its own number is a line of its own.
-  const lineKey = (e: { kind: string; packId: string; packEntryId: string }, hp: number | null = null) => withHp(`${e.kind}/${e.packId}:${e.packEntryId}`, hp);
-  const lineOf = (ref: string): HandLine<BookDetail> | null => {
+  // `own`: the hit points of the creatures an encounter meets (`MeetPiece.hp`, #2010), in place of the block's (69-14 B).
+  const lineOf = (ref: string, own: readonly (number | null)[] = []): HandLine<BookDetail> | null => {
     const found = byRef(ref);
     const kind = found?.kind ?? '';
     if (!found || !isNamedKind(kind)) return null;
     const name = found.name.trim() && found.name.trim() !== found.packEntryId ? found.name.trim() : null;
     if (!name) return null;
     if (kind === 'statBlock') {
-      // A contents line's own hit points stand in the block's (69-14 B), unmarked.
-      const { hp } = hpOfRef(ref);
-      return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, hp) }), source: sourceOf(found) } };
+      const said = own.flatMap((n) => (n === null ? hitPointWords(found.data) : String(n)) ?? []).join(', ') || null;
+      return { ref, kind, name, detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, said) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
       const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));
-      return { ref, kind, name, line: lineKey(found), detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
+      return { ref, kind, name, detail: { name, figures, rule, shown: layOutStatBlock(found.data, null, nameOf, [], { kind: 'item', categoryWord: categoryOf }), source: sourceOf(found) } };
     }
     // A named character: who they are, then the block they use (07 §5, `statBlockId`, or the setting's by `statBlockRef`,
-    // EB5); their line is that block's, so a second name with the same block is the short row, and one with a block of
-    // their own keeps their own. A block of a pack not attached: none.
+    // EB5). A block of a pack not attached: none.
     const blockRef = settingRefOf(found.data, 'statBlock');
     const block = blockRef && isAttached(blockRef, read.packs) ? (blockRef.pack === null ? entryOf('statBlock', blockRef.id) : settingEntryOf(blockRef, read.packs, read.entries, found.packId)) : null;
     const gm = isObject(found.data.gm) ? found.data.gm : {};
@@ -220,7 +164,6 @@ export function bookReader(read: AtHandRead, first: string | null) {
       ref,
       kind,
       name,
-      line: block ? lineKey(block) : lineKey(found),
       detail: { name, kind: text(found.data.role) || null, shown: layOutStatBlock(words, null, nameOf), source: sourceOf(found), uses: block ? { name: block.name, shown: blockOf(block) } : null },
     };
   };
@@ -228,89 +171,91 @@ export function bookReader(read: AtHandRead, first: string | null) {
 }
 
 /**
- * Where each stat line and item line stands on one place's card (piece A's rule), the pieces in the order drawn. Each
- * line is built from its pack entry, found in the place's own pack first, then in the campaign's order; a line no
- * attached pack has stands on its piece as "Not in your packs: a creature" (no name to give, never the id) and is left
- * out of the fold.
- */
-export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | null, read: AtHandRead): CardLines {
-  const { byRef, lineOf } = bookReader(read, place?.packId ?? null);
-
-  const fromPack = place !== null;
-  // A Treasure piece also names its hoard's things (`hoardRows`, as its find sheet reads them; 44-5 B: the Crate
-  // carries "Lamp oil ×8"), each once, with the hoard's count.
-  const items = new Set([...read.entries.filter((e) => e.kind === 'item').map((e) => e.packEntryId), ...settingKeysOf(read.packs, read.entries, 'item').map(([key]) => key)]);
-  const hoardRefs = (p: Piece): PieceRef[] =>
-    place
-      ? hoardRows(p, place.data, [], items).rows.flatMap((r) => {
-          const id = r.kind === 'thing' ? (r.itemId ?? r.unknownItemId ?? null) : null;
-          // A thing of a pack not attached: no row (EB5, 69-14 D).
-          const named = id && id.includes(':') ? refFromWords('item', id) : null;
-          if (named && !isAttached(named, read.packs)) return [];
-          return id && r.kind === 'thing' ? [{ ref: `item/${id}`, count: r.qty > 1 ? String(r.qty) : null }] : [];
-        })
-      : [];
-  const refs = pieces.map((p) => {
-    // A creature piece made from a contents line reads that line (EB5): the setting's entry it names, its own hit points.
-    const made = contentsRefOf(p, place, read);
-    const facts = pieceRefsOf(p.gm, fromPack, (ref) => byRef(ref) !== null);
-    const own = made === null ? facts : [...(made === 'none' ? [] : [made]), ...facts.filter((f) => !f.ref.startsWith('statBlock/'))];
-    const hoard = hoardRefs(p);
-    const more = hoard.filter((h) => !own.some((o) => o.ref === h.ref));
-    return [...own.map((o) => ({ ...o, count: o.count ?? hoard.find((h) => h.ref === o.ref)?.count ?? null })), ...more];
-  });
-  const wanted = [...refs.flat().map((r) => r.ref), ...(place ? placeRefsOf(place, read) : [])];
-  const lines = [...new Set(wanted)].flatMap((ref) => lineOf(ref) ?? []);
-  // A line the pieces name but no pack has stays off `lines`: piece A then says "Not in your packs" on its piece.
-  return linesAtHand(refs, lines);
-}
-
-/**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
- * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
+ * character, a thing or a rule (#2373), found in the pack the link names (`home`, the text's own pack, for a link with
+ * no pack); null for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a spell…). A
+ * rule is the reference panel of that id, on a rules set or of its own; a panel the pack keeps for the GM is
+ * null unless the reader is the GM (`read.gm`), so a player's link to it is words, and says nothing of what it names. Null too for an item
+ * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
+ * so opening it would tell them which thing they hold.
  */
-export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
-  const pack = link.packId || home;
+export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead, links: LinkDetails = (inner, from) => linkDetail(inner, from, read)): BookDetail | null {
+  // A link names a pack by the id its file gives it; a read's packs have their row's.
+  const named = link.packId && (read.packs.find((p) => p.packId === link.packId) ?? read.packs.find((p) => p.refId === link.packId))?.packId;
+  const pack = named || link.packId || home;
   if (!pack || !link.id) return null;
+  if (link.kind === 'rule') return ruleDetail(link.id, pack, read, links);
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
-  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+  const found = byRef(ref);
+  if (found?.packId !== pack || isItemFace(found)) return null;
+  return lineOf(ref)?.detail ?? null;
 }
+
+/** A rule's page for the pop-up: its panel's words whole, as Reference reads them, and its book and page (#2373). */
+function ruleDetail(id: string, packId: string, read: AtHandRead, links: LinkDetails): BookDetail | null {
+  const entries = read.rulePanels?.() ?? read.ownEntries ?? read.entries;
+  const section = panelNamed(entries.filter((e) => e.packId === packId), id);
+  if (!section || (section.gmOnly && !read.gm)) return null;
+  const { blocks, source } = sectionWords(section);
+  const pack = read.packs.find((p) => p.packId === packId);
+  return {
+    name: section.title,
+    shown: layOutStatBlock({ name: section.title }, null, () => undefined),
+    source: source ? packAndPage(pack?.shortName ?? '', source, pack?.sourceTitles) : null,
+    page: { blocks, packId, off: section.off === true, tableOf: tablesOf(entries, packId), links },
+  };
+}
+
+/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
+export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
 
 /**
  * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
  * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
  */
-export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+export function linkDetailsOf(read: AtHandRead): LinkDetails {
   const kept = new Map<string, BookDetail | null>();
-  return (link, home) => {
+  const details: LinkDetails = (link, home) => {
     const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;
-    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read));
+    if (!kept.has(key)) kept.set(key, linkDetail(link, home, read, details));
     return kept.get(key) ?? null;
   };
+  return details;
 }
 
 /**
- * The card's lines, read on this device from the campaign's entries (the kept copy, so offline too), again whenever
- * the log moves, with the reader of a link's book entry (`linkDetail`). Null while the first read runs or when it fails: the pieces are then drawn as before.
+ * What a box of the book's words opens, read on this device from the campaign's entries (the kept copy, so offline too), with
+ * the reader of a link's book entry (`linkDetail`). Read again only when the campaign's rules or packs change (the rules
+ * epoch): a line of the log about anything else leaves the same object, so the book is not worked out again (#2299).
+ * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again.
  */
-export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[], place: AtHandPlace | null): (CardLines & { linkDetail: (link: LinkMark, home: string | null) => BookDetail | null; read: AtHandRead }) | null {
+export function useCardLines(db: Db, campaignId: string): { linkDetail: LinkDetails; read: AtHandRead } | null {
   const userId = useLogUserId();
   const version = useLogVersion();
+  const epoch = useRulesEpoch(campaignId);
+  const gm = useReaderIsGm(campaignId);
   const [read, setRead] = useState<AtHandRead | null>(null);
+  // What the list in hand was read for: only a read that worked is written here, so a failed one is tried again.
+  const inHand = useRef<string | null>(null);
   useEffect(() => {
+    const readFor = JSON.stringify([userId, campaignId, epoch, gm]);
+    if (inHand.current === readFor) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: rows.entries }),
+      (rows) => {
+        if (!live || !rows) return;
+        inHand.current = readFor;
+        setRead(atHandOf(rows, gm));
+      },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, version]);
+  }, [db, userId, campaignId, version, epoch, gm]);
   // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
   const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
   // `read` too: who the party can meet there is read from the same entries (EN5, placeMeet.ts).
-  return useMemo(() => (read && details ? { ...cardLinesAtHand(pieces, place, read), linkDetail: details, read } : null), [read, details, pieces, place]);
+  return useMemo(() => (read && details ? { linkDetail: details, read } : null), [read, details]);
 }

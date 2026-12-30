@@ -1,0 +1,86 @@
+/* A rest's tile, its two answers and its rule (scene-build SB11; #1684; 97-P19, 97-P20). Tokens only. */
+/* The notice tile with the raised tile's own fill and a larger title, as the frames draw it. */
+.notice-tile.rest-tile {
+  background: var(--tile-fill);
+}
+
+.notice-tile.rest-tile[data-rest='due'] {
+  gap: var(--space-4);
+}
+
+.rest-tile .rest-tile__title {
+  font-size: var(--text-30);
+}
+
+.rest-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.rest-choice > .rest-choice__button {
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding: 0 var(--space-2);
+  align-self: stretch;
+  gap: var(--space-2);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+}
+
+/* The rule under the answers, a line over it. */
+.rest-rule {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.rest-rule > .notice-words {
+  font-size: var(--text-16);
+}
+
+.rest-rule__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-name);
+}
+
+/* The GM's answer (the "!" item's sheet, and the page where no such list stands): one for each group whose rest is open. */
+.rest-answer {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.rest-answer + .rest-answer {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.rest-answer__title,
+.rest-answer__words {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rest-answer__title {
+  font-size: var(--text-16);
+  font-weight: var(--weight-heading);
+}
+
+.rest-answers {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (max-width: 599px) {
+  .rest-tile .rest-tile__title {
+    font-size: var(--text-20);
+  }
+
+  .rest-choice {
+    gap: var(--space-2);
+  }
+}

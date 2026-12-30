@@ -1,9 +1,9 @@
 // One-off items from creation come in approved (bq3-6, ruled 2026-11-04; docs/plans/m5b-0c-one-offs.md;
 // supabase/migrations/20261104140000_m5b_0c_creation_one_offs.sql). TEST project only; invented content.
 //   A player's one-off on a character of their own that isn't approved yet (a draft, waiting or sent back) comes in
-//   approved: the character's own approval covers it. An approved character's one-off waits as before; another
-//   player can't add to a character they don't own; the GM's one-offs are approved as before. A one-off moved off such
-//   a character waits again where it lands.
+//   approved: the character's own approval covers it. So does one on an approved character, and one moved off a
+//   character that isn't approved yet (#1825: a player's one-off counts at once); another player can't add to a
+//   character they don't own; the GM's one-offs are approved as before.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -36,7 +36,7 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-describe("a player's one-off during creation (the campaign's one-off approval on, the default)", () => {
+describe("a player's one-off during creation", () => {
   it("on their own draft comes in approved; the draft's owner sees it in the pack", async () => {
     const draft = await draftOf(world.playerA, 'Moss');
     const made = await oneOff(world.playerA, carrierOf(draft.id, world.playerA.id), 'A pebble that is always warm');
@@ -56,9 +56,9 @@ describe("a player's one-off during creation (the campaign's one-off approval on
     expect(sentBack.ok && sentBack.value.approval).toBe('approved');
   });
 
-  it('on their own approved character still waits for the GM', async () => {
+  it('on their own approved character counts at once too (#1825)', async () => {
     const made = await oneOff(world.playerA, carrierOf(world.wrenId, world.playerA.id), 'Mossy idol');
-    expect(made.ok && made.value.approval).toBe('pending');
+    expect(made.ok && made.value.approval).toBe('approved');
   });
 
   it("can't be put on another player's draft or approved character", async () => {
@@ -88,14 +88,14 @@ describe("a player's one-off during creation (the campaign's one-off approval on
     expect(made.ok && made.value.approval).toBe('approved');
   });
 
-  it("moved off the draft to the player's approved character, it waits for the GM again", async () => {
+  it("moved off the draft to the player's approved character, it counts there at once (#1825)", async () => {
     const draft = await draftOf(world.playerA, 'Tam');
     const from = carrierOf(draft.id, world.playerA.id);
     const made = await oneOff(world.playerA, from, 'A lucky eel tooth');
     if (!made.ok) throw new Error(made.message);
     const moved = await as(world.playerA, moveItem, { line: { id: made.value.id, carrier: from }, to: carrierOf(world.wrenId, world.playerA.id), qty: 1, of: 1 });
     expect(moved.ok).toBe(true);
-    expect(await approvalOf(made.value.id)).toBe('pending');
+    expect(await approvalOf(made.value.id)).toBe('approved');
   });
 });
 

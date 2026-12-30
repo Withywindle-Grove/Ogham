@@ -1,4 +1,4 @@
-// Places in town and Things to do on the GM's place card (loop 5b piece F, TC2; spec docs/specs/town-rest.md "Piece
+// Places in town and Things to do on the GM's Scene page, under the place's card since #1669 (loop 5b piece F, TC2; spec docs/specs/town-rest.md "Piece
 // F"; page 19 TW1b approved ap-8, TW12 ap-12, TW1d ap-21), in a real browser on the layout page's invented river town
 // (`?gmTown=under&townPlaces=N`, `&leftovers=1`). What it checks, in plain words:
 //   * eight places: the rows in the map key's order, each with its line and its eye; "Closed today." on the fifth; no
@@ -19,7 +19,7 @@ async function openTown(page: Page, extra: string) {
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
 
-const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+const places = (page: Page) => page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
 const rows = (page: Page) => places(page).locator('.list-row');
 /** The eyes that are open: what the players see (the heading's count went in #1133 B, G3). */
 const openEyes = (page: Page) => places(page).getByRole('switch', { name: /^Shown to players:/, checked: true });
@@ -55,13 +55,14 @@ for (const size of [
         const [r, eye] = [await long.boundingBox(), await long.getByRole('switch').boundingBox()];
         expect(eye!.x + eye!.width).toBeLessThanOrEqual(r!.x + r!.width + 1);
         expect(eye!.width).toBeGreaterThanOrEqual(44);
-        const todo = page.locator('.place-page__card').getByRole('group', { name: 'Things to do' });
+        const todo = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Things to do' });
         await expect(todo.getByText('Pay the Wardens’ toll')).toBeVisible();
         await todo.getByText('Hear the criers at the Reed Market').click();
         await expect(todo.getByText('Each noon the criers read the Wardens’ notices.')).toBeVisible();
-        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        await expect(page.locator('.button-primary:visible')).toHaveCount(0);
+        await expect(page.locator('.raised-tile--accent')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
         await shot(page, `eight-${size.width}-${scheme}`);
       });
 
@@ -74,7 +75,7 @@ for (const size of [
         await expect(before.getByText('The Tinker’s Stall')).toBeVisible();
         await expect(openEyes(page)).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
         await shot(page, `leftovers-${size.width}-${scheme}`);
         await places(page).getByRole('button', { name: 'Hide all places in town' }).click();
         await expect(before).toHaveCount(0);

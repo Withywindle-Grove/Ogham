@@ -9,6 +9,8 @@
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { playKey, preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
+import { castUndoneSentence } from '../expedition/castLog.ts';
+import type { CastLength } from '../expedition/spellEffect.ts';
 import { castSentence, chooseSpellsSentence, sameAsYesterdaySentence, setSpellsSentence } from './characterLog.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
@@ -83,59 +85,9 @@ export function firstSpellsOpen(play: Pick<CharacterPlay, 'restedOnce' | 'spells
 /** Whether a cast of `spell` at `level` (the way memorised) closes the first spells (fsr-8's toast sentence): open now, and not after it. */
 export function castClosesFirstSpells(play: Pick<CharacterPlay, 'restedOnce' | 'spellsCast' | 'prepared'>, spell: string, level: number, reversed = false): boolean {
   const key = castKey(level, spell, reversed);
+  // Not in the ready list: a glimmer or a power (#1998), which is never chosen.
+  if (!play.prepared.some((p) => entryKey(p) === key)) return false;
   return firstSpellsOpen(play) && !firstSpellsOpen({ ...play, spellsCast: { ...play.spellsCast, [key]: (play.spellsCast[key] ?? 0) + 1 } });
-}
-
-/** A level's spells a day under the patron's penalty (`SpellsADay` of patronStanding.ts): 0 withholds the level. */
-export interface LevelCut {
-  level: number;
-  count: number;
-}
-
-/** How a rest is limited (MP-2): the levels the patron's penalty cuts, and whether an arcane caster's book is at hand. */
-export interface RestLimits {
-  /** While disfavoured: each cut level keeps only its first `count` entries (0: none) when the list becomes ready. */
-  cut?: readonly LevelCut[];
-  /**
-   * False for an arcane caster with no book at hand (spec, The rest; story 58): nothing new is studied, so the spells
-   * still in memory (today's, less the castings spent) stay ready and the choice waits. Until loop 9c, always at hand.
-   */
-  bookAtHand?: boolean;
-}
-
-/** A list cut to the penalty's counts: at each cut level its first `count` entries, in the list's order; others kept. */
-export function cutToCounts(list: readonly PreparedSpell[], cut: readonly LevelCut[]): PreparedSpell[] {
-  const left = new Map(cut.map((c) => [c.level, Math.max(0, c.count)]));
-  return list.filter((p) => {
-    const n = left.get(p.level);
-    if (n === undefined) return true;
-    left.set(p.level, n - 1);
-    return n > 0;
-  });
-}
-
-/** Today's ready spells less those whose castings are spent (the last of each spell and way spent first). */
-export function stillInMemory(play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>): PreparedSpell[] {
-  const spent = new Map(Object.entries(play.spellsCast));
-  return [...play.prepared].reverse().filter((p) => {
-    const n = spent.get(entryKey(p)) ?? 0;
-    if (n <= 0) return true;
-    spent.set(entryKey(p), n - 1);
-    return false;
-  }).reverse();
-}
-
-/**
- * The spells after a rest that brings magic back (piece D): the chosen set ready (cut to the patron's penalty, MP-2),
- * nothing chosen anew, no casts. An arcane caster with no book at hand keeps what is still in memory and its choice.
- */
-export function afterRest(
-  play: Pick<CharacterPlay, 'prepared' | 'chosen'> & Partial<Pick<CharacterPlay, 'spellsCast'>>,
-  limits: RestLimits = {},
-): Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'> {
-  const cut = limits.cut ?? [];
-  if (limits.bookAtHand === false) return { prepared: cutToCounts(stillInMemory({ prepared: play.prepared, spellsCast: play.spellsCast ?? {} }), cut), chosen: play.chosen, spellsCast: {} };
-  return { prepared: cutToCounts(nextReady(play), cut), chosen: null, spellsCast: {} };
 }
 
 /** Casts kept only for spells still ready (by way), and never more than the times each is ready (after the GM changes the ready set). */
@@ -154,6 +106,12 @@ function listProblem(list: PreparedSpell[]): string | null {
   return bad ? 'One of those spells is missing its name or level.' : null;
 }
 
+/** What a save of the choice left: the list, and whether it became today's spells at once (fsr-1). */
+export interface SavedChoice {
+  chosen: PreparedSpell[] | null;
+  atOnce: boolean;
+}
+
 /**
  * Choose the spells for the next rest (mp-1, mp-2; the simple log). Open at any time, for the owner and the GM; it
  * never touches what is ready today, except while the first spells are open (fsr-1): then a list given becomes what
@@ -168,7 +126,7 @@ export const chooseSpells = defineCommand({
   /** `glimmers`: a prepared cantrip group's room (`cantripGroupOf`), so its level-0 choices fit (SB-3); none without one. */
   target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[]; glimmers?: GroupRoom | null }) => input.character,
   allowed: (user, character) => mayChange(user, character),
-  run: async (db, _user, input): Promise<CommandResult<PreparedSpell[] | null>> => {
+  run: async (db, _user, input): Promise<CommandResult<SavedChoice>> => {
     if (input.chosen) {
       const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots, input.glimmers ?? null);
       if (problem) return failed(problem);
@@ -184,7 +142,7 @@ export const chooseSpells = defineCommand({
         .upsert({ actor_id: input.character.id, campaign_id: input.character.campaignId, ...change })
         .select('actor_id'),
     );
-    return saved.ok ? ok(input.chosen) : saved;
+    return saved.ok ? ok({ chosen: input.chosen, atOnce }) : saved;
   },
 });
 
@@ -222,6 +180,11 @@ type CastInput = {
    * which spends the spell's own casting.
    */
   reversed?: boolean;
+  /**
+   * The reversed way chosen at the cast (`reverseAt: "cast"`; #2386): the spell's own casting is spent, and the cast's
+   * Log line keeps the way, so the Log names the reversed way. Only a cast passes it.
+   */
+  reversedAtCast?: boolean;
   /** The spell's name, for a refusal's words. */
   name?: string;
   /**
@@ -237,15 +200,42 @@ type CastInput = {
    * Only a cast passes it: the Undo gives the light before back by itself, while the light is still the spell's.
    */
   light?: { typeId: string; seconds: number | null; warnSeconds: number | null } | null;
+  /**
+   * What the cast puts on people (MGT3, #1002). Only a cast passes it. The database reads the spell, the condition and
+   * the party for itself: it takes only the length, and which way a yes or no goes where the pack's options differ.
+   */
+  effect?: CastEffect | null;
 };
 
-/** The cast_spell call's arguments: the uses a day and the light only when given (the light only with a cast). */
+/** Whom a cast's status goes on, and what `spellInPlay` and `castLength` (spellEffect.ts) say of the spell. */
+export interface CastEffect {
+  /** The people marked, the caster's own id among them for a spell on the caster alone. Empty: no status. */
+  targets: string[];
+  conditionId: string | null;
+  length: CastLength | null;
+  cumulative: boolean | null;
+  concentration: boolean;
+}
+
+/** The effect's part of the cast_spell call: whom, what, how long; the length serves the ring of a concentration spell too. */
+const effectArgs = (effect: CastEffect, name: string | undefined) => ({
+  ...(effect.targets.length > 0 && effect.conditionId ? { targets: effect.targets, condition_id: effect.conditionId } : {}),
+  ...(effect.length?.timer ? { timer_seconds: effect.length.timer.seconds, timer_unit: effect.length.timer.unit } : {}),
+  ...(effect.length?.timer && effect.length.figures ? { length_figures: effect.length.figures as unknown as Json } : {}),
+  ...(effect.length?.untilRest ? { until_rest: true } : {}),
+  ...(effect.cumulative !== null ? { cumulative: effect.cumulative } : {}),
+  concentration: effect.concentration,
+  ...(name ? { spell_name: name } : {}),
+});
+
+/** The cast_spell call's arguments: the uses a day, the light and the effect only when given (the last two only with a cast). */
 const castArgs = (input: CastInput, change: 1 | -1) => ({
   actor: input.character.id,
   spell: input.spell,
   spell_level: input.level,
   change,
   ...(input.reversed ? { reversed: true } : {}),
+  ...(change === 1 && input.reversedAtCast ? { reversed_at_cast: true } : {}),
   ...(input.usesPerDay != null ? { uses_per_day: input.usesPerDay } : {}),
   ...(change === 1 && input.light
     ? {
@@ -255,6 +245,7 @@ const castArgs = (input: CastInput, change: 1 | -1) => ({
         ...(input.light.warnSeconds !== null ? { warn_seconds: input.light.warnSeconds } : {}),
       }
     : {}),
+  ...(change === 1 && input.effect ? effectArgs(input.effect, input.name) : {}),
 });
 
 /** The database's refusal in the spell's own name ("Every casting of Mire lamp is spent."). */
@@ -286,15 +277,21 @@ const castChange = (input: CastInput, by: 1 | -1) => {
  * Cast a ready spell (mp-6: one tap, never asks who or where; the simple log, so Undo from the log works, mp-8): one
  * casting of it is spent. The database does the counting with the row locked: of two devices casting the last
  * casting at once, one succeeds and the other is refused with a reason. Gives back today's casts. Shown at once (DC5,
- * #889): one casting more.
+ * #889): one casting more. With `effect` (#1002) the same change puts the spell's status on people and its ring on the
+ * caster; the log's one Undo takes all of it back.
  */
 export const castSpell = defineCommand({
   name: 'character.castSpell',
   describe: castSentence,
   log: 'simple',
+  // The statuses it put on are marked undone (#1002); the database lists it in public.undoable_makings.
+  undo: ['making'],
+  describeUndo: castUndoneSentence,
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   change: (input) => castChange(input, 1),
+  // The casting is the change's line whatever else it wrote; the toast's Undo looks there (FX3-15; #1005).
+  wrote: (input) => ({ table: 'character_play', id: input.character.id }),
   run: async (db, _user, input): Promise<CommandResult<Record<string, number>>> =>
     castResult(await db.rpc('cast_spell', castArgs(input, 1)), input.name),
 });

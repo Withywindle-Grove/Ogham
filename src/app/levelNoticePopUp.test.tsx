@@ -4,7 +4,7 @@
 //   1. A character short of the next level's XP has no notice, and nothing is read for it.
 //   2. With the XP and no gate: "Ready for level 4", its pop-up one line and Level up, which opens the preview (LU11).
 //   3. Held by downtime and training: "Level 4 waits", the needs ticked or not, Rules › opening the rule's words over
-//      the pop-up, the training rule's words and page, and Got it; in downtime, Plan training, which
+//      the pop-up, the training rule's words and page, and no button at its foot; in downtime, Plan training, which
 //      opens the training sheet for the character's own player (LU10) and says why it can't for anyone else.
 //   4. A level the GM gave: "Level 4", the GM's reason, and Level up.
 //   5. Two levels waiting, the second behind training: Confirm takes the first and closes back to the notice, which
@@ -105,9 +105,9 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(screen.getByRole('button', { name: 'Ready for level 4, Level up' })).toBeTruthy();
   });
 
-  // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, Got it;
+  // Purpose (stories 36, 37; 75-C1): the needs ticked or not, Rules › opens the rule, the training's words, no foot;
   // the source lines behind ⓘ, as its name (page 75's redraw, D6; #1330).
-  it('lists what Level 4 waits on, with Rules ›, the sources behind ⓘ, and ends on Got it in an adventure', async () => {
+  it('lists what Level 4 waits on, with Rules ›, the sources behind ⓘ, and has no Got it in an adventure', async () => {
     const w = world({ xp: 6457 });
     const user = userEvent.setup();
     render(<Harness db={w.db} character={w.character} setting={settingWith(GATES)} />);
@@ -122,7 +122,7 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(within(pop).getByText('No warden rises a level untrained.')).toBeTruthy();
     expect(within(pop).queryByText('From your setting: Fen Almanac, p. 44')).toBeNull();
     expect(within(pop).getByRole('button', { name: 'From your setting: Fen Almanac, p. 44' }).className).toBe('info-button');
-    expect(within(pop).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(within(pop).queryByRole('button', { name: 'Got it' })).toBeNull();
     expect(pop.querySelectorAll('.button-primary')).toHaveLength(0);
     await user.click(within(pop).getByRole('button', { name: 'Rules for downtime' }));
     const rules = screen.getByRole('dialog', { name: 'Downtime' });

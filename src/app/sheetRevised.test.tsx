@@ -29,6 +29,7 @@ import { registry } from "./services.ts";
 import { createFakeDb, type FakeWorld } from "../testing/fakeDb.ts";
 import { Root } from "./App.tsx";
 import { forgetCampaignSetting } from "./campaignSetting.ts";
+import { literacySentence } from "./CharacterSheet.tsx";
 import { openFullSheetFromMenu } from "../testing/openFullSheet.ts";
 import { findTab, openSections, openTab } from "../testing/playerTabs.ts";
 
@@ -448,8 +449,7 @@ describe("rows open their text", () => {
           `${name}: ${row.getAttribute("aria-label")}`,
         ).toBeGreaterThan(0);
         await user.click(
-          top.queryAllByRole("button", { name: "Close" })[0] ??
-            top.getByRole("button", { name: "Got it" }),
+          top.getAllByRole("button", { name: "Close" })[0]!,
         );
         expect(screen.queryByRole("dialog")).toBeNull();
       }
@@ -475,8 +475,8 @@ describe("rows open their text", () => {
   });
 
   // Purpose: a skill rolled the target or higher on a d6 shows the d6's glyph inside its figure, "6+ on", the glyph,
-  // "d6" (tfs-3, page M1; it sat before the odds, ch-1), and a screen reader hears it as an ability's roll is heard,
-  // "6 or more on d6" (sitting C, F2), while the screen still reads "6+ on d6".
+  // "1d6" (tfs-3, page M1; #2532), and a screen reader hears it as an ability's roll is heard, "6 or more on d6" (sitting
+  // C, F2), while the screen reads "6+ on 1d6".
   it("a skill on a d6 shows the d6's glyph beside its odds", async () => {
     const { me } = fenWorld();
     await openSheet(me);
@@ -487,8 +487,8 @@ describe("rows open their text", () => {
     const glyph = value.querySelector(".die-glyph");
     expect(glyph?.getAttribute("data-die")).toBe("6");
     expect(glyph?.getAttribute("aria-hidden")).toBe("true");
-    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "d6"]);
-    expect(value.textContent).toBe("6+ on d6");
+    expect([...value.childNodes].map((n) => (n === glyph ? "[glyph]" : n.textContent))).toEqual(["6+ on ", "[glyph]", "1d6"]);
+    expect(value.textContent).toBe("6+ on 1d6");
     expect(hark.getAttribute("aria-label")).toMatch(/^Hark.* 6 or more on d6: where it comes from$/);
   });
 
@@ -553,7 +553,7 @@ describe("rows open their text", () => {
       await screen.findByRole("dialog", { name: "Fen common" }),
     );
     expect(entry.getAllByText(/\S/).length).toBeGreaterThan(1);
-    await user.click(entry.getByRole("button", { name: "Got it" }));
+    await user.click(entry.getByRole("button", { name: "Close" }));
     // Heron-tongue is not in the pack's list: still a box, with nothing to open.
     expect(
       languages.queryByRole("button", { name: /^Heron-tongue/ }),
@@ -623,6 +623,18 @@ describe("the saves rule line and the literacy line", () => {
         "Literacy: Reads slowly, reads with a finger, one word at a time.",
       ),
     ).toBeTruthy();
+  });
+
+  // Purpose: where the pack has no literacy rule, the line under Languages is the pack's word as a sentence ("Cannot
+  // read."); nothing written gives no line.
+  it("says the literacy under Languages in the pack’s word, as a sentence", () => {
+    expect(["Reads and writes", "cannot read", "Reads slowly."].map(literacySentence)).toEqual(["Reads and writes.", "Cannot read.", "Reads slowly."]);
+    expect(["—", "  "].map(literacySentence)).toEqual(["", ""]);
+  });
+
+  // Purpose: a checkbox or a number is no word to say, so it gives no line.
+  it("makes no sentence from a checkbox’s value or a number", () => {
+    expect([true, false, 2, "2"].map(literacySentence)).toEqual(["", "", "", ""]);
   });
 
   // Purpose: a pack with no literacy rule draws no literacy line; the figure stays a Details row.
@@ -787,7 +799,7 @@ describe("Edit", () => {
       ["Movement", "30"],
       ["Save vs mire", "12"],
       ["Title", "Lamplighter"],
-      ["Hark", "6+ on d6"],
+      ["Hark", "6+ on 1d6"],
     ] as const) {
       expect(form.getByRole("button", { name: `${label}: ${shown}. Change it` })).toBeTruthy();
       expect(form.queryByRole("button", { name: `${label}: not written yet. Change it` })).toBeNull();

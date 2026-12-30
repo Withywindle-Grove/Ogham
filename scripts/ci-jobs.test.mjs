@@ -471,7 +471,13 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toMatch(/\n {2}layout-shard:\n {4}needs: \[pick, changes\]\n {4}if: needs\.changes\.outputs\.layout_plan == 'run'/);
     expect(workflow).toContain('name: layout shard ${{ matrix.shard }}/12');
     expect(workflow).toContain('shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]');
-    expect(workflow).toContain('npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12');
+    // Shared out by measured time (#2341): the part's list on a line of its own, so a failure there stops the step, and
+    // Playwright's own look at all twelve parts on the last shard. A change of the sharing itself runs the pictures.
+    expect(workflow).toContain(
+      '      - run: |\n          part=$(node scripts/layout-parts.mjs --part ${{ matrix.shard }})\n          case "$part" in --test-list*=*) ;; *) echo "::error::No list of tests for this shard."; exit 1 ;; esac\n          npm run test:layout -- --update-snapshots=missing "$part"\n',
+    );
+    expect(workflow).toContain('        if: matrix.shard == 12\n        run: node scripts/layout-parts.mjs --check\n');
+    expect(workflow).toContain("grep -qE '^(src/|tests/layout/|scripts/layout-part|");
     expect(workflow).toContain('All twelve layout shards passed.');
     // The database shards stay at three.
     expect(workflow).toContain('npm run test:db -- --shard=${{ matrix.shard }}/3');
@@ -733,22 +739,17 @@ describe('which machine runs the jobs', () => {
     expect(workflow.indexOf('npx supabase stop --no-backup || true')).toBeLessThan(workflow.indexOf('npx supabase start'));
   });
 
-  // A label that isn't "review" (ready, preview) must not cancel a review that is running. Such a label also starts
-  // the Review workflow, and its run then skips. In the review's own group it cancelled the review first: 16 of the
-  // last 40 review runs were cancelled and 4 finished (found 2026-11-10). A run that will skip gets a group of its own.
-  // Since the retro of fixes loop 2 (choice B), "ready" reviews too, so it joins "review" on the run side.
-  it("doesn't let a label other than review or ready cancel a running review", () => {
+  // Purpose: the CI review starts only when a person adds the "review" label, and no other label cancels it.
+  // (Another label also starts the workflow, and its run skips. In the review's own group it cancelled the review:
+  // 16 of the last 40 review runs, found 2026-11-10. A run that will skip gets a group of its own.)
+  it("doesn't let a label other than review cancel a running review", () => {
     const review = read('review');
-    const reviews =
-      "(github.event.action != 'labeled' || github.event.label.name == 'review' || github.event.label.name == 'ready')";
-    // The group's name ends in "run" for an event that reviews and in "skip" for a label that doesn't.
-    expect(review).toContain(`group: review-\${{ github.event.pull_request.number }}-\${{ ${reviews} && 'run' || 'skip' }}`);
+    expect(review).toContain(
+      "group: review-${{ github.event.pull_request.number }}-${{ github.event.label.name == 'review' && 'run' || 'skip' }}",
+    );
     expect(review).toMatch(/\n {2}cancel-in-progress: true\n/);
-    // The jobs review on a label only when it is one of the same two, so the group and the jobs can't drift apart.
-    const flat = review.replace(/\s+/g, ' ');
-    expect(flat).toContain("github.event.action == 'labeled' && github.event.label.name == 'ready'");
-    expect(flat).toContain("github.event.action == 'labeled' && github.event.label.name == 'review'");
-    expect(flat.match(/github\.event\.label\.name == '(?!review'|ready')/g)).toBeNull();
+    // The jobs run on the same one label, so the group and the jobs can't drift apart.
+    expect(review.match(/github\.event\.label\.name == '(?!review')/g)?.length).toBe(1); // the old skip step
   });
 });
 

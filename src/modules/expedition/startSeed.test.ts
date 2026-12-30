@@ -1,7 +1,8 @@
 // Start expedition at a known place (M5b g2b follow-up; ruled 2026-11-02, gp-5 "any expedition"), on the stand-in
 // database (invented places only):
-//   Starting an expedition at a place visited before shows the pieces shown at the end of its last visit, in order,
-//   and writes one "back at" line of its own (not the start's request), Verbose.
+//   Starting an expedition at a place visited before shows the pieces shown at the end of its last visit that have an
+//   eye in the new Scene (#2019: here two pictures, never the exit), in order, and writes one "back at" line of its own
+//   (not the start's request), Verbose.
 //   Starting at a place never visited shows nothing and writes no "back at" line.
 //   Undo of the "back at" line hides those pieces again and leaves the expedition started, the party still there.
 import { describe, expect, it } from 'vitest';
@@ -13,7 +14,7 @@ import { startExpedition } from './play.ts';
 
 const registry = createAppRegistry();
 
-/** An earlier expedition, ended, whose last visit to the Moth Gallery showed the drain then the archway. */
+/** An earlier expedition, ended, whose last visit to the Moth Gallery showed the stairs, then a picture of the drain, then one of the archway. */
 function table() {
   const world = createFakeDb();
   const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -23,13 +24,14 @@ function table() {
   world.tables.places.push({ id: 'moth', campaign_id: campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false });
   world.tables.place_notes.push({ id: 'moth', campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1 });
   world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: 'moth', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
-  const add = (id: string, body: string, position: number) =>
-    world.tables.place_pieces.push({ id, campaign_id: campaign, place_id: 'moth', kind: 'exit', body, position, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
-  add('stairs', 'Stairs up, to the north', 0);
-  add('arch', 'An archway to the east', 1);
-  add('drain', 'A drain gurgles underfoot', 2);
+  const add = (id: string, kind: 'exit' | 'picture', body: string, position: number) =>
+    world.tables.place_pieces.push({ id, campaign_id: campaign, place_id: 'moth', kind, body, position, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+  add('stairs', 'exit', 'Stairs up, to the north', 0);
+  add('arch', 'picture', '', 1);
+  add('drain', 'picture', '', 2);
   const show = (id: string, piece: string, at: string) =>
     world.tables.piece_shows.push({ id, campaign_id: campaign, group_place_id: 'old-visit', piece_id: piece, group_number: 1, shown: true, shown_at: at, undone: false });
+  show('show-stairs', 'stairs', '2026-11-01T12:00:30Z');
   show('show-drain', 'drain', '2026-11-01T12:01:00Z');
   show('show-arch', 'arch', '2026-11-01T12:02:00Z');
   const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
@@ -45,7 +47,7 @@ function table() {
 }
 
 describe('Start expedition at a known place (gp-5)', () => {
-  it('starting at a place visited before shows its last visit’s shown pieces, in order, in one Verbose line of its own', async () => {
+  it('starting at a place visited before shows its last visit’s shown pieces with an eye, in order, in one Verbose line of its own', async () => {
     const t = table();
     const started = await t.start('The Moth Gallery');
     expect(started.ok && started.value.backShown).toBe(2);
@@ -80,6 +82,6 @@ describe('Start expedition at a known place (gp-5)', () => {
     const trip = t.world.tables.expeditions.find((x) => x.id === started.value.id)!;
     expect([trip.undone, trip.ended_at]).toEqual([false, null]);
     // The earlier visit keeps its own record.
-    expect(t.shownIn('old-visit')).toEqual(['drain', 'arch']);
+    expect(t.shownIn('old-visit')).toEqual(['stairs', 'drain', 'arch']);
   });
 });

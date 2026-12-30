@@ -7,7 +7,7 @@ import { withoutArtWords } from './packArt.ts';
 import { PACK_PARTS, type PackEntry, type PackKind } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { sheetPictures, withoutSheetFiles } from './printedSheet.ts';
-import { STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
+import { STORED_DOWNTIME, STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
 
 export interface ExportMeta {
   name: string;
@@ -34,15 +34,16 @@ export function idFromName(name: string, fallback = 'pack'): string {
 
 /**
  * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`; a
- * stat block's or a person's `imageAlt` and `imageTitle`, which are the image's own, PF6; a printed sheet's page's `file`, PRS2).
+ * stat block's, a person's or a patron's `imageAlt` and `imageTitle`, which are the image's own, PF6; a place's `bookPictures`,
+ * #2046; a printed sheet's page's `file`, PRS2).
  * A hook's giver the pack named in words (PF7, no `giverNpcId`) goes back as the pack wrote it: `{ name, role?, placeId? }`.
  */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const level = kind === 'location' && isLevel(data);
-  if (kind === 'statBlock') return withoutArtWords(kind, data);
   if (kind === 'fieldTemplate') return withoutSheetFiles(data);
-  if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
-  const rest = { ...withoutArtWords(kind, data) };
+  const own = withoutArtWords(kind, data);
+  if (kind !== 'adventureHook' && kind !== 'npc' && !level) return own;
+  const rest = { ...own };
   if (kind === 'adventureHook') {
     const giver = rest.giver;
     delete rest.giver;
@@ -93,10 +94,10 @@ export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind
   // The printed sheet's pages (PRS2) go back among the images, from the layout that prints on them.
   const pages = sheetPictures(entries).map(({ id, file }) => ({ id, type: 'sheet', file }));
   if (pages.length > 0) parts.images = [...(parts.images ?? []), ...pages];
-  // The pack's parts and groups, stored in its extra meta under the app's own keys (storedLists.ts), go back to the
+  // The pack's parts, groups and downtime, stored in its extra meta under the app's own keys (storedLists.ts), go back to the
   // file's top level, as written; the meta keeps only what the file said about itself.
   const stored = meta.extra ?? {};
-  const lists = { ...(stored[STORED_PARTS] !== undefined ? { parts: stored[STORED_PARTS] } : {}), ...(stored[STORED_GROUPS] !== undefined ? { groups: stored[STORED_GROUPS] } : {}) };
+  const lists = { ...(stored[STORED_PARTS] !== undefined ? { parts: stored[STORED_PARTS] } : {}), ...(stored[STORED_GROUPS] !== undefined ? { groups: stored[STORED_GROUPS] } : {}), ...(stored[STORED_DOWNTIME] !== undefined ? { downtime: stored[STORED_DOWNTIME] } : {}) };
   const extra = Object.fromEntries(Object.entries(stored).filter(([key]) => !STORED_LISTS.includes(key)));
   const id = typeof extra.id === 'string' && extra.id.trim() ? extra.id.trim() : idFromName(meta.name, meta.kind === 'homebrew' ? 'homebrew' : 'pack');
   const fileMeta: Record<string, unknown> = { ...extra, name: meta.name, id, kind: meta.kind, version: meta.version || '1' };

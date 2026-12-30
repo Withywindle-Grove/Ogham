@@ -4,12 +4,15 @@
 //      row's tap to its mark.
 //   2. A mark that still shows on the other screen leaves that device's step not timed, said why, and the device still
 //      goes back to its screen.
-import { describe, expect, it } from 'vitest';
-import { REOPEN, timeReopens } from './perf-shown.mjs';
+//   3. The GM's step is a tile beside Move on (#2357): it is waited for, and neither it nor Move on is tapped here.
+//   4. A timed wait looks at the page every few ms, so a result is timed when it comes and not up to half a second
+//      later (Playwright's waitFor looks only every 500 ms); a look that fails is not an answer; what never comes is null.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOOK_EVERY_MS, openStep, REOPEN, seenAt, timeReopens } from './perf-shown.mjs';
 
 /** A stand-in page: taps are noted in `taps` as "menu" or "row:<words>"; a mark shows or not as the test says. */
 function stagePage(taps, { early = false } = {}) {
-  const shownMark = { filter: () => markHere, first: () => markHere, count: async () => (early ? 1 : 0), waitFor: async () => undefined };
+  const shownMark = { filter: () => markHere, first: () => markHere, count: async () => (early ? 1 : 0), isVisible: async () => true };
   const markHere = shownMark;
   const button = (name) => ({ click: async () => void taps.push(name === 'Menu' ? 'menu' : `row:${String(name)}`), first: () => button(name) });
   return {
@@ -18,6 +21,64 @@ function stagePage(taps, { early = false } = {}) {
     getByText: () => markHere,
   };
 }
+
+describe('the GM’s step beside Move on (#2357)', () => {
+  // Purpose 3.
+  it('waits for the step’s tile in the bottom row, and taps nothing', async () => {
+    const did = [];
+    const step = { waitFor: async () => void did.push('waited'), click: async () => void did.push('step') };
+    const page = {
+      getByRole: (role, { name }) => {
+        if (role === 'group' && name === 'Where to') return { getByRole: () => step };
+        throw new Error(`Not on the page: ${role} ${String(name)}`);
+      },
+    };
+    const found = await openStep(page);
+    expect(did).toEqual(['waited']);
+    await found.click();
+    expect(did).toEqual(['waited', 'step']);
+  });
+});
+
+describe('when a result is seen (seenAt)', () => {
+  beforeEach(() => void vi.useFakeTimers({ now: 0 }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** Runs `seenAt` on a stand-in locator that is on screen as `there(now)` says, on a clock the test moves. */
+  const timed = async (there, options) => {
+    const seen = seenAt({ isVisible: async () => there(Date.now()) }, options);
+    await vi.advanceTimersByTimeAsync(2_000);
+    return seen;
+  };
+
+  // Purpose 4.
+  it('times what comes, and what goes, at most one look late', async () => {
+    expect(LOOK_EVERY_MS).toBeLessThanOrEqual(20);
+    for (const at of [0, 701, 1_103]) {
+      for (const gone of [false, true]) {
+        const seen = await timed((now) => now >= at !== gone, { gone });
+        expect(seen).toBeGreaterThanOrEqual(at);
+        expect(seen).toBeLessThanOrEqual(at + LOOK_EVERY_MS);
+        vi.setSystemTime(0);
+      }
+    }
+  });
+
+  // Purpose 4.
+  it('takes a look that fails for no answer, and gives null for what does not come in time', async () => {
+    const seen = await timed(
+      (now) => {
+        if (now < 400) throw new Error('the page loads again');
+        return false;
+      },
+      { gone: true },
+    );
+    expect(seen).toBeGreaterThanOrEqual(400);
+    expect(seen).toBeLessThanOrEqual(400 + LOOK_EVERY_MS);
+    vi.setSystemTime(0);
+    expect(await timed(() => false, { timeout: 900 })).toBeNull();
+  });
+});
 
 describe('each screen opened again through the drawer (spd-2)', () => {
   // Purpose 1.

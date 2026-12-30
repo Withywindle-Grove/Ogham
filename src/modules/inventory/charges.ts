@@ -40,19 +40,39 @@ export function readChargeRules(rulesSets: Record<string, unknown>[]): ChargeRul
 }
 
 /**
- * An item's charges as the setting rules and the item describe them: its starting dice, if it has charges at all.
+ * Whether the line says only that its item has charges (#1995): the database leaves `charges` empty on an unidentified
+ * item until its charges or its true name are told. What the GM sets on it then is the GM's alone. A pack's own empty
+ * block, on an identified item, withholds nothing.
+ */
+export const chargesWithheld = (line: Pick<InventoryLine, 'details' | 'identified'>): boolean =>
+  line.identified === false && isObject(line.details.charges) && Object.keys(line.details.charges).length === 0;
+
+/**
+ * Whether how the item recharges is still the GM's (#2047): so on an unidentified item, whose true name isn't told, until
+ * its charges are. Then the words of a recharge's roll are the GM's too, also where its holder sees the count.
+ */
+export const rechargeWithheld = (line: Pick<InventoryLine, 'identified' | 'revealedFields'>): boolean =>
+  line.identified === false && !(line.revealedFields ?? []).includes('charges');
+
+/**
+ * An item's charges as the setting rules and the item describe them: its starting dice, if it has charges at all; null
+ * dice where the line withholds them (`chargesWithheld`) and `gmCopy`, the GM's own copy of the item, isn't given.
  * Whether it can be recharged (ruled 2026-10-24): the item's own `rechargeable`, then the setting rules', then the
- * campaign setting "Charged items can be recharged" (`campaignDefault`, No unless the GM says).
+ * campaign setting "Charged items can be recharged" (`campaignDefault`, No unless the GM says); never said while withheld.
  */
 export function chargesOf(
-  line: Pick<InventoryLine, 'category' | 'details'>,
+  line: Pick<InventoryLine, 'category' | 'details' | 'identified'>,
   rules: ChargeRules,
   campaignDefault = false,
-): { dice: string; rechargeable: boolean } | null {
-  const own = isObject(line.details.charges) ? line.details.charges : null;
+  gmCopy: Record<string, unknown> | null = null,
+): { dice: string | null; rechargeable: boolean } | null {
+  const withheld = chargesWithheld(line);
+  if (withheld && !isObject(gmCopy?.charges)) return { dice: null, rechargeable: false };
+  const charges = withheld ? gmCopy?.charges : line.details.charges;
+  const own = isObject(charges) ? charges : null;
   const initial = own?.initial;
   const dice = typeof initial === 'string' || typeof initial === 'number' ? String(initial) : (rules.dice[line.category] ?? null);
-  if (dice === null) return null;
+  if (dice === null && !withheld) return null;
   return { dice, rechargeable: typeof own?.rechargeable === 'boolean' ? own.rechargeable : (rules.rechargeable ?? campaignDefault) };
 }
 
@@ -136,12 +156,14 @@ export const recharge = defineCommand({
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
     if (!Number.isInteger(input.amount) || input.amount < 1) return failed('Add a whole number of charges, 1 or more.');
     if (!input.hidden) {
-      const found = fromWrite(await db.from('inventory_lines').select('charges_left, version').eq('id', input.line.id));
+      const found = fromWrite(await db.from('inventory_lines').select('charges_left, version, identified, revealed_fields').eq('id', input.line.id));
       if (!found.ok) return found;
+      // The roll's words name its dice, which stay the GM's while the item keeps how it recharges (#2047, hard rule 5).
+      const words = rechargeWithheld({ identified: found.value.identified, revealedFields: found.value.revealed_fields }) ? null : (input.roll ?? null);
       const saved = await changeLine<{ charges_left: number | null }>(
         db,
         { id: input.line.id, version: found.value.version },
-        { charges_left: (found.value.charges_left ?? 0) + input.amount, spent_shown: false, last_roll: input.roll ?? null },
+        { charges_left: (found.value.charges_left ?? 0) + input.amount, spent_shown: false, last_roll: words },
         'charges_left',
         requestIdOf(meta),
       );
@@ -202,11 +224,26 @@ export const revealSpent = defineCommand({
   },
 });
 
+/** What the GM alone holds of a line: its charges' total, and what a line whose entry is gone keeps (loadHiddenCharges). */
+export interface HiddenCharges {
+  total: number | null;
+  spent: boolean;
+  value?: unknown;
+  charges?: unknown;
+  kept?: Record<string, unknown>;
+}
+
 /**
  * The GM's hidden charge totals for the lines they can see (line id → total and spent), with the value an unidentified
- * line whose entry is gone keeps for the GM alone (pp-21; `value`, absent when none).
+ * line whose entry is gone keeps for the GM alone (pp-21; `value`, absent when none), its `charges` (#1995), and the parts
+ * its face left out (`kept`, #2047).
  */
-export async function loadHiddenCharges(db: Db, campaignId: string): Promise<Map<string, { total: number | null; spent: boolean; value?: unknown }>> {
-  const found = await db.from('inventory_line_secrets').select('id, charges_total, spent, value').eq('campaign_id', campaignId);
-  return new Map((found.data ?? []).map((row) => [row.id, { total: row.charges_total, spent: row.spent, ...(row.value != null ? { value: row.value } : {}) }]));
+export async function loadHiddenCharges(db: Db, campaignId: string): Promise<Map<string, HiddenCharges>> {
+  const found = await db.from('inventory_line_secrets').select('id, charges_total, spent, value, charges, kept').eq('campaign_id', campaignId);
+  return new Map(
+    (found.data ?? []).map((row) => [
+      row.id,
+      { total: row.charges_total, spent: row.spent, ...(row.value != null ? { value: row.value } : {}), ...(row.charges != null ? { charges: row.charges } : {}), ...(isObject(row.kept) ? { kept: row.kept } : {}) },
+    ]),
+  );
 }

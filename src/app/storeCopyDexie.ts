@@ -8,10 +8,12 @@ import type { DeviceCopyStore } from './packCache.ts';
 
 /**
  * The copy's format, as the pack cache's CACHE_FORMAT: a new slice shape is a new number, whose Dexie version clears
- * every table on the next start. Bumped by hand, nothing guards it: a store read function whose answer's shape changes
- * (its `kept`, read again by its `fromKept`) bumps it in the same change. 1: the first (DC2).
+ * every table on the next start. Bumped by hand: a store read function whose answer's shape changes bumps it in the
+ * same change. For the slices kept finished (no `kept`), storeCopyFormat.test.ts holds their shape beside this number;
+ * a slice kept as sent (its `kept`, read again by its `fromKept`) is made again by today's code, so only a changed
+ * answer needs a bump. 1: the first (DC2). 2: the GM's Scene kept as sent, no longer finished (#1987).
  */
-export const COPY_FORMAT = 1;
+export const COPY_FORMAT = 2;
 
 type CopyDb = Dexie & {
   slices: Table<CopiedSlice, [string, string, string]>;

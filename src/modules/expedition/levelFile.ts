@@ -13,6 +13,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import { doorOfRoute, readDoorPoint, readLevelMap } from './levelMap.ts';
+import { idNow, isHiddenWay, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
 import type { Door, SquarePoint, VttPicture, VttRead, Wall } from './vttReader.ts';
 
 type MapRead = Extract<VttRead, { kind: 'map' }>;
@@ -205,13 +206,14 @@ export function levelOf(id: string, byId: ReadonlyMap<string, LevelPlace>): stri
   return null;
 }
 
-/** The door places of the secret ways (`type: "secret"` or `hidden`) whose `from` is on this level. */
+/** The door places of the secret ways (`type: "secret"` or `hidden`) whose `from` is on this level, or whose `to` is when
+ *  the `from` is on no level: a point is written on the level of `from` (07 §3), so one from another level is not here. */
 export function secretDoorsOn(levelId: string, places: readonly LevelPlace[], routes: readonly { id: string; data: Record<string, unknown> }[]): SquarePoint[] {
   const byId = new Map(places.map((p) => [p.id, p]));
   return routes.flatMap(({ data }) => {
     const door = readDoorPoint(data.door);
-    const secret = data.type === 'secret' || data.hidden === true;
-    return door && secret && typeof data.from === 'string' && levelOf(data.from, byId) === levelId ? [door] : [];
+    const [from, to] = [data.from, data.to].map((id) => (typeof id === 'string' ? levelOf(id, byId) : null));
+    return door && isHiddenWay(data) && (from ?? to) === levelId ? [door] : [];
   });
 }
 
@@ -239,24 +241,28 @@ export interface LevelFile {
 export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId: string; entryId: string } | null }): Promise<LevelFile | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId, entryId } = place.pack;
-  const [locations, routes, grids] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt'] }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'] }).then(rowsOf),
+  const [locations, wholeRoutes, openRoutes, grids] = await Promise.all([
+    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
     db.from('level_grids').select('id').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
   ]);
-  if (!locations || !routes || grids.error) return null;
-  const own = locations.find((row) => row.packEntryId === entryId && row.packId === packId);
+  if (!locations || !wholeRoutes || !openRoutes || grids.error) return null;
+  const now = idNow(locations);
+  // The place keeps the id it was made with; the pack may call it something else by now.
+  const levelId = now(entryId);
+  const own = locations.find((row) => row.packEntryId === levelId && row.packId === packId);
   const level = own ? readLevelMap(own.data) : null;
-  if (!level?.file) return 'none';
+  if (!own || !level?.file) return 'none';
   const places = locations.map((row) => ({
     id: row.packEntryId,
-    parentId: typeof row.data.parentId === 'string' ? row.data.parentId : null,
+    parentId: now(row.data.parentId),
     vtt: readLevelMap(row.data) !== null,
   }));
   return {
     file: level.file.split('/').pop() || level.file,
     squareFeet: level.squareFeet,
-    secrets: secretDoorsOn(entryId, places, routes.map((row) => ({ id: row.packEntryId, data: row.data }))),
+    secrets: secretDoorsOn(own.packEntryId, places, keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now))),
     rooms: level.rooms.length > 0,
     hasGrid: (grids.data ?? []).length > 0,
   };

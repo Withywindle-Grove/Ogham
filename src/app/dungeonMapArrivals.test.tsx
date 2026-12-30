@@ -3,19 +3,19 @@
 // database. Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the
 // picture are both 1,000 by 600 here, so the map opens fitted at its own size and a square is 100 px.
 // In plain words:
-//   * a walk that stops in a room, a marker the GM puts down in a room, and a way to another level each count the
-//     group's treasure at the place they make the party's (LU3, lu-3), as Move on and Where now? do;
+//   * a marker the GM puts down in a room counts the group's treasure at the place it makes the party's (LU3, lu-3), as
+//     Move on and Where now? do; a plan drawn into a room counts nothing (the turn that walks it does:
+//     src/modules/expedition/turnPlans.test.ts, #1792);
 //   * the levels keep the pack's order, lowest first (dmr-r1), when the database reads them back in another order, as
 //     after a pack Update: the head's level buttons and the way's "Down to" follow the importer's `order`.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { HOLD_MS } from '../ui/DungeonMapParts.tsx';
+import { HOLD_MS } from '../ui/useMarkerDrag.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
@@ -84,7 +84,9 @@ beforeEach(async () => {
   world.signInAs(gmId);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map']));
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-cellar`, new Blob(['a map']));
-  // The party stands in the ground floor's corridor.
+  // The party, Wenna in it, stands in the ground floor's corridor.
+  world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: gmId, approval: 'approved', status: 'active' });
+  world.tables.group_places.push({ id: 'visit', campaign_id: campaign, expedition_id: 'trip', group_number: 1, place_id: 'p-ground', shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-17T09:59:00.000Z' });
   world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
 });
 afterEach(() => {
@@ -105,6 +107,7 @@ function open() {
         members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
         turnAt={0}
         keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+        onNextTurn={() => true}
         onClose={() => undefined}
       />
     </ToastHost>,
@@ -122,7 +125,7 @@ async function loaded(level = 'Ground floor') {
 
 /** Drags the party's marker from [7, 1] to a square; `hold`: held still past HOLD_MS first (82-9). */
 async function drag(frame: HTMLElement, x: number, y: number, hold = false) {
-  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to draw a plan' });
   const at = (col: number, row: number) => ({ clientX: col * 100 + 50, clientY: row * 100 + 50 });
   let now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -132,31 +135,19 @@ async function drag(frame: HTMLElement, x: number, y: number, hold = false) {
   fireEvent.pointerUp(frame, { pointerId: 1, ...at(x, y) });
 }
 
-const STAIRS = { name: /Take the stairs\?$/ };
+/** The small group at the stair. */
+const STAIRS = { name: 'Ways from here' };
 const placeOf = (entryId: string) => world.tables.places.find((p) => p.pack_entry_id === entryId && !p.undone);
 const counted = () => vi.mocked(countTreasureOnArrival).mock.calls.map(([, , , input]) => input);
 
 describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)', () => {
-  // Purpose: a walk that stops in a room makes it the party's place and counts the treasure there, as Move on does.
-  it('counts the treasure when a walk stops in a room', async () => {
-    open();
-    const frame = await loaded();
-    await drag(frame, 2, 1);
-    await waitFor(() => expect(placeOf('gt-1')).toBeTruthy());
-    await waitFor(() => expect(counted()).toEqual([{ campaignId: campaign, placeId: placeOf('gt-1')?.id, group: 1 }]));
-  });
-
-  // Purpose: a slow count never holds the map (#1638): while it is still running, a walk ends with its own toast, and so
-  // does a marker put down.
-  it.each([
-    ['a walk', false, /1\. Gate hall/],
-    ['a marker put down', true, /^The party is in 1\. Gate hall$/],
-  ])('does not hold %s for a slow count', async (_what, hold, toast) => {
+  // Purpose: a slow count never holds the map (#1638): while it is still running, a marker put down ends with its toast.
+  it('does not hold a marker put down for a slow count', async () => {
     vi.mocked(countTreasureOnArrival).mockImplementationOnce(() => new Promise(() => undefined));
     open();
     const frame = await loaded();
-    await drag(frame, 2, 1, hold);
-    await screen.findByText(toast);
+    await drag(frame, 2, 1, true);
+    await screen.findByText('The party is in 1. Gate hall');
     expect(counted()).toHaveLength(1);
   });
 
@@ -169,15 +160,14 @@ describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)'
     await waitFor(() => expect(counted()).toEqual([{ campaignId: campaign, placeId: placeOf('gt-1')?.id, group: 1 }]));
   });
 
-  // Purpose: a way to another level makes that level the party's place and counts the treasure there.
-  it('counts the treasure when the party takes the stairs', async () => {
-    const user = userEvent.setup();
+  // Purpose: a plan is not an arrival: drawn into a room, nobody has come there yet, so nothing is counted.
+  it('counts nothing for a plan drawn into a room', async () => {
     open();
     const frame = await loaded();
-    await drag(frame, 9, 1);
-    await user.click(within(await screen.findByRole('dialog', STAIRS)).getByRole('button', { name: 'Down to Cellar' }));
-    await screen.findByText('The party went down to Cellar');
-    await waitFor(() => expect(counted()).toEqual([{ campaignId: campaign, placeId: placeOf('gt-cellar')?.id, group: 1 }]));
+    await drag(frame, 2, 1);
+    await waitFor(() => expect(world.tables.group_plans).toHaveLength(1));
+    expect(counted()).toEqual([]);
+    expect(placeOf('gt-1')).toBeUndefined();
   });
 });
 
@@ -193,8 +183,8 @@ describe('the levels’ order is the app’s own (#1417 item 6; dmr-r1)', () => 
     const heads = screen.getAllByRole('button').map((b) => b.textContent ?? '');
     expect(heads.filter((t) => ['Cellar', 'Ground floor', 'Roof'].includes(t))).toEqual(['Cellar', 'Ground floor', 'Roof']);
     await drag(frame, 9, 1);
-    const stairs = await screen.findByRole('dialog', STAIRS);
-    expect(within(stairs).getAllByRole('button').map((b) => b.textContent).filter((t) => t?.includes(' to '))).toEqual(['Down to Cellar']);
+    const stairs = await screen.findByRole('group', STAIRS);
+    expect(within(stairs).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Down to Cellar']);
   });
 
   // Purpose (rules tried in order): a level with no `order` (a pack imported before it was kept) comes after the levels

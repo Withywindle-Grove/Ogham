@@ -10,7 +10,6 @@ import type { Paper } from '../modules/library/printedSheet.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { giveFile } from './giveFile.ts';
 import { makePrint, type Print } from './makePrint.ts';
-import '../ui/creation.css'; // The book's red heading (.book-heading): no screen under this pop-up has to bring it.
 import './PrintSheet.css';
 
 const FAILED: Record<Exclude<Print['kind'], 'made'>, { words: string; again: boolean }> = {
@@ -82,7 +81,7 @@ export function PrintSheet({
   return (
     <SheetScope.Provider value>
       <BookFacesScope.Provider value>
-        <Dialog label="Print" onClose={onClose} bookHeading>
+        <Dialog label="Print" onClose={onClose}>
           <div className="print-sheet">
             {shown.kind === 'making' && (
               <>
@@ -103,11 +102,11 @@ export function PrintSheet({
                     <img key={address} className={pageClass(paper)} src={address} alt={`Page ${i + 1} of ${count}, ${possessive(shown.name)} sheet`} />
                   ))}
                 </div>
-                <div className="dialog__actions print-sheet__foot">
-                  {shownTo && <p className="print-sheet__words print-sheet__knows">The sheet shows what {shownTo} knows.</p>}
+                {shownTo && <p className="print-sheet__words">The sheet shows what {shownTo} knows.</p>}
+                <div className="dialog__actions">
                   <button
                     type="button"
-                    className="button-secondary button-secondary--small"
+                    className="button-primary"
                     // Straight from the tap: an iPad opens the share sheet only then (giveFile.ts).
                     onClick={() => void giveFile(shown.file).then((given) => given === 'failed' && setShown({ kind: 'not-made' }))}
                   >
@@ -122,8 +121,8 @@ export function PrintSheet({
                   {failed.words}
                 </p>
                 {failed.again && (
-                  <div className="dialog__actions print-sheet__foot">
-                    <button type="button" className="button-secondary button-secondary--small" onClick={(event) => again(event.currentTarget)}>
+                  <div className="dialog__actions">
+                    <button type="button" className="button-primary" onClick={(event) => again(event.currentTarget)}>
                       Try again
                     </button>
                   </div>

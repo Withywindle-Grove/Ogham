@@ -265,23 +265,25 @@ describe('after approval (ex-2, ex-5; X5)', () => {
 });
 
 describe('the skill’s pop-up (ex-6, X6)', () => {
-  const skill: Skill = { code: 'WL', name: 'Work locks', shown: '3-in-6', odds: 'Succeeds on 4, 5 or 6, 3 in 6', chance: null, gmRolls: false, group: 'class', text: 'Open a lock with picks and patience.' };
+  const skill: Skill = { code: 'WL', name: 'Work locks', shown: '3-in-6', odds: 'Succeeds on 1–3, 3 in 6', chance: null, gmRolls: false, group: 'class', text: 'Open a lock with picks and patience.' };
   const line = { label: 'Expertise', words: '2 points. Every skill starts at 1-in-6; at best 4-in-6.' };
 
-  // Purpose: the GM's view adds a plain Move points beside Got it, and it opens the step; without it, there is none.
-  it('Move points shows only where the host gives it (the GM), beside Got it', async () => {
+  // Purpose: the GM's view adds a plain Move points at the foot, alone (no Got it, onp-5), and it opens the step;
+  // without it, there is no foot.
+  it('Move points shows only where the host gives it (the GM), alone at the foot', async () => {
     const user = userEvent.setup();
     const move = vi.fn();
     render(<SkillSheet skill={skill} roll={null} source="Fen sample" expertise={line} onMovePoints={move} onClose={() => {}} />);
     const dialog = screen.getByRole('dialog', { name: 'Work locks' });
-    const foot = dialog.querySelector('.dialog__got-it') as HTMLElement;
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Move points', 'Got it']);
+    const foot = dialog.querySelector('.dialog__reading-foot') as HTMLElement;
+    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Move points']);
     expect(foot.querySelector('.button-primary')).toBeNull();
     await user.click(within(foot).getByRole('button', { name: 'Move points' }));
     expect(move).toHaveBeenCalled();
     cleanup();
     render(<SkillSheet skill={skill} roll={null} source="Fen sample" expertise={line} onClose={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Move points' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Work locks' }).querySelector('.dialog__reading-foot')).toBeNull();
   });
 
   // Purpose: the Expertise line comes after the pack's words and before the source (X6).

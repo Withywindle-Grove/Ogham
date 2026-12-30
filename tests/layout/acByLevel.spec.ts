@@ -1,5 +1,5 @@
 // A class's armour class by level in the Armour class tile's Breakdown (pp-8, ticket #622; frame 64-A2 of december/64,
-// approved 2026-12-05), in a real browser on the shared P1-like character (layout.html?as=player&p1=acbylevel;
+// approved 2026-12-05), in a real browser on the shared P1-like character (layout.html?as=player&new=player&p1=acbylevel;
 // src/testing/layoutSaveBonuses.ts): a level 3 Lantern Warden with no armour worn and a reed shield.
 // Purposes, in plain words:
 //   1. 64-A2: the Armour class tile reads 15; tapped, its Breakdown starts with "Unarmoured, Lantern Warden level 3: 12",
@@ -11,7 +11,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openP1 } from './atTimesLines.ts';
+import { openNewP1 } from './atTimesLines.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -21,7 +21,7 @@ const SIZES = [
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`64-A2: the unarmoured row from the class's level in the Armour class Breakdown (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'acbylevel', size.width, size.height, scheme);
+      await openNewP1(page, 'acbylevel', size.width, size.height, scheme);
       const tile = page.getByRole('button', { name: "Armour class 15, 16 in the dark: how it's worked out" });
       await expect(tile.locator('.stat-tile__value')).toHaveText('15');
       await tile.click();

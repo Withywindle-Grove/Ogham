@@ -11,7 +11,8 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { leftFigure, loadGridMoves } from '../modules/expedition/bigMap.ts';
+import { loadGridMoves } from '../modules/expedition/bigMap.ts';
+import { leftFigure } from '../modules/expedition/bigMapWords.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
@@ -21,7 +22,7 @@ import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton, Switch } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
-import { useLogVersion } from './campaignLog.tsx';
+import { useLogVersion, useVersionOf } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { usePartRefusal } from './refusal.tsx';
 import { useTapGlow } from './tapGlow.ts';
@@ -151,16 +152,24 @@ export function GmTurnTile({
     };
   }, [db, campaignId, group, turnAt]);
 
-  // The group’s feet this turn on the big map (DM4), read again with the log and the turn.
+  // The group’s feet this turn on the big map (DM4), read again with a line about such a move, and the turn;
+  // after a read that failed, with the log's next line.
+  const moved = useVersionOf('gridMoves');
   const logVersion = useLogVersion();
   const [spent, setSpent] = useState<number | null>(null);
+  const [unread, setUnread] = useState(false);
+  const again = unread ? logVersion : 0;
   useEffect(() => {
     let live = true;
-    void loadGridMoves(db, campaignId).then((moves) => live && setSpent(moves ? turnFeet(moves, group, turnAt, null).spent : null));
+    void loadGridMoves(db, campaignId).then((moves) => {
+      if (!live) return;
+      setSpent(moves ? turnFeet(moves, group, turnAt, null).spent : null);
+      setUnread(!moves);
+    });
     return () => {
       live = false;
     };
-  }, [db, campaignId, group, turnAt, logVersion]);
+  }, [db, campaignId, group, turnAt, moved, again]);
 
   const toggle = async (on: boolean) => {
     if (busy.current) return refusal.refuse('Still saving…');

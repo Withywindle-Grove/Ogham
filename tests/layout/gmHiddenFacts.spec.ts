@@ -10,6 +10,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openRegion, travelOn } from './gmTiles.ts';
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(text: string): never };
@@ -33,7 +34,7 @@ const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowne
 
 /** The GM's town with eight places, one of them opened. */
 async function openTownPlace(page: Page, name: string) {
-  const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+  const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
   await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
   const all = places.getByRole('button', { name: 'Show all 8' });
   if (await all.isVisible()) await all.click();
@@ -63,8 +64,7 @@ interface Screen {
 const screens: Screen[] = [
   {
     picture: 'place-page-harbour',
-    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1); their pack
-    // sentence's home is the Rules sheet since gpp-7 (rules-sheet-check, below).
+    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1).
     title: "the GM's place page: Locations' one lines",
     url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity',
     part: 'main',
@@ -72,56 +72,42 @@ const screens: Screen[] = [
     ready: (page) => page.getByText('What the tide left').first(),
   },
   {
-    // gpp-7 (#1416): the place's own check sentence, from the hidden part, behind the ⓘ under the check's switch on
-    // the Rules sheet (its home since the card's "Checks here" went, pp93-1). Hard rule 5: a player's Rules has none.
-    picture: 'rules-sheet-check',
-    title: "the GM's Rules sheet at the jetty: the harbour's check sentence behind its ⓘ",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:encounterCheck',
+    // #1742 (97-G24): a level's rules, from the hidden part, on Region's Rules. The place's own check sentence stood here
+    // until the check's own switch left the GM's page (#1742; the Encounters switch, #1680, has no words of the book).
+    picture: 'region-rules',
+    title: "the GM's Region sheet at the jetty: the harbour's rule",
+    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:rules',
     open: async (page) => {
-      // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
-      // eslint-disable-next-line tome/layout-open-tab
-      await page.locator('.place-page__card').getByRole('button', { name: 'Rules', exact: true }).click();
+      await openRegion(page, 'Rules');
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog', { name: 'Rules' }).getByRole('button', { name: 'About Encounter check' }),
-    ready: (page) => page.getByRole('dialog', { name: 'Rules' }).getByText('Falling into the harbour'),
+    fact: (page) => page.getByRole('dialog', { name: 'Region' }).getByText('Falling into the harbour'),
+    ready: (page) => page.getByRole('dialog', { name: 'Region' }).locator('.region-sheet'),
   },
-  {
-    // gpp-12 (#1416): the place's own procedure, from the hidden part, in the pop-up the band's ⋯ opens during an
-    // expedition (the strip's home since it left the GM's band, gpp-5). Without the hidden part the pop-up shows the
-    // procedure the setting gives, else the app's own.
-    picture: 'procedure-menu',
-    title: "the band's ⋯ Procedure: the harbour's own procedure",
-    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Procedure' }).click();
-    },
-    part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('img', { name: 'Look across the water' }),
-    ready: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('group', { name: 'Sequence of play' }),
-  },
+  // (A place's own procedure was a row of the Scene's ⋯, gpp-12; the row left it with #1670, scene-build SB2.)
   {
     picture: 'move-on',
     title: "Move on (GM): the far places' numbers",
     url: '/layout.html?as=gm&placePage=spot&ways=1&session=running&hidden=location:key,location:parentId',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Move on' }).first().click();
+      await travelOn(page);
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText(/^2\.$/),
-    ready: (page) => page.getByRole('dialog').getByText('The wreck'),
+    fact: (page) => page.getByRole('dialog').getByText(/^2\. The wreck$/),
+    ready: (page) => page.getByRole('dialog').getByText(/The wreck$/).first(),
   },
   {
     picture: 'place-picker',
-    title: "the place picker: Near here, the places that share the jetty's parent",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:key,location:parentId',
+    title: 'the place picker: the places folded under the place that holds them',
+    // From the travel card's Move: Move on at a pack's place lists its ways and no longer opens the picker (#1681).
+    url: '/layout.html?as=gm&placePage=spot&session=running&daylight=1&outdoors=1&travel=1&hidden=location:key,location:parentId',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Move on' }).first().click();
-      await page.getByRole('button', { name: /Somewhere else/ }).click();
+      await page.getByRole('region', { name: "The party's travel" }).getByRole('button', { name: 'Move', exact: true }).click();
+      await page.getByRole('button', { name: 'Place (optional)' }).click();
+      await page.getByRole('button', { name: 'Show The Reed Marches' }).click();
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText('Near here'),
+    fact: (page) => page.getByRole('dialog').getByRole('button', { name: /^Show the places? in / }),
     ready: (page) => page.getByRole('dialog').getByText('From your packs'),
   },
   {

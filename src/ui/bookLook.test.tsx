@@ -41,20 +41,22 @@ describe("the entry's name (cef-2)", () => {
       </BookType>,
     );
     const name = within(screen.getByRole('dialog')).getByRole('heading', { name: 'Warden of the Drowned Lantern Fen' });
-    expect(name.className).toContain('book-heading');
+    expect(name.className).toBe('dialog__title');
     expect(name.textContent).toBe('Warden of the Drowned Lantern Fen');
-    const look = rule('src/ui/creation.css', '.book-heading');
-    for (const line of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'font-size: var(--text-24);', 'color: var(--book-label);']) expect(look).toContain(line);
-    expect(look).not.toContain('text-transform');
-    expect(look).not.toContain('letter-spacing');
+    // A pop-up's title (std-5) and an entry's name beside a step: one look, two rules.
+    for (const look of [rule('src/ui/Dialog.css', '.dialog__title'), rule('src/ui/creation.css', '.book-heading')]) {
+      for (const line of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'font-size: var(--text-24);', 'color: var(--book-label);']) expect(look).toContain(line);
+      expect(look).not.toContain('text-transform');
+      expect(look).not.toContain('letter-spacing');
+    }
   });
 
   it('sits 8 px over what follows: the head row of a book pop-up adds nothing to the card’s 8 px gap', () => {
-    // Purpose: a two-line name keeps its distance (finding 4): the card's gap is --space-2, and a head that holds the
-    // book's heading takes no margin of its own under it.
+    // Purpose: a two-line name keeps its distance (finding 4): the card's gap is --space-2, and no head takes a margin of
+    // its own under it.
     expect(css('src/ui/tokens.css')).toContain('--gap: var(--space-2);');
     expect(rule('src/ui/Dialog.css', '.dialog')).toContain('gap: var(--gap);');
-    expect(rule('src/ui/Dialog.css', '.dialog__head:has(> .book-heading, > .dialog__titles > .book-heading)')).toContain('margin-block-end: 0;');
+    expect(rule('src/ui/Dialog.css', '.dialog__head')).not.toMatch(/margin-block-end|margin:/);
   });
 });
 
@@ -82,38 +84,39 @@ describe('the sub-headings and the labelled lines (finding 1, finding 2, cef-10)
 });
 
 describe('the foot (cef-7)', () => {
-  it("an entry's foot and a reading pop-up's foot have no rule over them, and keep their padding", () => {
-    // Purpose: nothing cuts Pick or Got it off from what they act on; the padding still keeps reading and acting apart.
-    for (const [path, selector] of [
-      ['src/ui/creation.css', '.entry-panel__foot'],
-      ['src/ui/Dialog.css', '.dialog__got-it'],
+  it("an entry's foot and a pop-up's foot have no rule over them, and keep their space", () => {
+    // Purpose: nothing cuts Pick or Move points off from what they act on; the space still keeps reading and acting
+    // apart. A reading pop-up's foot is the one foot since #2321 (105-2: 8 px over it, beside the card's own gap).
+    for (const [path, selector, space] of [
+      ['src/ui/creation.css', '.entry-panel__foot', 'padding-block-start: var(--space-3);'],
+      ['src/ui/Dialog.css', '.dialog__actions', 'margin-block-start: var(--space-2);'],
     ] as const) {
       const look = rule(path, selector);
       expect(look).not.toMatch(/border/);
-      expect(look).toContain('padding-block-start: var(--space-3);');
+      expect(look).toContain(space);
     }
   });
 
-  it("a long pop-up's Got it foot takes the hair rule its words scroll under, as every other foot does", () => {
-    // Purpose: when a reading pop-up's words run on under Got it, the thin line shows they go on (Francis, 9 Dec, the
+  it("a long reading pop-up's foot takes the hair rule its words scroll under, as every other foot does", () => {
+    // Purpose: when a reading pop-up's words run on under its button, the thin line shows they go on (Francis, 9 Dec, the
     // decision card on cef-7 against FX2-7 / frame 72-B3); cef-7's "no rule" holds only where nothing scrolls.
     const text = css('src/ui/Dialog.css').replace(/\/\*[\s\S]*?\*\//g, '');
     const found = /\.dialog--overflows > \.dialog__actions:last-child,\s*\.dialog--overflows > :last-child > \.dialog__actions:last-child\s*\{([^}]*)\}/.exec(text);
-    expect(found, 'the long foot rule, Got it not left out').not.toBeNull();
+    expect(found, 'the long foot rule, a reading foot not left out').not.toBeNull();
     expect(found![1]).toContain('border-block-start: var(--line-hair) solid var(--rule);');
-    expect(text).not.toMatch(/:not\(\.dialog__got-it\)/);
+    expect(text).not.toMatch(/:not\(\.dialog__reading-foot\)/);
   });
 
-  it('a reading pop-up ends with Got it alone, at the right', () => {
-    // Purpose: a pop-up you only read has one way out at its foot, Got it, at the right (ft-1, tfb-2).
+  it("a reading pop-up's own button stands alone in the one foot", () => {
+    // Purpose: a pop-up you only read closes by its ✕; a foot holds only a button that does more (std-6, onp-5).
     render(
-      <Dialog label="Bog lurker" reading onClose={() => {}}>
+      <Dialog label="Bog lurker" reading readingAction={<button type="button">Move points</button>} onClose={() => {}}>
         <p>Waits under the reeds.</p>
       </Dialog>,
     );
-    const foot = screen.getByRole('dialog').querySelector('.dialog__got-it')!;
-    expect(within(foot as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Got it']);
-    expect(rule('src/ui/Dialog.css', '.dialog__actions')).toContain('justify-content: flex-end;');
+    const foot = screen.getByRole('dialog').querySelector('.dialog__reading-foot')!;
+    expect(within(foot as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Move points']);
+    expect(foot.classList.contains('dialog__actions')).toBe(true);
   });
 });
 

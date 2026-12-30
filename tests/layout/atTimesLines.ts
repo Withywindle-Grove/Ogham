@@ -2,6 +2,10 @@
 // and atTimesTiles.spec.ts (the tiles with their lines, page 64's frames).
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** The new Player tab (page 99) of the same character, behind its switch; the only one from #1850, which takes `openP1` away. */
+export const openNewP1 = (page: Page, head: string, width: number, height: number, scheme: 'light' | 'dark') =>
+  openP1(page, `${head}&new=player`, width, height, scheme);
+
 /** Opens the Player tab of the shared P1-like character with the given head, at a size and colour scheme. */
 export async function openP1(page: Page, head: string, width: number, height: number, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });

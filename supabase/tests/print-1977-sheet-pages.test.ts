@@ -1,5 +1,5 @@
 // Players read the empty pages of a setting's printed sheet, and no other picture of a pack (spec print-sheets, PRS3;
-// prs-7, Francis, 2026-12-23; supabase/migrations/20261226010135_print_1977_players_read_sheet_pages.sql; hard rule 5).
+// prs-7, Francis, 2026-12-23; supabase/migrations/20270102001020_print_1977_players_read_sheet_pages.sql; hard rule 5).
 // A local or the TEST project only; invented people, places and pictures. The same rule as the app's reads see it, on
 // both databases: src/testing/scenarios/packPictures.scenario.ts. What a player still never reads of a pack's map, before
 // and after its eye: b14-pack-files.test.ts.

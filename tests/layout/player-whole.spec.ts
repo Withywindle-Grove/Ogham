@@ -17,8 +17,7 @@ async function openPlayer(page: Page) {
 }
 
 // A full-page picture with every sticky and fixed part let go (the top row, the phone's tab bar), so each stands where
-// the page puts it and none covers the page's middle (as townPage.spec.ts takes its pictures). The left column scrolls
-// with the page (ps-scroll-1), so the full-page picture draws it to its foot (the level block and Details).
+// the page puts it and none covers the page's middle (as townPage.spec.ts takes its pictures).
 async function letGo(page: Page) {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll<HTMLElement>('body *')) {
@@ -56,18 +55,3 @@ for (const shot of SHOTS) {
     });
   });
 }
-
-// Purpose: on a tablet held sideways, the whole-screen picture shows the left column to its foot: the level block and
-// Details, last in the left column (C1, C3, C4), lie inside the left column's drawn box, not cut off below it.
-test('the sideways picture shows the left column whole, the level block and Details included', async ({ page }) => {
-  await page.setViewportSize({ width: 1180, height: 820 });
-  await openPlayer(page);
-  await letGo(page);
-  const pane = await page.locator('.player__pane--play').boundingBox();
-  expect(pane).not.toBeNull();
-  for (const name of ['Level', 'Details']) {
-    const part = await page.getByRole('region', { name, exact: true }).boundingBox();
-    expect(part, name).not.toBeNull();
-    expect(part!.y + part!.height, name).toBeLessThanOrEqual(pane!.y + pane!.height + 1);
-  }
-});

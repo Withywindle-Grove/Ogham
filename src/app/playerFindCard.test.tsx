@@ -2,8 +2,8 @@
 // The find card on every tab but the Scene and the Pack (K18c of docs/specs/scene-pack.md, piece E; page 45's FD1b,
 // FD1c B, FD10 and FD10b, approved 2026-11-26; page 51's 51-1 A and 51-2 A, approved 2026-11-28; p45-2, p45-13, p45-19,
 // l4-4, l4-5), on the Player screen against the stand-in database. Invented names only (hard rule 2). Purposes:
-//   1. A find the GM sends shows the card on the Player tab; on a tablet it is first in the right column, before
-//      Scores (the notices box is the head band's since la-12, above both columns); on a phone it stands above the head.
+//   1. A find the GM sends shows the card on the Player tab, above the page: on a tablet above all three
+//      columns, on a phone above the head.
 //   2. The card shows on the Magic tab, and in the phone's Log; neither the Pack (its own card) nor the Scene (its own,
 //      in the prompt slot) draws a second one.
 //   3. "Got it" on the Player tab clears the card and the count on the Pack's icon.
@@ -129,20 +129,17 @@ describe('The find card on every other tab (K18c)', () => {
     expect(cards()).toHaveLength(1);
   });
 
-  it('on a tablet stands first in the right column, before Scores', async () => {
+  it('on a tablet stands above the page and all its columns', async () => {
     windowOf(1180);
     await findsWorld();
     await send([{ name: 'Bronze ring', qty: 1 }]);
     await openAs(sam);
     const head = await card();
-    const right = document.querySelector('.player__right')!;
-    expect(right.contains(head)).toBe(true);
-    // First: nothing drawn in the right column comes before it (the sheet's slots, Scores among them, follow).
-    const opened = right.querySelector('.player__opened')!;
-    expect(opened.firstElementChild?.contains(head)).toBe(true);
-    // No notices box in the columns or the band: the bar's Notices holds them (mpd-3).
-    expect(right.querySelector('.player__notices')).toBeNull();
-    expect(document.querySelector('.notices-box')).toBeNull();
+    const page = document.querySelector('.player-page')!;
+    expect(page.contains(head)).toBe(false);
+    expect(before(head, page)).toBe(true);
+    expect(page.contains(await screen.findByRole('region', { name: 'Vitals' }))).toBe(true);
+    // The bar's Notices holds the notices (mpd-3).
     expect(document.querySelector('.top-row--menu-bar .notices-button')).toBeTruthy();
   });
 

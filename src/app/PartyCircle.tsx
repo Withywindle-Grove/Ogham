@@ -31,6 +31,7 @@ export function PartyCircle({
   light,
   label,
   onOpen,
+  you = false,
   toggle,
   icon,
 }: {
@@ -43,6 +44,8 @@ export function PartyCircle({
   /** What a screen reader hears for the whole circle: the name and the facts this viewer may see. */
   label: string;
   onOpen: () => void;
+  /** The viewer's own character: the accent ring (page 97, 97-P1). */
+  you?: boolean;
   /**
    * Variant **toggle** (LU4, #827; page 75, 75-B2): the circle as an on-off button (Who shares). Chosen: the 2 px
    * selected edge and a tick on the badge; left out: a dashed edge and the name muted. `words` under the name ("Full
@@ -59,7 +62,7 @@ export function PartyCircle({
   return (
     <button
       type="button"
-      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}` : ''}`}
+      className={`party-circle${light ? ' party-circle--lit' : ''}${light?.low ? ' party-circle--low' : ''}${you ? ' party-circle--you' : ''}${toggle ? ` party-circle--toggle${toggle.chosen ? '' : ' party-circle--out'}` : ''}`}
       onClick={onOpen}
       aria-label={label}
       aria-pressed={toggle ? toggle.chosen : undefined}

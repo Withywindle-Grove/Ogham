@@ -1,7 +1,0 @@
-/* The waiting encounter's tile on the GM's place page (F-059; 92-12, 92-13, 92-P6): the card whole inside the outlined
-   tile, with no rule or padding of its own above it (no card in a card), its words and buttons the tile's width.
-   Tokens only. */
-.encounter-tile > .waiting-card__slot .scene-card {
-  padding-top: 0;
-  border-top: 0;
-}

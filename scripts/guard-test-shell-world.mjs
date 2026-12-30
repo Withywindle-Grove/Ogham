@@ -18,6 +18,34 @@ const staysTest = (from, to) =>
 // The config files that can name one test file to run (review of PR 1572, nit 6).
 const RUNNER_CONFIGS = ['playwright.config.ts', 'playwright.chromium.config.ts', 'vite.config.ts', 'vitest.db.config.ts'];
 
+// The whole test files and the gallery pictures Francis said yes to removing, read from main alone. The full ref: a local
+// branch or tag that is named `origin/main` is not it.
+export const APPROVED_REMOVALS = 'scripts/approved-test-removals.json';
+const MAIN = 'refs/remotes/origin/main';
+
+/** The entries of the approved list's text, or undefined when any one is faulty: a half-read list approves nothing. */
+export function readApproved(text) {
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const isPath = (path) => typeof path === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9._/-]*$/.test(path) && endingOf(path) !== undefined && isTestFile(path);
+  // An approved gallery picture by its exact name (#1887): the one kind of file on the list that holds no test to keep.
+  const isPicture = (path) => typeof path === 'string' && /^tests\/layout\/gallery-baselines\/[A-Za-z0-9_-]+\.png$/.test(path);
+  const isKept = (kept) =>
+    isPath(kept?.in) && Array.isArray(kept.tests) && kept.tests.length > 0 && kept.tests.every((title) => typeof title === 'string' && title !== '');
+  // The day of Francis's yes; `null` stands for a yes still open, and the guard approves nothing for it.
+  const isDate = (approved) => typeof approved === 'string' && /^\d{4}-\d\d-\d\d$/.test(approved);
+  const isEntry = (one) =>
+    (isPath(one?.path) || (isPicture(one?.path) && one.kept === undefined)) && Object.keys(one).every((key) => ['path', 'ticket', 'approved', 'kept'].includes(key)) && /^#\d+$/.test(one.ticket) && (one.approved === null || isDate(one.approved)) && (one.kept === undefined || isKept(one.kept));
+  if (!Array.isArray(list) || !list.every(isEntry)) return undefined;
+  // Each file once, and no kept test in a file that may go too.
+  const paths = new Set(list.map((one) => one.path));
+  return paths.size === list.length && !list.some((one) => one.kept && paths.has(one.kept.in)) ? list : undefined;
+}
+
 /** The repository's top folder for a path (its nearest folder on disk), or undefined when git can't tell. */
 function topOf(path, git) {
   let dir = dirname(path);
@@ -93,6 +121,14 @@ export function realWorld(cwd = process.cwd(), git = runGit, temp = tmpdir()) {
       }
     },
     repoPath,
+    // The approved removals on main as last fetched; undefined when git can't answer or the list can't be read.
+    approvedRemovals: (path) => {
+      try {
+        return readApproved(git(['show', `${MAIN}:${APPROVED_REMOVALS}`], topOf(path, git)));
+      } catch {
+        return undefined;
+      }
+    },
     branch: (path) => {
       try {
         return git(['rev-parse', '--abbrev-ref', 'HEAD'], topOf(path, git)).trim();

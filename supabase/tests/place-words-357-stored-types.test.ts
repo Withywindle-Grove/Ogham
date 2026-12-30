@@ -187,8 +187,8 @@ describe.each([3, 4] as const)('a version %i pack, read and stored in the new wo
 
   it('names the Area on a visit alone, and never the Location, exactly as before the change', async () => {
     // Purpose: hard rule 5 and E-D8: with the group shown the sluice and having stood in the mill with nothing of it
-    // shown, a player is sent the mill's number under the weir's players' name (an Area, named on a visit), and the
-    // loft's number with no name over it (the mill is a Location, never named on a visit alone): what the read sent
+    // shown, a player is sent the way to the mill under the weir's players' name (an Area, named on a visit), and the
+    // way to the loft with no name over it, neither with its map number (#2045) (the mill is a Location, never named on a visit alone): what the read sent
     // for an old pack before the migration (sf-9's test), now for a version 4 pack too.
     const mine = await groupOf(world.wrenId);
     const visit = (await loadGroupPlaces(asDb(world.gm), campaign, tripId))!.get(mine)!;
@@ -201,8 +201,8 @@ describe.each([3, 4] as const)('a version %i pack, read and stored in the new wo
       return { place: row.to_place_id, name: row.to_name, number: row.to_number, elsewhere: row.elsewhere, area: row.to_area_name };
     };
     expect(rows).toHaveLength(2);
-    expect(await rowOf(await rowIdOf('hw-route-sluice-mill'))).toEqual({ place: null, name: null, number: '2', elsewhere: false, area: WEIR_PLAYERS_NAME });
-    expect(await rowOf(await rowIdOf('hw-route-sluice-loft'))).toEqual({ place: null, name: null, number: '2a', elsewhere: false, area: null });
+    expect(await rowOf(await rowIdOf('hw-route-sluice-mill'))).toEqual({ place: null, name: null, number: null, elsewhere: false, area: WEIR_PLAYERS_NAME });
+    expect(await rowOf(await rowIdOf('hw-route-sluice-loft'))).toEqual({ place: null, name: null, number: null, elsewhere: false, area: null });
     expect(JSON.stringify(rows)).not.toContain(MILL_PLAYERS_NAME);
   });
 

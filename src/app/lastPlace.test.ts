@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Where the destination list starts (B19): the last place used for that kind of item, else the first with room.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { rememberPlace, startingPlace } from './lastPlace.ts';
+import { keptKind, rememberedPlace, rememberPlace, startingPlace } from './lastPlace.ts';
 
 const places = [
   { id: 'stash' },
@@ -33,5 +33,27 @@ describe('the starting place', () => {
 
   it('is null when every place is blocked', () => {
     expect(startingPlace('put', 'gear', [{ id: 'satchel', blocked: 'Full' }])).toBeNull();
+  });
+});
+
+describe('the kind a thing is kept by', () => {
+  // Purpose: a thing whose magic isn't told is kept as "untold"; once told, or for a plain thing, by its category.
+  it.each([
+    ['unidentified', { identified: false }, 'untold'],
+    ['named, its magic not told', { identified: true, revealedFields: ['name'] }, 'untold'],
+    ['named and told to be magic', { identified: true, revealedFields: ['name', 'magic'] }, 'magic-ring'],
+    ['not named, but told to be magic', { identified: false, revealedFields: ['magic'] }, 'magic-ring'],
+    ['plain', {}, 'magic-ring'],
+  ])('keeps a thing that is %s by its kind', (_, line, kind) => {
+    expect(keptKind({ category: 'magic-ring', ...line })).toBe(kind);
+  });
+
+  // Purpose: a store of another format starts empty at the first read, and one of this format is kept.
+  it('starts empty from a store of another format', () => {
+    localStorage.setItem('grimoire.lastPlace', JSON.stringify({ 'give:gear': 'wren' }));
+    expect(rememberedPlace('give', 'gear', ['wren'])).toBeNull();
+    expect(localStorage.getItem('grimoire.lastPlace')).toBeNull();
+    rememberPlace('give', 'coin', 'wren');
+    expect(rememberedPlace('give', 'coin', ['wren'])).toBe('wren');
   });
 });

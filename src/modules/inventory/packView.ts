@@ -11,6 +11,7 @@ import { isAmmunition, oneUpVerb, type UseVerb } from '../../core/useWords.ts';
 import { isWeaponCategory } from './equipWarnings.ts';
 // A name's "the" and possessive (words rule 13) live in core so the log writes them the same way.
 import { possessive, withThe } from '../../core/nameWords.ts';
+import { weighed } from './thingConditions.ts';
 export { possessive, withThe };
 
 export interface PackGroup {
@@ -96,7 +97,8 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
  * while its true name stays told, looks plain to a player. Magic is read from the category, as before; a told "magic"
  * says it whatever the category.
  */
-export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
+export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields' | 'magicShown'>, gm: boolean): boolean {
+  if (line.magicShown) return true; // a row of it is shown (scene-build SB4; #1674)
   const told = line.revealedFields ?? [];
   const magicCategory = /(^|-)magic(-|$)/.test(line.category);
   // The GM's own view: always, on a magic category or a thing told magic whatever its category (spec 10b "to the GM
@@ -117,11 +119,11 @@ export function typeHidden(line: Pick<InventoryLine, 'identified' | 'revealedFie
 }
 
 /**
- * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic by the spark's rule for who looks
- * (`sparkShown`; a player unless `gm`, so a reader that forgets says less, hard rule 5).
+ * A small marker for magic or treasure: magic once a row of it is shown (#1674), else treasure by isTreasure (bq3-9),
+ * else magic by the spark's rule for who looks (`sparkShown`; a player unless `gm`: a reader that forgets says less).
  */
 export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
-  if (isTreasure(line, rules)) return 'treasure';
+  if (!line.magicShown && isTreasure(line, rules)) return 'treasure';
   return sparkShown(line, gm) ? 'magic' : null;
 }
 
@@ -149,12 +151,13 @@ export function amountText(
         : `${fill.weight} of ${fill.full}, ${fillWords(fill.fill)}`;
     }
   }
+  const { weightCoin, slots } = weighed(line);
   // A weightless tiny thing (SC-5-2, Design 2026-11-05) shows the dash every other weightless row shows, not "0 coins".
-  if (tiny && (mode === 'coin' ? (line.weightCoin ?? 0) === 0 : mode === 'slot' && (line.slots ?? 0) === 0)) return '—';
-  if (mode === 'coin') return line.weightCoin === null ? '—' : plural(Math.round((line.weightCoin * line.qty) / Math.max(1, line.perUnits)), 'coin', 'coins');
-  if (mode === 'slot') return line.slots === null ? '—' : plural(line.slots * Math.ceil(line.qty / Math.max(1, line.stack)), 'slot', 'slots');
+  if (tiny && (mode === 'coin' ? (weightCoin ?? 0) === 0 : mode === 'slot' && (slots ?? 0) === 0)) return '—';
+  if (mode === 'coin') return weightCoin === null ? '—' : plural(Math.round((weightCoin * line.qty) / Math.max(1, line.perUnits)), 'coin', 'coins');
+  if (mode === 'slot') return slots === null ? '—' : plural(slots * Math.ceil(line.qty / Math.max(1, line.stack)), 'slot', 'slots');
   if (mode === 'armour' && isTreasure(line, rules)) {
-    const each = line.weightCoin ?? rules.treasureWeights[line.category] ?? 0;
+    const each = weightCoin ?? rules.treasureWeights[line.category] ?? 0;
     return `${each * line.qty} coins’ weight, counted`;
   }
   return '';
@@ -183,7 +186,7 @@ export function rowWeight(
   }
   // Small gear as the load counts it (carriedLoad's `misc`): no weight of its own, a small-gear kind, not a sealed bag.
   const small =
-    mode === 'coin' && !tiny && line.weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
+    mode === 'coin' && !tiny && weighed(line).weightCoin === null && (rules.coin?.miscGearCategories ?? []).includes(line.category) && toLoadLine(line).container?.fixedWeightCoin === undefined;
   // A weightless row shows no weight at all (F-068, ruled 18 Dec 02:30 UTC: only the dash rows go blank; small gear keeps "small").
   const amount = amountText(line, mode, rules, lines, { tiny });
   return { weight: small ? 'small' : amount === '—' ? '' : amount, holds: null };
@@ -214,14 +217,6 @@ export function wornText(line: InventoryLine): string {
 
 /** Only stackable things show a count (arrows, rations); single items don't. */
 export const stackable = (line: InventoryLine) => line.stack > 1 || line.qty > 1;
-
-/**
- * At hand fills itself (ruled 2026-10-23): what's in hand, and anything worn or held that has charges; worn
- * armour stays on the Pack tab. The player can hide one of those ("Hide from At hand").
- */
-export function showsAtHandByItself(line: InventoryLine, charges: ChargeRules): boolean {
-  return line.equipped && (wornText(line) === 'In hand' || chargesOf(line, charges) !== null);
-}
 
 /**
  * An item's name as rows and sheets show it: the first letter a capital, the rest as stored ("torch" shows "Torch").
@@ -261,20 +256,12 @@ export function heldIn(container: InventoryLine, lines: readonly InventoryLine[]
   const block = container.details.container as { capacityCoin?: unknown; capacitySlots?: unknown } | undefined;
   const capacity = mode === 'slot' ? block?.capacitySlots : mode === 'coin' ? block?.capacityCoin : undefined;
   if (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity <= 0) return null;
-  const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped);
+  const inside = lines.filter((l) => l.containerLineId === container.id && !l.equipped).map((l) => ({ ...l, ...weighed(l) }));
   const held = inside.reduce(
     (sum, l) => sum + (mode === 'slot' ? (l.slots ?? 0) * Math.ceil(l.qty / Math.max(1, l.stack)) : Math.round(((l.weightCoin ?? 0) * l.qty) / Math.max(1, l.perUnits))),
     0,
   );
   return { held, of: capacity };
-}
-
-/**
- * What At hand shows, in pack order: what fills itself (unless hidden) and what's pinned, each once, and only what has
- * an action (Francis, 2026-11-07, on #552): a thing with nothing to do stays in its own group.
- */
-export function atHandLines(lines: InventoryLine[], charges: ChargeRules): InventoryLine[] {
-  return lines.filter((l) => (l.pinned || (!l.atHandHidden && showsAtHandByItself(l, charges))) && atHandAction(l, charges) !== null);
 }
 
 // Use one up's words live in core (the log reads them too): the verb by the item's kind, and its past tense.
@@ -289,7 +276,7 @@ export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
  * What an At hand row's button does (Francis, 2026-11-07, on #552), in this order: Use a charge (a charged item), Light
  * or Put out (a light), use one up (Fire, Drink, Eat, Use), then for a weapon with nothing to count Wield while it isn't
  * in hand and Attack once it is (ah-2, ruling m5b-at-hand-actions-2026-11-08: one button, the state deciding which;
- * until M6 Attack opens the Attack sheet, ah-1); null when the item has no action, and then it isn't At hand.
+ * until M6 Attack opens the weapon's pop-up); null when the item has no action, and then it isn't At hand.
  */
 export function atHandAction(line: InventoryLine, charges: ChargeRules, rechargeDefault = false): 'charge' | 'light' | UseVerb | 'Wield' | 'Attack' | null {
   if (chargesOf(line, charges, rechargeDefault) !== null) return 'charge';
@@ -302,24 +289,6 @@ export function atHandAction(line: InventoryLine, charges: ChargeRules, recharge
 }
 
 /**
- * Whether At hand's light row carries Use (Player sitting piece 9, frame 47-3; pss-17, C2): the light is lit and its
- * line is At hand itself (`atHand`, as `atHandLines` gives it) with Use a charge as its action. Then that line's own row
- * is not drawn, so the lantern shows once. Not lit or burnt out, the line keeps its own row with Use, as built.
- */
-export function lightCarriesUse(line: InventoryLine | null, lit: boolean, atHand: readonly InventoryLine[], charges: ChargeRules, rechargeDefault = false): boolean {
-  return !!line && lit && atHand.some((l) => l.id === line.id) && atHandAction(line, charges, rechargeDefault) === 'charge';
-}
-
-/**
- * Whether an At hand line is drawn as a weapon block on the Player screen (frame P5b): a weapon with Attack that is in
- * hand, every one of them, with no cap (pib-2). A weapon worn ready (horns on the worn slot) keeps Attack but stays an
- * At hand row, and a weapon not equipped is a row with Wield (pib-1).
- */
-export function inWeaponBlock(line: InventoryLine, charges: ChargeRules, rechargeDefault = false): boolean {
-  return wornText(line) === 'In hand' && atHandAction(line, charges, rechargeDefault) === 'Attack';
-}
-
-/**
  * The lines that count in this carrier's load (bq-5, ga-1): their own, approved only (a one-off waiting for the GM
  * counts for nothing), none kept apart (animals, vehicles). `carrierLoad` sums these; the full sheet's Pack load groups
  * them (sr-9). No screen picks them itself (spec carrier-load, seam 2).
@@ -329,12 +298,12 @@ export function carrierLines(lines: readonly InventoryLine[], carrierId: string,
 }
 
 /**
- * This carrier's load (spec carrier-load, C-D1): the one function every screen asks. From the pack's lines (the
+ * This carrier's load (spec carrier-load, C-D1): the inner step of `readCarried` (carriedReading.ts, #1084),
+ * which is what every screen asks. From the pack's lines (the
  * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
  * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
  * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it; so is the
- * carrier's own purse (FB-11: its coins weigh one each; null when there is none or the reader can't see it). Never the
- * Party stash's coin: that is nobody's load.
+ * carrier's own purse (FB-11), never the Party stash's. The purse and `score` (it moves the limit) are null when unseen.
  */
 export function carrierLoad(
   lines: readonly InventoryLine[],
@@ -343,9 +312,10 @@ export function carrierLoad(
   mode: EncumbranceMode,
   treasureSwitch: TreasureSwitch,
   purse: Readonly<Record<string, number>> | null,
+  score: number | null = null,
 ): CarriedLoad {
   const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
-  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse);
+  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse, score);
 }
 
 /**
@@ -392,7 +362,7 @@ export function packGroupsWithTiny(
 
 /** Whether the tiny things add nothing to the load in this mode (their slots or weight are all 0 or none). */
 export function tinyCountsNothing(tiny: readonly InventoryLine[], mode: EncumbranceMode): boolean {
-  if (mode === 'slot') return tiny.every((l) => (l.slots ?? 0) === 0);
-  if (mode === 'coin') return tiny.every((l) => (l.weightCoin ?? 0) === 0);
+  if (mode === 'slot') return tiny.every((l) => (weighed(l).slots ?? 0) === 0);
+  if (mode === 'coin') return tiny.every((l) => (weighed(l).weightCoin ?? 0) === 0);
   return true;
 }

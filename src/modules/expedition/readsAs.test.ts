@@ -4,9 +4,13 @@
 // pictures included, though no screen reads them yet.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
+import { loadWaysOn } from '../library/waysOn.ts';
+import { loadShownBookRows } from './bookRowShows.ts';
+import { loadGroupWays, loadVisitedPlaces } from './exploration.ts';
 import { loadPlayersKnowledge, loadPlayersPlaceCards } from './placeKnowledge.ts';
 import { loadLastShownPlaces, loadScenePlaces, loadShownPlaces } from './placePlay.ts';
 import { loadPlayersCheck, loadPlayersRules } from './placeRules.ts';
+import { loadSendPlaces } from './playerMarks.ts';
 import { loadSceneTownParts } from './townParts.ts';
 import { loadSceneTowns } from './townPlaces.ts';
 
@@ -32,6 +36,11 @@ const LOADERS: [string, (db: Db, campaignId: string, asPlayer?: string) => Promi
   ['loadPlayersCheck', loadPlayersCheck],
   ['loadSceneTowns', loadSceneTowns],
   ['loadSceneTownParts', loadSceneTownParts],
+  ['loadShownBookRows', loadShownBookRows],
+  ['loadGroupWays', loadGroupWays],
+  ['loadVisitedPlaces', loadVisitedPlaces],
+  ['loadSendPlaces', loadSendPlaces],
+  ['loadWaysOn', loadWaysOn],
 ];
 
 describe("the players' reads as a named player (C15f)", () => {

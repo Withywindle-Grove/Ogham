@@ -1,6 +1,7 @@
 // What a character wears that counts for its armour class: for the Player tab, the sheet and the printed sheet.
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { wornForAc, type WornGear } from '../modules/characters/play.ts';
+import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingConditions.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { lineInPlay } from './lineInPlay.ts';
 
@@ -11,9 +12,11 @@ import { lineInPlay } from './lineInPlay.ts';
  * too, so a ring's or cloak's bonus the pack added counts (review of #596).
  */
 export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<CampaignSetting, 'patches' | 'all'> | null): WornGear[] {
+  const conditions = thingConditionsOf(setting?.all ?? []);
   return lines.flatMap((l) => {
     const now = lineInPlay(setting, l);
-    if (!wornForAc(now.details)) return [];
+    const marked = effectsOnThing(l.conditions, conditions);
+    if (!wornForAc(now.details) && !marked.some((c) => c.ac !== 0)) return [];
     return [
       {
         name: l.name,
@@ -25,7 +28,8 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         told: l.revealedFields ?? [],
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
-        ...(now.lines.length > 0 ? { patched: { before: l.details.armour, lines: now.lines } } : {}),
+        conditions: marked,
+        ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
       },
     ];
   });

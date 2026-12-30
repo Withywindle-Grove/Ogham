@@ -151,6 +151,11 @@ describe('why the triage gave no answer (triage-why.mjs)', () => {
 });
 
 describe('the triage job (check.yml)', () => {
+  // Purpose: the triage is switched off (Francis, 24 Dec 2026): no failed check starts a paid call.
+  it('never runs', () => {
+    expect(triageJob.replace(/\s+/g, ' ')).toContain(' if: >- false && failure() && ');
+  });
+
   // The job collects the logs with the script the tests above cover, not a copy of it inline.
   it('collects the logs with triage-collect.sh', () => {
     expect(triageJob).toContain('run: bash .github/scripts/triage-collect.sh triage');

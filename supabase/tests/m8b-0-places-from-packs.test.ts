@@ -2,8 +2,8 @@
 // docs/plans/m8b-0-places-from-packs.md; ruled 2026-11-06). TEST project only; invented packs, places and people.
 // What it checks, in plain words:
 //   * a player reads no pack location, no place made from one, none of its notes or unshown pieces, and nothing
-//     through scene_pieces until a piece is shown; a shown piece reaches them with the players' name (⚑ 3, C) and
-//     without the GM's facts;
+//     through scene_pieces until a piece is shown; a shown description reaches them, once the group has moved on
+//     (#2019), with the players' name (⚑ 3, C) and without the GM's facts;
 //   * picking the same location twice gives one place (the link); two locations may share a name (⚑ 10);
 //   * updating the pack with the same file changes nothing the campaign already has;
 //   * Undo marks the place, its notes and its pieces undone in one go; a later pick makes a fresh place;
@@ -20,7 +20,7 @@ import { attachPack, loadCampaignEntries } from '../../src/modules/library/campa
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { placeFromPack, type PackPlaceEntry } from '../../src/modules/expedition/placeFromPack.ts';
-import { loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { loadGroupPlaces, loadScenePlaces, loadShownPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { startTravelDay, travelMove } from '../../src/modules/expedition/travelPlay.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -150,16 +150,20 @@ describe('hidden means hidden', () => {
     await endExpeditions();
     const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', placeId: inn.id }));
     expect((await loadScenePlaces(asDb(world.playerA), campaignId))?.get(1)).toBeUndefined();
-    // The GM shows the description: the player gets it with the players' name, and nothing of the treasure's value or the secret.
+    // The GM shows the description. At the inn it has no eye in the GM's Scene, so the player gets it once the group has
+    // moved on (#2019): with the players' name, and nothing of the treasure's value or the secret.
     const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(1)!;
     expect(visit.pieces.map((p) => p.shown)).toEqual([false, false, false]);
     expect(visit.place?.playersName).toBe('An inn by the water');
     expect(visit.pieces[2]?.gm.value).toBe(VALUE_WORDS);
     await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces[0]! }));
-    const seen = (await loadScenePlaces(asDb(world.playerA), campaignId))!.get(1)!;
+    const reads = async () => JSON.stringify([must(await world.playerA.db.rpc('scene_pieces', { campaign: campaignId })), must(await world.playerA.db.rpc('known_places_campaign', { campaign: campaignId }))]);
+    expect(await reads()).not.toContain('Smoke and eel stew.');
+    await ok(as(world.gm, setPlace, { campaignId, group: 1, name: 'The Low Bank' }));
+    const seen = (await loadShownPlaces(asDb(world.playerA), campaignId))!.current.find((p) => p.placeId === inn.id)!;
     expect(seen.name).toBe('An inn by the water');
     expect(seen.pieces.map((p) => p.text)).toEqual(['Smoke and eel stew.']);
-    const raw = JSON.stringify(must(await world.playerA.db.rpc('scene_pieces', { campaign: campaignId })));
+    const raw = await reads();
     expect(raw).not.toContain(SECRET);
     expect(raw).not.toContain(VALUE_WORDS);
     expect(raw).not.toContain('The Reed Inn');

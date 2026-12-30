@@ -16,6 +16,7 @@
 // starts with what was shown at the end of its last visit (place.backAt, one line with Undo, written by Where now?
 // as its own request so the log line and its Undo are its own). place.show / place.hide (the whole place, M5 step
 // 11) are retired: unregistered, their logged_commands rows deleted; events.ts keeps their words for old lines.
+import { forgetPlaceEntries, keptPlaceEntry } from './placeEntriesKept.ts';
 import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
@@ -25,11 +26,14 @@ import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
+import { IN_PLAY_FIELDS, loadPlayGate, markedKnown, markedOff } from './placesInPlay.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
+import { groupMoved, pieceShown, placeToCome } from './placeTaps.ts';
+import { explorationMark } from './wayOfExploring.ts';
 import { addPieceSentence, backAtSentence, editPieceSentence, editPlaceSentence, hideAllSentence, pieceShowSentence, removePieceSentence, setPlaceSentence } from './placeLog.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
@@ -168,9 +172,6 @@ export interface PicturePiece {
   shownAt: string | null;
 }
 
-/** How many of the pieces this group's players see (the card's "N of M pieces shown"). */
-export const shownCount = (pieces: readonly Piece[]): number => pieces.filter((p) => p.shown).length;
-
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 /** A pack's raw place `type`, its blanks trimmed as the database's readers trim it (`btrim` before `private.place_type`). */
 const rawType = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
@@ -208,24 +209,37 @@ export async function loadRecentPlaceRows(db: Db, campaignId: string, limit = 8)
  * The attached packs' places as the picker lists them (M8b slice 0, pull request 2): a few fields of each location
  * entry as this person may read them (the shared read lays a field the pack hides over for the GM: a place's number,
  * its parent), with the pack's name and kind. Null if it couldn't be loaded. Kept per person and campaign (review of
- * #848, I3: a GM's list is never given to the next person signed in on the tab) while the campaign's packs don't
- * change (`forgetPackPlaces`).
+ * #848, I3: a GM's list is never given to the next person signed in on the tab) until the campaign's rules change
+ * (`forgetPackPlaces`, called where the kept setting rules are forgotten); then it is read again, and given as it was
+ * while there is no answer (offline). A place not in play is marked `off`, and `known` where the campaign has it already.
  */
 export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
   const { data: signedIn } = await db.auth.getSession();
   const key = `${signedIn.session?.user.id ?? ''}:${campaignId}`;
   const cached = packPlacesCache.get(key);
-  if (cached) return cached;
+  const before = forgets;
+  const read = cached && !cached.stale ? cached.places : await readPackPlaces(db, campaignId);
+  const places = read && (await markedKnown(db, campaignId, read));
+  if (!places) return cached?.places ?? null;
+  // The rules changed while this was read: given now, and read again at the next opening.
+  packPlacesCache.set(key, { places, stale: forgets !== before });
+  return places;
+}
+
+/** The read behind `loadPackPlaces`, each place marked `off` where it is not in play; null when a read fails. */
+async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
   const links = await db.from('campaign_packs').select('pack_id, pack_name, packs(kind)').eq('campaign_id', campaignId).order('priority');
   if (links.error) return null;
   const packs = (links.data ?? []).map((l) => ({ id: String(l.pack_id), name: String(l.pack_name), kind: String((l.packs as { kind?: unknown } | null)?.kind ?? 'setting') }));
   if (packs.length === 0) return [];
-  const versions = await loadFormatVersions(db, packs.map((p) => p.id));
-  if (!versions) return null;
-  const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id', hidden: true }),
-  );
-  if (!rows) return null;
+  const packIds = packs.map((p) => p.id);
+  const [versions, gate, read] = await Promise.all([
+    loadFormatVersions(db, packIds),
+    loadPlayGate(db, campaignId, packIds),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+  ]);
+  const rows = rowsOf(read);
+  if (!versions || !gate || !rows) return null;
   const out: PackPlace[] = [];
   for (const { packId, packEntryId, name, data: r } of rows) {
     const pack = packs.find((p) => p.id === packId);
@@ -246,16 +260,20 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
+      exploration: explorationMark(r),
     });
   }
-  packPlacesCache.set(key, out);
-  return out;
+  return markedOff(out, rows, gate);
 }
-/** By `<user id>:<campaign id>`. */
-const packPlacesCache = new Map<string, PackPlace[]>();
-/** Forget the kept lists of a campaign, for everyone signed in on this device (its packs changed); all of them without one (a test). */
+/** By `<user id>:<campaign id>`; `stale`: the campaign's rules changed since, so the next opening reads it again. */
+const packPlacesCache = new Map<string, { places: PackPlace[]; stale: boolean }>();
+let forgets = 0;
+/** The campaign's rules changed: its kept lists and place entries are read again, for everyone signed in on this device. Without a campaign, all of them go. */
 export function forgetPackPlaces(campaignId?: string): void {
-  for (const key of [...packPlacesCache.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) packPlacesCache.delete(key);
+  forgets += 1;
+  forgetPlaceEntries(campaignId);
+  if (campaignId === undefined) packPlacesCache.clear();
+  for (const [key, kept] of packPlacesCache) if (key.endsWith(`:${campaignId}`)) kept.stale = true;
 }
 
 /**
@@ -285,16 +303,16 @@ export const withPlaceType = <D extends Record<string, unknown>>(data: D, format
  * the pack no longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
-  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true }), loadFormatVersions(db, [packId])]);
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true, stamp: true }), loadFormatVersions(db, [packId])]);
   let found = first;
   if (found.kind === 'nothing') {
     // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
     const renamed = await renamedLocationId(db, packId, entryId);
-    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true });
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true, stamp: true });
   }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
-  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
+  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1), ...(row.contentRev === undefined ? {} : { from: { pack: row.packId, rev: row.contentRev } }) };
 }
 
 /**
@@ -303,6 +321,26 @@ export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string
  */
 export async function loadReadablePlaceEntry(db: Db, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
   const whole = await loadPackPlaceEntry(db, packId, entryId);
+  return whole && readablePlaceEntry(whole);
+}
+
+/** Who reads a pack's place entry, and for which campaign: what a kept entry is kept under. */
+export interface EntryReader {
+  userId: string;
+  campaignId: string;
+}
+
+/**
+ * `loadPackPlaceEntry`'s answer, read once and kept for this person and campaign (#2299): the GM's page after a move
+ * has the entry the move read. Forgotten when the campaign's rules change (`forgetPackPlaces`). None found: not kept.
+ */
+export function placeEntryAtHand(db: Db, { userId, campaignId }: EntryReader, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
+  return keptPlaceEntry(db, { userId, campaignId, packId, entryId }, () => loadPackPlaceEntry(db, packId, entryId));
+}
+
+/** `loadReadablePlaceEntry`'s answer from the kept entry: what a move makes a place from. */
+export async function readableEntryAtHand(db: Db, reader: EntryReader, packId: string, entryId: string): Promise<PackPlaceEntry | null> {
+  const whole = await placeEntryAtHand(db, reader, packId, entryId);
   return whole && readablePlaceEntry(whole);
 }
 
@@ -372,43 +410,24 @@ export async function loadRegionNow(db: Db, campaignId: string, expeditionId: st
   return place.error ? null : text(place.data?.region_id) || null;
 }
 
-/**
- * Each group's current place in the expedition under way, by group number (only the groups the reader may read:
- * the GM every group, a player their own). Its place comes with it when the reader may see it (the GM always; a
- * player only while it's shown to them). Null if it couldn't be loaded.
- */
-export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: string): Promise<Map<number, GroupPlace> | null> {
-  const rows = await db
-    .from('group_places')
-    .select('id, campaign_id, expedition_id, group_number, place_id, shown, created_at')
-    .eq('campaign_id', campaignId)
-    .eq('expedition_id', expeditionId)
-    .eq('undone', false)
-    .eq('moved_on', false)
-    .order('created_at', { ascending: false });
-  if (rows.error) return null;
+type Rows = readonly Record<string, unknown>[];
+
+/** Each group's visit now: its newest of these rows, the newest arrival first. */
+function newestVisits(visits: Rows): Map<number, Record<string, unknown>> {
+  const at = (row: Record<string, unknown>) => String(row.created_at);
   const current = new Map<number, Record<string, unknown>>();
-  for (const row of rows.data ?? []) if (!current.has(row.group_number)) current.set(row.group_number, row);
-  const ids = [...new Set([...current.values()].map((r) => r.place_id).filter((id): id is string => typeof id === 'string'))];
-  const visits = [...current.values()].map((r) => String(r.id));
-  const [places, notes, pieces, shows] = ids.length
-    ? await Promise.all([
-        db.from('places').select(PLACE_COLUMNS).in('id', ids),
-        db.from('place_notes').select('id, traps, puzzles, encounters, treasure, doors, version').in('id', ids),
-        db
-          .from('place_pieces')
-          .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, created_at, asset_id')
-          .in('place_id', ids)
-          .eq('undone', false)
-          .order('position')
-          .order('created_at'),
-        db.from('piece_shows').select('group_place_id, piece_id, shown, shown_at').in('group_place_id', visits).eq('undone', false),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
-  if (places.error || pieces.error || shows.error) return null;
-  const showOf = new Map((shows.data ?? []).map((s) => [`${String(s.group_place_id)}:${String(s.piece_id)}`, s]));
+  for (const row of [...visits].sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? 1 : -1))) if (!current.has(Number(row.group_number))) current.set(Number(row.group_number), row);
+  return current;
+}
+
+/**
+ * Each group's current place, from the rows of its visits, their places, the GM's notes, the pieces (in his order) and
+ * their shows. Pure: `loadGroupPlaces` and the GM's Scene's one read (`gmPlaceOf`, #2300) share it.
+ */
+export function groupPlacesOf({ visits, places, notes, pieces, shows }: { visits: Rows; places: Rows; notes: Rows; pieces: Rows; shows: Rows }): Map<number, GroupPlace> {
+  const showOf = new Map(shows.map((s) => [`${String(s.group_place_id)}:${String(s.piece_id)}`, s]));
   const piecesOf = (placeId: string, visit: string): Piece[] =>
-    (pieces.data ?? [])
+    pieces
       .filter((p) => p.place_id === placeId && p.kind !== 'picture')
       .map((p) => {
         const show = showOf.get(`${visit}:${String(p.id)}`);
@@ -425,15 +444,15 @@ export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: 
       });
   // The place's picture piece (the newest, should there be more than one), with this visit's show.
   const pictureOf = (placeId: string, visit: string): PicturePiece | null => {
-    const p = (pieces.data ?? []).filter((x) => x.place_id === placeId && x.kind === 'picture' && typeof x.asset_id === 'string').at(-1);
+    const p = pieces.filter((x) => x.place_id === placeId && x.kind === 'picture' && typeof x.asset_id === 'string').at(-1);
     if (!p) return null;
     const show = showOf.get(`${visit}:${String(p.id)}`);
     return { id: String(p.id), assetId: String(p.asset_id), shown: show?.shown === true, shownAt: show?.shown === true ? String(show.shown_at) : null };
   };
-  const notesOf = new Map((notes.data ?? []).map((n) => [String(n.id), n as Record<string, unknown>]));
-  const placeOf = new Map((places.data ?? []).map((p) => [String(p.id), toPlace(p as Record<string, unknown>, notesOf.get(String(p.id)) ?? null)]));
+  const notesOf = new Map(notes.map((n) => [String(n.id), n as Record<string, unknown>]));
+  const placeOf = new Map(places.map((p) => [String(p.id), toPlace(p as Record<string, unknown>, notesOf.get(String(p.id)) ?? null)]));
   return new Map(
-    [...current.entries()].map(([group, row]) => {
+    [...newestVisits(visits).entries()].map(([group, row]) => {
       const placeId = typeof row.place_id === 'string' ? row.place_id : null;
       return [
         group,
@@ -451,6 +470,42 @@ export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: 
       ];
     }),
   );
+}
+
+/**
+ * Each group's current place in the expedition under way, by group number (only the groups the reader may read:
+ * the GM every group, a player their own). Its place comes with it when the reader may see it (the GM always; a
+ * player only while it's shown to them). Null if it couldn't be loaded.
+ */
+export async function loadGroupPlaces(db: Db, campaignId: string, expeditionId: string): Promise<Map<number, GroupPlace> | null> {
+  const rows = await db
+    .from('group_places')
+    .select('id, campaign_id, expedition_id, group_number, place_id, shown, created_at')
+    .eq('campaign_id', campaignId)
+    .eq('expedition_id', expeditionId)
+    .eq('undone', false)
+    .eq('moved_on', false)
+    .order('created_at', { ascending: false });
+  if (rows.error) return null;
+  const current = newestVisits(rows.data ?? []);
+  const ids = [...new Set([...current.values()].map((r) => r.place_id).filter((id): id is string => typeof id === 'string'))];
+  const visits = [...current.values()].map((r) => String(r.id));
+  const [places, notes, pieces, shows] = ids.length
+    ? await Promise.all([
+        db.from('places').select(PLACE_COLUMNS).in('id', ids),
+        db.from('place_notes').select('id, traps, puzzles, encounters, treasure, doors, version').in('id', ids),
+        db
+          .from('place_pieces')
+          .select('id, place_id, kind, body, lead, position, gm_value, gm_trigger, gm_stat_line, version, created_at, asset_id')
+          .in('place_id', ids)
+          .eq('undone', false)
+          .order('position')
+          .order('created_at'),
+        db.from('piece_shows').select('group_place_id, piece_id, shown, shown_at').in('group_place_id', visits).eq('undone', false),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+  if (places.error || pieces.error || shows.error) return null;
+  return groupPlacesOf({ visits: rows.data ?? [], places: places.data ?? [], notes: notes.data ?? [], pieces: pieces.data ?? [], shows: shows.data ?? [] });
 }
 
 /** What a group's players see of their place: its name and the shown pieces, in the order shown. */
@@ -595,7 +650,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; the assets' reading rule decides who sees one). */
+/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -603,9 +658,12 @@ export interface RevealedImage {
   url: string | null;
 }
 
-/** The maps and handouts this reader may see (the assets' reading rule), with a link to each picture. */
-export async function loadRevealedImages(db: Db, campaignId: string): Promise<RevealedImage[]> {
-  const { data, error } = await db.from('assets').select('id, name, kind').eq('campaign_id', campaignId).in('kind', ['map', 'handout']).order('created_at', { ascending: true });
+/**
+ * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ */
+export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
+  const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));
   if (error || !data) return [];
   const links = await fileLinks(
     db,
@@ -686,10 +744,13 @@ export const setPlace = defineCommand({
   // Undo marks the group's place it made undone (M5 step 11); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'simple',
-  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  // `ask`: the caller's ask the GM moves by, on a way with no time (#2288): answered Yes, as Move on answers it.
+  target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; /** The place of `placeId`, to show at the tap (#2302). */ place?: Place | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; ask?: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Shown at the tap (#2302) where this device knows the place; a typed name, or none, waits for the answer.
+  change: (input) => groupMoved('place.set', input.campaignId, input.group, input.packEntry ? placeToCome(input.campaignId, input.packEntry, input.regionalTables) : input.placeId ? (input.place ?? null) : null),
   wrote: (_input, moved: Moved) => (moved.id ? { table: 'group_places', id: moved.id } : null),
-  run: async (db, user, input): Promise<CommandResult<Moved>> => {
+  run: async (db, user, input, meta): Promise<CommandResult<Moved>> => {
     // A place picked from a pack (pull request 2): made (or found) in this same request, so the move is one line and
     // one Undo takes the place, its pieces and the move back together.
     const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
@@ -699,10 +760,12 @@ export const setPlace = defineCommand({
       ? await db.rpc('set_group_place_at', { campaign: input.campaignId, group_no: input.group, place: placeId })
       : await db.rpc('set_group_place', { campaign: input.campaignId, group_no: input.group, place_name: input.name.trim() });
     if (error) return fromError(error);
+    // The group has moved: a failure of what follows is "may have changed" (RunMeta.landed), and no limit cancels it.
+    meta?.landed?.();
     // The group's waiting asks to move on close with the move (sl-1, SC1), as the GM's answer in a request of its own: a
     // player's device reads no line of this move, so a part of it would give the caller a line naming no place. Undo of
     // the move leaves them answered.
-    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group);
+    const closing = await closeWaitingAsks(taggedDb(db, { type: 'request.answer', level: 'simple' }), input.campaignId, input.group, input.ask ?? null);
     if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');
@@ -758,6 +821,8 @@ const pieceShowing = (name: string, show: boolean) =>
     log: 'verbose',
     target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'>; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
+    // The eye turns at the tap (#2315).
+    change: (input) => pieceShown(name, input.campaignId, input.row.id, input.piece.id, show),
     wrote: (_input, showId: string | null) => (showId ? { table: 'piece_shows', id: showId } : null),
     run: async (db, _user, input): Promise<CommandResult<string | null>> => {
       const { data, error } = await db.rpc('show_place_piece', { visit: input.row.id, piece: input.piece.id, show_it: show });

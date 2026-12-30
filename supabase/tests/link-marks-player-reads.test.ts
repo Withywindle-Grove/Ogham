@@ -102,6 +102,8 @@ const READS = [
   'scene_town',
   'scene_town_pieces',
   'scene_town_pictures',
+  // M4 (#1663): the names of the places visited.
+  'visited_place_names',
 ] as const;
 
 /** What each read sends this person for the campaign. An error fails the test. */
@@ -167,7 +169,8 @@ beforeAll(async () => {
     town: { 'place:chapel': { name: marked('A small chapel'), kind: 'other', shown: true, open: true } },
   });
   const chapel = await place({ name: 'The Lantern Chapel', players_name: marked('A small chapel'), pack_id: townPack, pack_entry_id: 'chapel', pack_parent_id: 'fenwick' });
-  const townPiece = await piece(town, 'description', marked('Stalls under a leaning clock tower.'), { lead: marked('The clock') });
+  // A picture's piece: the kind the players' reads send, words and lead-in, while the group is there (#2019).
+  const townPiece = await piece(town, 'picture', marked('Stalls under a leaning clock tower.'), { lead: marked('The clock'), asset_id: await asset('The clock tower') });
   const chapelPiece = await piece(chapel, 'description', marked('Candles in green glass.'), { lead: marked('The candles') });
   const chapelPicture = await piece(chapel, 'picture', marked('A picture'), { asset_id: await asset('The chapel door'), position: -1 });
   const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: town }).select('id').single()).id as string;
@@ -231,7 +234,9 @@ describe("a place's name reaches a player as words, with no mark id (#1302, part
             key: '1',
             parentId: 'drowned-harbour',
             playerView: { name: marked('A jetty'), text: 'Black piles and a slick deck.' },
-            gm: { sections: [{ heading: 'What everyone knows', text: 'The harbour silted in a single winter.' }] },
+            // Its look is the one piece players read while they are there (#2019), so scene_pieces names the place.
+            hazards: [{ name: 'The slick deck', appearance: 'Weed hangs from the boards.' }],
+            gm:{ sections: [{ heading: 'What everyone knows', text: 'The harbour silted in a single winter.' }] },
             rules: [{ id: 'falling-in', name: 'Falling into the harbour', text: 'A character in the water is cold at once.' }],
             encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
             playerActions: [{ id: 'jetty-rope', name: marked('Haul the mooring rope'), text: 'Wet hemp.' }],
@@ -262,13 +267,13 @@ describe("a place's name reaches a player as words, with no mark id (#1302, part
       if (!found) throw new Error(`no ${id}`);
       return { packId: pack2, packEntryId: id, name: found.name, data: found.data as Record<string, unknown> };
     };
-    const showFirstPiece = async () => {
+    const showPieces = async () => {
       const row = (await loadGroupPlaces(asDb(world.gm), campaign, trip))!.get(1)!;
-      await ok(as(world.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! }));
+      for (const one of row.pieces) await ok(as(world.gm, showPiece, { campaignId: campaign, row, piece: one }));
     };
     // The boathouse first, shown; then one move on to the jetty, shown, and its section shared.
     await ok(as(world.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: entryOf('the-boathouse') }));
-    await showFirstPiece();
+    await showPieces();
     const jetty = await ok(as(world.gm, placeFromPack, { campaignId: campaign, entry: entryOf('the-jetty') }));
     const clock = must(await world.admin.from('campaign_clocks').select('id, campaign_id, seconds, version').eq('campaign_id', campaign).single());
     await ok(
@@ -281,7 +286,7 @@ describe("a place's name reaches a player as words, with no mark id (#1302, part
         way: null,
       }),
     );
-    await showFirstPiece();
+    await showPieces();
     await ok(as(world.gm, setKnowledgeShare, { campaignId: campaign, group: 1, packId: pack2, entryId: 'the-jetty', sectionAt: 0, share: true }));
 
     // What player A reads here, and what player B reads of the town above (part A's town names).

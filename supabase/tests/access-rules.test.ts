@@ -297,7 +297,7 @@ describe('invites', () => {
     expect(refused(await world.gm.db.from('invites').update({ status: 'revoked' }).eq('id', invite.id).select())).toBe(false);
   });
 
-  it('an invited person joins as a player by presenting a valid code, and the code then stops working', async () => {
+  it('an invited person joins as a player by presenting a valid code, and the code stops working once the GM closes it (#2378)', async () => {
     const invite = must(await world.gm.db.from('invites').insert({ campaign_id: world.campaignId }).select().single());
 
     const joined = await world.newcomer.db.rpc('redeem_invite', { invite_code: invite.code });
@@ -308,11 +308,15 @@ describe('invites', () => {
       await world.admin.from('members').select('*').eq('campaign_id', world.campaignId).eq('user_id', world.newcomer.id).single(),
     );
     expect(member.base_role).toBe('player');
-    expect((await actual('invites', invite.id)).status).toBe('accepted');
+    // One code is for many players (#2378): a join leaves it open.
+    expect((await actual('invites', invite.id)).status).toBe('pending');
     expect(await visibleCount(world.newcomer, 'campaigns', world.campaignId)).toBe(1);
 
+    must(await world.gm.db.from('invites').update({ status: 'revoked' }).eq('id', invite.id).select().single());
+    // Null is "not valid": not a refusal, so that a failed try stays counted (#1608).
     const reused = await world.latecomer.db.rpc('redeem_invite', { invite_code: invite.code });
-    expect(reused.error).not.toBeNull();
+    expect(reused).toMatchObject({ data: null, error: null });
+    expect(await visibleCount(world.latecomer, 'campaigns', world.campaignId)).toBe(0);
   });
 
   it("expired, revoked or made-up codes don't let anyone join", async () => {
@@ -325,7 +329,7 @@ describe('invites', () => {
     );
     for (const code of [expired.code, revoked.code, 'NOTACODE']) {
       const attempt = await world.latecomer.db.rpc('redeem_invite', { invite_code: code });
-      expect(attempt.error).not.toBeNull();
+      expect(attempt, code).toMatchObject({ data: null, error: null });
     }
     expect(await visibleCount(world.latecomer, 'campaigns', world.campaignId)).toBe(0);
   });

@@ -250,6 +250,33 @@ describe('the GM’s eye rows (MG-5, #1035; 85-F2)', () => {
     ]);
   });
 
+  // Purpose: the line holds a link mark as its label (#2157), so a told fact is found by its plain words, and a hidden one
+  // that reads otherwise stays hidden.
+  it('finds a told power, ability and field whose words hold a link mark in the setting', () => {
+    const MONK = '[[npc:false-abbot|the monk]]';
+    const horn = {
+      category: 'magic-misc',
+      properties: [`Burns for ${MONK}`, `Fears ${MONK}`],
+      abilities: [{ name: `Call ${MONK}` }],
+      fields: { [`Sworn to ${MONK}`]: 'yes' },
+      gmOnly: [`fields.Sworn to ${MONK}`],
+    };
+    const line = face({
+      identified: true,
+      category: 'magic-misc',
+      details: { properties: ['Burns for the monk'], abilities: [{ name: 'Call the monk' }], fields: { 'Sworn to the monk': 'yes' } },
+      revealedFields: ['magic', 'name', 'power:0', 'ability:0', 'fields.Sworn to the monk'],
+    });
+    expect(rowsOf(line, horn, 'Horn of the Fen Warden')).toEqual([
+      ['magic', true],
+      ['name', true],
+      ['power:0', true],
+      ['power:1', false],
+      ['ability:0', true],
+      [`fields.Sworn to ${MONK}`, true],
+    ]);
+  });
+
   // Purpose: with nothing hidden and nothing told there are no rows (the sheet then shows none).
   it('gives a plain item no rows', () => {
     expect(revealRows(face({ identified: true }), { category: 'gear' })).toEqual([]);

@@ -2,7 +2,7 @@
 // project only; invented.
 //   The GM doesn't see another's draft (the character, its gear, their log entries) and nor does another player; its
 //   owner does, and can't skip to approved. Sending it makes it wait for the GM, who then sees it and its history;
-//   with approval off it joins at once.
+//   with approval off it joins at once. The owner's own Undo of the sending is refused (#2127).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -11,6 +11,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { createCharacter, sendCharacter } from '../../src/modules/characters/commands.ts';
 import { addItem, removeItem, type CarrierRef } from '../../src/modules/inventory/inventory.ts';
 import { draftRollLabel, recordRoll } from '../../src/core/rolls.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -85,7 +86,30 @@ describe('a draft not sent yet', () => {
     expect(logged).toHaveLength(1);
   });
 
-  it('with approval off, sending it joins the party at once', async () => {
+  // Purpose (#2127): the database refuses the player's own Undo of a first sending, so the log offers none
+  // (src/app/sendLogUndo.test.tsx); the character still waits for the GM.
+  it("its owner's Undo of the sending is refused, and it still waits for the GM", async () => {
+    const draft = await draftOf('Alder');
+    expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true });
+    const line = must(await world.playerA.db.from('events').select('id').eq('target_id', draft.id).eq('type', 'character.send').single());
+    const undo = { campaignId: world.campaignId, eventId: line.id as string, authorUserId: world.playerA.id };
+    expect(await as(world.playerA, undoChange, undo)).toMatchObject({ ok: false, reason: 'not-allowed' });
+    expect(must(await world.admin.from('actors').select('approval').eq('id', draft.id).single())).toEqual({ approval: 'pending' });
+  });
+
+  // Purpose (#2167): the database still takes the GM's Undo of that sending, though the log offers none. It makes the
+  // character a draft again, which the GM no longer sees.
+  it("the GM's Undo of the sending makes it a draft again, out of the GM's sight", async () => {
+    const draft = await draftOf('Bracken');
+    expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true });
+    const line = must(await world.gm.db.from('events').select('id').eq('target_id', draft.id).eq('type', 'character.send').single());
+    expect(await as(world.gm, undoChange, { campaignId: world.campaignId, eventId: line.id as string, authorUserId: world.playerA.id })).toMatchObject({ ok: true });
+    expect(must(await world.admin.from('actors').select('approval').eq('id', draft.id).single())).toEqual({ approval: 'draft' });
+    expect(await sees(world.gm, draft.id)).toBe(false);
+  });
+
+  // Purpose: with approval off it joins at once, and the player's own Undo of that is refused too (#2127).
+  it('with approval off, sending it joins the party at once, and its owner cannot undo it', async () => {
     const before = must(await world.admin.from('campaigns').select('settings').eq('id', world.campaignId).single()).settings;
     const settings = { ...((before ?? {}) as Record<string, unknown>), characterApproval: false, startLevel: 'one' };
     must(await world.admin.from('campaigns').update({ settings }).eq('id', world.campaignId).select('id'));
@@ -93,6 +117,9 @@ describe('a draft not sent yet', () => {
       const draft = await draftOf('Fen');
       expect(draft.approval).toBe('draft');
       expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true, value: { approval: 'approved' } });
+      const line = must(await world.playerA.db.from('events').select('id').eq('target_id', draft.id).eq('type', 'character.send').single());
+      const undo = { campaignId: world.campaignId, eventId: line.id as string, authorUserId: world.playerA.id };
+      expect(await as(world.playerA, undoChange, undo)).toMatchObject({ ok: false, reason: 'not-allowed' });
     } finally {
       must(await world.admin.from('campaigns').update({ settings: before }).eq('id', world.campaignId).select('id'));
     }

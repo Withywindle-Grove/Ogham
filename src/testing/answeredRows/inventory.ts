@@ -1,4 +1,5 @@
 // The inventory's commands and the shop's stock, each with the row it answers (FX3-15, #866; answeredRows.ts).
+import { putAddedAway } from '../../modules/inventory/addedNotes.ts';
 import { recharge, useCharge } from '../../modules/inventory/charges.ts';
 import {
   addItem,
@@ -18,6 +19,7 @@ import {
   untellItem,
   useItem,
 } from '../../modules/inventory/inventory.ts';
+import { endCondition, markCondition } from '../../modules/inventory/markCondition.ts';
 import { setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
 import { resetStock, setStock } from '../../modules/requests/shopStock.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -32,6 +34,13 @@ const stockRow = (w: RowWorld, itemId: string, answer: 'in' | 'out' | 'undecided
 };
 
 export const INVENTORY_ROW_CASES: RowCase[] = [
+  // The GM's note on what a player added (#1825): the event is on its mark.
+  rowCase('the GM puts away the note on what a player added', putAddedAway, 'gm', (w) => {
+    const line = w.line(w.wren);
+    const whole = { ...w.fake.tables.inventory_lines.find((l) => l.id === line.id), how_got: 'found', approval: 'approved' };
+    w.fake.tables.events.push({ id: 'event-add', seq: 1, campaign_id: w.campaignId, type: 'inventory.add', level: 'simple', actor_user_id: w.player.id, target_table: 'inventory_lines', target_id: line.id, before: null, after: whole, reverts_event_id: null, audience: 'all', reveal_at: 'now', created_at: '2026-12-25T12:00:00Z' });
+    return { campaignId: w.campaignId, playerUserId: w.player.id, through: 1 };
+  }, { table: 'added_note_marks' }),
   // Making a line can't be undone (hard rule 4: inventory.add names no undo kind); its row still holds the event.
   rowCase('a player adds a thing to their pack', addItem, 'player', (w) => ({ carrier: w.wren, item: rope, qty: 2, howGot: 'found' as const }), { noUndo: true }),
   // A thing that joins a same-name stack (Q2, sw-4): the stack holds the event, and Undo takes the added count back off.
@@ -83,6 +92,9 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
     return { line, fact: 'cursed' as const };
   }),
   rowCase('the GM changes what the players see of a thing', editItemLook, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1 }), appearsAs: 'A knotted cord', noticed: 'It smells of the river.' })),
+  rowCase('a player marks a whole stack with a condition', markCondition, 'player', (w) => ({ line: w.line(w.wren), qty: 3, condition: { name: 'Damp', words: '' } })),
+  rowCase('a player marks part of a stack with a condition (it splits)', markCondition, 'player', (w) => ({ line: w.line(w.wren), qty: 1, condition: { name: 'Damp', words: '' } })),
+  rowCase('a player ends a condition', endCondition, 'player', (w) => ({ line: w.line(w.wren, { conditions: [{ id: 'bent', name: 'Bent' }] }), conditionId: 'bent' })),
   rowCase('a player spends a charge', useCharge, 'player', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 2 }), hidden: false })),
   rowCase('the GM recharges a thing whose charges show', recharge, 'gm', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 1 }), amount: 2, hidden: false }), { table: 'inventory_lines' }),
   // Review of #784, finding 2: the line shows as not spent already, so only its secret row changes and holds the event.

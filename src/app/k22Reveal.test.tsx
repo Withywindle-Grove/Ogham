@@ -30,13 +30,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
-import type { HiddenFact } from '../modules/inventory/hiddenFacts.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
-import { toldWords, whereOf, whoseAndWhere } from './RevealPopup.tsx';
+import { whereOf } from './RevealPopup.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -128,7 +127,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   campaign = world.addCampaign('The Reed Marches', gm);
@@ -156,8 +155,6 @@ afterEach(() => {
 
 type User = ReturnType<typeof userEvent.setup>;
 const ring = () => world.tables.inventory_lines.find((l) => l.id === 'line-ring')!;
-/** A character's pack as a carrier, by name. */
-const holderOf = (name: string) => ({ campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name });
 /** The log's Undo (the door LogView uses) on the newest log line of one type: `undoChange` on that line's id. */
 async function logUndoOfType(type: string) {
   const line = [...world.tables.events].reverse().find((e) => e.type === type && !e.reverts_event_id)!;
@@ -248,13 +245,13 @@ describe('K22c: "Edit what players see" and its form', () => {
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
     await user.click(screen.getByRole('button', { name: 'Edit what players see' }));
     const form = within(await screen.findByRole('dialog', { name: 'What players see' }));
-    expect((form.getByLabelText('Appears as') as HTMLTextAreaElement).value).toBe('Bronze ring');
+    expect((form.getByLabelText('Appearance') as HTMLTextAreaElement).value).toBe('Bronze ring');
     expect((form.getByLabelText('What you notice') as HTMLTextAreaElement).value).toBe(RING.noticed);
     // What an empty box does is behind each field's ⓘ (#1133 C-74), not on the face.
     expect(form.queryByText('Left empty, it reads as “Ring”.')).toBeNull();
     expect(form.getByRole('button', { name: 'Left empty, it reads as “Ring”.' })).toBeTruthy();
     expect(form.getByRole('button', { name: 'Left empty, players see no such line.' })).toBeTruthy();
-    await user.clear(form.getByLabelText('Appears as'));
+    await user.clear(form.getByLabelText('Appearance'));
     await user.clear(form.getByLabelText('What you notice'));
     await user.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(ring()).toMatchObject({ appears_as: '', noticed: '', name: 'Ring' }));
@@ -311,18 +308,6 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(actions.getByText(RING.description)).toBeTruthy();
     expect(actions.getByText('+1 to saves')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
-  });
-
-  // Purpose (85-F2, "Wenna Rook, worn."; review of PR 1060, finding 6): under the name, over the eye rows, the sheet
-  // says whose it is and where: Wren's, carried loose; once worn, worn; in the Party Stash, the stash.
-  it('says whose it is and where above the eye rows', async () => {
-    const user = await openInView();
-    await openRing(user);
-    expect(screen.getByText('Wren, carried.')).toBeTruthy();
-    expect(whoseAndWhere(holderOf('Wenna Rook'), { equipped: true, details: { slot: 'ring' } }, null)).toBe('Wenna Rook, worn.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: true, details: { slot: 'hand' } }, null)).toBe('Wren, in hand.');
-    expect(whoseAndWhere(holderOf('Wren'), { equipped: false, details: {} }, 'Backpack')).toBe('Wren, in the Backpack.');
-    expect(whoseAndWhere({ ...holderOf('Party Stash'), actorId: null, locationId: 'stash' }, { equipped: false, details: {} }, null)).toBe('In the Party Stash.');
   });
 
   // Purpose (85-F2, pick 6, 92-6, 92-7): a tap on a shut eye tells that fact at once, with no toast: its eye and the
@@ -388,9 +373,8 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     expect(rows().getByText('Not set yet')).toBeTruthy();
     await user.click(eye('Its charges'));
     // The pop-up from the tapped eye (92-8).
-    const why = await screen.findByRole('status');
-    expect(why.textContent).toContain('Set its charges first');
-    expect(why.textContent).toContain(CHARGES_WHY);
+    const why = (await screen.findByText(/Set its charges first/)).closest('[role="status"]');
+    expect(why?.textContent).toContain(CHARGES_WHY);
     expect(ring().revealed_fields ?? []).toEqual([]);
   });
 
@@ -436,7 +420,7 @@ describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () =>
     const user = await openOutside();
     for (const row of [/^Ring of the Drowned Bell/, /^Ash wand/]) {
       await user.click(await screen.findByRole('button', { name: row }));
-      const sheet = screen.getAllByRole('region').at(-1)!;
+      const sheet = await screen.findByRole('dialog', { name: row });
       expect(within(sheet).queryAllByRole('button', { name: /^Reveal/ })).toEqual([]);
       await user.click(screen.getByRole('button', { name: 'Close' }));
     }
@@ -448,7 +432,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
   async function samsSheet() {
     const user = await openAsSam();
     await user.click(await screen.findByRole('button', { name: /^(Bronze ring|Ring of the Drowned Bell)/ }));
-    return screen.getAllByRole('region').at(-1)!;
+    return screen.findByRole('dialog');
   }
 
   it('the untold ring shows its face, look and "What you notice", and none of the truth', async () => {
@@ -518,7 +502,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
   it('outside the view the GM’s own Pack reads the true name, with "Players see: Bronze ring" on the sheet', async () => {
     const user = await openOutside();
     await user.click(await screen.findByRole('button', { name: /^Ring of the Drowned Bell/ }));
-    const sheet = screen.getByRole('region', { name: 'Ring of the Drowned Bell' });
+    const sheet = screen.getByRole('dialog', { name: 'Ring of the Drowned Bell' });
     expect(within(sheet).getByText('Players see: Bronze ring')).toBeTruthy();
     expect(sheet.textContent).not.toContain('What you notice');
   });
@@ -527,54 +511,14 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
 describe('A name that ends in s takes the mark alone (Home Two’s audit of #50, finding 7)', () => {
   const holder = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren of the Lantern Wardens' };
 
-  // Purpose: wherever K22 builds a possessive, under the pop-up's title and in its toasts, a name ending in s reads
-  // "Wardens’", never "Wardens’s".
-  it('"in Wren of the Lantern Wardens’ pack", and the toasts likewise', () => {
+  // Purpose: where K22 says whose pack an item is in, a name ending in s reads "Wardens’", never "Wardens’s".
+  it('"in Wren of the Lantern Wardens’ pack"', () => {
     expect(whereOf(holder)).toBe('in Wren of the Lantern Wardens’ pack');
     expect(whereOf({ ...holder, name: 'Wren' })).toBe('in Wren’s pack');
-    const name = { id: 'name' as const, label: 'Its true name', detail: 'Ring of the Drowned Bell' };
-    expect(toldWords(name, { name: 'Bronze ring' }, holder, '')).toBe('Shown to the players: Ring of the Drowned Bell. Wren of the Lantern Wardens’ Bronze ring now carries its name.');
-    const mark = { id: 'fields.Maker’s mark', label: 'Maker’s mark', detail: 'Three waves' } as HiddenFact;
-    expect(toldWords(mark, { name: 'Reed boots' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Reed boots’ Maker’s mark: Three waves.');
-    const charges = { id: 'charges' as const, label: 'Its charges', detail: '' };
-    expect(toldWords(charges, { name: 'Bronze ring' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bronze ring’s charges.');
-  });
-
-  // Purpose: an item's ability with uses (RC-10, #988; fact `ability:N`) is told as a power is: "has a power: …".
-  it('an ability reads "has a power", as a power does', () => {
-    const ability = { id: 'ability:0' as const, label: 'A power', detail: 'Call the geese: Three geese come' };
-    expect(toldWords(ability, { name: 'Bone horn' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bone horn has a power: Call the geese: Three geese come.');
-  });
-});
-
-describe('the Reveal pop-up’s words in the count’s unit (G-233, page 49 frame 49-3)', () => {
-  const wren = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren' };
-  const rum = { name: 'Rum bottle', details: { charges: { initial: 3, unit: 'portion' } } };
-
-  // Purpose: the toast after telling the count names the unit ("the Rum bottle has 2 portions left"), and the line's
-  // copy with no unit keeps "charges".
-  it('"Told Wren: the Rum bottle has 2 portions left."', () => {
-    const count = { id: 'charges' as const, label: 'Its portions', detail: '2 of 3 left' };
-    expect(toldWords(count, rum, wren, '')).toBe('Told Wren: the Rum bottle has 2 of 3 portions left.');
-    expect(toldWords({ ...count, detail: '' }, rum, wren, '')).toBe('Told Wren: the Rum bottle’s portions.');
-    expect(toldWords('all but charges', rum, wren, '')).toBe('Told Wren everything about the Rum bottle but its portions.');
-    expect(toldWords({ ...count, label: 'Its charges' }, { name: 'Rum bottle', details: {} }, wren, '')).toBe('Told Wren: the Rum bottle has 2 of 3 charges left.');
   });
 });
 
 describe('A name that starts with "The" gets no second "the"', () => {
-  const holder = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren' };
-
-  it('the toasts after a tell read "The Old Lantern", never "the The Old Lantern"', () => {
-    const cursed = { id: 'cursed' as const, label: 'That it’s cursed', detail: '' };
-    expect(toldWords(cursed, { name: 'The Old Lantern' }, holder, '')).toBe('Told Wren: The Old Lantern is cursed.');
-    expect(toldWords(cursed, { name: 'the old lantern' }, holder, '')).toBe('Told Wren: The old lantern is cursed.');
-    expect(toldWords('everything', { name: 'Bronze lantern' }, holder, 'The Lamp of Quiet Reeds')).toBe('Told Wren everything about The Lamp of Quiet Reeds.');
-    expect(toldWords('all but charges', { name: 'Bronze lantern' }, holder, 'the Lamp of Quiet Reeds')).toBe('Told Wren everything about the Lamp of Quiet Reeds but its charges.');
-    // A name that only begins with the letters keeps its "the".
-    expect(toldWords(cursed, { name: 'Thew-bound staff' }, holder, '')).toBe('Told Wren: the Thew-bound staff is cursed.');
-  });
-
   // Purpose (page 92 part 2, 92-7): changing what players see of an item whose name starts with "The" saves with no
   // toast at all (the form closes and the stored words change); there is no doubled article to read.
   it('a change to what players see of "The Tarnished Ring" saves with no toast', async () => {

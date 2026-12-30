@@ -94,6 +94,12 @@ class PlaceBookText(unittest.TestCase):
         self.assertEqual([p for p, _ in misses], ["locations.0.gm.text.blocks.0.list.1",
                                                   "locations.0.gm.text.blocks.1.box.0.p"])
 
+    def test_a_picture_in_the_text_counts_nowhere(self):
+        # A picture block holds an image's id, not the book's words (07 §2, A picture in a place's text).
+        stats, misses = audit(self.place({"p": "Bog lurkers fear it."}, {"picture": "mf-art-lurker"}), BOOK)
+        self.assertEqual(dict(stats), {self.PLAIN: [1, 0]})
+        self.assertEqual(misses, [])
+
     def test_a_link_is_read_as_its_label(self):
         # The book prints a link's label, never its mark.
         stats, _ = audit(self.place({"id": "mf-a", "p": "[[statBlock:mf-lurker|Bog lurkers]] fear it."}), BOOK)

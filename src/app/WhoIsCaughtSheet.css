@@ -1,0 +1,20 @@
+/* "Who is caught?" (WhoIsCaughtSheet.tsx; page 97, 97-G75, 97-H31): the row's words, the people (PickedPeople.css), and
+   Apply across the foot, which stays in view (Dialog.css, `.dialog__actions`). Tokens only. */
+.who-is-caught {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Something to add: a chip with a dashed outline and bold words. */
+.chip.who-is-caught__add {
+  border-style: dashed;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+}
+
+.chip.who-is-caught__add:active {
+  background: var(--tint);
+}

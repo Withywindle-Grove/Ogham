@@ -75,7 +75,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.removeItem('grimoire.packOpen');
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -154,7 +154,7 @@ async function openPack(): Promise<User> {
 const card = () => document.querySelector('.find-card');
 const tags = () => [...document.querySelectorAll('.pack__new')];
 const rowNames = (group: string) =>
-  [...(screen.getByRole('region', { name: group }).querySelectorAll('.pack__name'))].map((n) => n.textContent?.replace(/\u00a0New/, '').replace(/ ×\d+$/, ''));
+  [...(screen.getByRole('region', { name: group }).querySelectorAll('.thing-row__name'))].map((n) => n.textContent?.replace(/\u00a0New/, '').replace(/ ×\d+$/, ''));
 const marks = () => world.tables.events.filter((e) => e.target_table === 'finds_seen');
 
 describe('New on the Pack tab (K20b)', () => {
@@ -164,7 +164,7 @@ describe('New on the Pack tab (K20b)', () => {
     await openPack();
     await waitFor(() => expect(card()).toBeTruthy());
     expect(within(card() as HTMLElement).getByText('Moon opal')).toBeTruthy();
-    expect(tags().map((t) => t.closest('.pack__name')?.textContent)).toEqual(['Moon opal New', 'Bronze ring New']);
+    expect(tags().map((t) => t.closest('.thing-row__name')?.textContent)).toEqual(['Moon opal New', 'Bronze ring New']);
     expect(rowNames('Carried loose')).toEqual(['Moon opal', 'Bronze ring', 'Coil of reed rope', 'River pearls']);
   });
 
@@ -255,7 +255,7 @@ describe('New on the Pack tab (K20b)', () => {
     world.signInAs(sam);
     const user = await openPack();
     await waitFor(() => expect(tags()).toHaveLength(1));
-    expect(tags()[0]!.closest('.pack__name')?.textContent).toBe('River pearls New ×8');
+    expect(tags()[0]!.closest('.thing-row__name')?.textContent).toBe('River pearls New ×8');
     expect(within(card() as HTMLElement).getByText(', now 8')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /^Got it/ }));
     await waitFor(() => expect(tags()).toEqual([]));
@@ -285,7 +285,7 @@ describe('New on the Pack tab (K20b)', () => {
     world.signInAs(sam);
     await openPack();
     const coin = await screen.findByRole('button', { name: /^Purse: / });
-    await waitFor(() => expect(coin.closest('.tile')!.querySelector('.pack__new')).toBeTruthy());
+    await waitFor(() => expect(coin.querySelector('.pack__new')).toBeTruthy());
     expect(coin.getAttribute('aria-label')).toBe('Purse: 40 herons, new');
   });
 
@@ -299,7 +299,7 @@ describe('New on the Pack tab (K20b)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
-    expect(await screen.findByRole('region', { name: 'Wren’s pack' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await screen.findByRole('button', { name: /^Bronze ring/ });
     expect(card()).toBeNull();
     expect(tags()).toEqual([]);
@@ -412,7 +412,7 @@ describe('The local review of #158', () => {
     await findsWorld();
     await openPack();
     const region = await waitFor(() => {
-      const found = document.querySelector('.pack__summary > .find-card-live');
+      const found = document.querySelector('.find-card-live');
       expect(found).toBeTruthy();
       return found!;
     });

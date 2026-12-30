@@ -1,7 +1,7 @@
-// A class's or a kindred's entry as the book's spread, in pages, from the Player tab's Details (FX2-11a, #752;
-// fx2-18 to fx2-22, fx2-26, fx2-27; mockup december/72, frames 72-B6, B6b and P3, approved 2026-12-07). The pop-up's
-// head (the name, ✕), the pages (`SpreadPages`), the source line and "Got it" in the foot beside the page count. A
-// link mark in the text opens its book entry, as an item's notes do (pp-10, `LinkedNote`): a link the reader's setting
+// A class's or a kindred's entry as the book's spread, on one page that scrolls, from the Player tab's Details
+// (FX2-11a, #752; fx2-18 to fx2-22, fx2-26, fx2-27; one page: Francis, 24 Dec 2026, #2118). The pop-up's head (the name,
+// ✕) stays in view over the words (`SpreadReader`), which end with the source line; no "Got it", as the ✕ is always in
+// sight. A link mark in the text opens its book entry, as an item's notes do (pp-10, `LinkedNote`): a link the reader's setting
 // holds an entry for, of a kind the book entry pop-up draws; any other is its label (07 Links). An entry with no spread
 // never comes here: it keeps today's pop-up (fx2-28, B2).
 import { useState, type ReactNode } from 'react';
@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { ValueEntry } from '../modules/characters/listEntries.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { SpreadPages } from '../ui/SpreadPages.tsx';
+import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 
@@ -38,17 +38,12 @@ export function SpreadEntry({
   return (
     <>
       <Dialog label={name} onClose={onClose} {...(headAction ? { headAction } : {})}>
-        <SpreadPages
+        <SpreadReader
           name={name}
           blocks={spread.blocks}
           source={spread.source}
           {...(level !== undefined ? { level } : {})}
           links={{ canOpen: (link) => open(link) !== null, onOpen: (link) => setReading(open(link)) }}
-          foot={
-            <button type="button" className="button-secondary" onClick={onClose}>
-              Got it
-            </button>
-          }
         />
       </Dialog>
       {reading && <BookDetailPopUp detail={reading} onClose={() => setReading(null)} />}

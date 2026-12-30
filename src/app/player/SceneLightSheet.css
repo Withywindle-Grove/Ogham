@@ -1,0 +1,40 @@
+/* The players' Scene's "Light which?" (scene-build SB17; #1692; 97-P9). Tokens only: each way is a box of its own, its
+   mark in the light's gold. */
+.scene-light .row-list {
+  display: grid;
+  gap: var(--space-3);
+  border: 0;
+}
+
+.scene-light .list-row {
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.scene-light .list-row__body {
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-4);
+  border-radius: inherit;
+}
+
+.scene-light .list-row__icon {
+  color: var(--light-glow);
+}
+
+.scene-light .list-row__title {
+  font-size: var(--text-20);
+}
+
+.scene-light .list-row__sub {
+  font-size: var(--text-16);
+}
+
+.scene-light__none {
+  margin: 0;
+  color: var(--muted);
+}
+
+.scene-light__retry {
+  align-self: start;
+}

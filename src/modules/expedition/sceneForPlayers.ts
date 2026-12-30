@@ -22,10 +22,13 @@
 // alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
 // characters, as the core readers a module may not import do) and the status book's casters (`party` and `names`, in
 // `time`). The "From your GM" line's hand-overs are the log and stay outside (pa-9).
+//
+// #2318 and #2336 add the two small reads that a change brings first (`first`, below; src/core/storeFirst.ts).
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { fieldDefinitionsOf, type FieldDefinition } from '../characters/fields.ts';
 import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
+import { nextPlayEvent, READ_SENT } from '../characters/playRead.ts';
 import { readPlay, type CharacterPlay } from '../characters/playState.ts';
 import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
 import { toRequest, type Request } from '../requests/requests.ts';
@@ -35,10 +38,13 @@ import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
 import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight } from './lightPlay.ts';
+import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
+import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -47,6 +53,7 @@ import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterS
 import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { trapAlertsOf, type TrapAlert } from './trapState.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
 import { toWeatherRoll, type WeatherRoll } from './weatherPlay.ts';
 
@@ -66,6 +73,10 @@ export interface PlayersScene {
   townPieces: SceneTownPiece[];
   /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
   shown: ShownPlaces;
+  /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
+  visited: VisitedPlace[];
+  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
+  bookRows: ShownBookPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
   /** place_card_for_players. */
@@ -74,8 +85,8 @@ export interface PlayersScene {
   knowledge: SharedKnowledge[];
   /** map_for_players: the shared map's copy and title, by group (its file and link are read outside). */
   maps: Map<number, PlayersMap>;
-  /** campaign_ways_on. */
-  ways: WayOn[];
+  /** campaign_ways_on; null: not read yet at the place that shows now (#2318). */
+  ways: WayOn[] | null;
   /** The time part's player path (perf P3a); null when the answer has none (someone named: the GM's view as a player). */
   time: PlayersTime | null;
   /** The readers every tab of a player mounts (perf P3b); null when the answer has none (as `time`). */
@@ -92,7 +103,7 @@ export interface PlayersShared {
   characters: Character[];
   /** loadCharacterPlay, by character (a character with no row reads as `readPlay(null)`). */
   play: Map<string, CharacterPlay>;
-  /** loadInventory; null as it is when its stash read refuses. */
+  /** loadInventoryAsShown; null as it is when loadInventory's stash read refuses. */
   inventory: { lines: InventoryLine[]; stashId: string | null } | null;
   /** loadCarriers. */
   carriers: NamedCarrier[];
@@ -135,7 +146,7 @@ export interface PlayersTime {
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
   lights: PartyLight[];
-  /** loadPartyLightRows: every light row as stored (the GM's Light tile, GP5); absent where a reader made none. */
+  /** loadPartyLightRows: every light row as stored (the GM's marching order); absent where a reader made none. */
   lightRows?: CharacterLight[];
   /** loadGroupMembers. */
   members: GroupOf;
@@ -157,12 +168,16 @@ export interface PlayersTime {
   statuses: CharacterStatus[];
   /** loadPlayersCheck. */
   checks: PlayersCheck[];
+  /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
+  exploring?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
   revealed: RevealedWords[];
   /** loadPlayerCalls. */
   calls: { sends: CallSend[]; seen: Map<string, string> };
+  /** The reader's own trap alerts, the newest first (#1697). */
+  trapAlerts: TrapAlert[];
   /** loadParty, as the status book's casters read it (perf P3d): the approved, active characters, oldest first. */
   party: WentCharacter[];
   /** loadActorNames, as the status book's casters read it (perf P3d): every actor the reader sees, by id. */
@@ -179,7 +194,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);
-  // The light rows read once: the lit lights are made from them, and the GM's Light tile reads them whole (GP5; review
+  // The light rows read once: the lit lights are made from them, and the GM's marching order reads them whole (GP5; review
   // of PR 1405, finding 10).
   const lightRows = rows('character_lights').map(toCharacterLight);
   return {
@@ -198,26 +213,32 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     loads: new Map(rows('carrier_loads').map((l) => [String(l.actor_id), String(l.tier)])),
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
+    exploring: readGroupWays(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+    trapAlerts: trapAlertsOf(rows('trap_alerts')),
     party: rows('party').map(wentCharacterOf),
     names: new Map(rows('actor_names').map((r) => [String(r.id), String(r.name ?? '')])),
   };
 }
 
 /** The shared readers' parts from the answer, or null when it has none (perf P3b). Pure. */
-function playersSharedOf(parts: Record<string, unknown>, campaignId: string): PlayersShared | null {
+function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sent?: number): PlayersShared | null {
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
+  const inventory = inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]);
+  // What this player was shown of each magic item, laid over the lines once (#1953): every tab, the finds card and the
+  // toasts say the same name, and an eye the GM taps reaches them with the next answer.
+  const shown = readShownMagicRows(rows('magic_rows_shown') as { line_id: unknown; name: unknown; properties: unknown }[]);
   return {
     messages: rows('messages').map(toMessage),
     characters: charactersInPlayOf(actors),
-    play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
-    inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
+    play: new Map(rows('character_play').map((row) => [String(row.actor_id), { ...readPlay(row), [READ_SENT]: sent }])),
+    inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
@@ -231,14 +252,14 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
   };
 }
 
-/** The answer of public.scene_for_players turned into the Scene's parts. Pure. */
-export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = ''): PlayersScene {
+/** The answer of public.scene_for_players turned into the Scene's parts; `sent`: when it was asked for (`READ_SENT`). Pure. */
+export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = '', sent?: number): PlayersScene {
   const parts = (answer.parts && typeof answer.parts === 'object' ? answer.parts : {}) as Record<string, unknown>;
   const rows = (name: string) => rowsOf(parts, name);
   const campaign = isObject(answer.campaign) ? answer.campaign : {};
   return {
     time: playersTimeOf(parts, campaign),
-    shared: playersSharedOf(parts, campaignId),
+    shared: playersSharedOf(parts, campaignId, sent),
     heading: { name: String(campaign.name ?? ''), sigilAssetId: typeof campaign.sigil_asset_id === 'string' ? campaign.sigil_asset_id : null },
     role: String(answer.role ?? ''),
     meeting: readMeeting(rows('groups_meeting') as { group_number: unknown; meets: unknown }[]),
@@ -247,11 +268,14 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     shown: readShownPlaces(rows('known_places_campaign')),
+    visited: readVisitedPlaces(rows('visited_place_names')),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
+    bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),
     maps: readPlayersMaps(rows('map_for_players') as { group_number: unknown; asset_id: unknown; title?: unknown }[]),
-    ways: readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
+    ways: parts.campaign_ways_on === null ? null : readWaysOn(rows('campaign_ways_on') as unknown as Parameters<typeof readWaysOn>[0]),
   };
 }
 
@@ -260,16 +284,68 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
  * import, hard rule 6): as the reader, nobody named. Its refusal (⚑ 6) is 'refused'; an error is no answer (null).
  */
 export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number; kept: unknown } | 'refused' | null> {
+  const sent = nextPlayEvent();
   const { data, error } = await db.rpc('scene_for_players', { campaign: campaignId });
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const answer = data as Record<string, unknown>;
   if (answer.refused === true) return 'refused';
   // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
-  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0), kept: answer };
+  return { value: playersSceneOf(answer, campaignId, sent), tick: Number(answer.tick ?? 0), kept: answer };
 }
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
   kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
+
+/** A small read's answer as the store takes it (src/core/storeFirst.ts), with when it was asked for (`READ_SENT`). */
+interface SmallScene {
+  tick: number;
+  placeAt: number | null;
+  restAt: number | null;
+  sent: { answer: Record<string, unknown>; at: number };
+}
+async function readSmall(db: Db, name: 'scene_now_for_players' | 'scene_ways_for_players', campaignId: string): Promise<SmallScene | 'refused' | null> {
+  const at = nextPlayEvent();
+  const { data, error } = await db.rpc(name, { campaign: campaignId });
+  if (error || !isObject(data)) return null;
+  if (data.refused === true) return 'refused';
+  const told = (value: unknown) => (typeof value === 'number' ? value : null);
+  return { tick: Number(data.tick ?? 0), placeAt: told(data.place_at), restAt: told(data.rest_at), sent: { answer: data, at } };
+}
+
+/** The parts that say where the reader's groups are and what is shown there: while they stand, so do the ways on. */
+const WHERE = ['place_card_for_players', 'known_places_campaign', 'scene_pieces', 'scene_place_rows', 'party_group_members'] as const;
+const partsOf = (answer: unknown): Record<string, unknown> => (isObject(answer) && isObject(answer.parts) ? answer.parts : {});
+
+/**
+ * The whole answer with a newer small one over it, and `moved`'s parts where they were read (#2318, #2336). Without them
+ * the ways on are not read yet (null) when the place changed or what is shown there did: the ways of the old place never
+ * stand under the new one, and a way taken back is gone. Pure.
+ */
+function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string) {
+  const { answer, at } = now as SmallScene['sent'];
+  const [before, small] = [partsOf(whole), partsOf(answer)];
+  const elsewhere = placeChanged || WHERE.some((part) => JSON.stringify(before[part]) !== JSON.stringify(small[part]));
+  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : elsewhere ? { campaign_ways_on: null } : {};
+  const kept = { ...(isObject(whole) ? whole : {}), tick: answer.tick, role: answer.role, campaign: answer.campaign, parts: { ...before, ...small, ...ways } };
+  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: elsewhere && !moved };
+}
+/**
+ * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings
+ * and the pictures: PartyGroups.tsx, MarchingOrder.tsx), the lights (the settings: LightSection.tsx) and the finds' reader
+ * (the log's lines: packFinds.ts). A new piece like them, of those parts alone, goes here too.
+ */
+function keepSmall(shown: PlayersScene, value: PlayersScene): void {
+  value.time = shown.time;
+  if (shown.shared && value.shared) [value.shared.finds, value.shared.lights] = [shown.shared.finds, shown.shared.lights];
+}
+
+/** What a change brings first to a player's Scene (public.scene_now_for_players, public.scene_ways_for_players). */
+readSceneForPlayers.first = {
+  now: (db: Db, campaignId: string) => readSmall(db, 'scene_now_for_players', campaignId),
+  moved: (db: Db, campaignId: string) => readSmall(db, 'scene_ways_for_players', campaignId),
+  over: sceneOver,
+  keep: keepSmall,
+};
 
 /** The scene's places with their pictures, read outside the store (pa-9). Pure. */
 export function withPictures(places: ReadonlyMap<number, ScenePlace>, pictures: ReadonlyMap<number, string>): Map<number, ScenePlace> {

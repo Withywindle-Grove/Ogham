@@ -1,6 +1,6 @@
 // The save's sheet beside the counted tile (pp-30; row 7 of docs/plans/dec-15-save-bonus.md; frames 42-26 and 42-25 of
 // december/42, with 42-19 and 42-20 for the words, approved 2026-11-25; ticket #635), on the shared P1-like character
-// (layout.html?as=player&p1=saves, savesstop, savesmessy; src/testing/layoutSaveBonuses.ts). Purposes, in plain words:
+// (layout.html?as=player&new=player&p1=saves, savesstop, savesmessy; src/testing/layoutSaveBonuses.ts). Purposes, in plain words:
 //   1. 42-26's sheets: Fever opens with the pack's line, its two roll lines, "Modifiers" with the class's number, then
 //      the quiet "Only at times" label over "Vs venom: +2 from Bog folk → 11"; Wisps' counted row ends on the head's 12.
 //      Each row's number sits at the right, on the words' first line, in bold; nothing under 14 px but the tiles'
@@ -12,7 +12,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
-import { openP1 } from './atTimesLines.ts';
+import { openNewP1 } from './atTimesLines.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -52,7 +52,7 @@ function rowsOf(sheet: Locator, which: 'counted' | 'at-times') {
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`42-26: Fever's and Wisps' sheets, "Only at times" and "→ 11" (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'saves', size.width, size.height, scheme);
+      await openNewP1(page, 'saves', size.width, size.height, scheme);
       const fever = await openSheet(page, /^Fever 13, 11 against venom/);
       await expect(fever.getByText('When struck by a bog lurker’s spit or a cursed draught.')).toBeVisible();
       await expect(fever.locator('.roll-row')).toHaveText(['Roll d20: 13 or higher succeeds.', 'Vs venom: 11 or higher succeeds.']);
@@ -67,7 +67,7 @@ for (const size of SIZES) {
       await expect(fever.locator('.breakdown-sheet__row--at-times').first()).toContainText('gives 11');
       expect(await layoutProblems(page)).toEqual([]);
       await fever.screenshot({ path: `test-results/layout-screens/42-26-fever-${size.name}-${scheme}.png` });
-      await fever.getByRole('button', { name: 'Got it' }).click();
+      await fever.getByRole('button', { name: 'Close', exact: true }).click();
 
       const wisps = await openSheet(page, /^Wisps 12/);
       const wispsRows = await rowsOf(wisps, 'counted');
@@ -81,7 +81,7 @@ for (const size of SIZES) {
     });
 
     test(`42-25: a held row says "no lower than 1" quietly; past the top "→ 21" (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'savesstop', size.width, size.height, scheme);
+      await openNewP1(page, 'savesstop', size.width, size.height, scheme);
       const mire = await openSheet(page, /^Mire 1\b/);
       expect((await rowsOf(mire, 'counted')).map((r) => [r.words, r.number])).toEqual([
         ['Lantern Warden at level 3', '11'],
@@ -94,13 +94,13 @@ for (const size of SIZES) {
       await expect(mire.locator('.breakdown-sheet__quiet')).toHaveCount(1);
       expect(await layoutProblems(page)).toEqual([]);
       await mire.screenshot({ path: `test-results/layout-screens/42-25-held-${size.name}-${scheme}.png` });
-      await mire.getByRole('button', { name: 'Got it' }).click();
+      await mire.getByRole('button', { name: 'Close', exact: true }).click();
 
       const fever = await openSheet(page, /^Fever 13, 1 against venom/);
       expect((await rowsOf(fever, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: +14 from Bog folk, +1 from Lantern Warden', number: '→ 1', onFirstLine: true, atRight: true });
       await expect(fever.locator('.breakdown-sheet__row--at-times').first().locator('.breakdown-sheet__quiet')).toHaveText('no lower than 1');
       await fever.screenshot({ path: `test-results/layout-screens/42-26-fifth-${size.name}-${scheme}.png` });
-      await fever.getByRole('button', { name: 'Got it' }).click();
+      await fever.getByRole('button', { name: 'Close', exact: true }).click();
 
       const barrow = await openSheet(page, /^Barrow 15, 21 against venom/);
       expect((await rowsOf(barrow, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: −6 from Bog folk', number: '→ 21' });
@@ -110,12 +110,12 @@ for (const size of SIZES) {
     });
 
     test(`42-20's messy data: a long condition wraps at its spaces, its number on the first line (${size.name}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'savesmessy', size.width, size.height, scheme);
+      await openNewP1(page, 'savesmessy', size.width, size.height, scheme);
       const wisps = await openSheet(page, /^Wisps 14/);
       const row = (await rowsOf(wisps, 'at-times'))[0]!;
       expect(row).toMatchObject({ number: '→ 12', onFirstLine: true, atRight: true });
       expect(row.words).toContain('barrow-lights and will-o’-the-wisps');
-      await wisps.getByRole('button', { name: 'Got it' }).click();
+      await wisps.getByRole('button', { name: 'Close', exact: true }).click();
       // The word too wide for any tile breaks inside itself on the sheet as well, nothing past the screen.
       const barrow = await openSheet(page, /^Barrow 15/);
       expect((await rowsOf(barrow, 'at-times'))[0]).toMatchObject({ number: '→ 12', atRight: true });

@@ -19,7 +19,9 @@ const grid = (w: RowWorld) => {
     id: 'grid-cellar', campaign_id: w.campaignId, place_id: 'place-cellar', asset_id: 'asset-cellar-map', width: 10, height: 8, feet: 5, pixels: 70,
     walls: [], doors: [], view_asset_id: null, replaced: false, undone: false, version: 1, created_by: w.gm.id, created_at: AT, updated_at: AT,
   });
-  w.fake.tables.assets.push({ id: 'asset-cellar-view', campaign_id: w.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'users', visible_to: [], created_at: AT });
+  // Its file stored and not shown yet: the tie shows it (#1925).
+  w.fake.tables.assets.push({ id: 'asset-cellar-view', campaign_id: w.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'gm', visible_to: [], created_at: AT });
+  w.fake.files.set(`${w.campaignId}/asset-cellar-view`, new Blob(['a copy'], { type: 'image/png' }));
 };
 
 /** A room of the cellar's grid revealed to the players. */
@@ -35,7 +37,7 @@ export const DUNGEON_MAP_ROW_CASES: RowCase[] = [
   }, { table: 'level_grids' }),
   rowCase("the GM sends a group a level's fogged view", setLevelView, 'gm', (w) => {
     grid(w);
-    return { campaignId: w.campaignId, gridId: 'grid-cellar', group: 1, assetId: 'asset-cellar-view' };
+    return { campaignId: w.campaignId, gridId: 'grid-cellar', group: 1, assetId: 'asset-cellar-view', asOf: 0 };
   }, { table: 'level_grid_views' }),
   rowCase('the GM moves the party along a path', stepParty, 'gm', (w) => {
     grid(w);

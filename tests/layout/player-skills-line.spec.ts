@@ -1,35 +1,25 @@
 // The Skills heading's roll line and a skill's figure (plan test-feedback-2026-11-19 rows C13 and C14; tfs-2, tfs-3;
 // page M1, approved 2026-11-19), on the shared P1-like character with a roll for skills and three more skills
-// (`layout.html?as=player&p1=skills`, src/testing/layoutP1Character.ts). Purposes:
-//   The Skills heading's row carries the d6's glyph and "Roll d6: target or higher succeeds.", inside the screen, on a
-//   tablet and on a 375 px phone, in light and dark.
-//   A skill rolled the target or higher reads "N+ on", the die's glyph, "dN" on one line, the glyph between the words;
+// (`layout.html?as=player&p1=skills`, src/testing/layoutP1Character.ts), on the full sheet's own page (the Player tab's
+// own list went with #1850). Purposes:
+//   The Skills heading's row carries the d6's glyph and "Roll d6: target or higher succeeds.", inside a 375 px phone's
+//   screen, in light and dark.
+//   A skill rolled the target or higher reads "N+ on", the die's glyph, "1dN" on one line (#2532), the glyph between the words;
 //   a long skill name wraps beside its figure and the figure never wraps; the pack's other styles ("2-in-6", "35%")
 //   keep the glyph before the figure.
 //   A skill on another die reads "1-in-N" (#526): a long-named d8 skill "1-in-8", its glyph before the figure, the
 //   name wrapping beside it on a phone and the figure on one line; a d10 skill "2-in-10".
-//   The full sheet's own page shows the same line and figures.
 //   No text under 14 px, no sideways scroll, every row a 44 px target and no serious accessibility problem in Skills.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
-const SIZES = [
-  { name: 'tablet', width: 1180, height: 820 },
-  { name: 'phone', width: 375, height: 812 },
-] as const;
+const PHONE = { width: 375, height: 812 };
 const SCHEMES = ['light', 'dark'] as const;
 const LINE = 'Roll d6: target or higher succeeds.';
 const LONG = 'Finding the way through fen and reed-bed';
 const LONG_D8 = 'Reading the eel-runs under the black water at night';
-
-async function openPlayer(page: Page) {
-  await page.goto('/layout.html?as=player&p1=skills');
-  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.getByRole('region', { name: 'Skills' })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -83,8 +73,8 @@ async function checkRow(skills: Locator, name: RegExp, parts: string[], glyphAt:
 async function checkSkills(page: Page, width: number) {
   const skills = page.getByRole('region', { name: 'Skills' });
   await checkHeading(skills, width);
-  await checkRow(skills, /^Hark, .*6 or more on d6: where it comes from$/, ['6+ on', 'd6'], 1, width);
-  const long = await checkRow(skills, new RegExp(`^${LONG} 6 or more on d6: where it comes from$`), ['6+ on', 'd6'], 1, width);
+  await checkRow(skills, /^Hark, .*6 or more on d6: where it comes from$/, ['6+ on', '1d6'], 1, width);
+  const long = await checkRow(skills, new RegExp(`^${LONG} 6 or more on d6: where it comes from$`), ['6+ on', '1d6'], 1, width);
   // On a phone the long name wraps beside the figure; the figure stays on one line.
   if (width < 600) expect(long.row.height).toBeGreaterThan(long.value.height * 1.5);
   await checkRow(skills, /^Forage 2-in-6: where it comes from$/, ['2-in-6'], 0, width);
@@ -99,28 +89,20 @@ for (const scheme of SCHEMES) {
   test.describe(`the Skills line and figures (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    for (const size of SIZES) {
-      test(`the heading's line and "N+ on d6" (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
-        await page.setViewportSize({ width: size.width, height: size.height });
-        await openPlayer(page);
-        const skills = await checkSkills(page, size.width);
-        await skills.screenshot({ path: `test-results/layout-screens/526-skills-${size.width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await noSidewaysScroll(page)).toBe(true);
-        expect(await accessibilityProblems(page, 'section[aria-label="Skills"]')).toEqual([]);
-      });
-    }
-
-    test(`the full sheet's own page shows the same (phone, 375 px, ${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
-      await openPlayer(page);
+    test(`the full sheet's own page: the heading's line and "N+ on 1d6" (phone, 375 px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: PHONE.width, height: PHONE.height });
+      await page.goto('/layout.html?as=player&p1=skills');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await expect(page.locator('.player-page .score-row').first()).toBeVisible();
       // The full sheet's own page from the menu: the Player tab's row is gone (tfr-5).
       await openFullSheetFromMenu(page);
       await expect(page.getByRole('region', { name: 'Level' })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      await checkSkills(page, SIZES[1].width);
+      const skills = await checkSkills(page, PHONE.width);
+      await skills.screenshot({ path: `test-results/layout-screens/526-skills-${PHONE.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await noSidewaysScroll(page)).toBe(true);
+      expect(await accessibilityProblems(page, 'section[aria-label="Skills"]')).toEqual([]);
     });
   });
 }

@@ -103,7 +103,8 @@ describe("adding a level's map file (82-7)", () => {
     await user.click(within(dialog).getByRole('button', { name: 'Use this map' }));
     await screen.findByText('Map added (hidden): Ground floor');
     const copy = world.tables.assets.find((a) => a.kind === 'map')!;
-    expect(copy.visibility).toBe('gm');
+    // It is the file's picture, no map of the pack (hard rule 5: the eye of a level's map goes by this).
+    expect(copy).toMatchObject({ visibility: 'gm', map_entry_id: null });
     expect(world.tables.places[0]?.map_asset_id).toBe(copy.id);
     const grid = world.tables.level_grids[0]!;
     expect(grid).toMatchObject({ place_id: place.id, asset_id: copy.id, width: 24, height: 16, feet: 5, pixels: 100, undone: false });
@@ -133,7 +134,7 @@ describe("adding a level's map file (82-7)", () => {
     await user.click(within(dialog).getByRole('button', { name: line }));
     const info = await screen.findByRole('dialog', { name: 'Use it as a picture' });
     expect(within(info).getByText(line)).toBeTruthy();
-    await user.click(within(info).getByRole('button', { name: 'Got it' }));
+    await user.click(within(info).getByRole('button', { name: 'Close' }));
     await user.click(within(dialog).getByRole('button', { name: 'Use it as a picture' }));
     await screen.findByText('Map added (hidden): Ground floor');
     expect(world.tables.places[0]?.map_asset_id).toBeTruthy();

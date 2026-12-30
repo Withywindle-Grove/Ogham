@@ -6,8 +6,9 @@
 //      overview stays open and its load doesn't move; nothing opens in place; nothing runs past the screen, nothing is
 //      under 14 px, and it passes the accessibility check. Escape closes the Encumbrance pop-up alone and focus is back on
 //      the burden.
-//   2. In creation's Gear step (?gear=1, a kit taken), the same tap opens the same pop-up in the same form, and the
-//      step under it doesn't move; Escape closes it and focus is back on the burden.
+//   2. In creation's Gear step (?gear=1, a kit taken), the same tap opens Load to read (#1885; page 100, 100-P24): the
+//      levels and every thing by weight, with no minus, and the step under it doesn't move; Escape closes it and focus is
+//      back on the burden.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -53,13 +54,13 @@ async function toGear(page: Page) {
   await page.getByRole('checkbox', { name: "Pick Warden's kit" }).click();
 }
 
-/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading, "Got it"), as on the Player tab. */
+/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading), as on the Player tab. */
 async function expectBurden(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveClass(/\bdialog--sheet\b/);
   await expect(dialog).toHaveClass(/\bdialog--book\b/);
-  await expect(dialog.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
   await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
   await expect(page.locator('.pack__explain')).toHaveCount(0);
@@ -72,7 +73,8 @@ for (const size of [
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`GM's overview: the burden opens its levels in a pop-up of its own form, over the overview (${size.name}, ${scheme})`, async ({ page }) => {
-      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm');
+      // A hireling's: a character's circle opens their Player tab (SB25; #1797).
+      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm&hireling=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
       const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
@@ -96,7 +98,7 @@ for (const size of [
       await expect(tier).toBeFocused();
     });
 
-    test(`Creation's Gear step: the burden opens the same pop-up and the step doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`Creation's Gear step: the burden opens Load to read and the step doesn't move (${size.name}, ${scheme})`, async ({ page }) => {
       await setUp(page, size.width, size.height, scheme, '/layout.html?as=new&gear=1');
       await toGear(page);
       const tier = page.locator('.gear-tally__load .pack__tier');
@@ -105,7 +107,11 @@ for (const size of [
       await tier.scrollIntoViewIfNeeded();
       const load = await placeOf(page.locator('.gear-tally__load'));
       await tier.click();
-      const dialog = await expectBurden(page);
+      const dialog = page.getByRole('dialog', { name: 'Load', exact: true });
+      await expect(dialog.locator('.load-level')).toHaveCount(3);
+      await expect(dialog.locator('.load-level--mine')).toHaveCount(1);
+      expect(await dialog.locator('.load-things .thing-row').count()).toBeGreaterThan(1);
+      await expect(dialog.locator('.load-things button')).toHaveCount(0);
       expect(await placeOf(page.locator('.gear-tally__load'))).toEqual(load);
       expect(await smallestText(dialog)).toBeGreaterThanOrEqual(14);
       expect(await layoutProblems(page)).toEqual([]);

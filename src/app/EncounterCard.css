@@ -1,10 +1,5 @@
-/* The encounter card's own rules (sf-4; page 44; es-2, page 78): EncounterMetCard.tsx, EncounterWaiting.tsx and
- * ReminderCard.tsx import this file, so the card keeps its look wherever it is drawn (the gallery too; #1068). How the
- * "Waiting for you" panel holds the card stays in WaitingForYou.css. Tokens only. */
-
-/* An encounter, open: the one card (sf-4; page 44, EN1 B to D, EN4 C): "An encounter", the row's words at body size,
-   its detail rows, the picked line with "Change…", then its three answers on one row. Where no panel shows (a town)
-   it keeps the strip's card rule above it. */
+/* What is left of the encounter card since the encounter panel took its place (EncounterPanel.css; #1679): the heading of
+ * a check that is due (ReminderCard.tsx) and the block that fades (EncounterCardReturn.tsx). Tokens only. */
 .waiting-encounter__title {
   margin: 0;
   font-family: var(--font-heading);
@@ -13,101 +8,7 @@
   line-height: var(--line-heading);
 }
 
-.waiting-encounter__line {
-  margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-
-/* The card measures its own width, so its answers can stand one under another where three can't share a row (a
-   tablet's narrow right column). */
-.waiting-encounter {
-  container: encounter-card / inline-size;
-}
-
 /* The card as one block, for its fade when a tap on it went back (ST4, #1237; pst-8, `ValueReturn`): no box of its own. */
 .waiting-encounter__return {
   display: block;
 }
-
-/* In a card narrower than two buttons beside each other, the buttons' row stands one under another, each the card's
-   width, as it did before #1130 (`EncounterButtons`, EncounterMetCard.tsx). The row is a button group (la-4), which
-   also turns into its list by itself where a word doesn't fit its share (the Larger text). */
-@container encounter-card (max-width: 280px) {
-  .waiting-encounter > .waiting-encounter__answers {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* The head (F-059; 92-12): "An encounter" at the left, the reveal's eye at the right, level with it. */
-.waiting-encounter__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* What was picked, a quiet line, with "Change ›" (the quiet link) at its end (EN1 B; F-059). */
-.waiting-encounter__picked {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.waiting-encounter__picked > .scene-card__note {
-  flex: 1;
-  min-width: 0;
-}
-
-/* The results (es-2; page 78, 78-4, 78-5 C and D, 78-P4): one a line, the step's plain name at the left in the quiet
-   14 px, as long as the longest, and the result at the right in ink, wrapping under its own column (78-5 C). */
-.waiting-encounter__results {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0 var(--space-4);
-  margin: 0;
-}
-
-.waiting-encounter__result {
-  display: contents;
-}
-
-.waiting-encounter__result > dt {
-  align-self: baseline;
-  padding-block: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-}
-
-.waiting-encounter__result > dd {
-  align-self: baseline;
-  margin: 0;
-  padding-block: var(--space-1);
-  color: var(--ink);
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-
-/* The buttons' row (`EncounterButtons`; F-059's tiers, 92-12 and 92-12b): each button its column's width and the
-   row's height. Again is the small secondary, no mark (es-2; 78-4); Done (78-4, 78-P4; sitting C fix 2) and Start
-   encounter are plain buttons, the icon beside the word, at their tier's own size, as 92-12 and 92-12b draw them. */
-.waiting-encounter__answers > .waiting-encounter__start,
-.waiting-encounter__answers > .waiting-encounter__again,
-.waiting-encounter__answers > .waiting-encounter__done {
-  align-self: stretch;
-  justify-self: stretch;
-  inline-size: 100%;
-}
-
-.waiting-encounter__picked > button,
-.waiting-encounter__awake {
-  flex: none;
-}
-

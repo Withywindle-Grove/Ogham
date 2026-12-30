@@ -6,6 +6,7 @@
 // `yields`; `camp.cooking` is final (ruled 2026-11-01, engine reconcile ⚑ 1). Weather tags are read once, by
 // modes.ts `readWeather`. Every shape lives in this file, so a rename is one edit here. Reading is forgiving like modes.ts:
 // a shape that can't be read is left out, never a failure. Pure.
+import { plainWords } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
@@ -14,7 +15,7 @@ const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(va
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.length > 0) : []);
 /** One id or a list of ids. */
 const idList = (value: unknown): string[] => (text(value) ? [value as string] : strings(value));
-const noteOf = (data: Record<string, unknown>) => text(data.note) ?? text(data.notes);
+const noteOf = (data: Record<string, unknown>) => plainWords(data.note) ?? plainWords(data.notes);
 
 /**
  * A route the party can follow (S2): Wild, Road, Track, a river downstream… Confirmed: `movement.routes`

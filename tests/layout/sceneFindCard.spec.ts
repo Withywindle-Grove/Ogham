@@ -4,8 +4,8 @@
 //   1. On the Scene the find card stands in the prompt slot, last in it, and nowhere else on the tab, at 375 px and at
 //      1180 px (where the other tabs put it at the head of the right column); no sideways scrolling, every target 44 px,
 //      readable text, no serious accessibility problem, in light and dark.
-//   2. With a call due too, the find card shows and the call card does not; after the find's "Got it" the call card
-//      stands in the same place, and a keyboard's focus moves to its "Got it".
+//   2. With calls due too, the find card stands in the slot and each call is its own tile on the page (#1689), never a
+//      card behind it; after the find's "Got it" a keyboard's focus moves to the first tile's "Got it".
 // Each test saves its pictures for the pull request (the built screen beside FD1c C).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -47,19 +47,18 @@ for (const width of [375, 1180] as const) {
       });
 
       // Purpose 2.
-      test('a call waits behind the find card, and stands after its Got it', async ({ page }) => {
+      test('stands with the calls as tiles, and hands the focus to the first tile', async ({ page }) => {
         await openScene(page, 'finds=1&calls=1');
         await expect(page.locator('.find-card')).toHaveCount(1);
+        await expect(page.locator('.notice-tile')).toHaveCount(2);
         await expect(page.locator('.call-card')).toHaveCount(0);
         await page.locator('.find-card').scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/k18d-scene-find-call-waits-${width}-${scheme}.png`, fullPage: true });
+        await page.screenshot({ path: `test-results/layout-screens/k18d-scene-find-with-tiles-${width}-${scheme}.png`, fullPage: true });
         await page.getByRole('button', { name: 'Got it: New in your pack' }).focus();
         await page.keyboard.press('Enter');
         await expect(page.locator('.find-card')).toHaveCount(0);
-        const calls = page.getByRole('group', { name: 'Calls to adventure' });
-        await expect(calls.locator('.call-card')).toHaveCount(1);
-        await expect(calls.getByRole('button', { name: /^Got it: A call to adventure/ })).toBeFocused();
-        await page.screenshot({ path: `test-results/layout-screens/k18d-scene-call-after-${width}-${scheme}.png`, fullPage: true });
+        await expect(page.locator('.notice-tile').first().getByRole('button', { name: /^Got it: / })).toBeFocused();
+        await expect(page.locator('.notice-tile')).toHaveCount(2);
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

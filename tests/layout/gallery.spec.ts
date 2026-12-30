@@ -31,8 +31,10 @@ for (const size of WIDTHS) {
       test(`gallery (${size.name}, ${theme}): fits, 44px targets, 14px text, accessible`, async ({ page }) => {
         // The whole gallery is checked in one page, and it has outgrown the default 30 s (tablet dark ran out on #555 and
         // on main): a longer budget, not a fault. 300 s since 2026-11-21: on GitHub's machines the tablet-dark run ran out
-        // at 120 s on #11, #12 and #13, while every other check of theirs passed (the PC took a fraction of that).
-        test.setTimeout(300_000);
+        // at 120 s on #11, #12 and #13, while every other check of theirs passed (the PC took a fraction of that). 600 s
+        // since 2026-12-26: with the Magic tab's two sections more, tablet dark ran out at 300 s, twice in one run; in
+        // Chromium the same check took 3.1 minutes, and 2.6 on main without them.
+        test.setTimeout(600_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         // The whole page while it fits a browser's picture limit (32,767 device pixels: on a high-density screen the
@@ -55,7 +57,9 @@ for (const size of WIDTHS) {
       test(`gallery (${size.name}, ${theme}) matches the approved pictures`, async ({ page }) => {
         test.skip(!CI, 'compared in CI only: the approved pictures are drawn on Linux');
         test.skip(INTO_HELD_STACK, 'not compared on a pull request into a held stack: the stack is compared on its way to main');
-        test.setTimeout(300_000); // one picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec)
+        // One picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec). 600 s
+        // since 2026-12-29: a changed section is shot twice, not once, and PR 2319 changes 48 of a view's 69.
+        test.setTimeout(600_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -378,11 +382,11 @@ test.describe('Breakdown to-hit row', () => {
 });
 
 // The Magic section's harder states (Design, on #482), at 375 px: six spell levels wrap without clipping (level 4,
-// with none, left out); five kinds of magic take the small tabs once full size would take more than two rows, still
-// 44 px tall; a list of 11 folds after 8 with "3 more" (no "›", plan m5b-players-screens-standard D); a caster who prays with nothing prepared says so.
+// with none, left out); five kinds of magic, too long for two rows, stand one under another as the row of choices does
+// (105-3P, #2322), each 44 px tall or more; a list of 11 folds after 8 with "3 more" (no "›", plan m5b-players-screens-standard D); a caster who prays with nothing prepared says so.
 test.describe('Magic section states on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
-  test('levels wrap unclipped, five kinds use the small tabs, the fold, nothing prepared', async ({ page }) => {
+  test('levels wrap unclipped, five kinds are a list, the fold, nothing prepared', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
     const specimen = (name: string) => page.locator('.gallery__specimen').filter({ has: page.getByText(name, { exact: true }) });
     const levels = specimen('Magic, six spell levels with level 4 at none (left out): the levels wrap, nothing clipped');
@@ -394,12 +398,15 @@ test.describe('Magic section states on a phone', () => {
     for (const box of boxes) expect(box!.x + box!.width).toBeLessThanOrEqual(stage.x + stage.width + 0.5);
     expect(new Set(boxes.map((b) => Math.round(b!.y))).size).toBeGreaterThan(1);
 
-    const kinds = specimen('Magic, five kinds: past two rows at full size the tabs take the small size').getByRole('group', { name: 'Kinds of magic' }).getByRole('button');
+    const kinds = specimen('Magic, five kinds: the tabs on one line on a tablet, a list on a phone').getByRole('group', { name: 'Kinds of magic' }).getByRole('button');
     await expect(kinds).toHaveText(['Spell book: 2', 'Prepared: 1', 'Glamours: 1', 'Runes: 1', 'Knacks: 1']);
+    const tops = new Set<number>();
     for (const tab of await allOf(kinds, { atLeast: 1 })) {
-      await expect(tab).toHaveClass(/button-secondary--small/);
-      expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+      const box = (await tab.boundingBox())!;
+      tops.add(Math.round(box.y));
+      expect(box.height).toBeGreaterThanOrEqual(43.5);
     }
+    expect(tops.size).toBe(5);
 
     const long = specimen('Magic, a list of 11 folds after 8');
     await expect(long.getByRole('heading', { name: 'Fen tricks: 11' })).toBeVisible();
@@ -422,14 +429,15 @@ test.describe('Magic section states on a phone', () => {
   });
 });
 
-// On a tablet the same five kinds fit two rows at full size: no small tabs.
+// On a tablet the same five kinds stand on one line.
 test.describe('Magic section tabs on a tablet', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
-  test('five kinds keep the full-size tabs', async ({ page }) => {
+  test('five kinds stand on one line', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
-    const kinds = page.locator('.gallery__specimen').filter({ has: page.getByText('Magic, five kinds: past two rows at full size the tabs take the small size', { exact: true }) }).getByRole('group', { name: 'Kinds of magic' }).getByRole('button');
+    const kinds = page.locator('.gallery__specimen').filter({ has: page.getByText('Magic, five kinds: the tabs on one line on a tablet, a list on a phone', { exact: true }) }).getByRole('group', { name: 'Kinds of magic' }).getByRole('button');
     await expect(kinds).toHaveCount(5);
-    for (const tab of await kinds.all()) await expect(tab).not.toHaveClass(/button-secondary--small/);
+    const tops = await kinds.evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
   });
 });
 

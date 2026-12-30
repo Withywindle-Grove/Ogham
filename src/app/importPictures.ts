@@ -4,7 +4,7 @@ import type { Db } from '../core/supabase.ts';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { ReadPack } from '../modules/library/packFile.ts';
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
-import { addPackPicture, PICTURE_LOST, type PackPicture } from '../modules/library/packPictures.ts';
+import { addPackPicture, PICTURE_LOST, type PackPictureType } from '../modules/library/packPictures.ts';
 import { sheetPictures, type SheetPicture } from '../modules/library/printedSheet.ts';
 import { MAX_INPUT_BYTES, PhotoError, shrinkArt, shrinkMap, shrinkSheet } from './image.ts';
 import type { ChosenBundle } from './packImport.ts';
@@ -29,6 +29,8 @@ export interface PictureOut {
   /** The map's title, the creature or person the picture is of, or which page of the printed sheet it is. */
   name: string;
   kind: 'map' | 'picture' | 'sheet';
+  /** What the pack says it is, kept with its file. */
+  type: PackPictureType;
   why: WhyOut;
 }
 
@@ -62,14 +64,14 @@ function picturesOf(pack: ReadPack): { maps: PackMap[]; art: Named[]; pages: Nam
   const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
   const art = (pack.art ?? []).map((picture): Named => {
     const of = pack.entries.find((entry) => entry.data.imageId === picture.id);
-    return { id: picture.id, file: picture.file, name: of?.name || picture.title || picture.file, kind: 'picture' };
+    return { id: picture.id, file: picture.file, name: of?.name || picture.title || picture.file, kind: 'picture', type: picture.type };
   });
   const order = sheetPictures(pack.entries).map(({ id }) => id);
-  const pages = (pack.sheet ?? []).map(({ id, file }): Named => ({ id, file, name: `Page ${order.indexOf(id) + 1} of the printed sheet`, kind: 'sheet' }));
+  const pages = (pack.sheet ?? []).map(({ id, file }): Named => ({ id, file, name: `Page ${order.indexOf(id) + 1} of the printed sheet`, kind: 'sheet', type: 'sheet' }));
   return { maps, art, pages };
 }
 
-const namedMap = (map: PackMap): Named => ({ id: map.id, file: map.file, name: map.title, kind: 'map' });
+const namedMap = (map: PackMap): Named => ({ id: map.id, file: map.file, name: map.title, kind: 'map', type: 'map' });
 
 /** Why one picture wasn't kept, and what to say when it was picked by hand. */
 interface NotKept {
@@ -78,10 +80,7 @@ interface NotKept {
 }
 
 /** How each kind of picture is made smaller before it is kept. */
-const SHRINK: Record<PackPicture['kind'], (file: Blob) => Promise<Blob>> = { map: shrinkMap, art: shrinkArt, sheet: shrinkSheet };
-
-/** A picture's kind as the pack keeps it: "picture" is this list's word for art. */
-const kept = ({ id, kind }: Pick<Named, 'id' | 'kind'>): PackPicture => ({ id, kind: kind === 'picture' ? 'art' : kind });
+const SHRINK: Record<PackPictureType, (file: Blob) => Promise<Blob>> = { map: shrinkMap, crop: shrinkArt, art: shrinkArt, sheet: shrinkSheet };
 
 /** The same picture: a page may have a map's or an art picture's id. */
 const same = (a: Pick<Named, 'id' | 'kind'>, b: Pick<Named, 'id' | 'kind'>): boolean => a.id === b.id && a.kind === b.kind;
@@ -90,21 +89,21 @@ const same = (a: Pick<Named, 'id' | 'kind'>, b: Pick<Named, 'id' | 'kind'>): boo
  * Keeps one picture with the pack: a map made smaller as a place's map is (mc-32), a creature's or a person's to
  * 1600 px (07 §9), a printed sheet's page to 3508 px, then stored (library.addPicture). Null once it is kept, else why not.
  */
-async function savePicture(db: Db, user: CurrentUser, saved: SavedPack, picture: PackPicture, file: Blob, shrink = SHRINK[picture.kind]): Promise<NotKept | null> {
+async function savePicture(db: Db, user: CurrentUser, saved: SavedPack, picture: Pick<Named, 'id' | 'type'>, file: Blob, shrink = SHRINK[picture.type]): Promise<NotKept | null> {
   let image: Blob;
   try {
     image = await shrink(file);
   } catch (problem) {
     return { why: file.size > MAX_INPUT_BYTES ? 'tooLarge' : 'unreadable', message: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE };
   }
-  const sent = await runCommand(registry, db, user, addPackPicture, { packId: saved.id, ownerUserId: saved.ownerUserId, picture: { kind: picture.kind, id: picture.id }, image });
+  const sent = await runCommand(registry, db, user, addPackPicture, { packId: saved.id, ownerUserId: saved.ownerUserId, mapId: picture.id, type: picture.type, image });
   if (sent.ok) return null;
   const { message } = sent;
   return { why: message === PACK_PICTURE_TOO_LARGE ? 'tooLarge' : message === typeRefusedWords('saved') ? 'unreadable' : 'lost', message };
 }
 
 /** Keeps one picture the bundle holds with the pack: null once kept, else why not. One it doesn't hold is never sent. */
-async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: PackPicture & { file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<WhyOut | null> {
+async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: Named, shrink?: (file: Blob) => Promise<Blob>): Promise<WhyOut | null> {
   const read = bundle.picture(picture.file);
   if (!read) return 'absent';
   const type = PICTURE_TYPES[picture.file.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/jpeg';
@@ -141,7 +140,7 @@ export async function savePackPictures(
   const missingSheet: SheetPicture[] = [];
   let lost = 0;
   const keep = async (picture: Named): Promise<boolean> => {
-    const why = lost >= LOST_IN_A_ROW && bundle.picture(picture.file) ? 'lost' : await saveFromBundle(db, user, saved, bundle, { ...kept(picture), file: picture.file }, shrink);
+    const why = lost >= LOST_IN_A_ROW && bundle.picture(picture.file) ? 'lost' : await saveFromBundle(db, user, saved, bundle, picture, shrink);
     if (why === 'lost') lost += 1;
     else if (why === null) lost = 0;
     if (why === 'absent' && picture.kind === 'sheet') missingSheet.push({ id: picture.id, file: picture.file });
@@ -196,7 +195,7 @@ export async function addPicked(db: Db, user: CurrentUser, now: ImportedPack, fi
   if (picked.length === 0) return { found, out, message: message ?? `None of those is a missing picture. Pick ${wanted.map((picture) => picture.file).join(', ')}.` };
   const maps = picturesOf(now.pack).maps;
   for (const { picture, file } of picked) {
-    const problem = await savePicture(db, user, now.saved, kept(picture), file);
+    const problem = await savePicture(db, user, now.saved, picture, file);
     if (problem) {
       message = problem.message;
       continue;

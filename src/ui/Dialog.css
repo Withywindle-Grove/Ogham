@@ -14,22 +14,42 @@
 /* Pop-ups fit the screen (FX2-7, #748; item 11; frame 72-B3, approved 2026-12-07): every form but the full screen is
    never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
    as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
-   (below); `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
+   (below); `--dialog-pad`, `--dialog-pad-side` and `--dialog-pad-foot` the space inside it at the top, the sides and the
+   foot; `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
 .dialog {
   --dialog-ground: var(--popup);
-  --dialog-pad-end: var(--pad);
+  --dialog-pad: var(--pad);
+  --dialog-pad-side: var(--pad);
+  --dialog-pad-foot: var(--pad);
+  --dialog-pad-end: var(--dialog-pad-foot);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
   max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--pad) var(--pad) var(--dialog-pad-end);
+  padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
   background: var(--dialog-ground);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
   outline: none;
+}
+
+/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene,
+   and on 2026-12-29 the built "Remove Sam?" of the Players page with it (#2453); every other pop-up keeps `--pad`. */
+.dialog--scene {
+  --dialog-pad: calc(var(--space-4) + var(--space-1));
+  --dialog-pad-side: var(--space-5);
+  --dialog-pad-foot: var(--space-5);
+}
+
+@media (max-width: 699px) {
+  .dialog--scene {
+    --dialog-pad: var(--space-4);
+    --dialog-pad-side: var(--space-4);
+    --dialog-pad-foot: calc(var(--space-5) + var(--space-1));
+  }
 }
 
 /* The title and Close (✕) on one line, Close at the top right (tf-8). */
@@ -40,50 +60,25 @@
   gap: var(--space-2);
   margin-block-start: calc(0px - var(--space-2));
   margin-inline-end: calc(0px - var(--space-2));
-  /* Air between the title and the sheet's first line, usually its small line (mc-42a: "crowded at the top"), on every
-     sheet: the card's gap plus one step. On the head itself, so no later rule on the first line takes it away. */
-  margin-block-end: var(--space-1);
-}
-
-/* A head that holds the book's heading (an entry's name): the card's 8 px gap alone under it, so a two-line name keeps
-   that distance from what follows (finding 4 of page 70, frames A1 and F3). */
-.dialog__head:has(> .book-heading, > .dialog__titles > .book-heading) {
-  margin-block-end: 0;
 }
 
 /* The head stays in view (FX2-7): when the words scroll inside the card, its name and ✕ stay at its top, on the card's
    colour, over the words. It reaches up through the card's top padding (and fills it again), so where it stands
-   unscrolled is unchanged. */
+   unscrolled is unchanged. Its colour goes on 12 px past each side, as the foot's does, so the shadow of a raised tile
+   that scrolls under it does not show beside it (#2325). */
 .dialog:not(.dialog--preview) > .dialog__head {
   position: sticky;
-  top: calc(0px - var(--pad));
+  top: calc(0px - var(--dialog-pad));
   z-index: 2;
-  margin-block-start: calc(0px - var(--pad));
-  padding-block-start: calc(var(--pad) - var(--space-2));
+  margin-block-start: calc(0px - var(--dialog-pad));
+  padding-block-start: calc(var(--dialog-pad) - var(--space-2));
   background: var(--dialog-ground);
+  box-shadow:
+    var(--space-3) 0 var(--dialog-ground),
+    calc(0px - var(--space-3)) 0 var(--dialog-ground);
 }
 
-/* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words
-   start as far under the card's top as a title does, so their first line stands beside the ✕. */
-.dialog__head--untitled {
-  margin-block-end: 0;
-}
-
-.dialog__lead {
-  flex: 1;
-  min-width: 0;
-  padding-block-start: var(--space-2);
-}
-
-.dialog__lead > :first-child {
-  margin-block-start: 0;
-}
-
-.dialog__lead > :last-child {
-  margin-block-end: 0;
-}
-
-/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
+/* The foot stays in view (FX2-7): the card's last row of buttons (a reading pop-up's too), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
 .dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
@@ -93,13 +88,17 @@
   margin-block-end: calc(0px - var(--dialog-pad-end));
   padding-block-end: var(--dialog-pad-end);
   background: var(--dialog-ground);
+  box-shadow:
+    var(--space-3) 0 var(--dialog-ground),
+    calc(0px - var(--space-3)) 0 var(--dialog-ground);
 }
 
 /* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
-   draws it, so the words are seen to go on under it. Got it's foot too: cef-7 took its rule away only where nothing
-   scrolls under it (Francis, 9 Dec, decision card: a long Got it pop-up gets the line, as FX2-7 gives every other). */
+   draws it, so the words are seen to go on under it. A reading pop-up's foot too: cef-7 took its rule away only where nothing
+   scrolls under it (Francis, 9 Dec, decision card: a long pop-up to read gets the line, as FX2-7 gives every other). */
 .dialog--overflows > .dialog__actions:last-child,
 .dialog--overflows > :last-child > .dialog__actions:last-child {
+  margin-block-start: 0;
   padding-block-start: var(--space-2);
   border-block-start: var(--line-hair) solid var(--rule);
 }
@@ -111,8 +110,58 @@
   overflow-wrap: anywhere;
 }
 
+/* Variant "First row" (#1742, #2321): what stands in the title's place takes what the ✕ leaves. */
+.dialog__first-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Two or more controls in it, on one line. */
+.dialog__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A field alone in it is as wide as the row. */
+.dialog__first-row > .field__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+/* Words in it: their first line level with the ✕'s middle, as a title's is, and no margin under them (#1677). */
+.dialog__first-row > p {
+  margin: 0;
+  padding-block-start: var(--space-2);
+}
+
+/* A field's small name in it (prt-1): level with the ✕'s middle too. */
+.dialog__first-row > label > .small-name {
+  display: block;
+  padding-block: calc((var(--tap) - 1lh) / 2);
+}
+
+/* A row of choices, a way of Travel's (#1681), Rest's button (#1690), the timer's length (#1687) or Camp's two buttons (#1745), a field or a line of controls in it are taller than the ✕:
+   they keep the card's own edge above them, and the ✕ stands at their middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .button-row, .travel-row, .rest-lengths, .timers-sheet__start-row, > .dialog__first-row > :is(.stacked-group, .field__input, .dialog__line)) {
+  align-items: center;
+  padding-block-start: var(--dialog-pad);
+}
+
+/* A time row in it (#1682, 97-G3) keeps the same edge above it. The ✕ stands at its middle while it is one line, and at
+   the number's line on a phone, where the units go under it (TimeRow.css, 699 px). */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .time-row) {
+  padding-block-start: var(--pad);
+}
+
+@media (min-width: 700px) {
+  .dialog__head:has(> .dialog__first-row > .time-row) {
+    align-items: center;
+  }
+}
+
 /* Variant "Figure head" (plan dec-player-figure-sheet; mockup december/14, P7 and P7b): a figure's sheet (a save, a
-   score, armour class, attack) has its title at the save tile's size and its number large at the right, level with the
+   score, armour class, attack) has its number large at the right, level with the
    title's middle, before ✕. A long title wraps beside it; the number never breaks. */
 .dialog__head--figure {
   align-items: center;
@@ -120,7 +169,6 @@
 
 .dialog__head--figure .dialog__title {
   padding-block-start: 0;
-  font-size: var(--text-save);
 }
 
 .dialog__figure {
@@ -133,10 +181,15 @@
   white-space: nowrap;
 }
 
+/* The one title (std-5; page 105, 105-2): red, Bitter bold, 24 px, on every pop-up and full screen. The navigation drawer
+   and the short menu keep their own (prt-9; below). */
 .dialog__title {
   margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-item);
+  color: var(--book-label);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
 }
 
 /* Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053; `Dialog`'s `titleIcon`): the icon before the title's
@@ -153,73 +206,92 @@
   color: var(--ink);
 }
 
-/* Variant "Plain title" (page 32, M3f, M3f2, M3j; audit fix 4): ink, sentence case, the Sheet's title size, wherever
-   it opens (the book's pop-up scope and a reading pop-up give the others the book's red heading). */
-.dialog__title--plain {
-  color: inherit;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: var(--text-item);
+/* The title mark after an icon and a name (104-B1): 8 px after the name's last word. */
+.dialog__title-words > .embers {
+  margin-inline-start: var(--space-2);
 }
 
-/* Variant "Large title" (page 84, 84-G1, 84-H1; delta review 1 of PR 1009): ink, sentence case, 24 px, wherever it opens
-   (Magic rules, Spell lists). */
-.dialog__title--large {
-  color: inherit;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: var(--text-24);
-}
-
-/* The foot of every sheet and pop-up (ft-1, 2026-11-14, "buttons are right justified"; the approved Pack frames PK3,
-   PK5, PK10b and the shop's TW4a): a lone accent at the right at its own width, never stretched and never at the left;
-   two or more side by side, the group at the right, in code order, which is reading order and Tab order (the order
-   within the group is the screen's approved drawing; where none settles it, the accent first). It replaces tf-4's
-   full-width foot buttons. */
+/* The one foot (std-6, prt-6; page 105, 105-2, 105-R1, 105-R3; #2321): every pop-up's buttons are equal parts of one row,
+   56 px high, in the order written, the main one last, so at the right. A grid of equal shares also makes a pop-up that
+   fits its content wide enough for them. `stackFeet` (Dialog.tsx) measures the words: 20 px, then 16 px for the whole
+   foot, then a list. */
 .dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--gap);
-}
-
-/* When they don't fit one row (Dialog.tsx measures it, `stackFeet`), they stack, each at the right, in the same order
-   (B19: a long label never breaks the row): one column at the right, every button the widest one's width, so the
-   stack looks intended (Francis, 24 Nov, on #85's Take back: every stacked foot alike). A long label still wraps
-   inside the foot's width. */
-.dialog__actions.dialog__actions--stacked {
   display: grid;
-  grid-template-columns: minmax(0, max-content);
-  justify-content: end;
-  justify-items: stretch;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
 }
 
-/* A group of stacked buttons in a foot (stk-2, `StackedGroup`) stacks the same way: one column at the right, in the
-   same order, every button the widest one's width (the group's one column is its widest). */
-.dialog__actions--stacked > .stacked-group {
+/* Whatever button stands in it (primary, plain, small, stacked) takes this one size. */
+.dialog__actions > :is(.button-primary, .button-secondary) {
+  align-self: stretch;
+  box-sizing: border-box;
+  width: auto;
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-3);
+  /* Bitter bold on every page, as the title: an older page's own buttons keep their face until its redraw (prt-10). */
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  white-space: normal;
+  /* A name longer than the row breaks; it is never cut. */
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions > :is(.button-primary, .button-secondary) > * {
+  min-inline-size: 0;
+}
+
+.dialog__actions > :is(.button-primary, .button-secondary) svg {
+  flex: none;
+  inline-size: calc(var(--space-5) - var(--space-1));
+  block-size: calc(var(--space-5) - var(--space-1));
+}
+
+/* Words beside a button ("Pick 1 more"): a part of the row too, level with the buttons' middle. */
+.dialog__actions > :not(button) {
+  align-self: center;
+  min-inline-size: 0;
+}
+
+/* The words do not fit at 20 px: the whole foot takes 16 px. */
+.dialog__actions--less > :is(.button-primary, .button-secondary) {
+  font-size: var(--text-16);
+}
+
+/* Nor at 16 px: one under another, the main one last. */
+.dialog__actions--stacked {
   grid-auto-flow: row;
 }
 
-/* A plain button's own `align-self: flex-start` (buttons.css) would put it at the top or the left; a long label wraps
-   inside the foot's width. */
-.dialog__actions > .button-primary,
-.dialog__actions > .button-secondary {
-  align-self: auto;
-  max-inline-size: 100%;
+/* Only while `stackFeet` measures: every button as wide as its words on one line. */
+.dialog__actions--measure {
+  grid-auto-columns: max-content;
+  justify-content: start;
 }
 
-/* The accent at its own width, on a phone too, where every other accent button is the screen's full width (App.css).
-   A stacked accent (StackedButton) is one of these. */
-.dialog__actions > .button-primary {
-  width: auto;
+/* Variant "Near" (105-R3; Hit points): one gap under the field, with no more space over the buttons. */
+.dialog__actions--near {
+  margin-block-start: 0;
 }
 
-/* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, alone at the
-   right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
-   words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
-.dialog__got-it {
-  padding-block-start: var(--space-3);
+/* Variant "Touching" (mgt-58, prt-9; Copy a spell): Failed and Copied stand in one frame, with no space between them. */
+.dialog__actions--touching {
+  gap: 0;
+}
+
+.dialog__actions--touching > :first-child {
+  border-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.dialog__actions--touching > :last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 .dialog--preview {
@@ -259,11 +331,6 @@
   height: 520px;
 }
 
-/* The picture pop-up's title at the step the mockup draws it (M3: "The map", 24). */
-.dialog--picture .dialog__title {
-  font-size: var(--text-24);
-}
-
 /* The small line over a title (the picture pop-up's place name, "Reedmouth" over "The map"). */
 .dialog__titles {
   flex: 1;
@@ -291,8 +358,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 
   .dialog--picture.dialog--preview {
@@ -310,8 +377,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
 
@@ -329,8 +396,8 @@
     height: auto;
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding-top: var(--pad);
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: var(--dialog-pad);
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
 }
@@ -358,7 +425,19 @@
 @media (min-width: 700px) {
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
+  }
+}
+
+/* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
+.dialog__backdrop--foot {
+  align-items: flex-end;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .dialog__backdrop--foot > .dialog {
+    border-block-start: var(--line-hair) solid var(--rule);
   }
 }
 
@@ -400,33 +479,22 @@
   border-bottom: var(--line-hair) solid var(--rule);
 }
 
+/* Back (prt-7; page 105): the arrow and the word, ink, at the left of the first row; one look for a step of a run and for
+   a full screen, a 44 px target. */
 .dialog__back {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex: none;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  color: var(--ink);
-  font-size: var(--text-24);
-  line-height: 1;
-  cursor: pointer;
-}
-
-/* Close, variant "step back" (enc-22; page 65, 65-4 to 65-6, 65-12 B to D): a quiet Back (the back icon, then the word;
-   #1133 R3-52) at the head's left of a pop-up that is one step of a run, in the muted small size, with no border;
-   still a 44 px target. */
-.dialog__back--step {
+  align-items: center;
   gap: var(--space-1);
-  min-width: var(--tap);
-  padding-inline: 0 var(--space-2);
-  border: none;
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
   background: none;
-  color: var(--muted);
-  font-size: var(--text-14);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  cursor: pointer;
 }
 
 /* A head a swipe down leaves by (`onLeave`): the finger's drag is the pop-up's, never the page's scroll. */
@@ -437,7 +505,6 @@
 .dialog__title--bar {
   flex: 1;
   min-width: 0;
-  font-size: var(--text-24);
   overflow-wrap: anywhere;
 }
 
@@ -459,6 +526,33 @@
   max-width: 1024px;
 }
 
+/* Variant "Menu" (#1689; 97-P23): it drops from the top row's left end, under the row (`--top-row-h`, TopRow.tsx). */
+.dialog__backdrop--menu {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-block-start: calc(var(--top-row-h, 0px) + var(--space-5));
+}
+
+@media (min-width: 600px) {
+  .dialog__backdrop--menu {
+    padding-inline-start: var(--space-6);
+  }
+}
+
+.dialog--menu {
+  width: min(520px, 100%);
+  max-height: 100%;
+}
+
+.dialog--menu .dialog__title {
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-14);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Drawer (the phone's navigation, final drafts A11, slice E; mockup creation/17): the whole height at the left, over
    the dimmed page, clear of the notch and the home indicator. Its rows scroll inside it when they don't fit. */
 .dialog__backdrop--drawer {
@@ -475,9 +569,16 @@
   border-radius: 0;
   --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--pad) + env(safe-area-inset-top));
+  padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
   --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
+}
+
+.dialog--drawer .dialog__title {
+  color: inherit;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-item);
 }
 
 .dialog--drawer.dialog--preview {

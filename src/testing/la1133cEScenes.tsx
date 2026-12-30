@@ -17,7 +17,6 @@
 //   reminder-foot    a due card of six lines: {n} more and All done in its foot (C-6; review 5 of PR 1443)
 //   weather-roll     the players' weather roll: Enter roll with the dice (C-15)
 //   force-march-owed the players' travel card with a move still owed: Force march beside the line (C-12; review 11)
-//   rest-minimise    the rest panel where it stands in the page: Minimise with its icon (C-10)
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -26,7 +25,6 @@ import type { CampRow } from '../modules/expedition/campPlay.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { WeatherNow } from '../modules/expedition/procedure.ts';
-import type { RestFlow } from '../modules/expedition/restFlow.ts';
 import { readTable } from '../modules/expedition/tables.ts';
 import { weatherTagsFor } from '../modules/expedition/travel.ts';
 import { gettingLostOf, toTravelGroup } from '../modules/expedition/travelPlay.ts';
@@ -38,7 +36,6 @@ import { CampCard } from '../app/CampCard.tsx';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
 import { campInfo } from '../app/campView.ts';
 import { HitPanel, ReminderCard } from '../app/ReminderCard.tsx';
-import { RestPanel } from '../app/RestPrompt.tsx';
 import { EscapeRollCard, GmBasePickCard, GmRequestCard } from '../app/RequestCard.tsx';
 import type { SecretView } from '../app/secretActivity.ts';
 import { MoveDialog, TravelCard } from '../app/TravelCard.tsx';
@@ -67,7 +64,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     return <HitPanel line={wanderingCheck} rowText={null} hidden={scene === 'hit-secret'} onReveal={nothing} onSend={nothing} onClose={nothing} accent />;
   }
   if (scene === 'weather-season' || scene === 'weather-noseason') {
-    return <WeatherSheet db={db} user={user} view={{ ...waitingWeather, campaignId } as WeatherView} tables={fenSky} over="14 Reedmonth" onChanged={nothing} onClose={nothing} {...(scene === 'weather-season' ? { onWhichSeason: nothing } : {})} />;
+    return <WeatherSheet db={db} user={user} view={{ ...waitingWeather, campaignId } as WeatherView} tables={fenSky} onChanged={nothing} onClose={nothing} {...(scene === 'weather-season' ? { onWhichSeason: nothing } : {})} />;
   }
   if (scene === 'escape-enter' || scene === 'escape-sent') {
     return <EscapeRollCard request={escapeRoll(scene === 'escape-sent')} onEnter={async () => undefined} />;
@@ -104,14 +101,6 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     return <ReminderCard title="Due now" card={lines} stepSeconds={null} startedAt={null} stepWord="turn" pace="turn" {...actions} />;
   }
   if (scene === 'weather-roll') return <RollForm label="Roll d6 for the weather" die="d6" onEnter={async () => false} />;
-  if (scene === 'rest-minimise') {
-    const flow = { answered: 1, members: ['actor-reed', 'actor-moss'] } as unknown as RestFlow;
-    const lines = [
-      { id: 'actor-reed', name: 'Reed of the Long Sedge Causeway', answer: 'resting' },
-      { id: 'actor-moss', name: 'Moss', answer: 'waiting' },
-    ] as Parameters<typeof RestPanel>[0]['lines'];
-    return <RestPanel flow={flow} lines={lines} group={null} day={false} called={null} onFlip={nothing} onAll={nothing} onMinimise={nothing} onRule={nothing} />;
-  }
   if (scene === 'force-march-owed') {
     // A player's card (Moss's owner) after the GM's move that cost more than was left: 4 more tomorrow.
     const row = toTravelGroup({ id: 'travel-la1133c-e', campaign_id: campaignId, expedition_id: 'e-la1133c-e', group_number: 1, day: 0, total: 9, gm_per_day: null, pace: 'foot', spent: 9, forced: 0, terrain_id: null, route_id: null, pending_owed: 4, pending_place_name: null, pending_place_id: null, version: 1 });
@@ -141,7 +130,7 @@ const wanderingCheck = {
 const fenSky = new Map([
   ['fen-sky', readTable('fen-sky', 'Fen sky', { id: 'fen-sky', name: 'Fen sky', die: 'd8', rows: [{ roll: '1-3', result: 'Clear', tags: [] }, { roll: '4-6', result: 'Drizzle', tags: [] }, { roll: '7+', result: 'Fog', tags: [] }] })!],
 ]);
-const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, tags: {} };
+const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, daily: true, tags: {} };
 const waitingWeather = {
   kind: 'waiting',
   campaignId: 'c-la1133c-e',

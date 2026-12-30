@@ -1,5 +1,5 @@
-// The encounter card's parts bring their own stylesheet (#1068): the gallery draws them without the "Waiting for you"
-// panel, so a part that leaned on WaitingForYou.tsx's import showed Done at the plain button's size there.
+// What is left of the encounter card's stylesheet since the encounter panel (#1679), a due check's heading and the fade,
+// is brought by the parts that use it (#1068): the gallery draws them without the "Waiting for you" panel.
 import { describe, expect, it } from 'vitest';
 
 // Node's file reader is loaded by name so the app's type settings needn't include Node (as in designSystem.test.ts).

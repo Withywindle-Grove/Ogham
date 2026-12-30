@@ -2,17 +2,16 @@
 // PF1 of spec pack-format-for-the-scene (#1558; "Every reader of what changes", its gm.text line): the marks on a
 // place's book text (`id`, `aloud`, `tap`) change no printed word, and a `statLine` block reads as its words. Each
 // reader of a place's book text is fed the same invented text twice, once marked and once plain (the stat line written
-// as a paragraph of the same words), and must print the same words. The readers, found by
-// `grep -rln "bookText\|bookFold" src`: placeFacts (readPlaceFacts), PlaceFacts (BookTextBody), bookFold (bookFoldOf)
-// and GmPlacePage, which only joins those three (readPlaceFacts → bookFoldOf → BookTextBody), so its test is the chain
-// drawn whole; and the rule-text reader (ruleText.ts). Every name is invented.
+// as a paragraph of the same words), and must print the same words. The readers: placeFacts (readPlaceFacts); the GM's
+// place card (#1671), which reads the text by `bookRowsOf` and `bookCardOf` and draws it by `BookRows`, so its test is
+// that chain drawn whole; and the rule-text reader (ruleText.ts). Every name is invented.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { bookCardOf } from '../modules/expedition/bookCard.ts';
+import { bookRowsOf } from '../modules/expedition/bookRows.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readRuleText, ruleTextParagraphs, ruleTextWords } from '../modules/library/ruleText.ts';
-import type { BookDetail } from './BookDetail.tsx';
-import { bookFoldOf } from './bookFold.ts';
-import { BookTextBody } from './PlaceFacts.tsx';
+import { BookRows } from '../ui/BookRows.tsx';
 
 afterEach(cleanup);
 
@@ -61,21 +60,15 @@ describe('placeFacts (readPlaceFacts)', () => {
   });
 });
 
-describe('bookFold (bookFoldOf)', () => {
-  // Purpose: book mode's fold holds the same words with and without the marks.
-  it('folds the same words', () => {
-    const fold = (text: unknown) => bookFoldOf(readPlaceFacts(place(text)).text, null);
-    expect(fold(marked)).toEqual(fold(plain));
-  });
-});
+describe("the GM's place card (the chain it draws)", () => {
+  const nothing = () => undefined;
 
-describe('PlaceFacts (BookTextBody) and GmPlacePage (the chain it draws)', () => {
-  // Purpose: book mode on a place's card shows the same words with and without the marks, the stat line among them,
-  // and no mark's own words (no id, no "aloud", no tap's target).
+  // Purpose: the place's card shows the same words with and without the marks, the stat line among them, and no mark's
+  // own words (no id, no "aloud", no tap's target).
   it('draws the same words', () => {
     const drawn = (text: unknown) => {
-      const fold = bookFoldOf<BookDetail>(readPlaceFacts(place(text)).text, null)!;
-      const { container } = render(<BookTextBody fold={fold} />);
+      const card = bookCardOf(bookRowsOf(place(text), []));
+      const { container } = render(<BookRows card={card} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} />);
       const words = container.textContent;
       cleanup();
       return words;

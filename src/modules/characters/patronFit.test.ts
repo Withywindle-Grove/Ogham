@@ -85,11 +85,11 @@ describe('a closed patron is never asked for, and one kept from before is held',
   // to take it off; an open pick, or none for a class whose patrons are all closed, holds nothing.
   it('holds a kept closed patron, and nothing else', () => {
     const kept = { patron: { id: 'ex-bell', name: 'The Sunken Bell' } };
-    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', kept, ALIGNMENTS)).toBe("A marsh chaplain can't follow The Sunken Bell. Pick another patron.");
-    expect(patronProblemIn(all([BELL]), 'ex-chaplain', kept, ALIGNMENTS)).toBe("A marsh chaplain can't follow The Sunken Bell. Take it off.");
-    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', { patron: { id: 'ex-heron', name: 'The Still Heron' } }, ALIGNMENTS)).toBeNull();
-    expect(patronProblemIn(all([BELL]), 'ex-chaplain', {}, ALIGNMENTS)).toBeNull();
+    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', kept, ALIGNMENTS, [])).toBe("A marsh chaplain can't follow The Sunken Bell. Pick another patron.");
+    expect(patronProblemIn(all([BELL]), 'ex-chaplain', kept, ALIGNMENTS, [])).toBe("A marsh chaplain can't follow The Sunken Bell. Take it off.");
+    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', { patron: { id: 'ex-heron', name: 'The Still Heron' } }, ALIGNMENTS, [])).toBeNull();
+    expect(patronProblemIn(all([BELL]), 'ex-chaplain', {}, ALIGNMENTS, [])).toBeNull();
     // Some open, none picked: the patron is still to choose.
-    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', {}, ALIGNMENTS)).toBe('Choose a patron first: a marsh chaplain needs one before your GM can approve.');
+    expect(patronProblemIn(all([BELL, HERON]), 'ex-chaplain', {}, ALIGNMENTS, [])).toBe('Choose a patron first: a marsh chaplain needs one before your GM can approve.');
   });
 });

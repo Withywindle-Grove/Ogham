@@ -40,7 +40,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   gm = world.addPerson('priya@lantern.example', 'Priya');
   sam = world.addPerson('sam@lantern.example', 'Sam');
   campaign = world.addCampaign('The Reed Marches', gm);
@@ -147,9 +147,10 @@ describe('Give to a player (page 13)', () => {
     const player = userEvent.setup();
     render(<Root db={world.db} />);
     await player.click(await screen.findByRole('button', { name: /The Reed Marches/ }));
-    // The player's list of characters, from the character's options.
-    await player.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-    await player.click(screen.getByRole('button', { name: 'Your characters' }));
+    // The player's list of characters, the built page under ≡ (⋯ opens the pop-up, #1847).
+    await screen.findByRole('region', { name: 'Vitals' });
+    await player.click(await screen.findByRole('button', { name: 'Menu' }));
+    await player.click(await screen.findByRole('button', { name: 'Your characters' }));
     await screen.findByText('From your GM, today');
   });
 

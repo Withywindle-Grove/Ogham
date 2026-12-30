@@ -32,6 +32,7 @@ export function ImportCard({
   onRetry,
   onUndo,
   zipPicker,
+  stillShown,
 }: {
   card: ImportCardState;
   onClose: () => void;
@@ -40,6 +41,8 @@ export function ImportCard({
   onUndo: () => void;
   /** "Import the .zip…" and its hidden file input, as the screen makes them. */
   zipPicker: ReactNode;
+  /** After an Update, the line of what players still see of what it dropped (#2083; StillShown.tsx); draws nothing where there is none. */
+  stillShown?: ReactNode;
 }) {
   const left = card.state === 'done' && card.leftBehind.length > 0;
   return (
@@ -87,6 +90,7 @@ export function ImportCard({
           )}
           <p className="import-card__line">{cameInLine(card.pack)}</p>
           <Unclear notes={unclearNotes(card.pack)} />
+          {stillShown}
           <div className="import-card__foot">
             <button type="button" className={left ? 'button-secondary' : 'button-primary'} onClick={onBrowse}>
               Browse it

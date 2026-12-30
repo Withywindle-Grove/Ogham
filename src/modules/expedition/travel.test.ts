@@ -38,6 +38,8 @@ describe('reading the travel budget', () => {
       soak: { name: 'Soak', note: null, budget: -1, warn: null, icon: null },
     });
     expect(weatherTagsFor({ ...trek, pace: 'turn' }, mire)).toEqual({});
+    // The way of exploring decides, where it is known (#1663): a place explored as a Dungeon has no weather by days.
+    expect([weatherTagsFor(trek, mire, 'dungeon'), weatherTagsFor(trek, mire, 'wilderness')]).toEqual([{}, tags]);
     const old = readExploration([{ ...mireRules, weather: { tables: {}, tags: { damp: { name: 'Damp', effect: 'Fires are hard to light' } } } }]);
     expect(weatherTagsFor(old.modes[0]!, old).damp).toMatchObject({ note: 'Fires are hard to light' });
   });

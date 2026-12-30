@@ -3,8 +3,10 @@
 // in "From your setting" on the full sheet.
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
+import { situationScale, skillTargetsBySource, targetNotes, type TargetAtTimes } from '../modules/library/skillTargets.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
-import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
+import { storedScore } from '../modules/characters/scores.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
 import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
 import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
@@ -13,6 +15,7 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import { typedFigures, type TypedFigures } from '../modules/characters/typedFigures.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -37,8 +40,10 @@ export interface SettingFilled {
   notes: Record<string, string>;
   /** What the race says: a save's bonus by CON or its `saveBonus`, a skill target in a situation (fills.ts raceNotes). */
   raceNotes: Record<string, string>;
-  /** What the class says: its `saveBonus` (cs-7). */
+  /** What the class says and the race does not: its `saveBonus` (cs-7), a skill target in a situation (#2532). */
   classNotes: Record<string, string>;
+  /** The skill targets that count in a situation, by the skill's id: one for each situation, the better (skillTargets.ts). */
+  skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best`, by its id (ga-4; the Skills list's one row, plf-1). */
   bests: Record<string, BestFill>;
 }
@@ -52,19 +57,20 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const hooks = setting.all.filter((e) => e.kind === 'hook').map((e) => e.data);
   const klass = entry('class', character.classRef);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass);
-  // The attack figure follows the campaign's AC style (A4, bq3-13).
-  // Only when the setting says which way AC runs; otherwise the class's figure as it gives it.
+  const raceIds = idsOfRef(setting.all, 'race', character.raceRef);
+  const race = raceDataAsPlayed(entry('race', character.raceRef), raceIds, klass);
+  // The attack figure follows the campaign's AC style (A4, bq3-13), only when the setting says which way AC runs.
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
   const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
-  // Movement, skills and save modifiers the race and the rules set give (ct3-10, ct3-12a).
-  // The level, for a skill's chance that rises by level (A-D3).
-  const skillsFor = { klass, race, classRef: character.classRef, raceRef: character.raceRef, level: character.level };
+  // Movement, skills and save modifiers from the race and rules set (ct3-10, ct3-12a); the level for a chance by level (A-D3).
+  const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level };
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
-  const ofRace = joinNotes(raceNotes(race, character.scores), saveBonusNotes(race, saveKeys));
-  const ofClass = saveBonusNotes(klass, saveKeys);
-  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
+  const scaleOf = situationScale(setting.rulesSets, klass);
+  const targets = skillTargetsBySource(scaleOf, race, klass, filled);
+  const ofRace = joinNotes(raceNotes(race, character.scores, targets.ofRace, scaleOf), saveBonusNotes(race, saveKeys));
+  const ofClass = joinNotes(saveBonusNotes(klass, saveKeys), targetNotes(targets.ofClass, scaleOf));
+  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, skillTargets: targets.all, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
 }
 
 /**
@@ -99,18 +105,15 @@ export function characterClassAc(setting: CampaignSetting, character: Pick<FillF
 
 /** A character's scores: from its fields named like the setting's abilities, or else as recorded at creation. */
 export function scoresOf(setting: CampaignSetting, fields: unknown, creation: unknown): Record<string, number> {
-  const keys = abilityKeys(setting.rulesSets);
-  const values = isRecord(fields) ? fields : {};
-  const made = isRecord(creation) && isRecord(creation.scores) ? creation.scores : {};
   return Object.fromEntries(
-    keys.flatMap((k) => {
-      const field = Object.keys(values).find((key) => holdsAbility(key, k) && typeof values[key] === 'number');
-      return field ? [[k, values[field] as number]] : typeof made[k] === 'number' ? [[k, made[k] as number]] : [];
+    abilityKeys(setting.rulesSets).flatMap((k) => {
+      const score = storedScore(k, { fields, creation });
+      return score === null ? [] : [[k, score]];
     }),
   );
 }
 
-/** A figure with what the race says beside it: "6 (5 when foraging)". */
+/** A figure with what the race says beside it: "6 (5+ when foraging)". */
 export const withNote = (value: string, note: string | undefined): string => (note && value.trim() ? `${value} (${note})` : value);
 
 /** "From your setting": the filled values no campaign field shows, as label and words. */
@@ -138,8 +141,12 @@ export interface CharacterFigures {
   className: string | null;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The race whose chances count, by its id (`raceRefAsPlayed`): null when the class replaces the race's traits. */
+  chanceRaceRef: string | null;
   /** What the setting fills in (empty without a class). */
   filled: Filled;
+  /** The saves, skills and title typed over it in Edit (#1846); none without a class, as `filled` has none. */
+  typed: TypedFigures;
   /** The fields' values, with what the setting knows filling the empty ones (M4b re-test, 2026-10-26). */
   values: Record<string, unknown>;
   /** What the race says beside a figure, by fill name ("saves.D" → "+3 to the roll vs poison"); fills.ts raceNotes. */
@@ -147,6 +154,8 @@ export interface CharacterFigures {
   /** The race's and the class's part of `notes`, for a breakdown that names who says it. */
   raceNotes: Record<string, string>;
   classNotes: Record<string, string>;
+  /** The skill targets that hold only in a situation, by the skill's id (settingFills). */
+  skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best` (settingFills); the Skills list reads it (plf-1). */
   bests: Record<string, BestFill>;
   /** The same, by the campaign field that shows the figure (its `fill`). */
@@ -186,6 +195,12 @@ export interface CharacterFigures {
    * so the Race row is left out rather than guessed.
    */
   hideRace: boolean;
+}
+
+/** The title the sheet shows: the one typed in Edit (#1846), else the setting's; '' for none. */
+export function titleOf({ filled, typed }: Pick<CharacterFigures, 'filled' | 'typed'>): string {
+  const title = typed.title ?? filled.title;
+  return typeof title === 'string' || typeof title === 'number' ? String(title).trim() : '';
 }
 
 /** The campaign's choice for the "ac-style" ruleKey group (one choice per group, 07; its default when not chosen), or null. */
@@ -237,7 +252,7 @@ export function creationAcParts(setting: CampaignSetting, filled: Filled, abilit
 /** A character's figures, worked out the same way wherever they show. */
 export function characterFigures(
   setting: CampaignSetting | null,
-  character: { level: number; fields: unknown; creation: unknown; classRef: string | null; raceRef: string | null; /** actors.expertise (G-208): the class skills' figures under points. */ expertise?: unknown },
+  character: { level: number; fields: unknown; creation: unknown; classRef: string | null; raceRef: string | null; /** actors.expertise (G-208): the class skills' figures under points. */ expertise?: unknown; /** The fields typed by hand (mv-2). */ editedFields?: readonly string[] },
   fieldDefs: readonly FieldDefinition[],
 ): CharacterFigures {
   // An ability's names wherever they show: the GM's own field label wins, then the setting's (ruled 2026-10-29, B6).
@@ -254,7 +269,8 @@ export function characterFigures(
   // The class as the character casts from it (cl-4): a picked spell list is its list, for every reader of the figures.
   const klass = classDataAsCast(dataOf('class', character.classRef), character.creation);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(dataOf('race', character.raceRef), idsOfRef(setting?.all, 'race', character.raceRef), klass);
+  const raceIds = idsOfRef(setting?.all, 'race', character.raceRef);
+  const race = raceDataAsPlayed(dataOf('race', character.raceRef), raceIds, klass);
   const raceName = nameOf(race);
   const className = nameOf(klass);
   const fills =
@@ -288,11 +304,14 @@ export function characterFigures(
     className,
     klass,
     race,
+    chanceRaceRef: raceRefAsPlayed(character.raceRef, raceIds, klass),
     filled,
+    typed: fills ? typedFigures(fieldDefs, character.fields, character.editedFields ?? []) : {},
     values,
     notes,
     raceNotes: fills?.raceNotes ?? {},
     classNotes: fills?.classNotes ?? {},
+    skillTargets: fills?.skillTargets ?? {},
     bests: fills?.bests ?? {},
     fieldNotes,
     acBonuses,

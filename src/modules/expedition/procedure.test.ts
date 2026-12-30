@@ -4,7 +4,7 @@ import { timeUnits } from './clock.ts';
 import { startEffect } from './effects.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 import { modeById, pointToPoint, readCheck, readExploration } from './modes.ts';
-import { advanceBy, checkNow, encounterCheckOf, needsSeason, nextStep, nextSteps, setTime, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
+import { advanceBy, checkNow, encounterCheckOf, hasWeatherRules, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
 import { startTimer } from './statusTimer.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -17,6 +17,25 @@ const on = { 'weather-rules': 'on' };
 
 const rushlight = { id: 'rush', name: 'Rushlight', litAt: 0, seconds: 6 * TURN, warnSeconds: TURN };
 const gmEncounter: Schedule = { id: 'gm-enc', name: 'Encounter check', kind: 'check', encounterCheck: true, anchor: 0, interval: 2 * TURN, group: 'gm' };
+
+// Purpose (#2357; Francis, 28 Dec 2026): a campaign has weather rules when any attached rules set has a weather block whose
+// option is on, the setting's own or one way of travel's, or a weather step with no block over it; with none it has not.
+describe('hasWeatherRules', () => {
+  const mode = (more: Record<string, unknown>) => ({ id: 'row', name: 'Rowing', step: { value: 1, unit: 'day' }, procedure: [], checks: [], ...more });
+  const step = { id: 'sky', name: 'Sky', kind: 'roll', icon: 'weather' };
+  it.each<[string, Record<string, unknown>[], Record<string, string>, boolean]>([
+    ['no rules at all', [], {}, false],
+    ['rules with no weather', [{ exploration: { modes: [mode({})] } }], {}, false],
+    ['the setting’s own block', [{ weather: { tables: { any: 'sky' } } }], {}, true],
+    ['its option on', [fenRules], on, true],
+    ['its option off', [{ weather: { tables: { any: 'sky' }, onlyWithOption: 'weather-rules' }, exploration: { modes: [mode({ procedure: [step] })] } }], {}, false],
+    ['one way’s block', [{ exploration: { modes: [mode({}), mode({ id: 'sail', weather: { tables: { any: 'sky' } } })] } }], {}, true],
+    ['a weather step alone', [{ exploration: { modes: [mode({ procedure: [step] })] } }], {}, true],
+    ['the first of two rules sets', [{ weather: { tables: { any: 'sky' } } }, { exploration: { modes: [mode({})] } }], {}, true],
+  ])('%s', (_name, rulesSets, choices, expected) => {
+    expect(hasWeatherRules(rulesSets, choices)).toBe(expected);
+  });
+});
 
 /** One line per advance: what the GM is asked or told, in order, for exact comparisons. */
 function said(a: Pick<Advance, 'prompts' | 'reminders' | 'lights' | 'rest' | 'effectsEnded' | 'statusesEnded'>): string[] {
@@ -102,6 +121,17 @@ describe('the fallback Dungeon', () => {
 describe('a turn mode from a pack', () => {
   const creep: Expedition = { rules: fen, mode: modeById(fen.modes, 'creep')!, units, startedAt: 0, now: 0 };
 
+  // Purpose (#1663; SB8): with resting off where the party is, no rest falls due by the clock and none is drawn on the
+  // hour track; the checks still come.
+  it('with resting off, no rest falls due nor shows on the track; the checks still come', () => {
+    const turns = (restingOff: boolean) => pressNext({ ...creep, situation: { restingOff } }, 6);
+    const kinds = (all: Advance[]) => all.flatMap((t) => [...(t.rest ? ['rest'] : []), ...t.prompts.map((p) => p.kind)]);
+    expect(kinds(turns(false))).toContain('rest');
+    expect(kinds(turns(true)), 'only the rest is gone').toEqual(kinds(turns(false)).filter((k) => k !== 'rest'));
+    const onTrack = (all: Advance[]) => all.some((t) => t.trackEvents.some((e) => e.symbol === 'rest'));
+    expect([onTrack(turns(false)), onTrack(turns(true))]).toEqual([true, false]);
+  });
+
   it('an every-2-turns check prompts on turns 2, 4, 6, with the GM picking the table by depth; rest every 5 turns', () => {
     const turns = pressNext(creep, 6);
     expect(turns.map((t) => said(t))).toEqual([[], ['check creep-wander'], [], ['check creep-wander'], ['rest'], ['check creep-wander']]);
@@ -154,12 +184,6 @@ describe('a turn mode from a pack', () => {
     expect(nextSteps(creep, 1.5)).toBeNull();
     expect(advanceBy(creep, { value: 3, unit: 'fortnights' })).toBeNull();
     expect(advanceBy(creep, { value: 0, unit: 'turn' })).toBeNull();
-  });
-
-  it('Set time… is a correction: the clock jumps, nothing runs, and it can go back', () => {
-    expect(setTime(creep, 10 * TURN)).toEqual({ from: 0, to: 10 * TURN, correction: true, statuses: [], statusesBefore: [], ranOut: [] });
-    expect(setTime({ now: 10 * TURN }, 2 * TURN)).toMatchObject({ from: 10 * TURN, to: 2 * TURN, correction: true });
-    expect(setTime(creep, -1)).toBeNull();
   });
 
   // Purpose (dec-7 piece 3, pf-12b): a place's check rolled on each move still stands in, so the clock raises neither
@@ -217,15 +241,20 @@ describe('point to point (p2p-6)', () => {
   const byHour: Expedition = { ...byTurn, mode: pointToPoint(fen.modes, 'hour') };
   const byDay: Expedition = { ...byTurn, mode: pointToPoint(fen.modes, 'day') };
 
-  // Purpose: light and rest still fall due by the setting's rules: a light burns down and goes out on the same turns
-  // as in the setting's own turn mode, and the rest reminder comes on the setting's fifth turn, while none of that
-  // mode's checks is raised.
-  it('light and rest fall due by the setting’s rules, with none of the setting’s checks', () => {
-    const turns = pressNext({ ...byTurn, lights: [rushlight] }, 6);
+  // Purpose: in a Dungeon light and rest still fall due by the setting's rules: a light burns down and goes out on the
+  // same turns as in the setting's own turn mode, and the rest reminder comes on the setting's fifth turn, while none of
+  // that mode's checks is raised.
+  it('in a Dungeon light and rest fall due by the setting’s rules, with none of the setting’s checks', () => {
+    const turns = pressNext({ ...byTurn, mode: pointToPoint(fen.modes, 'turn', 'dungeon'), lights: [rushlight] }, 6);
     expect(turns.map((t) => said(t))).toEqual([[], [], [], [], ['rest', 'Rushlight low'], ['Rushlight out']]);
     const creep = pressNext({ ...byTurn, mode: modeById(fen.modes, 'creep')!, lights: [rushlight] }, 6);
     expect(turns.map((t) => [t.rest, t.lights])).toEqual(creep.map((t) => [t.rest, t.lights]));
     expect(turns[4]!.rest).toEqual({ count: 1, condition: 'weary', length: { value: 1, unit: 'turn' }, note: 'Five turns on, one off.' });
+  });
+
+  // Purpose: outside a Dungeon a step of a turn brings no turn rule for rest (SB1), while a light still burns by turns.
+  it('outside a Dungeon the turn rule for rest never falls due', () => {
+    expect(pressNext({ ...byTurn, lights: [rushlight] }, 6).map((t) => said(t))).toEqual([[], [], [], [], ['Rushlight low'], ['Rushlight out']]);
   });
 
   // Purpose: by days, the rest reminder is the setting's day rule (every sixth day), not its turn rule.
@@ -276,6 +305,18 @@ describe('point to point (p2p-6)', () => {
     expect(day.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ tableId: 'weather-any', count: 1 }]);
     expect(nextSteps(wet, 2 * turnsInDay)!.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ count: 2 }]);
     expect(weatherNow({ ...wet, mode: modeById(fen.modes, 'creep')! })).toBeNull();
+  });
+
+  // Purpose: the way of exploring decides the setting's weather, not the step (SB1): a place marked a Dungeon has none by
+  // turns or by days, not even a day mode's own; a place marked Wilderness has it in the setting's turn mode too.
+  it('has the setting’s weather outside a Dungeon only, whatever the step', () => {
+    const wet = { ...byTurn, situation: { choices: on } };
+    expect([wet, { ...byDay, situation: wet.situation }].map((e) => weatherFor({ ...e, way: 'dungeon' }))).toEqual([null, null]);
+    const roam = modeById(fen.modes, 'roam')!;
+    expect(weatherFor({ ...wet, mode: { ...roam, weather: fen.weather }, way: 'dungeon' })).toBeNull();
+    const creep = modeById(fen.modes, 'creep')!;
+    expect(weatherFor({ ...wet, mode: creep, way: 'wilderness' })).toEqual(fen.weather);
+    expect(weatherFor({ ...wet, mode: { ...creep, weather: fen.weather }, way: 'dungeon' })).toEqual(fen.weather);
   });
 
   // Purpose: by days the same weather comes with each day's step; with the setting's weather rule switched off, or a

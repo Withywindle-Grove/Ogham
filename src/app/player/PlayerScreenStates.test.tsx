@@ -8,8 +8,8 @@
 //   When the setting rules can't be read, the Player tab says so once, with Try again, and none of its parts; Try
 //   again reads them again and the screen opens.
 //   On the device's stored copy of the rules (offline), the Player tab says "Setting rules as of <date>, offline".
-//   A character with nothing at hand and one with no pack at all both open, with no At hand and no error.
-//   (C11's review) Try again reads At hand's pack and the sheet again too; a thrown read is a failed one; the screen
+//   A character with nothing pinned and one with no pack at all both open, with no weapon in hand and no error.
+//   (C11's review) Try again reads the left's pack and the sheet again too; a thrown read is a failed one; the screen
 //   waits for the pack and the sheet as for the rules; a failed play read says so; a later read never blanks it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../../testing/playerTabs.ts';
@@ -75,7 +75,7 @@ vi.mock('../../modules/expedition/sceneForPlayers.ts', async () => {
         rules.playFails -= 1;
         return null;
       }
-      // At hand's lines come in it too (perf P4, #728): the pack's read is held with it.
+      // The left's lines come in it too (perf P4, #728): the pack's read is held with it.
       if (rules.packHold) await rules.packHold;
       return actual.readSceneForPlayers(...args);
     },
@@ -121,7 +121,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   rules.hold = null;
   rules.failing = false;
@@ -159,11 +159,11 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     await brannoch();
     await waitFor(() => expect(screen.getAllByRole('status').filter((s) => s.textContent === 'Opening…')).toHaveLength(1));
     expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Weapon in hand' })).toBeNull();
     release();
     // Purpose: once every read is in, the parts show and Opening… is gone.
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
-    expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
   });
 
@@ -187,10 +187,10 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     expect(screen.queryByText(said)).toBeNull();
-    // Purpose (C11's review): At hand's pack and the sheet read again too, so the weapon in hand and the pinned knife
+    // Purpose (C11's review): the left's pack and the sheet read again too, so the weapon in hand and the pinned knife
     // come back with the screen, not only the vitals.
-    const atHand = await screen.findByRole('region', { name: 'At hand' });
-    expect(within(atHand).getByRole('button', { name: /^Eel knife/ })).toBeTruthy();
+    const pinned = await screen.findByRole('region', { name: 'Pinned' });
+    expect(within(pinned).getByRole('button', { name: /^Eel knife/ })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
   });
 
@@ -217,7 +217,7 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     expect(shownOpening()).toHaveLength(0);
     rules.throwing = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('region', { name: 'At hand' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
   });
 
   // Purpose (C11's review): the screen waits for the pack's read and for the sheet's, each in turn, as it does the rules'.
@@ -267,10 +267,10 @@ describe('the Player screen’s states (dec-13 C11)', () => {
   });
 
   // Purpose (C11's review): after the first open, a read again (here, the way back from the Pack tab, which mounts the
-  // sheet and At hand afresh) never blanks the screen.
+  // sheet and the left afresh) never blanks the screen.
   it('never blanks the screen on a later read', async () => {
     const { user } = await brannoch();
-    await screen.findByRole('region', { name: 'At hand' });
+    await screen.findByRole('region', { name: 'Weapon in hand' });
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
     await openTab(user, 'Pack');
     // The sheet's read, held, would blank a screen that waited again.
@@ -279,7 +279,7 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
     // The parts stay shown (the sheet's own place may say it opens, as before C11); the screen's one line isn't back.
     expect(document.querySelector('.player__opened')!.hasAttribute('hidden')).toBe(false);
-    expect(screen.getByRole('region', { name: 'At hand' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Weapon in hand' })).toBeTruthy();
   });
 
   // Purpose: on the device's stored copy of the rules, the Player tab says so in one quiet line.
@@ -291,16 +291,16 @@ describe('the Player screen’s states (dec-13 C11)', () => {
     expect(screen.getByText(words)).toBeTruthy();
   });
 
-  // Purpose: nothing at hand, and no pack at all: the screen opens with no At hand and no error.
-  it.each(['bare', 'packless'] as const)('opens a character with %s, with no At hand and no error', async (head) => {
+  // Purpose: nothing pinned or in hand, and no pack at all: the screen opens with no row at the left and no error.
+  it.each(['bare', 'packless'] as const)('opens a character with %s, with nothing at the left and no error', async (head) => {
     await brannoch(head);
     const vitals = await screen.findByRole('region', { name: 'Vitals' });
     expect(vitals).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
-    expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Pinned' })).queryByRole('button')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Weapon in hand' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    // Hit points read their figure: 0 of 16 with nothing at hand, 999 of 999 with no pack.
+    // Hit points read their figure: 0 of 16 with nothing pinned, 999 of 999 with no pack.
     expect(within(vitals).getByRole('button', { name: head === 'bare' ? /^Hit points 0 of 16/ : /^Hit points 999 of 999/ })).toBeTruthy();
   });
 });

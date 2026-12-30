@@ -1,5 +1,5 @@
 // The night check comes before the camp is applied (M5b gate, SC-5-1; ruled B by Francis, 2026-11-03). When a move
-// (Next day, or Advance by… into a new day) would apply the evening's camps, it first stops at the camp's night
+// (Next day, or Advance time into a new day) would apply the evening's camps, it first stops at the camp's night
 // check: only those check lines go on the card and the clock doesn't move, so a hit finds the camp still open and its
 // Encounter waiting card asks Which watch?. The GM's next Next day moves on: the clock, the camps and the morning in
 // one request (one Undo, as before), without the night check again. The night counts as answered once its check is

@@ -13,7 +13,9 @@
 
 import { areaOf, areaPlacesOf, readArea } from '../src/modules/expedition/areas.ts';
 import { isLocation } from '../src/modules/expedition/placeTree.ts';
-import { refWords, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
+import { refWords, settingEntryOf, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
+import { packRefId } from '../src/modules/library/packMeta.ts';
+import { resolveReplaced, stackOrder } from '../src/modules/library/stack.ts';
 import { areaNotes } from './pack-areas.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -77,6 +79,43 @@ function statBlockOf(entry, ownPack) {
 }
 
 /**
+ * Each being written twice in a file (fxl-8): a person a place's `playerView.people` names and one of its `contents`
+ * entries that use one stat block (`nameOf` gives each one's name for it) and carry the same words. `key` tells the
+ * pairs apart; `note` is the pair's line.
+ */
+function twicePairs(file, nameOf) {
+  if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  const npcs = new Map(list(file.npcs).filter((n) => isObject(n) && isText(n.id)).map((n) => [n.id.trim(), n]));
+  const pairs = [];
+  file.locations.forEach((place, p) => {
+    if (!isObject(place)) return;
+    const contents = list(place.contents);
+    for (const person of list(isObject(place.playerView) ? place.playerView.people : []).filter(isObject)) {
+      const npc = npcs.get(words(person.npcId));
+      const statBlock = nameOf(npc);
+      if (!npc || !statBlock) continue;
+      const look = lookOf(isText(person.description) ? person.description : isObject(npc.playerView) ? npc.playerView.description : '');
+      if (!look) continue;
+      contents.forEach((entry, at) => {
+        if (!isObject(entry) || nameOf(entry) !== statBlock) return;
+        const same = isText(entry.appearance) ? lookOf(entry.appearance) === look : isOneBeing(entry.count);
+        if (same) {
+          pairs.push({
+            key: `${p}/${npc.id.trim()}/${at}`,
+            note: `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlock}"): one stat block, the same words; write the being once and keep one (07, contents).`,
+          });
+        }
+      });
+    }
+  });
+  return pairs;
+}
+
+const ownPackOf = (file) => (isObject(file) && isObject(file.meta) ? words(file.meta.id) : '');
+/** The pairs one file shows by itself: its plain ids are its own. */
+const ownPairs = (file) => twicePairs(file, (entry) => statBlockOf(entry, ownPackOf(file)));
+
+/**
  * The notes on one being written twice (fxl-8): for each place, one per pair of a person its `playerView.people` names
  * and one of its `contents` entries that use one stat block and carry the same words. The person's stat block is the
  * one on their entry in `npcs` (07 §5); their look is the place's `description` of them, else their own. A contents
@@ -84,30 +123,35 @@ function statBlockOf(entry, ownPack) {
  * does a person with no look at all (the app makes no piece of them, so nothing is listed twice). Never throws.
  */
 export function beingTwiceNotes(file) {
-  if (!isObject(file) || !Array.isArray(file.locations)) return [];
-  const ownPack = isObject(file.meta) ? words(file.meta.id) : '';
-  const npcs = new Map(list(file.npcs).filter((n) => isObject(n) && isText(n.id)).map((n) => [n.id.trim(), n]));
-  const notes = [];
-  for (const place of file.locations.filter(isObject)) {
-    const contents = list(place.contents);
-    for (const person of list(isObject(place.playerView) ? place.playerView.people : []).filter(isObject)) {
-      const npc = npcs.get(words(person.npcId));
-      const statBlock = statBlockOf(npc, ownPack);
-      if (!npc || !statBlock) continue;
-      const look = lookOf(isText(person.description) ? person.description : isObject(npc.playerView) ? npc.playerView.description : '');
-      if (!look) continue;
-      contents.forEach((entry, at) => {
-        if (!isObject(entry) || statBlockOf(entry, ownPack) !== statBlock) return;
-        const same = isText(entry.appearance) ? lookOf(entry.appearance) === look : isOneBeing(entry.count);
-        if (same) {
-          notes.push(
-            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlock}"): one stat block, the same words; write the being once and keep one (07, contents).`,
-          );
-        }
-      });
-    }
-  }
-  return notes;
+  return ownPairs(file).map((pair) => pair.note);
+}
+
+/**
+ * The same notes that only a stack shows (`--stack`, #2026): two names that find one stat block as the app's screens
+ * find it. A ref that names its pack is found in that pack (`settingEntryOf`). A plain id is the entry with that id in
+ * any pack, else the one that `replaces` it, in the file's own pack first, then in the app's stack order (`bookReader`,
+ * src/app/placeLinesAtHand.ts). A pair the file's own check notes is left out. Each line starts with its pack's name.
+ */
+export function beingTwiceStackNotes(packs) {
+  const metaOf = (file) => (isObject(file) && isObject(file.meta) ? file.meta : {});
+  // `packs` is lowest first, so a later one has the higher priority.
+  const order = stackOrder(packs.map(({ name, file }, i) => ({ packId: String(i), refId: packRefId(metaOf(file), name), priority: i, kind: metaOf(file).kind })));
+  const refIds = new Map(order.map((pack) => [pack.packId, pack.refId]));
+  // Each pack's entries as the app's reader made them, so a Markdown pack's count too.
+  const entries = packs.flatMap((pack, i) => pack.entries.filter((e) => e.kind === 'statBlock').map((e) => ({ ...e, packId: String(i) })));
+  const find = (ref, home) => {
+    if (!ref || ref.pack !== null) return settingEntryOf(ref, order, entries, home);
+    const now = resolveReplaced(entries, 'statBlock', ref.id);
+    return now && settingEntryOf({ ...ref, id: now.packEntryId }, order, entries.filter((e) => e.packEntryId === now.packEntryId), home);
+  };
+  return packs.flatMap(({ name, file }, i) => {
+    const nameOf = (entry) => {
+      const found = find(settingRefOf(entry, 'statBlock'), String(i));
+      return found ? refWords({ kind: 'statBlock', id: found.packEntryId, pack: refIds.get(found.packId) }) : '';
+    };
+    const noted = new Set(ownPairs(file).map((pair) => pair.key));
+    return twicePairs(file, nameOf).flatMap((pair) => (noted.has(pair.key) ? [] : [`${name}: ${pair.note}`]));
+  });
 }
 
 /**

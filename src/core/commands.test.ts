@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, type CurrentUser, type UndoKind } from './commands.ts';
+import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, TOO_LONG, type CurrentUser, type UndoKind } from './commands.ts';
 import type { Db } from './supabase.ts';
 import { describeEntry, groupEntries, type LogSentence } from './events.ts';
 import { event, playerReads } from '../testing/logRecordParts.ts';
@@ -237,6 +237,14 @@ describe('reading database writes', () => {
   it('a save refused because it was made from an old copy is "stale", in the plain words the screens show (M5 step 4)', () => {
     expect(fromWrite({ data: null, error: error('GR409', 'whatever the database said') })).toEqual({ ok: false, reason: 'stale', message: STALE });
     expect(STALE).toBe("That's changed since. Here's the latest.");
+  });
+
+  // Purpose: a value over its size limit says so in the approved words, whatever table it is in; another check keeps its own (#1605).
+  it('a value too long to store is said in plain words, never as the database wrote it', () => {
+    const refused = (constraint: string) => fromWrite({ data: null, error: error('23514', `new row for relation "actors" violates check constraint "${constraint}"`) });
+    expect(refused('actors_notes_size')).toEqual({ ok: false, reason: 'failed', message: "That's too long to save. Make it shorter, then try again." });
+    expect(refused('requests_entry_size')).toMatchObject({ message: TOO_LONG });
+    expect(refused('actors_level_check')).toMatchObject({ message: expect.stringContaining('actors_level_check') });
   });
 
   it('reports other database errors as failed, with their message', () => {

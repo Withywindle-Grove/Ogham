@@ -12,5 +12,10 @@ export const gmGaveWords = (name: string, amount: string) => `You gave ${name} $
 /** The toast after the GM takes, on the GM's own screen: "You took 10 herons from Wren" (pu-7; sitting C of loop 4, ⚑ 11). */
 export const gmTookWords = (name: string, amount: string) => `You took ${amount} from ${name}`;
 
+/** The toast after a player gains coin, in the log line's words: "Wren gained 5 herons" (purse.add, #1825). */
+export const gainedWords = (name: string, amount: string) => `${name} gained ${amount}`;
+/** The toast after the GM gives from a character's purse, in the log line's words on that screen: "You moved 5 herons from Wren to Moss" (#1871). */
+export const gmMovedWords = (name: string, to: NamedCarrier, amount: string) => `You moved ${amount} from ${name} to ${to.locationId !== null ? 'the stash' : to.name}`;
+
 /** The toast after a player takes from the stash, in the log line's words: "Wren took 10 herons from the stash" (K13). */
 export const tookWords = (name: string, amount: string) => `${name} took ${amount} from the stash`;

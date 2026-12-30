@@ -4,6 +4,7 @@
 // (375 × 812). Purposes, in plain words:
 //   At a limit the pop-up opens from the tapped button with the approved words, whole inside the screen, over the
 //   sheet or page it was opened from; the count does not move; the next tap closes the pop-up only, and a sheet stays.
+//   The pill is as wide as its parts wherever it stands: no page stretches the number's box (#2323).
 //   Nothing scrolls sideways, no tap target is under 44 px and no text under 14 px; axe finds no serious problem.
 // Pictures: test-results/layout-screens/stepper-limit-<screen>-<width>-<scheme>.png. Every name is invented.
 import { expect, type Page } from '@playwright/test';
@@ -18,16 +19,17 @@ const SIZES = [
 
 const SCREENS: { name: string; button: string | RegExp; words: string; sheet: string | null; open: (page: Page) => Promise<void> }[] = [
   {
-    name: 'give',
+    // Drop's how many (Give's is typed too since #1672; its words are checked in src/app/GiveSheet.test.tsx).
+    name: 'drop',
     button: 'More how many',
     words: "18 at most.That's the whole stack.",
-    sheet: 'Give Reed arrows',
+    sheet: 'Drop Reed arrows',
     open: async (page) => {
       await page.goto('/layout.html?as=player&give=crowd');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: /^Reed arrows/ }).click();
-      await page.getByRole('button', { name: 'Give to' }).click();
+      await page.getByRole('button', { name: 'Drop' }).click();
     },
   },
   {
@@ -87,18 +89,6 @@ const SCREENS: { name: string; button: string | RegExp; words: string; sheet: st
     },
   },
   {
-    // The GM's Leave the dungeon, whose escape roll counts the depth.
-    name: 'leave-dungeon',
-    button: 'Less levels below the first',
-    words: '0 is the first level.Tap + for each level below it.',
-    sheet: 'Leave the dungeon',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&exit=depth');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      await page.getByRole('button', { name: 'Leave the dungeon' }).click();
-    },
-  },
-  {
     // The camp's firewood, from a pack of 3 bundles (src/testing/stepperLimitScenes.tsx).
     name: 'firewood',
     button: 'Less bundles of Bog-wood bundle',
@@ -145,6 +135,7 @@ for (const size of SIZES) {
         await page.evaluate(() => document.fonts.ready);
         const count = page.locator('.stepper').filter({ has: button }).locator('.stepper__value');
         const before = (await count.textContent()) ?? '';
+        expect((await count.boundingBox())!.width, 'the number’s box is not stretched').toBeLessThanOrEqual(104);
         await button.click();
         const tip = page.locator('.button-tip');
         await expect(tip.locator('.button-tip__words')).toHaveText(screen.words);

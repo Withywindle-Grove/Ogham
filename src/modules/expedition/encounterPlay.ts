@@ -13,6 +13,7 @@ import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
 import { encounterKey, type EncounterChange } from './encounterTaps.ts';
+import { MOST_MET } from './placeCreatures.ts';
 import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 import { dismissEncounterSentence, meetEncounterSentence, queueEncounterSentence, startEncounterSentence } from './clockLog.ts';
@@ -20,17 +21,43 @@ import { dismissEncounterSentence, meetEncounterSentence, queueEncounterSentence
 /**
  * One piece a card from a place was made for (EN2, encounter.meet): the place's piece by its id, or the pack's stat
  * block or person by theirs, with a count: a whole number from 1 to 999, or a dice count as the book writes it ("1d4",
- * sitting C, C2 "A"), which the GM rolls. The card's Detail rows read it (EN5).
+ * "1d4 × 10"; sitting C, C2 "A"), which the GM rolls. The card's Detail rows read it (EN5).
  */
 export interface MeetPiece {
   piece?: string;
+  /** The bare id; "<meta.id>:<id>" only for a required pack's, where the place's own pack has another by that id (#2126). */
   statBlockId?: string;
   npcId?: string;
   count?: number | string;
+  /**
+   * The creatures' own hit points at the place (#2010; chp-1 to chp-4), one for each, in the pack's order; null stands
+   * once for a line of the place that gives none: the stat block's own. Left out when no line gives one.
+   */
+  hp?: readonly (number | null)[];
 }
 
-/** A dice count `encounter.meet` keeps, as public.meet_encounter reads it: "1d4", "d6", "2d6+1" (at most 12 characters). */
-export const MEET_DICE_COUNT = /^[0-9]{0,2}d[0-9]{1,3}([+-][0-9]{1,3})?$/i;
+// A dice count as the book writes it, the same shape as in public.meet_encounter: "1d4", "d6", "2d6+1", "1d4 × 10".
+const DICE_COUNT = /^([0-9]{0,2})d([0-9]{1,3})(?: ?([+−-]) ?([0-9]{1,3}))?(?: ?[×x*] ?([0-9]{1,3}))?$/i;
+
+/** A dice count's parts: `many` dice of `sides`, `add` to their sum, and the sum `times` (null when it isn't multiplied). Null for other words. */
+export function diceCountOf(said: string): { many: number; sides: number; add: number; times: number | null } | null {
+  const parts = DICE_COUNT.exec(said.trim());
+  if (!parts) return null;
+  const [, many, sides, sign, add, times] = parts;
+  return { many: many ? Number(many) : 1, sides: Number(sides), add: add ? Number(add) * (sign === '+' ? 1 : -1) : 0, times: times ? Number(times) : null };
+}
+
+/**
+ * A pack's or a piece's count as `encounter.meet` keeps it: a whole number from 1 to `MOST_MET`, or a dice count as written
+ * ("1d4", "1d4 × 10"; C2 "A"), a multiplied one only when its highest roll is in those limits; else none.
+ */
+export function keptCount(count: string | null): number | string | undefined {
+  if (count === null) return undefined;
+  const within = (n: number) => n >= 1 && n <= MOST_MET;
+  const dice = diceCountOf(count);
+  if (dice) return dice.times === null || within((dice.many * dice.sides + dice.add) * dice.times) ? count : undefined;
+  return /^\d+$/.test(count) && within(Number(count)) ? Number(count) : undefined;
+}
 
 export interface WaitingEncounter {
   id: string;
@@ -226,6 +253,12 @@ export const queueEncounter = defineCommand({
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id })),
 });
+
+/** Whether an encounter was ended (`startEncounter`) and that stands; null when it couldn't be read. */
+export async function encounterHasEnded(db: Db, id: string): Promise<boolean | null> {
+  const { data, error } = await db.from('waiting_encounters').select('state').eq('id', id).maybeSingle();
+  return error ? null : data?.state === 'started';
+}
 
 /** Start: in M5b it marks the card started and opens the row's text (M6 turns it into a fight). Logged Simple; Undo puts it back. */
 export const startEncounter = defineCommand({

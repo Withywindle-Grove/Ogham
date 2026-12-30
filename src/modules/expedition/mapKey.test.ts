@@ -47,6 +47,17 @@ describe("the GM's map key", () => {
     ]);
   });
 
+  // Purpose (#1676; 97-G38): the line of the place the party is at is marked, and only it; at a place with no line of its
+  // own, the nearest place up from it that has one; outside the map, none.
+  it("marks the party's own line, or the nearest up from it", () => {
+    const hereAt = (entryId: string) => mapKeyOf(PLACES, 'pack-harbour', 'area', PLACES.find((p) => p.entryId === entryId)!).filter((row) => row.here).map((row) => row.number);
+    expect(hereAt('jetty')).toEqual(['1']);
+    expect(hereAt('cellar-room')).toEqual(['5a']);
+    expect(hereAt('cellar')).toEqual(['5']);
+    expect(hereAt('quay')).toEqual([]);
+    expect(hereAt('elsewhere')).toEqual([]);
+  });
+
   // Purpose: a place without a number, a place in an Area inside this one (it has its own map), a place of another
   // pack and a place outside the Area are not in the key.
   it('leaves out unnumbered places, an inner Area, another pack and places outside', () => {

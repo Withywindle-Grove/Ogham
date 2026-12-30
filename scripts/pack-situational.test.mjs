@@ -39,6 +39,31 @@ describe('pack:check on pursuit in parts', () => {
     ]);
     expect(encounterNotes(pursuit('In the reeds…'))).toEqual(['rulesSets: "fen-rules": pursuit.parts should be a list of parts, like [{ "heading": "In the reeds", "text": "…" }].']);
   });
+
+  // Purpose (#1943): a part may name its chance table. A tableId that is a table of the pack draws no note, with spaces
+  // round it too; one that no table of the pack has (an item with that id is no table) and one that isn't words are each
+  // named. A part with no text is left out whole, so its own note is the only one.
+  it('notes a tableId that names no table of the pack', () => {
+    const parts = [
+      { heading: 'In the reeds', text: 'Words.' },
+      { heading: 'On open water', text: 'Words.', tableId: 'fen-boat-chance' },
+      { heading: 'Over the ice', text: 'Words.', tableId: ' fen-boat-chance ' },
+      { heading: 'Across the moor', text: 'Words.', tableId: 'fen-moor-chance' },
+      { heading: 'By lantern light', text: 'Words.', tableId: 'fen-lantern' },
+      { heading: 'Underground', text: 'Words.', tableId: 4 },
+      { text: 'Words.', tableId: '' },
+      { heading: 'In fog', tableId: 'fen-fog-chance' },
+    ];
+    const pack = { ...pursuit(parts), tables: [{ id: 'fen-boat-chance', name: 'Losing them on open water', die: 'd6', rows: [] }], items: [{ id: 'fen-lantern', name: 'Fen lantern' }] };
+    const at = 'rulesSets: "fen-rules": pursuit.parts, part';
+    expect(encounterNotes(pack)).toEqual([
+      `${at} "Across the moor": tableId "fen-moor-chance" isn't a table in this pack; no table opens beside its words.`,
+      `${at} "By lantern light": tableId "fen-lantern" isn't a table in this pack; no table opens beside its words.`,
+      `${at} "Underground": tableId should be a table's id; no table opens beside its words.`,
+      `${at} 7: tableId should be a table's id; no table opens beside its words.`,
+      `${at} "In fog" has no text; the app leaves it out.`,
+    ]);
+  });
 });
 
 describe('pack:check on a figure that depends on the situation', () => {

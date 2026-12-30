@@ -2,18 +2,16 @@
 // 64's frames (docs/design/mockups/december/64-player-pack-loop-sitting-a.html, approved 2026-12-05), on the P1 test
 // character's `timed` head (`layout.html?as=player&p1=timed`, src/testing/layoutTimedStatuses.ts). Purposes, each a
 // test below, at 1180 × 820 and 375, light and dark:
-//   1. 64-C1: three timed statuses in the head; at 375 (the rings on their own row) each its ring with its name and
-//      the time left under it ("1 turn left", "2 days left", "until you rest"), the three fitting and each tile above
-//      the hit points box; on a tablet each ring has its name and no time words (mpd-4, #1168);
-//      the until-rest ring is full, not the dashed track.
+//   1. 64-C1, drawn as 97-G76 since SB25 (gms-1): three timed statuses in the head, 84 px rings alone; the name and the
+//      time are each ring's spoken name, never drawn; the three fit and stand above the hit points box; the until-rest
+//      ring is full, not the dashed track.
 //   2. 64-C2, 64-C5: a tap on Mire-sleep opens its sheet: "2 of 4 days left" and "Ends after 4 days: the caster's
 //      level (4).".
 //   3. 64-C4: the GM's + Status for Mire-sleep asks the caster's level with the figure stepper; its targets are 44 px
 //      or more and 8 px apart; one accent button, Add Mire-sleep.
-//   4. 64-C7: in grey, each ring still carries its symbol and its words (nothing rests on colour alone).
+//   4. 64-C7: in grey, each ring still carries its symbol and its spoken words (nothing rests on colour alone).
 //   The roll's ask (no frame; pp-27) is pictured for sitting C: Reed-pollen sneeze's "Roll 1d6".
-//   5. A tablet held upright (820 × 1180), one column: the three rings with their names, no time words (mpd-4), above
-//      the hit points.
+//   5. A tablet held upright (820 × 1180), one column: the three rings alone, above the hit points.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -33,13 +31,12 @@ async function openTimed(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** The GM's + Status, from Brannoch's card in the marching order (Scene), where the GM puts a status on. */
+/** The GM's + at the end of Brannoch's rings: his circle on the Scene opens his Player tab (SB25, gms-2). */
 async function openGmAdd(page: Page) {
   await page.goto('/layout.html?as=gm&p1=timed');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-  const card = page.getByRole('dialog', { name: 'Brannoch Fenward' });
-  await card.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
+  await page.getByRole('button', { name: /^Brannoch Fenward, .*Open their character$/ }).first().click();
+  await page.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
   await page.evaluate(() => document.fonts.ready);
   return page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
 }
@@ -51,24 +48,21 @@ for (const size of SIZES) {
     test.describe(`a condition's length, ${size.name} (${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      test(`64-C1: three rings; on their own row each with its name and time left under it; until rest is a full ring (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`64-C1: three rings alone, 84 px, their names and times spoken; until rest is a full ring (${size.name}, ${scheme})`, async ({ page }) => {
         await openTimed(page);
         const rings = page.locator('.player-head .status-ring');
         await expect(rings).toHaveCount(3);
-        if (size.name === 'phone') {
-          // One column: the rings on their own row, as tiles (64-C1, C5).
-          await expect(page.locator('.player-head .status-ring__words')).toHaveText(['1 turn left', '2 days left', 'until you rest']);
-          await expect(page.locator('.player-head .status-ring__name')).toHaveCount(3);
-          // The rings level at the top, whatever the words under them.
-          const tops = await page.locator('.player-head .status-ring__mark').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-          for (const top of tops) expect(Math.abs(top - tops[0]!)).toBeLessThanOrEqual(0.5);
-        } else {
-          // A tablet held sideways: each ring with its name, never its time words (mpd-4, #1168); the time stays in its
-          // name for a screen reader.
-          await expect(page.locator('.player-head .status-ring__name')).toHaveCount(3);
-          await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
-          await expect(rings.nth(2)).toHaveAccessibleName(/Lamp-dazzle/);
+        await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
+        await expect(rings.nth(0)).toHaveAccessibleName('Reed-pollen sneeze, 1 turn left. Details');
+        await expect(rings.nth(1)).toHaveAccessibleName('Mire-sleep, 2 days left. Details');
+        await expect(rings.nth(2)).toHaveAccessibleName(/^Lamp-dazzle/);
+        const marks = await page.locator('.player-head .status-ring__mark').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+        for (const m of marks) {
+          expect(Math.abs(m.top - marks[0]!.top)).toBeLessThanOrEqual(0.5);
+          expect(Math.round(m.width)).toBe(84);
         }
+        // A player has no + (gms-2).
+        await expect(page.locator('.status-ring-add')).toHaveCount(0);
         // Until rest has an end: no dashed track.
         await expect(rings.nth(2).locator('.status-ring__track--endless')).toHaveCount(0);
         const head = (await page.locator('.player-head').boundingBox())!;
@@ -122,16 +116,14 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      test(`64-C7: in grey, each ring keeps its symbol and its words (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`64-C7: in grey, each ring keeps its symbol and its spoken words (${size.name}, ${scheme})`, async ({ page }) => {
         await openTimed(page);
         await page.addStyleTag({ content: 'html { filter: grayscale(1); }' });
         const rings = page.locator('.player-head .status-ring');
-        const words = ['1 turn left', '2 days left', 'until you rest'];
+        const words = [/1 turn left/, /2 days left/, /Lamp-dazzle/];
         for (let i = 0; i < 3; i++) {
-          await expect(rings.nth(i).locator('svg').first()).toBeVisible();
-          // On their own row the words show under the ring; bare (the sideways tablet's head) they are its name aloud.
-          if (size.name === 'phone') await expect(rings.nth(i).locator('.status-ring__words')).toHaveText(words[i]!);
-          else await expect(rings.nth(i)).toHaveAccessibleName(new RegExp(i === 2 ? 'Lamp-dazzle' : words[i]!));
+          await expect(rings.nth(i).locator('.status-ring__symbol svg')).toBeVisible();
+          await expect(rings.nth(i)).toHaveAccessibleName(words[i]!);
         }
         await page.locator('.player-head').screenshot({ path: shot(`64-C7-rings-grey-${size.width}-${scheme}`) });
       });
@@ -141,11 +133,10 @@ for (const size of SIZES) {
 
 test.describe("a condition's length, a tablet held upright", () => {
   test.use({ viewport: { width: 820, height: 1180 }, colorScheme: 'light' });
-  test('one column: the three rings, each with its name and no time words, above the hit points', async ({ page }) => {
+  test('one column: the three rings alone, above the hit points', async ({ page }) => {
     await openTimed(page);
-    // Every tablet width (mpd-4, #1168): the ring and its name; the time is in its name for a screen reader.
-    await expect(page.locator('.player-head .status-ring__name')).toHaveCount(3);
-    await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
+    await expect(page.locator('.player-head .status-ring')).toHaveCount(3);
+    await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
     const hpBox = (await page.locator('.hp-box').first().boundingBox())!;
     for (const b of await page.locator('.player-head .status-ring').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))) {
       expect(b.bottom).toBeLessThanOrEqual(hpBox.y + 0.5);

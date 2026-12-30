@@ -1,7 +1,7 @@
 // Give XP or a level (the level-up loop, LU6, #829; docs/specs/level-up-loop.md, "The screens", LU6; page 75, frames
 // 75-G1, 75-G2, 75-P5 and 75-P6, approved 2026-12-08; rulings lu-28, lu-29):
 //   GiveXp: under the GM console's ⋯. A book pop-up (a sheet from the foot on a phone, 75-P6): XP · A level as the
-//     two-sided segmented control; To, a
+//     row of choices; To, a
 //     field showing the chosen circles, opening Give to; How much each; Why; one line on what happens; one accent naming
 //     what and how many. XP to characters is taken at once (lu-29), through the split (`giveInput`); XP to party XP is a
 //     line that waits for safety. One request, logged with the reason (a GM ruling), a toast with Undo.
@@ -147,11 +147,13 @@ export function GiveXp({
   }
 
   return (
-    <Dialog label="Give XP or a level" onClose={onClose} preview={preview}>
-      <div className="give-xp">
+    <Dialog
+      label="Give XP or a level"
+      onClose={onClose}
+      preview={preview}
+      firstRow={
         <ButtonRow
           label="Give XP or a level"
-          sides
           options={[
             { value: 'xp', label: 'XP' },
             { value: 'level', label: 'A level' },
@@ -162,6 +164,9 @@ export function GiveXp({
             setMissing(null);
           }}
         />
+      }
+    >
+      <div className="give-xp">
         <div className="field">
           <span className="label" id="give-xp-to">
             To

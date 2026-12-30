@@ -19,7 +19,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
-import { GARB_SWAP_FAILED } from './patronGarbSwap.ts';
+import { garbSwapFailed } from './patronGarbSwap.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -457,6 +457,130 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     expect(((made.creation as Record<string, unknown>).patronGarb as { lines: unknown[] }).lines).toHaveLength(1);
   });
 
+  // Purpose (#1986): given gear and garb that couldn't go in as the step opened are still owed, and both go in, once, before
+  // the step is left, so the character never goes on without them.
+  it('gives the given gear and the garb at Next when neither went in before', async () => {
+    fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    rules.data = { ...(rules.data as object), startingEquipment: [{ itemId: 'rope-reed' }] };
+    let broken = true;
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { insert: (v: unknown) => { failing: (error: { message: string }) => unknown } };
+      const insert = query.insert.bind(query);
+      if (table === 'inventory_lines') query.insert = (v) => (broken ? insert(v).failing({ message: 'The connection dropped.' }) : insert(v)) as ReturnType<typeof insert>;
+      return query;
+    }) as never);
+    const user = openApp();
+    await toGear(user);
+    const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
+    const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
+    await waitFor(() => expect(creationOf('Tam of the Reeds')).toMatchObject({ givenGear: [{}], patronGarb: { items: ['ex-garb-heron-0'] } }));
+    expect(mine()).toEqual([]);
+    broken = false;
+    await waitFor(async () => {
+      if (heading() === 'Gear') await next(user);
+      expect(heading()).not.toBe('Gear');
+    });
+    expect(mine()).toEqual(['Reed rope', 'Reed-grey stole']);
+    expect((creationOf('Tam of the Reeds').patronGarb as { items: string[] }).items).toEqual(['ex-garb-heron-0']);
+  });
+
+  // Purpose (#1986): garb whose record isn't saved is not put in the pack unrecorded: Next gives it once, with its record.
+  it('garb that was not recorded is not in the pack, and is given once at Next', async () => {
+    fenWorld();
+    let broken = true;
+    type Failing = { failing: (error: { message: string }) => unknown };
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { update: (v: Record<string, unknown>) => Failing; delete: () => Failing };
+      const said = { message: 'The connection dropped.' };
+      const update = query.update.bind(query);
+      const take = query.delete?.bind(query);
+      if (table === 'actors') query.update = (v) => (broken && !!(v.creation as { patronGarb?: unknown } | undefined)?.patronGarb ? update(v).failing(said) : update(v)) as Failing;
+      if (table === 'inventory_lines') query.delete = () => (broken ? take().failing(said) : take()) as Failing;
+      return query;
+    }) as never);
+    const user = openApp();
+    await toGear(user);
+    const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
+    const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
+    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+    expect(mine()).toEqual([]);
+    expect(creationOf('Tam of the Reeds').patronGarb).toBeUndefined();
+    broken = false;
+    await waitFor(async () => {
+      if (heading() === 'Gear') await next(user);
+      expect(heading()).not.toBe('Gear');
+    });
+    expect(mine()).toEqual(['Reed-grey stole']);
+    const garb = creationOf('Tam of the Reeds').patronGarb as { lines: { id: string }[] };
+    expect(garb.lines.map((l) => l.id)).toEqual(world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.id));
+  });
+
+  // Purpose (#1986): a garb of two pieces whose second can't go in: Next says why, the next tap goes on, and the step opened
+  // again puts in the second alone, never the first twice.
+  it('garb whose second piece can not go in is finished at the next opening, the first piece once', async () => {
+    fenWorld();
+    const heron = world.tables.library_entries.find((e) => e.pack_entry_id === 'ex-patron-heron')!;
+    heron.data = { ...HERON, holyGarb: [{ ...HERON.holyGarb[0]!, itemIds: ['ex-garb-heron-0', 'ex-garb-heron-1'] }] };
+    type Failing = { failing: (error: { message: string }) => unknown };
+    const said = { message: 'The connection dropped.' };
+    let broken = true;
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { insert: (v: Record<string, unknown>) => Failing };
+      const insert = query.insert.bind(query);
+      if (table === 'inventory_lines') query.insert = (v) => (broken && v.name === 'Heron-bone clasp' ? insert(v).failing(said) : insert(v)) as Failing;
+      return query;
+    }) as never);
+    const user = openApp();
+    await toGear(user);
+    const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
+    const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
+    const garb = () => (creationOf('Tam of the Reeds').patronGarb as { items: string[] } | undefined)?.items;
+    await waitFor(() => expect(mine()).toEqual(['Reed-grey stole']));
+    await next(user);
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(heading()).toBe('Gear');
+    await waitFor(async () => {
+      if (heading() === 'Gear') await next(user);
+      expect(heading()).not.toBe('Gear');
+    });
+    broken = false;
+    await user.click(await screen.findByRole('button', { name: 'Change Gear' }));
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(mine()).toEqual(['Reed-grey stole', 'Heron-bone clasp']));
+    expect(garb()).toEqual(['ex-garb-heron-0', 'ex-garb-heron-1']);
+  });
+
+  // Purpose (#1890): the garb is given once by any of its ids: given under its old one, then renamed by an Update between
+  // two openings of the step, it isn't given again; a garb item not given yet still goes in, once.
+  it('gives a garb item renamed since it was given no second time, and one not given yet once', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
+    const garb = () => (made.creation as { patronGarb?: { items: string[] } }).patronGarb;
+    const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
+    await waitFor(() => expect(garb()?.items).toEqual(['ex-garb-heron-0']));
+    // The Update: the stole under a new id and name, and the patron's tier names it, with a clasp beside it.
+    const stole = world.tables.library_entries.find((e) => e.pack_entry_id === 'ex-garb-heron-0')!;
+    Object.assign(stole, { pack_entry_id: 'ex-garb-heron-stole', name: 'Heron stole', data: { ...(stole.data as object), id: 'ex-garb-heron-stole', name: 'Heron stole', replaces: ['ex-garb-heron-0'] } });
+    const heron = world.tables.library_entries.find((e) => e.pack_entry_id === 'ex-patron-heron')!;
+    heron.data = { ...HERON, holyGarb: [{ ...HERON.holyGarb[0]!, itemIds: ['ex-garb-heron-stole', 'ex-garb-heron-1'] }] };
+    forgetCampaignSetting();
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    const again = openApp();
+    await again.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await again.click(await screen.findByRole('button', { name: 'Open Tam of the Reeds' }));
+    await again.click(await screen.findByRole('button', { name: 'Change Gear' }));
+    await waitFor(() => expect(mine()).toContain('Heron-bone clasp'));
+    expect(mine().filter((n) => /stole/i.test(String(n)))).toEqual(['Reed-grey stole']);
+    expect(mine().filter((n) => n === 'Heron-bone clasp')).toHaveLength(1);
+  });
+
   // Purpose (the review of #636): a garb item this device can't find is named on the Gear step, never dropped
   // silently; the rest of the garb still goes in, and the record keeps which items were given.
   it('names a garb item it cannot find instead of dropping it silently', async () => {
@@ -822,7 +946,7 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByRole('button', { name: 'Send to the GM' });
     // The failure alone, no patron line after it (tr-20).
     const again = await screen.findByText("Couldn't swap your patron's garb. Check your connection and try again.");
-    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${GARB_SWAP_FAILED}`);
+    expect(again.closest('.toast__words')?.textContent).toBe(`Problem: ${garbSwapFailed('patron')}`);
     expect(screen.queryByText(/Scores saved/)).toBeNull();
     // Again, working.
     spy.mockRestore();
@@ -904,14 +1028,13 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByText(/Couldn't swap your patron's garb\./);
     expect(stole()?.qty).toBe(3);
     expect((creationOf('Tam').patronGarb as { patron: string }).patron).toBe('ex-patron-heron');
-    // Gear opens on the changed patron; its record save fails once.
+    // Gear opens on the changed patron; its record save fails once, and is sent again by itself.
     failing = 'once';
     await user.click(screen.getByRole('button', { name: 'Change Gear' }));
     await screen.findByRole('heading', { name: 'Gear' });
     await waitFor(() => expect(failing).toBe('never'));
-    // Long enough for Gear's swap to have finished, whatever it did.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(packOf()).not.toContain('Rush cloak');
+    await waitFor(() => expect(packOf()).toContain('Rush cloak'));
+    await waitFor(() => expect(creationOf('Tam').gearOwed).toBeUndefined());
     // Gear opened again, the connection back.
     await user.click(screen.getAllByRole('button', { name: 'Back to review' })[0]!);
     await screen.findByRole('button', { name: 'Send to the GM' });
@@ -964,10 +1087,79 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
   });
 });
 
+describe('the patron’s own words (MGT12, #2134; mgt-67)', () => {
+  const GOD = { id: 'god', name: 'God' };
+  const DEMON = { id: 'demon', name: 'Demon', word: 'demon', symbolItemId: 'ex-garb-heron-1', realmLabel: 'Pit' };
+  const CIRCLE = { id: 'circle', name: 'Circle', tile: 'Circle', word: 'circle', symbolItemId: 'ex-garb-heron-0', realmLabel: 'Water' };
+  /** The world with the setting's kinds of patron, each patron of the marsh chaplain given its own. */
+  function kindWorld(kinds: Record<string, string>) {
+    const made = fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), patronKinds: [GOD, DEMON, CIRCLE] };
+    for (const e of world.tables.library_entries.filter((row) => row.kind === 'patron')) e.data = { ...(e.data as Record<string, unknown>), kind: kinds[String(e.pack_entry_id)] ?? 'god', realm: 'The low fen' };
+    return made;
+  }
+
+  // Purpose: a class whose patrons are all circles reads "Circle" through creation: the step's title, its lines, the
+  // pop-up that asks for one, and the review; "patron" is nowhere on it.
+  it('creation reads "Circle" where every patron offered is a circle', async () => {
+    kindWorld({ 'ex-patron-heron': 'circle', 'ex-patron-lantern-warden': 'circle' });
+    const user = openApp();
+    await pickClass(user);
+    await screen.findByRole('heading', { name: 'Circle' });
+    expect(screen.getByText('Your circle sets or narrows your alignment.')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('No circle yet');
+    expect(screen.getByRole('group', { name: 'Circles' })).toBeTruthy();
+    await next(user);
+    const popup = within(await screen.findByRole('dialog', { name: 'Pick a circle first' }));
+    expect(popup.getByText('A Marsh Chaplain follows a circle.')).toBeTruthy();
+    await user.click(popup.getByRole('button', { name: 'Choose a circle' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.textContent).not.toMatch(/patron/i);
+    await pick(user, 'The Still Heron');
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    await screen.findByRole('heading', { name: 'Class' });
+    await pick(user, 'Lantern Warden');
+    expect(await screen.findByText('Class changed. Your circle was cleared.')).toBeTruthy();
+  });
+
+  // Purpose: with a god and a circle offered together the step keeps the app's word, and each entry its own labels.
+  it('a mixed list keeps "Patron", and each entry its own labels', async () => {
+    kindWorld({ 'ex-patron-heron': 'circle' });
+    const user = openApp();
+    await pickClass(user);
+    await screen.findByRole('heading', { name: 'Patron' });
+    await user.click(patronList().querySelector<HTMLElement>('button[aria-label*="Heron"], button')!);
+    const entry = within(await screen.findByRole('dialog', { name: 'The Still Heron' }));
+    expect(entry.getByText('Reed-grey stole')).toBeTruthy();
+    expect(entry.getByText('Water')).toBeTruthy();
+    expect(entry.queryByText('Holy symbol')).toBeNull();
+  });
+
+  // Purpose: the sheet's section, its button and its symbol say the words of the character's own patron.
+  it.each([
+    ['god', 'Patron', 'Holy symbol'],
+    ['demon', 'Patron', 'Heron-bone clasp'],
+    ['circle', 'Circle', 'Reed-grey stole'],
+  ])('the sheet of a character who follows a %s reads "%s" and "%s"', async (kind, tile, symbol) => {
+    const { campaign, me } = kindWorld({ 'ex-patron-heron': kind });
+    const tam = world.addCharacter(campaign, 'Tam', { ownerId: me, approval: 'approved' });
+    Object.assign(world.tables.actors.find((a) => a.id === tam)!, { level: 1, hp_current: 6, hp_max: 6, notes: '', race_ref: 'bog-folk', fields: { MUS: 10, motto: 'Lights first' }, classes: [{ classRef: 'marsh-chaplain', level: 1, xp: 0 }], creation: { patron: { id: 'ex-patron-heron', name: 'The Still Heron' } } });
+    world.tables.members.find((m) => m.campaign_id === campaign && m.user_id === me)!.active_actor_id = tam;
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openFullSheetFromMenu(user);
+    await screen.findByText('Lights first');
+    const section = within(screen.getByRole('region', { name: tile }));
+    expect(section.getByRole('button', { name: `${tile} The Still Heron: open its entry` })).toBeTruthy();
+    expect(section.getByText(`${symbol}:`)).toBeTruthy();
+  });
+});
+
 describe('the garb swap’s error words (tr-19, tr-20, tr-23)', () => {
   // Purpose: the garb swap's error is the ruled sentence pair and stays inside the error toast's word limit (about 20).
   it('is the ruled words, 20 words or fewer', () => {
-    expect(GARB_SWAP_FAILED).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
-    expect(GARB_SWAP_FAILED.split(/\s+/).length).toBeLessThanOrEqual(20);
+    expect(garbSwapFailed('patron')).toBe("Couldn't swap your patron's garb. Check your connection and try again.");
+    expect(garbSwapFailed('patron').split(/\s+/).length).toBeLessThanOrEqual(20);
   });
 });

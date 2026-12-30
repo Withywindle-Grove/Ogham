@@ -1,30 +1,145 @@
-// The spell's sheet (loop 9a, RC-7; frame 84-F1), in its own file since the Magic tab's rebuild (RC-6): opened by the
-// Magic tab's rows, Spell lists, the Spell book, the pinned spell's block At hand and the light's name At hand.
-import { Fragment } from 'react';
+// The one pop-up for a spell and for a power (specs/magic-tab.md, MGT5, #2132; page 104, frames 104-B1, B2, G4 and
+// Q8): opened by the Magic tab's rows, Spell lists, the Spell book, the pinned spell's block At hand and the light's
+// name At hand.
+import { useState, type ReactNode } from 'react';
 import './MagicTab.css';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { noPlayRow, type CharacterPlay } from '../modules/characters/playState.ts';
-import { EntryPanel } from '../ui/creation.tsx';
-import { ButtonRow } from '../ui/parts.tsx';
+import type { RuleBlock } from '../modules/expedition/placeRules.ts';
+import { Embers, type EmberKind } from '../ui/Embers.tsx';
+import type { SetIconName } from '../ui/iconSet.ts';
+import { StackedButton } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
+import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
-/** Behind the ⓘ in a spell's To cast notice (#1133 C-75, Francis 2026-12-19). */
+/** Behind the ⓘ on a spell's To cast line (#1133 C-75, Francis 2026-12-19). */
 export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
 
+/** The icon every spell has (specs/magic-tab.md, MGT4: "the one spell icon that the app has"). */
+const SPELL_ICON: SetIconName = 'crystal-shine';
+
+/** What is left of a spell or a power: its embers. */
+export interface CastingsLeft {
+  left: number;
+  times: number;
+}
+
+/** A labelled line of the pop-up ("Range 30 paces"). */
+interface Fact {
+  label: string;
+  text: string;
+}
+
+const countWords = ({ left, times }: CastingsLeft) => `${left} of ${times} left today`;
+
 /**
- * A spell opened (loop 9a, RC-7; frame 84-F1 without "What it does in play", approved 2026-12-10, mt-7, mt-19): in the
- * book format, one line of labelled facts (Level with the caster's kind, Range, Duration, Save), its whole description
- * as the pack gives it (`RuleText`), a reversible spell's reversed form under its own sub-heading with its own figures,
- * the "To cast" Notice where the pack says what casting needs (`spellcasting.castingNeeds`, sitting B, B3; left out
- * where it does not), its page; the Pin star and a plain ✕ at the head (pss-6, psb-4, mt-37). At its foot, while a
- * casting is left (`onCast`), Cast; for a reversible spell whose way is chosen at the cast (`reverseAt: "cast"`,
- * G-250), one button a way, the spell's name and its reversed name; else "Got it". Opened by the Magic tab's rows, the
- * pinned spell's block At hand and the light's name At hand.
+ * What a spell and a power put in the one pop-up of a thing (`ThingPopUp`; 104-B1, 104-A8): the embers right after the
+ * name, a line for each labelled fact, the pack's whole text, `children` (what only a spell has) and the source as the
+ * pack writes it. The count of the embers is in the spoken name and not on the screen; `countInWords` (the Player tab,
+ * 99-P19) draws the embers on a line of their own with the words, until question 6 of the spec is answered.
+ */
+function CastSheet({
+  name,
+  icon,
+  look,
+  kind,
+  castings,
+  countInWords = false,
+  back = '',
+  star,
+  roll,
+  opening = [],
+  facts,
+  blocks,
+  results = [],
+  source,
+  children,
+  foot,
+  onClose,
+}: {
+  name: string;
+  icon: SetIconName;
+  look: 'spell' | 'power';
+  kind: EmberKind;
+  castings: CastingsLeft | null;
+  countInWords?: boolean;
+  /** When its uses come back, after the count in words ("back each day", 99-P20). */
+  back?: string;
+  star?: ReactNode;
+  /** What the player rolls at the table, first under the head (104-E9). */
+  roll?: ReactNode;
+  /** Words of the text that stand before the facts (104-E2). */
+  opening?: readonly RuleBlock[] | undefined;
+  facts: readonly Fact[];
+  blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, under its words (104-E3); no special case, so with no pointer. */
+  results?: readonly RuleBlock[] | undefined;
+  source: string;
+  children?: ReactNode;
+  foot?: ReactNode;
+  onClose: () => void;
+}) {
+  const beside = castings && !countInWords;
+  const count = castings && countWords(castings);
+  const marks = castings && <Embers left={castings.left} spent={castings.times - castings.left} kind={kind} {...(beside ? { said: `, ${count}` } : {})} />;
+  return (
+    <ThingPopUp
+      name={name}
+      icon={icon}
+      look={look}
+      mark={beside ? marks : undefined}
+      said={beside && count ? count : undefined}
+      star={star}
+      left={
+        castings && countInWords ? (
+          <>
+            {marks} {back ? `${castings.left} of ${castings.times} left, ${back}` : count}
+          </>
+        ) : null
+      }
+      rolls={roll}
+      source={source}
+      foot={foot}
+      onClose={onClose}
+    >
+      {opening.length > 0 && <RuleText marked blocks={opening} />}
+      <Facts facts={facts} />
+      {blocks.length > 0 && <RuleText marked blocks={blocks} />}
+      {results.length > 0 && <RuleText blocks={results} />}
+      {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+      {children}
+    </ThingPopUp>
+  );
+}
+
+function Facts({ facts }: { facts: readonly Fact[] }) {
+  return facts.map((f) => (
+    <p key={f.label} className="book-line cast-sheet__fact">
+      <span className="book-label">{f.label}</span> {plainLinks(f.text)}
+    </p>
+  ));
+}
+
+/** The reversed way's figures: its own, and the spell's where it has none of its own, as its cast reads them (`spellInPlay`). */
+function reversedFacts(own: readonly Fact[], reversed: readonly Fact[]): Fact[] {
+  const labels = [...own, ...reversed.filter((f) => !own.some((o) => o.label === f.label))];
+  return labels.map((f) => reversed.find((r) => r.label === f.label) ?? f);
+}
+
+/**
+ * A spell opened: its Duration, Range and Save, its whole text, its reversed form under a sub-heading with that form's
+ * own figures and words (`reversed.text`, #1293), and "To cast" where the pack says what casting needs
+ * (`spellcasting.castingNeeds`). At its foot **Cast**, the one accent. A spell whose way is chosen at the cast
+ * (`reverseAt: "cast"`, G-250) shows one way at a time, its own first: **Reverse**, at the left, turns the pop-up to the
+ * other way and casts nothing, and Cast casts the way that shows (#2370, Francis 2026-12-28; it replaces 104-B2's button
+ * for each way). Opened from a list, a book or a light it is only to read: no embers, no Cast. With none left Cast
+ * stays, and `onCast` says why (hard rule 10).
  */
 export function SpellSheet({
   db,
@@ -34,11 +149,12 @@ export function SpellSheet({
   facts,
   choice,
   spell,
-  onCast,
+  cast = null,
   onClose,
   onChanged,
   staysReady = false,
   memorisedReversed = false,
+  countInWords = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -48,100 +164,164 @@ export function SpellSheet({
   choice: ReturnType<ReturnType<typeof spellFacts>['choiceOf']>;
   /** The spell's id: its pin's key. */
   spell: string;
-  /** Cast, while a casting is left: `reversed` is true for the reversed way (the two-way Cast); else null. */
-  onCast: ((reversed?: boolean) => void) | null;
+  /**
+   * The spell as it is ready today: `castings` its embers (null: at will), `onCast` its Cast, `reversed` true while a
+   * two-way spell's pop-up is turned. Null where the spell is only to read.
+   */
+  cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void } | null;
   onClose: () => void;
   onChanged: () => void;
-  /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so the Notice
-   *  does not say it does. */
+  /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so no ⓘ says so. */
   staysReady?: boolean;
-  /** Memorised the reversed way (MP-3, story 11): the sheet is titled by the reversed name, and Cast says it. */
+  /** Memorised the reversed way (MP-3, story 11): the pop-up is titled by the reversed name, and Cast says it. */
   memorisedReversed?: boolean;
+  /** The Player tab's pop-up says the count in words (99-P19; question 6 of specs/magic-tab.md is open). */
+  countInWords?: boolean;
 }) {
-  // Its whole description (mm-12): its notes, else its blurb, as the book sets them out.
   const described = facts.describe(choice);
-  const headings = facts.headingsOf(choice);
-  const fact = (label: string) => headings.find((h) => h.label === label)?.text ?? '';
-  const level = fact('Level');
-  const line = [
-    { label: 'Level', text: level && facts.kind ? `${level}, ${facts.kind}` : level },
-    { label: 'Range', text: fact('Range') },
-    { label: 'Duration', text: fact('Duration') },
-    { label: 'Save', text: fact('Saves') },
-  ].filter((f) => f.text);
+  const lines = facts.linesOf(choice);
   const reversed = facts.reversedOf(choice);
   const reversedName = reversed ? reversed.name || `${choice.name}, reversed` : '';
-  const twoWay = !!onCast && !!reversed && facts.reverseOf(spell)?.at === 'cast';
-  const title = memorisedReversed && reversedName ? reversedName : choice.name;
-  const extra = (
-    <>
-      {line.length > 0 && <FactsLine className="book-line spell-sheet__facts" facts={line} />}
-      {described.blocks.length > 0 && <RuleText blocks={described.blocks} />}
-      {reversed && (
-        <>
-          <h3 className="book-subhead">Reversed: {reversedName}</h3>
-          {reversed.facts.length > 0 && <FactsLine className="book-line spell-sheet__reversed-facts" facts={reversed.facts} />}
-        </>
-      )}
-      {facts.castingNeeds && (
-        // The Notice look (mt-38 finding 1): a full box, no side bar.
-        <p className="spell-sheet__need" role="note">
-          <b>To cast:</b> {facts.castingNeeds}
-          {/* #1133 C-75 (Francis, 2026-12-19): "To cast" stays; what a cast does to the memory goes behind an ⓘ. */}
-          {staysReady ? '' : (
-            <>
-              {' '}
-              <InfoWords title="Once cast" words={LEAVES_MEMORY} />
-            </>
-          )}
-        </p>
-      )}
-    </>
-  );
-  const ways = twoWay && onCast && (
-    <ButtonRow
-      label="Cast which way"
-      answers
-      options={[
-        { value: 'normal', label: `Cast ${choice.name}` },
-        { value: 'reversed', label: `Cast ${reversedName}` },
-      ]}
-      value={null}
-      onChange={(way) => onCast(way === 'reversed')}
-    />
-  );
+  const twoWay = !!cast && !!reversed && !memorisedReversed && facts.reverseOf(spell)?.at === 'cast';
+  // Null until Reverse is tapped: the pop-up opens at the spell's own way, and a screen reader hears each turn's title.
+  const [turn, setTurn] = useState<boolean | null>(null);
+  const turned = twoWay && turn === true;
+  const title = (memorisedReversed || turned) && reversedName ? reversedName : choice.name;
+  const own = { heading: choice.name, facts: lines, blocks: described.blocks };
+  const other = reversed && { heading: `Reversed: ${reversedName}`, facts: reversed.facts, blocks: reversed.blocks };
+  let first: typeof own = own;
+  let second: typeof own | null = other;
+  if (twoWay) {
+    // One way at a time. A reversed way with no words of its own is described in the spell's, so those stand under it.
+    if (turned) first = { ...reversed, heading: title, facts: reversedFacts(lines, reversed.facts) };
+    second = turned && reversed.blocks.length === 0 && own.blocks.length > 0 ? { ...own, facts: [] } : null;
+  } else if (memorisedReversed && other && other.blocks.length > 0) {
+    // Memorised the reversed way, with words of its own: those words come first, and the spell's own form goes under
+    // the sub-heading.
+    first = other;
+    second = own;
+  }
+  const castButton = <StackedButton icon="magic-palm" label="Cast" variant="primary" aria-label={`Cast ${title}`} onClick={() => cast?.onCast(turned)} />;
   return (
-    <EntryPanel
+    <CastSheet
       name={title}
-      headAction={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} />}
-      headings={[]}
-      extra={extra}
+      icon={SPELL_ICON}
+      look="spell"
+      kind={cast?.kind ?? null}
+      castings={cast?.castings ?? null}
+      countInWords={countInWords}
+      star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
+      facts={first.facts}
+      blocks={first.blocks}
       source={described.source}
       onClose={onClose}
-      {...(ways
-        ? { foot: ways }
-        : onCast
-          ? { action: { label: 'Cast', spoken: `Cast ${title}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
-          : { backLabel: 'Got it', backIcon: 'check-mark' as const })}
-      asSheet
-    />
+      foot={
+        cast && (
+          <>
+            {twoWay && (
+              <>
+                <span className="visually-hidden" aria-live="polite">
+                  {turn === null ? '' : title}
+                </span>
+                <StackedButton icon="duality-mask" label="Reverse" onClick={() => setTurn(!turned)} />
+              </>
+            )}
+            {castButton}
+          </>
+        )
+      }
+    >
+      {(second || facts.castingNeeds) && (
+        <>
+          {second && (
+            <>
+              <h3 className="book-subhead">{second.heading}</h3>
+              <Facts facts={second.facts} />
+              {second.blocks.length > 0 && <RuleText marked blocks={second.blocks} />}
+            </>
+          )}
+          {facts.castingNeeds && (
+            <p className="book-line cast-sheet__fact">
+              <span className="book-label">To cast</span> {facts.castingNeeds}
+              {!staysReady && (
+                <>
+                  {' '}
+                  <InfoWords title="Once cast" words={LEAVES_MEMORY} />
+                </>
+              )}
+            </p>
+          )}
+        </>
+      )}
+    </CastSheet>
   );
+}
+
+/** A power as its pop-up reads it. */
+export interface PowerEntry {
+  name: string;
+  /** `powerIconOf`: the pack's icon, else the sun. */
+  icon: SetIconName;
+  /** The first words of its text, where they stand before the facts (an activity, 104-E2). */
+  opening?: readonly RuleBlock[];
+  facts: readonly Fact[];
+  blocks: readonly RuleBlock[];
+  /** What its roll gives, a line each, after its words. */
+  results?: readonly RuleBlock[];
+  source: string;
 }
 
 /**
- * A book line of labelled facts, one after another, joined by commas (84-F1 draws middle dots; words rule 11: "Level 2,
- * Range 60 ft, Duration 1 turn").
+ * A power opened (104-A8, 2): the spell's pop-up with **Use** and the plain green embers. A power with no limit
+ * (`uses` null) has neither. With none left Use stays, and `onUse` says why. Divinity opens it (#2142).
+ * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log;
+ * an activity's, 104-E2). `look` `spell` draws the icon in the blue of Arcana.
  */
-function FactsLine({ className, facts }: { className: string; facts: readonly { label: string; text: string }[] }) {
+export function PowerSheet({
+  power,
+  look = 'power',
+  uses,
+  star,
+  roll,
+  act,
+  countInWords = false,
+  back = '',
+  onUse,
+  onClose,
+}: {
+  power: PowerEntry;
+  look?: 'spell' | 'power';
+  uses: CastingsLeft | null;
+  /** Its Pin star. */
+  star?: ReactNode;
+  roll?: ReactNode;
+  act?: { icon: SetIconName; label: string };
+  /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
+  countInWords?: boolean;
+  /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
+  back?: string;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  const { icon, label } = act ?? { icon: 'pointing', label: 'Use' };
   return (
-    <p className={className}>
-      {facts.map((f, i) => (
-        <Fragment key={f.label}>
-          {i > 0 && ', '}
-          <span className="book-label">{f.label}</span> {f.text}
-        </Fragment>
-      ))}
-    </p>
+    <CastSheet
+      name={power.name}
+      icon={power.icon}
+      look={look}
+      kind="plain"
+      castings={uses}
+      countInWords={countInWords}
+      back={back}
+      star={star}
+      roll={roll}
+      opening={power.opening}
+      facts={power.facts}
+      blocks={power.blocks}
+      results={power.results}
+      source={power.source}
+      onClose={onClose}
+      foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}
+    />
   );
 }
-

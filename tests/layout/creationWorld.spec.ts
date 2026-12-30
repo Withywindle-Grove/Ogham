@@ -145,9 +145,9 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
     await walkToReview(page);
   });
 
-  // la-4 (79-4 G2; #1121 part A): the Start over? pop-up's Keep going and Start over are one button group in the foot,
-  // one height and one width, in that order, on a phone and on a tablet.
-  test("the Start over? pop-up's foot is a button group: one height, one width, in order (375 px and 1180 px)", async ({ page }) => {
+  // std-6, prt-6 (#2321; la-4 before): the Start over? pop-up's Keep going and Start over are equal parts of the shared
+  // foot, one height and one width, in that order, on a phone and on a tablet.
+  test("the Start over? pop-up's foot: equal parts, one height, one width, in order (375 px and 1180 px)", async ({ page }) => {
     await page.goto('/layout.html?as=new&creation=full');
     await walkToReview(page);
     // The walk's last Undo toast gone first, so the picture shows the pop-up alone.
@@ -166,7 +166,7 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
       await page.evaluate(() => document.fonts.ready);
       await expect
         .poll(() =>
-          sheet.locator('.dialog__actions > .button-group > button').evaluateAll((bs) =>
+          sheet.locator('.dialog__actions > button').evaluateAll((bs) =>
             bs.map((b) => {
               const r = b.getBoundingClientRect();
               return [b.textContent, Math.round(r.width), Math.round(r.height)];
@@ -177,10 +177,10 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
           ['Keep going', expect.any(Number), expect.any(Number)],
           ['Start over', expect.any(Number), expect.any(Number)],
         ]);
-      const boxes = await sheet.locator('.dialog__actions > .button-group > button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+      const boxes = await sheet.locator('.dialog__actions > button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
       expect(Math.abs(boxes[0]!.width - boxes[1]!.width), `one width (${size.name})`).toBeLessThanOrEqual(1);
       expect(Math.abs(boxes[0]!.height - boxes[1]!.height), `one height (${size.name})`).toBeLessThanOrEqual(1);
-      expect(boxes[0]!.height, `44 px targets (${size.name})`).toBeGreaterThanOrEqual(44);
+      expect(boxes[0]!.height, `56 px targets (${size.name})`).toBeGreaterThanOrEqual(56);
       expect(boxes[0]!.top, `side by side (${size.name})`).toBe(boxes[1]!.top);
       await sheet.screenshot({ path: `test-results/layout-screens/1121a-start-over-${size.name}-light.png` });
     }

@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import { openDepart } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { Root } from './App.tsx';
@@ -61,21 +62,23 @@ describe("the band's button holds after Start expedition (st-11)", () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     const townHeading = band().getByRole('heading', { level: 2 }).textContent;
     const before = world.tables.events.length;
 
-    await user.click(band().getByRole('button', { name: 'Depart' }));
+    const sheet = await openDepart(user);
     // B7: Where? is picked before Start (⚑ 4).
-    await typePlace(user, 'Bog Ford', /^Where\?:/, within(screen.getByRole('dialog', { name: /Depart$/ })));
-    fireEvent.click(within(screen.getByRole('dialog', { name: /Depart$/ })).getByRole('button', { name: 'Start' }));
+    await typePlace(user, 'Bog Ford', /^Where: /, sheet);
+    await sheet.findByRole('group', { name: 'Way of exploring' });
+    fireEvent.click(sheet.getByRole('button', { name: 'Start' }));
     // Tap "Next day" again and again until the reload lands (the heading changes), as a hurried GM would.
     let taps = 0;
     await waitFor(
       () => {
         const heading = band().getByRole('heading', { level: 2 }).textContent;
         if (heading === townHeading) {
-          const next = band().getByRole('button', { name: 'Advance time' });
+          // Under the place's card since the GM's new page (#1669); the band holds it all the same.
+          const next = screen.getByRole('button', { name: 'Advance time' });
           expect(next.hasAttribute('disabled')).toBe(false);
           fireEvent.click(next);
           taps += 1;

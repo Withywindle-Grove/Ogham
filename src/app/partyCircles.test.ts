@@ -1,9 +1,8 @@
 // The marching order's circles, worked out (S12 of the whole-Scene plan; mc-5, mo-1; pictures R1 and page 16 T10).
 // Invented characters.
 //   With no portrait a circle shows one initial; two characters whose initials clash show two letters each (mc-5).
-//   The card's line over the ranks names the lights lit ("One light lit: Ash's torch, 4 turns."); with none lit there is no line.
 import { describe, expect, it } from 'vitest';
-import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine } from './partyCircles.ts';
 
 //   The caller is read from the campaign's settings (the lead, 2026-11-14): a character of the party, or none when the
 //   key is missing, not a string, or names someone no longer in the party.
@@ -46,19 +45,6 @@ describe('initials', () => {
     ]);
     expect(shown.get('x')).toBe('M');
     expect(shown.get('e')).toBe('?');
-  });
-});
-
-describe('light words', () => {
-  it('says which lights are lit over the ranks, and nothing when none is', () => {
-    expect(litSummary([])).toBeNull();
-    expect(litSummary([{ who: 'Ash', light: 'Torch', words: '4 turns left' }])).toBe('One light lit: Ash’s torch, 4 turns.');
-    expect(
-      litSummary([
-        { who: 'Ash', light: 'Torch', words: '4 turns left' },
-        { who: 'Wren', light: 'Lantern', words: '2 hours left' },
-      ]),
-    ).toBe('Two lights lit: Ash’s torch, 4 turns; Wren’s lantern, 2 hours.');
   });
 });
 

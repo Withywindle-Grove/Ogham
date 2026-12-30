@@ -5,9 +5,11 @@
   gap: var(--space-3);
 }
 
-/* XP · A level (75-G1): the two-sided switch as wide as its two names, at the left. */
-.give-xp > .button-row--switch {
-  align-self: flex-start;
+/* XP · A level (75-G1) begins the pop-up, on the ✕'s row, with no title (#1745). It is taller than the ✕, so it keeps the
+   card's own edge above it, and the ✕ stands at its middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(+ .give-xp) {
+  align-items: center;
+  padding-block-start: var(--dialog-pad);
 }
 
 /* To (75-G1): a field's look, the chosen circles overlapping at its left, their names, the chevron at its right. */

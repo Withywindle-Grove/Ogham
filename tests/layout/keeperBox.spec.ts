@@ -20,7 +20,7 @@ async function openTown(page: Page, extra = '') {
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
 
-const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+const places = (page: Page) => page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
 const sheet = (page: Page) => page.getByRole('dialog');
 const people = (page: Page) => sheet(page).getByRole('group', { name: 'People' });
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/keeper-box-${name}.png` });

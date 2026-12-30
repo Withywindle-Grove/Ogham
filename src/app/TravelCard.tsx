@@ -37,7 +37,7 @@ import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ButtonRow, Chip, InfoButton, Note } from '../ui/parts.tsx';
 import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
-import { loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { loadPackPlaces, readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlacePickerBody, placeWords, type PickedPlace } from './PlacePicker.tsx';
@@ -212,7 +212,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
     setBusy(true);
     // A place picked from a pack (pull request 2): made or found in the move's own request (one line, one Undo).
     const picked = input.picked;
-    const entry = picked?.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
+    const entry = picked?.kind === 'pack' ? await readableEntryAtHand(db, { userId: user.id, campaignId: campaign.id }, picked.place.packId, picked.place.entryId) : null;
     if (picked?.kind === 'pack' && !entry) {
       setBusy(false);
       return refusal.failed("That place isn't in an attached pack any more.");
@@ -568,14 +568,14 @@ function NumberDialog({
         <input className="travel__roll-input travel__roll-input--wide" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} aria-label={label} />
         <InfoWords title={label} words={hint} />
       </span>
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
-          <Icon name="check-mark" size={24} />
-          Save
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
+        </button>
+        <button type="button" className="button-primary" onClick={(event) => save(event.currentTarget)}>
+          <Icon name="check-mark" size={24} />
+          Save
         </button>
       </div>
     </Dialog>
@@ -711,31 +711,25 @@ export function MoveDialog({
           {w}
         </Note>
       ))}
-      <div className="travel__actions">
-        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
-          <StepIcon name="travel" size={24} />
-          Move
-        </button>
+      <div className="dialog__actions">
         <button type="button" className="button-secondary" onClick={onClose}>
           <Icon name="cancel" size={24} />
           Cancel
         </button>
-      </div>
-    </>
-  );
-  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were).
-  const picker = (
-    <>
-      <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
-      <div className="travel__actions">
-        <button type="button" className="button-secondary" onClick={() => setPicking(false)}>
-          Back to the move
+        <button type="button" className="button-primary" onClick={(event) => go(event.currentTarget)}>
+          <StepIcon name="travel" size={24} />
+          Move
         </button>
       </div>
     </>
   );
+  // The picker is a step inside this sheet (the same Dialog, so focus and Escape stay as they were). Its Back is in the
+  // head: a place typed by hand has the sheet's one foot (std-6, prt-7).
+  const picker = (
+    <PlacePickerBody places={packPlaces} recent={recent} current={current} onPick={pickPlace} />
+  );
   return (
-    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} onClose={onClose} wide>
+    <Dialog label={picking ? `Move ${who} where?` : `Move ${who}`} firstRow={picking ? null : undefined} onClose={onClose} onBack={picking ? () => setPicking(false) : undefined} backTo="the move" wide>
       {blocked.sheet}
       {picking ? picker : moveForm}
     </Dialog>

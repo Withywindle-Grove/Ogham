@@ -3,7 +3,7 @@
 // due time is reached. Invented names and numbers.
 import { describe, expect, it } from 'vitest';
 import { dueStep, timeUnits } from './clock.ts';
-import { sharedLine, sharedWithLine } from './placeKnowledge.ts';
+import { sharedStep } from './placeKnowledge.ts';
 import { turnClockOf } from './play.ts';
 import { nextRestDue } from './restFlow.ts';
 
@@ -27,15 +27,14 @@ describe('a shared section’s turn (finding 2)', () => {
   const turn = { value: 1, unit: 'turn' };
 
   // Purpose: after Wilderness and back to the dungeon the band reads "turn 1", so a section shared two turns after the
-  // change reads "Shared, turn 3.", never a count from the expedition's start; one shared before the change reads
-  // "Shared." alone; with no change of method the count is from the start, as before.
+  // change names "turn 3", never a count from the expedition's start; one shared before the change names no turn; with
+  // no change of method the count is from the start, as before.
   it('counts from the last change of method, as the band does', () => {
     const back = 49 * TURN;
     const changed = turnClockOf({ startedAt: 0, stepsFrom: back }, turn, units);
-    expect(sharedLine(back + 2 * TURN, changed)).toBe('Shared, turn 3.');
-    expect(sharedWithLine(back + 2 * TURN, changed)).toBe('Shared with the party, turn 3.');
-    expect(sharedLine(5 * TURN, changed)).toBe('Shared.');
-    expect(sharedLine(5 * TURN, turnClockOf({ startedAt: 0 }, turn, units))).toBe('Shared, turn 6.');
+    expect(sharedStep(back + 2 * TURN, changed)).toBe('turn 3');
+    expect(sharedStep(5 * TURN, changed)).toBeNull();
+    expect(sharedStep(5 * TURN, turnClockOf({ startedAt: 0 }, turn, units))).toBe('turn 6');
   });
 });
 

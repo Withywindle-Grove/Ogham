@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 const SURPRISE: EncounterStep = { id: 'fen-surprise', kind: 'surprise', heading: 'Caught unawares', text: 'Each side that did not expect the other rolls a die.', source: null };
-const DISTANCE: EncounterStep = { id: 'fen-distance', kind: 'distance', heading: 'How far', text: 'The two sides meet some way apart.', source: null, distance: { unit: 'feet', average: 45, step: 10 } };
+const DISTANCE: EncounterStep = { id: 'fen-distance', kind: 'distance', heading: 'How far', text: 'The two sides meet some way apart.', source: null, distance: { unit: 'feet', average: 45, step: 10 }, rolls: { roll: '1d8 × 10', whenSurprised: null } };
 const INITIATIVE: EncounterStep = { id: 'fen-initiative', kind: 'initiative', heading: 'Who goes first', text: 'Each side rolls; the higher acts first.', source: null };
 const OTHER: EncounterStep = { id: 'fen-omens', kind: 'other', heading: 'Omens', text: 'Look to the reeds for a sign.', source: null };
 const ACTIONS: EncounterStep = {
@@ -117,19 +117,19 @@ const answers = () => world.tables.encounter_answers;
 describe('The encounter run moves on at the tap (ST4b)', () => {
   // Purpose 1: each of the four steps opens the next sheet before the database has answered, and saves once it does.
   it.each([
-    ['Surprise', [SURPRISE, OTHER], () => within(sheet()).getByRole('button', { name: 'Lurkers' }), 'surprise'],
-    ['Distance', [DISTANCE, OTHER], () => within(sheet()).getByRole('button', { name: 'Next' }), 'distance'],
+    ['Surprise', [SURPRISE, OTHER], () => within(sheet()).getByRole('button', { name: 'Foes' }), 'surprise'],
+    ['Distance', [DISTANCE, OTHER], () => within(sheet()).getByRole('button', { name: 'Set distance' }), 'distance'],
     ['Initiative', [INITIATIVE, OTHER], () => within(sheet()).getByRole('button', { name: 'Party' }), 'initiative'],
     ['the reaction', [ACTIONS, OTHER], () => within(sheet()).getByRole('button', { name: /Neutral/ }), 'reaction'],
   ] as const)('%s opens the next sheet before the database answers', async (_name, steps, button, kind) => {
     const held = hold();
     const { user: tap } = run([...steps]);
     await tap.click(button());
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 2 of 2: Omens' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Omens' })).toBeTruthy();
     expect(answers()).toEqual([]);
     await held.release();
     await waitFor(() => expect(answers().map((a) => [a.kind, a.undone])).toEqual([[kind, false]]));
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 2 of 2: Omens' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Omens' })).toBeTruthy();
   });
 
   // Purpose 2: a refused step brings its sheet back with the error toast in the refusal's words; nothing is saved.
@@ -137,10 +137,10 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
     const held = hold('That encounter was dismissed.');
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Who goes first' })).toBeTruthy();
     await held.release();
     expect(await screen.findByText('That encounter was dismissed.')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Caught unawares' })).toBeTruthy();
     // The error toast: its words read as a problem, and no Undo.
     expect(screen.getByText('That encounter was dismissed.').parentElement?.textContent).toContain('Problem:');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -153,10 +153,10 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
     const held = hold('That encounter was dismissed.');
     const { user: tap } = run([SURPRISE, INITIATIVE, OTHER]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await tap.click(within(screen.getByRole('dialog', { name: /stage 2 of 3/ })).getByRole('button', { name: 'Tie' }));
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 3 of 3: Omens' })).toBeTruthy();
+    await tap.click(within(screen.getByRole('dialog', { name: 'Who goes first' })).getByRole('button', { name: 'Tie' }));
+    expect(screen.getByRole('dialog', { name: 'Omens' })).toBeTruthy();
     await held.release();
-    expect(await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Caught unawares' })).toBeTruthy();
     await act(async () => undefined);
     expect(held.calls()).toBe(1);
     expect(answers()).toEqual([]);
@@ -179,30 +179,31 @@ describe('The encounter run moves on at the tap (ST4b)', () => {
   // Purpose 5: a refused last step shows the error toast and brings its sheet back.
   it('shows the error toast and brings the sheet back when the last step is refused', async () => {
     const held = hold('That encounter was dismissed.');
-    const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await tap.click(within(screen.getByRole('dialog', { name: /stage 2 of 2/ })).getByRole('button', { name: 'Lurkers' }));
+    const { onEnd, user: tap } = run([INITIATIVE]);
+    await tap.click(within(sheet()).getByRole('button', { name: 'Foes' }));
     expect(screen.queryByText('The other side won initiative.')).toBeNull();
     await held.release();
     expect(await screen.findByText('That encounter was dismissed.')).toBeTruthy();
     expect(screen.getByText('That encounter was dismissed.').parentElement?.textContent).toContain('Problem:');
     expect(screen.queryByText('The other side won initiative.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Who goes first' })).toBeTruthy();
     await act(async () => undefined);
     expect(onEnd).not.toHaveBeenCalled();
     expect(answers()).toEqual([]);
   });
 
-  // Purpose 7: Back to a step whose answer is still saving undoes that answer once it is saved.
-  it('Back to a step still saving undoes it once saved', async () => {
+  // Purpose 7: ✕ while an answer is still saving closes the sheet at once, keeps that answer, and ends the run once it is saved.
+  it('✕ with an answer still saving keeps it, and ends once saved', async () => {
     const held = hold();
-    const { user: tap } = run([SURPRISE, INITIATIVE]);
+    const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
+    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onEnd).not.toHaveBeenCalled();
     await held.release();
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' });
-    await waitFor(() => expect(answers().map((a) => [a.answer, a.undone])).toEqual([['both', true]]));
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(answers().map((a) => [a.answer, a.undone])).toEqual([['both', false]]);
   });
 });
 

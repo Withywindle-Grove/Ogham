@@ -1,9 +1,10 @@
 // The one walk of a pack's references to other entries (spec setting-format A-D10, ticket #363; One shared rule, one
 // function): a kit line (with its oneOf and ifSize swaps, and a kit roll's lines), a trait list's item and spell, a
 // kindred's startingItems, a pick-many member's group, a patch's match.ids, a holds line's itemId and itemRef, a
-// `statBlockRef` / `itemRef` on a contents line, a treasure line or a person (ZS-T9, EB1), a route's lock's key, and a
-// spell list's spells. The checker's stack check (scripts/pack-stack.mjs) reads it; the importer's resolving of an old
+// `statBlockRef` / `itemRef` on a contents line, a treasure line or a person (ZS-T9, EB1), a route's lock's key, a shop's
+// stock line's item (#2063), and a spell list's spells. The checker's stack check (scripts/pack-stack.mjs) reads it; the importer's resolving of an old
 // id (A-D12) and the core-names-toolkit note below read it too. No other walk of references is written. Pure.
+import { stockItemOf } from './packShops.ts';
 import { partOf, readParts } from './supplementParts.ts';
 
 /** One reference a pack makes to an entry, its own or another pack's. */
@@ -32,7 +33,7 @@ const objects = (value: unknown): [Record<string, unknown>, number][] =>
   Array.isArray(value) ? value.flatMap((v, i): [Record<string, unknown>, number][] => (isObject(v) ? [[v, i]] : [])) : [];
 const texts = (value: unknown): [string, number][] => (Array.isArray(value) ? value.flatMap((v, i): [string, number][] => (isText(v) ? [[v.trim(), i]] : [])) : []);
 
-/** Every reference a pack file makes, in the walk's order (kits, trait lists, kindreds, groups, patches, holds, places' and people's setting entries, keys, spell lists). */
+/** Every reference a pack file makes, in the walk's order (kits, trait lists, kindreds, groups, patches, holds, places' and people's setting entries, keys, shops' stock, spell lists). */
 export function packReferences(file: unknown): PackReference[] {
   const refs: PackReference[] = [];
   if (!isObject(file)) return refs;
@@ -112,6 +113,11 @@ export function packReferences(file: unknown): PackReference[] {
   for (const [route, r] of objects(file.routes))
     if (isObject(route.locked) && isText(route.locked.keyItemId))
       push({ part: 'routes', id: label(route) }, `routes: "${label(route)}": locked.keyItemId`, 'item', route.locked.keyItemId.trim(), ['routes', r, 'locked', 'keyItemId']);
+  for (const [shop, s] of objects(file.shops))
+    for (const [line, i] of objects(shop.stock)) {
+      const item = stockItemOf(line);
+      if (item) push({ part: 'shops', id: label(shop) }, `shops: "${label(shop)}": stock line ${i + 1}`, 'item', item.id, ['shops', s, 'stock', i, item.field], item.pack ? { pack: item.pack } : {});
+    }
   for (const [list, l] of objects(file.spellLists))
     for (const [level, v] of objects(list.levels))
       for (const [id, j] of texts(level.spells))

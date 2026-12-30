@@ -1,6 +1,6 @@
 // Campaign-level commands: profile, campaign settings, invites, membership and companies.
 // Permission rules mirror the database's access rules (supabase/migrations, docs/03-roles-permissions.md).
-import { defineCommand, failed, fromWrite, isGm, isMember, notAllowed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, isMember, notAllowed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
 import { partyLowest } from './campaignSettings.ts';
 import type { Json } from './database.types.ts';
 import type { Db } from './supabase.ts';
@@ -149,23 +149,65 @@ export const revokeInvite = defineCommand({
   name: 'invite.revoke',
   target: (input: { campaignId: string; inviteId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
+  wrote: (input) => ({ table: 'invites', id: input.inviteId }),
   run: async (db, _user, input) =>
     fromWrite(await db.from('invites').update({ status: 'revoked' }).eq('id', input.inviteId).select('id')),
 });
 
-/** Anyone signed in may try a code; the database decides whether it's valid. Returns the campaign id. */
+/**
+ * The GM removes a player from the campaign (#2453). Their approved characters become the GM's and stay in the party;
+ * `closeLinks` closes every open invite link too. The database refuses anyone who isn't a player here
+ * (public.remove_player). Its Undo brings all of it back, unless the person has joined again.
+ */
+export const removePlayer = defineCommand({
+  name: 'member.remove',
+  // It makes the removal's record, which Undo marks undone, and removes the membership, which that brings back.
+  undo: ['making', 'deletion'],
+  target: (input: { campaignId: string; userId: string; closeLinks: boolean }) => ({ campaignId: input.campaignId, userId: input.userId }),
+  allowed: (user, target) => isGm(user, target.campaignId) && target.userId !== user.id,
+  wrote: (_input, id: string) => ({ table: 'removed_players', id }),
+  run: async (db, _user, input) => {
+    const { data, error } = await db.rpc('remove_player', { campaign: input.campaignId, player: input.userId, close_links: input.closeLinks });
+    return error ? fromError<string>(error) : ok(data);
+  },
+  describe: ({ events }, { by }) => {
+    const record = events.find((e) => e.targetTable === 'removed_players' && e.before === null);
+    return record ? by(`removed ${removedName(record.after)}`) : null;
+  },
+  describeUndo: ({ events }, { by, names }) => {
+    if (!events.some((e) => e.targetTable === 'removed_players' && e.after?.undone === true)) return null;
+    // The membership that came back names the person.
+    const back = events.find((e) => e.targetTable === 'members' && e.before === null)?.after?.user_id;
+    return by(`undid a removal: ${(typeof back === 'string' ? names.people.get(back) : undefined) ?? 'a player'} is in the campaign again`);
+  },
+});
+
+const removedName = (record: Record<string, unknown> | null) => String(record?.name ?? '').trim() || 'a player';
+
+/**
+ * Anyone signed in may try a code; the database decides whether it's valid. Returns the campaign id. The database
+ * answers a code that isn't valid with null, not a refusal, so that it can count the failed try (#1608).
+ */
 export const redeemInvite = defineCommand({
   name: 'invite.redeem',
   target: () => ({}),
   allowed: () => true,
   run: async (db, _user, input: { code: string }) => {
     const { data, error } = await db.rpc('redeem_invite', { invite_code: input.code });
-    return error ? failed<string>(error.message) : ok(data);
+    if (error) return failed<string>(error.message);
+    return data === null ? failed<string>("This invite code isn't valid, was deactivated or has expired. Ask your GM for a new one.") : ok(data);
   },
 });
 
+/**
+ * Who a member plays. While the party is on an expedition, a player's switch is a request to the GM (#1827): the
+ * database decides which it is, and `waiting` says so. The present character then stays until the GM's Yes or the end
+ * of the expedition (src/modules/characters/characterSwitch.ts).
+ */
 export const setActiveCharacter = defineCommand({
   name: 'member.setActiveCharacter',
+  // A request it sent: Undo marks it undone. The database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: {
     campaignId: string;
     character: { id: string; ownerUserId: string | null; approval: string; archived: boolean } | null;
@@ -178,15 +220,11 @@ export const setActiveCharacter = defineCommand({
   // Only your own approved characters can be active (never a waiting, sent-back or archived one).
   allowed: (user, target) =>
     isMember(user, target.campaignId) && (target.clearing || (target.ownerUserId === user.id && target.approved)),
-  run: async (db, user, input) =>
-    fromWrite(
-      await db
-        .from('members')
-        .update({ active_actor_id: input.character?.id ?? null })
-        .eq('campaign_id', input.campaignId)
-        .eq('user_id', user.id)
-        .select('id, active_actor_id'),
-    ),
+  run: async (db, _user, input): Promise<CommandResult<{ waiting: boolean }>> => {
+    // The generated types say `string`: the database takes a null too, for none.
+    const { data, error } = await db.rpc('switch_character', { campaign: input.campaignId, actor: (input.character?.id ?? null) as string });
+    return error ? fromError(error) : ok({ waiting: data.length > 0 });
+  },
 });
 
 const NO_COMPANY_NAME = 'Give the party a name.';
@@ -309,6 +347,7 @@ export function registerCampaignCommands(registry: CommandRegistry): void {
     createInvite,
     revokeInvite,
     redeemInvite,
+    removePlayer,
     setActiveCharacter,
     createCompany,
     renameCompany,

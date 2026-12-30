@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { BRAND } from '../brand.ts';
 import {
   characterApprovalOf,
-  oneOffApprovalOf,
   playersReorderOf,
   playersSeeHpOf,
   rechargeDefaultOf,
@@ -33,11 +32,6 @@ export function CompaniesAbout({ onClose }: { onClose: () => void }) {
         A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in
         Rules for this campaign.
       </p>
-      <div className="dialog__actions">
-        <button type="button" className="button-primary" onClick={onClose}>
-          Got it
-        </button>
-      </div>
     </Dialog>
   );
 }
@@ -126,7 +120,6 @@ export function appRuleGroups(
       id: 'items',
       name: 'Items and treasure',
       rules: [
-        yesNo('oneOffApproval', 'One-off items need approval', oneOffApprovalOf(settings), true),
         yesNo('rechargeDefault', 'Charged items can be recharged', rechargeDefaultOf(settings), false),
       ],
     },

@@ -6,12 +6,13 @@
 //   3. A Move on says the place, then the door it opened, then the new way of exploring, with the way under it.
 //   4. The compact strip counts what waits for an answer, not its information lines.
 //   5. The compact strip comes before the days: a step on it that starts travel days says one toast, the strip's.
+//   6. The Scene's own Next turn says nothing (pts-14), whatever it brought; only a travel day that didn't start is said.
 import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
 import { timeUnits } from './clock.ts';
 import type { PartyLight } from './lightPlay.ts';
 import { FALLBACK_MODES } from './modes.ts';
-import { firstWords, nothingDue, stepToasts, type StepSaid } from './stepSaid.ts';
+import { nothingDue, stepToasts, type StepSaid } from './stepSaid.ts';
 
 const TURN = 600;
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
@@ -36,7 +37,7 @@ const said = (over: Partial<StepSaid> = {}): StepSaid => ({
   mode: dungeon,
   units,
   expedition: { startedAt: 0 },
-  shownHeading: null,
+  quiet: false,
   ...over,
 });
 const texts = (over: Partial<StepSaid>) => stepToasts(said(over)).map((t) => t.text);
@@ -66,15 +67,20 @@ describe('nothing due', () => {
 });
 
 describe('the toasts of a step', () => {
-  // Purpose: the words at the tap are the band's heading, the season's before it when it was just saved.
-  it('the words at the tap are the heading, with the season first', () => {
-    expect(firstWords(null, 'The Mill Hall, turn 2')).toBe('The Mill Hall, turn 2.');
-    expect(firstWords('Today is 1 Highsun', 'Wading, day 2')).toBe('Today is 1 Highsun. Wading, day 2.');
+  // Purpose 6.
+  it('the Scene’s own Next turn says nothing: not the step, the season, a day nor what came due', () => {
+    expect(texts({ quiet: true })).toEqual([]);
+    expect(texts({ quiet: true, fresh: [line('check:mode:lurk')], season: 'Today is 1 Highsun', dayWords: ['Day 2, Leagues 12'] })).toEqual([]);
   });
 
-  // Purpose: a step shown at the tap keeps the heading's words; one that was not names the step reached.
-  it('names the heading shown at the tap, else the step reached', () => {
-    expect(texts({ shownHeading: 'The Mill Hall, turn 2' })).toEqual(['The Mill Hall, turn 2, nothing due.']);
+  // Purpose 6 (what didn't happen is still said, as an error with no Undo of its own).
+  it('the Scene’s own Next turn still says that the travel didn’t start', () => {
+    expect(stepToasts(said({ quiet: true, travelUnread: true }))).toEqual([{ text: "The day's travel didn't start: the travel couldn't be read.", error: true, undo: false }]);
+  });
+
+  // Purpose: a step taken with Advance by names the step reached, and says when nothing is due.
+  it('names the step reached', () => {
+    expect(texts({})).toEqual(['Turn 2, nothing due.']);
     expect(texts({ fresh: [line('check:mode:lurk')] })).toEqual(['Turn 2.']);
   });
 

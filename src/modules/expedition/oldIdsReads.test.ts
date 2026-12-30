@@ -1,9 +1,8 @@
 // A pack's old ids are read once per load, however many far places the load reads (ticket #496) and however many renamed
-// places it meets (#513): Move on and the dungeon's way out, through the stand-in database. Invented places only.
+// places it meets (#513): Move on and a place's chain, through the stand-in database. Invented places only.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FailingRead } from '../../testing/fakeDb.ts';
-import { loadWayOut } from './dungeonWayOut.ts';
 import { loadMoveOn } from './moveOnWays.ts';
 import { loadPlaceChain } from './placeRules.ts';
 import type { PackLocationReads } from './renamedPlaces.ts';
@@ -69,23 +68,13 @@ describe('a pack’s old ids, read once per load, for far and renamed places (#4
     expect(t.reads.count).toBe(2);
   });
 
-  // Purpose: the dungeon's way out reads them once for the party's own place and its three far places together.
-  it('reads them once for the way out’s four places', async () => {
-    const t = await landing();
-    expect(await loadWayOut(t.db, t.campaign, t.expedition)).not.toBeNull();
-    expect(t.reads.count).toBe(1);
-  });
-
-  // Purpose: when the old ids can't be read, both screens' reads still say they can't be read, and the next load tries
-  // again.
+  // Purpose: when the old ids can't be read, Move on still says it can't be read, and the next load tries again.
   it('can’t be read while the old ids can’t, and reads again after', async () => {
     const t = await landing();
     t.reads.broken = true;
     expect(await loadMoveOn(t.db, t.campaign, t.expedition)).toBeNull();
-    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toBeNull();
     t.reads.broken = false;
     expect(await loadMoveOn(t.db, t.campaign, t.expedition)).not.toBeNull();
-    expect(await loadWayOut(t.db, t.campaign, t.expedition)).not.toBeNull();
   });
 
   // Purpose: one load that reads two packs never gives a place the other pack's old ids.
@@ -119,13 +108,6 @@ describe('a pack’s old ids, read once per load, for far and renamed places (#4
     expect(t.reads.count).toBe(2);
   });
 
-  // Purpose: the dungeon's way out, with its own place and far places stored under old ids, reads the pack's old ids once.
-  it('reads them once for the way out’s renamed places', async () => {
-    const t = await landing(true);
-    expect(await loadWayOut(t.db, t.campaign, t.expedition)).not.toBeNull();
-    expect(t.reads.count).toBe(1);
-  });
-
   // Purpose: one chain whose place and whose parent were both renamed reads the pack's old ids once, and finds both.
   it('reads them once for one chain with a renamed place and a renamed parent', async () => {
     const t = await landing(true);
@@ -139,7 +121,6 @@ describe('a pack’s old ids, read once per load, for far and renamed places (#4
     const t = await landing(true);
     t.reads.broken = true;
     expect(await loadMoveOn(t.db, t.campaign, t.expedition)).toBeNull();
-    expect(await loadWayOut(t.db, t.campaign, t.expedition)).toBeNull();
     expect(await loadPlaceChain(t.db, 'pack-reed', 'old-boathouse')).toBeNull();
     t.reads.broken = false;
     expect((await loadMoveOn(t.db, t.campaign, t.expedition))!.here.entryId).toBe('landing');

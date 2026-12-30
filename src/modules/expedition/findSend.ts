@@ -12,9 +12,32 @@ import type { Db } from '../../core/supabase.ts';
 import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
+import { ALL, destroyTreasure, giveOutside, storedName, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
-/** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
-export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
+/**
+ * One thing to send: an item of the setting rules by its library entry, or a one-off by its words. A magic item that is
+ * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; the database
+ * leaves the name out when the item starts unidentified.
+ */
+export type FindThing = ({ libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number }) & { from?: ReadFrom & { row: string } };
+
+/**
+ * The pack a sheet's rows were read from, and its version then (`packs.content_rev`). Each thing of a send says it with its
+ * row's key (`from`), so the database writes down which magic item it was, or nothing if the pack changed since (#2113).
+ */
+export interface ReadFrom {
+  pack: string;
+  rev: number;
+}
+
+/** A thing with its row and where that was read; as it is when that isn't known. */
+export const readAt = (thing: FindThing, row: string, from: ReadFrom | null | undefined): FindThing => (from ? { ...thing, from: { row, pack: from.pack, rev: from.rev } } : thing);
+
+/** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
+export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
+  const name = bookName && storedName(bookName);
+  return name ? { libraryEntryId, name, qty } : { libraryEntryId, qty };
+}
 
 /** A hoard row's key in the log ("2:thing", "0:coin"): where it sits in the place's treasure list, and which row. */
 export const rowKey = (row: Pick<HoardRow, 'entry' | 'kind'>): string => `${row.entry}:${row.kind}`;
@@ -45,33 +68,49 @@ export function heldOfKey(key: string): { personId: string; itemId: string } | n
 /**
  * What the chosen rows send: each thing row a thing (a known item by its library entry, from `libraryIds`, the pack's
  * item id to the campaign's library entry id; else a one-off by its words, never dropped) in single pieces (KG-6), every coin row's coins added
- * together (a row read under pk-11 sends the coin it is read as, its `coins`), and the rows' keys for the log.
+ * together (a row read under pk-11 sends the coin it is read as, its `coins`), and the rows with their units for the
+ * log. `take` says how many units of each go (M5, #1659): all of them unless said; `leftOf` for all that is left. A row
+ * none of which goes is left out. `keyOf` is a row's key in the log (`stacksLeft` takes the same); `fromOf` where the row was
+ * read (`ReadFrom`).
  */
-export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>): { things: FindThing[]; coins: Coins; rows: string[] } {
+export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>, take: Take = ALL, keyOf: (row: HoardRow) => string = rowKey, fromOf: (row: HoardRow) => ReadFrom | null = () => null): { things: FindThing[]; coins: Coins; rows: SentRow[] } {
   const things: FindThing[] = [];
   const coins: Coins = {};
+  const sent: SentRow[] = [];
   for (const row of rows) {
     if (row.kind === 'thing') {
       const entry = row.itemId ? libraryIds.get(row.itemId) : undefined;
       // As many single pieces as the pack counts (B15, p2p-28, b15f-1; KG-6, P-7: a bundle's `qty` times its `bundle`, or
       // its `units`); a magic item goes under its plain words, never its real name.
-      const qty = thingPieces(row);
-      things.push(entry ? { libraryEntryId: entry, qty } : { name: row.text, qty });
-    } else {
-      for (const [key, n] of Object.entries(row.coins)) coins[key] = (coins[key] ?? 0) + n;
-    }
+      const of = thingPieces(row);
+      const units = taken({ key: keyOf(row), qty: of, of }, take);
+      if (!units) continue;
+      things.push(readAt(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty }, units.key, fromOf(row)));
+      sent.push(units);
+    } else sent.push(...coinUnits(keyOf(row), row.coins, coins, take));
   }
-  return { things, coins, rows: rows.map(rowKey) };
+  return { things, coins, rows: sent };
 }
 
-/** The send: to a character (`to`, its id) or, with `to` null, the party stash. */
+/** A coin row's units, one count for each coin it holds, added to `coins` as they go; its key alone when it holds none. */
+export function coinUnits(key: string, held: Coins, coins: Coins, take: Take): SentRow[] {
+  const all = Object.entries(held).filter(([, n]) => n > 0);
+  if (all.length === 0) return [key];
+  return all.flatMap(([coin, n]) => {
+    const units = taken({ key, coin, qty: n, of: n }, take);
+    if (units) coins[coin] = (coins[coin] ?? 0) + units.qty;
+    return units ? [units] : [];
+  });
+}
+
+/** The send: to a character, a hireling or an animal companion (`to`, its id; an animal takes no coin) or, with `to` null, the party stash. */
 export interface GiveFindInput {
   campaignId: string;
   to: string | null;
   placeId: string;
   things: FindThing[];
   coins: Coins;
-  rows: string[];
+  rows: readonly SentRow[];
   /**
    * B15 (page 30, HM3's pick): each thing whose magic item's piece is revealed (shown to some group, not undone) arrives
    * named, whichever group's card it is sent from (the local review of #10). `thing` is its place among `things`; the
@@ -116,7 +155,7 @@ export const giveFind = defineCommand({
       campaign: input.campaignId,
       to_actor: input.to as string,
       place: input.placeId,
-      things: input.things as unknown as Json,
+      things: input.things.map((thing) => (thing.name !== undefined ? { ...thing, name: storedName(thing.name) } : thing)) as unknown as Json,
       coins: input.coins as unknown as Json,
       rows: input.rows as unknown as Json,
     });
@@ -160,37 +199,49 @@ export const undoFind = defineCommand({
   },
 });
 
-export const FIND_COMMANDS = [giveFind, undoFind] as const;
+export const FIND_COMMANDS = [giveFind, undoFind, destroyTreasure, giveOutside] as const;
 
-/** The reason's find, when this line carries one. */
-function findOf(event: LogEvent): { to: string | null; placeId: string | null; rows: string[] } | null {
+/**
+ * The reason's find, when this line carries one. A counted send (M5, #1659) keeps its rows and their units in the GM
+ * line's `after`: its reason names the rows only while they fit.
+ */
+export function findOf(event: LogEvent): { to: string | null; placeId: string | null; rows: string[]; units: RowUnits[] } | null {
   if (!event.reason?.startsWith('{')) return null;
   try {
     const find = (JSON.parse(event.reason) as { find?: Record<string, unknown> }).find;
     if (!find || typeof find !== 'object') return null;
+    const rows = Array.isArray(event.after?.rows) ? event.after.rows : find.rows;
     return {
       to: typeof find.to === 'string' ? find.to : null,
       placeId: typeof find.placeId === 'string' ? find.placeId : null,
-      rows: Array.isArray(find.rows) ? find.rows.filter((r): r is string => typeof r === 'string') : [],
+      rows: Array.isArray(rows) ? rows.filter((r): r is string => typeof r === 'string') : [],
+      units: Array.isArray(event.after?.units) ? event.after.units.filter(isRowUnits) : [],
     };
   } catch {
     return null;
   }
 }
 
+const isRowUnits = (value: unknown): value is RowUnits =>
+  isRecord(value) && typeof value.key === 'string' && typeof value.qty === 'number' && typeof value.of === 'number' && (value.coin === undefined || typeof value.coin === 'string');
+
 /**
- * "Sent to <Name>" (PK5), read from the log, never stored on the piece: for this place, each hoard row (by `rowKey`)
- * a send named, to whom (`to` null: the party stash) and by which line. The latest send of a row wins; a send that was
- * undone (any of its lines reversed) and another place's send mark nothing.
+ * What went from this place (M5, #1659), from the GM's log of sends (those undone count for nothing) and the units
+ * destroyed or given outside the party (#1732): `leftOf` says what is left of a row. A row a send named without a count went whole. A held thing counts at
+ * every place she appears (dg-12), a hoard's row at this one. The database counts the same way (private.check_units_left).
  */
-export function sentRows(events: readonly LogEvent[], placeId: string): Map<string, { to: string | null; eventId: string; seq: number }> {
-  const out = new Map<string, { to: string | null; eventId: string; seq: number }>();
+export function goneUnits(events: readonly LogEvent[], destroyed: readonly DestroyedUnits[], placeId: string): GoneUnits {
+  const units = new Map<string, number>();
+  const whole = new Set<string>();
+  const here = (at: string, key: string) => at === placeId || heldOfKey(key) !== null;
+  const add = (key: string, n: number) => units.set(key, (units.get(key) ?? 0) + n);
   for (const send of liveSends(events)) {
-    if (send.placeId !== placeId) continue;
-    // A held thing's key is the person's, not this place's hoard (sentHeld reads those).
-    for (const row of send.rows) if (!heldOfKey(row)) out.set(row, { to: send.to, eventId: send.eventId, seq: send.seq });
+    const counted = new Set(send.units.map((u) => u.key));
+    for (const u of send.units) if (here(send.placeId, u.key)) add(unitKey(u), u.qty);
+    for (const key of send.rows) if (!counted.has(key) && here(send.placeId, key)) whole.add(key);
   }
-  return out;
+  for (const d of destroyed) if (here(d.placeId, d.key)) add(unitKey(d), d.qty);
+  return { units, whole };
 }
 
 /**
@@ -207,8 +258,19 @@ export function sentHeld(events: readonly LogEvent[]): Map<string, { to: string 
   return out;
 }
 
+/** One send that stands: to whom (null: the party stash), from which place, the rows it named, and its first line. */
+export interface LiveSend {
+  to: string | null;
+  placeId: string;
+  rows: string[];
+  /** The rows sent by count (M5, #1659). */
+  units: RowUnits[];
+  eventId: string;
+  seq: number;
+}
+
 /** The sends the GM reads the place of, oldest first, leaving out any that was undone (any of its lines reversed). */
-function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: string; rows: string[]; eventId: string; seq: number }[] {
+export function liveSends(events: readonly LogEvent[]): LiveSend[] {
   const reverted = new Set(events.map((e) => e.revertsEventId).filter((id): id is string => !!id));
   const sends = new Map<string, LogEvent[]>();
   for (const e of events) {
@@ -217,13 +279,13 @@ function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: s
     sends.set(key, [...(sends.get(key) ?? []), e]);
   }
   const ordered = [...sends.values()].map((lines) => [...lines].sort((a, b) => a.seq - b.seq)).sort((a, b) => a[0]!.seq - b[0]!.seq);
-  const out: { to: string | null; placeId: string; rows: string[]; eventId: string; seq: number }[] = [];
+  const out: LiveSend[] = [];
   for (const lines of ordered) {
     if (lines.some((e) => reverted.has(e.id))) continue;
     // The place and the rows are on the send's GM-only line (rp-4): the GM reads them; a player's lines name neither.
     const find = lines.map(findOf).find((f) => f !== null && f.placeId !== null);
     if (!find || find.placeId === null) continue;
-    out.push({ to: find.to, placeId: find.placeId, rows: find.rows, eventId: lines[0]!.id, seq: lines[0]!.seq });
+    out.push({ to: find.to, placeId: find.placeId, rows: find.rows, units: find.units, eventId: lines[0]!.id, seq: lines[0]!.seq });
   }
   return out;
 }
@@ -281,26 +343,4 @@ export async function loadSentPlaces(db: Db, ids: readonly string[]): Promise<Ma
   if (error || !data) return null;
   // The columns selected above, as the places table types them (the stand-in database's rows are untyped).
   return new Map((data as { id: string; name: string; pack_id: string | null; pack_entry_id: string | null }[]).map((p) => [p.id, { name: p.name, packId: p.pack_id, entryId: p.pack_entry_id }]));
-}
-
-/**
- * The coin a find put in a purse (K21, PK3), from the find's log lines this reader may read: the `find.give` line on
- * `purses`, each coin's amount after less before, where it grew. Only the purse's readers (the receiver's player and the
- * GM, or every member for the party stash; pu-9) get that line, so anyone else gets null: no amount ever reaches them
- * from here. A line undone, or one that undoes, counts for nothing. Null when the reader holds no such line.
- */
-export function findCoinOf(events: readonly LogEvent[]): Coins | null {
-  const undone = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
-  const lines = events.filter((e) => e.type === 'find.give' && e.targetTable === 'purses' && !e.revertsEventId && !undone.has(e.id));
-  if (lines.length === 0) return null;
-  const coins: Coins = {};
-  for (const line of lines) {
-    const before = isRecord(line.before) && isRecord(line.before.coins) ? line.before.coins : {};
-    const after = isRecord(line.after) && isRecord(line.after.coins) ? line.after.coins : {};
-    for (const [key, now] of Object.entries(after)) {
-      const was = typeof before[key] === 'number' ? (before[key] as number) : 0;
-      if (typeof now === 'number' && Number.isInteger(now) && Number.isInteger(was) && now > was) coins[key] = (coins[key] ?? 0) + (now - was);
-    }
-  }
-  return coins;
 }

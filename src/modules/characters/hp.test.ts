@@ -59,10 +59,13 @@ describe('hit points', () => {
     expect(stepHp(999, null, 1)).toBe(1000);
   });
 
-  // Down only from the data: the top rules set whose death rule names a whole number.
-  it('reads the Down point from the rules sets, or none', () => {
+  // Purpose (#1989): Down only from the data, and the same mark the database uses: the rules sets come lowest first, and
+  // the top one whose death rule names a whole number says it; one with no mark leaves it to the set below.
+  it('reads the Down point from the top rules set that names one, or none', () => {
     expect(downAtOf([])).toBeNull();
-    expect(downAtOf([{ id: 'a' }, { id: 'b', death: { at: 0 } }, { id: 'c', death: { at: -3 } }])).toBe(0);
+    expect(downAtOf([{ id: 'a' }, { id: 'b', death: { at: 0 } }, { id: 'c', death: { at: -3 } }])).toBe(-3);
+    expect(downAtOf([{ id: 'a', death: { at: -3 } }, { id: 'b', death: { at: 0 } }, { id: 'c' }])).toBe(0);
+    expect(downAtOf([{ id: 'a', death: { at: -3 } }, { id: 'b', death: { at: 'zero' } }])).toBe(-3);
     expect(downAtOf([{ id: 'a', death: { at: 'zero' } }])).toBeNull();
   });
 

@@ -13,7 +13,7 @@ export interface LimitWords {
  * limit (`atLeast` for − at the lowest, `atMost` for + at the highest). For a caller with no other use of a tap at a
  * limit; one that has (a line in the sheet, a refusal of its own) uses `Stepper` and its `onLimit`.
  */
-export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost }: {
+export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost, figure }: {
   label: string;
   value: number;
   min: number;
@@ -21,6 +21,8 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
   onChange: (value: number) => void;
   atLeast: LimitWords;
   atMost: LimitWords;
+  /** `Stepper`'s figure: "5 min" in place of the count. */
+  figure?: string;
 }) {
   const blocked = useBlockedSheet();
   const explain = (side: 'min' | 'max') => {
@@ -31,14 +33,14 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
   };
   return (
     <>
-      <Stepper label={label} value={value} min={min} max={max} onChange={onChange} onLimit={explain} />
+      <Stepper label={label} value={value} min={min} max={max} onChange={onChange} onLimit={explain} {...(figure === undefined ? {} : { figure })} />
       {blocked.sheet}
     </>
   );
 }
 
-/** How many, for Give, Drop, Move and Sell: a stepper starting at the whole stack, plus "All N". */
-export function HowMany({ of, value, onChange }: { of: number; value: number; onChange: (value: number) => void }) {
+/** How many, for Give, Drop, Move and Sell: a stepper starting at the whole stack, plus "All N". `none`: how to take none, at −'s limit. */
+export function HowMany({ of, value, onChange, none = 'To keep them all, close this.' }: { of: number; value: number; onChange: (value: number) => void; none?: string }) {
   return (
     <div className="how-many">
       <LimitStepper
@@ -47,7 +49,7 @@ export function HowMany({ of, value, onChange }: { of: number; value: number; on
         min={1}
         max={of}
         onChange={onChange}
-        atLeast={{ title: '1 at least.', why: 'To keep them all, close this.' }}
+        atLeast={{ title: '1 at least.', why: none }}
         atMost={{ title: `${of} at most.`, why: "That's the whole stack." }}
       />
       <Chip onClick={() => onChange(of)}>All {of}</Chip>

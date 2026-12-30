@@ -18,9 +18,11 @@ import { rememberRoles } from './rolesKept.ts';
 import { registry } from './services.ts';
 import { CampaignLog } from './campaignLog.tsx';
 import { Messaging } from './Messages.tsx';
+import { StillIn } from './StillIn.tsx';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, PersonProvider } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
+import '../ui/ErrorLine.css';
 import './SignIn.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -37,12 +39,17 @@ const PlayerCampaign = lazyScreen<ComponentProps<typeof PlayerCampaignScreen>>((
   import('./Characters.tsx').then((m) => m.PlayerCampaign),
 );
 const LibraryScreen = lazyScreen<ComponentProps<typeof LibraryScreenType>>(() => import('./LibraryScreen.tsx').then((m) => m.LibraryScreen));
-/** The GM's campaign inside its reference provider; both pieces load side by side. */
+/** The GM's campaign inside its reference provider; the pieces load side by side. */
 const GmCampaign = lazyScreen<ComponentProps<typeof GmCampaignScreen>>(async () => {
-  const [{ GmReferenceProvider }, { GmCampaign: Screen }] = await Promise.all([import('./GmReference.tsx'), import('./GmCampaign.tsx')]);
+  const [{ GmReferenceProvider }, { GmCampaign: Screen }, { CampaignDoors }] = await Promise.all([
+    import('./GmReference.tsx'),
+    import('./GmCampaign.tsx'),
+    import('./CampaignDoors.tsx'),
+  ]);
   return function GmCampaignWithReference(props: ComponentProps<typeof GmCampaignScreen>) {
     return (
       <GmReferenceProvider db={props.db} campaign={props.campaign}>
+        <CampaignDoors db={props.db} user={props.user} campaignId={props.campaign.id} />
         <Screen {...props} />
       </GmReferenceProvider>
     );
@@ -55,7 +62,7 @@ type View =
   | { kind: 'picker' }
   | { kind: 'new' }
   | { kind: 'join'; code: string }
-  | { kind: 'campaign'; campaign: OpenCampaign; open?: 'list' | 'rules' }
+  | { kind: 'campaign'; campaign: OpenCampaign; open?: 'list' | 'rules'; justMade?: boolean }
   | { kind: 'create'; campaign: OpenCampaign }
   | { kind: 'library' };
 
@@ -191,7 +198,7 @@ function Home({
     clearPendingInvite();
     setView({ kind: 'picker' });
   };
-  const open = async (campaign: OpenCampaign, then: 'campaign' | 'create' = 'campaign') => {
+  const open = async (campaign: OpenCampaign, then: 'campaign' | 'create' | 'invite' = 'campaign') => {
     clearPendingInvite();
     // A campaign just created or joined isn't in the roles loaded at sign-in yet; commands need it there.
     if (user.roles[campaign.id] === undefined) {
@@ -201,7 +208,7 @@ function Home({
         setUser(fresh);
       }
     }
-    setView({ kind: then, campaign });
+    setView(then === 'create' ? { kind: 'create', campaign } : { kind: 'campaign', campaign, justMade: then === 'invite' });
   };
   // Retiring or bringing back a campaign: commands need the new state, and the campaign's screens show it.
   const retiredChanged = async (campaign: OpenCampaign, retiredAt: string | null) => {
@@ -218,7 +225,7 @@ function Home({
       return (
         <>
           <TopRow back="Your campaigns" backShort="Campaigns" onBack={toPicker} />
-          <NewCampaign db={db} user={user} onCreated={(campaign) => void open(campaign)} onCancel={toPicker} />
+          <NewCampaign db={db} user={user} onCreated={(campaign) => void open(campaign, 'invite')} onCancel={toPicker} />
         </>
       );
     case 'join':
@@ -238,6 +245,7 @@ function Home({
     case 'create':
       return (
         <CampaignLog db={db} user={user} campaignId={view.campaign.id}>
+          <StillIn db={db} user={user} campaignId={view.campaign.id} onGo={toPicker}>
           <TopRow campaign={{ db, campaign: view.campaign }} onBack={toPicker} />
           {/* The campaign's ⋯ items inside creation (final draft 9): each saves the picks first, then opens its screen. */}
           <CampaignMenuProvider
@@ -254,6 +262,7 @@ function Home({
           >
             <CreateCharacter db={db} user={user} campaign={view.campaign} onDone={() => setView({ kind: 'campaign', campaign: view.campaign })} />
           </CampaignMenuProvider>
+          </StillIn>
         </CampaignLog>
       );
     case 'campaign':
@@ -265,6 +274,7 @@ function Home({
           db={db}
           user={user}
           campaign={view.campaign}
+          startInviting={view.justMade}
           onBack={toPicker}
           onRetiredChange={(retiredAt) => void retiredChanged(view.campaign, retiredAt)}
         />

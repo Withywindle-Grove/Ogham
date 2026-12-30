@@ -1,0 +1,46 @@
+/* A magic item's rows with their eyes (page 97, 97-G31; #1674). Tokens only. */
+.magic-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* On the Pack's sheet of the item: at the sheet's own edge, not set in as its lists are (PackScreen.css). */
+.pack__sheet .magic-rows {
+  margin: 0;
+  padding: 0;
+}
+
+/* The words, then the eye in a column of its own. */
+.magic-rows__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--tap);
+}
+
+.magic-rows__row > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.magic-rows__row > p::before {
+  margin-inline-end: var(--space-2);
+  color: var(--book-label);
+  content: '▸' / '';
+  font-size: var(--text-14);
+}
+
+.magic-rows__eye {
+  display: flex;
+  min-block-size: var(--tap);
+}
+
+.magic-rows__glow {
+  display: inline-flex;
+  border-radius: var(--radius);
+}

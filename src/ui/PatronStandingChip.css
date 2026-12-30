@@ -1,0 +1,29 @@
+/* The patron's standing on its page (PatronStandingChip.tsx; 104-F1, F2, Q21). Tokens only. */
+.patron-chip {
+  --patron-chip-edge: var(--light-glow);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: var(--line-selected) solid var(--patron-chip-edge);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--patron-chip-edge) 14%, var(--popup));
+  box-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--patron-chip-edge) 40%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+/* Alone under a name on a phone (104-F8), as wide as its words. */
+.dialog > .patron-chip {
+  align-self: flex-start;
+}
+
+.patron-chip--disfavoured {
+  --patron-chip-edge: var(--disfavour);
+}

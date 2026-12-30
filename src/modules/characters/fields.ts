@@ -426,7 +426,10 @@ export const updateField = defineCommand({
   },
 });
 
-/** Puts the campaign's fields in this order (ids first to last). */
+/**
+ * Puts the campaign's fields in this order (ids first to last). Only a field whose place changes is written: each write
+ * counts towards one person's 120 a minute (#1606), and a refusal halfway leaves the order half stored.
+ */
 export const reorderFields = defineCommand({
   name: 'field.reorder',
   describe: reorderFieldsSentence,
@@ -434,7 +437,11 @@ export const reorderFields = defineCommand({
   target: (input: { campaignId: string; ids: string[] }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<string[]>> => {
+    const stored = await loadFieldDefinitions(db, input.campaignId);
+    if (!stored) return failed("Couldn't check the campaign's fields. Try again.");
+    const places = new Map(stored.map((field) => [field.id, field.order]));
     for (const [index, id] of input.ids.entries()) {
+      if (places.get(id) === index) continue;
       const result = fromWrite(
         await db
           .from('field_definitions')

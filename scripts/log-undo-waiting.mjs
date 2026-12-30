@@ -12,7 +12,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'campaign.clearSigil': WAITING,
   'campaign.create': WAITING,
   'campaign.update': WAITING,
-  'character.archive': WAITING,
   'character.arrange': WAITING,
   'character.assignCompany': WAITING,
   'character.chooseSpells': WAITING,
@@ -21,7 +20,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'character.pin': WAITING,
   'character.prepare': WAITING,
   'character.restore': WAITING,
-  'character.resubmit': WAITING,
   'character.sameAsYesterday': WAITING,
   'character.setAc': WAITING,
   'character.setForm': WAITING,
@@ -39,18 +37,16 @@ export const NO_LOG_UNDO_TEST_YET = {
   'inventory.atHand': WAITING,
   'inventory.equipAnyway': WAITING,
   'inventory.pin': WAITING,
-  'inventory.recharge': WAITING,
   'inventory.revealCharges': WAITING,
   'inventory.revealSpent': WAITING,
   'invite.create': WAITING,
-  'invite.redeem': WAITING,
   'invite.revoke': WAITING,
-  'member.setActiveCharacter': WAITING,
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,
   'time.downtime': WAITING,
 };
 
 // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as
-// the clock moves (M5 step 7), and a status timer ending and a rest taken with the clock's move (M5 step 9).
-export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied'];
+// the clock moves (M5 step 7), a status timer ending and a rest taken with the clock's move (M5 step 9), and in a night's
+// end (#1804) everyone's rest and what one character got, and what a rule's hit did to people (#1911).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed'];

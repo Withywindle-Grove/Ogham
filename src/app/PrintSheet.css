@@ -53,11 +53,6 @@
   overflow-wrap: anywhere;
 }
 
-.print-sheet__knows {
-  flex: 1;
-  min-inline-size: 0;
-}
-
 /* Three pages or more: narrower, so that the third shows at the edge. */
 @media (min-width: 700px) {
   .print-sheet__pages--many {
@@ -70,13 +65,5 @@
     --print-page: 75vw;
     --print-between: var(--space-3);
     inline-size: auto;
-  }
-
-  /* One button, the pop-up's width, with the GM's line over it (101-P2, 101-P5). */
-  .dialog__actions.print-sheet__foot {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: stretch;
-    gap: var(--space-4);
   }
 }

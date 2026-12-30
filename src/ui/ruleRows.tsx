@@ -3,7 +3,7 @@
 // this campaign (plan m5b-0d build order 4).
 //   RuleRow: name · what it does (the pack's words) · source and page · when it can change, in words · "changed (the
 //     book: …)" at once when it isn't the default (tf-2); a two-state rule (on/off, yes/no: `switchChoices`) as the
-//     bare Switch (sp-14, tg-1) and up to 3 short choices as a segmented control, the description behind ⓘ (tf-3);
+//     bare Switch (sp-14, tg-1) and up to 3 short choices as a row of choices, the description behind ⓘ (tf-3);
 //     otherwise the current choice as a button with its place among them ("2 of 3") and ▾ opening a sheet;
 //     "Decided above" when a clash callout decides it; a blocked rule stays tappable and says why (never disabled);
 //     an option the app doesn't apply yet (`manual`, ex-7) says "Run by hand ›" (a link) · "the app doesn't apply this yet", and
@@ -49,6 +49,7 @@ import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoWords } from './InfoWords.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
 
@@ -129,7 +130,7 @@ export function RuleChoiceSheet({
                   {choice.name}
                   {choice.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
                 </span>
-                {choice.notes && ' '}{choice.notes && <span className="rule-sheet__choice-notes">{choice.notes}</span>}
+                {choice.notes && ' '}{choice.notes && <span className="rule-sheet__choice-notes">{plainLinks(choice.notes)}</span>}
               </button>
             ))}
           </div>
@@ -214,31 +215,33 @@ export function RuleRow({
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
   const changed = !decided && !chapter && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
-  const pair = decided ? null : switchChoices(choices);
+  // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
+  const pair = decided || !currentChoice ? null : switchChoices(choices);
   const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
   else if (pair) control = <Switch bare label={name} on={current === pair.on} onChange={(on) => choose(on ? pair.on : pair.off)} />;
   else if (labels) {
-    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
+    control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} />;
   } else if (choices.length > 1) {
-    const at = `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}`;
+    // `current` may be words of the screen's own, when none of the choices is in use (#2100): then no place among them.
+    const at = currentChoice ? `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}` : '';
     control = (
       <button
         type="button"
         className="button-secondary rule-row__value"
-        aria-label={`${name}: ${currentName}, ${at}. Change`}
+        aria-label={`${name}: ${[currentName, at].filter(Boolean).join(', ')}. Change`}
         onClick={(event) => (blocked ? onBlocked?.(blocked, event.currentTarget) : setOpen(true))}
       >
         <span className="rule-row__value-name">{currentName}</span>
-        <span className="rule-row__value-count">{at}</span>
+        {at && <span className="rule-row__value-count">{at}</span>}
         <span className="rule-row__value-open" aria-hidden="true">
           ▾
         </span>
       </button>
     );
   }
-  // On a segmented or switch row the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
+  // On a row of choices or a switch the description waits behind ⓘ (tf-3, sp-14), with each choice's notes.
   const compact = Boolean(labels || pair || chapter);
   const aboutBehindInfo = compact && Boolean(chapter || about || choices.some((c) => c.notes));
   return (
@@ -937,7 +940,7 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
                     {/* A choice an overlay brought to this pack's rule (of-1, extends). */}
                     {choice.pack && choice.pack !== pack.label && <span className="rule-sheet__default">, from {choice.pack}</span>}
                   </span>
-                  {choice.notes && <span className="rule-sheet__choice-notes">{choice.notes}</span>}
+                  {choice.notes && <span className="rule-sheet__choice-notes">{plainLinks(choice.notes)}</span>}
                 </button>
               ))}
             </div>
@@ -1072,6 +1075,10 @@ export function RulePresetPreview({
       {/* mc-43a: a sheet with an X has no Close button; with nothing to change the X is the way out. */}
       {!nothing && (
         <div className="dialog__actions">
+          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
+            <Icon name="cancel" size={20} />
+            Not now
+          </button>
           <button
             type="button"
             className="button-primary"
@@ -1083,10 +1090,6 @@ export function RulePresetPreview({
             {/* #1133 C, R3-24: the tick and the cancel at the left of their words. */}
             <Icon name="check-mark" size={20} />
             Use {name}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-            <Icon name="cancel" size={20} />
-            Not now
           </button>
         </div>
       )}

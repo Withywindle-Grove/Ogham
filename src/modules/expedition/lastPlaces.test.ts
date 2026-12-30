@@ -1,8 +1,6 @@
-// Where the groups stand between expeditions (`loadLastPlaces`), read as "is the party in a settlement"
-// (`partyInSettlement`), against the stand-in database. Invented places only.
+// Where the groups stand between expeditions (`loadLastPlaces`), against the stand-in database. Invented places only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { partyInSettlement } from './sceneTop.ts';
 import { loadLastPlaces } from './townPlaces.ts';
 
 let world: FakeWorld;
@@ -21,20 +19,20 @@ beforeEach(() => {
 const visit = (id: string, group: number, place: string, moved: boolean) =>
   world.tables.group_places.push({ id, campaign_id: campaign, expedition_id: 'trip', group_number: group, place_id: place, shown: false, moved_on: moved, undone: false, created_at: '2026-11-01T12:00:00Z' });
 
-const inSettlement = async () => partyInSettlement([...(await loadLastPlaces(world.db, campaign))!.values()]);
+const standing = async () => [...(await loadLastPlaces(world.db, campaign))!.values()].map((group) => group.place?.name);
 
 describe('the party between expeditions, after a join-up', () => {
-  // Purpose: a group that joined up (its only row moved on) no longer exists, so the party counts as in the settlement where group 1 stands.
-  it('a group whose only row is moved on does not count against the settlement', async () => {
+  // Purpose: a group that joined up (its only row moved on) no longer exists, so only group 1's place is given.
+  it('a group whose only row is moved on is not given', async () => {
     visit('v1', 1, 'quay', false);
     visit('v2', 2, 'ford', true);
-    expect(await inSettlement()).toBe(true);
+    expect(await standing()).toEqual(['Lantern Quay']);
   });
 
-  // Purpose: the same second group, still at an ordinary place and not moved on, keeps the party out of the settlement.
-  it('a second group still at an ordinary place keeps the party out of the settlement', async () => {
+  // Purpose: the same second group, not moved on, is given with its own place.
+  it('a second group that has not moved on is given with its place', async () => {
     visit('v1', 1, 'quay', false);
     visit('v2', 2, 'ford', false);
-    expect(await inSettlement()).toBe(false);
+    expect(await standing()).toEqual(['Lantern Quay', 'Bog Ford']);
   });
 });

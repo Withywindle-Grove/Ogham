@@ -21,7 +21,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { GM_ONLY_LABEL } from '../modules/expedition/personHolds.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
-import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { keyedName, listedInside, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { inTownOrder, type TownPlace } from '../modules/expedition/town.ts';
 import { loadTownPlaceWords, type TownPlaceWords } from '../modules/expedition/townPlaceSheet.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -33,6 +33,7 @@ import { useTapGlow } from './tapGlow.ts';
 import { NOT_SHOWN_YET } from './GmPlacePage.tsx';
 import { PlacePicture } from './PlaceCard.tsx';
 import { short } from './placeActions.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './TownPlaceSheet.css';
 
 /** A part an eye shows (piece I): the description, a part, or the picture, and its place in the sheet's list. */
@@ -166,7 +167,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   const words = people === null ? null : read;
   const title = sheetTitle(here);
   const service = here.kind === 'town' && !entryId ? here.place : null;
-  const inside = entryId && packId ? inTownOrder(packPlaces.filter((p) => p.packId === packId && p.parentId === entryId), (p) => p.key, (p) => p.name) : [];
+  const inside = entryId && packId ? inTownOrder(packPlaces.filter((p) => p.packId === packId && p.parentId === entryId && listedInside(p, placeOf(packPlaces, packId, entryId))), (p) => p.key, (p) => p.name) : [];
   const picture = words && words !== 'failed' ? words.pictureAssetId : null;
   const back = path.length > 1 ? onBack : undefined;
   const withPeople = words !== null && people !== null && (people === 'failed' || people.length > 0);
@@ -225,7 +226,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
 
   return (
     <SheetScope.Provider value>
-      <Dialog wide bookHeading label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
+      <Dialog wide label={title} over={townName} onClose={onClose} onBack={back} onEscape={back}>
         {/* A pop-up opened from the sheet (the picture opened large) keeps its own form. */}
         <SheetScope.Provider value={false}>
           <div ref={body} className={`town-sheet${picture || withPeople ? ' town-sheet--two' : ''}`}>
@@ -259,7 +260,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                 <ul className="town-sheet__parts">
                   {gmLine && (
                     <li className="town-sheet__part town-sheet__part--eye">
-                      <span className="town-sheet__words">{gmLine}</span>
+                      <span className="town-sheet__words">{plainLinks(gmLine)}</span>
                       <span className="town-sheet__gm-eye" role="img" aria-label={GM_ONLY_LABEL}>
                         <Icon name="eye-off" size={28} />
                       </span>
@@ -269,7 +270,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                     <li key={piece.id} className={glowClass(`town-sheet__part${eyes ? ' town-sheet__part--eye' : ''}`, glowKey(entryId, index))}>
                       <span className="town-sheet__words">
                         {piece.lead && <strong className="town-sheet__lead">{`${leadWords(piece.lead)} `}</strong>}
-                        {piece.text}
+                        {plainLinks(piece.text)}
                       </span>
                       {eyeOf({ id: piece.id, kind: piece.kind, text: piece.text, ...(piece.lead ? { lead: piece.lead } : {}), index })}
                     </li>

@@ -5,12 +5,15 @@
 // lines the sheet shows, and the flag for a patron the GM must approve. The screens and the tests read these the same
 // way; the app keeps no patron, class or option ids of its own.
 import { classAlignmentLimit, type AlignmentLimit } from '../library/classLimits.ts';
+import { patronsWordOf, type PatronWords } from '../library/magicTabFields.ts';
 import { entryByRef, ofKindByRef } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** A patron's words keep their links: its page draws them as taps (patronPage.ts). Every other reader below makes them words. */
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 const wholeNumber = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
@@ -55,6 +58,8 @@ export interface PatronMark {
 export interface Patron {
   id: string;
   name: string;
+  /** The id of its kind in the setting's `patronKinds` ('' for none): whose words the screens say (`patronWordsOf`). */
+  kind: string;
   title: string;
   blurb: string;
   description: string;
@@ -93,6 +98,7 @@ export function readPatron(entry: PatronEntry): Patron {
   return {
     id: entry.packEntryId,
     name: entry.name,
+    kind: text(d.kind),
     title: text(d.title),
     blurb: text(d.blurb),
     description: text(d.description),
@@ -208,10 +214,14 @@ export function patronNeededIn(all: readonly (PatronEntry & { kind: string })[],
   return patronNeeded(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId, creation, patronFitTo(klass?.data, alignmentNames));
 }
 
-const aOrAn = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+/** A word with its article: "a patron", "an acolyte". */
+export const aOrAn = (word: string) => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 
-/** What Send to the GM says while the patron is still to choose: "Choose a patron first: a marsh chaplain needs one before your GM can approve." */
-export const patronFirstLine = (className: string): string => `Choose a patron first: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one before your GM can approve.`;
+/**
+ * What Send to the GM says while the patron is still to choose: "Choose a patron first: a marsh chaplain needs one before
+ * your GM can approve." `said` is the patron's word in a sentence (`PatronWords`), here and below.
+ */
+export const patronFirstLine = (className: string, said: string): string => `Choose ${aOrAn(said)} first: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one before your GM can approve.`;
 
 /**
  * Whether the review asks for this class's patron (review of #665, nit 2): only when one is open to it, by the same fit
@@ -227,26 +237,34 @@ export function patronAskedIn(all: readonly (PatronEntry & { kind: string })[], 
  * `alignmentProblem` holds a kept closed alignment: "A marsh chaplain can't follow The Sunken Bell. Pick another
  * patron.", or "Take it off." when no patron is open to the class.
  */
-export const patronClosedPickLine = (className: string, patronName: string, othersOpen: boolean): string =>
-  `${aOrAn(className.trim().toLowerCase() || 'character of this class').replace(/^a/, 'A')} can't follow ${patronName}. ${othersOpen ? 'Pick another patron.' : 'Take it off.'}`;
+export const patronClosedPickLine = (className: string, patronName: string, othersOpen: boolean, said: string): string =>
+  `${aOrAn(className.trim().toLowerCase() || 'character of this class').replace(/^a/, 'A')} can't follow ${patronName}. ${othersOpen ? `Pick another ${said}.` : 'Take it off.'}`;
 
 /**
  * Why Send to the GM (and the review's check, and the Patron step's Next) holds the patron: a closed one kept from
- * before (`patronClosedPickLine`), else one still to choose (`patronFirstLine`); null when nothing holds it.
+ * before (`patronClosedPickLine`), else one still to choose (`patronFirstLine`); null when nothing holds it. In the
+ * words of the patrons the class is offered (`rulesSets` holds their kinds).
  */
-export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[]): string | null {
+export function patronProblemIn(all: readonly (PatronEntry & { kind: string })[], classId: string | null, creation: unknown, alignmentNames: readonly string[], rulesSets: readonly Record<string, unknown>[]): string | null {
   const klass = entryByRef(all, 'class', classId);
   const className = klass?.name ?? '';
   const offered = patronsFor(all.filter((e) => e.kind === 'patron'), klass?.packEntryId ?? classId ?? '', [], patronFitTo(klass?.data, alignmentNames));
   const saved = patronEntryOf(creation, all.filter((e) => e.kind === 'patron'))?.packEntryId ?? '';
   const kept = offered.find((o) => o.patron.id === saved && o.fit === 'closed');
-  if (kept) return patronClosedPickLine(className, kept.patron.name, offered.some((o) => o.fit !== 'closed'));
-  return patronNeededIn(all, classId, creation, alignmentNames) ? patronFirstLine(className) : null;
+  const { said } = patronsWordOf({ rulesSets, all }, offered.map((o) => o.patron));
+  if (kept) return patronClosedPickLine(className, kept.patron.name, offered.some((o) => o.fit !== 'closed'), said);
+  return patronNeededIn(all, classId, creation, alignmentNames) ? patronFirstLine(className, said) : null;
+}
+
+/** What to call the patrons a class is offered (MGT12): "patron", or "circle" where every one is a circle. */
+export function patronSaidFor(all: readonly (PatronEntry & { kind: string })[], classId: string | null, rulesSets: readonly Record<string, unknown>[]): string {
+  const offered = patronsFor(all.filter((e) => e.kind === 'patron'), entryByRef(all, 'class', classId)?.packEntryId ?? classId ?? '');
+  return patronsWordOf({ rulesSets, all }, offered.map((o) => o.patron)).said;
 }
 
 /** What the GM's Approve says for a character that arrived without one: no approval. */
-export const patronFirstForGm = (name: string, className: string): string =>
-  `${name} has no patron yet: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one before you can approve. Send it back to choose one.`;
+export const patronFirstForGm = (name: string, className: string, said: string): string =>
+  `${name} has no ${said} yet: ${aOrAn(className.trim().toLowerCase() || 'character of this class')} needs one before you can approve. Send it back to choose one.`;
 
 /**
  * The patron a creation record names (`patron: { id, name }`), among the setting's patrons in play; null without one.
@@ -286,7 +304,8 @@ export function patronRowLine(patron: Patron): string {
   const who = patron.alignments.length > 0 ? `${orList(patron.alignments)} followers` : '';
   // A blurb with no end punctuation gets a full stop before the followers (cp-1 d); one ending in . ! ? or …, a closing
   // quote after it included, is left as it stands.
-  return [patron.blurb || patron.title, who].filter(Boolean).join(patron.blurb && !ENDS_SENTENCE.test(patron.blurb) ? '. ' : ' ');
+  const blurb = plainLinks(patron.blurb);
+  return [blurb || patron.title, who].filter(Boolean).join(blurb && !ENDS_SENTENCE.test(blurb) ? '. ' : ' ');
 }
 
 /** A sentence's end: . ! ? or …, with any closing quotes or brackets after it. */
@@ -303,17 +322,17 @@ export function patronAlignments<T extends { name: string }>(patron: Patron | nu
  * The alignment rows while a patron is picked (pt-3: "leaves only the allowed rows open"): only the rows its followers
  * may have, and the line saying why. Unchanged without a patron, or when it names no alignment the campaign has.
  */
-export function patronAlignmentOffer<T extends { name: string }>(offer: { rows: T[]; line: string }, patron: Patron | null, word: string): { rows: T[]; line: string } {
+export function patronAlignmentOffer<T extends { name: string }>(offer: { rows: T[]; line: string }, patron: Patron | null, word: string, said: string): { rows: T[]; line: string } {
   const allowed = patronAlignments(patron, offer.rows);
   if (!patron || !allowed) return offer;
-  return { rows: allowed, line: `A follower of ${patron.name} is ${orList(allowed.map((r) => r.name))}: their ${word} follows their patron.` };
+  return { rows: allowed, line: `A follower of ${patron.name} is ${orList(allowed.map((r) => r.name))}: their ${word} follows their ${said}.` };
 }
 
 /** Next's check while a patron narrows the alignment: the one picked must be allowed; null when it is, or nothing is picked yet. */
-export function patronAlignmentProblem(patron: Patron | null, picked: string, rows: readonly { name: string }[], word: string): string | null {
+export function patronAlignmentProblem(patron: Patron | null, picked: string, rows: readonly { name: string }[], word: string, said: string): string | null {
   const allowed = patronAlignments(patron, rows);
   if (!patron || !allowed || !picked.trim() || allowed.some((r) => same(r.name, picked))) return null;
-  return `A follower of ${patron.name} is ${orList(allowed.map((r) => r.name))}: pick another ${word}, or another patron.`;
+  return `A follower of ${patron.name} is ${orList(allowed.map((r) => r.name))}: pick another ${word}, or another ${said}.`;
 }
 
 /**
@@ -328,8 +347,8 @@ export function patronAlignmentChange(patron: Patron, picked: string, rows: read
 }
 
 /** The toast after a pick (pt-3, pt-7; the liege's words, cw-5): what was picked, then what it changed. */
-export function patronPickToast(input: { name: string; alignment?: { word: string; name: string } | null; cleared?: { word: string; name: string } | null; also?: string | null }): string {
-  const head = `Patron: ${input.name}.`;
+export function patronPickToast(input: { tile: string; name: string; alignment?: { word: string; name: string } | null; cleared?: { word: string; name: string } | null; also?: string | null }): string {
+  const head = `${input.tile}: ${input.name}.`;
   const also = input.also ? `your ${input.also.toLowerCase()} is ${input.name}` : '';
   if (input.alignment) return `${head} Your ${input.alignment.word} is now ${input.alignment.name}, as their followers are${also ? `, and ${also}` : ''}.`;
   if (input.cleared) return `${head} Their followers can't be ${input.cleared.name}: pick your ${input.cleared.word} again${also ? `. Y${also.slice(1)}` : ''}.`;
@@ -344,7 +363,7 @@ export function patronPickToast(input: { name: string; alignment?: { word: strin
  */
 export function patronApproval(patron: Patron | null, soft: { limit: AlignmentLimit; className: string } | null = null): SpecialApproval | null {
   if (!patron || (!patron.needsGm && !soft)) return null;
-  const gm = patron.needsGm ? patron.approvalNote || `Following ${patron.name} needs the GM's approval` : '';
+  const gm = patron.needsGm ? plainLinks(patron.approvalNote) || `Following ${patron.name} needs the GM's approval` : '';
   const usual = soft ? alignmentRequirement(soft.limit, soft.className) : '';
   // Ends with a full stop (cp-1 c): "Mire followers; a marsh chaplain is usually Lantern or Reed."
   const outside = soft ? `${orList(patron.alignments)} followers; ${usual.charAt(0).toLowerCase()}${usual.slice(1)}.` : '';
@@ -388,7 +407,7 @@ export const garbReached = (patron: Patron, spellLevel: number): GarbTier[] => p
 export const garbItemIds = (patron: Patron, spellLevel: number): string[] => garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds);
 
 /** What each garb item is called in the patron's own words (its tier's `text`), by item id: for the line a step shows when an item can't be found. */
-export const garbWordsById = (patron: Patron, spellLevel: number): Map<string, string> => new Map(garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds.map((id) => [id, tier.text || id] as const)));
+export const garbWordsById = (patron: Patron, spellLevel: number): Map<string, string> => new Map(garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds.map((id) => [id, plainLinks(tier.text) || id] as const)));
 
 /** The line a step shows for a garb item no attached pack has on this device: named, never dropped silently. */
 export const garbMissingLine = (patronName: string, words: string): string => `${possessive(patronName)} garb “${words}” isn't in the setting rules this device can read, so it isn't in your pack. Ask your GM to add it.`;
@@ -451,6 +470,8 @@ export interface PatronNames {
   spell: (id: string) => string | undefined;
   item?: (id: string) => string | undefined;
   klass?: (id: string) => string | undefined;
+  /** The patron's own words (`patronWordsOf`). */
+  words: PatronWords;
 }
 
 const named = (id: string, name: string | undefined) => name ?? `${id} (${NOT_ATTACHED})`;
@@ -484,10 +505,10 @@ export function patronEntry(
     lead: patron.blurb,
     description: patron.description ? patron.description.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean) : [],
     headings: [
-      ...(patron.needsGm ? [{ label: "Needs the GM's special approval", text: patron.approvalNote || 'Picking this patron sends your character to the GM to approve it.', warn: true }] : []),
+      ...(patron.needsGm ? [{ label: "Needs the GM's special approval", text: patron.approvalNote || `Picking this ${names.words.said} sends your character to the GM to approve it.`, warn: true }] : []),
       ...line('Depiction', patron.depiction),
       ...line('Who follows', who),
-      ...line('Holy symbol', patron.holySymbol),
+      ...line(names.words.symbol, patron.holySymbol),
       ...(patron.garb.length > 0 ? [{ label: 'Holy garb', bullets: patron.garb.map((tier) => ({ name: tierWords(tier.atSpellLevel), effect: `${tier.text || 'garb'}${tier.costGp ? ` (worth ${tier.costGp} gp, given free)` : ''}` })), lines: true }] : []),
       ...line('Strictures', patron.strictures),
       ...line('Prayer', patron.prayer),
@@ -495,7 +516,7 @@ export function patronEntry(
         ? [{ label: 'Spells', ...(patron.spellsNote ? { text: patron.spellsNote } : {}), ...(patron.swaps.length > 0 ? { bullets: patron.swaps.map((swap) => ({ name: `Level ${swap.level}`, effect: swapWords(swap, names).replace(/^Level \d+: /, '') })), lines: true } : {}) }]
         : []),
       ...(patron.marks.length > 0 ? [{ label: 'Marks', bullets: patron.marks.map((mark) => ({ name: tierWords(mark.atSpellLevel), effect: mark.text })), lines: true }] : []),
-      ...line('Realm', patron.realm),
+      ...line(names.words.realm, patron.realm),
       ...line('Cult', patron.cult),
     ],
   };
@@ -531,13 +552,13 @@ export interface PatronLadder {
  * cast, as the swaps already apply to the list the character prepares from.
  */
 export function patronLadder(patron: Patron, spellLevel: number, classId: string, names: PatronNames, listOf: ClassListOf = () => undefined): PatronLadder {
-  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value }] : []);
-  const tier = (atSpellLevel: number, text: string): LadderTier => ({ atSpellLevel, words: tierWords(atSpellLevel), text, reached: atSpellLevel <= spellLevel });
+  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value: plainLinks(value) }] : []);
+  const tier = (atSpellLevel: number, text: string): LadderTier => ({ atSpellLevel, words: tierWords(atSpellLevel), text: plainLinks(text), reached: atSpellLevel <= spellLevel });
   return {
-    lines: [...line('symbol', 'Holy symbol', patron.holySymbol), ...line('prayer', 'Prayer', patron.prayer), ...line('strictures', 'Strictures', patron.strictures)],
+    lines: [...line('symbol', names.words.symbol, patron.holySymbol), ...line('prayer', 'Prayer', patron.prayer), ...line('strictures', 'Strictures', patron.strictures)],
     garb: patron.garb.filter((t) => t.text).map((t) => tier(t.atSpellLevel, t.text)),
     spells: swapsApplyTo(patron, classId, listOf) ? patron.swaps.map((swap) => ({ level: swap.level, text: swapWords(swap, names), reached: swap.level <= Math.max(spellLevel, 1) })) : [],
-    spellsNote: patron.spellsNote,
+    spellsNote: plainLinks(patron.spellsNote),
     marks: patron.marks.map((m) => tier(m.atSpellLevel, m.text)),
   };
 }
@@ -555,15 +576,15 @@ export interface PatronLine {
  * line for each mark reached. A tier not reached yet shows nothing here: the entry has the whole ladder.
  */
 export function patronLines(patron: Patron, spellLevel: number, classId: string, names: PatronNames, listOf: ClassListOf = () => undefined): PatronLine[] {
-  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value }] : []);
-  const garb = garbReached(patron, spellLevel).map((tier) => tier.text).filter(Boolean);
+  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value: plainLinks(value) }] : []);
+  const garb = garbReached(patron, spellLevel).map((tier) => plainLinks(tier.text)).filter(Boolean);
   const swaps = swapsApplyTo(patron, classId, listOf) ? patron.swaps.filter((swap) => swap.level <= Math.max(spellLevel, 1)) : [];
   return [
-    ...line('symbol', 'Holy symbol', patron.holySymbol),
+    ...line('symbol', names.words.symbol, patron.holySymbol),
     ...line('garb', 'Holy garb', garb.join('; ')),
     ...line('prayer', 'Prayer', patron.prayer),
     ...line('strictures', 'Strictures', patron.strictures),
     ...line('spells', 'Spells', [...swaps.map((swap) => swapWords(swap, names)), patron.spellsNote].filter(Boolean).join('; ')),
-    ...marksReached(patron, spellLevel).map((mark, n) => ({ key: `mark:${n}`, label: 'Mark', value: mark.text })),
+    ...marksReached(patron, spellLevel).map((mark, n) => ({ key: `mark:${n}`, label: 'Mark', value: plainLinks(mark.text) })),
   ];
 }

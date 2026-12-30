@@ -1,8 +1,8 @@
 // The end of an expedition and safety (m8b-0 delivery 5, ruled 2026-11-06; docs/plans/m8b-0-places-from-packs.md),
 // in the end card's dress since S19 (ap-11; page 16, frames 16-T11 to 16-T11d). Safety is no longer a property of a
 // place but one question on the GM's Expedition ended card:
-//   SafePlaceQuestion: "In a safe place?" at the row's left, Yes · No at its right as the two-sided switch (ds-1d; no
-//     accent). Unanswered, neither side is lit (the one case a two-sided switch has no side chosen, T11b; it never
+//   SafePlaceQuestion: "In a safe place?" at the row's left, Yes · No at its right as a row of choices (105-3; no
+//     accent). Unanswered, neither side is lit (the one case a row has no part picked, T11b; it never
 //     returns to it); answered, the chosen side is lit and the other changes the answer while the card is up. End
 //     expedition still ends at once (after any leave-the-dungeon rolls), so nothing is asked first. Kept with the
 //     expedition's end (expedition.safePlace, Verbose); Undo of End forgets it.
@@ -25,7 +25,6 @@ export function SafePlaceQuestion({ answer, onAnswer }: { answer: boolean | null
       <p className="safe-place__question">In a safe place?</p>
       <ButtonRow<Answer>
         label="In a safe place?"
-        sides
         options={[
           { value: 'yes', label: 'Yes' },
           { value: 'no', label: 'No' },

@@ -3,22 +3,24 @@
 // stand-in database, clicked like a person at two devices (the GM's and a player's). Invented rules only.
 // Purpose: prove, in one run, that the pieces of M5 work together: a session and an expedition at a place shown to
 // players, a light that burns down, Next turn with a wandering check recorded, rest falling due, no Something else
-// for the player (removed at the M5 gate, A5), Leave the dungeon with an escape roll sent, and End expedition with its
+// for the player (removed at the M5 gate, A5), an escape roll sent and answered, and End expedition with its
 // summary.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { closePopUp, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
-import { addPiece } from '../modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, showPiece } from '../modules/expedition/placePlay.ts';
 import { registry } from './services.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { askEscapeRolls } from '../testing/askEscapeRolls.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -93,23 +95,22 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
+  await screen.findByText('Session 1');
+  await typePlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   expect(screen.queryByText('Started at The Drowned Stair')).toBeNull();
 
-  // Step 2. The place holds a piece and the GM shows it to players (M5b g2, B1: piece by piece). The piece is put on by
-  // the command "+ Piece" ran: the GM's place page has no "+ Piece" since gpp-1 (gm-place-page GP3, #1387).
+  // Step 2. The place holds a piece and the GM shows it to players (M5b g2, B1: piece by piece), both by their commands:
+  // the GM's place page has no "+ Piece" since gpp-1 (gm-place-page GP3, #1387), and its card draws a pack's book text,
+  // not pieces, since #1671.
   expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
   const stair = world.tables.places.find((p) => p.name === 'The Drowned Stair')!;
   const added = await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, addPiece, { campaignId: campaign, placeId: String(stair.id), kind: 'description', text: 'Black water laps at the steps' });
   expect(added).toMatchObject({ ok: true });
-  await user.click(await screen.findByRole('button', { name: 'Show players' }));
-  // Page 92 part 2 (92-6): the eye glows and there is no toast; the eye now offers to hide it.
-  expect(await screen.findByRole('button', { name: 'Hide from players' })).toBeTruthy();
-  expect(document.querySelector('.toast')).toBeNull();
+  const here = (await loadGroupPlaces(world.db, campaign, String(world.tables.expeditions[0]!.id)))!.get(1)!;
+  expect(await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, showPiece, { campaignId: campaign, row: here, piece: here.pieces[0]! })).toMatchObject({ ok: true });
 
   // Step 3. Sam sees where they are, and (no light in the group) lights a rushlight.
   user = await open(sam, false, 'Scene');
@@ -125,7 +126,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   user = await open(gm, true, 'Scene');
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   const nextTurn = async (to: number) => {
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: `Creeping, turn ${to}` });
   };
   await nextTurn(2);
@@ -136,15 +137,15 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await waitFor(() => expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']));
   expect(clock()).toBe(1200);
 
-  // Step 5. Rest falls due on the third turn: the GM's rest panel opens (B5), and the player is prompted.
+  // Step 5. Rest falls due on the third turn: the GM can answer it, and with no caller the player is told to elect one (SB11).
   await nextTurn(4);
-  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the rest panel as a sheet.
+  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the answer as a sheet.
   // Wait: the rest's item arrives a read after turn 4's heading, so on a busy machine the walk ran first.
   await waitFor(() => openWaiting(user, 'Rest is due'), { timeout: 5000 });
   await user.click(await screen.findByRole('button', { name: 'Answer, Rest is due' }));
-  expect(await screen.findByRole('region', { name: /^Rest due, 0 of \d+ answered$/ })).toBeTruthy();
-  user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('region', { name: 'Rest due' })).toBeTruthy();
+  user = await open(sam, false, 'Scene');
+  expect(await screen.findByRole('region', { name: 'Elect a caller' })).toBeTruthy();
 
   // Step 6. Sam has no Something else and no Describe (A5): actions are narrated. The GM plays two more turns.
   expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();
@@ -168,12 +169,9 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   user = await open(gm, true, 'Scene');
   await screen.findByRole('heading', { name: 'Creeping, turn 10' });
 
-  // Step 8. Leave the dungeon: the GM asks for the rolls; Sam enters 14 with the map; the GM sends Out safely.
-  await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-  // The party is one level below the first (the stepper starts at 0, sq-1).
-  await user.click(await screen.findByRole('button', { name: 'More levels below the first' }));
-  await user.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
-  await screen.findByText(/Asked for 2 escape rolls/);
+  // Step 8. Escape rolls, one level below the first (no screen asks for them since #1669): Sam enters 14 with the map;
+  // the GM sends Out safely.
+  await askEscapeRolls(world, campaign, 1);
   user = await open(sam, false, 'Scene');
   const roll = within(await screen.findByRole('article', { name: 'Leave the dungeon: your escape roll' }));
   await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
@@ -189,7 +187,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await user.click(within(wrens).getByRole('button', { name: 'Send' }));
   await screen.findByText('Sent Wren: out safely');
 
-  // Step 9. End expedition (the rolls were asked, so no second dialog) shows the summary.
+  // Step 9. End expedition shows the summary.
   user = await open(gm, true, 'Scene');
   await user.click(await screen.findByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));

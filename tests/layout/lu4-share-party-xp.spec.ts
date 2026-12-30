@@ -7,7 +7,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -23,7 +23,7 @@ async function endAtSafety(page: Page, width: number, height: number, scheme: Sc
   await page.goto(`/layout.html?as=gm&share=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
   await page.getByRole('button', { name: 'Start session' }).click();
-  await page.getByRole('button', { name: 'Depart' }).click();
+  await openDepart(page);
   await departStart(page);
   await page.getByRole('button', { name: 'Time options' }).click();
   await page.getByRole('button', { name: 'End expedition' }).click();

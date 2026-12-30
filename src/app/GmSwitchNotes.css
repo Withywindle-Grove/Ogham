@@ -1,0 +1,26 @@
+/* Yes and No on the GM's note about a switch of characters (#1847; 99-G4, 99-H2): one width, in line with the words, on
+   a phone at the right under them. Tokens only. */
+.switch-note__answers {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-4);
+  inline-size: fit-content;
+  margin-inline: var(--space-2) var(--space-4);
+  font-family: var(--font-book-text);
+}
+
+.switch-note__answers > button {
+  align-self: stretch;
+  min-inline-size: calc(2 * var(--tap));
+  font-family: inherit;
+}
+
+.notice-tile__below > .switch-note__answers {
+  margin-inline: auto 0;
+}
+
+/* Three lines and more fill the line's least height: they keep a gap to the tile's edge. */
+.notice-tile--gm:has(.switch-note__answers) > .notice-tile__open {
+  padding-block: var(--space-2);
+}

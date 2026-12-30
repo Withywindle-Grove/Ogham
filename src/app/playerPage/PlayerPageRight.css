@@ -1,0 +1,119 @@
+/* The new Player tab's right (#1837; page 99, 99-P4 to P7, 99-Q3, 99-Q4). */
+.pinned-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pinned-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pinned-tile:active {
+  background: var(--tint);
+}
+
+/* A detail's words, two lines at most: its tap has them whole. */
+.pinned-tile__words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A pinned skill (PinnedCheck.tsx): its name, and its check at the right. */
+.pinned-tile--check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  row-gap: 0;
+}
+
+.pinned-check__name--tall {
+  grid-row: 2 / span 2;
+}
+
+.pinned-check__name--over {
+  grid-column: 1 / -1;
+}
+
+.pinned-check__figure {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.pinned-check__figure b {
+  font-size: var(--text-20);
+}
+
+/* Until the book's font is in (PinnedCheck.tsx). */
+.pinned-check__figure--waits,
+.pinned-check__figure--waits + .pinned-check__at-times {
+  visibility: hidden;
+}
+
+/* A target that holds only at times, under the one that always holds. */
+.pinned-check__at-times {
+  grid-column: 2;
+  display: grid;
+  color: var(--muted);
+  font-size: var(--text-14);
+  text-align: end;
+}
+
+.pinned-check__at-times--under {
+  grid-column: 1 / -1;
+}
+
+/* The copies that are measured: as wide as the tile's room, no height, never seen. */
+.pinned-check__ruler {
+  position: relative;
+  grid-column: 1 / -1;
+  column-gap: var(--space-2);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.pinned-check__ruler > * {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  white-space: nowrap;
+}
+
+/* As narrow as the name can be with its words whole. */
+.pinned-check__ruler > .pinned-check__word {
+  inline-size: min-content;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+
+.page-groups {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The words as 99-P4 draws them, a step under the Scene's; a phone keeps the tile's own size. */
+@media (min-width: 600px) {
+  .page-groups .raised-tiles {
+    --tile-word: var(--text-20);
+  }
+}

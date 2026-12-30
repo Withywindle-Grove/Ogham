@@ -47,7 +47,7 @@ beforeEach(() => {
   headings.read = 0;
   localStorage.clear();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -116,6 +116,14 @@ async function open(who: string) {
   return user;
 }
 
+/** Opens ≡, which holds the Player tab's Messages row with its count (#1844); the count stays live while it is open. */
+async function openMessagesRow(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole('region', { name: 'Vitals' });
+  await user.click(await screen.findByRole('button', { name: 'Menu' }));
+  await screen.findByRole('navigation', { name: 'Menu' });
+}
+const unread = (count: number) => screen.findByRole('button', { name: 'Messages', description: `${count} unread` });
+
 /**
  * The tables the shared readers read that the store now holds. (Not the character's sheet in `actors`, which the
  * casting status still reads, P4's Player tab part; nor the log, the settings or the setting rules, outside, pa-9.)
@@ -167,8 +175,7 @@ describe('the shared readers on the campaign store (P3b)', () => {
       if (name === 'scene_for_players') answers += 1;
       return rpc(name, args);
     }) as never);
-    await open(sam);
-    expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
+    await openMessagesRow(await open(sam));
     await waitFor(() => expect(screen.queryByText('Opening…')).toBeNull());
     // A logged change the player may read: the log's version moves and the campaign ticks.
     world.signInAs(gm);
@@ -176,7 +183,7 @@ describe('the shared readers on the campaign store (P3b)', () => {
       await world.db.rpc('send_messages', { campaign, to_characters: [wren], body: 'Mind the eel-wife.', disappears: false, attachment: null });
     });
     world.signInAs(sam);
-    expect(await screen.findByRole('button', { name: /2 unread/ })).toBeTruthy();
+    expect(await unread(2)).toBeTruthy();
     await act(async () => new Promise((done) => setTimeout(done, 300)));
     expect(answers).toBeGreaterThan(1);
     expect(settingsReads.length).toBeLessThanOrEqual(answers);
@@ -186,14 +193,14 @@ describe('the shared readers on the campaign store (P3b)', () => {
   // with the campaign's tick.
   it('counts the unread messages from the store, and a new one with the tick', async () => {
     table();
-    await open(sam);
-    expect(await screen.findByRole('button', { name: /1 unread/ })).toBeTruthy();
+    await openMessagesRow(await open(sam));
+    expect(await unread(1)).toBeTruthy();
     world.signInAs(gm);
     await act(async () => {
       await world.db.rpc('send_messages', { campaign, to_characters: [wren], body: 'Mind the eel-wife.', disappears: false, attachment: null });
     });
     world.signInAs(sam);
-    expect(await screen.findByRole('button', { name: /2 unread/ })).toBeTruthy();
+    expect(await unread(2)).toBeTruthy();
   });
 
   // Purpose 3: the top row's heading comes from the store: never read on its own on a player's screen, and a rename

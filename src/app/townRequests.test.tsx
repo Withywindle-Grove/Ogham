@@ -113,7 +113,7 @@ async function townReady(gm: string) {
   const user = await openAs(gm);
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+  await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Quay Gate' });
   // A description piece: players read the town only once the place itself is shown (review finding 2, ruled B);
@@ -910,15 +910,18 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(events('purse.spend')).toHaveLength(0);
 
     await player.click(within(toast).getByRole('button', { name: 'Spend 1 heron' }));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('heading', { name: 'Spend' })).toBeTruthy();
+    // The sheet has a spoken name and draws no title (Francis, 2026-12-28).
+    const sheet = await screen.findByRole('dialog', { name: 'Spend' });
+    expect(within(sheet).queryByRole('heading', { name: 'Spend' })).toBeNull();
     expect((within(sheet).getByRole('textbox', { name: 'Herons' }) as HTMLInputElement).value).toBe('1');
     expect((within(sheet).getByLabelText('What for') as HTMLInputElement).value).toBe('Coil of rope');
     expect(purse()).toEqual({ heron: 1000 });
     await player.click(within(sheet).getByRole('button', { name: 'Spend 1 heron' }));
     await waitFor(() => expect(purse()).toEqual({ heron: 999 }));
     expect(events('purse.spend')).toHaveLength(1);
-    expect(await screen.findByText('Wren spent 1 heron: Coil of rope')).toBeTruthy();
+    // A spend has no toast (92-7): the log says it.
+    await openTab(player, 'Log');
+    expect(await within(await screen.findByRole('dialog', { name: 'Log' })).findByText('Wren spent 1 heron: Coil of rope')).toBeTruthy();
     // The purchase is still in the pack: the payment is a line of its own.
     expect(rope()).toBeTruthy();
   });
@@ -944,8 +947,9 @@ describe("Buy it's toast (TC13 piece C)", () => {
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     expect(screen.queryByRole('article', { name: "The GM's answer" })).toBeNull();
     await user.click(within(await shownToast()).getByRole('button', { name: 'Spend 1 heron' }));
-    const sheet = await screen.findByRole('dialog');
-    expect(within(sheet).getByRole('heading', { name: 'Spend' })).toBeTruthy();
+    // The sheet has a spoken name and draws no title (Francis, 2026-12-28).
+    const sheet = await screen.findByRole('dialog', { name: 'Spend' });
+    expect(within(sheet).queryByRole('heading', { name: 'Spend' })).toBeNull();
     expect((within(sheet).getByRole('textbox', { name: 'Herons' }) as HTMLInputElement).value).toBe('1');
     expect((within(sheet).getByLabelText('What for') as HTMLInputElement).value).toBe('Coil of rope');
     await user.click(within(sheet).getByRole('button', { name: 'Spend 1 heron' }));
@@ -1180,10 +1184,10 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await openTab(user, 'Scene');
     return user;
   }
-  /** The pop-up by its title; "Got it" puts it away. */
+  /** The pop-up by its title; ✕ puts it away. */
   async function readAndClose(user: User, title: string) {
     const pop = await screen.findByRole('dialog', { name: title });
-    await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
   }
 
@@ -1218,7 +1222,7 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     const before = { events: world.tables.events.length, requests: JSON.stringify(world.tables.requests) };
     await user.click(within(await screen.findByRole('article', { name: 'Sent to the GM' })).getByRole('button', { name: 'Cancel' }));
     const cancel = await screen.findByRole('dialog', { name: 'Only Sam can take back this request' });
-    expect([...cancel.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you', 'Got it']);
+    expect([...cancel.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you']);
     await readAndClose(user, 'Only Sam can take back this request');
     for (const answer of ['Accept', 'Decline']) {
       await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: answer }));
@@ -1276,6 +1280,8 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
       id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: playersName, pack_id: 'pack-fen', pack_entry_id: id, pack_type: 'location', pack_parent_id: 'quay-gate', pack_key: key,
       region_id: null, terrain_id: null, safety: null, town: {}, settlement: null,
     });
+    // Their own entries in the pack: a number with no entry behind it is not told (#2042).
+    for (const [id, key] of [['reed-market', '3'], ['net-loft', null], ['chapel', '1']]) world.tables.library_entries.push({ id: `loc-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name: id, data: { parentId: 'quay-gate', ...(key ? { key } : {}) } });
     world.tables.places.push(row('reed-market', 'Reed market', 'The Reed Market', '3'), row('net-loft', 'The Net Loft', '', null), row('chapel', 'The Lantern Chapel', '', '1'));
   }
 

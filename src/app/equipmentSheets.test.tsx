@@ -36,7 +36,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=pack');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -107,7 +107,9 @@ async function openSheet(name: 'Equipment rules' | 'Equipment lists'): Promise<U
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Pack');
   await screen.findByRole('heading', { name: 'Wren’s pack' });
-  await user.click(await screen.findByRole('button', { name }));
+  await user.click(await screen.findByRole('button', { name: 'Equipment' }));
+  const opens = within(await screen.findByRole('group', { name: 'Equipment' }));
+  await user.click(opens.getByRole('button', { name: name === 'Equipment rules' ? 'Rules' : 'Lists' }));
   await screen.findByRole('dialog', { name });
   return user;
 }
@@ -219,6 +221,17 @@ describe('Equipment lists (85-G2)', () => {
     expect(weapons.getByRole('row', { name: /Reed bow/ }).textContent).not.toContain('You have');
     // Both packs have items, so each row names its pack.
     expect(weapons.getByRole('row', { name: /Reed bow/ }).textContent).toContain('Mire Zine');
+  });
+
+  // Purpose: a rules set an option switches off names no type and gives no order (#1971): the types keep the setting's.
+  it('takes no type’s name from a rules set an option switches off', async () => {
+    gearWorld();
+    world.tables.library_entries.push(
+      entry('pack-zine', 'option', 'zine-words', 'Zine words', { default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }),
+      entry('pack-zine', 'rulesSet', 'zine-rules', 'Zine rules', { option: 'zine-words', itemCategories: [{ id: 'gear', name: 'Oddments', order: 0 }] }),
+    );
+    await openSheet('Equipment lists');
+    expect(tableNames()).toEqual(['Weapons', 'Gear']);
   });
 
   it('narrows by the search, the packs and the type, and says when nothing is found', async () => {

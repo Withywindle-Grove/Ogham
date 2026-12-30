@@ -1,7 +1,7 @@
 // What the place panel and the town page read from a pack's location (December piece 2c; pf-3 … pf-5). Invented
 // places only.
 import { describe, expect, it } from 'vitest';
-import { hasPlaceFacts, leadWords, noteLines, readPlaceFacts } from './placeFacts.ts';
+import { leadWords, readPlaceFacts } from './placeFacts.ts';
 
 /** An invented river town written the way pf-5 says. */
 const town = {
@@ -64,22 +64,12 @@ describe("a location's facts (readPlaceFacts)", () => {
     expect(hamlet.facts).toHaveLength(2);
     expect(hamlet.sections).toEqual([]);
     expect(hamlet.watch).toBeNull();
-    expect(hasPlaceFacts(hamlet)).toBe(true);
-    expect(hasPlaceFacts(readPlaceFacts({ gm: { notes: 'Only notes.' }, playerView: { text: 'A hut.' } }))).toBe(false);
+    const flat = readPlaceFacts({ gm: { notes: 'Only notes.' }, playerView: { text: 'A hut.' } });
+    expect([flat.identity, flat.facts, flat.sections, flat.tableIds, flat.watch]).toEqual(['', [], [], [], null]);
   });
 });
 
-describe('notes read with their lead-ins (frame 10)', () => {
-  // Purpose: a line that starts with a short label and a colon gets a bold lead-in; other lines stay plain; a colon
-  // later in a sentence isn't a label; marks show as labels; blank lines go.
-  it('sets a label-and-colon line as a lead-in', () => {
-    expect(noteLines('Ruler: Warden Halewyn (p. 64).\n\nThe quay floods each spring. Then: mud.\nSecret: [[place:upper-room|the upper room]] is kept locked.')).toEqual([
-      { lead: 'Ruler', text: 'Warden Halewyn (p. 64).' },
-      { lead: '', text: 'The quay floods each spring. Then: mud.' },
-      { lead: 'Secret', text: 'the upper room is kept locked.' },
-    ]);
-  });
-
+describe('a lead-in’s words (frame 10)', () => {
   // Purpose: a lead-in ends with a full stop unless it has its own punctuation.
   it('ends a lead-in with a full stop', () => {
     expect(leadWords('Sign')).toBe('Sign.');

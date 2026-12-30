@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
 import { onScreen } from './onScreen.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /**
  * A blocked action's pop-up (06: never a disabled button; words, "Blocked action (pop-up)"): the button stays tappable
@@ -9,16 +10,16 @@ import { Dialog, SheetScope } from './Dialog.tsx';
  * E) made every once-disabled button use it. A title that is the whole reason (tfw-4: "Warden can't use Shortbow")
  * comes with an empty `why`, and the pop-up is its title alone.
  *
- * Variant "To read" (`reading`; the GM's player-only pop-ups, page 32, M3f, M3f2, M3j): "Got it" at its foot, last and
- * plain, with `action` (a plain button: "Go to Waiting for you", "Go to Waiting for approval") before it; its title is
+ * Variant "To read" (`reading`; the GM's player-only pop-ups, page 32, M3f, M3f2, M3j): `action` at its foot
+ * (a plain button: "Go to Waiting for you", "Go to Waiting for approval"), where it has one; its title is
  * `Dialog`'s "Plain title", in ink as M3f draws it (audit fix 4); centred on a tablet wherever it opens (fb7-1), the
  * sheet from the foot on a phone.
  */
 export function BlockedSheet({ title, why, onClose, reading = false, action }: { title: string; why: string; onClose: () => void; reading?: boolean; action?: ReactNode }) {
   return (
     <SheetScope.Provider value>
-      <Dialog label={title} onClose={onClose} reading={reading} plainTitle={reading} {...(reading && action ? { readingAction: action } : {})}>
-        {why ? <p className="blocked-sheet__why">{why}</p> : null}
+      <Dialog label={title} onClose={onClose} reading={reading} {...(reading && action ? { readingAction: action } : {})}>
+        {why ? <p className="blocked-sheet__why">{plainLinks(why)}</p> : null}
       </Dialog>
     </SheetScope.Provider>
   );

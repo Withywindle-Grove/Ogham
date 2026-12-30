@@ -1,5 +1,7 @@
 // An invented setting's rules set for the expedition engine's tests, written in every G-07 shape (docs/07
 // "Exploration"), plus a few old or broken shapes the engine must ignore without failing. No real game content.
+import type { CampaignEntry, CampaignPack } from '../library/campaignPacks.ts';
+import { settingInPlay, type SettingInPlay } from '../library/settingInPlay.ts';
 
 export const fenRules: Record<string, unknown> = {
   id: 'fen-rules',
@@ -233,3 +235,56 @@ export const mireRules: Record<string, unknown> = {
     ],
   },
 };
+
+/** An invented pack for `settingOfRegions`: its rules set's regional tables, if it has one, and the tables it holds. */
+export interface RegionPack {
+  id: string;
+  /** The setting itself, under every homebrew pack; left out for a homebrew pack. */
+  kind?: 'setting';
+  /** A higher one is higher in the stack, among packs of its kind. */
+  priority: number;
+  regions?: Record<string, unknown>;
+  /** Its rules set's id, when another pack's rules set has the same one (the higher pack's wins the stack). */
+  rulesId?: string;
+  tables?: string[];
+  /** Regional tables an optional rule of its own, with this id and in play, puts in their place. */
+  regionsBy?: Record<string, Record<string, unknown>>;
+}
+
+/** A pack's row in the library, as the app stores it: never the pack's own id, which other packs name it by. */
+export const regionPackRow = (id: string): string => `row-${id}`;
+
+/** The setting in play of invented packs that name regions' tables (#1963). */
+export function settingOfRegions(...given: RegionPack[]): SettingInPlay {
+  const packs = given.map(({ id, priority, kind }): CampaignPack => ({
+    id: `link-${id}`,
+    campaignId: 'camp-fen',
+    packId: regionPackRow(id),
+    metaId: id,
+    refId: id,
+    name: id,
+    shortName: id,
+    version: '1',
+    kind: kind ?? 'homebrew',
+    optionChoices: {},
+    priority,
+    overrides: {},
+    campaignHomebrew: false,
+  }));
+  const entries = given.flatMap(({ id, regions, rulesId = `${id}-rules`, tables = [], regionsBy = {} }) => {
+    const entry = (kind: CampaignEntry['kind'], packEntryId: string, data: Record<string, unknown> = {}): CampaignEntry => ({
+      packId: regionPackRow(id),
+      kind,
+      packEntryId,
+      name: packEntryId,
+      data: { id: packEntryId, name: packEntryId, ...data },
+    });
+    const byOption = Object.fromEntries(Object.entries(regionsBy).map(([option, regionalTables]) => [`${option}=on`, { regionalTables }]));
+    return [
+      ...(regions ? [entry('rulesSet', rulesId, { wildEncounters: { regionalTables: regions, byOption } })] : []),
+      ...tables.map((table) => entry('table', table)),
+      ...Object.keys(regionsBy).map((option) => entry('option', option, { default: 'on', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] })),
+    ];
+  });
+  return settingInPlay(packs, entries, null);
+}

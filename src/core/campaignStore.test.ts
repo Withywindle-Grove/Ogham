@@ -459,7 +459,8 @@ describe('the campaign store (seam 2)', () => {
       expect(first).toBeGreaterThan(0);
       expect(told).toBe(1);
       const snapshot = store.snapshot('scene');
-      vi.advanceTimersByTime(5000);
+      // Less than the shortest wait before the store asks again by itself (storeAskAgain.ts).
+      vi.advanceTimersByTime(400);
       store.refresh('scene');
       await read.answer(2, null);
       expect(store.noAnswerAt('scene')).toBeGreaterThan(first);

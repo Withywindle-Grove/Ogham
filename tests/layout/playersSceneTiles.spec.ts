@@ -1,26 +1,27 @@
-// The players' Scene in tiles (LA-T6 #902; la-7, la-13 to la-15; page 79, frames 79-12 and 79-9 A, approved
-// 2026-12-09; the driver's ruling on #902's facts, 2026-12-11), in a real browser on the layout page's invented harbour.
-// What it checks, in plain words:
-//   * at the left the place's card across (Knowledge and Area Rules, sl-10, sl-11), then the time and the weather side
-//     by side (the time across with no weather), then the player's own light across; at the right the map across, the
-//     caller and Campaign Rules side by side on one line (sl-12; page 81, 81-1), then the marching order across; no
-//     Marching tile, no Saved orders and no Rest there (sl-2, sl-4);
-//   * while rest is due, the turn tile says "Rest due now" after the warning sign, with the Rest button (sl-2; 81-1 R);
-//   * the band shows no row of facts on this page, and its heading names no place ("Dungeon, turn 1");
-//   * before anything is shown, "Somewhere new" and the facts' tiles at the left, the empty map and "This place" at
-//     the right, then the caller, Marching and the order;
-//   * a split party, a town, and a place named at length keep the tiles;
-//   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem, at 1180
-//     and 375 px, in light and dark. Each test saves its picture.
+// The players' Scene in the GM's frame (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, approved
+// 2026-12-21; the phone's 97-Q1, 97-Q2 by Claude), in a real browser on the layout page's invented harbour, at 1180, 1024,
+// 820, 1440 and 375 px, light and dark. What it checks, in plain words:
+//   * wide, the card at the left and at the right, one under another, the top row, the map, the marching order and the
+//     bottom row; upright, the top row with the map as its fourth tile, the card, the marching order, the bottom row; on
+//     a phone the two rows of tiles, the marching order, the card, the map;
+//   * a tile with nothing behind it is not drawn (Quest; Weather with no weather);
+//   * the ⋯, left of the "!", holds "Edit marching order" only, and opens the list; other tabs have no such ⋯;
+//   * the page's own old look is gone: no tinted box round it, no row of facts in the band, not even while it loads;
+//   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
+// Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
-async function openScene(page: Page, extra: string) {
+async function openCampaign(page: Page, extra: string) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=player&session=running${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+}
+
+async function openScene(page: Page, extra: string) {
+  await openCampaign(page, extra);
   await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
   await page.evaluate(async () => {
@@ -29,127 +30,152 @@ async function openScene(page: Page, extra: string) {
   });
 }
 
-const left = (page: Page) => page.locator('.players-page__column[data-column="left"]');
-const right = (page: Page) => page.locator('.players-page__column[data-column="right"]');
-const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
-const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/la6-${name}.png`, fullPage: true });
+const area = (page: Page, name: 'top' | 'bottom' | 'marching' | 'card' | 'map') => page.locator(`.players-page__area[data-area="${name}"]`);
+const boxOf = async (page: Page, name: Parameters<typeof area>[1]) => (await area(page, name).boundingBox())!;
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/players-scene-${name}.png`, fullPage: true });
 
-for (const width of [1180, 375] as const) {
+/** The areas that show, from the top of the page down, in one column. */
+async function fromTheTop(page: Page, names: Parameters<typeof area>[1][]) {
+  const boxes = await Promise.all(names.map(async (name) => ({ name, box: await boxOf(page, name) })));
+  for (const [i, { box }] of boxes.entries()) if (i > 0) expect(box.y).toBeGreaterThanOrEqual(boxes[i - 1]!.box.y + boxes[i - 1]!.box.height);
+  return boxes.map((b) => b.box);
+}
+
+for (const width of [1180, 1024, 820, 1440, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`the players' Scene in tiles (${width} px, ${scheme})`, () => {
-      test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+    test.describe(`the players' Scene (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: width === 820 ? 1180 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const wide = width >= 1024;
       const phone = width < 600;
 
-      // Purpose (la-7, la-13; 79-12): the tiles stand in 79-12's order, the caller and Marching side by side, and the
-      // band repeats neither the place's name nor the facts.
-      test('in 79-12 order, with the place shown and a map', async ({ page }) => {
-        await openScene(page, '&placePage=spots&map=shown');
-        // The band: its heading names the mode and the turn, never the place; no row of facts on this page.
-        await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
-        await expect(page.locator('.scene-band')).not.toContainText('The Drowned Harbour');
-        await expect(page.locator('.scene-facts')).toHaveCount(0);
-        // The left column: the place's card, then the time, then the light, each a tile of the grid.
-        const place = await box(page, '.players-place__tile');
-        const time = await box(page, '.players-facts__time');
-        const light = await box(page, '.players-facts__light');
-        await expect(left(page).locator('.players-facts__time')).toContainText('Turn 1');
-        expect(time.y).toBeGreaterThanOrEqual(place.y + place.height);
-        expect(light.y).toBeGreaterThanOrEqual(time.y + time.height);
-        // With no weather to show, the time goes across, as the light does.
-        expect(Math.abs(time.width - place.width)).toBeLessThanOrEqual(1);
-        expect(Math.abs(light.width - place.width)).toBeLessThanOrEqual(1);
-        // The right column: the map across, then the caller and Campaign Rules side by side (sl-12; 81-1), then the
-        // order across; no Marching tile, no Saved orders and no Rest under the order (sl-2, sl-4).
-        const map = await box(page, '.players-page__map');
-        const caller = await box(page, '.players-marching__caller');
-        const rules = await box(page, '.players-marching__beside');
-        const order = await box(page, '.players-marching__order');
-        expect(caller.y).toBeGreaterThanOrEqual(map.y + map.height);
-        expect(Math.abs(caller.y - rules.y)).toBeLessThanOrEqual(1);
-        expect(rules.x).toBeGreaterThan(caller.x + caller.width);
-        expect(order.y).toBeGreaterThanOrEqual(caller.y + caller.height);
-        expect(Math.abs(order.width - map.width)).toBeLessThanOrEqual(1);
-        await expect(right(page).getByRole('button', { name: /^Caller: / })).toBeVisible();
-        const campaignRules = right(page).locator('.players-marching__beside').getByRole('button', { name: 'Campaign Rules' });
-        await expect(campaignRules).toBeVisible();
-        expect((await campaignRules.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        await expect(page.locator('.players-marching__buttons')).toHaveCount(0);
-        await expect(right(page).getByRole('button', { name: 'Saved orders' })).toHaveCount(0);
-        await expect(right(page).getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
-        // The place's tile: Knowledge and Area Rules (sl-10, sl-11).
-        await expect(left(page).locator('.players-place__pair').getByRole('button', { name: 'Knowledge' })).toBeVisible();
-        if (!phone) {
-          // Two columns from 768 px, starting level.
-          const [l, r] = [(await left(page).boundingBox())!, (await right(page).boundingBox())!];
-          expect(Math.abs(l.y - r.y)).toBeLessThanOrEqual(1);
-          expect(r.x).toBeGreaterThan(l.x + l.width);
+      // Purpose (SB14; 97-P1, 97-Q1): the areas stand as their frame draws them, each tile that has something behind it
+      // is there, and no other. Wren's light is lit: with none, Light shows in a dungeon only (SB1; #1670), and the
+      // harbour is not one.
+      test('a place with its map', async ({ page }) => {
+        await openScene(page, '&placePage=spots&map=shown&lights=low');
+        if (wide) {
+          const right = await fromTheTop(page, ['top', 'map', 'marching', 'bottom']);
+          const card = await boxOf(page, 'card');
+          expect(Math.abs(card.y - right[0]!.y)).toBeLessThanOrEqual(1);
+          for (const box of right) expect(box.x).toBeGreaterThan(card.x + card.width);
+          // 7 to 5.
+          expect(card.width / right[0]!.width).toBeCloseTo(7 / 5, 1);
+        } else if (phone) await fromTheTop(page, ['top', 'bottom', 'marching', 'card', 'map']);
+        else {
+          // 97-U1: the map stands beside the top row, its fourth tile, as high as the others.
+          await fromTheTop(page, ['top', 'card', 'marching', 'bottom']);
+          const [map, light] = [(await area(page, 'map').locator('.map-tile').boundingBox())!, (await area(page, 'top').getByRole('button', { name: /^Light/ }).boundingBox())!];
+          expect(Math.abs(map.y - light.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(map.height - light.height)).toBeLessThanOrEqual(1);
+          expect(map.x).toBeGreaterThan(light.x + light.width);
         }
-        await shot(page, `scene-${width}-${scheme}`);
+        await expect(area(page, 'top').locator('.raised-tile__word')).toHaveText(['No caller', 'Light']);
+        await expect(area(page, 'bottom').locator('.raised-tile__word')).toHaveText(['Quest', 'Adventure', 'Move on']);
+        // Three of one size on one line (97-P1, 97-Q1).
+        const row = await Promise.all((await allOf(area(page, 'bottom').locator('.raised-tile'), { atLeast: 3 })).map(async (tile) => (await tile.boundingBox())!));
+        for (const tile of row) {
+          expect(Math.abs(tile.y - row[0]!.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(tile.width - row[0]!.width)).toBeLessThanOrEqual(1);
+        }
+        await expect(area(page, 'card').getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
+        // The old look: no tinted box, no row of facts in the band.
+        await expect(page.locator('.time-strip')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(page.locator('.scene-facts')).toHaveCount(0);
+        await shot(page, `${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (LA6; mc-50, PL2): before anything of the place is shown, "Somewhere new" and the facts' tiles at the
-      // left; the empty map and "This place" at the right, then the caller, Marching and the order.
+      // Purpose (SB14; 97-P3): the page's ⋯ stands left of the "!" and holds "Edit marching order" only, which opens the
+      // list; another tab has no such ⋯.
+      test('the ⋯ menu', async ({ page }) => {
+        await openScene(page, '&placePage=spots&map=shown');
+        // The Scene's ⋯ menu, not the Scene tab.
+        // eslint-disable-next-line tome/layout-open-tab
+        const more = page.getByRole('button', { name: 'Scene options' });
+        const urgent = page.locator('.top-row').getByRole('button', { name: /urgent/i });
+        expect((await more.boundingBox())!.x).toBeLessThan((await urgent.boundingBox())!.x);
+        await more.click();
+        const panel = page.locator('.top-row__scene-menu .more-menu__panel');
+        await expect(panel.getByRole('button')).toHaveText(['Edit marching order']);
+        await page.screenshot({ path: `test-results/layout-screens/players-scene-menu-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await panel.getByRole('button', { name: 'Edit marching order' }).click();
+        await expect(page.getByRole('dialog', { name: 'Marching order' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await openTab(page, 'Pack');
+        await expect(more).toHaveCount(0);
+      });
+
+      // Purpose (#1688; #1663's ruling): before anything of the place is shown the card has its name, on arrival, and none
+      // of the book's words of it; no empty box stands beside it, and the tiles are there.
       test('before anything is shown', async ({ page }) => {
         await openScene(page, '&placePage=spot');
-        await expect(left(page).getByRole('heading', { name: 'Somewhere new' })).toBeVisible();
-        await expect(left(page).locator('.players-facts__time')).toBeVisible();
-        await expect(right(page).getByText('No map shared yet.')).toBeVisible();
-        await expect(right(page).getByText('Nothing shared yet.')).toBeVisible();
-        await expect(page.locator('.players-page')).not.toContainText(/jetty/i);
-        await expect(page.locator('.scene-band')).not.toContainText(/jetty|harbour/i);
-        const card = await box(page, '.players-page__column[data-column="right"] .players-page__tile:nth-child(2)');
-        const caller = await box(page, '.players-marching__caller');
-        expect(caller.y).toBeGreaterThanOrEqual(card.y + card.height);
+        await expect(area(page, 'card').getByRole('heading', { name: 'The jetty' })).toBeVisible();
+        await expect(area(page, 'map')).toBeHidden();
+        await expect(area(page, 'card').locator('.book-rows')).toHaveCount(0);
+        await expect(page.locator('.players-page')).not.toContainText(/Black piles|mooring ring|weed/i);
+        await expect(area(page, 'bottom').getByRole('button', { name: 'Move on' })).toBeVisible();
         await shot(page, `before-shown-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (LA4's messy data): a place named at length wraps inside its tile; nothing is cut or scrolls sideways.
-      test('a place named at length', async ({ page }) => {
-        await openScene(page, '&placePage=spots&name=long');
-        const name = left(page).locator('.players-place__name');
+      // Purpose (messy data): a place named at length wraps inside the card, in a split party whose line says who is
+      // elsewhere.
+      test('a long name, in a split party', async ({ page }) => {
+        await openScene(page, '&placePage=spots&name=long&split=1');
+        const name = area(page, 'card').locator('.players-place__name');
         await expect(name).toContainText('The Long Stair of the Drowned Customs House');
-        const [nameBox, tile] = [(await name.boundingBox())!, await box(page, '.players-place__tile')];
-        expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(tile.x + tile.width + 1);
-        await expect(page.locator('.scene-band')).not.toContainText('Long Stair');
-        await shot(page, `long-name-${width}-${scheme}`);
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose (PL6 in tiles): split, a player's own group alone keeps its line; the caller's tile is the party's.
-      test('a split party', async ({ page }) => {
-        await openScene(page, '&placePage=spots&split=1');
-        await expect(right(page).locator('.players-marching__order')).toContainText('elsewhere');
-        await shot(page, `split-${width}-${scheme}`);
+        const [nameBox, card] = [(await name.boundingBox())!, await boxOf(page, 'card')];
+        expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(card.x + card.width + 1);
+        await expect(area(page, 'marching')).toContainText('elsewhere');
+        await shot(page, `long-split-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
       });
     });
   }
 }
 
-// Purpose (sl-2; page 81, 81-1 R): while the rest is due, the turn tile reads "Rest due now" after the warning sign, with the Rest button
-// (the tent beside the word, a 44 px tap) on the tile's last line, nothing past the tile's edge, at 1180 and 375 px, in
-// light and dark.
+// Purpose (#1683, "While the page loads, no old row shows for a moment"): from the tap on Scene to the page's draw, no
+// frame the browser paints holds the band's old row of facts or the old card of the caller.
+for (const width of [1180, 375] as const) {
+  test.describe(`the players' Scene as it loads (${width} px)`, () => {
+    test.use({ viewport: { width, height: 820 } });
+    test('no old row shows for a moment', async ({ page }) => {
+      await openCampaign(page, '&placePage=spots&map=shown');
+      await page.evaluate(() => {
+        const seen: string[] = [];
+        (window as unknown as { seen: string[] }).seen = seen;
+        const look = () => {
+          for (const old of ['.scene-facts', '.caller__banner', '.players-move-on']) if (document.querySelector(old)) seen.push(old);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await openTab(page, 'Scene');
+      await expect(area(page, 'card').getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
+      expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+    });
+  });
+}
+
+// Purpose (#1684, #2178; 97-P1, 97-P19; SB14, reading 9): while the rest is due, the Rest due tile says so, once; no time
+// tile stands under the card, and the header says the turn.
 for (const width of [1180, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`Rest on the players' turn tile (${width} px, ${scheme})`, () => {
+    test.describe(`Rest on the players' Scene (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
-      test('while the rest is due', async ({ page }) => {
+      test('while the rest is due, its own tile and no time tile', async ({ page }) => {
         await page.goto('/layout.html?as=player&restDue=1');
         await page.getByRole('button', { name: /The Weary Causeway/ }).click();
         await openTab(page, 'Scene');
-        const tile = page.locator('.players-facts__time');
-        await expect(tile).toContainText('Rest due now');
-        const rest = tile.getByRole('button', { name: 'Rest', exact: true });
-        await expect(rest.locator('svg')).toBeVisible();
-        const [restBox, tileBox] = [(await rest.boundingBox())!, (await tile.boundingBox())!];
-        expect(restBox.height).toBeGreaterThanOrEqual(44);
-        expect(restBox.x + restBox.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 0.5);
-        // Rest is on the turn tile only: none under the marching order.
-        await expect(right(page).getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+        // One Rest button on the page: the tile's.
+        await expect(page.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(1);
+        await expect(page.getByRole('group', { name: 'The time' })).toHaveCount(0);
+        await expect(page.locator('.top-row').first().locator('.scene-bar__session')).toContainText(/, turn \d+/);
         await shot(page, `rest-due-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -158,18 +184,17 @@ for (const width of [1180, 375] as const) {
   }
 }
 
-// Purpose (LA6; K1, K2): a town keeps its built cards, "Places you know" in the place's tile and "In town" a tile of
-// its own under it, at 1180 and 375 px.
+// Purpose (K1, K2): a town keeps its built cards, "Places you know" in the place's card and "In town" under it.
 for (const width of [1180, 375] as const) {
-  test.describe(`the players' town in tiles (${width} px)`, () => {
+  test.describe(`the players' town (${width} px)`, () => {
     test.use({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
     test('a town', async ({ page }) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto('/layout.html?as=player&playersTown=12');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByRole('group', { name: 'Places you know' })).toBeVisible();
-      await expect(left(page).locator('.players-place__tile').getByRole('group', { name: 'Places you know' })).toBeVisible();
+      await expect(area(page, 'card').locator('.players-place__tile').getByRole('group', { name: 'Places you know' })).toBeVisible();
+      await expect(area(page, 'card').getByRole('heading', { name: 'In town' })).toBeVisible();
       await shot(page, `town-${width}`);
       expect(await layoutProblems(page)).toEqual([]);
     });

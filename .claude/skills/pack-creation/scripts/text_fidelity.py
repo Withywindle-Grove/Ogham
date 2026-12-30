@@ -86,8 +86,8 @@ def is_rules_text(path, v):
 
 
 MARKS = ("id", "aloud", "tap", "statLine")
-# What a block holds that is not the book's words: ids, marks, the page, and a title the pack may give (07, whose words).
-NOT_WORDS = {"id", "aloud", "tap", "statBlockId", "tableRef", "source", "title", "die"}
+# What a block holds that is not the book's words: ids, a picture's too, marks, the page, and a title the pack may give (07, whose words).
+NOT_WORDS = {"id", "aloud", "tap", "statBlockId", "tableRef", "picture", "source", "title", "die"}
 
 
 def gm_blocks(place):

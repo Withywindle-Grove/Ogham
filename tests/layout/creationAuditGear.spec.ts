@@ -40,8 +40,10 @@ async function buy(page: Page, name: string, price: string) {
   const money = page.locator('.gear-tally__money');
   const before = await money.textContent();
   await page.getByRole('button', { name: `Buy ${name}, ${price}` }).click();
-  // Bought once the coin to spend has moved.
+  // Bought once the coin to spend has moved, which it does at the tap (#1986).
   await expect(money).not.toHaveText(before ?? '');
+  // A second tap on the same thing within 0.4 s is a double tap and buys nothing more: the next buy is a new tap.
+  await page.waitForTimeout(500);
 }
 
 for (const size of [

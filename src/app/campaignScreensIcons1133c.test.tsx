@@ -14,6 +14,7 @@ import { CreationStep, nextIconOf, RollSequence, StartOverCallout, TableSheet } 
 import { SheetChangeCard } from './SheetChangeCards.tsx';
 import { SignedIn } from './SignedIn.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { Stepper, Toast, TypedStepper } from '../ui/parts.tsx';
 import { START_WORDS, StartTimeForm, WhichSeason } from './CalendarStart.tsx';
 import { InviteCodeBox } from './Campaigns.tsx';
@@ -57,7 +58,7 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
 
   // Purpose: the patron pop-up's way back draws the back icon; Choose a patron has none that fits (R3-14).
   it('the patron pop-up: Back to the class step draws the back icon; Choose a patron none', () => {
-    render(<PatronFirstDialog className="Bog Warden" classStep="Class" onBack={noop} onChoose={noop} />);
+    render(<PatronFirstDialog className="Bog Warden" said="patron"classStep="Class" onBack={noop} onChoose={noop} />);
     expect(hasIcon(screen.getByRole('button', { name: 'Back to Class' }))).toBe(true);
     expect(hasIcon(screen.getByRole('button', { name: 'Choose a patron' }))).toBe(false);
   });
@@ -103,8 +104,8 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     expect(step.textContent).toBe('Back');
   });
 
-  // Purpose: a full pop-up's bar draws its back mark as the back icon too, not "‹" (R3-52, the bar form).
-  it("a full pop-up's bar: the back mark is the back icon", () => {
+  // Purpose: a full pop-up's bar draws its Back as every pop-up does: the back icon, not "‹", then the word (R3-52; prt-7).
+  it("a full pop-up's bar: Back is the back icon and the word", () => {
     render(
       <Dialog label="Reed table" full onClose={noop} onBack={noop}>
         <p>Rows</p>
@@ -113,14 +114,17 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
     const back = screen.getByRole('button', { name: 'Back' });
     expect(back.closest('.dialog__bar')).not.toBeNull();
     expect(hasIcon(back)).toBe(true);
-    expect(back.textContent).toBe('');
+    expect(back.textContent).toBe('Back');
   });
 
-  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13).
-  it('a table sheet: Take it, Done and Clear draw their icons', () => {
+  // Purpose: a table sheet's Take it, Done and Clear each draw their icon left of the word (R3-13); Take it's is the
+  // tick, not the grabbing hand (Francis's pick, 2026-12-28, #2377).
+  it('a table sheet: Take it, Done and Clear draw their icons, Take it the tick', () => {
     const rows = [{ key: '1', text: 'A heron feather', picked: false, onPick: noop }];
     const { unmount } = render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} onClear={noop} take={{ marked: false, onTake: noop }} preview />);
-    expect(hasIcon(screen.getByRole('button', { name: 'Take it' }))).toBe(true);
+    const takeIt = screen.getByRole('button', { name: 'Take it' });
+    expect(hasIcon(takeIt)).toBe(true);
+    expect(takeIt.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
     expect(hasIcon(screen.getByRole('button', { name: 'Clear' }))).toBe(true);
     unmount();
     render(<TableSheet label="Keepsake" groups={[{ rows }]} onDone={noop} preview />);

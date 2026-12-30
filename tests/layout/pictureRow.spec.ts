@@ -2,7 +2,7 @@
 // invented harbour (`?placePage=spot&session=running&picture=1`: the party at the jetty, which has a picture). What it
 // checks, in plain words:
 //   * the picture's row keeps the thumbnail, "Picture." and its eye, and no buttons of its own;
-//   * a tap on the row opens the picture large in the standing pop-up titled "Picture", whose foot has Change (the
+//   * a tap on the row opens the picture large in the standing pop-up "Picture" (its spoken name), whose foot has Change (the
 //     easel) and Take it off (the cross) as stacked buttons at the right;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark, at 375, 680,
 //     834 and 1024 px.

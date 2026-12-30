@@ -1,5 +1,5 @@
 // The monster pop-up (FB-5, #1371; page 94, frame 94-1R, approved 2026-12-18; rulings ff-1 and ff-2), opened from the
-// GM's "An encounter" card on the layout page's invented harbour (`&encounter=before`: two bog lurkers). What it checks,
+// GM's encounter panel on the layout page's invented harbour (`&encounter=before`: two bog lurkers). What it checks,
 // in plain words:
 //   * the count stands in the title, "Bog lurker (2)", and no "How many" line is left under it (ff-1);
 //   * the kinds follow Hit points in the quiet colour, "Hit points 2d8 (9), beast, fen", and the foot has no Kinds line
@@ -15,8 +15,8 @@ async function openPopUp(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
-  const row = page.locator('.waiting-encounter').getByRole('button', { name: 'Bog lurker: read it' });
-  // The card's stat line keeps the hit points alone (94-1R draws the card without the kinds).
+  const row = page.locator('.encounter-panel').getByRole('button', { name: 'Bog lurker ×2: read it' });
+  // The panel's stat line keeps the hit points alone (94-1R draws the card without the kinds).
   await expect(row).not.toContainText('beast');
   await row.click();
   const popUp = page.getByRole('dialog', { name: 'Bog lurker (2)' });

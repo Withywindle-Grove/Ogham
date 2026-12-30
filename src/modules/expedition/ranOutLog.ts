@@ -17,7 +17,8 @@ export const restedNames = (entry: LogEntry, { names }: LogWords): string[] =>
 
 /**
  * The shared rest flow applied with a Next turn (M5b g6, B5): one record of who rested, who pushed on (with the
- * condition they now carry) and who called it. "Rest called by Wren · rested: everyone". Null for none.
+ * condition they now carry). "Rest, rested: everyone". Null for none. Who called it is the call's own line: the row's
+ * `called_by` is only the character it was called on (SB11: the GM calls a rest from ⋯).
  */
 export const restRecord = (entry: LogEntry, { names }: LogWords): string | null => {
   const rows = entry.events.filter((e) => e.targetTable === 'character_rests' && e.type === 'rest.applied');
@@ -34,8 +35,6 @@ export const restRecord = (entry: LogEntry, { names }: LogWords): string | null 
     const stacks = typeof e.after?.stacks === 'number' ? e.after.stacks : 1;
     if (who) marks.set(who, `${what} ×${stacks}`);
   }
-  const caller = rows.map((e) => e.before?.called_by).find((id): id is string => typeof id === 'string');
-  const calledBy = caller ? names.characters.get(caller) : undefined;
   const pushedWords = pushed.map((e) => {
     const who = restName(e);
     const mark = marks.get(who);
@@ -46,7 +45,7 @@ export const restRecord = (entry: LogEntry, { names }: LogWords): string | null 
   // (no next_due) read as they did.
   const due = rows.map((e) => e.after?.next_due).find((d): d is Record<string, unknown> => typeof d === 'object' && d !== null && !Array.isArray(d));
   const dueWords = due && typeof due.unit === 'string' && typeof due.number === 'number' ? `, next rest due ${due.unit} ${due.number}` : '';
-  return `Rest${calledBy ? ` called by ${calledBy}` : ''}, rested: ${restedWords}${pushedWords.length > 0 ? `, pushed on: ${pushedWords.join(', ')}` : ''}${dueWords}`;
+  return `Rest, rested: ${restedWords}${pushedWords.length > 0 ? `, pushed on: ${pushedWords.join(', ')}` : ''}${dueWords}`;
 };
 
 /** " Ran out with the clock: …. Rested: …." after a clock move's line, or "" when nothing ran out. */

@@ -4,11 +4,12 @@
 //     never while it is hidden;
 //   * a level no way in leads to is walked from where the party first stood, one square, so never on both sides of an
 //     unfound secret door; with neither, nothing of it is open;
-//   * with nothing secret left to find in the dungeon, the whole level is meant (null).
+//   * with nothing secret left to find in the dungeon it is the same walk, and squares all the same (#1791).
 import { describe, expect, it } from 'vitest';
 import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import type { GridDoor, Square } from './dungeonMaps.ts';
 import { levelFinder, levelLinks, UNMAPPED, type LevelLink } from './levelLinks.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import { openSquares } from './levelReach.ts';
 
 /** An upright wall piece or door between columns x-1 and x, on row y. */
@@ -16,9 +17,10 @@ const upright = (x: number, y: number) => ({ line: [[x, y], [x, y + 1]] as [numb
 const door = (x: number, y: number, secret: boolean): GridDoor => ({ ...upright(x, y), closed: true, ...(secret ? { secret: true } : {}) });
 
 /** A level of 9 by 2 squares in three parts of 3 columns: walls at columns 3 and 6, each with its door on row 0. */
-function level(id: string, doors: GridDoor[], found: { x: number; y: number }[] = []): BigMapLevel {
+function level(id: string, doors: GridDoor[], found: readonly number[] = []): BigMapLevel {
+  const unfound = new Set(doors.flatMap((d, i) => (d.secret && !found.includes(i) ? [i] : [])));
   const walls = [3, 6].flatMap((x) => [0, 1].map((y) => upright(x, y))).filter((w) => !doors.some((d) => d.line[0]![0] === w.line[0]![0] && d.line[0]![1] === w.line[0]![1]));
-  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], found };
+  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], ties: [], unfound, walled: unfound, pictures: KEPT_SOURCES };
 }
 const PLAIN_THEN_SECRET = [door(3, 0, false), door(6, 0, true)];
 const part = (n: number): Square[] => [0, 1].flatMap((y) => [0, 1, 2].map((x): Square => [n * 3 + x, y]));
@@ -121,20 +123,29 @@ describe('the open squares of a level (#1785)', () => {
   it('opens the part behind a secret door once it is found, while another one keeps its own', () => {
     // Purpose: a found door is walked through; the second secret door, not found, still closes the part behind it.
     const doors = [door(3, 0, true), door(6, 0, true)];
-    const open = (found: { x: number; y: number }[]) => openSquares({ levels: [level('ground', doors, found)], links: [link(null, end(0, 0))] }, 0, []);
+    const open = (found: readonly number[]) => openSquares({ levels: [level('ground', doors, found)], links: [link(null, end(0, 0))] }, 0, []);
     expect(sorted(open([]))).toEqual(sorted(part(0)));
-    expect(sorted(open([{ x: 3, y: 0.5 }]))).toEqual(sorted([...part(0), ...part(1)]));
+    expect(sorted(open([0]))).toEqual(sorted([...part(0), ...part(1)]));
   });
 
-  it('means the whole level when nothing secret is left to find in the dungeon', () => {
-    // Purpose: null (all of it) with every secret door found and no hidden way; a hidden way or another level's
-    // unfound secret door is enough to walk instead.
+  it('stops at a door the app can’t tell from a hidden one, though the GM’s own marker goes through', () => {
+    // Purpose (hard rule 5; #1961): players are sent these squares. The third part may be the secret room, so it stays out
+    // while the door is kept from players, whether or not it stops the GM's marker (`walled`).
+    const ground: BigMapLevel = { ...level('ground', PLAIN_THEN_SECRET), walled: new Set() };
+    expect(sorted(openSquares({ levels: [ground], links: [link(null, end(0, 0))] }, 0, []))).toEqual(sorted([...part(0), ...part(1)]));
+  });
+
+  it('gives the squares a party can reach also when nothing secret is left to find in the dungeon', () => {
+    // Purpose (#1791; hard rule 5): the third part is behind a wall with no door. It is left out the same with every
+    // secret door found and no hidden way, with a hidden way into it, and with another level's unfound secret door, so
+    // what players are sent never says which of these it is.
     const plain = level('ground', [door(3, 0, false)]);
     const way = link(null, end(0, 0));
-    expect(openSquares({ levels: [plain], links: [way] }, 0, [])).toBeNull();
-    expect(openSquares({ levels: [level('ground', PLAIN_THEN_SECRET, [{ x: 6, y: 0.5 }])], links: [way] }, 0, [])).toBeNull();
-    expect(sorted(openSquares({ levels: [plain], links: [way, link(null, end(0, 8), { hidden: true })] }, 0, []))).toEqual(sorted([...part(0), ...part(1)]));
-    expect(openSquares({ levels: [plain, level('cellar', PLAIN_THEN_SECRET)], links: [way] }, 0, [])).not.toBeNull();
+    const reached = sorted([...part(0), ...part(1)]);
+    expect(sorted(openSquares({ levels: [plain], links: [way] }, 0, []))).toEqual(reached);
+    expect(sorted(openSquares({ levels: [plain], links: [way, link(null, end(0, 8), { hidden: true })] }, 0, []))).toEqual(reached);
+    expect(sorted(openSquares({ levels: [plain, level('cellar', PLAIN_THEN_SECRET)], links: [way] }, 0, []))).toEqual(reached);
+    expect(sorted(openSquares({ levels: [level('ground', PLAIN_THEN_SECRET, [1])], links: [way] }, 0, []))).toEqual(sorted([...part(0), ...part(1), ...part(2)]));
   });
 
   it('opens another level by a stair in an open part, never by one in a hidden part', () => {
@@ -142,9 +153,9 @@ describe('the open squares of a level (#1785)', () => {
     // door leads to the cellar's last part, which stays closed until that door is found.
     const cellar = level('cellar', [door(3, 0, false)]);
     const links = [link(null, end(0, 0)), link(end(0, 2), end(1, 0)), link(end(0, 8), end(1, 8))];
-    const open = (found: { x: number; y: number }[]) => openSquares({ levels: [level('ground', PLAIN_THEN_SECRET, found), cellar], links: [...links, link(null, end(0, 8), { hidden: true })] }, 1, []);
+    const open = (found: readonly number[]) => openSquares({ levels: [level('ground', PLAIN_THEN_SECRET, found), cellar], links: [...links, link(null, end(0, 8), { hidden: true })] }, 1, []);
     expect(sorted(open([]))).toEqual(sorted([...part(0), ...part(1)]));
-    expect(sorted(open([{ x: 6, y: 0.5 }]))).toEqual(sorted([...part(0), ...part(1), ...part(2)]));
+    expect(sorted(open([1]))).toEqual(sorted([...part(0), ...part(1), ...part(2)]));
   });
 
   it('follows a one-way way only the way it goes, and a two-way one from either end', () => {

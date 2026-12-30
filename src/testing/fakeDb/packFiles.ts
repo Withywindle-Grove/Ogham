@@ -1,7 +1,7 @@
 // The stand-in's copy of who reads a file kept with a pack, in the bucket `pack-files` (spec docs/specs/print-sheets.md,
 // PRS3; prs-7). One rule for a file's name in a list and for its bytes, as the database has one. Held to the real rule by
 // src/testing/scenarios/packPictures.scenario.ts. The function copy, checked by the function-lineage check (#1546):
-// mirrors: private.can_read_pack_file from 20261226010135_print_1977_players_read_sheet_pages.sql
+// mirrors: private.can_read_pack_file from 20270102001020_print_1977_players_read_sheet_pages.sql
 type Row = Record<string, unknown>;
 
 export interface PackFileTables {

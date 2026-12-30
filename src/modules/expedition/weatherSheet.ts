@@ -10,7 +10,7 @@
 import type { ReadTable, TableRow } from './tables.ts';
 import { rowFor, rowLabel, rowText } from './tables.ts';
 import type { WeatherTag } from './modes.ts';
-import { weatherTagLines, type WeatherEntry, type WeatherRoll } from './weatherPlay.ts';
+import { weatherTagLines, weatherTagParts, type WeatherEntry, type WeatherRoll } from './weatherPlay.ts';
 
 /**
  * The roll a tap on a row sends: its lowest roll ("3–4" sends "3", "8+" sends "8", a single number itself), or a
@@ -29,12 +29,17 @@ export function rowRoll(table: ReadTable, index: number): string | null {
   return read.ok && read.index === index ? roll : null;
 }
 
+/** A label or a sentence ending in a full stop, as the sheet's labelled lines read ("Wet."); one already ended is left. */
+export const withStop = (text: string): string => (/[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
 /** One row of the weather table as the GM's sheet draws it, in the book's table style. */
 export interface WeatherTableRow {
   /** The row's range as the book prints it: "1–2", "7", "8+", "3/7". */
   label: string;
   /** The row's words: its result (or its cells), as every table screen reads a row. */
   words: string;
+  /** The names of its effects (its tags, as the pack names them); '' for none. */
+  effects: string;
   /** What a tap on it sends to `enterWeather`; null when no roll lands on it (see `rowRoll`). */
   roll: string | null;
   /** The row the current roll falls in. */
@@ -43,14 +48,15 @@ export interface WeatherTableRow {
 
 /**
  * The weather table's rows for the GM's sheet, the row the current roll falls in marked. `currentRoll` is the stored
- * weather's roll for this table ("5", "3/7"); null or another table's: nothing is marked.
+ * weather's roll for this table ("5", "3/7"); null or another table's: nothing is marked. `known`: the pack's weather tags.
  */
-export function weatherTableRows(table: ReadTable, currentRoll: string | null): WeatherTableRow[] {
+export function weatherTableRows(table: ReadTable, currentRoll: string | null, known: Readonly<Record<string, WeatherTag>> = {}): WeatherTableRow[] {
   const read = currentRoll !== null && currentRoll.trim() ? rowFor(table, currentRoll) : null;
   const currentIndex = read && read.ok ? read.index : -1;
   return table.rows.map((row: TableRow, index) => ({
     label: rowLabel(row),
     words: rowText(table, row, null),
+    effects: weatherTagParts(row.tags ?? [], known).map((part) => part.label).join('. '),
     roll: rowRoll(table, index),
     current: index === currentIndex,
   }));

@@ -1,8 +1,8 @@
 // Pop-ups fit the screen (FX2-7, ticket #748; item 11; frame 72-B3 of december/72, approved 2026-12-07), on the layout
 // page (`layout.html?popupsFit=1`, src/testing/layoutHarness.tsx): a page taller than the screen, its buttons at its foot
 // so the page is scrolled to reach them, each opening one form of the pop-up (Dialog) with words too long for the
-// screen: the card (B3's "Holding your breath"), a short card, Wide, Picture, the drawer, a reading card (Got it at its
-// foot; the Side panel until fx3-7, #813), and a sheet (in `SheetScope`) with a card opened from inside it that keeps
+// screen: the card (B3's "Holding your breath"), a short card, Wide, Picture, the drawer, a reading card with
+// no foot (the Side panel until fx3-7, #813), and a sheet (in `SheetScope`) with a card opened from inside it that keeps
 // its own form (`SheetScope.Provider value={false}`).
 // The rules here are invented (hard rule 2). tests/layout/popupsFit.spec.ts walks it.
 import { useState, type ReactNode } from 'react';
@@ -35,7 +35,7 @@ const PLACE = 'The Drowned Steps'; // words: names
 /** A messy title: 45 letters, as the spec's messy cases ask. */
 const LONG_TITLE = 'The oath of the Lantern Wardens at Drownstair'; // words: names
 
-/** The foot of a pop-up you act in (ft-1): two buttons at the right. */
+/** The foot of a pop-up you act in (std-6): the plain button, then the main one. */
 function Foot({ onClose }: { onClose: () => void }) {
   return (
     <div className="dialog__actions">
@@ -46,6 +46,15 @@ function Foot({ onClose }: { onClose: () => void }) {
         Spend 999 coins
       </button>
     </div>
+  );
+}
+
+/** The one plain button a pop-up to read may have at its foot (onp-5). */
+function GoTo({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" className="button-secondary" onClick={onClose}>
+      Go to Waiting for you
+    </button>
   );
 }
 
@@ -71,7 +80,7 @@ export function PopupsFitLayoutPage() {
       <div className="stack">
         <Opens name="Open the long pop-up">
           {(close) => (
-            <Dialog label="Holding your breath" onClose={close} reading>
+            <Dialog label="Holding your breath" onClose={close} reading readingAction={<GoTo onClose={close} />}>
               <RuleText blocks={BREATH} />
             </Dialog>
           )}
@@ -122,7 +131,7 @@ export function PopupsFitLayoutPage() {
                 <SheetScope.Provider value={false}>
                   <Opens name="Open a pop-up from the sheet">
                     {(closeInner) => (
-                      <Dialog label="In a current" onClose={closeInner} reading>
+                      <Dialog label="In a current" onClose={closeInner} reading readingAction={<GoTo onClose={closeInner} />}>
                         <RuleText blocks={BREATH} />
                       </Dialog>
                     )}

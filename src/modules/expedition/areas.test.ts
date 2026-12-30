@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { playerFacingEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
-import { areaOf, areaPlacesOf, leftLanding, methodOfArea, readArea } from './areas.ts';
+import { areaOf, areaPlacesOf, chainInSettlement, leftLanding, methodOfArea, readArea } from './areas.ts';
 import { FALLBACK_MODES, POINT_TO_POINT_ID, readMode, type Mode } from './modes.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { contentsHpOf, settingEntryOf, settingRefOf, type SettingEntry } from './settingEntries.ts';
@@ -163,6 +163,23 @@ describe('readArea: an Area and its fields', () => {
     expect(readArea({ id: 'plain', type: 'area' }, 4)).toEqual({ mode: null, arrivalId: null });
     expect(readArea({ id: 'typo', type: 'area', mode: 'dungeun', arrivalId: 7 }, 4)).toEqual({ mode: null, arrivalId: null });
     expect(readArea({ id: 'spaced', type: 'area', arrivalId: '  sm-sluice ' }, 4)).toEqual({ mode: null, arrivalId: 'sm-sluice' });
+  });
+});
+
+describe('chainInSettlement: whether a place is in a settlement (#2049)', () => {
+  const at = (entryId: string, data: Record<string, unknown>) => ({ entryId, name: entryId, data });
+
+  // Purpose: a settlement's block on the place or on one it sits in says so, an Area's mode too; a block that is no block,
+  // a dungeon Area and a place in no settlement do not.
+  it('reads the block up the chain, and the nearest Area’s mode', () => {
+    const town = at('reedwick', { type: 'location', settlement: { size: 'village' } });
+    const inn = at('inn', { type: 'location', parentId: 'reedwick' });
+    expect(chainInSettlement([inn, town])).toBe(true);
+    expect(chainInSettlement([town])).toBe(true);
+    expect(chainInSettlement([inn, at('green', { type: 'area', mode: 'settlement' })])).toBe(true);
+    expect(chainInSettlement([inn, at('mill', { type: 'area', mode: 'dungeon' })])).toBe(false);
+    expect(chainInSettlement([at('heath', { type: 'location', settlement: 'village' })])).toBe(false);
+    expect(chainInSettlement([])).toBe(false);
   });
 });
 

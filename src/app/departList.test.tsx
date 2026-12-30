@@ -91,10 +91,10 @@ describe("the Depart list's groups (sf-2, ⚑ 10)", () => {
     expect(group('The Drowned Harbour').queryByRole('button', { name: '1. The Jetty' })).toBeNull();
   });
 
-  // Purpose (⚑ 10): with no last place, the first Area is open; its places in number order with their numbers.
+  // Purpose (⚑ 10, #821): with no last place, the first Area is open; its places by number, then those with none.
   it('opens the first Area where no place was played', () => {
     show(ISLE);
-    expect(rows('The Drowned Harbour')).toEqual(['The Old Mooring', '0. The Anchorage', '1. The Jetty', '2. The Wreck', '3. The Breakwater', '10. The Sea Gate', '11. The Outer Mole']);
+    expect(rows('The Drowned Harbour')).toEqual(['0. The Anchorage', '1. The Jetty', '2. The Wreck', '3. The Breakwater', '10. The Sea Gate', '11. The Outer Mole', 'The Old Mooring']);
     expect(group('The Shingle Beach').queryByRole('button', { name: '1. The Wrack Line' })).toBeNull();
   });
 
@@ -138,7 +138,7 @@ describe("the Depart list's packs (sf-2, N4)", () => {
     expect(group('Moss Landing').getByText('3 places')).toBeTruthy();
     expect(group('Thornwater').getByText('205 places')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Show Moss Landing' }));
-    expect(rows('Moss Landing')).toEqual(['The Ford', '1. The Drowned Jetty', '2. The Reeve’s Post']);
+    expect(rows('Moss Landing')).toEqual(['1. The Drowned Jetty', '2. The Reeve’s Post', 'The Ford']);
   });
 
   // Purpose (DP3 A, D; the review of #124): a pack's count is the places in it to pick (3 + 4 + 205), not its Region

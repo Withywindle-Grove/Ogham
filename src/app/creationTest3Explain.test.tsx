@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openMenuItem } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -91,8 +92,7 @@ async function openSheet(): Promise<User> {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-  await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Full character sheet' }));
+  await openMenuItem(user, 'Full character sheet');
   // The Combat block is gone (plan m5b-sheet-revised A1); the sheet is open once its Level row is there.
   await screen.findByRole('region', { name: 'Level' });
   return user;
@@ -142,14 +142,14 @@ describe("every worked-out figure opens its breakdown (ct3-9)", () => {
       expect(dialog.getAllByText(/\S/, { selector: 'p.reading' }).length).toBeGreaterThan(0);
       await user.click(dialog.getAllByRole('button', { name: 'Close' })[0]!);
     }
-    // Hark, under Skills (sr-2) as the pack writes it ("6+", equal-or-over; heard "6+ on d6", C14) with what the kindred
+    // Hark, under Skills (sr-2) as the pack writes it ("6+", equal-or-over; heard "6 or more on d6", C14) with what the kindred
     // says beside it as its tag; its pop-up says only what succeeds and what to roll (tfs-1, 2026-11-19): no "Base
     // chance for everyone", and the kindred's words stay on the row, not in the pop-up.
-    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4 when wading 6 or more on d6: where it comes from' }));
+    await user.click(within(screen.getByRole('region', { name: 'Skills' })).getByRole('button', { name: 'Hark, 4+ when wading 6 or more on d6: where it comes from' }));
     const hark = within(await screen.findByRole('dialog', { name: 'Hark' }));
     expect(hark.getByText('Succeeds on a 6+,')).toBeTruthy();
     expect(hark.queryByText(/Base chance for everyone/)).toBeNull();
-    expect(hark.queryByText('Bog folk: 4 when wading.')).toBeNull();
+    expect(hark.queryByText('Bog folk: 4+ when wading.')).toBeNull();
   });
 });
 
@@ -164,7 +164,7 @@ describe('every pack-list value opens its entry (ct3-11)', () => {
     expect(entry.getByText('Patient; waits out any ambush.')).toBeTruthy();
     expect(entry.getByText('Birth omens')).toBeTruthy();
     expect(entry.getByText('1–2 on d4')).toBeTruthy();
-    await user.click(entry.getByRole('button', { name: 'Got it' }));
+    await user.click(entry.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Heron at dawn' })).toBeNull();
   });
 
@@ -176,7 +176,7 @@ describe('every pack-list value opens its entry (ct3-11)', () => {
     for (const [name, button] of [['Bog folk', 'Bog folk: open its entry'], ['Lantern Warden', 'Lantern Warden: open its entry'], ['Lantern', 'Leaning Lantern'], ['Eel catcher', 'Eel catcher: open its entry'], ['Fen common', 'Fen common: what it is'], ['Old lantern', 'Old lantern: what it is']] as const) {
       await user.click(screen.getAllByRole('button', { name: button })[0]!);
       const entry = within(await screen.findByRole('dialog', { name }));
-      await user.click(entry.getByRole('button', { name: 'Got it' }));
+      await user.click(entry.getByRole('button', { name: 'Close' }));
     }
     expect(screen.queryByRole('button', { name: /^Marsh whistle/ })).toBeNull();
     expect(screen.getByText('Marsh whistle')).toBeTruthy();

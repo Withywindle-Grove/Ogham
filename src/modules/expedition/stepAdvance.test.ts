@@ -3,14 +3,14 @@
 // checks what came back and what the database holds. The order rules are in stepAdvanceOrder.test.ts, the words alone in
 // stepSaid.test.ts; the same steps through the whole Scene are the map of effects (src/app/sceneAdvance*.test.tsx).
 // Invented names only (hard rule 2). In plain words:
-//   1. Next turn: the words at the tap, the clock on, "nothing due" when nothing is; one Undo puts the clock back.
-//   2. Advance by: no words at the tap; what fell due is given for the card, and the toast doesn't say "nothing due".
+//   1. Next turn: the clock on and no toast (pts-14), whatever it brings; one Undo puts the clock back.
+//   2. Advance by: what fell due is given for the card, and the toast doesn't say "nothing due".
 //   3. The next part of the day in a town: a morning turns the town's switches off, with a line for the card.
 //   4. Move on: the place, the way and what follows; its own check for the card; the treasure counted at a settlement.
 //   5. A Move on into another way of exploring, and 6. through a locked door, say so; one Undo puts back all of it.
-//   7. A new day starts the travel day with the clock and says it; 11. in a split party, one for each group.
+//   7. A new day starts the travel day with the clock; 11. in a split party, one for each group.
 //   8. The night check stops the step until it is asked or answered.
-//   9. The season saved for the step is said first, and its Undo follows the clock's.
+//   9. The Undo of the season saved for the step follows the clock's.
 //  10. The compact strip counts what came due in its toast.
 //  12. A refusal moves nothing, puts nothing on the card and counts nothing.
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -72,33 +72,44 @@ const settled = () => new Promise((done) => setTimeout(done, 50));
 
 describe('a step within a day', () => {
   // Purpose 1.
-  it('Next turn: the words at the tap, the clock one turn on, nothing due; its Undo puts the clock back', async () => {
+  it('Next turn: the clock one turn on and no toast; its Undo puts the clock back', async () => {
     const t = await fenTable('creep');
     const s = stepAsker(world, t);
     const step = await s.ask();
-    expect(step.did).toEqual(['say Creeping, turn 2.', 'send time.advance', 'saved time.advance']);
-    expect(step.got).toMatchObject({ result: 'moved', lines: [], notes: '', townOff: false, rested: false, toasts: [{ text: 'Creeping, turn 2, nothing due.', undo: true }], undo: { thenSeason: false } });
+    expect(step.did).toEqual(['sending', 'send time.advance', 'saved time.advance']);
+    expect(step.got).toMatchObject({ result: 'moved', at: TURN, lines: [], notes: '', townOff: false, rested: false, toasts: [], undo: { thenSeason: false } });
     expect(t.clock()).toBe(TURN);
     expect(world.tables.events.filter((e) => e.target_table === 'campaign_clocks').map((e) => e.type)).toEqual(['time.advance']);
     expect(await s.undo(movedBy(step).undo)).toMatchObject({ result: 'undone', stays: null });
     expect(t.clock()).toBe(0);
   });
 
-  // Purpose 1 (the card): what already waits on the card keeps the toast from saying "nothing due".
-  it('Next turn with a check still on the card does not say nothing due', async () => {
+  // Purpose 1 (the card): a check that falls due is given for the card, not said in a toast; it stays there next turn.
+  it('Next turn that brings a check gives it for the card and says nothing', async () => {
     const s = stepAsker(world, await fenTable('creep'));
     await s.ask();
-    expect(names(await s.ask())).toEqual(['Lurkers']);
+    const second = await s.ask();
+    expect([names(second), movedBy(second).toasts]).toEqual([['Lurkers'], []]);
     const third = await s.ask();
+    expect([names(third), movedBy(third).toasts, s.card()]).toEqual([[], [], ['Lurkers']]);
+  });
+
+  // Purpose 2 (the card): what already waits on the card keeps the toast from saying "nothing due".
+  it('Advance by with a check still on the card does not say nothing due', async () => {
+    const s = stepAsker(world, await fenTable('creep'));
+    const tenMinutes = { step: 'advanceBy', by: { value: 10, unit: 'minute' }, title: '10 minutes' } as const;
+    expect(movedBy(await s.ask(tenMinutes)).toasts).toEqual([{ text: 'Turn 2, nothing due.', undo: true }]);
+    expect(names(await s.ask(tenMinutes))).toEqual(['Lurkers']);
+    const third = await s.ask(tenMinutes);
     expect(names(third)).toEqual([]);
-    expect(movedBy(third).toasts).toEqual([{ text: 'Creeping, turn 4.', undo: true }]);
+    expect(movedBy(third).toasts).toEqual([{ text: 'Turn 4.', undo: true }]);
   });
 
   // Purpose 2.
-  it('Advance by: nothing at the tap; the check that fell due is for the card and the toast names the step reached', async () => {
+  it('Advance by: the check that fell due is for the card and the toast names the step reached', async () => {
     const t = await fenTable('creep');
     const step = await stepAsker(world, t).ask({ step: 'advanceBy', by: { value: 20, unit: 'minute' }, title: '20 minutes' });
-    expect(step.did).toEqual(['say nothing', 'send time.advanceBy', 'saved time.advanceBy']);
+    expect(step.did).toEqual(['sending', 'send time.advanceBy', 'saved time.advanceBy']);
     expect(names(step)).toEqual(['Lurkers']);
     expect(movedBy(step).toasts).toEqual([{ text: 'Turn 3.', undo: true }]);
     expect(t.clock()).toBe(2 * TURN);
@@ -113,7 +124,7 @@ describe('a step within a day', () => {
     await underWay(world, t, 'town');
     const s = stepAsker(world, t);
     const step = await s.ask({ step: 'partOfDay' });
-    expect(step.did).toEqual(['say nothing', 'send time.partOfDay', 'saved time.partOfDay']);
+    expect(step.did).toEqual(['sending', 'send time.partOfDay', 'saved time.partOfDay']);
     expect(names(step)).toEqual(['Out and about ended, morning']);
     expect(movedBy(step)).toMatchObject({ townOff: true, toasts: [{ text: 'Morning.', undo: true }] });
     expect(world.tables.campaigns[0]!.out_day).toBe(false);
@@ -122,12 +133,11 @@ describe('a step within a day', () => {
   });
 
   // Purpose 10.
-  it('the compact strip: nothing at the tap, and its toast counts what came due', async () => {
+  it('the compact strip: its Next turn keeps a toast, which counts what came due', async () => {
     const t = await fenTable('creep');
     const s = stepAsker(world, t);
     const compact = { over: { compact: true, popUps: false } };
     const first = await s.ask(compact);
-    expect(first.did[0]).toBe('say nothing');
     expect(movedBy(first).toasts).toEqual([{ text: 'Next turn, nothing due', undo: true }]);
     const second = await s.ask(compact);
     expect(movedBy(second).toasts).toEqual([{ text: 'Next turn, 1 thing on the card', undo: true }]);
@@ -150,7 +160,7 @@ describe('Move on', () => {
     const t = await inTheHall();
     const s = stepAsker(world, t);
     const step = await s.ask({ step: moveTo('market'), by: { value: 1, unit: 'turn' }, title: 'Moved to The Eel Market' });
-    expect(step.did).toEqual(['say nothing', 'send place.moveOn', 'saved place.moveOn']);
+    expect(step.did).toEqual(['sending', 'send place.moveOn', 'saved place.moveOn']);
     expect(names(step)).toEqual(['Lurkers, now']);
     expect(movedBy(step).toasts).toEqual([{ text: 'Moved to The Eel Market.', detail: 'Walk, 1 turn. Then Lurkers, 1 in 6.', undo: true }]);
     expect(state(t)).toEqual({ ...BEFORE, clock: TURN, here: 'place-market' });
@@ -200,13 +210,13 @@ describe('Move on', () => {
 
 describe('a step into a new day', () => {
   // Purpose 7.
-  it('starts the travel day with the clock and says the day; one Undo takes back both', async () => {
+  it('starts the travel day with the clock, with no toast; one Undo takes back both', async () => {
     const t = await trekTable();
     const s = stepAsker(world, t);
     const step = await s.ask();
-    expect(step.did).toEqual(['say Fen trek, day 2.', 'send time.advance', 'saved time.advance']);
+    expect(step.did).toEqual(['sending', 'send time.advance', 'saved time.advance']);
     expect(names(step)).toEqual(['Weather', 'Going astray', 'Prowlers']);
-    expect(movedBy(step).toasts).toEqual([{ text: 'Day 2, Leagues 12, 12 unused points lost', undo: true }]);
+    expect(movedBy(step).toasts).toEqual([]);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
     await s.undo(movedBy(step).undo);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
@@ -218,30 +228,39 @@ describe('a step into a new day', () => {
     const s = stepAsker(world, t);
     const { advance } = await s.asking();
     const step = await s.ask({ over: { handedIn: { ...advance.handedIn, travelMorning: null } } });
-    expect(movedBy(step).toasts).toEqual([{ text: 'Fen trek, day 2.', undo: true }]);
+    expect(movedBy(step).toasts).toEqual([]);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 0']]);
   });
 
+  // Purpose 7 (the days in words, where a step still has its toast): Advance by into the new day says the day's points.
+  it('Advance by into a new day says the day it started', async () => {
+    const step = await stepAsker(world, await trekTable()).ask({ step: 'advanceBy', by: { value: 1, unit: 'day' }, title: '1 day' });
+    expect(movedBy(step).toasts).toEqual([{ text: 'Day 2, Leagues 12, 12 unused points lost', undo: true }]);
+  });
+
   // Purpose 11.
-  it('in a split party: a check and a day for each group, a toast each, the Undo on the last', async () => {
+  it('in a split party: a check and a day for each group; one Undo takes back both days', async () => {
     const t = await trekTable(true);
     const s = stepAsker(world, t);
     const step = await s.ask();
     expect(names(step)).toEqual(['Weather', 'Going astray, Group 1', 'Going astray, Group 2', 'Prowlers, Group 1', 'Prowlers, Group 2']);
-    const day = 'Day 2, Leagues 12, 12 unused points lost';
-    expect(movedBy(step).toasts).toEqual([{ text: day, undo: false }, { text: day, undo: true }]);
     expect(t.travelDays()).toEqual(['1: 1', '2: 1']);
     await s.undo(movedBy(step).undo);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0', '2: 0']]);
   });
 
+  // Purpose 11 (a toast each, where a step still has its toast): the Undo on the last alone.
+  it('Advance by in a split party says a day for each group, the Undo on the last', async () => {
+    const step = await stepAsker(world, await trekTable(true)).ask({ step: 'advanceBy', by: { value: 1, unit: 'day' }, title: '1 day' });
+    const day = 'Day 2, Leagues 12, 12 unused points lost';
+    expect(movedBy(step).toasts).toEqual([{ text: day, undo: false }, { text: day, undo: true }]);
+  });
+
   // Purpose 9.
-  it('with the season just saved: its words come first, at the tap and after, and its Undo follows the clock’s', async () => {
+  it('with the season just saved: Next day says nothing, and the season’s Undo follows the clock’s', async () => {
     const t = await fenTable('wade');
     const step = await stepAsker(world, t).ask({ season: { id: 'summer', words: 'Today is 1 Highsun (summer)' } });
-    expect(step.did[0]).toBe('say Today is 1 Highsun (summer). Wading, day 2.');
-    expect(movedBy(step)).toMatchObject({ toasts: [{ text: 'Today is 1 Highsun (summer). Wading, day 2.', undo: true }], undo: { thenSeason: true } });
-    expect(step.early?.thenSeason).toBe(true);
+    expect(movedBy(step)).toMatchObject({ toasts: [], undo: { thenSeason: true } });
     expect(t.clock()).toBe(DAY);
   });
 });
@@ -291,7 +310,7 @@ describe('a refusal', () => {
   ])('%s: refused with the reason handed in, and nothing is sent', async (_what, over) => {
     const t = await fenTable('creep');
     const step = await stepAsker(world, t).ask({ over });
-    expect(step).toEqual({ got: { result: 'refused', words: 'The step is not read yet.' }, did: [], early: null });
+    expect(step).toEqual({ got: { result: 'refused', words: 'The step is not read yet.' }, did: [] });
     expect(t.clock()).toBe(0);
   });
 

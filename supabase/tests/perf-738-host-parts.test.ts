@@ -14,6 +14,7 @@
 //   * the GM reading as a player gets none of the new parts (they would be his rows, not the player's, ⚑ 17); reading
 //     as himself he gets his own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { smallReadsAsTheWhole } from './sceneSmallReads.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -29,7 +30,7 @@ const PARTS = ['my_characters', 'my_member', 'my_alignments', 'field_definitions
 
 /** loadMyCharacters' columns (src/core/myCharacters.ts). */
 const MY_COLUMNS =
-  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at';
+  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, spell_books(id, name, state, spells, place), spell_failures(spell, again_at_level)';
 /** loadWhoWent's columns (src/modules/expedition/play.ts). */
 const PARTY_COLUMNS = 'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, hp_current, hp_max';
 const FIELD_COLUMNS = 'id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list';
@@ -88,6 +89,9 @@ beforeAll(async () => {
   ) as { id: string }[];
   draftId = draft!.id;
   waitingId = waiting!.id;
+  // A book and a failed spell (#996): each part carries both.
+  must(await world.admin.from('actors').update({ spell_book: ['glimmer'] }).in('id', [world.wrenId, world.ashId]).select('id'));
+  must(await world.admin.from('spell_failures').insert([world.wrenId, world.ashId].map((actor_id) => ({ actor_id, campaign_id: campaignId, spell: 'mud-wink', again_at_level: 5 }))).select('id'));
   must(await world.admin.from('members').update({ active_actor_id: world.wrenId }).eq('campaign_id', campaignId).eq('user_id', world.playerA.id).select('user_id'));
 }, 300_000);
 
@@ -96,6 +100,11 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the Player screen's host and the casters in the players' one read (P3d)", () => {
+  // Purpose (#2318, #2336): the two small reads give each reader these same parts, at the same tick, less exactly eight.
+  it('#2318:gives each player and the GM the same parts in the two small reads', async () => {
+    for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, campaignId);
+  });
+
   // Purpose: each player's new parts equal, part by part, what today's reads give that player, and between the two
   // players every part sends real rows.
   it("gives each player, part by part, exactly today's reads", async () => {

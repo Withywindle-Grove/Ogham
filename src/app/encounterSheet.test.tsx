@@ -1,0 +1,306 @@
+// @vitest-environment jsdom
+// The Encounter tile's sheet and its glow (scene-build SB7, "The tile"; #1678; page 97, frames 97-G11, 97-G12 and 97-G45,
+// approved 2026-12-21), clicked through the whole GM's Scene against the stand-in database. Location's own rules are in
+// meetAtPlace.test.tsx. Invented rules and names only. In plain words:
+//   * the sheet opens on Table each time: the chance and when, over the table in force, with no title drawn;
+//   * a row's tap answers the check that is due, else makes a check now, and the encounter waits; its Undo puts back only a
+//     check that was due; with no wandering check to make the row is kept as rolled by hand;
+//   * the table is the due check's, else the place's own, else the mode's; a due check with no table opens where it waits;
+//   * in a split party the row answers its own group's check;
+//   * a row that leads to another table opens it, with Back;
+//   * Ad-hoc is under construction; while the session is paused a row says why;
+//   * the tile glows for an encounter check that is due, and for nothing else.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { forgetFileLinks } from '../core/files.ts';
+import { setPlace } from '../modules/expedition/placePlay.ts';
+import { startExpedition } from '../testing/depart.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
+import { openWaiting } from '../testing/openWaiting.ts';
+import { openTab } from '../testing/playerTabs.ts';
+import { Root } from './App.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { CHECK_HELD } from './sceneMove.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+
+beforeEach(() => {
+  world = createFakeDb();
+  forgetFileLinks();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+  localStorage.removeItem('grimoire.lastPlace');
+  window.history.replaceState(null, '', '/');
+});
+
+afterEach(cleanup);
+
+const WANDER = { id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'shallows' } };
+/** A second wandering check, not due in the first two turns, on the deeps' table. */
+const PROWL = { id: 'prowl', name: 'Prowlers', every: { value: 9, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'deeps' } };
+/** A check of the mode that is no encounter: lamp smoke. */
+const SMOKE = { id: 'smoke', name: 'Lamp smoke', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] } };
+
+/** Invented rules: a creeping mode with these checks, and the shallows' table, one row of which leads to the deeps'. */
+async function scene(checks: Record<string, unknown>[] = [WANDER]) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  entry('rulesSet', 'fen-rules', 'Fen rules', {
+    exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: checks.map((c) => ({ id: c.id, name: c.name, icon: c.id === 'smoke' ? 'light' : 'monster', kind: 'check', checkId: c.id })), checks }] },
+  });
+  entry('table', 'shallows', 'Shallow things', { die: 'd6', rows: [{ min: 1, max: 3, result: 'Bog lurkers' }, { min: 4, max: 6, result: 'Something deeper', tableId: 'deeps' }] });
+  entry('table', 'deeps', 'Deep things', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Lantern eels' }] });
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+  world.signInAs(gm);
+  const user = userEvent.setup();
+  render(<Root db={world.db} />);
+  await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+  await openTab(user, 'Scene');
+  await user.click(await screen.findByRole('button', { name: 'Start session' }));
+  await screen.findByText('Session 1');
+  await startExpedition(user);
+  await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+  return { user, campaign, gm };
+}
+
+type User = Awaited<ReturnType<typeof scene>>['user'];
+async function open(user: User) {
+  await user.click(await encounterTile());
+  return within(await screen.findByRole('dialog', { name: 'Encounter' }));
+}
+/** A row of the sheet's table. */
+const row = (sheet: ReturnType<typeof within>, name: RegExp) => sheet.getByRole('radio', { name });
+/** Two turns on: the wandering check comes due. */
+async function twoTurns(user: User) {
+  await user.click(await nextStep());
+  await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+  await user.click(await nextStep());
+  await screen.findByRole('heading', { name: 'Creeping, turn 3' });
+}
+/** The party at an invented place of the pack, with this rule of its own. */
+async function standAt(campaign: string, id: string, rule: Record<string, unknown>) {
+  const data = { id, name: id, type: 'location', ...rule };
+  world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name: id, data });
+  const gm = { id: String(world.tables.campaigns.find((c) => c.id === campaign)!.created_by), roles: { [campaign]: 'gm' } } as CurrentUser;
+  const moved = await runCommand(createAppRegistry(), world.db, gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: id, name: id, data } });
+  if (!moved.ok) throw new Error(moved.message);
+}
+const glowing = async () => (await encounterTile()).getAttribute('aria-label') === 'Encounter: a check is due';
+const waitingNow = () => world.tables.waiting_encounters.filter((w) => !w.undone && w.state === 'waiting');
+/** The checks recorded and not taken back: an encounter whose check is taken back waits no more. */
+const checksKept = () => world.tables.check_results.filter((r) => !r.undone).length;
+
+describe('The Encounter tile’s sheet, Table', () => {
+  // Purpose (97-G11; #1745): it opens on Table, whichever tab was left open: the chance and when it is rolled over the
+  // table in force, no title drawn, and nothing written by opening it.
+  it('opens on Table each time, the chance over the table in force', async () => {
+    const { user } = await scene();
+    const events = world.tables.events.length;
+    let sheet = await open(user);
+    expect(sheet.getByRole('button', { name: 'Table' }).getAttribute('aria-pressed')).toBe('true');
+    expect(sheet.getByText(/1 in 6, every 2 turns\./)).toBeTruthy();
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+    expect(sheet.queryByRole('heading',{ name: 'Encounter' })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Ad-hoc' }));
+    expect(sheet.getByText('Under construction')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    sheet = await open(user);
+    expect(sheet.getByRole('button', { name: 'Table' }).getAttribute('aria-pressed')).toBe('true');
+    expect(world.tables.events).toHaveLength(events);
+  });
+
+  // Purpose: with a check due, a row answers that check: the encounter waits, and the tile stops glowing; the toast's Undo
+  // takes the encounter back and the check is due again.
+  it('answers the check that is due, and Undo puts it back', async () => {
+    const { user } = await scene();
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    await user.click(row(await open(user), /Bog lurkers/));
+    expect(screen.queryByRole('dialog', { name: 'Encounter' })).toBeNull();
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    await waitFor(async () => expect(await glowing()).toBe(false));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(checksKept()).toBe(0));
+    await waitFor(async () => expect(await glowing()).toBe(true));
+  });
+
+  // Purpose: with none due, a row makes the check now: the encounter waits; its Undo takes it back and leaves no check due.
+  it('makes a check now with none due, and Undo leaves none due', async () => {
+    const { user } = await scene();
+    expect(await glowing()).toBe(false);
+    const sheet = await open(user);
+    // The party has no place yet: Location says so at once, never "Still reading".
+    await user.click(sheet.getByRole('button', { name: 'Location' }));
+    expect(await sheet.findByText('Nobody to meet here.')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Table' }));
+    await user.click(row(sheet, /Bog lurkers/));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(checksKept()).toBe(0));
+    expect(await glowing()).toBe(false);
+  });
+
+  // Purpose: a row that leads to another table opens it in the sheet, writing nothing; Back returns to the first; the row
+  // tapped there is the one kept.
+  it('opens the table a row leads to, with Back', async () => {
+    const { user } = await scene();
+    const sheet = await open(user);
+    expect(sheet.queryByRole('button', { name: 'Back' })).toBeNull();
+    const events = world.tables.events.length;
+    await user.click(row(sheet, /Something deeper/));
+    expect(row(sheet, /Lantern eels/)).toBeTruthy();
+    expect(world.tables.events).toHaveLength(events);
+    await user.click(sheet.getByRole('button', { name: 'Back' }));
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+    await user.click(row(sheet, /Something deeper/));
+    await user.click(row(sheet, /Lantern eels/));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    expect(world.tables.check_results.map((r) => String(r.row_text)).join()).toContain('Lantern eels');
+  });
+
+  // Purpose: with two wandering checks and none due, the row answers the check that rolls the table picked, not the first.
+  it('answers the check whose table was picked', async () => {
+    const { user } = await scene([WANDER, PROWL]);
+    const sheet = await open(user);
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+    await user.click(within(sheet.getByRole('group', { name: 'Which table' })).getByRole('button', { name: 'Deep things' }));
+    await user.click(row(sheet, /Lantern eels/));
+    await waitFor(() => expect(checksKept()).toBe(1));
+    expect(JSON.stringify(world.tables.check_results)).toContain('Prowlers');
+  });
+
+  // Purpose: the check that is due leads: its table opens, though another check of the mode stands first.
+  it('opens on the table of the check that is due', async () => {
+    const { user } = await scene([PROWL, WANDER]);
+    expect(row(await open(user), /Lantern eels/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    const sheet = await open(user);
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+    expect(sheet.queryByRole('group', { name: 'Which table' })).toBeNull();
+  });
+
+  // Purpose (pf-12b): with none due, a place whose own check names a table shows that one alone, not the mode's.
+  it('shows a place’s own table alone', async () => {
+    const { user, campaign } = await scene();
+    await standAt(campaign, 'quay', { encounterCheck: { name: 'Quay check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'deeps' } } });
+    await screen.findByText('quay');
+    const sheet = await open(user);
+    expect(await sheet.findByRole('radio', { name: /Lantern eels/ })).toBeTruthy();
+    expect(sheet.queryByRole('group', { name: 'Which table' })).toBeNull();
+  });
+
+  // Purpose: where no wandering check can be made now (one of the day; the clock starts at midnight), the row is kept as rolled by hand: no
+  // check and no encounter.
+  it('keeps the row as rolled by hand with no wandering check to make', async () => {
+    const { user } = await scene([{ ...WANDER, onlyAt: 'day' }]);
+    await user.click(row(await open(user), /Bog lurkers/));
+    await waitFor(() => expect(world.tables.events.some((e) => e.type === 'tables.readByHand')).toBe(true));
+    expect(checksKept()).toBe(0);
+    expect(waitingNow()).toHaveLength(0);
+  });
+
+  // Purpose: a check that is due and rolls no table has none for the sheet to show, so the tile's tap opens it where it
+  // waits, with its Hit; with none due the tile opens its sheet, which says that there is no table.
+  it('opens a due check with no table where it waits', async () => {
+    const { user } = await scene([{ ...WANDER, onHit: undefined }]);
+    expect((await open(user)).getByText('No encounter table here.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    await user.click(await encounterTile());
+    expect(within(await screen.findByRole('dialog', { name: /^(Notices|Urgent)$/ })).getByRole('button', { name: /^Hit/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Encounter' })).toBeNull();
+  });
+
+  // Purpose: in a split party the row answers the check of the group whose page it is; the other group's stays due.
+  it('answers its own group’s check in a split party', async () => {
+    const { user, campaign, gm } = await scene();
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const jo = world.addPerson('jo@lantern.example', 'Jo');
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    const ash = world.addCharacter(campaign, 'Ash', { ownerId: jo });
+    world.addMember(campaign, sam, 'player', wren);
+    world.addMember(campaign, jo, 'player', ash);
+    cleanup();
+    world.signInAs(jo);
+    const split = await world.db.rpc('choose_party_group', { actor: ash });
+    if (split.error) throw new Error(split.error.message);
+    world.signInAs(gm);
+    window.history.replaceState(null, '', '/');
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    await user.click(row(await open(user), /Bog lurkers/));
+    await waitFor(async () => expect(await glowing()).toBe(false));
+    await waitFor(() => expect(checksKept()).toBe(1));
+    expect(JSON.stringify(world.tables.check_results)).toContain('Wandering things, Group 1');
+    await openWaiting(user, /^Wandering things, Group 2/);
+  });
+
+  // Purpose: while the session is paused the sheet reads, and a row says why it can't be taken; nothing is written.
+  it('says why from the row while the session is paused', async () => {
+    const { user, campaign } = await scene();
+    const session = world.tables.sessions.find((s) => s.campaign_id === campaign)!;
+    await world.db.rpc('end_session', { campaign, session: String(session.id) });
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    const sheet = await open(user);
+    await user.click(await sheet.findByRole('radio', { name: /Bog lurkers/ }));
+    expect(await screen.findByText(CHECK_HELD)).toBeTruthy();
+    expect(waitingNow()).toHaveLength(0);
+  });
+});
+
+describe('The Encounter tile’s glow', () => {
+  // Purpose (SB7): a check that is due but is no encounter does not make the tile glow; the wandering one does.
+  it('glows for an encounter check, not for another check', async () => {
+    const { user } = await scene([SMOKE]);
+    await twoTurns(user);
+    await openWaiting(user, /^Lamp smoke/);
+    expect(document.querySelector('.raised-tile[aria-label="Encounter: a check is due"]')).toBeNull();
+  });
+
+  // Purpose (SB7, the narrowest rule): the setting's check is due by the clock; at a place whose own rule says no
+  // encounters the tile does not glow and the sheet shows no chance; at the same place with no rule of its own it does.
+  it.each([
+    ['no encounters here', { encounterCheck: { none: true } }, false],
+    ['no rule of its own', {}, true],
+  ])('at a place with %s, a due check glows: %s', async (_name, rule, glows) => {
+    const { user, campaign } = await scene();
+    await standAt(campaign, 'quay', rule);
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(glows));
+    const sheet = await open(user);
+    expect(sheet.queryByText(/1 in 6/) !== null).toBe(glows);
+  });
+
+  // Purpose (SB7, "not while encounters are off"): a check already due stops glowing once the party stands where a rule
+  // says no encounters, though it stays on the card; back where there is no such rule, it glows again.
+  it('stops glowing for a check already due where encounters are off', async () => {
+    const { user, campaign } = await scene();
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    await standAt(campaign, 'quay', { encounterCheck: { none: true } });
+    await waitFor(async () => expect(await glowing()).toBe(false));
+    await standAt(campaign, 'pier', {});
+    await waitFor(async () => expect(await glowing()).toBe(true));
+  });
+});

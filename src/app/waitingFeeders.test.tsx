@@ -4,7 +4,7 @@
 // place page. Invented mode, check, light and characters. In plain words:
 //   * a line of the reminder card that comes due is an item of the panel ("Due" inside it), and no card stands
 //     outside it;
-//   * a light that simply burns out with the move is not an item: the step's toast says so, and the log keeps its line;
+//   * a light that burns out with the move is an item with Got it: no toast says it, and the log keeps its line;
 //   * the rest due is an item "Rest is due" whose Answer carries the scroll and quill (ic-4) and opens the rest panel
 //     as a sheet; no rest panel stands in the page;
 //   * an encounter check's hit is one item, the encounter's one card (sf-4), its Done the page's one accent;
@@ -13,11 +13,12 @@
 //     row its answer that closes the pop-up, a toast with the row's range that never says "a hit", Undo of both, and the
 //     X that records nothing (B9; sf-5, page 44 EN2);
 //   * where no panel shows (a town), the strip draws today's card and rest panel, as before.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { notWaiting, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -157,15 +158,14 @@ describe('the feeders of Waiting for you (S8b)', () => {
 
   // Purpose (notices-for-the-gm, "The light's item"; 92-5): a light that burns out with the move is an urgent item,
   // "Rushlight: Wren’s burnt out", with one answer, Got it (the tick), which clears it as the reminder card's Done
-  // does; the step's toast no longer names the light, and the log keeps its one line.
-  it('makes a burnt-out light an item with Got it, and the step’s toast leaves it out', async () => {
+  // does; no toast names the light, and the log keeps its one line.
+  it('makes a burnt-out light an item with Got it, and shows no toast', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    // The step's words are the heading's new time (review ⚑ 3, Francis, 9 Dec), and nothing about the light.
-    expect(await screen.findByText(/^[^.]+, turn 2\.$/, { selector: '.toast__text' })).toBeTruthy();
-    expect(screen.queryByText(/rushlight burnt out/i, { selector: '.toast__text' })).toBeNull();
+    await waitFor(() => expect(waitingTitles()).toContain('Rushlight: Wren’s burnt out'));
+    expect(document.querySelector('.toast')).toBeNull();
     await openWaiting(user, 'Rushlight: Wren’s burnt out');
     const item = document.querySelector<HTMLElement>('.waiting-open')!;
     expect(item.dataset.kind).toBe('light');
@@ -221,9 +221,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rushlight: Wren’s goes out this turn');
   });
 
-  // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and opens the
-  // rest panel as a sheet, where a tap flips a character's answer; no rest panel stands in the page.
-  it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the rest panel as a sheet', async () => {
+  // Purpose (T2, ic-4; SB11, #1684): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and
+  // opens the answer for the party as a sheet; none stands in the page.
+  it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the answer as a sheet', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
@@ -233,19 +233,17 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rest is due');
     const answer = await panel().findByRole('button', { name: 'Answer, Rest is due' });
     expect(answer.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['scroll-quill'].d);
-    expect(document.querySelector('.rest-panel')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Rest due' })).toBeNull();
     await user.click(answer);
-    const sheet = within(await screen.findByRole('dialog', { name: 'Rest is due' }));
-    const rest = within(sheet.getByRole('region', { name: /^Rest due, 0 of 1 answered$/ }));
-    await user.click(rest.getByRole('button', { name: /^Wren: .*Tap to change$/ }));
-    expect(await sheet.findByRole('region', { name: 'Rest due, 1 of 1 answered' })).toBeTruthy();
-    expect(document.querySelectorAll('.rest-panel')).toHaveLength(1);
-    expect(document.querySelector('.rest-panel')!.closest('[role="dialog"]')).toBeTruthy();
+    const rest = within(within(await screen.findByRole('dialog', { name: 'Rest is due' })).getByRole('region', { name: 'Rest due' }));
+    await user.click(rest.getByRole('button', { name: 'Push on' }));
+    expect(await rest.findByText('The party pushes on when you tap Next turn.')).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Rest due' })).toHaveLength(1);
   });
 
-  // Purpose (#1505, Francis's game feedback, 20 Dec): once the GM has answered for everyone in the sheet, the rest is
-  // no longer an item waiting for the GM, though the sheet stays open until closed; Next turn still applies it.
-  it('takes "Rest is due" out of what waits once everyone has answered, and Next turn still applies it', async () => {
+  // Purpose (#1505, Francis's game feedback, 20 Dec): once the GM has answered in the sheet, the rest is no longer an
+  // item waiting for the GM, though the sheet stays open until closed; Next turn still applies it.
+  it('takes "Rest is due" out of what waits once it is answered, and Next turn still applies it', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
@@ -254,9 +252,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rest is due');
     await user.click(await panel().findByRole('button', { name: 'Answer, Rest is due' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rest is due' });
-    await user.click(within(dialog).getByRole('button', { name: /^Wren: .*Tap to change$/ }));
-    // The sheet stays open with the answer in it, so the GM can still flip it.
-    expect(await within(dialog).findByRole('region', { name: 'Rest due, 1 of 1 answered' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Rest' }));
+    // The sheet stays open with the answer in it, so the GM can still change it.
+    expect(await within(dialog).findByRole('button', { name: 'Rest', pressed: true })).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: /^Close/ }));
     expect(await notWaiting(user, 'Rest is due')).toBe(true);
     await nextTurn(user, 5);
@@ -264,8 +262,8 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await waitFor(() => expect(world.tables.character_rests.some((r) => r.rested_at !== null)).toBe(true));
   });
 
-  // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, with the check's note for
-  // its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
+  // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, named by its check while no row
+  // is picked (#1679), with the check's note for its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
   // second item. Done closes it.
   it('puts a hit in the panel as the encounter’s one card, its Done the card’s accent', async () => {
     const t = await table();
@@ -274,8 +272,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await nextTurn(user, 2);
     await openWaiting(user, 'Wandering things');
     await user.click(within(await panel().findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
-    await openWaiting(user, /^An encounter/);
+    await openWaiting(user, 'Wandering things');
     const hit = within(await panel().findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
+    expect(hit.getByRole('heading', { name: 'Wandering things' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(hit.getByText('Something stirs in the reeds.')).toBeTruthy();
     // With no run to start, Done is the card's own accent (F-059's tiers, 92-12), and the only one.
@@ -408,16 +407,13 @@ describe('the feeders of Waiting for you (S8b)', () => {
   // straight onto the table (the line's key is the same each period).
   it('a roll on its table left unanswered: its next card opens on Roll again', async () => {
     const t = await table({ rollOnTable: true });
-    scene(t);
+    sceneWithLog(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    // From the keyboard: a tap elsewhere would close the move's toast (page 92 part 2, ⚑ 9), and its Undo is the way
-    // the move is undone with the table open.
-    (await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).focus();
-    await user.keyboard('{Enter}');
+    await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     expect(await screen.findByText('Roll d20, then tap the row.')).toBeTruthy();
-    (await screen.findAllByRole('button', { name: 'Undo', hidden: true })).at(-1)!.focus();
-    await user.keyboard('{Enter}');
+    // The move is undone with the table open, from the Log on the GM's other device (Next turn has no toast: pts-14).
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'time.advance')).ok).toBe(true);
     await screen.findByRole('heading', { name: /turn 1$/ });
     await waitFor(() => expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull());
     await nextTurn(user, 2);
@@ -526,7 +522,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' })).getByRole('radio', { name: /Gulls, mobbing the boat/ }));
     const card = within(await panel().findByRole('region', { name: /^Encounter waiting, .*Gulls, mobbing the boat$/ }));
-    expect(card.getByRole('heading', { name: 'An encounter' })).toBeTruthy();
+    expect(card.getByRole('heading', { name: 'Gulls' })).toBeTruthy();
     expect(card.queryByRole('button', { name: 'Start' })).toBeNull();
     // The X: nothing changes.
     await user.click(card.getByRole('button', { name: 'Change, Encounters in the harbour' }));
@@ -617,6 +613,105 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toMatchObject([{ words: 'Gulls, mobbing the boat' }]));
     expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
+  });
+
+  /** Taps End expedition in the band's menu. */
+  const endExpedition = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  };
+  /** Holds each call of the stand-in database that `which` picks until `land`; `began`: one is on its way. */
+  function hold(which: (name: string) => boolean) {
+    const real = world.db.rpc.bind(world.db);
+    let land = () => undefined as void;
+    const held = new Promise<void>((done) => (land = done));
+    const calls: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+      const call = real(name as never, args);
+      if (!which(name)) return call;
+      calls.push(name);
+      const send = call.then.bind(call);
+      call.then = ((onDone: never, onFail: never) => held.then(() => send(onDone, onFail))) as never;
+      return call;
+    }) as never);
+    return { land, calls };
+  }
+
+  // Purpose (#2191): the taps are held from End expedition until the last of the shown words is taken back. A tap that saved
+  // between them made the take-back do nothing, and the words stayed with the players after the end.
+  it('End expedition takes the words back whatever is tapped while it reads them', async () => {
+    const t = await table({ rollOnTable: true });
+    scene(t);
+    const user = userEvent.setup();
+    await revealedHit(user);
+    const from = world.db.from.bind(world.db);
+    let read = () => undefined as void;
+    const reading = new Promise<void>((done) => (read = done));
+    let asked = false;
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      const query = from(name as never) as unknown as { then: (...args: unknown[]) => unknown };
+      if (name !== 'check_reveals' || world.tables.expeditions.at(-1)!.ended_at === null) return query;
+      asked = true;
+      const send = query.then.bind(query);
+      query.then = (...args) => reading.then(() => send(...args));
+      return query;
+    }) as never);
+    const tap = hold((name) => name === 'advance_clock');
+    await endExpedition(user);
+    await waitFor(() => expect(asked).toBe(true));
+    await user.click(screen.getByRole('button', { name: 'Advance time' }));
+    read();
+    await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(0));
+    tap.land();
+    await screen.findByRole('region', { name: 'Expedition ended' });
+  });
+
+  // Purpose (#2191, its review): the other order. The Undo of a take-back, tapped while End expedition is on its way, says so
+  // and shows nothing: words shown after the end's read of them would stay with the players.
+  it('an Undo that would show words again does nothing while End expedition is on its way', async () => {
+    const t = await table({ rollOnTable: true });
+    scene(t);
+    const user = userEvent.setup();
+    const card = await revealedHit(user);
+    await user.click(card.getByRole('switch', { name: 'An encounter shown to the players' }));
+    const toast = (await screen.findByText('Taken back from the players.')).closest('.toast') as HTMLElement;
+    const undo = within(toast).getByRole('button', { name: 'Undo' });
+    const end = hold((name) => name === 'end_expedition');
+    // Clicks alone: a whole tap elsewhere closes the toast.
+    fireEvent.click(screen.getByRole('button', { name: 'Time options' }));
+    fireEvent.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(end.calls).toHaveLength(1));
+    fireEvent.click(undo);
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    end.land();
+    await waitFor(() => expect(world.tables.expeditions.at(-1)!.ended_at).not.toBeNull());
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(0);
+  });
+
+  // Purpose (#2191): End's own Undo shows the words again, so the next End expedition waits for it and says so; tapped again
+  // once they are back, it takes them back.
+  it('End expedition waits for its own Undo, which shows the words again', async () => {
+    const t = await table({ rollOnTable: true });
+    scene(t);
+    const user = userEvent.setup();
+    await revealedHit(user);
+    await endExpedition(user);
+    const toast = (await screen.findByText(/^Expedition ended\./)).closest('.toast') as HTMLElement;
+    const words = hold((name) => name === 'show_check_words');
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(words.calls).toHaveLength(1));
+    expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
+    await endExpedition(user);
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    expect(world.tables.expeditions.at(-1)).toMatchObject({ ended_at: null });
+    await user.keyboard('{Escape}');
+    words.land();
+    await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1));
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    await endExpedition(user);
+    await waitFor(() => expect(world.tables.expeditions.at(-1)!.ended_at).not.toBeNull());
+    await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(0));
   });
 
   // Purpose: where no panel shows (a town keeps today's screen until 5t), the strip draws today's card, as before.

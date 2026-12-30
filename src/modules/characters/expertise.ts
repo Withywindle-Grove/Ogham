@@ -5,11 +5,11 @@
 // `base`; each point moves one skill one step toward `best` and never past it: up for an x-in-6 skill, down for an
 // equal-or-over one (the skill's own `rollMode`, else the class's). The character has `atStart + perLevel × (level − 1)`
 // points; what it spent is saved on `actors.expertise`, `{ "<skill code>": <points ≥ 1> }` (a skill with no points
-// has no key). Spent like weapon skills (m5b-0 §2): before approval freely; after it the owner only adds (the database
-// holds that), and the GM moves points. Pure; imports nothing, so the fills (library/fills.ts) can read it.
+// has no key). Spent like weapon skills (m5b-0 §2): before approval freely; after it the owner adds (the database
+// holds that) or moves points (movePoints.ts), and the GM changes any. Pure; imports nothing, so the fills (library/fills.ts) can read it.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 
 /** The step's title and the sheet's line when the pack gives no `name` (ex-1, the ruling's Technical: Name). */

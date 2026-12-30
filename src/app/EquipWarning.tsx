@@ -3,16 +3,17 @@
 // pop-up), then the setting's equip hooks; any warnings pop up with "Do it anyway" (logged as an override), the
 // hook's one-tap offer (swap, or stow what's in the way), and "Keep things as they are".
 import { useEffect, useMemo, useState } from 'react';
-import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.ts';
+import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
 import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
-import { StatusRing, type RingLayout } from '../ui/StatusRing.tsx';
+import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, type WornGear } from '../modules/characters/play.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import type { EquipSheet } from './storedPack.ts';
 import { wornGearOf } from './wornGear.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { scoresOf } from './fromSetting.ts';
@@ -20,7 +21,6 @@ import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 export interface EquipCheck {
   /** Why the class can't use it (A10): nothing else is offered. */
@@ -74,12 +74,6 @@ export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Valu
   return rules.length > 0 ? rules : null;
 }
 
-/**
- * What the equip checks read of a character's sheet: the sheet (`loadCharacterSheet`), or a character of a player's own
- * screen (`MyCharacter`, from the campaign store's host, perf P3f), which carries the same six from the same row.
- */
-export type EquipSheet = Pick<SheetCharacter, 'name' | 'level' | 'fields' | 'creation' | 'classRef' | 'raceRef'>;
-
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
 export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: EquipSheet | null): Promise<EquipContext | null> {
   // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4; on a player's other
@@ -131,6 +125,9 @@ export function equipCheckWith(context: EquipContext | null, line: EquipLine, li
   // Class rules are checked above; a hook repeating them (allows(…)) would only say it again.
   return { blocked, blocks, stopsCasting, warnings: found.warnings.filter((w) => !hookUsesAllows(context.hooks, w.id)), skipped: found.skipped, equipped };
 }
+
+/** Whether a thing may go on without a question: the class may use it, and the setting warns of nothing (Add item, #1883). */
+export const goesOnUnasked = (check: EquipCheck): boolean => check.blocked.length === 0 && check.warnings.length === 0;
 
 const hookUsesAllows = (hooks: readonly Record<string, unknown>[], id: string) =>
   hooks.some((h) => String(h.id ?? '') === id && typeof h.test === 'string' && /\ballows\s*\(/.test(h.test));
@@ -204,25 +201,25 @@ export function EquipWarningCard({
         <p key={w.id}>{w.message || 'Your setting warns about this.'}</p>
       ))}
       <div className="dialog__actions">
-        {/* One button group (la-4; #1133 rule 3): one height, one width, as the list too (`evenRows`). */}
-        <ButtonGroup evenRows>
-          {offers.map((o, i) => (
+        {/* The plain answers first, then the offers, the first of them last: it is the main one. The order is Claude's (28 Dec
+            2026, #2321). #1133 C-30 (Francis, 2026-12-19): each button's icon at the left of its words; Swap the turned
+            arrow (as Pick another file), Stow the bag (as Put in). */}
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onKeep}>
+          <Icon name="cancel" size={20} />
+          Keep things as they are
+        </button>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onAnyway}>
+          <Icon name="check-mark" size={20} />
+          Do it anyway
+        </button>
+        {offers
+          .map((o, i) => (
             <button key={o.key} type="button" className={i === 0 ? 'button-primary' : 'button-secondary'} aria-busy={busy} onClick={() => onOffer(o.first)}>
               <Icon name={o.icon} size={20} />
               {o.label}
             </button>
-          ))}
-          {/* #1133 C-30 (Francis, 2026-12-19): each button's icon at the left of its words; Swap the turned arrow (as Pick
-              another file), Stow the bag (as Put in). */}
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={onAnyway}>
-            <Icon name="check-mark" size={20} />
-            Do it anyway
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onKeep}>
-            <Icon name="cancel" size={20} />
-            Keep things as they are
-          </button>
-        </ButtonGroup>
+          ))
+          .reverse()}
       </div>
     </Dialog>
   );
@@ -303,16 +300,15 @@ export function CastingStatus({ db, userId, campaignId, actorId, refresh = 0 }: 
 }
 
 /**
- * The casting status drawn: its symbol and words, or (`ring`, the Player screen's Statuses row, plan
- * m5b-creation-retest-3 F) a Status ring with no end (dashed, ink, its first letter: the pack names no symbol for it),
- * "while worn" under its name. The tap opens why.
+ * The casting status drawn: its symbol and words, or (`ring`, the Player screen's head) a Status ring with
+ * no end (dashed, ink, its first letter: the pack names no symbol for it). The tap opens why.
  */
-export function CastingStatusView({ status, ring = false, layout = 'tile' }: { status: NonNullable<CastingNow>; ring?: boolean; layout?: RingLayout }) {
+export function CastingStatusView({ status, ring = false }: { status: NonNullable<CastingNow>; ring?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {ring ? (
-        <StatusRing layout={layout} name={status.statusName} fraction={null} endless words="while worn" label={`${status.statusName}, while worn. Details`} onOpen={() => setOpen(true)} />
+        <StatusRing layout="head" name={status.statusName} fraction={null} endless words="while worn" label={`${status.statusName}, while worn. Details`} onOpen={() => setOpen(true)} />
       ) : (
         <button type="button" className="casting-status" onClick={() => setOpen(true)}>
           <StatusSymbol name={status.statusName} symbol="⊘" />
@@ -325,11 +321,6 @@ export function CastingStatusView({ status, ring = false, layout = 'tile' }: { s
             <p key={reason}>{reason}</p>
           ))}
           <p>It ends when that comes off.</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setOpen(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
     </>

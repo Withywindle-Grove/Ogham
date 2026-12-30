@@ -21,7 +21,7 @@ const LONG_P = 'Bartholomew Featherstone-Quillfeather the Younger, Keeper of the
 async function openView(page: Page, width: number, height: number, scheme: 'light' | 'dark', door: string) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=gm&magic=1&view=long&give=1');
+  await page.goto('/layout.html?as=gm&new=pack&magic=1&view=long&give=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: door }).click();

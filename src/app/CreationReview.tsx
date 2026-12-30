@@ -5,7 +5,7 @@
 // one accent), which re-runs every step's check and lands on the first failing step with its message (cr-2); Save and
 // leave (quiet, here only). It reads the draft as saved, so it is the same whether the walk just ended or the draft
 // was reopened from Your characters. What the cards say and the checks come from CreateCharacter (`build`).
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import { loadMyCharacters, type MyCharacter } from '../core/myCharacters.ts';
@@ -15,7 +15,6 @@ import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/tr
 import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { Breakdown } from '../ui/parts.tsx';
@@ -52,6 +51,7 @@ export function CreationReview({
   characterId,
   version,
   counter,
+  onRead,
   build,
   onOpen,
   onBack,
@@ -68,6 +68,8 @@ export function CreationReview({
   /** Bumped when a step changed the draft: the review reads it again. */
   version: number;
   counter?: { at: number; of: number };
+  /** The draft as read, just before the review draws it. */
+  onRead: (character: MyCharacter) => void;
   build: (data: ReviewData) => ReviewBuilt;
   /** Change, Do it now, and Send landing on a failing step. */
   onOpen: (step: string, data: ReviewData) => void;
@@ -94,12 +96,14 @@ export function CreationReview({
   const toast = useToast();
   // Start over asks once, in a sheet (final drafts D): the one confirm in creation.
   const [askingStartOver, setAskingStartOver] = useState(false);
+  const tellRead = useEffectEvent(onRead);
   useEffect(() => {
     let current = true;
     void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null), loadTreasureSwitch(db, characterId).catch(() => null)]).then(
       ([mine, inventory, settings, equip, treasureSwitch]) => {
         if (!current) return;
         const character = mine?.find((c) => c.id === characterId);
+        if (character) tellRead(character);
         setData(character ? { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip, treasureSwitch } : 'error');
       },
       () => current && setData('error'),
@@ -185,6 +189,17 @@ export function CreationReview({
           <div className="dialog__actions">
             <button
               type="button"
+              className="button-secondary"
+              onClick={() => {
+                setFailedSheet(false);
+                onLeave();
+              }}
+            >
+              <Icon name="exit-door" size={20} />
+              Save and leave
+            </button>
+            <button
+              type="button"
               className="button-primary"
               onClick={() => {
                 setFailedSheet(false);
@@ -195,17 +210,6 @@ export function CreationReview({
               <Icon name="refresh" size={20} />
               Try again
             </button>
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                setFailedSheet(false);
-                onLeave();
-              }}
-            >
-              <Icon name="exit-door" size={20} />
-              Save and leave
-            </button>
           </div>
         </Dialog>
       )}
@@ -213,25 +217,22 @@ export function CreationReview({
         <Dialog label="Start over?" onClose={() => setAskingStartOver(false)} noClose>
           <p className="reading">{`Everything you chose for ${data.character.name} goes, and creation begins again at step 1. Nothing has been sent to your GM yet.`}</p>
           {/* Both plain, Start over outermost (cs-26): an act that destroys a draft does not take the accent. */}
-          {/* A button group in the foot's own box (la-4; 79-4 G2; #1121): one height, equal widths. */}
           <div className="dialog__actions">
-            <ButtonGroup>
-              <button type="button" className="button-secondary" onClick={() => setAskingStartOver(false)}>
-                Keep going
-              </button>
-              <button
-                type="button"
-                className="button-secondary"
-                onClick={() => {
-                  setAskingStartOver(false);
-                  void onStartOver(data);
-                }}
-              >
-                {/* #1133 R3-10 (Francis, 2026-12-19): Start over takes the turned-back arrow; Keep going has no icon that fits. */}
-                <Icon name="anticlockwise-rotation" size={20} />
-                Start over
-              </button>
-            </ButtonGroup>
+            <button type="button" className="button-secondary" onClick={() => setAskingStartOver(false)}>
+              Keep going
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                setAskingStartOver(false);
+                void onStartOver(data);
+              }}
+            >
+              {/* #1133 R3-10 (Francis, 2026-12-19): Start over takes the turned-back arrow; Keep going has no icon that fits. */}
+              <Icon name="anticlockwise-rotation" size={20} />
+              Start over
+            </button>
           </div>
         </Dialog>
       )}
@@ -239,14 +240,9 @@ export function CreationReview({
       {breakdown && (
         <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
           <Breakdown lines={breakdown.lines} />
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setBreakdown(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
-      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} backLabel="Got it" asSheet />}
+      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} asSheet />}
       <ToFinishCard title={`To finish: ${n}. You can do ${n === 1 ? 'it' : 'these'} later, from your sheet`} action="Do it now" steps={built.toFinish} onOpen={(id) => onOpen(id, data)} />
     </CreationStep>
   );

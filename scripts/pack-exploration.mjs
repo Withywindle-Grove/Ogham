@@ -129,6 +129,7 @@ function stepNotes(where, step, ctx) {
     if (!Array.isArray(step[key]) || !step[key].every(isObject)) notes.push(`${where}: ${key} should be a list of effects like [{ "condition": "<condition id>" }].`);
     else if (key === 'onBadRest' && step[key].some((e) => !isText(e.condition))) notes.push(`${where}: each onBadRest effect names a condition: { "condition": "<condition id>" }.`);
   }
+  if (step.newSpellsOnBadRest !== undefined && typeof step.newSpellsOnBadRest !== 'boolean') notes.push(`${where}: newSpellsOnBadRest is true or false; it is read as false (a bad night gives no new spells).`);
   return notes;
 }
 

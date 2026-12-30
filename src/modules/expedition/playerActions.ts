@@ -69,16 +69,6 @@ export function placeOwnActions(place: unknown, area: unknown): PlayerAction[] {
   return [...readActionList(listOf(place), 'place-action'), ...readActionList(listOf(area), 'area-action')];
 }
 
-/**
- * The players' Activities (plan dec-9-the-players-scene P6; mc-45a, 2026-11-12; frames 01-08, 01-08e, 01-08j): a
- * player's aid, not something the app does. The common player actions whose rule the pack carries, in the pack's order
- * and words; one the pack names without rule text is left out, and none at all means no block. A tap opens the rule;
- * nothing is proposed.
- */
-export function activitiesWithRules(rulesSets: readonly Record<string, unknown>[]): PlayerAction[] {
-  return readPlayerActions(rulesSets).filter((a) => a.text !== '');
-}
-
 /** Grouped in the pack's order of first appearance ("Other" last), keeping only the actions the search finds. */
 export function groupActions(actions: readonly PlayerAction[], search = ''): ActionGroup[] {
   const query = search.trim().toLowerCase();

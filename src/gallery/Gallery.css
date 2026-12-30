@@ -67,7 +67,8 @@
 .gallery__stage > .note,
 .gallery__stage > .stat-row,
 .gallery__stage > .dialog--preview,
-.gallery__stage > .waiting-encounter {
+.gallery__stage > .players-place__tile,
+.gallery__stage > .encounter-panel {
   align-self: stretch;
 }
 
@@ -262,9 +263,14 @@
   align-self: stretch;
 }
 
-/* The ⋯ menu shown open in place, not floating over the next specimen. */
+/* The ⋯ menu shown open in place, not floating over the next specimen; no wider than its stage. */
+.gallery__menu {
+  max-inline-size: 100%;
+}
+
 .gallery__menu .more-menu__panel {
   position: static;
+  max-inline-size: 100%;
   margin-top: var(--space-2);
 }
 
@@ -339,12 +345,6 @@
   margin: 0;
 }
 
-.gallery__move-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 /* lv-1's section shows the trait step's "What you rolled" field, which the app sizes from SignIn.css and
    Characters.css; the gallery loads neither (loading them would move other sections' pictures). The same rules,
    for this one section only, and for the Weather sheet's number box (S10) and "Roll…"'s "Go to number" (sf-5) likewise. */
@@ -377,12 +377,6 @@
   min-block-size: calc(var(--tap) + var(--space-2));
 }
 
-/* Spell lists (RC-4, 84-H1) is a Wide pop-up; the preview draws no variant's width, so its specimens take the Wide
-   card's width here, as the tab opens it on a tablet. */
-.gallery__stage > .dialog--preview:has(.spell-lists__filters) {
-  inline-size: min(var(--popup-width-max), 100%);
-}
-
 /* The Menu bar (mpd-1, ticket 1167) at the stage's whole width. The gallery also holds creation's app bar, which
    hides every top row on its page (creation.css, cw-11), so the specimens bring theirs back here. */
 .gallery .gallery__stage > .top-row.top-row--menu-bar {
@@ -394,4 +388,170 @@
    (the open ⋯ specimen's height) are drawn as if no top row were there: inside the gallery the value is unset again. */
 .gallery {
   --top-row-h: initial;
+}
+
+/* The Scene's raised tiles and its time diagram (#1654): on the page's own ground, where the Scene draws them, over the
+   specimen's padding so a phone gives them the width the page does, and no wider than the drawn column (97-G1). */
+.gallery__scene {
+  display: grid;
+  grid-template-columns: minmax(0, 460px);
+  gap: var(--space-3);
+  inline-size: calc(100% + 2 * var(--space-4));
+  margin: calc(-1 * var(--space-4));
+  padding: var(--space-4);
+  background: var(--page);
+}
+
+@media (max-width: 599px) {
+  .gallery__scene {
+    padding-inline: 0;
+  }
+}
+
+/* The Magic tab's looks (MGT4): each icon or book over its words, in the colours page 104 gives them. */
+.magic-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.magic-looks__one {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  inline-size: 124px;
+  text-align: center;
+}
+
+.magic-looks__icon {
+  display: flex;
+}
+
+.magic-looks__icon--arcane {
+  color: var(--info);
+}
+
+.magic-looks__icon--gold {
+  color: var(--light-glow);
+}
+
+.magic-looks__icon--disfavour {
+  color: var(--disfavour);
+}
+
+.magic-looks__icon--muted {
+  color: var(--muted);
+}
+
+.magic-looks__band {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--open-book-band);
+  font-weight: var(--weight-bold);
+}
+
+.magic-looks__book {
+  inline-size: 124px;
+  block-size: auto;
+}
+
+/* The heading, the small name and the error line (105-5): two columns on a tablet, one on a phone. The tile's face is
+   the shared one (`.tile-surface`, #2308). */
+.gallery__text-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--page);
+}
+
+/* The rows of choices (105-3): the frame's two columns and its 16 px between rows, on the page's ground. */
+.gallery__choice-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-5);
+  background: var(--page);
+}
+
+.gallery__choice-rows > div:not([class]) {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Room for two words beside each other, not three. */
+.gallery__choice-rows--narrow {
+  grid-template-columns: calc(var(--tap) * 6);
+}
+
+/* As wide as the GM's list of statuses leaves its five units. */
+.gallery__choice-rows--units {
+  grid-template-columns: calc(var(--tap) * 12);
+}
+
+/* A name at the left, its − and + at the right (105-4). */
+.gallery__pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--tap-hp);
+}
+
+.gallery__pill-row > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.gallery__choice-rows > .gallery__pill-rows {
+  min-inline-size: 0;
+}
+
+.gallery__pill-row + .gallery__pill-row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gallery__text-switches {
+  display: grid;
+  margin-block-start: var(--space-4);
+}
+
+.gallery__text-switches > .switch + .switch {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.gallery__text-tile {
+  padding: var(--space-3);
+}
+
+.gallery__text-figure {
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+}
+
+@media (max-width: 599px) {
+  .gallery__choice-rows {
+    padding: var(--space-4);
+  }
+
+  .gallery__choice-rows:not(.gallery__choice-rows--narrow) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gallery__choice-rows--narrow {
+    grid-template-columns: calc(var(--tap) * 5);
+  }
+
+  .gallery__text-parts {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
 }

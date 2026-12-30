@@ -102,6 +102,10 @@ def check(pack, others=(), plan=None):
                 warnings.append(f"{kind}: {entry_id} has no page reference (source)")
 
     for path, key, value in walk(pack):
+        # an image is named by a picture block of a place's text and by a level's two pictures (07 §2), only there
+        named = (key == "picture" and ".gm.text.blocks[" in path) or (key == "image" and path.endswith((".vtt.gmPicture.image", ".vtt.playersPicture.image")))
+        if named and value not in list(ids["images"]):
+            errors.append(f"{path}: {value} isn't in this pack (images)")
         if key in LINKS and not path.startswith("meta"):
             for target in as_list(value):
                 if target is not None and not any(target in ids[k] for k in LINKS[key]):

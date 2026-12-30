@@ -1,5 +1,6 @@
 // A carried item's spell-like powers with uses (loop 9a, RC-10 #988; sitting B, B2; 07 `items[].abilities`): read as a
 // class's abilities are, and the words a screen reader hears of a pinned one's uses At hand (84-I1; lsc-6).
+import type { ValueEntry } from './listEntries.ts';
 import { limited, type LimitedAbility } from './playState.ts';
 
 /**
@@ -31,5 +32,25 @@ export function itemPowerUsesWords(power: Pick<LimitedAbility, 'uses' | 'refill'
   const left = power.uses - Math.min(power.uses, spent);
   const per = power.refill.trim();
   return `${left === 0 ? 'None' : left} of ${power.uses} left${per.toLowerCase() === 'day' ? ' today' : per ? `, back each ${per}` : ''}`;
+}
+
+/**
+ * The label of an ability's uses, before their dots (72-B2; Francis, 2026-12-23): "Uses per day"; "Uses" alone where the
+ * pack does not say when they come back (Use, with none left, says who does). Pure.
+ */
+export const usesLabel = (refill: string): string => (refill.trim() ? `Uses per ${refill.trim()}` : 'Uses');
+
+/** An item power's entry, for its page in the Player tab's Abilities book (#2220): its words, its roll, what is left. Pure. */
+export function itemPowerEntry(power: LimitedAbility, usesSpent: Readonly<Record<string, number>>): ValueEntry {
+  const spent = Math.min(power.uses, usesSpent[power.name] ?? 0);
+  return {
+    key: `item-power:${power.name}`,
+    name: power.name,
+    meta: '',
+    lead: power.noteBlocks ?? power.note,
+    headings: [],
+    ...(power.roll ? { roll: power.roll } : {}),
+    uses: { left: power.uses - spent, spent, label: usesLabel(power.refill) },
+  };
 }
 

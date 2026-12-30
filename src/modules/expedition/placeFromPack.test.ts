@@ -2,8 +2,9 @@
 // locations only. What it checks, in plain words:
 //   * the composer turns a location into pieces in the pack's order (07 "Pieces for Show players"), with the GM's
 //     facts beside each piece and never in a body (hidden means hidden);
-//   * the GM notes, secrets, unshowable creatures and hazards, quotes, the encounter check and the page go into the
-//     notes in that order, split across the headings when long and never cut (⚑ 11);
+//   * a place's notes start empty (PF8, gmNotesStop.test.ts); asked for, the GM notes, secrets, unshowable creatures and
+//     hazards, quotes, the encounter check and the page go into them in that order, split across the headings when long
+//     and never cut (⚑ 11);
 //   * the region is the rules set's region whose table the location's encounter check names (⚑ 7);
 //   * picking the same location twice gives one place (the link), and two locations may share a name (⚑ 10);
 //   * nothing is shown to players; Undo marks the place, its notes and its pieces undone, and a later pick makes a new one;
@@ -13,6 +14,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { regionPackRow, settingOfRegions, type RegionPack } from './fixtures.ts';
+import { regionalTablesOfRulesSets } from './placeFromPack.ts';
 import { chunksOf, composePackPlace, notesAcrossHeadings, placeFromPack, regionOfPlace, regionalTablesOf, valueWords, type PackPlaceEntry } from './placeFromPack.ts';
 import { editPlace, loadGroupPlaces, loadRegionNow, setPlace } from './placePlay.ts';
 import { startExpedition } from './play.ts';
@@ -102,7 +105,7 @@ describe('composePackPlace: the pieces', () => {
     const inn = chapterHouse();
     inn.data.playerView = { text: 'Smoke over [[place:the-weirs|the weirs]].', aspects: [{ lead: 'Sign', text: 'The [[item:eel-lamp|eel lamp]].' }] };
     inn.data.gm = { notes: 'Kept by [[npc:marda-vane|Marda]].' };
-    const made = composePackPlace(inn);
+    const made = composePackPlace(inn, undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     const all = [...made.parts.pieces.map((p) => `${p.body} ${p.gm_value} ${p.gm_stat_line}`), ...Object.values(made.parts.notes)].join('\n');
     expect(all).not.toContain('[[');
@@ -118,8 +121,8 @@ describe('composePackPlace: the pieces', () => {
     for (const hidden of [SECRET, TRIGGER, EFFECT, PAGE, '40', 'drowned-acolyte', 'bog-lurker', 'Sink and be saved']) expect(bodies).not.toContain(hidden);
   });
 
-  it('a creature or hazard with no appearance is not a piece (nothing to show), and goes to the notes instead', () => {
-    const made = composePackPlace(chapterHouse());
+  it('a creature or hazard with no appearance is not a piece (nothing to show), and goes to the notes where they are asked for', () => {
+    const made = composePackPlace(chapterHouse(), undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.pieces.some((p) => p.gm_stat_line.includes('bog-lurker'))).toBe(false);
     expect(made.parts.notes.traps).toContain('Creatures: bog-lurker ×2 (under the benches)');
@@ -131,7 +134,7 @@ describe('composePackPlace: the pieces', () => {
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.pieces).toEqual([]);
     expect(made.parts.details).toEqual({ players_name: '', terrain_id: 'hilly-forest', pack_type: 'location', pack_parent_id: 'the-region', pack_key: '0510', region_id: '', settlement: null });
-    expect(made.parts.notes.traps).toBe('Rugged ground.');
+    expect(made.parts.notes.traps).toBe('');
   });
 
   it("the players' name is the pack's playerView.name when it has one (⚑ 3, C), else blank", () => {
@@ -151,9 +154,9 @@ describe('composePackPlace: the pieces', () => {
   });
 });
 
-describe('composePackPlace: the notes (⚑ 11)', () => {
+describe('composePackPlace: the notes, where they are asked for (⚑ 11; PF8)', () => {
   it('writes the GM notes, secrets, unshowable creatures and hazards, quotes, the encounter check, the hidden mark and the page, in that order', () => {
-    const made = composePackPlace(chapterHouse());
+    const made = composePackPlace(chapterHouse(), undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.notes.traps.split('\n')).toEqual([
       'A drowned acolyte rises if the benches are disturbed.',
@@ -211,6 +214,82 @@ describe('the region (⚑ 7)', () => {
     expect(valueWords({ gp: 127, cp: 7 })).toBe('127 gp, 7 cp');
     expect(valueWords({ gp: 'lots' })).toBe('');
     expect(valueWords(null)).toBe('');
+  });
+});
+
+// A place whose check names a table of its own pack, by `tableId` (#1963); a setting of one pack writes it so.
+describe("the region of a check's tableId", () => {
+  const fen: RegionPack = { id: 'fen', priority: 1, regions: { 'high-wold': 'enc-high-wold', 'low-fen': 'enc-low-fen' }, tables: ['enc-high-wold', 'enc-low-fen', 'enc-barge'] };
+  /** The region stored on a new place of `pack`, in a campaign with these packs. */
+  const regionFor = (packs: RegionPack[], pack: string, encounterCheck: Record<string, unknown>) => {
+    const mirefoot: PackPlaceEntry = { packId: regionPackRow(pack), packEntryId: 'mirefoot', name: 'Mirefoot', data: { type: 'location', encounterCheck } };
+    const made = composePackPlace(mirefoot, regionalTablesOfRulesSets(settingOfRegions(...packs)));
+    return made.ok ? made.parts.details.region_id : made.message;
+  };
+
+  it("is the region whose table it is, in a setting of one pack; empty when it is no region's table", () => {
+    expect(regionFor([fen], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+    expect(regionFor([fen], 'fen', { tableId: 'enc-high-wold' })).toBe('high-wold');
+    expect(regionFor([fen], 'fen', { tableId: 'enc-barge' })).toBe('');
+    expect(regionFor([fen], 'fen', { tableId: 'enc-nowhere' })).toBe('');
+  });
+
+  it("is the same region a tableRef to that table gives a place of another pack", () => {
+    const reed: RegionPack = { id: 'reed', priority: 2 };
+    expect(regionFor([fen, reed], 'reed', { tableRef: 'fen:enc-low-fen' })).toBe('low-fen');
+    expect(regionFor([fen, reed], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+    expect(regionFor([fen, reed], 'reed', { tableRef: 'fen:enc-barge' })).toBe('');
+  });
+
+  it("reads the place's own pack's table when two packs hold that id, whichever pack is on top", () => {
+    for (const priority of [0, 2]) {
+      // Each pack names the shared id under a region of its own.
+      const reed: RegionPack = { id: 'reed', priority, regions: { 'reed-reach': 'enc-low-fen' }, tables: ['enc-low-fen'] };
+      expect(regionFor([fen, reed], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+      expect(regionFor([fen, reed], 'reed', { tableId: 'enc-low-fen' })).toBe('reed-reach');
+      // Both name it under the same region.
+      const same: RegionPack = { ...reed, regions: { 'low-fen': 'enc-low-fen' } };
+      expect(regionFor([fen, same], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+      expect(regionFor([fen, same], 'reed', { tableId: 'enc-low-fen' })).toBe('low-fen');
+      // Only the other pack's rules set names it: this pack's own table of that id is no region's.
+      const without: RegionPack = { id: 'reed', priority, tables: ['enc-low-fen'] };
+      expect(regionFor([fen, without], 'reed', { tableId: 'enc-low-fen' })).toBe('');
+    }
+  });
+
+  it('stays when a homebrew pack on top gives that region another table', () => {
+    const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
+    expect(regionFor([fen, moss], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+  });
+
+  it("stays when a homebrew copy of the setting's rules set, under its id, wins the stack", () => {
+    const setting: RegionPack = { ...fen, kind: 'setting', priority: 9 };
+    const moss: RegionPack = { id: 'moss', priority: 2, rulesId: 'fen-rules', regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
+    // The copy gives the region another table; then it is a whole copy, with the table too; then a second copy is on top.
+    for (const copies of [[moss], [{ ...moss, regions: fen.regions, tables: ['enc-low-fen'] }], [moss, { ...moss, id: 'reed', priority: 3 }]]) {
+      expect(regionFor([setting, ...copies], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
+    }
+    // A region the copy leaves out is in play no more.
+    expect(regionFor([setting, { ...moss, regions: { 'high-wold': 'enc-high-wold' } }], 'fen', { tableId: 'enc-low-fen' })).toBe('');
+  });
+
+  it("reads the setting's table as its optional rule in play names it, alone or under a homebrew copy", () => {
+    const winter: RegionPack = { ...fen, kind: 'setting', tables: [...fen.tables!, 'enc-fen-winter'], regionsBy: { winter: { 'low-fen': 'enc-fen-winter' } } };
+    const moss: RegionPack = { id: 'moss', priority: 2, rulesId: 'fen-rules', regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
+    for (const packs of [[winter], [winter, moss]]) {
+      expect(regionFor(packs, 'fen', { tableId: 'enc-fen-winter' })).toBe('low-fen');
+      expect(regionFor(packs, 'fen', { tableId: 'enc-low-fen' })).toBe('');
+    }
+  });
+
+  it('is the region the highest rules set names the table for, as for a tableRef, before a lower one', () => {
+    const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': 'enc-high-wold', 'marsh-edge': 'enc-low-fen' } };
+    for (const check of [{ tableRef: 'fen:enc-low-fen' }, { tableId: 'enc-low-fen' }]) expect(regionFor([fen, moss], 'fen', check)).toBe('marsh-edge');
+  });
+
+  it("is found when a homebrew rules set with no such table of its own names the setting's", () => {
+    const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': { tableId: 'enc-low-fen' } } };
+    expect(regionFor([{ ...fen, regions: undefined }, moss], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
   });
 });
 
@@ -275,7 +354,7 @@ describe('place.fromPack through the stand-in database', () => {
     expect(next.ok).toBe(true);
   });
 
-  it('the place comes with its notes and its pieces, none shown; Undo marks them all undone and a later pick makes a new place', async () => {
+  it('the place comes with empty notes and its pieces, none shown;Undo marks them all undone and a later pick makes a new place', async () => {
     world.tables.campaign_packs.push({ id: 'cp-abbey', campaign_id: campaign, pack_id: 'pack-abbey', option_choices: {}, priority: 2 });
     const made = await pick(chapterHouse());
     if (!made.ok) throw new Error(made.message);
@@ -283,7 +362,7 @@ describe('place.fromPack through the stand-in database', () => {
     expect(pieces).toHaveLength(8);
     expect(pieces.map((p) => p.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(world.tables.piece_shows).toHaveLength(0);
-    expect(world.tables.place_notes.find((n) => n.id === made.value.id)?.traps).toContain(`Secret: ${SECRET}`);
+    expect(world.tables.place_notes.find((n) => n.id === made.value.id)).toMatchObject({ traps: '', puzzles: '', encounters: '', treasure: '', doors: '' });
     expect(made.value.playersName).toBe('Flooded hall');
     const line = world.tables.events.filter((e) => e.type === 'place.fromPack').sort((a, b) => Number(b.seq) - Number(a.seq))[0]!;
     const undone = await runCommand(registry, world.db, gm, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm.id });

@@ -11,13 +11,16 @@
 //   logged as a correction.
 //   Until the season is known, players read "Waiting for the GM to set the season"; the GM's Which season? ends it.
 //   With "Weather rolled by: GM", players see who rolls it and get no prompt; the setting sits in Table and players.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { nextStep } from '../testing/nextStep.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { Root } from './App.tsx';
+import { useWeather } from './WeatherCard.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
 
@@ -120,6 +123,26 @@ describe("the players' weather roll (M5b)", () => {
     expect(world.tables.weather_rolls.map((w) => w.undone)).toEqual([true]);
   });
 
+  // Purpose (#1663; SB1): the way of exploring decides the weather on a player's device too, by the way the database
+  // hands it: at a place the GM explores as a Dungeon no weather is due, though the expedition goes by days.
+  it('at a place explored as Wilderness a player has weather due; as a Dungeon, none', async () => {
+    const { campaign, sam } = await table();
+    const expedition = world.tables.expeditions[0]!.id;
+    const at = '2026-12-01T18:00:00Z';
+    world.tables.places.push({ id: 'place-vault', campaign_id: campaign, name: 'The Eel Vault', players_name: '', pack_id: null, pack_entry_id: null, undone: false, version: 1, created_at: at, updated_at: at });
+    world.tables.group_places.push({ id: 'visit-vault', campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: 'place-vault', shown: false, moved_on: false, undone: false, created_at: at, updated_at: at });
+    const choice = { id: 'choice-vault', campaign_id: campaign, place_id: 'place-vault', way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at };
+    world.tables.exploration_choices.push(choice);
+    await open(sam, 'Scene');
+    expect(await within(await card()).findByText('Weather due')).toBeTruthy();
+    cleanup();
+    choice.way = 'dungeon';
+    await open(sam, 'Scene');
+    // Its reads have come back: nothing says the weather.
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect(screen.queryByText('Weather due')).toBeNull();
+  });
+
   it("the same prompt is behind the player's \"!\"; entering there closes it, and Scene shows the result folded by the date", async () => {
     // Purpose: notices-for-the-gm (92-11): the weather due is a roll the GM asks for now, so on the player's own screen
     // it stands behind the "!" (not in the Notices box), with its box and Enter roll.
@@ -184,21 +207,61 @@ describe("the players' weather roll (M5b)", () => {
   });
 
   // Purpose (pp93-1, gpp-5; #1385): during an expedition, running or paused, the GM's band has no facts row, so no
-  // Weather fact stands on the GM's Scene. The door to the GM's Weather sheet is the band's ⋯ since gpp-12 (#1416;
-  // sceneBandMenu.test.tsx). Before #1385 these were two tests: the GM entering and changing the weather from the
-  // Weather fact, and the fact staying while paused.
-  it("during an expedition, running or paused, the GM's band has no Weather fact", async () => {
+  // Weather fact stands on the band; the page's Weather tile asks for the due roll, once, and opens the sheet (#1669, #1677; 97-G9). The
+  // band's ⋯ has the sheet too since gpp-12 (#1416; sceneBandMenu.test.tsx).
+  it("during an expedition, running or paused, the GM's band has no Weather fact; the page's tile opens the sheet", async () => {
     const { gm } = await table();
     const user = await open(gm, 'Scene');
+    const band = () => within(screen.getByRole('region', { name: 'Time' }));
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    expect(await screen.findByRole('button', { name: 'Next day' })).toBeTruthy();
+    expect(await nextStep('Next day')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(await screen.findByRole('button', { name: /^End session/ }));
     expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Roll for weather' })).toHaveLength(1);
+  });
+
+  // Purpose (SB1; #1680): the GM's strip on his other screens, which reads the weather on its own, takes the way he chose
+  // too: at a place he explores as Wilderness weather is due; as a Dungeon, none.
+  it("the GM's own read asks for weather in the Wilderness, and for none in a Dungeon", async () => {
+    const { gm, campaign } = await table();
+    const at = '2026-12-01T18:00:00Z';
+    world.tables.places.push({ id: 'place-vault', campaign_id: campaign, name: 'The Eel Vault', players_name: '', pack_id: null, pack_entry_id: null, undone: false, version: 1, created_at: at, updated_at: at });
+    world.tables.group_places.push({ id: 'visit-vault', campaign_id: campaign, expedition_id: world.tables.expeditions[0]!.id, group_number: 1, place_id: 'place-vault', shown: false, moved_on: false, undone: false, created_at: at, updated_at: at });
+    const choice = { id: 'choice-vault', campaign_id: campaign, place_id: 'place-vault', way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at };
+    world.tables.exploration_choices.push(choice);
+    const viewer: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    const { result } = renderHook(() => useWeather(world.db, viewer, campaign));
+    await waitFor(() => expect(result.current.view.kind).toBe('due'));
+    choice.way = 'dungeon';
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.view.kind).toBe('none'));
+  });
+
+  // Purpose (scene-build SB6, #1677: "each day and each session"): the day's weather was rolled before this session began,
+  // so the GM's tile asks for the session's roll; the same row settles it, and the tile shows the weather again.
+  it('a new session asks the GM to roll the weather again; a tap on the row that stands settles it', async () => {
+    const { gm, campaign } = await table({ rolledBy: 'gm' });
+    const expedition = String(world.tables.expeditions.find((e) => e.campaign_id === campaign)!.id);
+    const before = '2020-01-01T09:00:00Z';
+    world.tables.weather_rolls.push({
+      id: 'weather-before', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'spring-sky', roll: '2', result: 'Drizzle', tags: ['wet'],
+      entered_by: gm, entered_at: before, updated_at: before, corrected_by: null, undone: false, version: 1,
+    });
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('radio', { name: /Drizzle/ }));
+    expect(await screen.findByRole('button', { name: /^Weather: Drizzle/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Roll for weather' })).toBeNull();
+    expect(weatherOf()).toMatchObject([{ id: 'weather-before', result: 'Drizzle', version: 2 }]);
   });
 
   // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu

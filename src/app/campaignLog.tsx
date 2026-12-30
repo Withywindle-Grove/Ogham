@@ -10,14 +10,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
-import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
+import { lineHeard } from './heardLines.ts';
+import { watchLog, watchRows } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
+import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
+import { rowsAlone } from './rowsAlone.ts';
 import './campaignLog.css';
 
 // Log entries about these tables change the campaign's setting rules (the kept copy is forgotten; the next read checks
@@ -31,39 +35,21 @@ const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campa
 // group_place_signals ticks when what a group's players can see of its place changes (they can't read hidden rows).
 // messages (M5b g4): a disappearing message makes no log line of the player's, so the ✉ count and the card follow the row.
 const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messages'] as const;
+// The GM's timer (#1687) on a channel of its own, for players alone: they read no line of it, and a small part of the
+// Scene reads it again, never the screens. Changes alone: the row is made once, with no timer in it, by the GM's first
+// tap, which may be a vote's pause. The GM hears its lines.
+const TIMER_ROWS = ['campaign_timers'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
-// Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
-// counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
-// every log line, so a tap there stays within its read target (scripts/perf-count.mjs).
-const PARTY_XP_TABLES = new Set(['party_xp_lines']);
-// The rows the level notice's gate reads (LU9; review of #1049, nit 3): a character's given levels, trainings and level
-// records, the mentors, the requests a training is asked in, and the campaign's mode and clock (an expedition or a
-// session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
-const LEVEL_TABLES = new Set(['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions']);
-
-/** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
-export interface HeardShare {
-  id: string;
-  actorId: string;
-  given: number;
-}
-
-/** A new xp_shares row in a log line (an insert holds the whole row), or null. */
-function heardShareOf(event: LoggedChange | undefined): HeardShare | null {
-  const row = event?.targetTable === 'xp_shares' && !event.before ? event.after : null;
-  if (!row || typeof row.id !== 'string' || typeof row.actor_id !== 'string' || typeof row.given !== 'number' || row.undone === true) return null;
-  return { id: row.id, actorId: row.actor_id, given: row.given };
-}
 
 type CampaignLogValue = {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   version: number;
-  xpVersion: number;
-  levelVersion: number;
+  tableVersions: TableVersions;
   heardShares: readonly HeardShare[];
+  heardTakeBacks: readonly string[];
   /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
   shownShares: Set<string>;
   changed: () => void;
@@ -73,9 +59,9 @@ const Context = createContext<CampaignLogValue | null>(null);
 
 export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode }) {
   const [version, setVersion] = useState(0);
-  const [xpVersion, setXpVersion] = useState(0);
-  const [levelVersion, setLevelVersion] = useState(0);
+  const [tableVersions, setTableVersions] = useState(FIRST_VERSIONS);
   const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
+  const [heardTakeBacks, setHeardTakeBacks] = useState<readonly string[]>([]);
   const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
   // The GM reads every item of the campaign's packs: a find changes nothing in the GM's rules.
@@ -84,38 +70,49 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   // Changes made on other devices (and this one) show without reloading the page.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let xpTimer: ReturnType<typeof setTimeout> | null = null;
-    let levelTimer: ReturnType<typeof setTimeout> | null = null;
-    const bumpLevel = () => {
-      if (levelTimer) clearTimeout(levelTimer);
-      levelTimer = setTimeout(() => setLevelVersion((v) => v + 1), SETTLE);
+    const tableTimers = new Map<keyof TableVersions, ReturnType<typeof setTimeout>>();
+    // A line about some tables (or a change of a row followed below), this device's own included (its command's answer says nothing of which table it wrote).
+    const bumpTable = (name: keyof TableVersions) => {
+      clearTimeout(tableTimers.get(name));
+      tableTimers.set(name, setTimeout(() => setTableVersions((v) => someUp(v, [name])), SETTLE));
+    };
+    const own = ownCounts();
+    const bumpTables = (table: string, requestId?: string) => {
+      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table) && !own.heard(requestId, name)) bumpTable(name);
     };
     const bump = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => setVersion((v) => v + 1), SETTLE);
     };
-    // A line about party XP, this device's own included (its command's answer says nothing of which table it wrote).
-    const bumpXp = () => {
-      if (xpTimer) clearTimeout(xpTimer);
-      xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
-    };
     let heardLines: string[] = [];
+    const alone = rowsAlone(changed, SETTLE);
+    let returned = false; // A change between a return's reads and its new channels has no line here: read once more (`BY_COUNT_ALONE`).
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
       const ready = (channel: string) => {
-        if (waitFor.delete(channel) && waitFor.size === 0) joined();
+        if (!waitFor.delete(channel) || waitFor.size > 0) return;
+        joined();
+        if (player || !returned) return;
+        returned = false;
+        lineHeard(campaignId, null);
+        setTableVersions((v) => someUp(v, BY_COUNT_ALONE));
       };
       const stopLog = watchLog(db, campaignId, (event) => {
+        alone.line();
         // Heard on both the old and the new channel while they change over on a return: taken once
         // (the last 50 lines are remembered).
         if (event?.id && heardLines.includes(event.id)) return;
         if (event?.id) heardLines = [...heardLines.slice(-49), event.id];
+        lineHeard(campaignId, event ?? null);
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
-        if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
-        if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
+        if (event?.targetTable) bumpTables(event.targetTable, event.requestId);
+        if (peopleHeard(event) && !own.heard(event?.requestId, 'people')) bumpTable('people');
+        if (addsHeard(event)) bumpTable('added');
+        const tookBack = event?.type === 'added.takeBack' ? event.requestId : undefined;
+        if (tookBack) setHeardTakeBacks((heard) => (heard.includes(tookBack) ? heard : [...heard.slice(-19), tookBack]));
         const share = heardShareOf(event);
         if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
@@ -124,39 +121,52 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         bump();
       }, () => ready('log'));
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
-      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump, () => ready('rows'));
+      const heardRow = (table: string) => {
+        bumpTables(table);
+        if (player || !alone.row(table)) bump();
+      };
+      const stopRows = watchRows(db, campaignId, LIVE_ROWS, heardRow, () => ready('rows'));
+      const stopTimer = player ? watchRows(db, campaignId, TIMER_ROWS, () => bumpTable('timer'), undefined, 'UPDATE') : noop;
       return () => {
         stopLog();
         stopRows();
+        stopTimer();
       };
     };
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
-    const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
+    // What the GM changes of the campaign's own row, the hooks or the players is read at once too (`ownCounts`, #2304).
+    const stopOwn = onOwnWrite((id, table) => {
+      setVersion((v) => v + 1);
+      const names = own.answered(id, table);
+      for (const name of names) clearTimeout(tableTimers.get(name));
+      setTableVersions((v) => (names.length > 0 ? someUp(v, names) : v));
+    });
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
     // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
+      returned = true;
+      lineHeard(campaignId, null);
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setXpVersion((v) => v + 1);
-      setLevelVersion((v) => v + 1);
+      setTableVersions(allUp);
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
-      if (xpTimer) clearTimeout(xpTimer);
-      if (levelTimer) clearTimeout(levelTimer);
+      alone.stop();
+      for (const waiting of tableTimers.values()) clearTimeout(waiting);
     };
-  }, [db, userId, campaignId, player]);
+  }, [db, userId, campaignId, player, changed]);
   const value = useMemo(
-    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed }),
-    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed],
+    () => ({ db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed }),
+    [db, user, campaignId, version, tableVersions, heardShares, heardTakeBacks, shownShares, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -170,17 +180,52 @@ export function useLogVersion(): number {
 }
 
 /** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
-export function usePartyXpVersion(): number {
-  return useContext(Context)?.xpVersion ?? 0;
-}
+export const usePartyXpVersion = (): number => useContext(Context)?.tableVersions.xp ?? 0;
+
+/** A kind of line's own count (`TABLE_VERSIONS`; up on coming back too), held while the part is kept drawn but hidden. */
+export const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
+
+/** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
+export const useBookRowVersion = (): number => useVersionOf('bookRow');
+
+/** Goes up by one after a log line about a magic item's shown rows (from any device of the GM's), or on coming back. */
+export const useMagicRowVersion = (): number => useVersionOf('magicRow');
+
+/** Goes up by one after a log line about a shown picture or a group's members (from any device of the GM's), or on coming back. */
+export const useBookPicturesVersion = (): number => useVersionOf('bookPictures');
+
+/** Goes up by one after a log line about what a dungeon's doors are worked out from (`TABLE_VERSIONS.doors`), or on coming back. */
+export const useDoorsVersion = (): number => useContext(Context)?.tableVersions.doors ?? 0;
+
+/** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
+export const usePicturesVersion = (): number => useVersionOf('pictures');
+
+/** Goes up by one after a log line about a suggestion on the Scene (sent, passed on, put away), or on coming back to the page. */
+export const useSuggestionsVersion = (): number => useVersionOf('suggestions');
+
+/** Goes up by one after a log line about a group's night (its start, an encounter, its end or an Undo), or on coming back to the page. */
+export const useNightsVersion = (): number => useVersionOf('nights');
 
 /**
  * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),
  * or on coming back to the page: when the level notice reads its gate's facts again (review of #1049, nit 3).
  */
-export function useLevelVersion(): number {
-  return useContext(Context)?.levelVersion ?? 0;
-}
+export const useLevelVersion = (): number => useContext(Context)?.tableVersions.level ?? 0;
+
+/** The same for the level's tile on the Scene (#1689), which a move of the clock alone never reads again. */
+export const useSceneLevelVersion = (): number => useContext(Context)?.tableVersions.levelScene ?? 0;
+
+/** Goes up by one after a log line about the player's notices (`TABLE_VERSIONS.notices`), or on coming back to the page. */
+export const useNoticesVersion = (): number => useContext(Context)?.tableVersions.notices ?? 0;
+
+/** Goes up by one after a trap changed, or that undone (`TABLE_VERSIONS.traps`), or on coming back to the page. */
+export const useTrapVersion = (): number => useContext(Context)?.tableVersions.traps ?? 0;
+
+/** Goes up by one after a log line about a vote of the Scene (called, ended or undone), or on coming back to the page. */
+export const useVotesVersion = (): number => useContext(Context)?.tableVersions.votes ?? 0;
+
+/** Goes up by one after the GM's timer changed (started, held, let go on, stopped), or on coming back to the page. */
+export const useTimerVersion = (): number => useContext(Context)?.tableVersions.timer ?? 0;
 
 /**
  * The share-out records this screen has heard of since it opened, newest last (at most 20): each a log line's own row,
@@ -191,15 +236,24 @@ export function useHeardShares(): readonly HeardShare[] {
 }
 const NO_SHARES: readonly HeardShare[] = [];
 
+/** The GM's take-backs of what a player added that this screen has heard of since it opened, by their request, newest last (#1843). */
+export const useHeardTakeBacks = (): readonly string[] => useContext(Context)?.heardTakeBacks ?? NO_REQUESTS;
+const NO_REQUESTS: readonly string[] = [];
+
+/** Goes up by one after a log line that can change the GM's note on what a player added (`addsHeard`), or on coming back. */
+export const useAddedVersion = (): number => useVersionOf('added');
+
+/** Goes up by one after a log line about a request to switch characters (from any device), or on coming back. */
+export const useSwitchesVersion = (): number => useVersionOf('switches');
+
 /** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
-export function useShownShares(): Set<string> | null {
-  return useContext(Context)?.shownShares ?? null;
-}
+export const useShownShares = (): Set<string> | null => useContext(Context)?.shownShares ?? null;
 
 /** Who is signed in, inside a campaign's screens (null outside them): what the kept setting rules are keyed by. */
-export function useLogUserId(): string | null {
-  return useContext(Context)?.user.id ?? null;
-}
+export const useLogUserId = (): string | null => useContext(Context)?.user.id ?? null;
+
+/** Whether the person signed in is this campaign's GM (his view of a player too); false outside a campaign's screens. */
+export const useReaderIsGm = (campaignId: string | null): boolean => useContext(Context)?.user.roles[campaignId ?? ''] === 'gm';
 
 /**
  * Tells the campaign's screens that something changed on this device that brings no log line of this person's (a

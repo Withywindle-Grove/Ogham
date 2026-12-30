@@ -7,6 +7,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DeviceMenuSection, MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { AppVersionSection, BuildContext, READY_WORDS, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { AboutThisApp } from '../app/AboutThisApp.tsx';
+import { BookRowsSpecimens } from './BookRowsSpecimens.tsx';
 import { PhoneNavSpecimens } from './PhoneNavSpecimens.tsx';
 import { PlayersStandardSpecimens } from './PlayersStandardSpecimens.tsx';
 import { PlayerStatesSpecimens } from './PlayerStatesSpecimens.tsx';
@@ -24,8 +25,11 @@ import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
 import { PlayersPlaceCardSpecimens } from './PlayersPlaceCardSpecimens.tsx';
 import { CallCardSpecimens } from './CallCardSpecimens.tsx';
+import { ChoiceRowSpecimens } from './ChoiceRowSpecimens.tsx';
+import { MinusPlusSpecimens } from './MinusPlusSpecimens.tsx';
 import { ButtonGroupSpecimens } from './ButtonGroupSpecimens.tsx';
 import { ButtonTipSpecimens } from './ButtonTipSpecimens.tsx';
+import { TextPartsSpecimens } from './TextPartsSpecimens.tsx';
 import { TileGridSpecimens } from './TileGridSpecimens.tsx';
 import { PackPicksSpecimens } from './PackPicksSpecimens.tsx';
 import { MenuBarSpecimens } from './MenuBarSpecimens.tsx';
@@ -50,14 +54,12 @@ import {
   Note,
   OfflinePill,
   OptionRow,
-  PinStar,
   RowList,
   SaveRow,
   SkeletonRows,
   SkillGrid,
   TraitChips,
   SourceLine,
-  SpellLevel,
   StatRow,
   StatTile,
   StatusSymbol,
@@ -81,20 +83,27 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicLooksSpecimens } from './MagicLooksSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
-import { PackStandardSpecimens } from './PackStandardSpecimens.tsx';
-import { AtHandSpecimens } from './AtHandSpecimens.tsx';
 import { SameNameSpecimens } from './SameNameSpecimens.tsx';
 import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
+import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
+import { PlayersQuestSpecimens } from './PlayersQuestSpecimens.tsx';
+import { PlayersSuggestSpecimens } from './PlayersSuggestSpecimens.tsx';
+import { TrapPopUpSpecimens } from './TrapPopUpSpecimens.tsx';
+import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
+import { TimerSpecimens } from './TimerSpecimens.tsx';
+import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { PreparedSpellsSpecimens } from './PreparedSpellsSpecimens.tsx';
 import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
@@ -505,11 +514,11 @@ export function Gallery() {
           <Dialog preview label="End the expedition?" onClose={() => undefined}>
             <p>Time stops, lights go out, and the party comes home.</p>
             <div className="dialog__actions">
-              <button type="button" className="button-primary">
-                End it
-              </button>
               <button type="button" className="button-secondary button-secondary--small">
                 Not now
+              </button>
+              <button type="button" className="button-primary">
+                End it
               </button>
             </div>
           </Dialog>
@@ -601,34 +610,14 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
-          <div className="gallery__col">
-            <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
-            <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
-            <SpellLevel
-              level={1}
-              slots={2}
-              kind="arcane"
-              star={(key) => <PinStar pinned={key === 'm'} of={key === 'm' ? 'Mire lamp' : 'Glimmer'} onToggle={() => setToast(`Pinned ${key}`)} />}
-              spells={[
-                { key: 'm', name: 'Mire lamp', line: '6 turns, 30 ft', times: 2, left: 1 },
-                { key: 'g', name: 'Glimmer', line: '5 turns, 30 ft', times: 3, left: 3 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
-            <SpellLevel
-              level={2}
-              slots={99}
-              kind="divine"
-              spells={[
-                { key: 'w', name: 'Mend wounds', line: 'instant, touch', times: 2, left: 2, reverse: { name: 'Open wounds', at: 'cast' } },
-                { key: 'b', name: 'Beacon', line: 'Until dawn, Touch', times: 1, left: 0 },
-                { key: 'h', name: 'Hush of the long fen at the hour before the tide turns', line: '12 turns, 120 ft', times: 1, left: 1 },
-              ]}
-              onOpen={(key) => setToast(`Opened ${key}`)}
-              onCast={(key) => setToast(`Cast ${key}`)}
-            />
+        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left)">
+          <div>
+            {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
+              <div key={name} className="book-line book-line--part">
+                <span className="book-label">Uses</span>
+                <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
+              </div>
+            ))}
           </div>
         </Specimen>
         <Specimen name="Damage pad (−5 −1 [N] +1 +5 from the last amount; no fixed quick amounts)">
@@ -776,7 +765,7 @@ export function Gallery() {
         <Specimen name="Magic, six spell levels with level 4 at none (left out): the levels wrap, nothing clipped">
           <MagicBlock magic={GALLERY_MAGIC_LEVELS} onOpen={() => {}} />
         </Specimen>
-        <Specimen name="Magic, five kinds: past two rows at full size the tabs take the small size">
+        <Specimen name="Magic, five kinds: the tabs on one line on a tablet, a list on a phone">
           <MagicBlock magic={GALLERY_MAGIC_KINDS} onOpen={() => {}} />
         </Specimen>
         <Specimen name="Magic, a list of 11 folds after 8">
@@ -846,11 +835,6 @@ export function Gallery() {
         <PlayersStandardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their place (plan m5b-players-screens-standard C). */}
-      <Section id="pack-standard" title="The Pack on creation's standard">
-        <PackStandardSpecimens Specimen={Specimen} />
-      </Section>
-
       {/* Last, so the sections above keep their approved pictures (the full sheet on the standard, D); no pictures yet. */}
       <Section id="full-sheet-standard" title="The full sheet: score tiles, fold rows, the Level row, the foot">
         <FullSheetSpecimens Specimen={Specimen} />
@@ -864,11 +848,6 @@ export function Gallery() {
       {/* Last, so the sections above keep their approved pictures (the GM's tabs with something to act on); no pictures yet. */}
       <Section id="gm-attention" title="The GM's tabs: something to act on (lit, unlit, reduced motion)">
         <GmAttentionSpecimens Specimen={Specimen} />
-      </Section>
-
-      {/* Last, so the sections above keep their approved pictures (ruling m5b-at-hand-actions-2026-11-08); no pictures yet. */}
-      <Section id="at-hand-actions" title="At hand: Wield, Attack, weapon modes">
-        <AtHandSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (m5b-long-tables, 2026-11-09); no pictures yet. */}
@@ -901,7 +880,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 5a, 2026-11-13); new pictures for Design. */}
-      <Section id="map-parts" title="The map: its card and its pop-up">
+      <Section id="map-parts" title="The map: its tile and its pop-up">
         <MapPartsSpecimens Specimen={Specimen} />
       </Section>
 
@@ -924,7 +903,7 @@ export function Gallery() {
       <Section id="patron-first" title="Creation: Pick a patron first">
         <BookType>
           <Specimen name="Next on the Patron step with none picked (cs-50, 23-H5): one sentence, the two ways out, no X">
-            <PatronFirstDialog className="Marsh Chaplain" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
+            <PatronFirstDialog className="Marsh Chaplain" said="patron" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
           </Specimen>
         </BookType>
       </Section>
@@ -954,7 +933,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (ft-1, 2026-11-14: a sheet's foot); new pictures. */}
-      <Section id="sheet-foot" title="A sheet's foot (ft-1): buttons at the right in code order; stacked only when they don't fit a row">
+      <Section id="sheet-foot" title="A pop-up's foot (prt-6): equal parts, the main button last; 16 px, then a list, where the words don't fit">
         <SheetFootSpecimens Specimen={Specimen} />
       </Section>
 
@@ -969,7 +948,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 6a, 2026-11-14); new pictures for Design. */}
-      <Section id="knowledge" title="A place’s Knowledge: the facts and the folded sections">
+      <Section id="knowledge" title="Region’s Knowledge: each place’s facts and headed sections, with their eyes">
         <KnowledgeSpecimens Specimen={Specimen} />
       </Section>
 
@@ -989,13 +968,12 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P4): new pictures for Francis. */}
-      <Section id="players-place-card" title="The players' place card: the Location, the Area, the GM's eyes on Knowledge">
+      <Section id="players-place-card" title="The players' place card">
         <PlayersPlaceCardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P7; page 40, approved 2026-11-24):
-          new pictures for Francis (phone and dark approved from them, p7-8). */}
-      <Section id="call-card" title="The call card: a call or a rumour reaching a player, folded after Got it">
+      {/* The section keeps its place and id; its pictures are new with #1693, for Francis. */}
+      <Section id="call-card" title="The revealed encounter's card, in the players' prompt slot">
         <CallCardSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1017,6 +995,14 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (la-4, 79-4 G2); new pictures. */}
+      <Section id="choice-row" title="The row of choices: one pill; two rows, then a list, where the words don't fit">
+        <ChoiceRowSpecimens Specimen={Specimen} />
+      </Section>
+
+      <Section id="minus-plus" title="− and +: one pill, the number between the two">
+        <MinusPlusSpecimens Specimen={Specimen} />
+      </Section>
+
       <Section id="button-group" title="The button group: one height, equal widths, the icon beside the word">
         <ButtonGroupSpecimens Specimen={Specimen} />
       </Section>
@@ -1032,18 +1018,27 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
-      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter as an open book">
         <MagicRulesSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
-      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
-        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+      <Section id="spell-lists" title="Spell lists: a list's page in the open book, by level">
         <SpellListsSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* A section of its own, so the others keep their pictures (MGT4, #2131; page 104): new pictures. */}
+      <Section id="magic-looks" title="The Magic tab's icons, colours and spell books">
+        <MagicLooksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT6, #2141; page 104, 104-A1 to A7): new pictures. */}
+      <Section id="prepared-spells" title="The Magic tab: the portrait and its tiles, the prepared spells">
+        <PreparedSpellsSpecimens Specimen={Specimen} />
+      </Section>
+
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
-      <Section id="pack-picks" title="The Pack tab's picks: J2, the track; K1 Rose, the leaving fill">
+      <Section id="pack-picks" title="The Pack tab's picks: the type of a thing; K1 Rose, the leaving fill">
         <PackPicksSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1052,30 +1047,70 @@ export function Gallery() {
         <ButtonTipSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* Last, so the sections above keep their pictures (scene-build, #1654; 97-G1, 97-G5, 97-G9, 97-H1); new pictures. */}
+      <Section id="raised-tiles" title="The raised tile and the time diagram">
+        <RaisedTileSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build, #1671; 97-G1, 97-H2); new pictures. */}
+      <Section id="book-rows" title="Book rows: a place's own words, with an eye on each row">
+        <BookRowsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB14, #1689; 97-P1); new pictures. */}
+      <Section id="notice-tiles" title="The player's notices: a call, a rumour, a level, each its own tile">
+        <NoticeTileSpecimens Specimen={Specimen} />
+      </Section>
+
       {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
       <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
         <CrosshatchSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* Last, so the sections above keep their pictures (scene-build SB15, #1686; 97-P24, 97-P28, 97-Q11); new pictures. */}
+      <Section id="players-vote" title="The Scene's vote: the clock, the runes, and its result">
+        <PlayersVoteSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB17, #1691; 97-P10, 97-P11, 97-P35); new pictures. */}
+      <Section id="players-quest" title="The player's Quest cards and own chances">
+        <PlayersQuestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB16, #1690; 97-P13 to 97-P17); new pictures. */}
+      <Section id="players-suggest" title="A player's suggestions: Rest, Wait, Travel and the caller's tile">
+        <PlayersSuggestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB24, #1697; 97-G71 to 97-G74, 97-P36); new pictures. */}
+      <Section id="trap-pop-up" title="The trap’s pop-up, and what it did">
+        <TrapPopUpSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB19, #1687; 97-G49, 97-G50, 97-P26); new pictures. */}
+      <Section id="timers" title="The GM's timers: the sheet, the GM's tiles, a player's">
+        <TimerSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (shared parts, #2324; 105-5, 105-5P); new pictures. */}
+      <Section id="text-parts" title="The section heading, the small name, the error line and the toggle">
+        <TextPartsSpecimens Specimen={Specimen} />
+      </Section>
+
       {reason && (
         <Dialog label="Not allowed" onClose={() => setReason(null)}>
           <p>{reason}</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setReason(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {dialog && (
         <Dialog label="End the expedition?" onClose={() => setDialog(false)}>
           <p>Time stops, lights go out, and the party comes home.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
-              End it
-            </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setDialog(false)}>
               Not now
+            </button>
+            <button type="button" className="button-primary" onClick={() => setDialog(false)}>
+              End it
             </button>
           </div>
         </Dialog>

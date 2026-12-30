@@ -173,14 +173,17 @@ describe("hidden means hidden: a group's travel lines (fm-1)", () => {
     await ok(as(world.gm, chooseGroup, { character: t.moss, group: 1 }));
     party = await ok(budget(t, party, 9));
     expect(await linesOf(world.playerB, t, party.id)).toEqual(['travel.dayStart', 'travel.setBudget']);
-    // Reed splits off and is given the number Moss's group had (an empty group is used again): the same travel row.
+    // Reed splits off and is given the number Moss's group had (an empty group is used again): a travel row of its own
+    // (#2008: the earlier group's row ended with it).
     expect(await ok(as(world.playerA, chooseGroup, { character: t.reed, group: null }))).toBe(mossGroup);
-    const reused = await ok(budget(t, await rowOf(t, mossGroup), 7));
-    expect(reused.id).toBe(second.id);
+    const reused = await ok(start(t, mossGroup, 0, 7));
+    expect(reused.id).not.toBe(second.id);
     // Reed reads what is written now, not the earlier group's morning; Moss keeps that morning and reads nothing new.
-    expect(await linesOf(world.playerA, t, second.id)).toEqual(['travel.setBudget']);
+    expect(await linesOf(world.playerA, t, reused.id)).toEqual(['travel.dayStart']);
+    expect(await linesOf(world.playerA, t, second.id)).toEqual([]);
     expect(await linesOf(world.playerB, t, second.id)).toEqual(['travel.dayStart']);
-    expect(await lineOf(t, second.id, 'travel.setBudget')).toMatchObject({ audience: 'group', group_number: mossGroup, group_user_ids: [world.playerA.id] });
+    expect(await linesOf(world.playerB, t, reused.id)).toEqual([]);
+    expect(await lineOf(t, reused.id, 'travel.dayStart')).toMatchObject({ audience: 'group', group_number: mossGroup, group_user_ids: [world.playerA.id] });
   });
 
   // Purpose: only the travel commands' own lines are the group's. Another command's change to the same row (an

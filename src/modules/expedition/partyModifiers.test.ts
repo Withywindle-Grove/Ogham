@@ -162,4 +162,24 @@ describe('an activity with modifiers keyed to the party', () => {
     expect(plan.better).toBe('low');
     expect(plan.modifiers.map(activityModifierWords)).toEqual(['Succeeds on 1–3, a Reed Witch in the party']);
   });
+
+  // Purpose (#1891): a number beside a set chance on the low faces raises that chance; a self modifier counts in the roll
+  // line of its own character only; a chance set on the high faces keeps its number as it was.
+  it('a number beside a set chance raises it, a self one for its own character only', () => {
+    const setTo = (on: number[]) => ({
+      chance: { skill: 'forage' },
+      modifiers: [
+        { when: '', add: 0, note: null, party: { ifPartyHas: { class: 'lantern-warden' }, who: null, ifClass: null, onlyOnTerrain: [] }, chance: { die: 'd6', on } },
+        { when: '', add: 1, note: null, party: { ifPartyHas: null, who: 'self' as const, ifClass: 'reed-witch', onlyOnTerrain: [] }, chance: null },
+      ],
+    });
+    const lines = (who: PartyMember, on: number[]) => {
+      const plan = rollPlan(setTo(on), actor(who), [], { members: [tam, wren] });
+      return [plan.instructions, ...plan.modifiers.map(activityModifierWords)];
+    };
+    const setLine = 'Succeeds on 1–2, a Lantern Warden in the party';
+    expect(lines(wren, [1, 2])).toEqual(['Roll d6, succeeds on 1–3', setLine, '+1 to the chance for Wren, a Reed Witch']);
+    expect(lines(tam, [1, 2])).toEqual(['Roll d6, succeeds on 1–2', setLine, '+1 to the chance for Wren, a Reed Witch']);
+    expect(lines(wren, [5, 6])).toEqual(['Roll d6, succeeds on 5–6', 'Succeeds on 5–6, a Lantern Warden in the party', '+1 for Wren, a Reed Witch']);
+  });
 });

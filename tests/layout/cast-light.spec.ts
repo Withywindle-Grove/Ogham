@@ -1,15 +1,16 @@
 // A cast that starts a light (the magic loop, MG6 #668; page 68, frames 68-F1 to 68-F3, approved 2026-12-06), at
 // 1180 × 820, 1440 × 900 and 375 × 812, light and dark. The world is layout.html's ?magic=1&glimmers=light…: Wren's
 // glimmer names the light type "fen-glow" (6 turns), always ready, a rushlight lit. Purposes, each a plain sentence:
-//   1. After Cast on the glimmer (68-F1, 68-F3 left), with no "<spell> cast" toast (page 92 part 2, 92-7), the light
-//      tile shows the spell's light: the 96 px ring "Put out
-//      <spell>" (lsc-1, page 91) with its 6 turns inside it, the spell's name a tap of 44 px or more, no Keep lit row;
+//   1. After Cast on the glimmer (68-F1, 68-F3 left), with no "<spell> cast" toast (page 92 part 2, 92-7), the new Player
+//      tab's light tile (page 99; `?new=player`) shows the spell's light: the 76 px ring "Put out
+//      <spell>" (lsc-1, page 91; its size, page 99) with its 6 turns inside it, the spell's name a tap of 44 px or more, no Keep lit row;
 //      the page fits (no sideways scroll, every target 44 px, nothing cut, accessible).
 //   2. The light ended (68-F2, 68-F3 right): "Ended" under the name, the ring "Light <spell>" the tile's one control and
 //      no Light another on the tile (lsc-4, page 91); the page fits. In 68-F2 it runs out while the player watches: no
 //      toast now (sitting C of notices-for-the-gm, 19 Dec: 92-T over the frame's toast); the "!" is on, and its Urgent
 //      pop-up holds "Your <spell> ended" with Light another.
 //   3. The 44-letter glimmer wraps beside the ring, inside the block.
+//   4. The spell symbol stands before the name, lit and ended, on the name's first line however long it is (#2371).
 // Each frame is saved to layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -26,7 +27,7 @@ const LONG = 'The small green spark of the Lantern Wardens';
 
 async function open(page: Page, glimmers: string, scheme: 'light' | 'dark', tab: 'Magic' | 'Player') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
-  await page.goto(`/layout.html?as=player&magic=1&glimmers=${glimmers}`);
+  await page.goto(`/layout.html?as=player&new=player&magic=1&glimmers=${glimmers}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, tab);
   await page.evaluate(() => document.fonts.ready);
@@ -59,6 +60,20 @@ async function nameBesideRing(block: Locator, ring: Locator, name: string) {
   expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(blockBox.x + blockBox.width + 0.5);
 }
 
+/** The spell symbol, 20 px, stands before the name, its middle on the name's first line of words. */
+async function symbolBeforeName(block: Locator, name: string) {
+  const symbol = await boxOf(block.locator('.spark svg'));
+  const line = await block.getByRole('button', { name, exact: true }).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+    const { left, top, bottom } = range.getClientRects()[0]!;
+    return { left, top, bottom };
+  });
+  expect(symbol.width).toBe(20);
+  expect(symbol.x + symbol.width, 'the symbol is before the name').toBeLessThanOrEqual(line.left);
+  expect(Math.abs(symbol.y + symbol.height / 2 - (line.top + line.bottom) / 2), 'in the middle of its first line').toBeLessThanOrEqual(2);
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {
     for (const size of SIZES) {
@@ -66,7 +81,7 @@ for (const scheme of ['light', 'dark'] as const) {
         test.use({ viewport: { width: size.width, height: size.height } });
 
         for (const [flag, name, frame] of [['light', SPARK, '68-F1-cast-light'], ['lightlong', LONG, '68-F3-cast-light-long']] as const) {
-          test(`1, 3. after Cast: the spell's light in At hand, no Keep lit, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {
+          test(`1, 3. after Cast: the spell's light in the light tile, no Keep lit, fits (${flag}, ${size.name}, ${scheme})`, async ({ page }) => {
             await open(page, flag, scheme, 'Magic');
             await page.getByRole('button', { name: `Cast ${name}` }).click();
             // No "<spell> cast" toast since page 92 part 2 (#1337: the light shows it): the light itself is waited for.
@@ -76,10 +91,11 @@ for (const scheme of ['light', 'dark'] as const) {
             const block = await lightBlock(page);
             const ring = block.getByRole('button', { name: `Put out ${name}` });
             const ringBox = await boxOf(ring);
-            // The light tile's 96 px ring (lsc-1), its 6 turns inside it.
-            expect(Math.round(ringBox.width)).toBe(96);
-            expect(Math.round(ringBox.height)).toBe(96);
+            // The light tile's 76 px ring (page 99), its 6 turns inside it.
+            expect(Math.round(ringBox.width)).toBe(76);
+            expect(Math.round(ringBox.height)).toBe(76);
             await nameBesideRing(block, ring, name);
+            await symbolBeforeName(block, name);
             await expect(block.locator('.light-ring__figure')).toHaveText('6');
             await expect(block.getByRole('switch')).toHaveCount(0);
             await fits(page, size.width);
@@ -117,6 +133,7 @@ for (const scheme of ['light', 'dark'] as const) {
             await expect(block.getByText('Ended', { exact: true })).toBeVisible();
             await expect(block.getByText(/Burnt out/)).toHaveCount(0);
             await nameBesideRing(block, ring, name);
+            await symbolBeforeName(block, name);
             await expect(block.getByRole('button', { name: 'Light another' })).toHaveCount(0);
             await fits(page, size.width);
             if (flag !== 'light') await screenshot(page, `${frame}-${size.name}-${scheme}`);

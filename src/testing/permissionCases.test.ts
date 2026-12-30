@@ -67,6 +67,7 @@ const world: CaseWorld = {
   ash: character('actor-ash', 'playerB', 'approved'),
   freshCompany: async () => 'company-fresh',
   freshCharacter: async (owner, approval, archived) => character('actor-fresh', owner, approval, archived),
+  freshDead: async () => ({ ...character('actor-dead', 'playerA', 'approved'), dead: true }),
   freshInvite: async () => ({ id: 'invite-fresh', code: 'ABCD2345' }),
   freshField: async () => ({ id: 'field-fresh', campaignId, key: 'fresh' }),
   freshChange: async (by) => ({ campaignId, eventId: 'event-fresh', authorUserId: users[by].id }),
@@ -76,18 +77,30 @@ const world: CaseWorld = {
   freshTownCampaign: async () => 'campaign-fresh',
   freshPlayersCampaign: async () => 'campaign-fresh',
   freshCaller: async () => ({ caller: character('actor-caller', 'playerA', 'approved'), other: character('actor-other', 'playerB', 'approved') }),
+  freshSceneVote: async () => ({ id: 'vote-fresh', campaignId }),
+  freshTimer: async () => campaignId,
+  freshSceneSuggestion: async () => ({ id: 'suggestion-fresh', campaignId, caller: character('actor-caller', 'playerA', 'approved') }),
+  freshCharacterSwitch: async () => ({ id: 'switch-fresh', campaignId, playerUserId: users.playerA.id, actorId: 'actor-moss', status: 'waiting', endReason: null, createdAt: '2026-12-25T09:00:00Z', version: 1 }),
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],
-  freshLine: async (on) => ({ id: `line-${on}`, carrier: carriers[on] }),
+  freshLine: async (on) => ({
+    id: `line-${on}`,
+    carrier: on === 'wren' || on === 'ash' || on === 'stash' ? carriers[on] : { campaignId, actorId: `actor-${on}`, locationId: null, ownerUserId: users.playerA.id, archived: on === 'archived' },
+  }),
   freshArmour: async (on, picked) => ({ id: `armour-${on}`, carrier: carriers[on], baseArmourId: picked ? 'reed-coat' : null }),
   freshContainer: async (on) => ({ id: `sack-${on}`, carrier: carriers[on] }),
   freshCoins: async (on) =>
     on === 'fallen'
-      ? { campaignId, actorId: 'actor-fallen', locationId: null, ownerUserId: users.playerB.id, archived: false, downOrDead: true }
+      ? { campaignId, actorId: 'actor-fallen', locationId: null, ownerUserId: users.playerB.id, archived: false }
       : on === 'archived'
-        ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true, downOrDead: false }
-        : { ...carriers[on], downOrDead: false },
+        ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true }
+        : on === 'pip'
+          ? { campaignId, actorId: 'actor-pip', locationId: null, ownerUserId: users.playerA.id, archived: false, kind: 'hireling' }
+          : on === 'draft'
+            ? { campaignId, actorId: 'actor-draft', locationId: null, ownerUserId: users.playerA.id, archived: false, approval: 'draft' }
+            : carriers[on],
+  freshAddedNote: async () => ({ campaignId, playerUserId: users.playerA.id, through: 7 }),
   freshCompanyInvitation: async () => 'invitation-fresh',
   clockOf: async (id) => ({ id: `clock-${id}`, campaignId: id, seconds: 0, version: 1 }),
   freshSession: async (id) => ({ id: 'session-fresh', campaignId: id, number: 1, startedAt: '2026-10-29T19:00:00Z', endedAt: null, version: 1 }),
@@ -117,6 +130,10 @@ const world: CaseWorld = {
   freshClosedWay: async () => ({ packId: 'pack-fresh', route: 'reed-gate-way' }),
   freshMapCopy: async () => ({ placeId: 'place-fresh', assetId: 'asset-map-fresh' }),
   freshLevelGrid: async () => ({ campaignId, gridId: 'grid-fresh', viewAssetId: 'asset-view-fresh' }),
+  freshMarker: async () => ({ campaignId, gridId: 'grid-fresh' }),
+  freshNight: async () => ({ campaignId, nightId: 'night-fresh', group: 1 }),
+  freshPlaceRule: async () => ({ campaignId, group: 1, placeId: 'place-fresh', entryId: 'the-reed-inn', ruleId: 'slick-piles' }),
+  freshTrap: async () => ({ campaignId, placeId: 'place-fresh', rowId: 'low-beam' }),
   freshGridReveal: async () => ({ campaignId, revealId: 'reveal-grid-fresh' }),
   freshCallerGrid: async () => ({ caller: character('actor-caller', 'playerA', 'approved'), other: character('actor-other', 'playerB', 'approved'), gridId: 'grid-caller' }),
   freshHiddenWay: async () => ({ packId: 'pack-fresh', route: 'bolt-hole-way' }),
@@ -158,6 +175,9 @@ const world: CaseWorld = {
   }),
   freshInn: async () => ({ key: 'lodging:the lantern rest', name: 'The Lantern Rest', town: 'Fenwick Market' }),
   freshTownPart: async () => ({ visitId: 'group-place-town', pieceId: 'piece-chapel' }),
+  freshBookRow: async () => ({ placeId: 'place-mill', group: 1, rowId: 'arrive' }),
+  freshMagicRow: async () => ({ placeId: 'place-mill', itemKey: '0:thing', rowId: 'sl-keen' }),
+  freshPicture: async () => ({ group: 1, entry: { packId: 'pack-fresh', kind: 'statBlock', entryId: 'bog-lurker' }, copyId: 'asset-copy' }),
   freshSecretRequest: async () => ({
     ...request('request-secret', users.playerA.id, 'actor-wren', 'secretActivity', 'playerAsks'),
     text: 'Scout ahead',
@@ -207,10 +227,13 @@ const world: CaseWorld = {
     enteredBy: users.playerA.id,
     enteredAt: '2026-10-30T19:00:00Z',
     correctedBy: null,
+    rolledAt: '2026-10-30T19:00:00Z',
     version: 1,
   }),
   freshLight: async (on) => `light-line-${on}`,
   freshReadySpell: async (on) => ({ spell: `mire-lamp-${on}`, level: 1 }),
+  freshSpellBook: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', spell: 'glimmer' }),
+  freshSpellCopy: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', lineId: 'line-scroll', spell: 'reed-hum', copied: true }),
   freshPins: async (on) => [`Fen sight ${on}`, `Horn charge ${on}`],
   marching: async (state = {}) => ({
     target: { campaignId, group: 1, playersReorder: state.playersReorder ?? true },

@@ -123,7 +123,7 @@ describe('the cap that asks first (pp-17)', () => {
     await user.click(within(add).getByRole('button', { name: "It counts toward its caster's limit." }));
     const limit = await screen.findByRole('dialog', { name: "Its caster's limit" });
     expect(within(limit).getByText("It counts toward its caster's limit.")).toBeTruthy();
-    await user.click(within(limit).getByRole('button', { name: 'Got it' }));
+    await user.click(within(limit).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: "Its caster's limit" })).toBeNull());
     const rows = within(within(add).getByRole('list', { name: 'Whose it is' })).getAllByRole('button');
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Ada Fenwright, Lantern wards: 1 of 2 running', "No one's (not counted)"]);
@@ -152,6 +152,24 @@ describe('the cap that asks first (pp-17)', () => {
     expect(on(t.ada).map((s) => [s.name, s.caster_id])).toEqual([['Lamp ward', null]]);
     expect(on(t.bram)).toHaveLength(1);
     expect(on(t.cole)).toHaveLength(1);
+  });
+
+  // Purpose: a ward put on at the cap whose rest is the GM's alone has no end of its own, and the one toast says both.
+  it('at the cap, a secret length until a rest: the one toast names the ward that ended, then what to take off', async () => {
+    const t = table();
+    const lamp = world.tables.library_entries.find((e) => e.id === 'entry-lamp-ward')!;
+    lamp.data = { ...(lamp.data as Record<string, unknown>), duration: { value: 1, unit: 'rest' }, durationHidden: true };
+    ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
+    ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
+    marching(t);
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ada Fenwright');
+    await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
+    await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Which ward ends?' });
+    await user.click(within(ask).getAllByRole('button', { name: /Mist ward/ })[0]!);
+    expect(await screen.findByText('Mist ward ended for Bram Underhollow. Lamp ward won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+    expect(on(t.ada).map((s) => [s.name, s.until_rest])).toEqual([['Lamp ward', false]]);
   });
 
   // Purpose (#631 ⚑2, ruled A): once "Whose?" is answered, the length's ask starts "Caster's level" at that caster's
@@ -207,7 +225,7 @@ describe('the cap that asks first (pp-17)', () => {
     await user.click(within(ask).getByRole('button', { name: 'Close this and nothing changes: Lamp ward does not go on.' }));
     const closing = await screen.findByRole('dialog', { name: 'If you close this' });
     expect(within(closing).getByText('Close this and nothing changes: Lamp ward does not go on.')).toBeTruthy();
-    await user.click(within(closing).getByRole('button', { name: 'Got it' }));
+    await user.click(within(closing).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'If you close this' })).toBeNull());
     expect(on(t.ada)).toHaveLength(0);
     // No accent and no Got it: only the rows, the ⓘ and ✕.

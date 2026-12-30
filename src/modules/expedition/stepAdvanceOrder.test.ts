@@ -1,11 +1,11 @@
 // What must not change places in a step of time (docs/specs/scene-advance.md, "Order rules get a pair of cases"; #1640),
 // with no screen: one answer is held back or fails, so a wrong order gives a different result. The kinds of step are in
 // stepAdvance.test.ts. Invented names only (hard rule 2). In plain words:
-//   1. The words at the tap and the command come before the travel morning is read (the pair); the days it gives are in
+//   1. The word to the screen and the command come before the travel morning is read (the pair); the days it gives are in
 //      the command's own request.
-//   2. A travel morning that can't be read still moves the clock, and the toast says the travel didn't start.
-//   3. The Undo is in the caller's hands before the command is sent, so an early Undo works, also when a read of the
-//      step throws after the clock has moved.
+//   2. A travel morning that can't be read still moves the clock, and an error says the travel didn't start.
+//   3. The screen hears that the step is sending before the command goes. Next day reads nothing for words it doesn't
+//      say, so no such read can fail it after the clock has moved.
 //   4. An arrival is counted before the step's next read, and never waited for.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetCampaignSetting } from '../../app/campaignSetting.ts';
@@ -50,10 +50,10 @@ describe('the command and the travel morning', () => {
     return { t, did, step, answer };
   }
 
-  // Purpose 1 (the pair, 1): a step that waited for the read would have said and sent nothing yet.
-  it('says the new time and hands the command over while the travel morning is still being read', async () => {
+  // Purpose 1 (the pair, 1): a step that waited for the read would have sent nothing yet.
+  it('tells the screen and hands the command over while the travel morning is still being read', async () => {
     const { t, did, step, answer } = await heldMorning();
-    expect(did).toEqual(['say Fen trek, day 2.', 'send time.advance']);
+    expect(did).toEqual(['sending', 'send time.advance']);
     expect(t.clock()).toBe(0);
     answer();
     await step;
@@ -63,54 +63,43 @@ describe('the command and the travel morning', () => {
   it('the command waits for the days it was handed, so one request moves the clock and starts them', async () => {
     const { t, did, step, answer } = await heldMorning();
     answer();
-    expect(await step).toMatchObject({ result: 'moved', toasts: [{ text: 'Day 2, Leagues 12, 12 unused points lost', undo: true }] });
-    expect(did).toEqual(['say Fen trek, day 2.', 'send time.advance', 'saved time.advance']);
+    expect(await step).toMatchObject({ result: 'moved', toasts: [] });
+    expect(did).toEqual(['sending', 'send time.advance', 'saved time.advance']);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
   });
 
   // Purpose 2.
-  it('a travel morning that can’t be read still moves the clock, and the toast says the travel didn’t start', async () => {
+  it('a travel morning that can’t be read still moves the clock, and an error says the travel didn’t start',async () => {
     const { t, advance } = await trek();
     const got = await advanceStep({ ...advance, handedIn: { ...advance.handedIn, travelMorning: () => Promise.reject(new Error('Failed to fetch')) } });
-    expect(got).toMatchObject({ result: 'moved', toasts: [{ text: "Fen trek, day 2. The day's travel didn't start: the travel couldn't be read.", undo: true }] });
+    expect(got).toMatchObject({ result: 'moved', toasts: [{ text: "The day's travel didn't start: the travel couldn't be read.", error: true, undo: false }] });
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 0']]);
   });
 });
 
-describe('the early Undo', () => {
+describe('the send and the reads after it', () => {
   // Purpose 3.
-  it('is given with the words at the tap, before the command is sent, and is the Undo the step gives back', async () => {
-    const { t, s, advance } = await trek();
-    const order: string[] = [];
-    let early: Parameters<typeof advance.sending>[1] | null = null;
-    const got = await advanceStep({
-      ...advance,
-      sending: (words, undo) => {
-        early = undo;
-        order.push(`given with ${words}`);
-      },
-      run: (command, input) => {
-        order.push(`sent ${command.name}`);
-        return advance.run(command, input);
-      },
-    });
-    expect(order).toEqual(['given with Fen trek, day 2.', 'sent time.advance']);
-    expect(got.result === 'moved' && got.undo).toBe(early);
-    await s.undo(early!);
-    expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
+  it('says that it is sending before the command goes, never after', async () => {
+    const { advance, did } = await trek();
+    await advanceStep(advance);
+    expect(did).toEqual(['sending', 'send time.advance', 'saved time.advance']);
   });
 
-  // Purpose 3: the travel days as they started are the step's one read after its answer.
-  it('still takes the step back when a read of the step throws after the clock has moved', async () => {
-    const { t, s, advance, early } = await trek();
+  // Purpose 3 (the pair): Next day has no toast to word (pts-14), so it never reads the days as they started; Advance by
+  // words its toast from that read, and fails with it.
+  it('Next day never waits on the words of the day; Advance by, which says them, does', async () => {
+    const { t, s, advance } = await trek();
     const words = () => {
       throw new Error('Failed to fetch');
     };
     const travelMorning = async (at: number) => ({ ...(await advance.handedIn.travelMorning!(at))!, words });
-    await expect(advanceStep({ ...advance, handedIn: { ...advance.handedIn, travelMorning } })).rejects.toThrow('Failed to fetch');
-    expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
-    await s.undo(early()!);
+    const got = await advanceStep({ ...advance, handedIn: { ...advance.handedIn, travelMorning } });
+    if (got.result !== 'moved') throw new Error(`expected a move, got ${got.result}`);
+    expect([t.clock(), t.travelDays(), got.toasts]).toEqual([DAY, ['1: 1'], []]);
+    await s.undo(got.undo);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
+    const { advance: by } = await s.asking({ step: 'advanceBy', by: { value: 1, unit: 'day' }, title: '1 day' });
+    await expect(advanceStep({ ...by, handedIn: { ...by.handedIn, travelMorning } })).rejects.toThrow('Failed to fetch');
   });
 });
 
@@ -131,7 +120,7 @@ describe('the arrival', () => {
     });
     const got = await advanceStep({ ...advance, handedIn: { ...advance.handedIn, count } });
     expect(got.result).toBe('moved');
-    expect(did).toEqual(['say nothing', 'send place.moveOn', 'saved place.moveOn', 'count']);
+    expect(did).toEqual(['sending', 'send place.moveOn', 'saved place.moveOn', 'count']);
     expect(count.mock.calls[0]![3]).toEqual({ campaignId: t.campaign, placeId: 'place-market', group: 1 });
   });
 });

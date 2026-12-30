@@ -30,8 +30,10 @@ interface Scene {
   doors: Line[];
   /** The indexes of the doors not found yet. */
   unfound: number[];
-  cleared: number[][] | 'whole';
+  cleared: number[][];
 }
+/** Every square of the picture. */
+const ALL = Array.from({ length: 32 }, (_, i) => [i % 8, Math.floor(i / 8)]);
 
 /** A wall across the picture's middle, and the secret door from (2, 2) to (3, 2) in it; only the squares over it clear. */
 const STRAIGHT: Scene = {
@@ -95,9 +97,9 @@ test('a found secret door stays as the picture prints it', async ({ page }) => {
 // Purpose 4: past one end of the door there is no wall to take (a room's corner: the wall turns down there; the
 // picture's edge: nothing at all; another door: its own print), so the whole door is painted from the other end.
 const ONE_END: { name: string; scene: Scene }[] = [
-  { name: 'at a room’s corner', scene: { ...STRAIGHT, drawn: [[100, 88, 300, 24], [88, 88, 24, 112]], walls: [[[2, 2], [8, 2]], [[2, 2], [2, 4]]], cleared: 'whole' } },
-  { name: 'at the picture’s edge', scene: { ...STRAIGHT, marks: [[0, 86, 50, 28]], doors: [[[0, 2], [1, 2]]], cleared: 'whole' } },
-  { name: 'beside another printed door', scene: { ...STRAIGHT, marks: [[100, 86, 50, 28], [150, 86, 50, 28]], doors: [[[2, 2], [3, 2]], [[3, 2], [4, 2]]], unfound: [0, 1], cleared: 'whole' } },
+  { name: 'at a room’s corner', scene: { ...STRAIGHT, drawn: [[100, 88, 300, 24], [88, 88, 24, 112]], walls: [[[2, 2], [8, 2]], [[2, 2], [2, 4]]], cleared: ALL } },
+  { name: 'at the picture’s edge', scene: { ...STRAIGHT, marks: [[0, 86, 50, 28]], doors: [[[0, 2], [1, 2]]], cleared: ALL } },
+  { name: 'beside another printed door', scene: { ...STRAIGHT, marks: [[100, 86, 50, 28], [150, 86, 50, 28]], doors: [[[2, 2], [3, 2]], [[3, 2], [4, 2]]], unfound: [0, 1], cleared: ALL } },
 ];
 for (const { name, scene } of ONE_END) {
   test(`a printed secret door ${name} is wall all along`, async ({ page }) => {
@@ -110,7 +112,7 @@ for (const { name, scene } of ONE_END) {
 // stays whole up to the door's own wall, on both its sides.
 test('a wall that meets a printed secret door’s end stays whole', async ({ page }) => {
   expect(await copyOf(page, ONE_END[0]!.scene, [[92, 113], [102, 113]], '1593-players-copy-corner')).toEqual({ red: 0, at: [WALL, WALL] });
-  const thin: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 100, 4, 100]], walls: [[[0, 2], [8, 2]], [[2, 2], [2, 4]]], cleared: 'whole' };
+  const thin: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 100, 4, 100]], walls: [[[0, 2], [8, 2]], [[2, 2], [2, 4]]], cleared: ALL };
   expect(await copyOf(page, thin, [[99, 108], [101, 113], [92, 108], [110, 108], [125, 100]], '1593-players-copy-thin-wall-beside')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, FLOOR, WALL] });
 });
 
@@ -118,7 +120,7 @@ test('a wall that meets a printed secret door’s end stays whole', async ({ pag
 // as a line where walls are lines, and as rock on the far side where the picture fills the rock. Where the corridor
 // runs on past the door, both halves of the door take the same side.
 test('a printed secret door across a corridor is wall, not an opening', async ({ page }) => {
-  const scene: Scene = { ...STRAIGHT, drawn: [[96, 100, 8, 100], [146, 100, 8, 100]], walls: [[[2, 2], [2, 4]], [[3, 2], [3, 4]]], cleared: 'whole' };
+  const scene: Scene = { ...STRAIGHT, drawn: [[96, 100, 8, 100], [146, 100, 8, 100]], walls: [[[2, 2], [2, 4]], [[3, 2], [3, 4]]], cleared: ALL };
   expect(await copyOf(page, scene, [[115, 100], [135, 100], [125, 110], [98, 113], [102, 110]], '1593-players-copy-corridor-end')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, WALL, WALL] });
   const rock: Scene = { ...scene, drawn: [[0, 0, 400, 100], [0, 100, 100, 100], [150, 100, 250, 100]] };
   expect(await copyOf(page, rock, [[115, 95], [135, 95], [125, 105]])).toEqual({ red: 0, at: [WALL, WALL, FLOOR] });
@@ -130,7 +132,7 @@ test('a printed secret door across a corridor is wall, not an opening', async ({
 
 // Purpose 4: where a thin wall crosses the door's thin wall at the door's end, both walls stay whole.
 test('two thin walls that cross at a printed secret door’s end stay whole', async ({ page }) => {
-  const scene: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 0, 4, 200]], walls: [[[0, 2], [8, 2]], [[2, 0], [2, 4]]], cleared: 'whole' };
+  const scene: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 0, 4, 200]], walls: [[[0, 2], [8, 2]], [[2, 0], [2, 4]]], cleared: ALL };
   const onWalls: [number, number][] = [[93, 100], [97, 100], [103, 100], [106, 100], [125, 100], [100, 90], [100, 96], [100, 104], [100, 110]];
   expect(await copyOf(page, scene, onWalls, '1593-players-copy-crossing')).toEqual({ red: 0, at: onWalls.map(() => WALL) });
 });
@@ -157,11 +159,13 @@ test('the Players’ view shows the picture with the secret door painted over', 
   const map = dialog.locator('img[alt$=", the map"]');
   await expect(map).toBeVisible();
   await dialog.getByRole('switch', { name: 'Players’ view' }).click();
-  await expect(dialog.locator('.big-map__painted')).toHaveCount(2);
+  // Three pieces: the door's two halves, and over them the wall's own on the side where no other wall turns away.
+  await expect(dialog.locator('.big-map__painted')).toHaveCount(3);
   await page.screenshot({ path: 'test-results/layout-screens/1593-players-view.png' });
   await dialog.getByRole('switch', { name: 'Players’ view' }).click();
-  // The dark, the grid lines, the doors and the marker lie over the picture: taken away, so only the picture shows.
-  await page.addStyleTag({ content: '.big-map__dim, .big-map__over > rect, .big-map__door, .big-map__room, .big-map__marker { display: none !important; }' });
+  // The dark, the grid lines, the doors, the lines, the numbers and the markers lie over the picture: taken away, so only
+  // the picture shows.
+  await page.addStyleTag({ content: '.big-map__dim, .big-map__over > rect, .door-mark, .door-mark__gap, .gm-map__marks, .gm-map__marker { display: none !important; }' });
   /** How many red pixels the screen shows of the map. */
   const redShown = async () => {
     const shot = (await map.screenshot()).toString('base64' as never);
@@ -181,7 +185,7 @@ test('the Players’ view shows the picture with the secret door painted over', 
   const toggle = dialog.getByRole('switch', { name: 'Players’ view' });
   expect(await redShown()).toBeGreaterThan(50);
   await toggle.click();
-  await expect(dialog.locator('.big-map__painted')).toHaveCount(2);
+  await expect(dialog.locator('.big-map__painted')).toHaveCount(3);
   expect(await redShown()).toBe(0);
   await toggle.click();
   await expect(dialog.locator('.big-map__painted')).toHaveCount(0);

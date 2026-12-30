@@ -133,6 +133,26 @@ describe('a find (K28; K16b writes its events)', () => {
   });
 });
 
+describe('treasure given from a place to someone outside the party (#1732)', () => {
+  const gone = (after: Record<string, unknown>) =>
+    event('find.giveOutside', { targetTable: 'place_units_gone', before: null, after: { place_id: 'place-weirs', name: 'Reed arrows', coin: null, given_to: 'Old Marrow', ...after } });
+  const gm: LogNames = { ...names, me: 'user-priya' };
+
+  // Purpose: the GM's line names the thing, the person and the place; a stack taken from several rows of the hoard reads
+  // as one count, and one thing reads without a count.
+  it('reads "You gave <thing> to <person>, at <place>."', () => {
+    expect(say([gone({ row_key: '0:thing', qty: 5 })], gm)).toBe('You gave Reed arrows ×5 to Old Marrow, at the Eel Weirs.');
+    expect(say([gone({ row_key: '0:thing', qty: 5 }), gone({ row_key: '3:thing', qty: 2 })], gm)).toBe('You gave Reed arrows ×7 to Old Marrow, at the Eel Weirs.');
+    expect(say([gone({ row_key: '0:thing', qty: 1 })], gm)).toBe('You gave Reed arrows to Old Marrow, at the Eel Weirs.');
+  });
+
+  // Purpose: coin reads by its amount in the setting's words, each coin of the row; a coin the names don't know by its key.
+  it('reads each coin by its amount', () => {
+    const coins = [gone({ row_key: '2:coin', coin: 'heron', qty: 10, name: '40 herons' }), gone({ row_key: '2:coin', coin: 'gull', qty: 2, name: '40 herons' })];
+    expect(say(coins, gm)).toBe('You gave 10 herons, 2 gull to Old Marrow, at the Eel Weirs.');
+  });
+});
+
 describe('a find for a reader not shown the place (the lead, 2026-11-14)', () => {
   // Purpose: a reader whose group hasn't been shown the place reads the line without where it was found: "Your GM gave
   // Wren Glow wand." (their names hold no such place); never the place's or the hoard's name, nor their ids.

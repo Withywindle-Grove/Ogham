@@ -1,10 +1,11 @@
 // Calls to adventure for the GM (dec-12 piece B; ruled mc-61 to mc-64, 2026-11-12; pictures 03-01, 03-02, 03-03,
 // 03-03b, 03-03c, 03-10, 03-11, 03-12, 03-14, 03-15 on the branch design-december-mockups, approved 2026-11-12):
 //   CallsLine, on the GM's card of the place the party is in, a line of its own: the hook's mark, "Calls to
-//     adventure", and what is left to give at the right ("6 of 17 sent", across every adventure). Not drawn at all
-//     while no attached adventure has a hook (frame 11).
+//     adventure", and what is left to give at the right ("6 of 17 sent", across every pack). Not drawn at all
+//     while no pack in the campaign has a hook (frame 11).
 //   The sheet it opens (a Dialog, closed by its ✕; ds-9):
 //     the adventures, one row each with "1 of 5 sent" or "All sent" (frame 2); skipped when there is one (mc-62);
+//       below them the setting rules and homebrew that have hooks or rumours, each kind under its heading (#2087);
 //     an adventure's hooks (frame 2b): its mark, its name, "Pays …", "From <giver>, at <place>", and a sent one's
 //       "Sent to the party, day 1"; it keeps its chevron (it can be sent again to someone else);
 //     a hook (frame 3): its words in the book's paragraphs, "Pays" and "Given by" as labelled lines, the source line,
@@ -31,18 +32,20 @@
 // (frame 6): its words, Character or Party as for a hook, and the truth's mark with the crossed eye, which is never
 // sent. Giving (rumour.give) acts at once; the row's "Heard by …" says it, with the log's Undo and no toast (92-7);
 // only the row's words leave the GM's library.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { readClock } from '../modules/expedition/clock.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import type { StoredHook } from '../modules/library/adventureHooks.ts';
+import { KIND_GROUPS } from '../modules/library/libraryList.ts';
 import {
   alreadySent,
   alreadyWords,
   hookNameProblem,
   hookRowLines,
+  KIND_ORDER,
   loadCalls,
   loadHearers,
   sendHook,
@@ -73,19 +76,24 @@ import { Icon } from '../ui/icons.tsx';
 import { ListRow, OptionRow, RowList, SkeletonRows, SourceLine } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { useLogVersion } from './campaignLog.tsx';
+import { useLogVersion, useVersionOf } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import './CallsToAdventure.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { onScreen } from '../ui/onScreen.ts';
 import { sayFailed } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
-/** The calls to adventure, reloaded whenever the log moves (a send, an Undo, a pack attached). */
+/**
+ * The calls to adventure, read again after a line that can change them (a send, an Undo, a pack attached; #2342), and
+ * with the next line after a read that failed.
+ */
 function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
+  const lines = useVersionOf('calls');
   const logVersion = useLogVersion();
   const [calls, setCalls] = useState<{ key: string; calls: Calls | 'error' } | null>(null);
-  const key = `${campaignId}:${logVersion}:${bump}`;
+  const key = `${campaignId}:${lines}:${bump}:${calls?.calls === 'error' ? logVersion : ''}`;
   useEffect(() => {
     let live = true;
     void loadCalls(db, campaignId).then((found) => live && setCalls({ key, calls: found ?? 'error' }));
@@ -112,8 +120,8 @@ const placeWords = (key: string | null, name: string) =>
     .join(' ');
 
 /**
- * Whether the calls line shows here (B19; p2p-15, ⚑ 8): in a settlement whenever an adventure has a hook or a rumours
- * table; anywhere else only where a hook of that place's own adventure is given by a person there (its `giverNpcId`,
+ * Whether the calls line shows here (B19; p2p-15, ⚑ 8): in a settlement whenever a pack has a hook or a rumours
+ * table; anywhere else only where a hook of that place's own pack is given by a person there (its `giverNpcId`,
  * whose `locationId` is this place). The importer keeps the giver's place as its words, key and name, not its id
  * (`giverOf`, adventureHooks.ts), so the place is matched by those words within the same pack. A hook with no giver, a
  * giver somewhere else, or a place typed by hand: no line.
@@ -127,7 +135,7 @@ export function callsLineShows(adventures: readonly Adventure[], at: CallsAt): b
 }
 
 /**
- * The line on the place's card (mc-61) and the sheet it opens. Nothing while no adventure has a hook; with `at`, nothing
+ * The line on the place's card (mc-61) and the sheet it opens. Nothing while no pack has a hook or a rumour; with `at`, nothing
  * where `callsLineShows` says no (without it: the settlement's card, which PartyGroups draws only in a settlement).
  */
 export function CallsLine({ db, user, campaign, placeName, at, onBlocked }: { db: Db; user: CurrentUser; campaign: OpenCampaign; placeName: string; at?: CallsAt; onBlocked?: () => void }) {
@@ -278,17 +286,13 @@ function CallsSheetSteps({
     setView({ at: 'rumours', packId: table.packId, tableId: table.id });
   }
 
-  // The way back from a rumours sheet and from the character step (TW9, TW9b, approved ap-12; the step: wh-1): the link under its title,
-  // "‹ <where it came from>", in the link style (`button-quiet`, a 44 px tap), in place of a Back button in the foot.
-  const wayBack = (to: View, where: string) => (
-    <button type="button" className="button-quiet calls__way-back" aria-label={`Back to ${where}`} onClick={() => setView(to)}>
-      {`‹ ${where}`}
-    </button>
-  );
+  // The way back from a rumours sheet and from the character step (wh-1): the pop-up's one Back, in its head (prt-7),
+  // spoken "Back to <where it came from>".
+  const wayBack = (to: View, where: string) => ({ onBack: () => setView(to), backTo: where });
 
   // Back at the foot of B's sheets (the adventures' list, an adventure, a hook).
   const back = (to: View) => (
-    <div className="calls__foot">
+    <div className="dialog__actions">
       <button type="button" className="button-secondary" onClick={() => setView(to)}>
         Back
       </button>
@@ -296,11 +300,10 @@ function CallsSheetSteps({
   );
 
   // Which character (SC-1 for a hook; the same step for a rumour): the characters in play; a tap sends at once. The
-  // way back is the link under the title to where it came from (wh-1; page 19's TW9b, ap-12), for a hook and a rumour alike.
+  // way back is the Back in the head, to where it came from (wh-1, prt-7), for a hook and a rumour alike.
   const whoStep = (from: string, onPick: (actorId: string) => void, backTo: View) => (
-    <Dialog label="Who hears it?" onClose={onClose}>
+    <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack(backTo, from)}>
       {tip}
-      {wayBack(backTo, from)}
       {hearers === null ? (
         <SkeletonRows rows={3} label="Loading the characters" />
       ) : hearers.length === 0 ? (
@@ -322,11 +325,21 @@ function CallsSheetSteps({
     return (
       <Dialog label="Calls to adventure" onClose={onClose}>
         <p className="calls__kicker">{placeName}</p>
-        <RowList label="Adventures">
-          {calls.adventures.map((a) => (
-            <ListRow key={a.packId} title={a.name} value={a.hooks.length > 0 ? sentWords(sentCount([a], calls.sends), true) : undefined} onOpen={() => setView({ at: 'hooks', packId: a.packId })} />
-          ))}
-        </RowList>
+        {/* The adventures, then the other packs under their kind's heading (#2087); the adventures alone need none. */}
+        {KIND_ORDER.map((kind) => {
+          const packs = calls.adventures.filter((a) => a.kind === kind);
+          const title = KIND_GROUPS.find((group) => group.kind === kind)!.title;
+          return packs.length === 0 ? null : (
+            <Fragment key={kind}>
+              {calls.adventures.some((a) => a.kind !== 'adventure') && <h3 className="calls__heading">{title}</h3>}
+              <RowList label={title}>
+                {packs.map((a) => (
+                  <ListRow key={a.packId} title={a.name} value={a.hooks.length > 0 ? sentWords(sentCount([a], calls.sends), true) : undefined} onOpen={() => setView({ at: 'hooks', packId: a.packId })} />
+                ))}
+              </RowList>
+            </Fragment>
+          );
+        })}
       </Dialog>
     );
   }
@@ -336,7 +349,7 @@ function CallsSheetSteps({
     // An adventure detached while the sheet was open: the list again, or the sheet closes with nothing to show.
     return (
       <Dialog label="Calls to adventure" onClose={onClose}>
-        <p className="calls__line">That adventure isn't attached any more.</p>
+        <p className="calls__line">It has left this campaign.</p>
         {!single && back({ at: 'adventures' })}
       </Dialog>
     );
@@ -418,9 +431,8 @@ function CallsSheetSteps({
     const table = adventure.rumours.find((t) => t.id === view.tableId);
     if (!table) {
       return (
-        <Dialog label="Rumours" onClose={onClose}>
-          {wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}
-          <p className="calls__line">That table of rumours isn't in its adventure any more.</p>
+        <Dialog label="Rumours" onClose={onClose} {...wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}>
+          <p className="calls__line">That table of rumours isn't in this campaign any more.</p>
         </Dialog>
       );
     }
@@ -431,8 +443,7 @@ function CallsSheetSteps({
       const rows = shownAll ? table.rows : table.rows.slice(0, RUMOURS_SHOWN);
       const more = table.rows.length - rows.length;
       return (
-        <Dialog label="Rumours" onClose={onClose}>
-          {wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}
+        <Dialog label="Rumours" onClose={onClose} {...wayBack({ at: 'hooks', packId: adventure.packId }, adventure.name)}>
           <div className="rumour-table">
               <BookTapHead
                 title={table.name}
@@ -488,8 +499,7 @@ function CallsSheetSteps({
     const row = table.rows.find((r) => r.min === view.min && r.max === view.max);
     if (!row) {
       return (
-        <Dialog label="Who hears it?" onClose={onClose}>
-          {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
+        <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
           <p className="calls__line">That rumour isn't in its table any more.</p>
         </Dialog>
       );
@@ -499,9 +509,8 @@ function CallsSheetSteps({
     if (view.at === 'rumourWho') return whoStep(kicker, (actorId) => void give(table, row, actorId), { at: 'rumour', ...rowView });
     // Frame 6: the rumour's words, Character or Party, and its truth's mark, which stays behind.
     return (
-      <Dialog label="Who hears it?" onClose={onClose}>
+      <Dialog label="Who hears it?" firstRow={null} onClose={onClose} {...wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}>
         {tip}
-        {wayBack({ at: 'rumours', packId: adventure.packId, tableId: table.id }, table.name)}
         <p className="rumour-words">{`“${row.words}”`}</p>
         <div className="calls__answers">
           <ButtonGroup>
@@ -530,7 +539,7 @@ function CallsSheetSteps({
   if (!hook) {
     return (
       <Dialog label={adventure.name} onClose={onClose}>
-        <p className="calls__line">That call to adventure isn't in its adventure any more.</p>
+        <p className="calls__line">That call to adventure isn't in this campaign any more.</p>
         {back({ at: 'hooks', packId: adventure.packId })}
       </Dialog>
     );
@@ -551,7 +560,7 @@ function CallsSheetSteps({
       <Icon name="edit" size={22} />
     </button>
   );
-  const giver = hook.giver ? [hook.giver.role ? `${hook.giver.name}, ${hook.giver.role}` : hook.giver.name, hook.giver.place ? `at ${hook.giver.place}` : ''].filter(Boolean).join(', ') : '';
+  const giver = plainLinks(hook.giver ? [hook.giver.role ? `${hook.giver.name}, ${hook.giver.role}` : hook.giver.name, hook.giver.place ? `at ${hook.giver.place}` : ''].filter(Boolean).join(', ') : '');
   return (
     <Dialog label={hook.name} onClose={onClose} headAction={quill}>
       {tip}
@@ -577,7 +586,7 @@ function CallsSheetSteps({
           )}
         </dl>
       )}
-      <SourceLine>{`From your adventure: ${adventure.name}.`}</SourceLine>
+      <SourceLine>{`From your ${adventure.kind}: ${adventure.name}.`}</SourceLine>
       <h3 className="calls__question">Who hears it?</h3>
       <div className="calls__answers">
         <ButtonGroup>
@@ -635,7 +644,7 @@ function EditWords({ hook, words, onUse, onCancel, onClose }: { hook: StoredHook
             Back to the book's words
           </button>
         </div>
-        <div className="calls__foot">
+        <div className="dialog__actions">
           {/* #1133 R3-3 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary" onClick={onCancel}>
             <Icon name="cancel" size={20} />

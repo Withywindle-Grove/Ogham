@@ -3,50 +3,10 @@
 // room, with the reason in bold and, where there is one, a second line. No timer and no bar. The next tap anywhere
 // closes it, and that tap does nothing else; Escape closes it; it goes when its button leaves the page. A screen reader
 // hears it as a status at once. Opened by `useBlockedSheet`'s `explain` when the caller gives the tapped button.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { onScreen } from './onScreen.ts';
+import { useAnchored } from './useAnchored.ts';
 import './ButtonTip.css';
-
-interface Box {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  bottom: number;
-  right: number;
-}
-
-/**
- * Where the pop-up stands: above the button when the tip fits between the screen's top margin and the button, else
- * below it; its left edge at the button's, kept inside the margins; `point` is where its pointer stands from its left
- * edge, aimed at the button's middle.
- */
-export function tipPlace({
-  button,
-  tip,
-  view,
-  margin,
-  gap,
-}: {
-  button: Box;
-  tip: { width: number; height: number };
-  view: { width: number; height: number };
-  margin: number;
-  gap: number;
-}): { side: 'above' | 'below'; top: number; left: number; point: number } {
-  const above = button.top - gap - tip.height >= margin;
-  const top = above ? button.top - gap - tip.height : button.bottom + gap;
-  const left = Math.max(margin, Math.min(button.left, view.width - margin - tip.width));
-  const point = button.left + button.width / 2 - left;
-  return { side: above ? 'above' : 'below', top, left, point };
-}
-
-/** Read a length token (a `px` custom property) from the page, or the fallback where nothing is laid out. */
-function tokenPx(name: string, fallback: number): number {
-  const read = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-  return Number.isFinite(read) ? read : fallback;
-}
 
 /** The reason in bold and the second line: the pop-up's words, shared by the live part and its still specimen. */
 function TipWords({ title, why }: { title: string; why: string }) {
@@ -75,30 +35,7 @@ const CLICK_WAIT_MS = 600;
 
 export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<ReturnType<typeof tipPlace> | null>(null);
-
-  useLayoutEffect(() => {
-    const place = () => {
-      const tip = card.current;
-      if (!tip) return;
-      const box = tip.getBoundingClientRect();
-      const next = tipPlace({
-        button: anchor.getBoundingClientRect(),
-        tip: { width: box.width, height: box.height },
-        view: { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight },
-        margin: tokenPx('--gutter', 16),
-        gap: tokenPx('--space-3', 12),
-      });
-      setAt((was) => (was && was.side === next.side && was.top === next.top && was.left === next.left && was.point === next.point ? was : next));
-    };
-    place();
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
-    return () => {
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
-    };
-  }, [anchor, title, why]);
+  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`);
 
   useEffect(() => {
     // The next tap anywhere closes it and does nothing else: its press and its click are taken before the page hears them.
@@ -147,28 +84,24 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
       e.stopPropagation();
       onClose();
     };
-    // It never points at nothing: when its button leaves the page, or its kept tab hides, it goes too.
-    const watch = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => !onScreen(anchor) && onClose()) : null;
-    watch?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'inert'] });
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('keydown', key, true);
     return () => {
-      watch?.disconnect();
       document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('keydown', key, true);
       // A swallow already armed lives on until its click has gone by (the pop-up closes at the press, before it).
       if (!swallowing) stopSwallowing();
     };
-  }, [anchor, onClose]);
+  }, [onClose]);
 
   // cs-45: portalled out of any kept tab. While its button's tab is hidden it is not drawn at all: callers open it only
-  // for a button `onScreen`, and it closes as soon as the tab hides (the watch above), so it never stands over another tab.
+  // for a button `onScreen`, and it closes as soon as the tab hides (`useAnchored`), so it never stands over another tab.
   return createPortal(
     <div
       ref={card}
       className="button-tip"
-      data-side={at?.side ?? 'above'}
-      style={at ? { top: `${at.top}px`, left: `${at.left}px`, ['--button-tip-point' as string]: `${at.point}px` } : { visibility: 'hidden' }}
+      data-side={side}
+      style={style}
     >
       <TipWords title={title} why={why} />
     </div>,

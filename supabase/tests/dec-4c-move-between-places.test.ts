@@ -18,7 +18,7 @@
 //   * the words (ruled by the lead, 2026-11-11): a player reads "The party moved on: N turns." or, the place shown,
 //     "The party moved to <players' name>: N turns."; never "moved the clock on". An undone move says so: the GM
 //     reads both places, a player "The party went back." or "The party is back at <name>.";
-//   * a split party is refused with the words to join up first, and moves once joined up again;
+//   * a split party is refused with the words to join up first, and moves once joined up again (the app's own count too, #2179);
 //   * a move from an old copy of the clock is refused whole (the place doesn't move either); a repeat of the same
 //     request changes nothing more; a place of another campaign, no expedition, or turns that don't fit are refused;
 //   * the logged command and the Undo lists match the app's.
@@ -32,10 +32,11 @@ import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef } from '../../src/modules/characters/commands.ts';
 import { lightLight, toCharacterLight, type CharacterLight, type LightOption } from '../../src/modules/expedition/lightPlay.ts';
 import { moveOn, type MoveOnInput } from '../../src/modules/expedition/placeMove.ts';
-import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp, loadGroupsInPlay } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTimeBy, latestClockMove, startExpedition, toClock, type Clock } from '../../src/modules/expedition/play.ts';
 import { addStatus, toCharacterStatus, type CharacterStatus, type NewStatus } from '../../src/modules/expedition/statusPlay.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -93,8 +94,8 @@ async function freshTable(): Promise<Table> {
   const refOf = (name: string) => toCharacterRef(made.find((row) => row.name === name) as Parameters<typeof toCharacterRef>[0]);
   const reed = refOf('Reed the Ferrywarden');
   const moss = refOf('Moss of the Bog Lights');
+  const stair = await placeWithPack(world.admin, world.gm.id, campaignId, START);
   await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: START }));
-  const stair = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('name', START).single()).id as string;
   const gallery = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: THERE, players_name: THERE_FOR_PLAYERS }).select('id').single()).id as string;
   must(await world.admin.from('place_notes').insert({ id: gallery, campaign_id: campaignId }).select());
   const line = must(
@@ -299,7 +300,9 @@ describe('one Undo', () => {
   it('a place visited before starts with what was shown at the end of its last visit, in the same line; Undo takes those shows back', async () => {
     const t = await freshTable();
     const [first] = await visitOf(t.campaignId);
-    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: t.stair, kind: 'description', text: 'Wet steps going down.' }));
+    // The look of a hazard of the pack: a piece with an eye, the kind a return visit shows again (#2019).
+    await giveLooks(world.admin, t.stair, ['Wet steps going down.']);
+    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: t.stair, kind: 'hazard', text: 'Wet steps going down.' }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: { id: first!.id }, piece: { id: pieceId } }));
     await ok(as(world.gm, moveOn, await rowing(t, 1)));
     const requestId = crypto.randomUUID();
@@ -456,7 +459,13 @@ describe('a split party (ruled by the lead, 2026-11-11)', () => {
     expect((await visitOf(t.campaignId)).map((v) => v.place_id)).toEqual([t.stair]);
     expect((await clockOf(t.campaignId)).seconds).toBe(0);
     expect(await movesOf(t.campaignId)).toEqual([]);
+    // What Move on counts before it sends anything (#2179): the group that joined up keeps its visit open, and is not counted.
+    const openVisits = async () => (must(await world.gm.db.from('group_places').select('group_number').eq('campaign_id', t.campaignId).eq('undone', false).eq('moved_on', false).order('group_number')) as { group_number: number }[]).map((v) => v.group_number);
+    const counted = async () => [...(await loadGroupsInPlay(asDb(world.gm), t.campaignId, await openVisits()))!];
+    expect(await counted()).toEqual([1, group]);
     await ok(as(world.gm, joinUp, { campaignId: t.campaignId, together: true, from: group, into: 1 }));
+    expect(await openVisits()).toEqual([1, group]);
+    expect(await counted()).toEqual([1]);
     await ok(as(world.gm, moveOn, await rowing(t, 1)));
     expect((await visitOf(t.campaignId)).map((v) => v.place_id)).toEqual([t.gallery]);
   });

@@ -11,7 +11,7 @@ import { loadCharacterSheet, type SheetCharacter } from '../core/characterSheet.
 import { loadCompanies } from '../core/companies.ts';
 import { loadOpenNotesAbout } from '../core/notes.ts';
 import type { Db } from '../core/supabase.ts';
-import { advancementOf, nextLevelXp } from '../modules/characters/advancement.ts';
+import { advancementOf } from '../modules/characters/advancement.ts';
 import { traitsOf } from '../modules/characters/bonuses.ts';
 import { abilityKeys, raceAsPlayed } from '../modules/characters/creation.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
@@ -25,17 +25,18 @@ import { columnFigure, columnKinds, scoreModifier } from '../modules/characters/
 import { movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFields, everySkill, savesOf, skillsOf } from '../modules/characters/play.ts';
 import { type CharacterPlay, loadCharacterPlay, slotsOf } from '../modules/characters/playState.ts';
-import { attackFigures } from '../modules/characters/sheetCombat.ts';
-import { spellBookOf } from '../modules/characters/spellBook.ts';
+import { attackFigures, nextLevelXp } from '../modules/characters/sheetCombat.ts';
+import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { classAsCast } from '../modules/characters/spellListPick.ts';
 import { traitGroups } from '../modules/characters/traitChips.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { type CharacterLight, lightState, loadClockNow, loadLight } from '../modules/expedition/lightPlay.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { isTreasure, loadSpeed } from '../modules/inventory/encumbrance.ts';
 import { isWeaponCategory } from '../modules/inventory/equipWarnings.ts';
 import { type InventoryLine, loadInventory, loadInventorySettings } from '../modules/inventory/inventory.ts';
-import { carrierLines, carrierLoad, isContainer, isTiny, rowWeight, shownName, sparkShown, wornText } from '../modules/inventory/packView.ts';
+import { carrierLines, isContainer, isTiny, rowWeight, shownName, sparkShown, wornText } from '../modules/inventory/packView.ts';
 import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { type Coins, readPurse } from '../modules/inventory/purse.ts';
 import { readTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
@@ -47,7 +48,7 @@ import { type PrintedSheet, readPrintedSheet } from '../modules/library/printedS
 import { type CampaignSetting, settingInPlay } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { loadCampaignPacksAndEntries, type PacksAndEntries } from './campaignSetting.ts';
-import { acStyleOf, attackStyleOption, characterFigures, scoresOf } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, scoresOf, titleOf } from './fromSetting.ts';
 import { traitWords } from './traitWords.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { wornGearOf } from './wornGear.ts';
@@ -191,7 +192,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   say('name', character.name);
   say('class', figures.className);
   say('race', figures.shownRace);
-  say('title', typeof filled.title === 'string' ? filled.title : '');
+  say('title', titleOf(figures));
   say('company', company);
   say('level', level);
   say('hp', character.hpCurrent);
@@ -206,7 +207,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
       if (column !== 'range') say(`abilityModifiers.${key}.${column}`, columnFigure(value, kinds[column]));
     }
   }
-  for (const { key, value } of savesOf(filled, rulesSets, figures.notes)) say(`saves.${key}`, value);
+  for (const { key, value } of savesOf(filled, rulesSets, figures.notes, figures.typed)) say(`saves.${key}`, value);
 
   // The fight: armour class and attack as the Player tab's two tiles (acShown, attackFigures).
   const combat = combatFields(fieldDefs);
@@ -234,12 +235,12 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   const { xpTable } = figures.explaining;
   const advancement = advancementOf({ xp: character.xp ?? null, level, xpTable, klass, rulesSets, scores, shortName, title: filled.title, xpBonuses: figures.xpBonuses });
   say('xp', number(character.xp));
-  say('xpNext', number(nextLevelXp(xpTable, level)));
+  say('xpNext', number(nextLevelXp(level, xpTable)));
   say('xpBonus', advancement.experience?.value);
 
   // The things, the load and the speed: the Pack tab's functions.
   const { encumbrance } = setting;
-  const load = carrierLoad(lines, character.id, encumbrance, mode, treasureSwitch, purse);
+  const { load } = readCarried({ campaign: characterLoad(encumbrance, mode, character.id, treasureSwitch), lines, carrierId: character.id, purse, scores: character });
   if (load.mode !== 'none') {
     say('load', number(load.load));
     say('coinLoad', number(load.coins ?? 0));
@@ -259,7 +260,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   for (const { key, value, unit } of [...movement.more, ...movement.rows]) say(key, unit ? value.slice(0, -unit.length) : value);
 
   // The skills: one list, and each skill's number for a box of its own ("2" of "2-in-6").
-  const skills = skillsOf(filled, klass, figures.notes, rulesSets, { race, raceRef: character.raceRef, bests: figures.bests });
+  const skills = skillsOf(filled, klass, figures.skillTargets, rulesSets, { race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
   for (const { code, shown } of everySkill(skills)) say(`skills.${code}`, /\d+%?/.exec(shown)?.[0] ?? shown);
 
   const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
@@ -287,7 +288,7 @@ function spellsOf(character: PlayersCharacter['character'], setting: CampaignSet
     klass: classAsCast(classEntry, character.creation),
     race: raceAsPlayed(entryByRef(setting.all, 'race', character.raceRef) ?? null, classEntry),
     level: character.level,
-    book: spellBookOf(character.spellBook),
+    book: spellsKnown(character.spellBook),
     prepared: play.prepared,
     slots,
     spells: setting.all.filter((e) => e.kind === 'spell'),

@@ -254,8 +254,12 @@ describe('A. the true category stays hidden until "magic" is told (MG-4 ⚑ 1)',
 });
 
 describe("B. Send back's word, the owner and the GM only (MG-3 B1)", () => {
-  const madeThing = async () =>
-    ok(as(world.playerA, addItem, { carrier: wren(), item: { libraryEntryId: null, name: 'Bone whistle', category: 'gear', weightCoin: 1, slots: null, stack: 1 }, qty: 1, howGot: 'found' }));
+  /** A player's one-off that waits for the GM, as one added before #1825 does. */
+  const madeThing = async () => {
+    const made = await ok(as(world.playerA, addItem, { carrier: wren(), item: { libraryEntryId: null, name: 'Bone whistle', category: 'gear', weightCoin: 1, slots: null, stack: 1 }, qty: 1, howGot: 'found' }));
+    must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', made.id).select('id'));
+    return made;
+  };
   const words = async (person: Person) => must(await person.db.rpc('sent_back_words', { campaign: world.campaignId })) as { event_id: string; word: string }[];
   const decline = (person: Person, line: string, word: string, requestId?: string) => {
     const { db } = tagged(person, 'inventory.decline', requestId);
@@ -323,8 +327,8 @@ describe('C. a hide also hides earlier log lines that held what was told (review
     const told = await lineRow(world.gm, ring.id);
     await ok(as(world.playerA, removeItem, { line: refOf(told, wren()), qty: 1, of: 1 }));
     await undo((await lastOfType(ring.id, 'inventory.remove')).id);
-    // Whatever the Undo put back, the true name is told when the hide comes (told again if the Undo brought the face back).
-    if ((await lineRow(world.gm, ring.id)).identified === false) await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'name' }));
+    // The Undo brings the ring back told, as it was before the removal (#1510).
+    expect(await lineRow(world.gm, ring.id)).toMatchObject({ identified: true, name: 'Ring of the stilled pond' });
     // Before the hide, the removal's line holds the true name for the player (it was told then).
     expect(leaksIn(await sees(world.playerA, ring.id), ['Ring of the stilled pond'])).toEqual(['Ring of the stilled pond']);
     await ok(as(world.gm, untellItem, { line: refOf(ring, wren()), fact: 'name' }));

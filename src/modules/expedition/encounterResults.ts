@@ -6,7 +6,7 @@
 //     is left out even if the old run answered it). With no answer standing in any run there is no list.
 //   * One result a line: the step's plain name, the app's (Surprise, Distance, Initiative, Reaction; the same on every
 //     setting), and the result in the app's words: "Lurkers surprised" / "Party surprised" / "Both surprised" /
-//     "No surprise"; "40 feet", the unit in full as the pack wrote it; "Party first" / "Lurkers first" / "Tie"; the
+//     "No one surprised"; "40 feet", the unit in full as the pack wrote it; "Party first" / "Lurkers first" / "Tie"; the
 //     reaction row's result.
 //   * Again starts the next run: one past every run that has an answer, undone or not.
 // The log keeps its own one-line words (`encounterAnswerLine`): not read here (the run's closing toast went with #1334).
@@ -29,7 +29,7 @@ export interface EncounterResult {
 function answerWords(a: EncounterAnswer): string | null {
   switch (a.kind) {
     case 'surprise':
-      return a.answer === 'party' ? 'Party surprised' : a.answer === 'others' ? `${a.otherName} surprised` : a.answer === 'both' ? 'Both surprised' : a.answer === 'neither' ? 'No surprise' : null;
+      return a.answer === 'party' ? 'Party surprised' : a.answer === 'others' ? `${a.otherName} surprised` : a.answer === 'both' ? 'Both surprised' : a.answer === 'neither' ? 'No one surprised' : null;
     case 'distance':
       return a.distance === null ? null : `${a.distance} ${a.unit ?? ''}`.trim();
     case 'initiative':

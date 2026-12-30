@@ -22,6 +22,7 @@ import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import { ENCOUNTER_RULE_PATHS, WORDS_KEYS } from './encounterRules.ts';
+import { plainLinks } from './linkMarks.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -279,6 +280,35 @@ function extraPanels(rulesSets: Record<string, unknown>[], topLevel: Record<stri
   return panels;
 }
 
+/** One reference panel as its pack writes it, for a reader that sets its words out itself (the patron's page). */
+export interface WrittenPanel {
+  packId: string;
+  title: string;
+  /** `text` as written: plain words, or rule text in blocks. */
+  entries: { heading: string; text: unknown; tableId: string | null; source: string }[];
+}
+
+/**
+ * The panel of this id among those the reader's setting holds (a player's device never receives a closed one, #1054):
+ * the pack nearest the top of the stack first, a rules set's before its pack's top-level one. Null when there is none.
+ */
+export function panelOf(packs: readonly { packId: string }[], entries: readonly (PackEntry & { packId: string; optionOff?: string })[], id: string): WrittenPanel | null {
+  for (const { packId } of packs) {
+    const own = entries.filter((e) => e.packId === packId && !e.optionOff);
+    const written = [
+      ...own.filter((e) => e.kind === 'rulesSet').flatMap((e) => (Array.isArray(e.data.gmReference) ? e.data.gmReference.filter(isRecord) : [])),
+      ...own.filter((e) => e.kind === 'gmReferencePanel').map((e): Record<string, unknown> => ({ ...e.data, id: e.packEntryId })),
+    ].find((panel) => words(panel.id) === id);
+    if (!written) continue;
+    return {
+      packId,
+      title: words(written.title) ?? words(written.name) ?? '',
+      entries: (Array.isArray(written.entries) ? written.entries.filter(isRecord) : []).map((entry) => ({ heading: words(entry.heading) ?? '', text: entry.text, tableId: words(entry.tableId), source: words(entry.source) ?? '' })),
+    };
+  }
+  return null;
+}
+
 export interface ReferencePackInput {
   packId: string;
   name: string;
@@ -324,10 +354,10 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
   });
 }
 
-/** Every word an entry shows, for the search. */
+/** Every word an entry shows, for the search: a link's label, never its mark. */
 function textOf(entry: RefEntry): string {
   const flat = (lines: Line[]): string[] => lines.flatMap((line) => [line.label, line.value ?? '', ...flat(line.lines ?? [])]);
-  return [entry.heading, entry.group ?? '', ...entry.paragraphs, ...flat(entry.lines)].join(' ').toLowerCase();
+  return plainLinks([entry.heading, entry.group ?? '', ...entry.paragraphs, ...flat(entry.lines)].join(' ')).toLowerCase();
 }
 
 export interface RefHit {

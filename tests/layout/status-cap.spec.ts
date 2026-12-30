@@ -23,13 +23,12 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const COLE = 'Cole Ashgrove-under-the-Long-Causeway';
 
-/** The GM's + Status on Brannoch's card in the marching order (Scene), where the GM puts a status on (pp-25). */
+/** The GM's + at the end of Brannoch's rings: his circle on the Scene opens his Player tab (SB25, gms-2; pp-25). */
 async function openGmAdd(page: Page) {
   await page.goto('/layout.html?as=gm&p1=wards');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-  const card = page.getByRole('dialog', { name: 'Brannoch Fenward' });
-  await card.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
+  await page.getByRole('button', { name: /^Brannoch Fenward, .*Open their character$/ }).first().click();
+  await page.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
   await page.evaluate(() => document.fonts.ready);
   return page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
 }

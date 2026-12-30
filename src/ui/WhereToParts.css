@@ -1,9 +1,9 @@
 /*
- * A player's Where to?, the parts beside its rows (plan dec-9-the-players-scene, row P2; page 18, PL2 and PL9; d5-2).
+ * A read that failed, in a row of its own (page 18, PL9).
  * Tokens only.
  */
 
-/* PL9: the read that failed, a row of its own in the destination row's frame: the sign, the words, Try again. */
+/* PL9: the read that failed, a framed row of its own: the sign, the words, Try again. */
 .refresh-failed {
   display: flex;
   align-items: center;
@@ -29,15 +29,4 @@
 
 .refresh-failed .stacked-button {
   flex: none;
-}
-
-/* d5-2 (WY1d's row): the last row in the destination row's frame, so it reads as one of the list. */
-.where-to__end {
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
-}
-
-.where-to__end > .list-row {
-  border-block-end: none;
 }

@@ -6,9 +6,10 @@
 //      both hidden. Before the GM's eye no player reads anything of the truth (its name or its words): not from the
 //      pieces table, not through scene_pieces or known_places_campaign, not through item_truths, not on the item they
 //      hold (sent from the hoard under its plain name, with its count), and not in any log line they read.
-//   2. The eye: the piece reaches the group, and the item, wherever it is held, carries the real name and what it does.
+//   2. The eye: the piece is marked shown to the group (players don't read an old piece of this kind at the place where
+//      they are, #2019), and the item, wherever it is held, carries the real name and what it does.
 //   3. Undo of the show takes back both (pg30-4): afterwards no player reads the truth anywhere, the log included.
-//   4. A later hide takes the piece off the players' card and leaves the item as the players now know it (pg30-4).
+//   4. A later hide closes the piece and leaves the item as the players now know it (pg30-4).
 //   5. Who may: a player can't show it (nor call the database's function), nor can someone outside the campaign; a
 //      player who writes a pointer onto a one-off of their own reads nothing: not a piece never shown.
 //   6. A thing sent while its magic item's piece is shown arrives named, and the send's own Undo still takes it back.
@@ -20,7 +21,7 @@
 //   8. A revealed name is for everyone (Francis, 2026-11-21, replacing b15f-6), on the compass, shown to group 2 only:
 //      the eye names a compass held in group 1 and one in the party stash, and both players read them by their real
 //      name; a compass sent after that from group 1's card arrives named without the eye (the local review of #10);
-//      the piece stays on group 2's card only.
+//      the piece stays shown to group 2 only.
 //   9. Not shown, nobody but the GM reads it, split or not (the spyglass), and a send can't name it yet; the eye on
 //      group 1 names it for both players; its Undo takes it back from both, the log included.
 //  11. A name revealed once stays revealed through a split (pg30-4; the local review of the carried #1101): a player
@@ -35,7 +36,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { giveFind, sendOf, undoFind } from '../../src/modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf } from '../../src/modules/expedition/hoard.ts';
-import { heldLinesOf, showItemTruth } from '../../src/modules/expedition/itemTruth.ts';
+import { foundAtOf, showItemTruth } from '../../src/modules/expedition/itemTruth.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { hidePiece, loadGroupPlaces, showPiece, type GroupPlace } from '../../src/modules/expedition/placePlay.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
@@ -112,6 +113,10 @@ async function everythingRead(person: Person): Promise<string> {
   return JSON.stringify(reads.map((r) => r.data));
 }
 const truthsOf = async (person: Person) => must(await person.db.rpc('item_truths', { campaign: world.campaignId })) as { line_id: string; name: string; body: string }[];
+/** The groups a piece stands shown to, from the store. The pieces here have no eye at the place, so while a group is there no player reads one itself (#2019). */
+const shownTo = async (piece: string) => (must(await world.admin.from('piece_shows').select('group_number').eq('piece_id', piece).eq('shown', true).eq('undone', false)) as { group_number: number }[]).map((s) => s.group_number);
+/** The pieces a player reads of the place where their group is. */
+const pieceIdsRead = async (person: Person) => (must(await person.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[]).map((p) => p.piece_id);
 const linesReadBy = async (person: Person) => (await truthsOf(person)).map((t) => t.line_id);
 
 let packId = '';
@@ -165,7 +170,11 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
 
     // Where the lantern is, read from the GM's log.
     const log = await loadLog(asDb(world.gm), world.campaignId, { verbose: true });
-    const held = heldLinesOf(log!.events, placeId, 2);
+    const lines = must(await world.admin.from('inventory_lines').select('id').eq('campaign_id', world.campaignId)) as { id: string }[];
+    const held = lines.map((l) => l.id).filter((id) => {
+      const found = foundAtOf(log!.events, id);
+      return found?.placeId === placeId && found.itemKey === '2:thing';
+    });
     expect(held).toHaveLength(1);
     lanternLine = held[0]!;
     const lantern = must(await world.admin.from('inventory_lines').select('name, qty, actor_id').eq('id', lanternLine).single());
@@ -181,12 +190,12 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
     }
   });
 
-  it('2. the eye shows the piece and names the item wherever it is held', async () => {
+  it('2. the eye marks the piece shown and names the item wherever it is held', async () => {
     const named = await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId }, lines: [lanternLine] }));
     expect(named.named).toBe(1);
+    expect(await shownTo(magicPieceId)).toEqual([1]);
     for (const player of [world.playerA, world.playerB]) {
-      const scene = JSON.stringify(must(await player.db.rpc('scene_pieces', { campaign: world.campaignId })));
-      expect(scene).toContain(NAME);
+      expect(await pieceIdsRead(player)).toEqual([]);
       expect(await truthsOf(player)).toEqual([{ line_id: lanternLine, name: NAME, body: TRUTH }]);
     }
     const pack = await loadInventory(asDb(world.playerA), world.campaignId);
@@ -211,12 +220,11 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
     expect(pack!.lines.find((l) => l.id === lanternLine)!.name).toBe('Hooded lantern');
   });
 
-  it('4. a later hide takes the piece off the card and leaves the item as the players now know it', async () => {
+  it('4. a later hide closes the piece and leaves the item as the players now know it', async () => {
     visit = (await loadGroupPlaces(asDb(world.gm), world.campaignId, visit.expeditionId))!.get(1)!;
     await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId }, lines: [lanternLine] }));
     await ok(as(world.gm, hidePiece, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId } }));
-    const scene = JSON.stringify(must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })));
-    expect(scene).not.toContain(NAME);
+    expect(await shownTo(magicPieceId)).toEqual([]);
     expect(await truthsOf(world.playerA)).toEqual([{ line_id: lanternLine, name: NAME, body: TRUTH }]);
   });
 
@@ -243,8 +251,7 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
     const cup = visit.pieces.find((p) => p.text === 'A tin cup on a nail')!;
     expect(must(await world.admin.from('place_pieces').select('gm_value').eq('id', cup.id).single()).gm_value).toContain('7');
     await ok(as(world.gm, showPiece, { campaignId: world.campaignId, row: visit, piece: { id: cup.id } }));
-    const scene = must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[];
-    expect(scene.map((p) => p.piece_id)).toContain(cup.id);
+    expect(await shownTo(cup.id)).toEqual([1]);
     const cupForged = await world.playerA.db
       .from('inventory_lines')
       .insert({ campaign_id: world.campaignId, actor_id: world.wrenId, name: 'A tin cup', qty: 1, how_got: 'found', item_data: { truthPiece: cup.id } })
@@ -263,8 +270,9 @@ describe('B15: a thing sent while its truth is shown', () => {
   it('6. arrives named, and the send’s own Undo takes it back whole', async () => {
     visit = (await loadGroupPlaces(asDb(world.gm), world.campaignId, visit.expeditionId))!.get(1)!;
     await ok(as(world.gm, showPiece, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId } }));
+    // Another lantern's row: the hoard's own (2:thing) went in 1 above, and is refused a second time (#1659).
     const sent = await ok(
-      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.ashId, placeId, things: [{ name: 'Hooded lantern', qty: 1 }], coins: {}, rows: ['2:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
+      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.ashId, placeId, things: [{ name: 'Hooded lantern', qty: 1 }], coins: {}, rows: ['7:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
     );
     expect(sent.notNamed).toBe(false);
     const ash = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.ashId).eq('name', 'Hooded lantern'));
@@ -298,8 +306,7 @@ describe('B15: forged pointers (the reviews of #1101; b15f-4)', () => {
     const cup = visit.pieces.find((p) => p.text === 'A tin cup on a nail')!;
     expect(must(await world.admin.from('place_pieces').select('gm_value').eq('id', clue.id).single()).gm_value).toContain(CLUE_SOURCE);
     await ok(as(world.gm, showPiece, { campaignId: world.campaignId, row: visit, piece: { id: clue.id } }));
-    const scene = must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[];
-    expect(scene.map((p) => p.piece_id)).toEqual(expect.arrayContaining([clue.id, cup.id]));
+    for (const piece of [clue, cup]) expect(await shownTo(piece.id)).toEqual([1]);
 
     const atClue = await forge(world.playerA, world.wrenId, clue.id, 'A gull feather');
     const atCup = await forge(world.playerA, world.wrenId, cup.id, 'A tin mug');
@@ -331,11 +338,8 @@ describe('B15: forged pointers (the reviews of #1101; b15f-4)', () => {
     expect(compass).toBeDefined();
     // The GM's eye on the compass for group 2 only, naming no line.
     await ok(as(world.gm, showItemTruth, { campaignId: world.campaignId, row: second, piece: { id: compass.id }, lines: [] }));
-    // Group 1's player does not see it; group 2's does.
-    const sceneA = must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[];
-    expect(sceneA.map((p) => p.piece_id)).not.toContain(compass.id);
-    const sceneB = must(await world.playerB.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[];
-    expect(sceneB.map((p) => p.piece_id)).toContain(compass.id);
+    // It stands shown to group 2 only.
+    expect(await shownTo(compass.id)).toEqual([2]);
 
     const fromA = await forge(world.playerA, world.wrenId, compass.id, 'A bent pin');
     const fromB = await forge(world.playerB, world.ashId, compass.id, 'A bent nail');
@@ -368,7 +372,7 @@ describe('B15: a revealed name is for everyone (Francis, 2026-11-21: "Once it\'s
   // compass's piece is shown to group 2 (Ash's) only (7b); a compass sent to Wren, in group 1, and one put in the party
   // stash, named by the eye on group 2, read by their real name for both players; a compass sent to Wren after that,
   // from group 1's card, where the piece isn't shown, arrives named without the GM's eye on group 1 (the local review
-  // of #10); the piece itself stays on group 2's card only (which group sees a piece is unchanged); and a player who
+  // of #10); the piece itself stays shown to group 2 only (which group sees a piece is unchanged); and a player who
   // calls the naming alone after the reveal is refused with the permission error.
   it('8. shown to one group while split, a carrier in the other group and the stash read the real name', async () => {
     // Relies on 7b: the split (Ash into group 2, Wren left in group 1) and the GM's eye on the compass for group 2 only.
@@ -404,9 +408,7 @@ describe('B15: a revealed name is for everyone (Francis, 2026-11-21: "Once it\'s
     expect(await pointerOf(fresh)).toBe(compass.id);
     for (const player of [world.playerA, world.playerB]) expect(await linesReadBy(player)).toContain(fresh);
 
-    // The piece itself: still on group 2's card only; the send showed it to nobody new.
-    const sceneA = must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })) as { piece_id: string }[];
-    expect(sceneA.map((p) => p.piece_id)).not.toContain(compass.id);
+    // The piece itself: still shown to group 2 only; the send showed it to nobody new.
     const shows = must(await world.admin.from('piece_shows').select('group_number').eq('piece_id', compass.id).eq('undone', false)) as { group_number: number }[];
     expect(shows.map((s) => s.group_number)).toEqual([2]);
 
@@ -484,8 +486,9 @@ describe('B15: a named stack split or partly given (the local review of the carr
     await ok(as(world.gm, joinUp, { campaignId: world.campaignId, together: true, from: 2, into: 1 }));
 
     // The GM sends Wren two hooded lanterns, named as they arrive (the lantern's piece was revealed in 4, hidden since).
+    // From another row: the hoard's own went in 1 (#1659).
     const sent = await ok(
-      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.wrenId, placeId, things: [{ name: 'Hooded lantern', qty: 2 }], coins: {}, rows: ['2:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
+      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.wrenId, placeId, things: [{ name: 'Hooded lantern', qty: 2 }], coins: {}, rows: ['8:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
     );
     expect(sent.notNamed).toBe(false);
     const stacks = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.wrenId).eq('name', 'Hooded lantern').eq('qty', 2)) as { id: string }[];

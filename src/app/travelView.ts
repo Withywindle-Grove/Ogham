@@ -7,25 +7,31 @@ import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { calendarStartOf, dateOnClock, elapsedSteps, monthsOf, startIndex } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, modeById, readExploration, type ExplorationRules, type Mode, type Terrain } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, modeById, readExploration, type ExplorationRules, type Mode, type PerStepMovement, type Terrain } from '../modules/expedition/modes.ts';
+import { turnDistance } from '../modules/expedition/turnDistance.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/expedition/play.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Choices } from '../modules/library/options.ts';
+import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
 import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
-import { loadClockNow } from '../modules/expedition/lightPlay.ts';
+import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
+import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
-import { speedOf, type EncumbranceRules } from '../modules/inventory/encumbrance.ts';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { carrierLoad } from '../modules/inventory/packView.ts';
+import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
+import { loadInventory } from '../modules/inventory/inventory.ts';
+import { bandedSpeed, bandsCountCoin, speedFromTier, type BandReads } from '../modules/inventory/carriedReading.ts';
+import { loadLimitScores } from '../modules/inventory/limitScores.ts';
+import { loadPurses } from '../modules/inventory/purse.ts';
 import { ownSpeed } from '../modules/library/fills.ts';
-import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
+import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
@@ -61,34 +67,16 @@ export interface TravelView {
 /** The terrain of a mode by id (null when the pack has none of that id). */
 export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undefined): Terrain | null => (id ? (mode.terrain.find((t) => t.id === id) ?? null) : null);
 
-/**
- * A traveller's speed from the load line the database keeps for them (carrier_loads.tier): in coin and slot modes the
- * tier's label as the pack wrote it (`rawLabel` when renamed), read as the first whole number in that tier's movement; in armour mode the line is "Move " and the
- * armour row's movement (private.load_tier_words), read as its first whole number, the same number `speedOf` gives
- * for that load (m5b-engine-reconcile §2.6). Null when the campaign tracks no load, the tier has no movement, or the
- * line has no number ("Over the limit"): the budget then asks the GM.
- */
-export function speedFromTier(rules: EncumbranceRules, mode: EncumbranceMode, tier: string | null): number | null {
-  if (tier === null) return null;
-  if (mode === 'armour') {
-    const moved = /^Move\s.*?(\d+)/.exec(tier);
-    return moved ? Number(moved[1]) : null;
-  }
-  const tiers = mode === 'coin' ? rules.coin?.tiers : mode === 'slot' ? rules.slot?.tiers : undefined;
-  // The database's word is the label as the pack wrote it, before `nameLevels` renamed it (#764); a word that matches no
-  // such label is read as the level's name.
-  const level = tiers?.find((t) => (t.rawLabel ?? t.label) === tier) ?? tiers?.find((t) => t.label === tier);
-  const found = level?.movement?.match(/\d+/);
-  return found ? Number(found[0]) : null;
-}
+// A traveller's speed from the database's load line is the inventory reading's rule (EN-4); kept here by name.
+export { speedFromTier };
 
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
- * what the device may read, through the one speed function (`speedOf`): the GM's device reads every pack, a
- * player's only their own characters' (others' packs are hidden), the rest stay unknown. Null: not banded.
+ * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
+ * player's only their own characters' (others' packs and purses are hidden), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
-  lines: readonly InventoryLine[] | null,
+  reads: BandReads,
   rules: EncumbranceRules,
   marchers: readonly Pick<Marcher, 'id' | 'ownerUserId'>[],
   viewer?: { userId: string; gm: boolean },
@@ -97,16 +85,16 @@ export function bandSpeedsOf(
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
     const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    // Slot mode: the GM's Carrying treasure switch counts only in armour mode (eq-3), and coin only in coin and armour
-    // modes (FB-11), so neither is loaded here.
-    speeds.set(m.id, lines && readable ? speedOf(carrierLoad(lines, m.id, rules, 'slot', null, null)) : null);
+    speeds.set(m.id, readable ? bandedSpeed(rules, reads, m.id) : null);
   }
   return speeds;
 }
 
 async function bandSpeeds(db: Db, campaignId: string, rules: EncumbranceRules, marchers: readonly Marcher[], viewer?: { userId: string; gm: boolean }) {
   if (!rules.slot?.bands) return null;
-  return bandSpeedsOf((await loadInventory(db, campaignId))?.lines ?? null, rules, marchers, viewer);
+  // The purses and the scores are read only where the setting counts them (#1872), beside the packs.
+  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), bandsCountCoin(rules) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
+  return bandSpeedsOf({ lines: inventory?.lines ?? null, purses, scores }, rules, marchers, viewer);
 }
 
 /** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */
@@ -133,6 +121,8 @@ export async function loadTurnTravellers(
   members: GroupOf,
   marchers: readonly Marcher[],
   viewer?: { userId: string; gm: boolean },
+  /** Each character's load tier, where the Scene's one read holds it (#2301): then not read here. */
+  loads?: ReadonlyMap<string, string>,
 ): Promise<Map<number, Traveller[]>> {
   const mode = encumbranceModeOf(settings);
   if (mode === 'none') {
@@ -140,8 +130,28 @@ export async function loadTurnTravellers(
     return groupTravellers(marchers, members, () => own);
   }
   const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const tiers = banded ? null : await loadLoadTiers(db, marchers.map((m) => m.id));
+  const tiers = banded ? null : (loads ?? (await loadLoadTiers(db, marchers.map((m) => m.id))));
   return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
+}
+
+/**
+ * How far a group goes in a turn, on a player's device (scene-build SB23; #1794). Null where this device may not know
+ * the speed of everyone in the group: the slowest sets the pace, and a wrong figure is worse than none. Familiar ground
+ * is the GM's mark, which players don't read, so it doesn't count here.
+ */
+export async function loadPlayersTurnDistance(
+  db: Db,
+  campaignId: string,
+  setting: CampaignSetting,
+  settings: Record<string, Json | undefined>,
+  members: GroupOf,
+  marchers: readonly Marcher[],
+  of: { perStep: PerStepMovement; group: number; userId: string },
+): Promise<number | null> {
+  const here = (await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: of.userId, gm: false })).get(of.group) ?? [];
+  if (here.some((t) => t.speed === null)) return null;
+  const distance = turnDistance(of.perStep, here, false);
+  return distance?.kind === 'figure' ? distance.distance : null;
 }
 
 /** The expedition's day (0 its first) the clock is in at `seconds`. */
@@ -168,12 +178,14 @@ export async function loadTravelView(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  viewer?: { userId: string; gm: boolean },
+  /** `way`: the GM's, how the first group explores its place as his Scene's read says it (#1680); a player's is read here. */
+  viewer?: { userId: string; gm: boolean; way?: WayOfExploring | null },
   /**
    * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
    * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
+   * `exploring`: each group's way; absent, the expedition's method says it.
    */
-  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches },
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -188,7 +200,10 @@ export async function loadTravelView(
   const months = monthsOf(setting.calendar);
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  // The weather is one for the whole party: the first group's way.
+  const known = stored ? firstWay(stored.exploring) : viewer?.gm ? viewer.way : viewer ? firstWay(await loadGroupWays(db, campaignId)) : null;
+  const way = wayOfExploring({ chain: [], known: known ?? null, method: mode });
+  const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
   const [rows, lost, weather, loads, switches] = stored
     ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
@@ -218,7 +233,7 @@ export async function loadTravelView(
     day,
     dayCount: { startedAt: expedition.startedAt, step },
     weatherTags: weather?.tags ?? [],
-    tags: weatherTagsFor(mode, exploration),
+    tags: weatherTagsFor(mode, exploration, way),
     rows,
     lost,
     travellers,
@@ -267,8 +282,37 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
   return parts.join(', ');
 }
 
-/** The new day's travel as a step of time asks for it (`advanceStep`): the view at the time reached, its days and words. */
+/**
+ * The GM's view where the party explores its place as a Dungeon (SB1; #1680): the day's weather does not count, as on a
+ * player's device, whose read already knows the way. His read takes the expedition's method's way.
+ */
+export function travelAsExplored(view: TravelView, way: WayOfExploring | null): TravelView {
+  return way === 'dungeon' ? { ...view, tags: weatherTagsFor(view.mode, view.rules, way), weatherTags: [] } : view;
+}
+
+/**
+ * What a step of time asks of the groups' travel (`advanceStep`): in a day-by-day mode the view at the time reached, its
+ * days and words; in a mode whose turn has a distance, each group's speeds and lights (#1792) and the regional tables
+ * (#2085), and no days.
+ */
 export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>): Promise<TravelMorning | null> {
   const view = await loadTravelView(...at);
-  return view && { rows: view.rows, starts: () => travelDayStarts(view), words: (...said) => dayStartWords(view.travel, ...said) };
+  if (view) return { rows: view.rows, starts: () => travelDayStarts(view), words: (...said) => dayStartWords(view.travel, ...said) };
+  const [db, campaignId, scene, setting, settings, members, marchers, viewer] = at;
+  const mode = scene.expedition && modeById(readExploration(setting.rulesSets).modes, scene.expedition.mode);
+  if (mode?.pace !== 'turn') return null;
+  const [travellers, lights] = await Promise.all([loadTurnTravellers(db, campaignId, setting, settings, members, marchers, viewer), loadPartyLights(db, campaignId)]);
+  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members), regionalTables: regionalTablesOfRulesSets(setting) } };
+}
+
+/** The radius text of each lit light, by the group that carries it. */
+export function lightRadii(setting: Pick<CampaignSetting, 'all'> | null, lights: readonly PartyLight[], members: GroupOf | null): Map<number, (string | null)[]> {
+  const types = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
+  const radii = new Map<number, (string | null)[]>();
+  for (const light of lights) {
+    const group = members?.get(light.id) ?? 1;
+    const radius = light.typeId ? types.get(light.typeId)?.radius : undefined;
+    radii.set(group, [...(radii.get(group) ?? []), typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null]);
+  }
+  return radii;
 }

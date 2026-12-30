@@ -81,6 +81,11 @@ export const savesLine = (rulesSets: readonly Record<string, unknown>[]): RollLi
 /** The scores' line (sv-3): "Roll d20: your score or lower succeeds."; null when the rules carry no check against a score. */
 export const scoresLine = (rulesSets: readonly Record<string, unknown>[]): RollLine | null => lineOf(rollInForce(rulesSets, 'abilityCheck'), 'your score');
 
+/** The same two lines as the Player page's headings say them (page 99, 99-P1): "d20, the number or higher"; '' for no roll. */
+const shortLine = (roll: Roll | null, what: string): string => (roll ? `${roll.die}, ${what} ${roll.pass === 'atOrOver' ? 'or higher' : 'or lower'}` : '');
+export const savesShortLine = (rulesSets: readonly Record<string, unknown>[]): string => shortLine(rollInForce(rulesSets, 'save'), 'the number');
+export const scoresShortLine = (rulesSets: readonly Record<string, unknown>[]): string => shortLine(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+
 /**
  * The Skills line (tfs-2, 2026-11-19): "Roll d6: target or higher succeeds."; null when the rules carry no roll for
  * skills. Apart from a skill's own `rollMode`, which gives that skill's figure (tfs-3): a pack may carry one without the

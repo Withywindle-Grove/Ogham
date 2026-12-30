@@ -49,7 +49,7 @@ for (const size of [
     test.use({ viewport: { width: size.width, height: size.height } });
 
     // Purpose (the lead on #786): a tapped table's range column takes one width, its widest range, figures on one line,
-    // so every result starts at the same place down the table ("1 to 2" and "11 to 12" alike), on a phone and a tablet.
+    // so every result starts at the same place down the table ("1–2" and "11–12" alike), on a phone and a tablet.
     test("every result of a tapped table starts at the same x, and every range stays on one line", async ({ page }) => {
       await page.goto('/gallery.html?theme=light');
       await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
@@ -119,7 +119,7 @@ test.describe('the pick table on a phone', () => {
     // The last row comes into view above the foot, never under it.
     await sheet.evaluate((el) => el.scrollBy(0, 10_000));
     const last = (await sheet.getByRole('checkbox', { name: /^20 / }).boundingBox())!;
-    const foot = (await sheet.locator('.table-sheet__pick-foot').boundingBox())!;
+    const foot = (await sheet.locator('.dialog__actions').boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(foot.y + 1);
     // What is marked keeps to two lines; Take these sits at the right, inside the sheet.
     expect(await lineCount(sheet.locator('.table-sheet__pick-line'))).toBeLessThanOrEqual(2);

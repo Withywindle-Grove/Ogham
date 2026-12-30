@@ -23,7 +23,7 @@ import { toCharacterRef } from '../../src/modules/characters/commands.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { moveOn } from '../../src/modules/expedition/placeMove.ts';
 import { setPlace } from '../../src/modules/expedition/placePlay.ts';
-import { moveOnPromptOf, type MoveOnPrompt } from '../../src/modules/requests/moveOnAsk.ts';
+import type { MoveOnPrompt } from '../../src/modules/requests/moveOnAsk.ts';
 import { loadRequests, sendRequest, withdrawRequest, type Request } from '../../src/modules/requests/requests.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -161,10 +161,7 @@ describe("the group reads the caller's ask, and nothing hidden is in it", () => 
     const read = (await loadRequests(asDb(world.playerB), t.campaignId))?.[0] as Request;
     expect(read.id).toBe(sent.id);
     expect(read.prompt).toEqual({ to: MILL.to, place: MILL.place, way: MILL.way, time: MILL.time, by: MILL.by });
-    expect(JSON.stringify(read.prompt)).not.toMatch(/strongroom|trap|nested/);
-    // The app's own builder sends exactly the six fields.
-    expect(moveOnPromptOf({ ...MILL, ...{ lock: 'x' } })).toEqual(MILL);
-  });
+    expect(JSON.stringify(read.prompt)).not.toMatch(/strongroom|trap|nested/);  });
 });
 
 describe("withdrawing the caller's ask", () => {

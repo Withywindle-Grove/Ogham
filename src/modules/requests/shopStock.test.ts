@@ -1,5 +1,5 @@
-// A shop's stock for the day (W12): the defaults from an item's availability (pure), and the commands and the players'
-// reader against the stand-in database (as supabase/tests/dec-3-w12-shop-stock.test.ts checks the real one).
+// A shop's stock for the day (W12): the defaults from an item's availability (pure), and the commands against the
+// stand-in database (as supabase/tests/dec-3-w12-shop-stock.test.ts checks the real one).
 import { describe, expect, it } from 'vitest';
 import { runCommand } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -7,7 +7,7 @@ import { latestChange, undoChange } from '../../core/undo.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { readClock } from '../expedition/clock.ts';
-import { WITHOUT_AVAILABILITY, answerInForce, chanceSides, hasChance, isAlways, loadStockInForPlayer, loadStockLines, readAvailability, resetStock, setStock, stockDefault } from './shopStock.ts';
+import { WITHOUT_AVAILABILITY, answerInForce, chanceSides, hasChance, isAlways, loadStockLines, readAvailability, resetStock, setStock, stockDefault } from './shopStock.ts';
 
 describe("a chance's words (isAlways, chanceSides): one reading for the stock default and the ask card", () => {
   // Purpose: "Always" in any case and with spaces round it is always; an "x-in-y" chance names its die, however the pack spaces it; anything else names none.
@@ -109,28 +109,12 @@ describe('the record in the stand-in database', () => {
     const outsiderId = fake.addPerson('outsider@example.test');
     const camp = fake.addCampaign('Fen', gmId);
     fake.addMember(camp, playerId, 'player');
-    const other = fake.addCampaign('Other', outsiderId);
-    // The campaign's pack: a thing with no availability (in), a chance thing (undecided), an "always" thing (in), a thing
-    // sold by size (undecided: no size known), and a magic thing (not for sale). Another campaign has one of its own.
-    fake.tables.packs.push({ id: 'pack-fen', kind: 'setting', owner_user_id: gmId, campaign_id: null }, { id: 'pack-other', kind: 'setting', owner_user_id: outsiderId, campaign_id: null });
-    fake.tables.campaign_packs.push({ id: 'cp-fen', campaign_id: camp, pack_id: 'pack-fen', priority: 0 }, { id: 'cp-other', campaign_id: other, pack_id: 'pack-other', priority: 0 });
-    const item = (pack: string, id: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: pack, kind: 'item', pack_entry_id: id, name: id, data: { category: 'gear', ...data } });
-    fake.tables.library_entries.push(
-      item('pack-fen', 'lantern', {}),
-      item('pack-fen', 'rope', { availability: { chance: '3-in-6' } }),
-      item('pack-fen', 'eel-trap', { availability: { chance: 'always' } }),
-      item('pack-fen', 'cart', { availability: { where: ['Town'] } }),
-      item('pack-fen', 'wand', { category: 'magic-wand', availability: { chance: 'always' } }),
-      item('pack-other', 'far-lamp', {}),
-      // Its availability kept GM-only (the hidden part): sold only in a city.
-      item('pack-fen', 'cloak', {}),
-    );
-    // Not for sale, said GM-only (the readable part says nothing, which alone would read for sale and in).
-    fake.tables.library_entries.push(item('pack-fen', 'charm', {}));
-    fake.tables.library_entry_secrets.push(
-      { id: 'entry-cloak', pack_id: 'pack-fen', data: { availability: { where: ['City'] } } },
-      { id: 'entry-charm', pack_id: 'pack-fen', data: { forSale: false } },
-    );
+    fake.addCampaign('Other', outsiderId);
+    // The campaign's pack: a thing with no availability (in), a chance thing (undecided) and an "always" thing (in).
+    fake.tables.packs.push({ id: 'pack-fen', kind: 'setting', owner_user_id: gmId, campaign_id: null });
+    fake.tables.campaign_packs.push({ id: 'cp-fen', campaign_id: camp, pack_id: 'pack-fen', priority: 0 });
+    const item = (id: string, data: Record<string, unknown>) => ({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name: id, data: { category: 'gear', ...data } });
+    fake.tables.library_entries.push(item('lantern', {}), item('rope', { availability: { chance: '3-in-6' } }), item('eel-trap', { availability: { chance: 'always' } }));
     const db = fake.db as unknown as Db;
     const gm = { id: gmId, roles: { [camp]: 'gm' as const } };
     const player = { id: playerId, roles: { [camp]: 'player' as const } };
@@ -138,8 +122,8 @@ describe('the record in the stand-in database', () => {
     return { fake, db, gm, player, gmId, playerId, outsiderId };
   }
 
-  // Purpose: a player reads an in line and never an out or undecided one; the GM reads all three; an outsider nothing.
-  it('the GM reads every line; a player only the in lines; an outsider none', async () => {
+  // Purpose: the GM reads the in, out and undecided lines; a player and an outsider read none of them.
+  it('the GM reads every line; a player and an outsider none', async () => {
     const w = await setup();
     w.fake.signInAs(w.gmId);
     for (const [itemId, answer] of [['lantern', 'in'], ['rope', 'out'], ['eel-trap', 'in']] as const) {
@@ -149,82 +133,8 @@ describe('the record in the stand-in database', () => {
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => [l.itemId, l.answer]).sort()).toEqual([['eel-trap', 'undecided'], ['lantern', 'in'], ['rope', 'out']]);
     w.fake.signInAs(w.playerId);
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => l.itemId)).toEqual([]);
-    // eel-trap reads in by default, but its stored undecided row hides it.
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1)).toEqual(['lantern']);
     w.fake.signInAs(w.outsiderId);
     expect(await loadStockLines(w.db, base.campaignId, 'svc-general', 1)).toEqual([]);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['lantern'])).toEqual([]);
-  });
-
-  // Purpose: the reader works the default out itself: a default-in thing with no row comes back; one the GM set out
-  // never does, whatever the device offers and even after its default flips; the device's list only narrows; a forged
-  // id (not for sale, unknown, another campaign's) comes back as nothing.
-  it("the players' reader: the server's default, the GM's answer wins, offered only narrows", async () => {
-    const w = await setup();
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1)).toEqual(['eel-trap', 'lantern']);
-    w.fake.signInAs(w.gmId);
-    await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId: 'lantern', answer: 'out' });
-    await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId: 'rope', answer: 'out' });
-    // rope's default flips to "always": the GM's out still wins.
-    const rope = w.fake.tables.library_entries.find((e) => e.pack_entry_id === 'rope')!;
-    rope.data = { category: 'gear', availability: { chance: 'always' } };
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1)).toEqual(['eel-trap']);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['lantern', 'rope'])).toEqual([]);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['eel-trap', 'cart'])).toEqual(['eel-trap']);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['wand', 'no-such-thing', 'far-lamp'])).toEqual([]);
-  });
-
-  // Purpose: an availability the pack keeps GM-only still decides the default (sold only in a city: not in, with no
-  // row), and the reader gives back only ids.
-  it("the players' reader: a GM-only availability still decides", async () => {
-    const w = await setup();
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['cloak'])).toEqual([]);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1)).not.toContain('cloak');
-  });
-
-  // Purpose: a GM-only forSale: false keeps a thing off the players' list, even though it would read in by default.
-  it("the players' reader: a GM-only forSale: false keeps it off", async () => {
-    const w = await setup();
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['charm', 'lantern'])).toEqual(['lantern']);
-  });
-
-  // Purpose: a pack's shop (a `place:` key; sh-1 a) reads only the GM's stored "in" answers for the day: nothing with no
-  // answers (no default, though the same things read in at a setting's shop), never an out or undecided, never a thing
-  // not for sale (narrowing only), the device's list ignored, and nothing for an outsider.
-  it("the players' reader: a pack's shop reads only the GM's stored in", async () => {
-    const w = await setup();
-    const stall = { ...base, serviceId: 'place:entry-stall' };
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1)).toEqual([]);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1, ['lantern', 'eel-trap'])).toEqual([]);
-    w.fake.signInAs(w.gmId);
-    expect(await runCommand(registry, w.db, w.gm, setStock, { ...stall, itemId: 'rope', answer: 'in' })).toMatchObject({ ok: true });
-    await runCommand(registry, w.db, w.gm, setStock, { ...stall, itemId: 'lantern', answer: 'out' });
-    await runCommand(registry, w.db, w.gm, setStock, { ...stall, itemId: 'cart', answer: 'in' });
-    await runCommand(registry, w.db, w.gm, resetStock, { ...stall, itemIds: ['cart'] });
-    // Narrowing only: a stored in on a thing not for sale (wand; charm, GM-only), or not an item at all, stays hidden.
-    for (const itemId of ['wand', 'charm', 'no-such-thing']) await runCommand(registry, w.db, w.gm, setStock, { ...stall, itemId, answer: 'in' });
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1)).toEqual(['rope']);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1, ['lantern'])).toEqual(['rope']);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1, [])).toEqual(['rope']);
-    // A setting's shop still reads as before.
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1)).toEqual(['eel-trap', 'lantern']);
-    w.fake.signInAs(w.outsiderId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, stall.serviceId, 1)).toEqual([]);
-  });
-
-  // Purpose: the device's list is capped at 2000 ids, as Reset's is.
-  it("the players' reader refuses more than 2000 offered ids", async () => {
-    const w = await setup();
-    w.fake.signInAs(w.playerId);
-    const many = Array.from({ length: 2001 }, (_, i) => `thing-${i}`);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, many)).toBeNull();
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, many.slice(0, 2000))).toEqual([]);
   });
 
   // Purpose: a player can't set or reset, by the command or straight at the table.
@@ -267,8 +177,5 @@ describe('the record in the stand-in database', () => {
     await runCommand(registry, w.db, w.gm, setStock, { ...base, itemId: 'lantern', answer: 'out' });
     expect(await loadStockLines(w.db, base.campaignId, 'svc-general', 2)).toEqual([]);
     expect((await loadStockLines(w.db, base.campaignId, 'svc-general', 1))?.map((l) => l.itemId)).toEqual(['lantern']);
-    w.fake.signInAs(w.playerId);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 1, ['lantern'])).toEqual([]);
-    expect(await loadStockInForPlayer(w.db, base.campaignId, 'svc-general', 2, ['lantern'])).toEqual(['lantern']);
   });
 });

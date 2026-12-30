@@ -5,7 +5,7 @@ import type { Db } from '../../core/supabase.ts';
 import { carriedLoad, combineEncumbrance, loadSpeed, speedOf } from '../inventory/encumbrance.ts';
 import { ownSpeed, ruleFills, wholeDown } from '../library/fills.ts';
 import { editCharacter, type CharacterRef } from './commands.ts';
-import { movementOf } from './movement.ts';
+import { handEditMarks, handMarks, movementOf } from './movement.ts';
 
 describe('a speed typed by hand is marked; an unmarked one follows the rules (mv-2)', () => {
   it('a marked hand edit survives a pack update; an unmarked stored speed follows it', () => {
@@ -117,8 +117,8 @@ describe('a speed typed by hand is marked; an unmarked one follows the rules (mv
 
   it('Undo of a speed edit clears the mark it set, and keeps a mark that was there before', async () => {
     // Purpose: Undo puts the old value back as it was: a filled speed restored by Undo is filled again (unmarked), and
-    // a hand-written one restored is still hand-written; a field that is not a speed never gets a mark.
-    const { speedEditMarks } = (await import('./movement.ts')) as unknown as { speedEditMarks: (fill: string | null, wasMarked: boolean) => { save?: boolean; undo?: boolean } };
+    // a hand-written one restored is still hand-written; a save, a skill and the title are marked the same way (#1846);
+    // no other field ever gets a mark.
     const state: Record<string, unknown> = { fields: { mv: '45' }, edited_fields: [] };
     const defs = [{ id: 'f1', campaign_id: 'c', key: 'mv', label: 'Movement', type: 'text', choices: null, field_group: null, sort_order: 1, show_on_card: false, hidden: false, created_at: '2026-11-14', fill: 'movement.speed', required: false, from_list: null }];
     const db = {
@@ -145,39 +145,40 @@ describe('a speed typed by hand is marked; an unmarked one follows the rules (mv
       expect((await editCharacter.run(db, player, { character: wren, changes: { field } })).ok).toBe(true);
     };
     // A filled 45, typed over by hand, then undone: filled again.
-    const fresh = speedEditMarks('movement.speed', false);
+    const fresh = handEditMarks('movement.speed', false);
     await edit('35', fresh.save);
     expect(state.edited_fields).toEqual(['mv']);
     await edit('45', fresh.undo);
     expect(state.edited_fields).toEqual([]);
     // A hand-written 35, typed over with 30, then undone: still hand-written.
     await edit('35', true);
-    const again = speedEditMarks('movement.speed', true);
+    const again = handEditMarks('movement.speed', true);
     await edit('30', again.save);
     await edit('35', again.undo);
     expect(state.edited_fields).toEqual(['mv']);
     expect(state.fields).toEqual({ mv: '35' });
-    // Not a speed: no mark either way.
-    expect(speedEditMarks(null, false)).toEqual({});
-    expect(speedEditMarks('abilities.MUS', false)).toEqual({});
+    for (const fill of ['saves.mire', 'skills.hark', 'title']) expect(handEditMarks(fill, false)).toEqual({ save: true, undo: false });
+    // Any other field: no mark either way.
+    expect(handEditMarks(null, false)).toEqual({});
+    expect(handEditMarks('abilities.MUS', false)).toEqual({});
   });
 
   it("a speed typed at creation or in the draft editor is marked; one the fill gave and the player left is stored unmarked; an emptied one loses its mark", async () => {
     // Purpose: creation records a speed the player typed (guided or freeform) and never marks one the fill gave, so a
-    // filled speed always follows the rules in force; other fields' marks are left as they are.
-    const { speedMarks } = (await import('./movement.ts')) as unknown as {
-      speedMarks: (fields: readonly { key: string; fill: string | null }[], edited: readonly string[], values: Readonly<Record<string, unknown>>, given: Readonly<Record<string, unknown>>) => string[];
-    };
+    // filled speed always follows the rules in force; a save is marked the same way (#1846); other fields' marks are
+    // left as they are.
     const defs = [
       { key: 'mv', fill: 'movement.speed' },
       { key: 'fight', fill: 'movement.combat' },
+      { key: 'mire', fill: 'saves.mire' },
       { key: 'motto', fill: null },
     ];
-    expect(speedMarks(defs, [], { mv: '45' }, { mv: '45' })).toEqual([]);
-    expect(speedMarks(defs, [], { mv: '35' }, { mv: '45' })).toEqual(['mv']);
-    expect(speedMarks(defs, [], { mv: '35', fight: '12' }, {})).toEqual(['mv', 'fight']);
-    expect(speedMarks(defs, ['motto', 'mv'], { mv: '', motto: 'Lights first' }, { mv: '45' })).toEqual(['motto']);
-    expect(speedMarks(defs, ['mv'], { mv: '35' }, { mv: '35' })).toEqual(['mv']);
-    expect(speedMarks(defs, ['motto'], { motto: 'Lights first' }, {})).toEqual(['motto']);
+    expect(handMarks(defs, [], { mv: '45', mire: 11 }, { mv: '45', mire: 11 })).toEqual([]);
+    expect(handMarks(defs, [], { mv: '35' }, { mv: '45' })).toEqual(['mv']);
+    expect(handMarks(defs, [], { mire: 9 }, { mire: 11 })).toEqual(['mire']);
+    expect(handMarks(defs, [], { mv: '35', fight: '12' }, {})).toEqual(['mv', 'fight']);
+    expect(handMarks(defs, ['motto', 'mv'], { mv: '', motto: 'Lights first' }, { mv: '45' })).toEqual(['motto']);
+    expect(handMarks(defs, ['mv'], { mv: '35' }, { mv: '35' })).toEqual(['mv']);
+    expect(handMarks(defs, ['motto'], { motto: 'Lights first' }, {})).toEqual(['motto']);
   });
 });

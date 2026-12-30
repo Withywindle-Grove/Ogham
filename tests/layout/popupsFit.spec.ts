@@ -31,7 +31,7 @@ const FORMS = [
   { form: 'wide', button: 'Open the wide pop-up', name: 'Holding your breath', foot: true },
   { form: 'picture', button: 'Open the picture pop-up', name: 'The Drowned Steps: The map', foot: false },
   { form: 'drawer', button: 'Open the drawer', name: 'Holding your breath', foot: false },
-  { form: 'reading', button: 'Open the reading pop-up', name: 'Holding your breath', foot: true },
+  { form: 'reading', button: 'Open the reading pop-up', name: 'Holding your breath', foot: false },
   { form: 'sheet', button: 'Open the long sheet', name: 'Holding your breath', foot: true },
 ] as const;
 
@@ -149,13 +149,13 @@ for (const size of SIZES) {
     });
   }
 
-  // Purpose: a long pop-up you only read has the thin line over its Got it, because its words scroll under it (Francis,
-  // 9 Dec, the decision card on cef-7 against FX2-7 / 72-B3). A short one keeps cef-7's foot with no line: checked on the
-  // Player tab's save pop-up in bookLook.spec.ts.
-  test(`a long Got it pop-up has the line over its foot (${size.name})`, async ({ page }) => {
+  // Purpose: a long pop-up you only read has the thin line over its foot's button, because its words scroll under it
+  // (Francis, 9 Dec, the decision card on cef-7 against FX2-7 / 72-B3). A short one has no line: checked on the GM's
+  // view's pop-up in gm-view-popups.spec.ts.
+  test(`a long reading pop-up has the line over its foot (${size.name})`, async ({ page }) => {
     await openPage(page, size);
     const long = await open(page, 'Open the long pop-up', 'Holding your breath');
-    const foot = await long.locator('.dialog__got-it').evaluate((f) => ({ style: getComputedStyle(f).borderTopStyle, width: parseFloat(getComputedStyle(f).borderTopWidth) }));
+    const foot = await long.locator('.dialog__reading-foot').evaluate((f) => ({ style: getComputedStyle(f).borderTopStyle, width: parseFloat(getComputedStyle(f).borderTopWidth) }));
     expect(foot).toEqual({ style: 'solid', width: 1 });
   });
 }

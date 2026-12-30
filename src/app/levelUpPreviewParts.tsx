@@ -1,7 +1,7 @@
 // The level-up preview's smaller parts (split from LevelUpPreview.tsx for cs-10): a made choice's words and its
 // description line (75-E2), and Read on an ability (75-E1).
 import type { PreviewAbility, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
-import { traitPickName } from '../modules/characters/traitLists.ts';
+import { traitPickWords } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
@@ -11,7 +11,7 @@ export function madeWords(choice: PreviewChoice, picks: LevelUpPicks, pickers: L
   if (choice.kind === 'trait') {
     const list = pickers.traitList(choice.listId);
     const chosen = picks.traits[choice.listId] ?? [];
-    return list && chosen.length >= choice.count ? `${choice.name}: ${chosen.map((p) => traitPickName(list, p)).join(', ')}` : null;
+    return list && chosen.length >= choice.count ? `${choice.name}: ${chosen.map((p) => traitPickWords(list, p)).join(', ')}` : null;
   }
   if (choice.kind === 'spell') return picks.spells.length >= choice.count ? `${choice.name}: ${picks.spells.map(names).join(', ')}` : null;
   if (choice.kind === 'known') return picks.cantrips.length >= choice.count ? `${choice.name}: ${picks.cantrips.map(names).join(', ')}` : null;
@@ -35,7 +35,7 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
 /** Read on an ability (75-E1): its words, its uses, its source; a garb tier's words and that it goes into the pack. */
 export function ReadAbility({ ability, source, onClose }: { ability: PreviewAbility; source: string | null; onClose: () => void }) {
   return (
-    <Dialog label={ability.name} bookHeading reading onClose={onClose}>
+    <Dialog label={ability.name} reading onClose={onClose}>
       {ability.from === 'garb' ? <p className="reading">{ability.sub}.</p> : null}
       {ability.note ? <p className="reading">{ability.note}</p> : <p className="reading level-up__quiet">Your setting doesn't describe this ability.</p>}
       {ability.change && <p className="reading">{`From this level: ${ability.change}.`}</p>}

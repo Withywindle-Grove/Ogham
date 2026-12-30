@@ -11,6 +11,7 @@
 //     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); new expertise points.
 // The figures come in worked out at each level by the caller (the sheet's own `characterFigures`), so the preview reads
 // exactly what the sheet will. Pure.
+import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 import { rowAtLevel } from '../library/byLevel.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
 import { abilityLevelsOf, hpGainOf, traitListLevelsOf } from '../library/levelUpRules.ts';
@@ -23,7 +24,6 @@ import { possessive } from '../../core/nameWords.ts';
 import type { HpRoll } from './whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 export interface LevelUpPreviewInput {
@@ -77,7 +77,7 @@ export interface PreviewAbility {
   note: string;
   /** Its uses at the new level, for the pips; null without. */
   uses: { count: number; per: string } | null;
-  /** What changes, "6+ on d6 → 5+ on d6"; null for New. */
+  /** What changes, "6+ on 1d6 → 5+ on 1d6"; null for New. */
   change: string | null;
   /** The garb's items, given free into the pack (lu-27). */
   itemIds?: string[];
@@ -173,7 +173,7 @@ function usesAt(ability: Record<string, unknown>, level: number): { count: numbe
   return typeof count === 'number' && Number.isInteger(count) && count > 0 ? { count, per } : null;
 }
 
-/** What an ability's own table changes between two levels: "6+ on d6 → 5+ on d6"; null when nothing does. */
+/** What an ability's own table changes between two levels: "6+ on 1d6 → 5+ on 1d6"; null when nothing does. */
 function tableChange(rows: unknown, from: number, to: number): string | null {
   const a = rowAtLevel(rows, from);
   const b = rowAtLevel(rows, to);
@@ -222,11 +222,11 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
       return {
         garb,
         key: `garb:${tier.atSpellLevel}`,
-        name: tier.itemIds.map((id) => input.itemName(id) ?? id).join(', ') || tier.text,
+        name: tier.itemIds.map((id) => input.itemName(id) ?? id).join(', ') || plainLinks(tier.text),
         tag: 'New' as const,
         from: 'garb' as const,
         sub: `${garb}. Given free, into your pack`,
-        note: tier.text,
+        note: plainLinks(tier.text),
         uses: null,
         change: null,
         itemIds: tier.itemIds,

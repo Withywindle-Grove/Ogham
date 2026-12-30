@@ -9,6 +9,7 @@
 //   5. The command refuses while a roll, a choice or a need is left, and sends nothing.
 //   6. Hit points that aren't a whole number are refused (the stand-in's words), as the database refuses them.
 //   7. A garb id that isn't a uuid, and a level past 100, are refused, as the database refuses them.
+//   8. One class goes by the character's level, also after the GM changed that by hand (#2003); two go each by its own.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
@@ -128,6 +129,20 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
     const done = await runCommand(registry, w.db, w.player, confirmLevel, { character: w.character, classIndex: 0, level: 4, hpGain: 2.5, left: READY });
     expect(done.ok ? 'done' : done.message).toBe('Hit points are a whole number from 0 to 999.');
     expect(sheet(w)).toEqual(BEFORE);
+  });
+
+  // Purpose (#2003): as the database does, the stand-in takes the level after the character's own where its one class
+  // still holds an older level, and writes both; with two classes, the class's own level decides.
+  it('goes by the character’s level with one class, by the class’s with two', async () => {
+    const w = setup();
+    const hero = w.fake.tables.actors.find((a) => a.id === w.wren)!;
+    hero.classes = [{ classRef: 'reed-chaplain', level: 1, xp: 5000 }];
+    expect((await take(w)).ok).toBe(true);
+    expect([hero.level, (hero.classes as { level: number }[])[0]!.level]).toEqual([4, 4]);
+    const two = setup();
+    two.fake.tables.actors.find((a) => a.id === two.wren)!.classes = [{ classRef: 'reed-chaplain', level: 1, xp: 5000 }, { classRef: 'lantern-warden', level: 2, xp: 0 }];
+    const done = await take(two);
+    expect(done.ok ? 'done' : done.message).toBe('A level is taken one at a time: the next is level 2.');
   });
 
   // Purpose (review of #1049 delta 2, nit 3): as the database does, the stand-in refuses a garb id that isn't a uuid

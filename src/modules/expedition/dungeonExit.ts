@@ -59,9 +59,6 @@ export function readDungeonExit(rulesSets: readonly Record<string, unknown>[], c
   return null;
 }
 
-/** The stepper's label (of-5, T3): the depth counts the levels below the first. */
-export const DEPTH_LABEL = 'levels below the first';
-
 /** The depth in words: "1 level below the first", "0 levels below the first". */
 export const depthWords = (levelsDown: number) => `${levelsDown} ${levelsDown === 1 ? 'level' : 'levels'} below the first`;
 
@@ -69,21 +66,4 @@ export const depthWords = (levelsDown: number) => `${levelsDown} ${levelsDown ==
 export function depthModifier(rule: DungeonExit, levelsDown: number): number {
   if (!rule.depth || levelsDown < 1) return 0;
   return Math.floor(levelsDown / rule.depth.per) * rule.depth.value || 0;
-}
-
-export interface ExitPrompt {
-  roll: DungeonExit['roll'];
-  lines: { id: string; name: string; value: number }[];
-  depth: number;
-  /** All counted together. */
-  total: number;
-  onFailTable: string | null;
-  safePaths: string | null;
-}
-
-/** The escape roll's prompt for a depth and the modifiers switched on (ids not in the rule are ignored). */
-export function exitPrompt(rule: DungeonExit, levelsDown: number, switchedOn: readonly string[] = []): ExitPrompt {
-  const lines = rule.modifiers.filter((m) => switchedOn.includes(m.id));
-  const depth = depthModifier(rule, levelsDown);
-  return { roll: rule.roll, lines, depth, total: lines.reduce((sum, m) => sum + m.value, depth), onFailTable: rule.onFailTable, safePaths: rule.safePaths };
 }

@@ -2,16 +2,20 @@
 // The map of a step's effects, part 2: a step into a new day (#1637, SA1 of docs/specs/scene-advance.md). The GM's whole
 // Scene on the stand-in database; part 1, sceneAdvanceMap.test.tsx, says how the map is made and where its other parts
 // are. Invented names only (hard rule 2). In plain words:
-//   1. A new day with travel reads the day's travel, starts the day with the clock, and says the day in its toast.
+//   1. A new day with travel reads the day's travel, starts the day with the clock, and shows no toast (pts-14); its
+//      Undo in the Log takes back both.
 //   2. A step over the night check stops: a line on the card, nothing sent; the same tap again goes on, and a check
 //      already answered on another device doesn't stop it.
-//   3. "Which season?" saves the start first, then steps; one Undo takes back both, the clock first.
+//   3. "Which season?" saves the start first, then steps. Next day's Undo in the Log takes back the clock, and the start
+//      keeps a log line of its own; the toast of Advance time takes back both with one Undo, the clock first.
 //   4. A split party's new day starts each group's travel day, and puts each group's lines on the card.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openDue } from '../testing/openWaiting.ts';
-import { band, cardLines, openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
+import { nextStep } from '../testing/nextStep.ts';
+import { advanceADay, cardLines, openScene, shownButLog, tapStep, undoInLog, undoStep } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -48,22 +52,15 @@ async function trekTable({ split = false }: { split?: boolean } = {}) {
 
 describe('the map of a step: a new day with travel', () => {
   // Purpose 1.
-  it('the day starts with the clock, its toast says the day, and one Undo takes back both', async () => {
+  it('the day starts with the clock and no toast, and one Undo in the Log takes back both', async () => {
     const t = await trekTable();
     const s = await openScene(world, t);
     await tapStep(s, 'Next day');
-    expect(s.record.shown()).toEqual([
-      'band Fen trek, day 2',
-      'toast Fen trek, day 2. [Undo]',
-      'send time.advance',
-      'saved time.advance',
-      'waiting Notices, 3 waiting',
-      'toast Day 2, Leagues 12, 12 unused points lost [Undo]',
-    ]);
+    expect(s.record.shown()).toEqual(['band Fen trek, day 2', 'send time.advance', 'saved time.advance', 'waiting Notices, 3 waiting']);
     expect(s.record.readsBefore('send time.advance')).toEqual(TRAVEL_READS);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
-    await undoStep(s);
-    expect(s.record.shown()).toEqual(['band Fen trek, day 1', 'toast none', 'send event.undo', 'saved event.undo', 'waiting none']);
+    await undoInLog(s);
+    expect(shownButLog(s)).toEqual(['send event.undo', 'saved event.undo', 'band Fen trek, day 1', 'waiting none']);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0']]);
   });
 });
@@ -73,7 +70,7 @@ describe('the map of a step: the night check', () => {
   /** The Scene with the evening's camp made, the record empty. */
   async function inCamp(t: Awaited<ReturnType<typeof trekTable>>) {
     const s = await openScene(world, t);
-    await s.user.click(screen.getByRole('button', { name: 'Make camp' }));
+    await timeOption(s.user, 'Camp');
     await s.record.quiet();
     s.record.lines.length = 0;
     return s;
@@ -103,14 +100,12 @@ describe('the map of a step: the night check', () => {
       // The stop's toast goes at the tap.
       'toast none',
       'band Fen trek, day 2',
-      'toast Fen trek, day 2. [Undo]',
       // Two requests of one command and one Undo: the clock, then the evening's camp.
       'send time.advance',
       'saved time.advance',
       'send time.advance',
       'saved time.advance',
       'waiting Notices, 4 waiting',
-      'toast Day 2, Leagues 12, 12 unused points lost [Undo]',
     ]);
     expect(s.record.readsBefore('send time.advance')).toEqual(['check_results', ...TRAVEL_READS]);
     expect(t.clock()).toBe(DAY);
@@ -127,20 +122,22 @@ describe('the map of a step: the night check', () => {
     cleanup();
     const here = await openScene(world, t);
     await tapStep(here, 'Next day');
-    expect(here.record.shown().slice(0, 3)).toEqual(['band Fen trek, day 2', 'toast Fen trek, day 2. [Undo]', 'send time.advance']);
+    expect(here.record.shown().slice(0, 2)).toEqual(['band Fen trek, day 2', 'send time.advance']);
     expect(here.record.shown()).not.toContain(STOPPED);
     expect(t.clock()).toBe(DAY);
   });
 });
 
 describe('the map of a step: "Which season?"', () => {
+  const start = () => (world.tables.campaigns[0]!.settings as Record<string, unknown>).calendarStart;
+
   // Purpose 3.
-  it('the start is saved, then the step; one Undo takes back the clock, then the start', async () => {
+  it('the start is saved, then the step, with no toast; the Log takes back the clock, and the start stays', async () => {
     const t = stepTable(world);
     fenRules(world, t);
     await underWay(world, t, 'wade');
     const s = await openScene(world, t);
-    await s.user.click(band().getByRole('button', { name: 'Next day' }));
+    await s.user.click(await nextStep('Next day'));
     const ask = within(await screen.findByRole('dialog', { name: 'Which season?' }));
     expect(s.record.shown()).toEqual([]);
     await s.user.click(ask.getByRole('button', { name: 'Summer' }));
@@ -149,37 +146,43 @@ describe('the map of a step: "Which season?"', () => {
       'send campaign.update',
       'saved campaign.update',
       'band Wading, day 2',
-      'toast Today is 1 Highsun (summer). Wading, day 2. [Undo]',
       'send time.advance',
       'saved time.advance',
       'waiting Notices, 1 waiting',
     ]);
-    const start = () => (world.tables.campaigns[0]!.settings as Record<string, unknown>).calendarStart;
+    expect([t.clock(), start()]).toEqual([DAY, { month: 1, day: 28 }]);
+    await undoInLog(s);
+    expect(shownButLog(s)).toEqual(['send event.undo', 'saved event.undo', 'band Wading, day 1', 'waiting none']);
+    expect([t.clock(), start()]).toEqual([0, { month: 1, day: 28 }]);
+  });
+
+  // Purpose 3 (one Undo for both, where the toast stays).
+  it('Advance time into the season: one Undo takes back the clock, then the start', async () => {
+    const t = stepTable(world);
+    fenRules(world, t);
+    await underWay(world, t, 'wade');
+    const s = await openScene(world, t);
+    await advanceADay(s);
+    await s.user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
+    await s.record.quiet();
     expect([t.clock(), start()]).toEqual([DAY, { month: 1, day: 28 }]);
     await undoStep(s);
-    expect(s.record.shown()).toEqual(['band Wading, day 1', 'toast none', 'send event.undo', 'saved event.undo', 'send event.undo', 'saved event.undo', 'waiting none']);
+    expect(s.record.shown().filter((l) => /^(send|saved) /.test(l))).toEqual(['send event.undo', 'saved event.undo', 'send event.undo', 'saved event.undo']);
     expect([t.clock(), start()]).toEqual([0, undefined]);
     expect(world.tables.events.filter((e) => e.reverts_event_id).map((e) => e.target_table)).toEqual(['campaign_clocks', 'campaigns']);
   });
 });
 
 describe('the map of a step: a split party', () => {
-  // Purpose 4: each group's day has its own toast, made in one draw, so the last group's is the one that shows.
-  it('both groups’ days start with the clock, the last group’s toast shows, and one Undo takes back all', async () => {
+  // Purpose 4.
+  it('both groups’ days start with the clock and no toast, and one Undo in the Log takes back all', async () => {
     const t = await trekTable({ split: true });
     const s = await openScene(world, t);
     await tapStep(s, 'Next day');
-    expect(s.record.shown()).toEqual([
-      'band Fen trek, day 2',
-      'toast Fen trek, day 2. [Undo]',
-      'send time.advance',
-      'saved time.advance',
-      'waiting Notices, 5 waiting',
-      'toast Day 2, Leagues 12, 12 unused points lost [Undo]',
-    ]);
+    expect(s.record.shown()).toEqual(['band Fen trek, day 2', 'send time.advance', 'saved time.advance', 'waiting Notices, 5 waiting']);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1', '2: 1']]);
-    await undoStep(s);
-    expect(s.record.shown()).toEqual(['band Fen trek, day 1', 'toast none', 'send event.undo', 'saved event.undo', 'waiting none']);
+    await undoInLog(s);
+    expect(shownButLog(s)).toEqual(['send event.undo', 'saved event.undo', 'band Fen trek, day 1', 'waiting none']);
     expect([t.clock(), t.travelDays()]).toEqual([0, ['1: 0', '2: 0']]);
   });
 

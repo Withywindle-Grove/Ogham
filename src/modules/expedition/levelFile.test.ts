@@ -154,6 +154,23 @@ describe('what place.addGrid keeps (DM3)', () => {
 });
 
 describe("the pack's secret doors on a level (DM2)", () => {
+  // Purpose (hard rule 5; #1961, A2): a secret way in from outside has its door on the level it ends on. One from another
+  // level writes its point on that level's squares, so the point says nothing here.
+  it('finds a secret way that only ends on this level when it starts on none, not one from another level', () => {
+    const locations = [
+      { id: 'moor', parentId: null, vtt: false },
+      { id: 'gt-ground', parentId: 'gt', vtt: true },
+      { id: 'gt-2', parentId: 'gt-ground', vtt: false },
+      { id: 'gt-cellar', parentId: 'gt', vtt: true },
+    ];
+    const routes = [
+      { id: 'a', data: { from: 'moor', to: 'gt-2', type: 'secret', door: { x: 12, y: 5.5 } } },
+      { id: 'b', data: { from: 'gt-cellar', to: 'gt-2', type: 'secret', door: { x: 3, y: 4 } } },
+    ];
+    expect(secretDoorsOn('gt-ground', locations, routes)).toEqual([{ x: 12, y: 5.5 }]);
+    expect(secretDoorsOn('gt-cellar', locations, routes)).toEqual([{ x: 3, y: 4 }]);
+  });
+
   // Purpose: the secret ways whose `from` is on this level (itself, or a place inside it) give their door's place; a
   // way that is not secret, or on another level, or with no door, gives none.
   it('finds the secret ways on this level by their from', () => {

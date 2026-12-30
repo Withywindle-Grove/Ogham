@@ -3,13 +3,14 @@
 //  - a common player action's `chance` and a hazard's `chance` the app can't read (the checks' chance format), or
 //    whose faces aren't on its die;
 //  - a hazard's `on` other than the words the app knows ("first");
+//  - a hazard's `kind` other than the words the app knows ("room", "treasure"; #1795, SB24 of docs/specs/scene-build.md);
 //  - a `perStep` movement without a `formula`, and a `familiarFormula` that isn't words;
 //  - a weather tag's `icon` outside the fixed set (clear, cloudy, rain, storm, snow, fog, wind).
 // Notes only: nothing blocks an import, and the exit code stays. The fixed words come from the app's own readers.
 //
 // Used by scripts/pack-format.mjs (formatNotes); tested in scripts/pack-dungeon-turn.test.mjs with invented packs.
 
-import { HAZARD_ON } from '../src/modules/expedition/hazards.ts';
+import { HAZARD_KINDS, HAZARD_ON } from '../src/modules/expedition/hazards.ts';
 import { WEATHER_ICONS } from '../src/modules/expedition/modes.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -72,6 +73,7 @@ export function dungeonTurnNotes(file) {
       const at = `locations: "${label(place, '?')}", hazard "${isText(hazard.name) ? hazard.name : `#${i + 1}`}"`;
       notes.push(...chanceNotes(at, hazard.chance));
       if (hazard.on !== undefined && !HAZARD_ON.includes(hazard.on)) notes.push(`${at}: on ${JSON.stringify(hazard.on)} isn't one the app knows (${HAZARD_ON.join(', ')}); it reads as no one in particular.`);
+      if (hazard.kind !== undefined && !HAZARD_KINDS.includes(hazard.kind)) notes.push(`${at}: kind ${JSON.stringify(hazard.kind)} isn't one the app knows (${HAZARD_KINDS.join(', ')}); the trap shows no kind.`);
     }
   }
   return notes;

@@ -49,7 +49,8 @@ const pack = () => {
           name: 'The jetty',
           type: 'site',
           identity: 'Black piles and a mooring ring.',
-          playerView: { text: 'Black piles, weed to the waterline.' },
+          // The one piece: how a hazard looks, a kind players read while they are at the place (#2019).
+          hazards: [{ name: 'The slick piles', appearance: 'Black piles, weed to the waterline.' }],
           rules: [{ id: 'falling-in', name: 'Falling in', text: 'A swimmer in armour sinks.', button: 'Someone fell in' }],
           gm: { text: { blocks: [{ p: FIRST }, { list: [LISTED, 'The planks are nailed'] }, { box: [{ p: BOXED }], title: BOX_TITLE }, { source: 'p. 39' }] } },
         },

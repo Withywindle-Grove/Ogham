@@ -97,11 +97,40 @@ describe('character lines in plain words', () => {
     expect(say(event('character.setForm', { ...play, before: { form_id: 'dusk-phase', form_name: 'Dusk phase' }, after: { form_id: null, form_name: null } }))).toBe('Priya switched Wren to the first form.');
   });
 
+  // Purpose (#1990): the gear comes off before the form is saved, so the request's first event is an item's: the line
+  // still names the character and the form. A switch that stopped before its form was saved says only what came off.
+  it('a form switch whose gear came off first reads the same, and one that stopped says what came off', () => {
+    const coat = event('character.setForm', { requestId: 'req-first', targetTable: 'inventory_lines', targetId: 'line-1', before: { equipped: true, name: 'Iron coat' }, after: { equipped: false, name: 'Iron coat' } });
+    const form = event('character.setForm', { requestId: 'req-first', targetTable: 'character_play', before: { form_id: null }, after: { form_id: 'dusk-phase', form_name: 'Dusk phase' } });
+    expect(say(coat, form)).toBe('Priya switched Wren to Dusk phase (Iron coat came off and is carried).');
+    expect(say(coat)).toBe('Priya took off Iron coat.');
+  });
+
   it('an AC set by hand says the number, and clearing it says what it was (ruled 2026-10-29)', () => {
     const play = { targetTable: 'character_play' };
     expect(say(event('character.setAc', { ...play, before: { ac_override: null }, after: { ac_override: -2 } }))).toBe("Priya set Wren’s AC to −2 by hand.");
     expect(say(event('character.setAc', { ...play, before: { ac_override: 14 }, after: { ac_override: null } }))).toBe("Priya cleared Wren’s AC set by hand (was 14).");
     expect(say(event('character.setAc', { ...play, before: null, after: { ac_override: 0 } }))).toBe("Priya set Wren’s AC to 0 by hand.");
+  });
+
+  // Purpose (#2386): a cast is named by the way it was cast, whether the way was chosen at the cast (the line's mark) or
+  // memorised (the key's "~"); a pack with no reversed name gives "<name>, reversed"; a reader without the spell's name
+  // reads its level alone, with no word of the way; a line without the mark reads as before.
+  it('magic: a cast the reversed way is named by the reversed name, and its give-back too', () => {
+    const play = { targetTable: 'character_play' };
+    const known: LogNames = { ...names, spells: new Map([['lantern-glow', 'Lantern glow'], ['fog-ring', 'Fog ring']]), reversedSpells: new Map([['lantern-glow', 'Lantern gloom']]) };
+    const line = (key: string, reason: string | null, back = false) =>
+      event(back ? 'character.uncastSpell' : 'character.castSpell', { ...play, reason, before: { spells_cast: back ? { [key]: 1 } : {} }, after: { spells_cast: back ? {} : { [key]: 1 } } });
+    const read = (with_: LogNames, ...args: Parameters<typeof line>) => describeEntry(groupEntries([line(...args)])[0]!, with_, registry);
+    expect(read(known, '1:lantern-glow', 'way:reversed')).toBe('Priya cast Lantern gloom for Wren.');
+    expect(read(known, '~1:lantern-glow', null)).toBe('Priya cast Lantern gloom for Wren.');
+    expect(read(known, '~1:lantern-glow', null, true)).toBe('Priya took back a cast of Lantern gloom for Wren.');
+    expect(read(known, '1:fog-ring', 'way:reversed')).toBe('Priya cast Fog ring, reversed, for Wren.');
+    expect(read(known, '1:lantern-glow', null)).toBe('Priya cast Lantern glow for Wren.');
+    expect(read(names, '1:lantern-glow', 'way:reversed')).toBe('Priya cast a level 1 spell for Wren.');
+    expect(read(names, '~1:lantern-glow', null)).toBe('Priya cast a level 1 spell for Wren.');
+    // A GM's ruling may carry any words as its reason: only the mark itself says the way.
+    expect(read(known, '1:lantern-glow', 'Cast in reverse, by the old way')).toBe('Priya cast Lantern glow for Wren.');
   });
 
   // Purpose: the magic state's log lines (dec-8 piece A) say what was chosen for the next rest, which spell was cast or
@@ -129,6 +158,20 @@ describe('character lines in plain words', () => {
     expect(sayS(event('character.castSpell', { ...play, before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }))).toBe('Priya cast Mire lamp for Wren.');
     expect(say(event('character.castSpell', { ...play, before: { spells_cast: { '2:fog-ring': 1 } }, after: { spells_cast: { '2:fog-ring': 2 } } }))).toBe('Priya cast a level 2 spell for Wren.');
     expect(sayS(event('character.uncastSpell', { ...play, before: { spells_cast: { '1:mire-lamp': 1 } }, after: { spells_cast: {} } }))).toBe('Priya took back a cast of Mire lamp for Wren.');
+    // A cast that puts its status on people (#1002) names them, each once: the ring on the caster, and a status it
+    // ended on someone, name nobody.
+    const status = (id: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => event('character.castSpell', { targetTable: 'character_statuses', targetId: id, requestId: 'req-ward', before, after });
+    const warded = [
+      event('character.castSpell', { ...play, requestId: 'req-ward', before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }),
+      status('ring', null, { actor_id: 'actor-wren', name: 'Mire lamp', concentration_id: 'ring' }),
+      status('old', { ended_at: null }, { ended_at: 60, end_reason: 'removed' }),
+      status('new', null, { actor_id: 'actor-wren', name: 'Warded', concentration_id: 'ring' }),
+    ];
+    expect(sayS(...warded.slice(0, 3))).toBe('Priya cast Mire lamp for Wren.');
+    expect(sayS(...warded)).toBe('Priya cast Mire lamp for Wren, on Wren.');
+    // One started again logs only its new time: its wearer comes from its row.
+    const withRow: LogNames = { ...withSpells, statuses: new Map([['again', { who: 'Ash', name: 'Warded' }]]) };
+    expect(describeEntry(groupEntries([...warded, status('again', { started_at: 0 }, { started_at: 60 })])[0]!, withRow, registry)).toBe('Priya cast Mire lamp for Wren, on Wren and Ash.');
     // A cast that lights the caster's light (MG6) changes the light in the same request: the line still names the
     // spell and the caster, from the play row, not the light.
     const lit = (type: string, castBefore: Record<string, number>, castAfter: Record<string, number>) => [
@@ -175,6 +218,34 @@ describe('character lines in plain words', () => {
       "Jo edited Ash’s alignment.",
     );
     expect(say(event('creation.spellBook.set', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: [] }, after: { spell_book: ['glimmer'] } }))).toBe("Jo set Ash’s spell book.");
+  });
+
+  // Purpose (#996): a book marked destroyed or found says so, a spell put in a second book names no character it can't
+  // read, and an Undo on a book says what went back, never "something".
+  it("words a change of a spell book, and its Undo, by what the line holds", () => {
+    const book = (type: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => say(event(type, { actorUserId: 'user-jo', targetTable: 'spell_books', targetId: 'book-1', before, after }));
+    expect(book('spellBook.mark', { state: null }, { state: 'destroyed' })).toBe('Jo marked a spell book destroyed.');
+    expect(book('spellBook.mark', { state: 'lost' }, { state: null })).toBe('Jo marked a spell book found.');
+    expect(book('spellBook.putSpell', { spells: [] }, { spells: ['glimmer'] })).toBe('Jo put a spell in a spell book.');
+    expect(say(event('spellBook.takeSpell', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: ['glimmer'] }, after: { spell_book: [] } }))).toBe('Jo took a spell out of Ash’s spell book.');
+    expect(book('event.undo', { state: 'lost' }, { state: null })).toBe('Jo undid a change to a spell book.');
+    expect(book('event.undo', { undone: false }, { undone: true })).toBe('Jo undid adding a spell book.');
+  });
+
+  // Purpose (#2140): a copy says what its reader's lines show: the spell copied or failed, and the thing used up; a
+  // reader without the kept failure's line reads the used thing alone, and no spell is named.
+  it('words a copied spell, a failed one and the failure’s Undo by the lines their reader has', () => {
+    const line = (table: string, targetId: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null, type = 'spellBook.copy') => event(type, { requestId: 'request-copy', actorUserId: 'user-jo', targetTable: table, targetId, before, after });
+    const list = line('actors', 'actor-ash', { spell_book: [] }, { spell_book: ['glimmer'] });
+    const failure = line('spell_failures', 'failure-1', null, { spell: 'glimmer', again_at_level: null });
+    const oneFewer = line('inventory_lines', 'line-1', { name: 'Reed scroll', qty: 2 }, { qty: 1 });
+    const lastOne = line('inventory_lines', 'line-1', { name: 'Reed scroll', qty: 1 }, null);
+    expect(say(list)).toBe('Jo copied a spell into Ash’s spell book.');
+    expect(say(list, lastOne)).toBe('Jo copied a spell into Ash’s spell book, and used up Reed scroll.');
+    expect(say(line('spell_books', 'book-2', { spells: [] }, { spells: ['glimmer'] }))).toBe('Jo copied a spell into a spell book.');
+    expect(say(failure, oneFewer)).toBe('Jo failed to copy a spell, and used up Reed scroll.');
+    expect(say(lastOne)).toBe('Jo used up Reed scroll.');
+    expect(say(line('spell_failures', 'failure-1', { undone: false }, { undone: true }, 'event.undo'))).toBe('Jo undid a failed copy of a spell.');
   });
 
   // G-208: a change to the expertise points names them in the log, not a bare "edited".

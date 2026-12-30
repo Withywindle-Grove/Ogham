@@ -15,7 +15,7 @@
 //   toast since sitting C, 19 Dec: 92-T) opens "Light which?" where the player is, with the glimmer's Cast row; closed
 //   there, it does not open again by itself back on the tabs.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
-import { openTab } from '../testing/playerTabs.ts';
+import { openMenuItem, openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -115,6 +115,8 @@ async function toTab(user: ReturnType<typeof userEvent.setup>, tab: 'Player' | '
 }
 
 const light = () => world.tables.character_lights.find((l) => l.id === 'light-wren')!;
+/** The spell symbol in the light tile. */
+const spellSymbol = () => document.querySelector('.light-block--tile .spark');
 
 describe('a cast that starts a light (68-F1)', () => {
   // Purpose: a cast that brings light lights the spell light with no toast; At hand shows it, its name opening the spell.
@@ -134,6 +136,8 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(ring.querySelector('.light-ring__figure')!.textContent).toBe('6');
     expect(ring.querySelector('.light-ring__word')!.textContent).toBe('turns');
     expect(screen.queryByRole('switch', { name: 'Keep lit' })).toBeNull();
+    // The spell symbol stands before the name, a picture that no spoken name holds (#2371).
+    expect(spellSymbol()!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Spark of the Fen' }));
     const sheet = await screen.findByRole('dialog', { name: 'Spark of the Fen' });
     expect(within(sheet).getByText('A small green light on the tip of a finger.')).toBeTruthy();
@@ -150,6 +154,27 @@ describe('a cast that starts a light (68-F1)', () => {
     expect(world.tables.inventory_lines.find((l) => l.id === 'line-rush')!.fuel_left_seconds ?? null).toBeNull();
     await toTab(user, 'Player');
     expect(await screen.findByRole('button', { name: 'Put out Rushlight' })).toBeTruthy();
+    // A light from the pack has no spell symbol (#2371).
+    expect(spellSymbol()).toBeNull();
+  });
+
+  // Purpose (#2370): a light spell turned with Reverse and then cast lights nothing: the rushlight burns on. Turned back
+  // with a second Reverse, it is cast its own way and lights.
+  it.each([
+    { taps: 1, cast: 'Mire gloom', lit: { line_id: 'line-rush', spell_id: null, name: 'Rushlight', lit_at: 0 } },
+    { taps: 2, cast: 'Mire lamp', lit: { line_id: null, spell_id: 'mire-lamp', name: 'Mire lamp', lit_at: 2 * TURN } },
+  ])('Reverse tapped $taps time(s), then Cast: $cast, with the light of that way', async ({ taps, cast, lit }) => {
+    const { me, wren } = wrenWithASpark();
+    mireLampLights(wren, false);
+    const entry = world.tables.library_entries.find((e) => e.id === 'entry-mire-lamp')!;
+    entry.data = { ...(entry.data as Record<string, unknown>), reversible: true, reversed: { name: 'Mire gloom' } };
+    const user = await open(me, 'Magic');
+    await user.click(await screen.findByRole('button', { name: 'Cast Mire lamp' }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Mire lamp/ }));
+    for (let i = 0; i < taps; i += 1) await user.click(sheet.getByRole('button', { name: 'Reverse' }));
+    await user.click(sheet.getByRole('button', { name: `Cast ${cast}` }));
+    await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)!.spells_cast).toEqual({ '1:mire-lamp': 1 }));
+    expect(light()).toMatchObject(lit);
   });
 });
 
@@ -238,7 +263,12 @@ const ringPopup = async (user: ReturnType<typeof userEvent.setup>, ring: string,
   return screen.findByRole('dialog', { name: title });
 };
 
-const rowNames = (dialog: HTMLElement) => within(dialog).getAllByRole('button').filter((b) => !/close/i.test(b.getAttribute('aria-label') ?? b.textContent ?? '')).map((b) => b.textContent);
+/** The rows' own names: the quiet line under one ("3 left", "At will") is playerPageVitals.test.tsx's. */
+const rowNames = (dialog: HTMLElement) =>
+  within(dialog)
+    .getAllByRole('button')
+    .filter((b) => !/close/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''))
+    .map((b) => b.textContent?.replace(/(\d+ left|At will)$/, ''));
 
 describe('the light ended (68-F2)', () => {
   // Purpose: a spell's light that ended says "Ended" under its name, with no Light another on the tile; its ring opens
@@ -248,6 +278,7 @@ describe('the light ended (68-F2)', () => {
     const user = await open(me, 'Player');
     await screen.findByRole('button', { name: 'Light Spark of the Fen' });
     expect(screen.getByText('Ended')).toBeTruthy();
+    expect(spellSymbol()).not.toBeNull();
     expect(screen.queryByText(/Burnt out/)).toBeNull();
     // No Light another on the tile (lsc-4): the ring's pop-up does its work.
     expect(screen.queryByRole('button', { name: 'Light another' })).toBeNull();
@@ -260,9 +291,9 @@ describe('the light ended (68-F2)', () => {
 // The ring's Cast row (#1326; lsc-3; page 91, frame 91-R4): a spell Wren can cast now that makes light is one more way
 // to light, after the lights, cast as the Magic tab casts it.
 describe("the ring's Cast row (91-R4)", () => {
-  // Purpose: the rules tried in order give different pop-ups with the spell and without it: with the rushlight and
-  // the glimmer ready, "Light which?" with both rows; the same with the glimmer not known, "Light Rushlight?" alone.
-  it('with another way, the spell turns "Light Rushlight?" into "Light which?" with the Cast row last', async () => {
+  // Purpose: with the rushlight and the glimmer ready, "Light which?" has both rows, the Cast row last; the same with
+  // the glimmer not known has the rushlight alone.
+  it('with another way, a ready spell adds the Cast row last', async () => {
     const { me } = wrenWithASpark(ENDED);
     const user = await open(me, 'Player');
     const withSpell = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
@@ -271,8 +302,8 @@ describe("the ring's Cast row (91-R4)", () => {
 
     const again = wrenWithASparkAgain(forgetSpark);
     const user2 = await open(again.me, 'Player');
-    const without = await ringPopup(user2, 'Light Spark of the Fen', 'Light Rushlight?');
-    expect(rowNames(without)).toEqual(['Light']);
+    const without = await ringPopup(user2, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(without)).toEqual(['Light Rushlight']);
     expect(within(without).queryByRole('button', { name: /^Cast/ })).toBeNull();
   });
 
@@ -282,7 +313,7 @@ describe("the ring's Cast row (91-R4)", () => {
     const { me, campaign } = wrenWithASpark(ENDED);
     const user = await open(me, 'Player');
     const dialog = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
-    await user.click(within(dialog).getByRole('button', { name: 'Cast Spark of the Fen' }));
+    await user.click(within(dialog).getByRole('button', { name: /^Cast Spark of the Fen/ }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Light which?' })).toBeNull());
     await waitFor(() => expect(light()).toMatchObject({ line_id: null, spell_id: 'spark-of-the-fen', name: 'Spark of the Fen', lit_at: 2 * TURN, burn_seconds: 6 * TURN }));
     expect(await screen.findByRole('button', { name: 'Put out Spark of the Fen' })).toBeTruthy();
@@ -293,13 +324,13 @@ describe("the ring's Cast row (91-R4)", () => {
   });
 
   // Purpose: with the spell the only way (no rushlights carried), the pop-up is "Light which?" with the one Cast row,
-  // and "Nothing else to light." does not show (the ticket's departure; 91-R4, 91-R6). Without the spell, it does.
+  // and nothing says there is nothing to light (91-R4). Without the spell, "Nothing to light" says so.
   it('with the spell the only way, "Light which?" with the one Cast row; without it, nothing to light', async () => {
     const { me } = wrenWithASparkAgain(dropRushlights);
     const user = await open(me, 'Player');
     const only = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
     expect(rowNames(only)).toEqual(['Cast Spark of the Fen']);
-    expect(within(only).queryByText('Nothing else to light.')).toBeNull();
+    expect(within(only).queryByText(/nothing else to light/i)).toBeNull();
     cleanup();
 
     const again = wrenWithASparkAgain((wren) => {
@@ -307,8 +338,8 @@ describe("the ring's Cast row (91-R4)", () => {
       forgetSpark(wren);
     });
     const user2 = await open(again.me, 'Player');
-    const none = await ringPopup(user2, 'Light Spark of the Fen', 'Spark of the Fen ended');
-    expect(within(none).getByText('Nothing else to light.')).toBeTruthy();
+    const none = await ringPopup(user2, 'Light Spark of the Fen', 'Nothing to light');
+    expect(within(none).getByText('No refills, and nothing else to light.')).toBeTruthy();
     expect(within(none).queryByRole('button', { name: /^Cast/ })).toBeNull();
   });
 
@@ -320,7 +351,8 @@ describe("the ring's Cast row (91-R4)", () => {
       mireLampLights(wren, true);
     });
     const user = await open(spent.me, 'Player');
-    const one = await ringPopup(user, 'Light Spark of the Fen', 'Light Rushlight?');
+    const one = await ringPopup(user, 'Light Spark of the Fen', 'Light which?');
+    expect(rowNames(one)).toEqual(['Light Rushlight']);
     expect(within(one).queryByRole('button', { name: /^Cast/ })).toBeNull();
     cleanup();
 
@@ -368,8 +400,7 @@ describe('the "!"\'s Light another off the Player tab', () => {
     const { gm, me, campaign } = wrenWithASpark();
     const user = await open(me, 'Player');
     await screen.findByRole('button', { name: 'Put out Rushlight' });
-    await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
-    await user.click(screen.getByRole('button', { name: 'Party' }));
+    await openMenuItem(user, 'Party');
     await screen.findByRole('form', { name: 'Found a party' });
     await gmMoves(gm, me, campaign, 4);
     const dialog = await lightAnother(user);

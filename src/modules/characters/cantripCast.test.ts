@@ -14,7 +14,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { CantripGroup } from './firstSpells.ts';
-import { afterRest, castKey, castSpell, uncastSpell } from './magicState.ts';
+import { afterRest } from './afterRest.ts';
+import { castKey, castSpell, uncastSpell } from './magicState.ts';
 import { magicTabLevels } from './magicView.ts';
 import { loadCharacterPlay } from './playState.ts';
 

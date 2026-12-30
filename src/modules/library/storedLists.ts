@@ -7,7 +7,8 @@ import { readParts, type SupplementPart } from './supplementParts.ts';
 
 export const STORED_PARTS = '$parts';
 export const STORED_GROUPS = '$groups';
-export const STORED_LISTS: readonly string[] = [STORED_PARTS, STORED_GROUPS];
+export const STORED_DOWNTIME = '$downtime';
+export const STORED_LISTS: readonly string[] = [STORED_PARTS, STORED_GROUPS, STORED_DOWNTIME];
 
 const recordOf = (extraMeta: unknown): Record<string, unknown> =>
   extraMeta && typeof extraMeta === 'object' && !Array.isArray(extraMeta) ? (extraMeta as Record<string, unknown>) : {};
@@ -24,7 +25,13 @@ export function storedGroups(extraMeta: unknown): SupplementGroup[] | undefined 
   return value === undefined ? undefined : readGroups(value).groups;
 }
 
-/** The pack's extra meta as stored: what the file said about itself, and its parts and groups when it has them. */
-export function withStoredLists(extra: Record<string, unknown>, lists: { parts?: readonly SupplementPart[]; groups?: readonly SupplementGroup[] }): Record<string, unknown> {
-  return { ...extra, ...(lists.parts ? { [STORED_PARTS]: lists.parts } : {}), ...(lists.groups ? { [STORED_GROUPS]: lists.groups } : {}) };
+/** A stored pack's `downtime` section (07, Downtime; packDowntime.ts); undefined for a pack stored without one. */
+export function storedDowntime(extraMeta: unknown): Record<string, unknown> | undefined {
+  const value = recordOf(extraMeta)[STORED_DOWNTIME];
+  return value === undefined ? undefined : recordOf(value);
+}
+
+/** The pack's extra meta as stored: what the file said about itself, and its parts, groups and downtime when it has them. */
+export function withStoredLists(extra: Record<string, unknown>, lists: { parts?: readonly SupplementPart[]; groups?: readonly SupplementGroup[]; downtime?: Record<string, unknown> }): Record<string, unknown> {
+  return { ...extra, ...(lists.parts ? { [STORED_PARTS]: lists.parts } : {}), ...(lists.groups ? { [STORED_GROUPS]: lists.groups } : {}), ...(lists.downtime ? { [STORED_DOWNTIME]: lists.downtime } : {}) };
 }

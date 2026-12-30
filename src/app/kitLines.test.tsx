@@ -222,10 +222,10 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     expect(within(sheet(2)).getByText('0 of 2 marked')).toBeTruthy();
     // P27: each row shows its price and weight, as the shop does; a price in a coin the setting lacks is left out.
     expect(rowIn(2, /^1 Reed rope/).textContent).toContain('1 gp, 50 coins');
-    expect(rowIn(2, /^3 to 4 Bog eel ×2/).textContent).toContain('10 coins');
-    expect(rowIn(2, /^3 to 4 Bog eel ×2/).textContent).not.toContain('gp');
+    expect(rowIn(2, /^3–4 Bog eel ×2/).textContent).toContain('10 coins');
+    expect(rowIn(2, /^3–4 Bog eel ×2/).textContent).not.toContain('gp');
     await user.click(rowIn(2, /^1 Reed rope/));
-    await user.click(rowIn(2, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(2, /^3–4 Bog eel ×2/));
     await take(user, 2);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Fen odds and ends: pick up to 2' })).toBeNull());
     expect(pickRow(2).textContent).toContain('2 of 2 picked: Reed rope, Bog eel ×2');
@@ -240,23 +240,23 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     const user = userEvent.setup();
     await withOdds(user, 4, ODDS3);
     await user.click(pickRow(4));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).getAttribute('aria-checked')).toBe('true');
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).toContain('✓✓');
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).getAttribute('aria-label')).toContain('picked twice');
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).getAttribute('aria-checked')).toBe('true');
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).toContain('✓✓');
+    expect(rowIn(4, /^3–4 Bog eel ×2/).getAttribute('aria-label')).toContain('picked twice');
     // The foot sums a row of two marked twice (T2a's one list): "Bog eel ×4".
     expect(within(sheet(4)).getByText('2 of 4 marked: Bog eel ×4')).toBeTruthy();
-    await user.click(within(sheet(4)).getByRole('button', { name: 'Put back one 3 to 4: Bog eel ×2' }));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).not.toContain('✓✓');
+    await user.click(within(sheet(4)).getByRole('button', { name: 'Put back one 3–4: Bog eel ×2' }));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).not.toContain('✓✓');
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^2 Reed basket/));
     expect(within(sheet(4)).getByText('4 of 4 marked: Bog eel ×2, Reed rope ×2, Reed basket')).toBeTruthy();
     // Past N: the row stays a tap, says why, and marks nothing; no row is greyed.
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
     expect((await screen.findAllByText('4 of 4 marked: take one off to mark another.')).length).toBeGreaterThan(0);
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).not.toContain('✓✓');
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).not.toContain('✓✓');
     expect(tamsLines().filter((l) => l.name !== 'Dry rations')).toHaveLength(0);
   });
 
@@ -268,8 +268,8 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     await withOdds(user, 4, ODDS2);
     await user.click(pickRow(4));
     // Bog eels stack (their own rule): two marks are one line of 4. Reed rope doesn't: two marks are two lines.
-    await user.click(rowIn(4, /^2 to 4 Bog eel ×2/));
-    await user.click(rowIn(4, /^2 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^2–4 Bog eel ×2/));
+    await user.click(rowIn(4, /^2–4 Bog eel ×2/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await take(user, 4);
@@ -290,8 +290,8 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     const user = userEvent.setup();
     await withOdds(user, 4, ODDS3);
     await user.click(pickRow(4));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
     expect(within(sheet(4)).getByText('2 of 4 marked: Bog eel ×4')).toBeTruthy();
     await take(user, 4);
     expect((await screen.findAllByText('In the pack: Bog eel ×4')).length).toBeGreaterThan(0);
@@ -410,7 +410,7 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     await user.click(screen.getByRole('button', { name: /^Open Fen catch: pick up to 1 / }));
     const catchSheet = screen.getByRole('dialog', { name: 'Fen catch: pick up to 1' });
     // Up to 1: the rows are radios.
-    await user.click(within(catchSheet).getByRole('radio', { name: /^1 to 3 Bog eel/ }));
+    await user.click(within(catchSheet).getByRole('radio', { name: /^1–3 Bog eel/ }));
     await user.click(within(catchSheet).getByRole('button', { name: 'Take it' }));
     await waitFor(() => expect(tamsLines().map((l) => l.name)).toEqual(['Bog eel']));
     expect(screen.getByRole('button', { name: /^Change Fen catch: pick up to 1 / }).textContent).toContain('1 of 1 picked: Bog eel');
@@ -420,8 +420,8 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
 
 describe('a given pick put back saves the record first (fix-gear-record-first-2; hard rule 4)', () => {
   // Purpose: two picks of a stacking thing share one line (Bog eel, 4). A put-back (− then Take these) whose record save
-  // fails takes nothing out, keeps both picks on the record and keeps the sheet open with its marks; Take these again
-  // then takes out one pick's 2, leaving 2, never 0.
+  // fails takes nothing out and keeps both picks, on the record and on the step; the same put-back again then takes out
+  // one pick's 2, leaving 2, never 0.
   it("a put-back whose save fails takes nothing out, so the next take leaves the line's right count", async () => {
     const pack = patchedPack();
     pack.tables!.push({ id: 'fen-odds', name: 'Fen odds and ends', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 1, result: 'Rope', items: [{ itemId: 'rope-reed' }] }, { min: 2, max: 4, result: 'Eel', items: [{ itemId: 'bog-eel', qty: 2 }] }] });
@@ -432,7 +432,7 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     await toGear(user);
     const sheet = () => screen.getByRole('dialog', { name: 'Fen odds and ends: pick up to 4' });
     const open = () => user.click(screen.getByRole('button', { name: /^(Open|Change) Fen odds and ends: pick up to 4 / }));
-    const eel = () => within(sheet()).getByRole('checkbox', { name: /^2 to 4 Bog eel ×2/ });
+    const eel = () => within(sheet()).getByRole('checkbox', { name: /^2–4 Bog eel ×2/ });
     const take = () => user.click(within(sheet()).getByRole('button', { name: 'Take these' }));
     await open();
     await user.click(eel());
@@ -441,37 +441,75 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     await waitFor(() => expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(4));
     const picks = () => ((tam().creation as { givenPicks?: Record<string, unknown[]> }).givenPicks?.['fen-odds'] ?? []).length;
     expect(picks()).toBe(2);
-    // The next edit of the creation record alone fails once (no connection), then goes through.
+    // The edits of the creation record fail (no connection) until it is back.
     let failing = true;
     const from = world.db.from.bind(world.db);
-    const refused = { eq: () => ({ select: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) }) };
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table as never) as unknown as { update: (v: Record<string, unknown>) => unknown };
-      if (table !== 'actors') return query;
+      const query = from(table as never) as unknown as { update: (v: Record<string, unknown>) => { failing: (error: { message: string }) => unknown } };
       const update = query.update.bind(query);
-      query.update = (v) => {
-        if (!failing || Object.keys(v).length !== 1 || !('creation' in v)) return update(v);
-        failing = false;
-        return refused;
-      };
+      if (table === 'actors') query.update = (v) => (failing && 'creation' in v ? update(v).failing({ message: 'Failed to fetch' }) : update(v)) as ReturnType<typeof update>;
       return query;
-    }) as typeof world.db.from);
-    // − and Take these whose save fails: nothing comes out, the record still has both picks, and the sheet stays open.
-    await open();
-    await user.click(within(sheet()).getByRole('button', { name: 'Put back one 2 to 4: Bog eel ×2' }));
-    await take();
-    await waitFor(() => expect(failing).toBe(false));
-    await new Promise((r) => setTimeout(r, 50));
+    }) as never);
+    // − and Take these whose save fails: nothing comes out, the record and the step still have both picks, and it says so.
+    const putBackOne = async () => {
+      await open();
+      await user.click(within(sheet()).getByRole('button', { name: 'Put back one 2–4: Bog eel ×2' }));
+      await take();
+    };
+    await putBackOne();
+    expect(await screen.findByText('Failed to fetch')).toBeTruthy();
     expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(4);
     expect(picks()).toBe(2);
-    expect(within(sheet()).getByText('1 of 4 marked: Bog eel ×2')).toBeTruthy();
-    // The error came back while Take these is on screen: said from it (92-8), and closed before the next tap.
-    expect(await tipSays('Failed to fetch')).toBeTruthy();
-    await closeTip(user);
-    // Take these again, the connection back (the mark is kept): one pick's 2 comes out of the shared line.
-    await take();
+    // The same again, the connection back: one pick's 2 comes out of the shared line.
+    failing = false;
+    await putBackOne();
     await waitFor(() => expect(picks()).toBe(1));
-    expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(2);
+    await waitFor(() => expect(tamsLines().find((l) => l.name === 'Bog eel')?.qty).toBe(2));
+  });
+});
+
+describe('a given pick on a broken line (#1986)', () => {
+  // Purpose: a picked row gives two things. When the record isn't saved, neither is in the pack, no pick is kept, and the
+  // same pick again gives each once. When it is and the second thing doesn't go in, the pick stays and Next finishes it.
+  it.each([
+    ['its second thing does not go in: Next puts it in, once', 'add'],
+    ['its save fails: nothing is left behind, and the next take gives it once', 'save'],
+  ] as const)('a pick when %s', async (_when, broken) => {
+    const pack = patchedPack();
+    pack.tables!.push({ id: 'fen-odds', name: 'Fen odds and ends', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 2, result: 'Rope', items: [{ itemId: 'rope-reed' }] }, { min: 3, max: 4, result: 'Eel and basket', items: [{ itemId: 'bog-eel' }, { itemId: 'reed-basket' }] }] });
+    (pack.rulesSets![0]!.byOption as Record<string, Entry>)['fen-market=off']!.startingEquipment = [{ pick: { tableId: 'fen-odds', upTo: 2 } }];
+    fenWorld(pack, { 'fen-market': 'off' });
+    const user = userEvent.setup();
+    await toGear(user);
+    let failing = true;
+    let added = 0;
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    type Failing = { failing: (error: { message: string }) => unknown };
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { insert: (v: unknown) => Failing; update: (v: Record<string, unknown>) => Failing };
+      const { insert, update } = { insert: query.insert.bind(query), update: query.update.bind(query) };
+      const said = { message: 'The connection dropped.' };
+      if (table === 'inventory_lines') query.insert = (v) => (failing && broken === 'add' && ++added === 2 ? insert(v).failing(said) : insert(v)) as Failing;
+      if (table === 'actors') query.update = (v) => (failing && broken === 'save' && 'creation' in v ? update(v).failing(said) : update(v)) as Failing;
+      return query;
+    }) as never);
+    const sheet = () => screen.getByRole('dialog', { name: 'Fen odds and ends: pick up to 2' });
+    const take = async () => {
+      await user.click(screen.getByRole('button', { name: /^Open Fen odds and ends: pick up to 2 / }));
+      await user.click(within(sheet()).getByRole('checkbox', { name: /^3–4 / }));
+      await user.click(within(sheet()).getByRole('button', { name: 'Take these' }));
+    };
+    const picks = () => ((tam().creation as { givenPicks?: Record<string, unknown[]> }).givenPicks?.['fen-odds'] ?? []).length;
+    await take();
+    if (broken === 'add') await waitFor(() => expect(tamsLines()).toHaveLength(1));
+    else expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(picks()).toBe(broken === 'add' ? 1 : 0);
+    if (broken === 'save') expect(tamsLines()).toEqual([]);
+    failing = false;
+    if (broken === 'add') await user.click(screen.getByRole('button', { name: 'Next' }));
+    else await take();
+    await waitFor(() => expect(picks()).toBe(1));
+    await waitFor(() => expect(tamsLines().map((l) => l.name).sort()).toEqual(['Bog eel', 'Reed basket']));
   });
 });
 

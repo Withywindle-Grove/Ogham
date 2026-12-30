@@ -21,10 +21,24 @@ const code = Object.keys(import.meta.glob(['/src/**/*.{ts,tsx,css}', '!/src/**/*
 const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 describe('no disabled buttons anywhere', () => {
-  it('no control in the app is given `disabled` or `aria-disabled`, and no style greys out a disabled one', () => {
+  // The controls whose unavailable look Francis approved (hr10-1): `aria-disabled` there, never `disabled`, each with its
+  // own test that a tap says why. A new one needs its approved frame.
+  const LOOKS_UNAVAILABLE = [
+    '/src/app/MarchingOrderList.tsx', // 97-P4, 2026-12-21: the first row's up, the last row's down.
+    '/src/app/PlayersVoteTile.tsx', // 97-P28, 2026-12-21: the caller's Nay and Abstain (playersVoteScene.test.tsx).
+    '/src/ui/RaisedTile.tsx', // 99-P32, 99-P33, 2026-12-22: a Player tab's tile with nothing behind it yet (playerPageRight.test.tsx).
+    '/src/ui/PlaceTiles.tsx', // 100-P6, 2026-12-22: a full container among a thing's places (packPopUp.test.tsx).
+    '/src/app/CopySpell.tsx', // 104-D6, 2026-12-24: a spell's plus, and the full book, in Copy a spell (copySpellScreen.test.tsx).
+    '/src/app/SpellLevelsSheet.tsx', // 104-C1, 2026-12-23: the plus of a full level in Memorise and Pray (memoriseSheet.test.tsx).
+    '/src/ui/PreparedSpells.tsx', // 104-A1, A8, B3, 2026-12-24: Cast on a prepared spell that can't be cast, Use on a power with none left (magicTabTiles.test.tsx, magicTabPowers.test.tsx).
+  ];
+
+  // Purpose (hard rule 10): `disabled` is on no control, and `aria-disabled` only where an approved frame draws the look.
+  it('no control in the app is given `disabled`, nor `aria-disabled` without an approved look, and no style greys out a disabled one', () => {
     const found = code.flatMap(([path, text]) =>
       uncommented(text)
         .split(/\r?\n/)
+        .filter((line) => !(LOOKS_UNAVAILABLE.includes(path) && /\baria-disabled=\{/.test(line)))
         .filter((line) => /\bdisabled=|\bdisabled>|\bdisabled\s*$|aria-disabled|:disabled\b/.test(line))
         .map((line) => `${path}: ${line.trim()}`),
     );

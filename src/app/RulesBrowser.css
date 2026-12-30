@@ -160,18 +160,6 @@
   gap: var(--gap);
 }
 
-.rules-browser__step {
-  min-width: var(--tap);
-  padding: 0;
-}
-
-.rules-browser__level-value {
-  min-width: 2ch;
-  text-align: center;
-  font-weight: 700;
-  font-size: var(--text-label);
-}
-
 /* A player's ⋯ → Setting rules: a screen of its own. */
 .rules-screen {
   display: flex;

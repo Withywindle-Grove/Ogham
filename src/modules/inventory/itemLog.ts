@@ -9,6 +9,7 @@ import { aUnit, chargeUnitOf, countOf } from '../../core/chargeUnit.ts';
 import type { LogEntry, LogEvent, LogSentence, LogWords } from '../../core/events.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { oneUpVerb, usedWords } from '../../core/useWords.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
@@ -71,9 +72,11 @@ function bonusPhrase(details: Record<string, unknown>): { gives: string } | { ba
 
 /** The powers (or, with `abilities`, the abilities with uses: RC-10, #988) a line carries now that it didn't before, by name. */
 function newPowers(before: Record<string, unknown>, after: Record<string, unknown>, field: 'properties' | 'abilities' = 'properties'): string[] {
-  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map((p) => JSON.stringify(p)));
+  // By their plain words (#2157): a line from before may hold a link mark where it now holds the mark's label.
+  const words = (p: unknown) => plainLinks(JSON.stringify(p));
+  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map(words));
   return (Array.isArray(after[field]) ? after[field] : [])
-    .filter((p) => !had.has(JSON.stringify(p)))
+    .filter((p) => !had.has(words(p)))
     .map((p) => (isObj(p) && typeof p.name === 'string' ? p.name : typeof p === 'string' ? p : ''))
     .filter(Boolean);
 }

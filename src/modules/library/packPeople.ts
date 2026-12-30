@@ -3,7 +3,7 @@
 // `canJoin`, the one way the person may join the party. Pure. Nothing in the app reads it yet: joining is M9's (`11`
 // G-255); the checker does (scripts/pack-adventure-marks.mjs).
 
-/** The ways a person may join the party, as a pack writes them. A pet needs its stat block (`statBlockId`). */
+/** The ways a person may join the party, as a pack writes them. A pet needs its stat block (`statBlockId` or `statBlockRef`). */
 export const JOIN_AS = ['hireling', 'retainer', 'pet'] as const;
 export type JoinAs = (typeof JOIN_AS)[number];
 

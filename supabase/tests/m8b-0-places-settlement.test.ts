@@ -105,7 +105,7 @@ describe('a settlement from a pack', () => {
     expect(visit.place?.settlement?.size).toBe('town');
     // Nothing for players yet: the place isn't shown.
     expect((await loadSceneTowns(asDb(world.playerA), campaignId))?.get(1)).toBeUndefined();
-    await ok(as(world.gm, showTownPlace, { campaignId, place: visit.place!, entry: { key: 'lodging:the eel and lantern', name: 'The Eel and Lantern', group: 'lodging' }, shown: true, alsoShow: { visitId: visit.id, pieceId: visit.pieces[0]!.id } }));
+    await ok(as(world.gm, showTownPlace, { campaignId, place: visit.place!, entry: { key: 'lodging:the eel and lantern', name: 'The Eel and Lantern', group: 'lodging' }, shown: true, visitId: visit.id }));
     const seen = (await loadSceneTowns(asDb(world.playerA), campaignId))?.get(1);
     expect(seen?.places.map((p) => p.name)).toEqual(['The Eel and Lantern']);
     expect(seen?.name).toBe('Saltreach');

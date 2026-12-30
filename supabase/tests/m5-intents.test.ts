@@ -81,7 +81,7 @@ async function setMode(mode: 'none' | 'coin' | 'slot' | 'armour') {
   must(await world.admin.from('campaigns').update({ settings: { encumbrance: { mode } } }).eq('id', world.campaignId).select('id'));
 }
 
-/** The tier the app's load bar shows for a character, worked out as the Pack screen does (PackScreen.tsx). */
+/** The tier the app's load bar shows for a character, worked out as the Pack page does (PackPage.tsx). */
 async function appTier(actorId: string): Promise<string> {
   forgetCampaignSetting(world.campaignId);
   const db = asDb(world.gm);

@@ -5,9 +5,11 @@
 //      pass. Named pictures go to
 //      test-results/layout-screens (mpa3-rename-<width>-<scheme>.png).
 //   2. The pop-up names its form once: the dialog is "Edit the campaign", and the form inside it takes no second name.
+// It opens from Players: on the Scene the bar holds the session and the day in the campaign's name's place (#1670).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SCHEMES = ['light', 'dark'] as const;
 const CAMPAIGN = 'The Drowned Marches of the Lantern Coast';
@@ -20,7 +22,7 @@ async function openPopUp(page: Page) {
   await page.route('https://files.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: SIGIL }));
   await page.goto('/layout.html?as=gm&railSigil=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await expect(bar(page)).toBeVisible();
+  await openTab(page, 'Players');
   await bar(page).getByRole('button', { name: `Rename ${CAMPAIGN} and change its sigil` }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit the campaign' });
   await expect(dialog).toBeVisible();

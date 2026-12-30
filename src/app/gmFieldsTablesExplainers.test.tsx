@@ -51,7 +51,7 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
   const item = { kind: 'item' as const, packEntryId: 'reed-lamp', name: 'Reed lamp', data: { id: 'reed-lamp', name: 'Reed lamp', category: 'gear' } };
 
   // Purpose: Save and Cancel carry the tick and the cross; where it is saved is gone from the form and opens from the ⓘ
-  // beside Save, in 06's reading pop-up (InfoWords: titled by what it is about, with Got it); a field's hint is gone
+  // beside Save, in 06's reading pop-up (InfoWords: titled by what it is about); a field's hint is gone
   // from under it and opens from the ⓘ beside its label, the hint the ⓘ's spoken name.
   it('draws Save and Cancel with their icons, and opens the saved line and each hint from an InfoWords ⓘ', async () => {
     const user = userEvent.setup();
@@ -65,7 +65,7 @@ describe('the entry editor (R3-15, R4-25 to R4-27)', () => {
     await user.click(screen.getByRole('button', { name: ENTRY_EDITOR_WORDS.saved(true) }));
     const saved = await screen.findByRole('dialog', { name: 'Where this is saved' });
     expect(within(saved).getByText(ENTRY_EDITOR_WORDS.saved(true))).toBeTruthy();
-    await user.click(within(saved).getByRole('button', { name: 'Got it' }));
+    await user.click(within(saved).getByRole('button', { name: 'Close' }));
 
     await user.click(screen.getByRole('button', { name: 'For example gear, weapon, armour.' }));
     expect(within(await screen.findByRole('dialog', { name: 'Category' })).getByText('For example gear, weapon, armour.')).toBeTruthy();

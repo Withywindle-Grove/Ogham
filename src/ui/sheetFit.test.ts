@@ -24,8 +24,9 @@ function rule(selector: string, media = ''): string {
 describe('a sheet on a tablet (T2)', () => {
   it('keeps its foot clear of the home indicator and fits the screen', () => {
     const tablet = rule('.dialog--sheet', '@media (min-width: 700px)');
-    // Its bottom padding (FX2-7: through `--dialog-pad-end`, so its foot that stays in view fills it too).
-    expect(tablet).toContain('--dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom))');
+    // Its bottom padding (FX2-7: through `--dialog-pad-end`, so its foot that stays in view fills it too): the card's own
+    // space there (#1952) and the safe area.
+    expect(tablet).toContain('--dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom))');
     expect(tablet).toContain('env(safe-area-inset-bottom)');
     expect(tablet).toMatch(/max-height: calc\(100dvh/);
   });
@@ -61,12 +62,18 @@ describe('pop-ups fit the screen (FX2-7)', () => {
     expect(css).toMatch(/\.dialog--sheet,\r?\n\s+\.dialog--sheet\.dialog--wide \{[^}]*max-height: 90dvh;/);
   });
 
+  // Purpose (#1952): the space inside a pop-up is the app's `--pad` on every side, but for the variant the Scene gives.
+  it('the space inside is the app’s own, unless the Scene opens it', () => {
+    for (const side of ['--dialog-pad', '--dialog-pad-side', '--dialog-pad-foot']) expect(rule('.dialog')).toContain(`${side}: var(--pad);`);
+    expect(rule('.dialog--scene')).toMatch(/--dialog-pad:.*--dialog-pad-side:.*--dialog-pad-foot:/s);
+  });
+
   it('the head and the foot stay in view while the words scroll, on the card’s own colour', () => {
     const at = css.indexOf('.dialog:not(.dialog--preview) > .dialog__head {');
     const head = css.slice(at, css.indexOf('}', at));
     expect(head).toContain('position: sticky');
     expect(head).toContain('background: var(--dialog-ground)');
-    expect(rule('.dialog')).toContain('padding: var(--pad) var(--pad) var(--dialog-pad-end)');
+    expect(rule('.dialog')).toContain('padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end)');
     expect(css).toMatch(/> :last-child > \.dialog__actions:last-child \{[^}]*position: sticky;[^}]*bottom: calc\(0px - var\(--dialog-pad-end\)\)/);
   });
 });

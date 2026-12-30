@@ -25,15 +25,20 @@ import { BookPopUpScope, BookTypeScope, Dialog, SheetScope } from './Dialog.tsx'
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
-import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
+import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
+import { BookBlocks, BookWords, type BookLinks } from './BookBlocks.tsx';
+import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
 import './creation.css';
+
+export { BookTable };
 
 export interface FitPart {
   text: string;
@@ -700,13 +705,13 @@ export function PickRow({
       {(blurb || price) && (
         <span className="pick-row__blurb">
           {price && <span className="pick-row__price">{price}</span>}
-          {blurb}
+          {blurb && plainLinks(blurb)}
         </span>
       )}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
       {note && (
         <span className="pick-row__note">
-          <strong>Note:</strong> {note}
+          <strong>Note:</strong> {plainLinks(note)}
         </span>
       )}
       {source && <span className="pick-row__source">{source}</span>}
@@ -787,6 +792,12 @@ export function PickRow({
   );
 }
 
+/** Words with each "3-in-6" in them kept on one line: a browser may break a line at its hyphens (PR 2201's review). */
+export function WholeOdds({ text }: { text: string }) {
+  const parts = plainLinks(text).split(/(\d+-in-\d+)/);
+  return <>{parts.map((part, i) => (i % 2 === 1 ? <span key={i} className="book-line__odds">{part}</span> : part))}</>;
+}
+
 /** One heading of an entry (ct-2): its words, bullet lines "name — effect", or chips that open another entry. */
 export interface EntrySection {
   label: string;
@@ -806,6 +817,8 @@ export interface EntrySection {
   chips?: { id: string; name: string }[];
   /** A part as the line's value, after its words (an ability's Roll line: the figure and how to read the die, plf-9). */
   content?: ReactNode;
+  /** Outside the book format, the value stands beside its label, not under it (an ability's uses, Francis, 2026-12-23). */
+  beside?: boolean;
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
   /**
@@ -828,7 +841,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf }) {
+export function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -839,30 +852,38 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { t
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
-      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} className="rule-text--book" />}
+      {typeof lead === 'string' ? (
+        lead && (
+          <p className="book-paragraph">
+            <BookWords text={lead} links={links} />
+          </p>
+        )
+      ) : (
+        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} />
+      )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
-          {paragraph}
+          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
         </p>
       ))}
       {lines.map((h) => (
         <Fragment key={h.label}>
           {(h.text || h.lines) && !h.content && (
             <p className="book-line">
-              <span className="book-label">{h.label}</span> {h.text}
+              <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
             </p>
           )}
           {h.content && (
             <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
               <span className="book-label">{h.label}</span>
-              {h.text}
+              {h.text && plainLinks(h.text)}
               {h.content}
             </div>
           )}
           {h.lines &&
             h.bullets?.map((b, n) => (
               <p key={n} className="book-line book-line--sub">
-                <span className="book-label">{b.name}</span> {b.effect}
+                <span className="book-label">{b.name}</span> {plainLinks(b.effect)}
               </p>
             ))}
           {h.after && <div className="entry-panel__after">{h.after}</div>}
@@ -871,13 +892,13 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { t
       {lists.map((h) => (
         <Fragment key={h.label}>
           <h3 className="book-subhead">{h.label}</h3>
-          {h.text && <p className="book-paragraph">{h.text}</p>}
+          {h.text && <p className="book-paragraph">{plainLinks(h.text)}</p>}
           {h.bullets && h.bullets.length > 0 && (
             <ul className="book-list">
               {h.bullets.map((b, n) => (
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
-                  {b.effect ? ` ${b.effect}` : ''}
+                  {b.effect ? ` ${plainLinks(b.effect)}` : ''}
                   {b.after}
                 </li>
               ))}
@@ -895,81 +916,6 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { t
         </Fragment>
       ))}
     </>
-  );
-}
-
-/**
- * A table in the book's style (ds-8, dec-10 S3): a filled title bar with the table's name, a head row over a rule, the
- * rows banded. It reads as one table to a screen reader, named by its title.
- */
-export function BookTable({
-  title,
-  head,
-  rows,
-  marked,
-  markedSpoken,
-  wordsColumn,
-  titleStart = false,
-  bar = true,
-  stack,
-  className,
-}: {
-  title: string;
-  head: readonly string[];
-  /** Each row's cells: words, or a part (a link, a toggle) in the stock table's. */
-  rows: readonly (readonly ReactNode[])[];
-  /**
-   * Variant "title at the start": the title bar's words left-aligned, as frame M2h draws the Burden pop-up's tables
-   * (tfb-4; Francis's fix of 2026-11-20). Off, the title stays centred as creation's tables draw it.
-   */
-  titleStart?: boolean;
-  /** A row drawn in bold (the character's own band, B4); `markedSpoken` is said after its first cell, not shown. */
-  marked?: number;
-  markedSpoken?: string;
-  /** A table's one column of words (a level table's titles), the only one that wraps; every other column stays on one
-   * line, and a table of figures alone (no words column) keeps every cell on one line (cs-40a, F8: a cell never wraps
-   * its value); its box scrolls sideways when it cannot fit. */
-  wordsColumn?: number;
-  /** Off: no title bar drawn (the title still names the table for a screen reader): the stock table's folds (TW8). */
-  bar?: boolean;
-  /**
-   * Variant "stacked" (TW8k, ap-13): in a narrow box each row stacks, the first cell on its own line and the others on
-   * the line under it, the heads the same way; each column's class (`stack[m]`) lets the caller place it on that line.
-   */
-  stack?: readonly string[];
-  className?: string;
-}) {
-  const cellClass = (m: number) => [m !== wordsColumn ? 'book-table__figure' : '', stack?.[m] ?? ''].filter(Boolean).join(' ') || undefined;
-  const tableClass = ['book-table', titleStart ? 'book-table--title-start' : '', stack ? 'book-table--stack' : '', className ?? ''].filter(Boolean).join(' ');
-  return (
-    // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
-    <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
-      <table className={tableClass}>
-        <caption className={bar ? undefined : 'visually-hidden'}>{title}</caption>
-        <thead>
-          <tr>
-            {head.map((cell, m) => (
-              // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
-              <th key={m} scope="col" className={cellClass(m)}>
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, n) => (
-            <tr key={n} className={n === marked ? 'book-table__marked' : undefined}>
-              {row.map((cell, m) => (
-                <td key={m} className={cellClass(m)}>
-                  {cell}
-                  {n === marked && m === 0 && markedSpoken && <span className="visually-hidden">{markedSpoken}</span>}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -1026,7 +972,6 @@ export function EntryPanel({
   onPick,
   onChip,
   onClose,
-  backLabel,
   asSheet,
   closed,
   extra,
@@ -1034,36 +979,22 @@ export function EntryPanel({
   source,
   preview = false,
   backTo,
-  action,
-  backIcon,
   headAction,
   tableOf,
-  pages,
-  foot,
+  spread,
+  links,
 }: {
   /**
-   * The act variant's foot drawn by the caller, in place of `action`'s one button (the spell's sheet's two-way Cast,
-   * loop 9a RC-7: one button a way). The sheet's ✕ is then the way out. Not with `onPick`.
-   */
-  foot?: ReactNode;
-  /**
-   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
-   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
+   * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
    * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
    */
-  pages?: (foot: ReactNode) => ReactNode;
+  spread?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
    */
   headAction?: ReactNode;
-  /**
-   * An entry read in play with its own act at the foot, plain (the **act** variant; mockup magic/04, a spell's rules
-   * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
-   */
-  action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
-  /** The way out's icon at the left of `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
-  backIcon?: SetIconName;
   name: string;
   /** The source line: "Fen rules · p. 12". */
   meta?: string;
@@ -1083,7 +1014,8 @@ export function EntryPanel({
   backTo?: string;
   /**
    * The entry's one line under the name (its blurb). A trait's note written in blocks (tfb-5) is set out block by
-   * block, each on its own line, by `RuleText`; plain words read as before.
+   * block, each on its own line: in the book format in the book's own faces (`BookBlocks`; 72-B2), elsewhere by
+   * `RuleText`; plain words stay one paragraph.
    */
   lead?: EntryLead;
   /**
@@ -1103,8 +1035,6 @@ export function EntryPanel({
   /** A chip tapped (an open class): the step opens that entry. */
   onChip?: (id: string) => void;
   onClose: () => void;
-  /** An entry to read in a sheet: its foot button's words ("Back to Bog folk"); without, only the sheet's ✕. */
-  backLabel?: string;
   /** A sheet (phone) rather than a panel beside the list (wide screen). */
   asSheet: boolean;
   /**
@@ -1121,6 +1051,8 @@ export function EntryPanel({
    * lacks (a GM-only one on a player's device), nothing.
    */
   tableOf?: TableOf;
+  /** In the book format: the links in the lead that this reader can open (72-B2); without it a link is its label. */
+  links?: BookLinks;
 }) {
   // Inside creation's book type the entry reads as the book prints it (dec-10 S3; cs-4); elsewhere, as before.
   const book = useContext(BookTypeScope);
@@ -1136,35 +1068,9 @@ export function EntryPanel({
       {picked ? (pickedLabel ?? 'Picked ✓') : book ? 'Pick' : `Pick ${name}`}
     </button>
   );
-  // A way back to another entry sits at the top in the book format (C3); any other way out (the review's "Got it")
-  // keeps the foot.
+  // A way back to another entry sits at the top in the book format (C3).
   const backTop = !onPick && asSheet && backTo ? backTo : null;
-  // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
-  const act = !onPick && action ? action : null;
-  const ownFoot = !onPick && foot ? foot : null;
-  const footWord = act || ownFoot ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
-  const actButton = ownFoot ? (
-    <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
-  ) : act && (
-    <div className={book ? 'entry-panel__foot book-foot' : 'entry-panel__foot'}>
-      {act.icon ? (
-        <StackedButton icon={act.icon} label={act.label} aria-label={act.spoken} onClick={act.onAction} />
-      ) : (
-        <button type="button" className="button-secondary" aria-label={act.spoken} onClick={act.onAction}>
-          {act.label}
-        </button>
-      )}
-    </div>
-  );
-  // The way out by its word ("Got it"), its icon at the left of the word where one is given (ic-2).
-  const wayOut = (word: string) =>
-    backIcon && word === backLabel ? (
-      <StackedButton icon={backIcon} label={word} onClick={onClose} />
-    ) : (
-      <button type="button" className="button-secondary" onClick={onClose}>
-        {word}
-      </button>
-    );
+  const footWord = backTo ? `Back to ${backTo}` : undefined;
   const bookBody = (
     <>
       {backTop && (
@@ -1179,14 +1085,11 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} />
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} links={links} />
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
-      {!onPick && asSheet && backLabel && !backTop && !act && !ownFoot && (
-        <div className="entry-panel__foot book-foot">{wayOut(backLabel)}</div>
-      )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot book-foot">
           <button type="button" className="button-secondary" onClick={closed.onAsk}>
@@ -1194,18 +1097,17 @@ export function EntryPanel({
           </button>
         </div>
       )}
-      {actButton}
       {/* One button at the right (cs-4): in a sheet the sheet's one accent; beside the list, Next keeps it (R3-9). */}
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  // The book's spread (FX2-11b): the foot's one button, as the entry's own foot would hold it.
   const askButton = closed?.onAsk && !onPick && (
     <button type="button" className="button-secondary" onClick={closed.onAsk}>
       Ask the GM to allow it
     </button>
   );
-  const pagedBody = pages && (
+  const spreadBody = spread && (
     <>
       {backTop && (
         <button type="button" className="button-quiet book-back" onClick={onClose}>
@@ -1218,11 +1120,11 @@ export function EntryPanel({
           <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
         </div>
       )}
-      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+      {spread(pickButton || askButton || null)}
     </>
   );
-  const body = pagedBody ? (
-    pagedBody
+  const body = spreadBody ? (
+    spreadBody
   ) : book ? (
     bookBody
   ) : (
@@ -1233,20 +1135,20 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
-          {paragraph}
+          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
         </p>
       ))}
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {headings.length > 0 && (
         <dl className="entry-panel__list">
           {headings.map((h) => (
-            <div key={h.label} className="entry-panel__row">
+            <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
-                {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
+                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && plainLinks(h.text)}
                 {h.content}
                 {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
@@ -1254,7 +1156,7 @@ export function EntryPanel({
                     {h.bullets.map((b, n) => (
                       <li key={n}>
                         <b>{b.name}</b>
-                        {b.effect ? ` — ${b.effect}` : ''}
+                        {b.effect ? ` — ${plainLinks(b.effect)}` : ''}
                         {b.after}
                       </li>
                     ))}
@@ -1278,7 +1180,11 @@ export function EntryPanel({
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {!onPick && asSheet && footWord && (
         // An entry to read (a chip's class, a spell of a book) in a sheet: its way back (the sheet's ✕ closes it).
-        <div className="entry-panel__foot">{wayOut(footWord)}</div>
+        <div className="entry-panel__foot">
+          <button type="button" className="button-secondary" onClick={onClose}>
+            {footWord}
+          </button>
+        </div>
       )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot">
@@ -1287,7 +1193,6 @@ export function EntryPanel({
           </button>
         </div>
       )}
-      {actButton}
       {/* In a sheet the pick is the one accent; beside the list, Next is the screen's one accent (R3-9). Picked: pressed. */}
       {pickButton && <div className="entry-panel__foot">{pickButton}</div>}
     </>
@@ -1296,7 +1201,7 @@ export function EntryPanel({
     // Centred and fitted to its words on a tablet on every screen, as on the Player tab (wbp-1 to wbp-3, piece N of
     // town-rest; mockup creation/wide-book-popup.html): the phone keeps its sheet from the foot.
     return (
-      <Dialog label={name} meta={book ? undefined : meta} bookHeading={book} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
+      <Dialog label={name} meta={book ? undefined : meta} preview={preview} onClose={onClose} {...(headAction ? { headAction } : {})}>
         {body}
       </Dialog>
     );
@@ -1402,7 +1307,7 @@ export function AdjustTile({
   onExplain?: () => void;
 }) {
   const tap = (t: TileTap) => (
-    <button type="button" className="button-secondary score-tile__step" aria-label={t.aria} onClick={t.onTap}>
+    <button type="button" className="stepper__step" aria-label={t.aria} onClick={t.onTap}>
       {t.label}
     </button>
   );
@@ -1421,11 +1326,12 @@ export function AdjustTile({
         </p>
       )}
       <div className="score-tile__value">
-        {lower && tap(lower)}
-        <span className="score-tile__number">
-          <span className="score-tile__now">{value}</span>
+        {/* −2 and +1 in the one pill of − and + (105-4); a score with no trade stands bare. */}
+        <span className={lower || raise ? 'stepper' : undefined}>
+          {lower && tap(lower)}
+          <span className="stepper__value score-tile__now">{value}</span>
+          {raise && tap(raise)}
         </span>
-        {raise && tap(raise)}
       </div>
       {was !== undefined && was !== value && <p className="score-tile__was">was {was}</p>}
       <div className="score-tile__words">{words}</div>
@@ -1706,17 +1612,25 @@ export function PickGroup({ title, meta, info, children }: { title: string; meta
  * table's name as the filled title bar (left out when the pack names none; nothing invented), then a head row naming the
  * die, with its glyph, and the column over a strong rule. Read aloud by the rows' group, so hidden from a screen reader.
  */
-export function BookTapHead({ title, die, column, aside }: { title?: string; die: string; column: string; aside?: ReactNode }) {
+export function BookTapHead({ title, die, column, aside, effect, rangeWidth }: { title?: string; die: string; column: string; aside?: ReactNode; effect?: string; rangeWidth?: number }) {
   const glyph = dieOf(die);
   return (
     <div className="book-tap-head" aria-hidden="true">
       {title && <p className="book-tap-head__bar">{title}</p>}
       <p className="book-tap-head__row">
-        <span className="book-tap-head__die">
-          {glyph && <DieGlyph die={glyph} />}
-          {die}
-        </span>
+        {effect ? (
+          // As wide as the rows' ranges, so the columns stand under their names; the die's glyph is on the roll's line.
+          <span className="book-tap-head__die" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+            <span className="book-tap-head__die-name">{die}</span>
+          </span>
+        ) : (
+          <span className="book-tap-head__die">
+            {glyph && <DieGlyph die={glyph} />}
+            {die}
+          </span>
+        )}
         <span>{column}</span>
+        {effect && <span>{effect}</span>}
         {/* A last column's head at the row's end (the rumour table's crossed eye and "Truth", dec-12 E). */}
         {aside && <span className="book-tap-head__aside">{aside}</span>}
       </p>
@@ -1727,7 +1641,7 @@ export function BookTapHead({ title, die, column, aside }: { title?: string; die
 /** A row of a tapped table (`BookTapTable`). */
 export interface BookTapRow {
   key: string;
-  /** The die's numbers for it ("1", "2–3"); said in words ("2 to 3"). */
+  /** The die's numbers for it ("1", "2–3"). */
   range: string;
   name: string;
   /** Its line under the name (a blurb, "Already yours: roll again"). */
@@ -1754,12 +1668,13 @@ export interface BookTapRow {
 }
 
 /**
- * The range column's width for a whole table, in characters (dec-10 F-a, the lead on #786): its widest range in words
- * ("11 to 12"), so every row's words start at one place; the column's own least width (6ch) below that.
+ * The range column's width for a whole table, in `ch` (dec-10 F-a, the lead on #786), so every row's words start at one
+ * place: its widest range ("100–149"), and 1.3 `ch` a character, because the book's figures of one width are wider than
+ * the `0` that `ch` measures ("11–12" is 50 px where 6ch is 48). Up to four characters the column's own 6ch is enough.
  */
-export function rangeWidthOf(ranges: readonly string[], dash = false): number | undefined {
-  const widest = Math.max(0, ...ranges.map((range) => (dash ? range : range.replace('–', ' to ')).length));
-  return widest > 6 ? widest : undefined;
+export function rangeWidthOf(ranges: readonly string[]): number | undefined {
+  const widest = Math.max(0, ...ranges.map((range) => range.length));
+  return widest > 4 ? Math.ceil(widest * 1.3) : undefined;
 }
 
 /**
@@ -1768,17 +1683,18 @@ export function rangeWidthOf(ranges: readonly string[], dash = false): number | 
  * ✓ when picked; a closed row stays in its place with its ▲ reason and its tap explains. The rows are radios (one pick)
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
- * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
- * "57–58", not "57 to 58".
+ * A range is written with a dash, "57–58", never "57 to 58" (F61). `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
+ * Variant **Effect column** (`effect`, the column's name; #1677, page 97, frame 97-G10, the weather table): each row's
+ * `line` stands in a column of its own beside the name, not under it, and the head names it.
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean }) {
-  const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
+export function BookTapTable({ title, die, column, label, rows, multiple = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; head?: boolean; effect?: string }) {
+  const rangeWidth = rangeWidthOf(rows.map((row) => row.range));
   return (
-    <div className="book-tap-table">
-      <BookTapHead title={title} die={die} column={column} />
+    <div className={effect ? 'book-tap-table book-tap-table--effect' : 'book-tap-table'}>
+      {head && <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />}
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
-          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />
+          <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} />
         ))}
       </div>
     </div>
@@ -1790,10 +1706,10 @@ export function BookTapTable({ title, die, column, label, rows, multiple = false
  * compact row, ✓ a time it is taken or marked (the count said aloud only), with its − square and ⓘ beside it when it
  * has them. Built once, drawn by both.
  */
-export function BookTapCell({ row, rangeWidth, multiple, dash = false }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean; dash?: boolean }) {
-  const range = dash ? row.range : row.range.replace('–', ' to ');
+export function BookTapCell({ row, rangeWidth, multiple }: { row: BookTapRow; rangeWidth: number | undefined; multiple: boolean }) {
+  const { range } = row;
   const times = row.times ?? 0;
-  // Taken more than once: one ✓ a time, the count read aloud only ("1 to 2 Eel knife, picked twice").
+  // Taken more than once: one ✓ a time, the count read aloud only ("1–2 Eel knife, picked twice").
   const spoken = times > 1 ? [`${range} ${row.name}, picked ${timesInWords(times)}`, row.line].filter(Boolean).join(', ') : undefined;
   const option = <OptionRow compact range={range} rangeWidth={rangeWidth} name={row.name} summary={row.line ?? ''} notAllowed={row.warn} notAllowedLabel="" selected={row.picked} checks={Math.max(times, 1)} label={spoken} multiple={multiple} onPick={row.onPick} />;
   const less = times >= 1 && row.onPutBack;
@@ -1803,7 +1719,7 @@ export function BookTapCell({ row, rangeWidth, multiple, dash = false }: { row: 
     <div className={found ? 'book-tap-table__cell book-tap-table__cell--found' : 'book-tap-table__cell'}>
       {option}
       {less && (
-        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${row.range ? `${range}: ` : ''}${row.name}`} onClick={row.onPutBack}>
+        <button type="button" className="button-secondary pick-row__less" aria-label={`Put back one ${range ? `${range}: ` : ''}${row.name}`} onClick={row.onPutBack}>
           <Icon name="minus" size={20} />
         </button>
       )}
@@ -2245,7 +2161,7 @@ function scrollUnder(target: Element | null | undefined, strip: HTMLElement | nu
 
 /**
  * The long variant's body, shared by every table sheet (m5b-long-tables; mockup creation/final/13, B with C's field;
- * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one line each: the typed roll
+ * Design's rounds 2 and 3 on #571, 2026-11-09). A sticky strip at the top of the scroll, one row where its parts fit, else a row each: the typed roll
  * ("What you rolled", a box two taps wide and **Show**; any table with a die) and the range bar (`ButtonRow`, one
  * line that scrolls sideways; 50 rows or more; a tap scrolls to the band, hiding nothing). Under the strip, only when
  * needed, the problem line ("Whole numbers only.", "No row has 140."). Then the rows: the one the shown number lands
@@ -2307,6 +2223,7 @@ export function LongRows({ label, long, rowOf, role = 'group', head }: { label: 
           {long.bar && (
             <ButtonRow
               label="Go to rows"
+              slide
               options={long.ranges.map((r) => ({ value: r.heading, label: r.heading }))}
               value={at}
               onChange={(heading) => {
@@ -2471,7 +2388,7 @@ export function TableSheet({
         </div>
       )}
       {pick ? (
-        <div className="table-sheet__pick-foot">
+        <div className="dialog__actions">
           <p className="table-sheet__pick-line" role="status">
             {pick.foot}
           </p>
@@ -2483,23 +2400,23 @@ export function TableSheet({
         </div>
       ) : (
       <div className="dialog__actions">
+        {onClear && (
+          <button type="button" className="button-secondary" onClick={onClear}>
+            <Icon name="cancel" size={20} />
+            Clear
+          </button>
+        )}
         {take ? (
           // Plain until a row is marked, and always a tap: with none marked it says so (cs-15).
-          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word.
+          // #1133 R3-13 (Francis, 2026-12-19): icon left of each word; the tick, as the marked row has (his pick, #2377).
           <button type="button" className={take.marked ? 'button-primary' : 'button-secondary'} onClick={take.onTake}>
-            <Icon name="grab" size={20} />
+            <Icon name="check-mark" size={20} />
             Take it
           </button>
         ) : (
           <button type="button" className="button-primary" onClick={onDone}>
             <Icon name="check-mark" size={20} />
             Done
-          </button>
-        )}
-        {onClear && (
-          <button type="button" className="button-secondary" onClick={onClear}>
-            <Icon name="cancel" size={20} />
-            Clear
           </button>
         )}
       </div>

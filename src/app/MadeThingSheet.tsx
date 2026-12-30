@@ -13,11 +13,12 @@ import type { Db } from '../core/supabase.ts';
 import { acDirection } from '../modules/characters/play.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { loadLineDays, type ApproveEdits, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { checkMake, madeByWords, madeEdits, madeFacts, valuesOfLine, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
+import { checkMake, madeByWords, madeEdits, madeFacts, namedQualities, valuesOfLine, type MakeRules, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, SkeletonRows, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { MakeItemFields } from './MakeItemSheet.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import './MakeItemSheet.css';
@@ -26,10 +27,10 @@ import './MakeItemSheet.css';
 export async function loadMadeRules(db: Db, userId: string, campaignId: string): Promise<MakeRules | null> {
   const [setting, settings] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCampaignSettings(db, campaignId)]);
   if (!setting || !settings) return null;
-  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets) === 'ascending', categories: setting.itemCategories };
+  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories, named: namedQualities(setting.rulesSets) };
 }
 
-/** Offline, a made thing's Approve and Send back wait, as Send (`PackAddItem`) and Divide do (MG-3; spec 10b, Offline). */
+/** Offline, a made thing's Approve and Send back wait, as Send (Add item) and Divide do (MG-3; spec 10b, Offline). */
 export const MADE_OFFLINE_TITLE = 'You’re offline';
 export const APPROVE_OFFLINE_WHY = 'Approving it waits until you’re back.';
 export const SEND_BACK_OFFLINE_WHY = 'Sending it back waits until you’re back.';
@@ -43,14 +44,14 @@ export function madeFactsWords(line: InventoryLine, rules: MakeRules | null): st
   return [facts.type, facts.weight, facts.value].filter(Boolean).join(', ');
 }
 
-/** The three buttons, one group (D2, D3): Edit, Send back, Approve; the accent on the sheet's Approve only. */
+/** The three buttons (D2, D3): Edit, Send back, Approve; the accent on the sheet's Approve only. */
 function MadeButtons({ busy, accent, onEdit, onSendBack, onApprove }: { busy: boolean; accent: boolean; onEdit?: () => void; onSendBack: () => void; onApprove: () => void }) {
   return (
-    <ButtonGroup>
+    <>
       {onEdit && <StackedButton icon="quill-ink" label="Edit" aria-haspopup={accent ? undefined : 'dialog'} onClick={onEdit} />}
       <StackedButton icon="anticlockwise-rotation" label="Send back" busy={busy} onClick={onSendBack} />
       <StackedButton icon="check-mark" label="Approve" variant={accent ? 'primary' : 'secondary'} busy={busy} onClick={onApprove} />
-    </ButtonGroup>
+    </>
   );
 }
 
@@ -73,7 +74,9 @@ export function MadeThingCard({ line, carrier, rules, busy, onOpen, onSendBack, 
           <ListRow title={`Made: ${line.name}${qtyWords(line)}`} sub={facts || undefined} onOpen={() => onOpen(false)} />
         </RowList>
         <div className="pack__actions" role="group" aria-label={`${line.name} for ${carrier.name}`}>
-          <MadeButtons busy={busy} accent={false} onEdit={() => onOpen(true)} onSendBack={onSendBack} onApprove={onApprove} />
+          <ButtonGroup>
+            <MadeButtons busy={busy} accent={false} onEdit={() => onOpen(true)} onSendBack={onSendBack} onApprove={onApprove} />
+          </ButtonGroup>
         </div>
       </li>
     </ul>
@@ -111,7 +114,7 @@ export function MadeThingSheet({ line, carrier, rules, madeAt, editing: startEdi
     onApprove(madeEdits(line, made, rules));
   };
   return (
-    <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
+    <Dialog label={`${line.name}${qtyWords(line)}`} wide={draft !== null} onClose={onClose} onBack={draft && !startEditing ? () => setDraft(null) : undefined} backTo={draft && !startEditing ? line.name : undefined} onEscape={draft && !startEditing ? () => setDraft(null) : undefined}>
       {problem && (
         <p className="pack__problem" role="note">
           <WarningSign /> {problem}
@@ -168,7 +171,7 @@ export function MadeThingDoor({ db, userId, campaignId, line, ...sheet }: Omit<P
   }, [db, userId, campaignId, line.id]);
   if (read === null || read === 'failed') {
     return (
-      <Dialog label={`${line.name}${qtyWords(line)}`} bookHeading onClose={sheet.onClose}>
+      <Dialog label={`${line.name}${qtyWords(line)}`} onClose={sheet.onClose}>
         <div className="made-thing">
           {read === null ? (
             <SkeletonRows rows={3} label="Loading the made thing" />

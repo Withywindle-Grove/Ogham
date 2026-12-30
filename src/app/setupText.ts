@@ -19,6 +19,8 @@ export interface SetupTextInput {
   sources: readonly RuleSource[];
   /** The `ruleKey` clashes the Rules tab shows (`ruleClashes`): a rule another pack decides says so on its line. */
   clashes?: readonly RuleClash[];
+  /** The rules none of whose choices give the way the campaign counts load, and that way's name (#2100, loadMethod.ts). */
+  otherWay?: { ruleIds: readonly string[]; words: string };
 }
 
 const line = (text: string) => `- ${text}`;
@@ -29,7 +31,7 @@ function appRuleLine(rule: CampaignRule, fixedLevel: number): string {
   return `${rule.name}: ${label}${rule.id === 'startLevel' && rule.value === 'fixed' ? ` (level ${fixedLevel})` : ''}`;
 }
 
-export function setupText({ campaignName, packs, appGroups, fixedLevel, sources, clashes = [] }: SetupTextInput): string {
+export function setupText({ campaignName, packs, appGroups, fixedLevel, sources, clashes = [], otherWay }: SetupTextInput): string {
   const parts: string[][] = [[campaignName]];
 
   // A pack without a version says only its name.
@@ -46,13 +48,18 @@ export function setupText({ campaignName, packs, appGroups, fixedLevel, sources,
   // decides (a `ruleKey` clash) says which pack and choice count, as its row on the Rules tab does.
   const offering = sources.filter((s) => s.rules.length > 0);
   const several = offering.length > 1;
+  // A rule none of whose choices the campaign uses says the way load counts, and counts as changed (#2100).
+  const unmet = otherWay?.ruleIds ?? [];
   const ruleLine = (source: RuleSource, rule: RuleSource['rules'][number]) => {
-    const decided = decidedAbove(clashes, source.packId, rule);
+    const decided = decidedAbove(clashes, source.packId, rule, unmet);
     const note = decided ? ` (${decided.charAt(0).toLowerCase()}${decided.slice(1)})` : '';
-    return line(`${rule.name}${several ? ` (${source.shortName})` : ''}: ${choiceName(rule, choiceOf(rule, source.choices))}${note}`);
+    return line(`${rule.name}${several ? ` (${source.shortName})` : ''}: ${otherWay && unmet.includes(rule.id) ? otherWay.words : choiceName(rule, choiceOf(rule, source.choices))}${note}`);
   };
-  const changed = offering.flatMap((s) => changedFirst(s.rules, s.choices).changed.map((r) => ruleLine(s, r)));
-  const rest = offering.flatMap((s) => changedFirst(s.rules, s.choices).rest.map((r) => ruleLine(s, r)));
+  const changed = offering.flatMap((s) => {
+    const { changed: moved, rest: kept } = changedFirst(s.rules, s.choices);
+    return [...moved, ...kept.filter((r) => unmet.includes(r.id))].map((r) => ruleLine(s, r));
+  });
+  const rest = offering.flatMap((s) => changedFirst(s.rules, s.choices).rest.filter((r) => !unmet.includes(r.id)).map((r) => ruleLine(s, r)));
   if (offering.length === 0) parts.push(['Optional rules', line('None')]);
   else {
     parts.push(['Optional rules changed from the book', ...(changed.length === 0 ? [line('None')] : changed)]);

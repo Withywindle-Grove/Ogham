@@ -1,8 +1,8 @@
 // A place's Knowledge, its words (dec-7 piece 6a; mc-40; mockup december/01 frames 7 and 7b; the lead's rulings of
-// 2026-11-14): a folded section's first line, the source line, and a section the pack sets out in blocks (pf-18).
+// 2026-11-14): a folded section's first line, and a section the pack sets out in blocks (pf-18).
 // Invented places and words only.
 import { describe, expect, it } from 'vitest';
-import { knowledgeSourceLine, readPlaceFacts, sectionFirstLine } from './placeFacts.ts';
+import { readPlaceFacts, sectionFirstLine } from './placeFacts.ts';
 
 describe("a folded section's first line (sectionFirstLine)", () => {
   // Purpose: a long first paragraph is cut at the last sentence or clause break within about two lines, and ends "…".
@@ -28,21 +28,6 @@ describe("a folded section's first line (sectionFirstLine)", () => {
     const line = sectionFirstLine(`${'reed '.repeat(40)}end.`);
     expect(line.endsWith('reed…')).toBe(true);
     expect(line.length).toBeLessThanOrEqual(102);
-  });
-});
-
-describe("Knowledge's source line (knowledgeSourceLine)", () => {
-  // Purpose: the line names the pack and gives the page only where the entry carries one (ruling 3).
-  it('names the pack, with the page only where the entry has one', () => {
-    expect(knowledgeSourceLine('adventure', 'The Reed Marches', 'p. 38')).toBe('From your adventure: The Reed Marches, p. 38.');
-    expect(knowledgeSourceLine('adventure', 'The Reed Marches', 'p38')).toBe('From your adventure: The Reed Marches, p. 38.');
-    expect(knowledgeSourceLine('adventure', 'The Reed Marches', undefined)).toBe('From your adventure: The Reed Marches.');
-    expect(knowledgeSourceLine('setting', 'Fen Lore', '  ')).toBe('From your setting: Fen Lore.');
-  });
-
-  // Purpose: with no pack name there is no source line at all, rather than a line naming nothing.
-  it('gives no line without a pack name', () => {
-    expect(knowledgeSourceLine('adventure', '', 'p. 38')).toBeNull();
   });
 });
 

@@ -6,7 +6,9 @@
 // { key, values }, a key that isn't a range being the row's label), a row's `cells` (one per column, all shown) and
 // its `items`. A matrix's column is the GM's pick, or the terrain's own (encounterColumn). `rowText` is the one reader
 // of a row's words for every screen that shows one (fix-table-row-shapes). Anything a table writes oddly is left out,
-// never guessed. Pure.
+// never guessed. A row's link marks (07 Links) are its labels in `rowText`; `rowMarked` keeps them, for a screen that
+// draws them as the Link in text (#2071). Pure.
+import { plainLinks } from '../library/linkMarks.ts';
 
 export interface TableRow {
   /** The range the roll falls in (inclusive); null when the row has none (a composite die's row uses `key`). */
@@ -34,6 +36,8 @@ export interface TableRow {
   link?: string | null;
   /** That table's id once resolved against the campaign's packs (rowLinks.ts); a same-pack `tableId` before then. */
   tableLink?: string | null;
+  /** A weather row's `tags` (07), the weather's effects by id; absent when it has none. */
+  tags?: string[];
   /** The links the row names that the campaign's packs don't have (rowLinks.ts), shown with the row's own words. */
   missing?: string[];
   /**
@@ -43,6 +47,10 @@ export interface TableRow {
   creatures?: RowCreature[];
   /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
   next: RowNext | null;
+  /** What the row's encounter has with it (07 `treasure`, the hoard's shape), the GM's alone; absent when it has none. */
+  treasure?: unknown[];
+  /** The row's place in the table as the pack writes it, from 0 (`tableKey`); given with `treasure`. */
+  at?: number;
 }
 
 /** One creature of a row's `statBlockIds` (pf-2): a plain id, or { statBlockId | statBlockRef, count }. */
@@ -75,6 +83,8 @@ export interface TerrainKey {
 export interface ReadTable {
   id: string;
   name: string;
+  /** The title the pack holds for players (07 `playerView.name`), which a check's record names the table by (#2155); absent when it holds none. */
+  playersName?: string;
   /** The die named ("d8", "d4/d10"); null for a lookup with no die. */
   die: string | null;
   /** A matrix's column labels (empty for a plain table). */
@@ -92,6 +102,8 @@ export interface ReadTable {
    * ("" makes "Adder" + "ley" read "Adderley"); null when the table doesn't say (each cell under its header).
    */
   join: string | null;
+  /** The pack it came from: a link in its words that names no pack is that pack's (#2071). */
+  packId?: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -170,19 +182,27 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
   const cells = said.map((c) => text(c) ?? '');
   const items = readItems(data.items);
   const result = text(data.result) ?? text(data.value);
+  const tags = Array.isArray(data.tags) ? data.tags.filter((t): t is string => typeof t === 'string') : [];
   if (!range && !key && !label) return null;
   if (result === null && results.length === 0 && !cells.some(Boolean) && items.length === 0) return null;
-  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next) };
+  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next), ...(tags.length > 0 ? { tags } : {}) };
 }
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */
-export function readTable(id: string, name: string, data: Record<string, unknown>): ReadTable | null {
-  const rows = (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((r) => readRow(r) ?? []);
+export function readTable(id: string, name: string, data: Record<string, unknown>, packId: string | null = null): ReadTable | null {
+  const rows = (Array.isArray(data.rows) ? (data.rows as unknown[]) : []).flatMap((r, at): TableRow[] => {
+    const row = isRecord(r) ? readRow(r) : null;
+    if (!row) return [];
+    const treasure = isRecord(r) && Array.isArray(r.treasure) ? (r.treasure as unknown[]) : [];
+    return [treasure.length > 0 ? { ...row, treasure, at } : row];
+  });
   if (rows.length === 0) return null;
   const die = text(data.die) ?? text(data.roll);
+  const forPlayers = isRecord(data.playerView) && typeof data.playerView.name === 'string' ? plainLinks(data.playerView.name).trim() : '';
   return {
     id,
     name,
+    ...(forPlayers ? { playersName: forPlayers } : {}),
     die,
     columns: Array.isArray(data.columns) ? data.columns.map((c) => text(c) ?? '').filter(Boolean) : [],
     rows,
@@ -191,6 +211,7 @@ export function readTable(id: string, name: string, data: Record<string, unknown
     note: text(data.dieNote) ?? text(data.note) ?? text(data.notes),
     description: text(data.description),
     join: typeof data.join === 'string' ? data.join : null,
+    ...(packId ? { packId } : {}),
   };
 }
 
@@ -215,9 +236,12 @@ export const pickColumns = (table: ReadTable): string[] => (table.columns.length
  * columns); else its cells, each
  * under its column's header ("First name: Brindle · Surname: Ashcombe"), or one name when the table says how they
  * join (ct-7: "Adderley"); else its result; else its item list
- * ("Reed lantern ×2, Wick"). "—" when it has none.
+ * ("Reed lantern ×2, Wick"). "—" when it has none. Its link marks are their labels, never shown raw (#2071).
  */
-export function rowText(table: ReadTable, row: TableRow, column: string | null): string {
+export const rowText = (table: ReadTable, row: TableRow, column: string | null): string => plainLinks(rowMarked(table, row, column));
+
+/** `rowText` with the link marks as the pack wrote them, only for a screen that draws them as the Link in text. */
+export function rowMarked(table: ReadTable, row: TableRow, column: string | null): string {
   if (row.results.length > 0) return (table.columns.length > 0 ? resultOf(table, row, column) : null) ?? row.results.join(', ');
   // A name table that says how its columns join (ct-7) reads as one name: "Adderley", not "First: Adder · Second: ley".
   if (table.join !== null && row.cells.some(Boolean)) {
@@ -347,4 +371,17 @@ export function rowLabel(row: TableRow): string {
   if (row.max === null || row.max === row.min) return String(row.min);
   if (row.min === Number.MIN_SAFE_INTEGER) return `≤${row.max}`;
   return row.max === Number.MAX_SAFE_INTEGER ? `${row.min}+` : `${row.min}–${row.max}`;
+}
+
+/**
+ * A table whole, for a text that names it (pp-9): the die over the rows' ranges, then each row's result (a matrix's
+ * results under its columns' names), every row as the one row reader gives it. Words as the pack writes them, link
+ * marks kept.
+ */
+export function wholeTable(table: ReadTable): { columns: string[]; rows: string[][] } {
+  const matrix = pickColumns(table);
+  return {
+    columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])],
+    rows: table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => resultOf(table, row, column) ?? '') : [rowMarked(table, row, null)])]),
+  };
 }

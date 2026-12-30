@@ -28,6 +28,8 @@ import {
   setCheckRoll,
   type ReminderFields,
 } from '../../src/modules/expedition/reminderPlay.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -204,6 +206,40 @@ describe('reminders on the clock', () => {
     const campaignId = await freshTable();
     const made = await ok(as(world.gm, addReminder, { campaignId, fields: fields({ kind: 'reminder' }) }));
     expect(made).toMatchObject({ kind: 'reminder', encounterCheck: false, chance: null, tableId: null });
+  });
+});
+
+describe("a reminder's table (the Scene's final review, N3)", () => {
+  // Purpose: a reminder stored before with the pack's own id is put right by the next change, whatever it is. A row's id
+  // whose table has gone is kept, since it says nothing; nobody but the GM can ask which row an id is.
+  it("a change to an older reminder keeps its table by the library row's id; a player can't ask for one", async () => {
+    const campaignId = await freshTable();
+    const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Sluice tables' }).select('id').single()).id;
+    const entry = must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'table', pack_entry_id: 'isolde-below', name: 'Left behind', data: { id: 'isolde-below', name: 'Left behind' } }).select('id').single()).id;
+    must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, option_choices: {}, priority: 1 }).select('id'));
+    const stored = { campaign_id: campaignId, kind: 'check', every_value: 2, every_unit: 'turn', is_public: true };
+    const old = must(await world.admin.from('reminders').insert({ ...stored, label: 'An old one', table_id: 'isolde-below' }).select().single());
+    const gone = must(await world.admin.from('reminders').insert({ ...stored, label: 'Its table went', table_id: crypto.randomUUID() }).select().single());
+    const reminders = (await loadReminders(asDb(world.gm), campaignId))!;
+    for (const [id, table] of [[old.id, entry], [gone.id, gone.table_id]]) {
+      const changed = await ok(as(world.gm, editReminder, { campaignId, reminder: reminders.find((r) => r.id === id)!, changes: { active: false } }));
+      expect(changed.tableId).toBe(table);
+    }
+    /** Asks as a person signed in; the answer comes back in an error, which ends the block. */
+    const ask = (person: Person): string => {
+      const sql = `do $$ begin
+          perform set_config('request.jwt.claims', '${JSON.stringify({ sub: person.id, role: 'authenticated' })}', true);
+          set local role authenticated;
+          raise exception 'answer: %', coalesce(private.table_row_id('${campaignId}', 'isolde-below'), 'nothing');
+        end $$`;
+      try {
+        return runSql(sqlTarget(), sql);
+      } catch (error) {
+        return String(error);
+      }
+    };
+    expect(ask(world.gm)).toContain(`answer: ${entry}`);
+    expect(ask(world.playerA)).toContain('answer: nothing');
   });
 });
 

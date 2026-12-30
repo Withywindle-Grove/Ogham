@@ -1,4 +1,5 @@
-/* A rule's text in the book's words (RuleText.tsx; moved here from PlaceRules.css with dec-8 B to be shared). Tokens only. */
+/* A rule's text in the book's words (RuleText.tsx; moved here from PlaceRules.css with dec-8 B to be shared). Tokens only.
+   A sheet meant for reading sets `--rule-text-size` (Region, the rule reader). */
 .rule-text {
   display: flex;
   flex-direction: column;
@@ -10,13 +11,34 @@
 .rule-text__p,
 .rule-text__list {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
 .rule-text__p strong {
   font-weight: var(--weight-heading);
+}
+
+/* The book's red pointer: a special case in a spell's or a power's pop-up (104-B2, E2), and one or a list's item in the
+   open book (104-G1). */
+.rule-text--marked .rule-text__p--lead {
+  margin-inline-start: var(--space-5);
+}
+
+:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li) {
+  position: relative;
+}
+
+:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc((1lh - var(--space-2)) / 2);
+  inset-inline-start: calc(0px - var(--space-4));
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  background: var(--book-label);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .rule-text__heading {
@@ -40,7 +62,7 @@
 
 .rule-text__box-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   font-weight: var(--weight-heading);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
@@ -59,7 +81,7 @@
 .rule-text__table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
 }
 
@@ -71,13 +93,15 @@
   text-align: center;
 }
 
+/* Its words and figures stay whole, so a narrow column never breaks "900" in two on a phone (PR 2201's review): a table
+   too wide moves in its box. */
 .rule-text__table th,
 .rule-text__table td {
   padding: var(--space-1) var(--space-2);
   text-align: start;
   vertical-align: top;
   border-block-end: var(--line-hair) solid var(--rule);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* A table drawn from a table entry (pp-9): its die and its ranges ("1–2", "d6") never break inside, so a long result

@@ -6,7 +6,7 @@
 //   2. The toast keeps clear of Add item when Add item comes into view by a tab change (a `hidden` flips; no node is
 //      added).
 //   3. A value held while hidden draws once when it moves while shown; hidden, it holds; shown again, it moves on.
-//   4. A part's own fold left open on a tab ("N more" on a spell level) is folded again when the tab shows again, as
+//   4. A part's own fold left open on a tab ("N more" on the sheet's spells) is folded again when the tab shows again, as
 //      when a tab change unmounted the tab.
 //   5. A remembered value that decides what a part shows (the Pack's load tier, for its "is now" toast) starts again
 //      when the tab shows, so a change made on another tab shows no "is now" on return, as when a tab change
@@ -20,8 +20,9 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MagicRow } from '../modules/characters/magic.ts';
 import { Dialog } from './Dialog.tsx';
-import { SpellLevel, type ReadySpellRow } from './parts.tsx';
+import { MAGIC_FOLD, MagicBlock } from './MagicBlock.tsx';
 import { TabShown, useHeldWhileHidden, useTabRef, useTabShowings } from './tabShown.ts';
 import { ToastHost, useToast } from './ToastHost.tsx';
 
@@ -113,12 +114,11 @@ describe('a tab that hides', () => {
   });
 
   // Purpose 4.
-  it('folds a spell level’s "N more" again when its tab hides and shows', async () => {
-    const row = (key: string, name: string): ReadySpellRow => ({ key, name, times: 1, left: 1 });
-    const spells = [row('a', 'Mire lamp'), row('b', 'Reed ward')];
+  it('folds the sheet’s spells’ "N more" again when its tab hides and shows', async () => {
+    const rows = Array.from({ length: MAGIC_FOLD + 1 }, (_, i) => ({ key: `s${i}`, name: `Mire lamp ${i}`, facts: '', times: 1, given: false, choice: {} as MagicRow['choice'], keys: [] }));
     const at = (shown: boolean) => (
       <TabShown.Provider value={shown}>
-        <SpellLevel level={1} slots={2} fold={1} spells={spells} onOpen={vi.fn()} onCast={vi.fn()} />
+        <MagicBlock magic={{ kind: null, perDay: [], tabs: [{ id: 'book', title: 'Spell book', rows, empty: '' }] }} onOpen={vi.fn()} />
       </TabShown.Provider>
     );
     const view = render(at(true));
@@ -131,7 +131,7 @@ describe('a tab that hides', () => {
 
   // Purpose 5.
   it('starts the load tier it last saw again when its tab shows, so a change made elsewhere shows no "is now"', () => {
-    // The Pack's pattern (PackScreen.tsx): a tier read while its tab is hidden is held, and shows on return.
+    // The old Pack page's pattern: a tier read while its tab is hidden is held, and shows on return.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
       const lastTierRef = useTabRef<string | null>(null);
@@ -163,7 +163,7 @@ describe('a tab that hides', () => {
 
   // Purpose 6.
   it('reads the load tier again when its tab shows unchanged, so the next real change shows "is now"', () => {
-    // The Pack's pattern again (PackScreen.tsx): the remembered tier is in the effect's deps, as the lint asks.
+    // The same pattern again: the remembered tier is in the effect's deps, as the lint asks.
     function Tier({ tier }: { tier: string }) {
       const shownTier = useHeldWhileHidden(tier);
       const lastTierRef = useTabRef<string | null>(null);

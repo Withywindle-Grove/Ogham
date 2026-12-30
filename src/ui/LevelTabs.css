@@ -1,0 +1,50 @@
+/* A dungeon's levels as tabs (97-G60, 97-G103, 97-H21, 97-H52; #1792): the row of choices with its own width. Both classes, so it wins
+   over ButtonRow.css in any load order. */
+.button-row.level-tabs {
+  position: relative;
+  display: flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.button-row.level-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.button-row.level-tabs > button {
+  flex: none;
+  padding-inline: var(--space-4);
+  white-space: nowrap;
+}
+
+/* A cut edge fades, over the width of a tap. */
+.button-row.level-tabs[data-cut-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--tap));
+}
+
+.button-row.level-tabs[data-cut-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--tap));
+}
+
+.button-row.level-tabs[data-cut-start][data-cut-end] {
+  mask-image: linear-gradient(to right, transparent, black var(--tap), black calc(100% - var(--tap)), transparent);
+}
+
+@media (max-width: 599px) {
+  .button-row.level-tabs[data-share] {
+    inline-size: auto;
+  }
+
+  .button-row.level-tabs > button {
+    padding-inline: var(--space-3);
+  }
+
+  .button-row.level-tabs[data-share] > button {
+    flex: 1 1 auto;
+    min-inline-size: min-content;
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
+}

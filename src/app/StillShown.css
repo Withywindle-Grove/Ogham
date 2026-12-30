@@ -1,0 +1,13 @@
+/* The list "Players still see" (#2083). A long text is cut: its first words name it, and players' screens have it whole. */
+.still-shown__words {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* The title's own space parts it from the first row: no line above that, as drawn. */
+.still-shown > .row-list {
+  border-top: 0;
+}

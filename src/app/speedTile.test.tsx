@@ -2,9 +2,9 @@
 // The speed tile (lsc-5; docs/specs/light-speed-charge.md, "The speed tile"; page 91, frames 91-P and 91-S2s,
 // approved 2026-12-17; ticket #1323). Against the shared P1-like character (Brannoch, as the layout page's ?p1=1 makes
 // him: 120 paces, 40 paces in a fight). Invented names only. Purposes:
-//   1. The Player tab's Movement card holds two boxes, "In a fight" then "Out of a fight", each its figure and "paces"
-//      under it; the card's tap and its accessible name stay as built.
-//   2. The full sheet's own page (the GM's view of a character draws the same card, lsc-b2) shows the same two boxes.
+//   2. The full sheet's Movement card (the GM's view of a character draws the same card, lsc-b2) holds two boxes, "In a
+//      fight" then "Out of a fight", each its figure and "paces" under it. (The Player tab shows one speed:
+//      playerPage/playerPageVitals.test.tsx.)
 //   3. The speed's sheet (the card's tap) names every figure the boxes leave out, on the full sheet too.
 //   4. Messy figures: 999 and 9999 read "999" and "9,999"; a speed in words ("Can't move") is the figure alone, with no
 //      unit; a speed typed by hand with its own unit ("35 ft") keeps that unit; with no fight figure, one box.
@@ -66,17 +66,8 @@ const boxesOf = (card: HTMLElement) =>
   );
 
 describe('the speed tile (lsc-5)', () => {
-  // Purpose 1.
-  it('shows "In a fight" and "Out of a fight" in two boxes on the Player tab, the tap and its name as built', async () => {
-    await brannoch();
-    const speed = await screen.findByRole('button', { name: /^Speed 120.*: how it's worked out$/ });
-    expect(boxesOf(speed)).toEqual(['In a fight / 40 / paces', 'Out of a fight / 120 / paces']);
-    // No line under the boxes: the old "Speed, 40 paces in a fight" is gone.
-    expect(speed.querySelector('.auth__meta')).toBeNull();
-  });
-
   // Purpose 2 and 3.
-  it('shows the same two boxes on the full sheet, and its tap names the figures the boxes leave out', async () => {
+  it('shows two boxes on the full sheet, and its tap names the figures the boxes leave out', async () => {
     const { user } = await brannoch();
     await openFullSheetFromMenu(user);
     const movement = await screen.findByRole('region', { name: 'Movement' });

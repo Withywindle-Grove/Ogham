@@ -8,8 +8,12 @@
 // screen here: the Move on sheet (piece b) calls this; Open the way (EB8) is here too.
 import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
+import { placeFromPack, type PackPlaceEntry } from './placeFromPack.ts';
+import type { Place } from './placePlay.ts';
+import { groupMoved, placeToCome } from './placeTaps.ts';
 import { toClock, type Clock } from './play.ts';
 import { resetInStep } from './townPlay.ts';
 import { moveOnSentence, openWaySentence } from './placeLog.ts';
@@ -23,16 +27,20 @@ export interface WayTaken {
 /** What the GM picked on the Move on sheet. */
 export interface MoveOnInput {
   campaignId: string;
-  /** The campaign's place the link leads to (made first with place.fromPack when the campaign doesn't have it yet). */
-  placeId: string;
-  /** How many turns the way takes, and the same in this campaign's seconds (as Advance by… sends them). */
+  /** The campaign's place the link leads to; null: the campaign doesn't have it yet, and `makes` is made first. */
+  placeId: string | null;
+  /** The pack's entry of a place not made yet: place.fromPack's own request and log line, before the move's (#2302). */
+  makes?: { entry: PackPlaceEntry; regionalTables?: Record<string, unknown> } | null;
+  /** The place of `placeId` as this device knows it, to show at the tap (#2302). */
+  place?: Place | null;
+  /** How many turns the way takes, and the same in this campaign's seconds (as Advance time sends them). */
   turns: number;
   seconds: number;
   /** The copy of the clock this device has: a move from an older one is refused, and nothing moves. */
   clock: Clock;
   /** Null: a link with one amount and no named way. */
   way?: WayTaken | null;
-  /** As Advance by…: the open rest flows' answers to apply with the move. */
+  /** As Advance time: the open rest flows' answers to apply with the move. */
   rest?: Json | null;
   /** As the clock's commands (CS2, #1070): the move reaches the morning with a town switch on; both turn off with it. */
   resetTown?: boolean;
@@ -56,9 +64,14 @@ export interface MoveOnInput {
 /** Move on's answer: the new visit's row id, how many pieces came back shown (0: a first visit), and the clock. */
 export interface MovedOn {
   id: string;
+  /** The place the party is now at. */
+  placeId: string;
   backShown: number;
   clock: Clock;
 }
+
+/** The pack no longer has the place a link leads to. */
+export const PLACE_GONE = "That place isn't in an attached pack any more.";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -77,6 +90,17 @@ async function withTownReset(db: Db, input: MoveOnInput, meta: RunMeta | undefin
   return error ? fromError(error) : moved;
 }
 
+/** The party's own group: Move on moves no other. */
+const PARTY = 1;
+
+/** The place the move goes to: the campaign's, or the one made for it now, in a request (and a log line) of its own. */
+async function destination(db: Db, user: CurrentUser, { campaignId, placeId, makes }: MoveOnInput): Promise<CommandResult<string>> {
+  if (placeId) return ok(placeId);
+  if (!makes) return failed(PLACE_GONE);
+  const made = await placeFromPack.run(taggedDb(db, { type: placeFromPack.name, level: 'simple' }), user, { campaignId, ...makes });
+  return made.ok ? ok(made.value.id) : made;
+}
+
 /**
  * Move on (place.moveOn): the party goes to the place and the clock moves on by the way's turns, as one logged step
  * with one Undo. A place visited before starts with what was shown at the end of its last visit, in the same step.
@@ -89,17 +113,29 @@ export const moveOn = defineCommand({
   log: 'simple',
   target: (input: MoveOnInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
+  // Shown at the tap (#2302): the party at the new place, at the time the move reaches. Where the move changes the way of
+  // exploring too, the time waits: the band would count it in the old way's steps.
+  change: (input) =>
+    groupMoved(
+      'place.moveOn',
+      input.campaignId,
+      PARTY,
+      input.makes && !input.placeId ? placeToCome(input.campaignId, input.makes.entry, input.makes.regionalTables) : (input.place ?? null),
+      input.method?.trim() ? undefined : input.clock.seconds + input.seconds,
+    ),
   // The group's new visit (FX3-15, #938), as Where now?'s.
   wrote: (_input, moved: MovedOn) => (moved.id ? { table: 'group_places', id: moved.id } : null),
-  run: (db, _user, input, meta) => withTownReset(db, input, meta, async (): Promise<CommandResult<MovedOn>> => {
+  run: (db, user, input, meta) => withTownReset(db, input, meta, async (): Promise<CommandResult<MovedOn>> => {
     if (!Number.isInteger(input.turns) || input.turns < 1 || !Number.isInteger(input.seconds) || input.seconds < 1) {
       return failed('A move takes a whole number of turns, 1 or more.');
     }
+    const to = await destination(db, user, input);
+    if (!to.ok) return to;
     const by = input.way?.by.trim() ?? '';
     const name = input.way?.name.trim() ?? '';
     const { data, error } = await db.rpc('move_between_places', {
       campaign: input.campaignId,
-      place: input.placeId,
+      place: to.value,
       turns: input.turns,
       by_seconds: input.seconds,
       seen_version: input.clock.version,
@@ -118,9 +154,9 @@ export const moveOn = defineCommand({
     // party's own group: Move on moves no other (no split party in this cut). The move has landed: a failure here is
     // "may have changed", as the town reset's (RunMeta.landed).
     meta?.landed?.();
-    const closing = await closeWaitingAsks(db, input.campaignId, 1, input.ask ?? null);
+    const closing = await closeWaitingAsks(db, input.campaignId, PARTY, input.ask ?? null);
     if (closing) return failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
-    return ok({ id: String(visit.id ?? ''), backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
+    return ok({ id: String(visit.id ?? ''), placeId: to.value, backShown: typeof made!.back_shown === 'number' ? made!.back_shown : 0, clock: toClock(clock) });
   }),
 });
 

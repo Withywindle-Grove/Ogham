@@ -38,16 +38,17 @@ describe('where the trial applies', () => {
     }
   });
 
-  // Purpose: the trial covers two loops at most, the Player tab and the Scene, each with its own numbered ticket branches
-  // and no other loop's (scene-advance, scene-pack). Another loop needs Francis's word, and an edit here.
-  it('names the Player tab and the Scene at most', () => {
-    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles' };
+  // Purpose: the trial covers five loops at most, the Player tab, the Scene, its speed, the Magic tab and the town, each
+  // with its numbered ticket branches and no other loop's (scene-advance, scene-pack) nor the old branch
+  // town-settlement. Another loop needs an edit here.
+  it('names the Player tab, the Scene, its speed, the Magic tab and the town at most', () => {
+    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks' };
     for (const loop of Object.keys(TRIAL_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(branchRole(loop)).toBe('loop');
       expect(branchRole(tickets[loop])).toBe('ticket');
     }
-    for (const branch of ['main', 'player-tab-page', 'scene-build-1742', 'scene-advance-12', 'scene-pack-205-rows', 'scene-1742b', 'fix-scene-1742'])
+    for (const branch of ['main', 'player-tab-page', 'scene-build-1742', 'scene-advance-12', 'scene-pack-205-rows', 'scene-1742b', 'fix-scene-1742', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002', 'town-settlement', 'town-2241b', 'fix-town-2241'])
       expect(branchRole(branch), branch).toBeNull();
   });
 });

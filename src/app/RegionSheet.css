@@ -1,0 +1,65 @@
+/* The GM's Region sheet (#1742; page 97, frame 97-G68, approved 2026-12-22): a level's name in ink, each piece's heading
+   in the accent, the book's words at the reading size, a hair rule between two levels. */
+.region-sheet {
+  --rule-text-size: var(--text-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.region-sheet__none {
+  margin: 0;
+  font-size: var(--text-20);
+}
+
+/* Encounters and Resting (97-G24): two boxes of one width, one under the other
+   where a name would break; the glow after a tap follows the box's corners. */
+.region-sheet__switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.region-sheet__switch {
+  display: grid;
+  border-radius: var(--radius-card);
+}
+
+.region-sheet__level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.region-sheet__level + .region-sheet__level {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.region-sheet__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+/* The eye's 44 px reach into the gaps round its heading, so the rows stand as close as without it. */
+.region-sheet__eye {
+  display: inline-flex;
+  flex: none;
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-start: auto;
+  border-radius: var(--radius);
+}
+
+/* A level's short facts, at the reading size (rgs-1). */
+.region-sheet .place-facts__line {
+  font-size: var(--text-20);
+}
+
+/* Their place while they are read. */
+.region-sheet__switches--coming {
+  visibility: hidden;
+}

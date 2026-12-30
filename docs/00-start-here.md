@@ -26,12 +26,13 @@ Live: what is true now, kept current. History: read only, never a rule.
 | `09-decisions-log.md` | Standing rulings, and the log from 2026-11-27, newest first | Live |
 | `09-new/` | New `09` lines that wait for the fold | Live |
 | `09a-decisions-archive.md`, `09b-decisions-archive.md` | The log before 2026-10-22, and from 2026-10-22 to 2026-11-26 | History |
-| `testing.md`, `pack-checker.md` | Testing rules, and the closed gate checklists (history); the pack checker's checks | Live |
+| `testing.md`, `pack-checker.md` | Testing rules; the pack checker's checks | Live |
 | `agents/` | Where tickets and the domain live | Live |
 | `generated/` | Command and visibility references, made by `npm run docs:gen` | Live |
 | `intents/` | What Francis wants, in his words: the start of a loop; its status line says whether it is done | Live |
 | `specs/` | One spec per loop | Live until built, then the loop's record (`05` says how a feature behaves) |
 | `design/r1/`, `design/mockups/`, `design/built/` | The R1 design of record; approved mockups; pictures of built screens | Live |
+| `design/look.md`, `design/look-checklist.md` | The look on one page, the newest rule for every screen; the twelve questions for a picture | Live |
 | `design/rulings/` | One file per sitting of rulings | Live (a ruling is never rewritten) |
 | `design/notes/` | The design agent's working notes | History (the rulings and specs win) |
 | `reviews/`, `health/` | Review reports; project review reports | Live |
@@ -39,7 +40,7 @@ Live: what is true now, kept current. History: read only, never a rule.
 | `gates/` | Closed gate lists | History |
 | `plans/` | Plans of the work before the build loop (none new from 2026-11-28); `plans/app-sweep.md` is still the running list of the app sweep | History, that list apart |
 | `testing/` | Per-branch test lists (not used from 2026-11-17) | History |
-| `archive/` | Old pieces nothing live cites (its `README.md`) | History |
+| `archive/` | Old pieces, among them the closed gate checklists (its `README.md`) | History |
 
 ## How the docs stay healthy
 

@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "src/app/AddItem.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/app/AppUpdate.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -94,7 +89,7 @@
   },
   "src/app/GmCampaign.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "tome/max-lines": {
       "count": 1
@@ -176,14 +171,6 @@
       "count": 1
     }
   },
-  "src/app/PackScreen.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
   "src/app/PartyGroups.tsx": {
     "tome/max-lines": {
       "count": 1
@@ -229,19 +216,9 @@
       "count": 1
     }
   },
-  "src/app/SceneBand.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
-  "src/app/SceneReminders.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
+      "count": 5
     },
     "tome/max-lines": {
       "count": 1
@@ -249,7 +226,7 @@
   },
   "src/app/SettingRules.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "tome/max-lines": {
       "count": 1
@@ -262,9 +239,6 @@
   },
   "src/app/SheetEdit.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    },
-    "tome/max-lines": {
       "count": 1
     }
   },
@@ -447,11 +421,6 @@
     }
   },
   "src/app/townTrade.ts": {
-    "tome/no-screen-import": {
-      "count": 1
-    }
-  },
-  "src/app/usePlayerCalls.ts": {
     "tome/no-screen-import": {
       "count": 1
     }
@@ -641,11 +610,6 @@
       "count": 1
     }
   },
-  "src/ui/MoveOnParts.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
   "src/ui/SortableList.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 6
@@ -703,12 +667,7 @@
   },
   "tests/layout/layout.spec.ts": {
     "tome/layout-open-tab": {
-      "count": 11
-    }
-  },
-  "tests/layout/magic-tab.spec.ts": {
-    "tome/layout-open-tab": {
-      "count": 1
+      "count": 9
     }
   },
   "tests/layout/menuBar.spec.ts": {

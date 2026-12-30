@@ -77,9 +77,9 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
   });
 
   it("a skill reads in its pack's style, with the odds both ways (CS-5a)", () => {
-    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6' });
-    expect(skillOdds(1, 'd6').odds).toBe('Succeeds on 6, 1 in 6');
-    expect(skillOdds(3, 'd6').odds).toBe('Succeeds on 4, 5 or 6, 3 in 6');
+    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 1–2, 2 in 6' });
+    expect(skillOdds(1, 'd6').odds).toBe('Succeeds on 1, 1 in 6');
+    expect(skillOdds(3, 'd6').odds).toBe('Succeeds on 1–3, 3 in 6');
     expect(skillOdds('2-in-6', undefined).shown).toBe('2-in-6');
     expect(skillOdds(35, '%')).toEqual({ shown: '35%', odds: 'Succeeds on 35 or less on d100, 35 in 100' });
     expect(skillOdds('5+', undefined)).toEqual({ shown: '5+', odds: 'Succeeds on 5 or more' });
@@ -89,8 +89,8 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
   it("the class's skills in the class's order and names; the GM's secret rolls marked", () => {
     const klass = { skills: { names: { HS: 'Hide in reeds', LW: 'Listen at water' }, die: 'd6', gmRolls: ['LW'] } };
     expect(skillsOf({ 'skills.LW': 2, 'skills.HS': 1, attack: 19 }, klass)).toEqual([
-      { code: 'HS', name: 'Hide in reeds', shown: '1-in-6', odds: 'Succeeds on 6, 1 in 6', chance: { hits: 1, sides: 6 }, gmRolls: false, group: 'class' },
-      { code: 'LW', name: 'Listen at water', shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6', chance: { hits: 2, sides: 6 }, gmRolls: true, group: 'class' },
+      { code: 'HS', name: 'Hide in reeds', shown: '1-in-6', odds: 'Succeeds on 1, 1 in 6', chance: { hits: 1, sides: 6 }, gmRolls: false, group: 'class' },
+      { code: 'LW', name: 'Listen at water', shown: '2-in-6', odds: 'Succeeds on 1–2, 2 in 6', chance: { hits: 2, sides: 6 }, gmRolls: true, group: 'class' },
     ]);
     expect(skillsOf({ attack: 19 }, klass)).toEqual([]);
   });
@@ -536,6 +536,22 @@ describe("a skill's own words, from the pack (R3-13, G-210)", () => {
     // Purpose: packs not yet rebuilt carry the class-wide line in `notes`; it must not appear as every skill's description.
     const klass = { skills: { names: { snare: 'Set a snare' }, notes: 'Bog stalkers learn these young.', byLevel: [{ level: 1, snare: 2 }] } };
     expect(textOf(klass)).toEqual({ hark: 'Hearing what waits behind a door.', wade: null, snare: null });
+  });
+
+  it("a skill's words in blocks are kept as blocks, with their words as its text", () => {
+    // Purpose: the Player tab's Skills sets the book's labels and lists out (99-P8), and every other reader still has
+    // words; the rules set's own come before the class's (#1838).
+    const blocks = (p: string) => ({ blocks: [{ p }, { lead: 'By night', text: 'Only with a lantern.' }] });
+    const sets = [{ skills: [{ id: 'hark', name: 'Hark', die: 'd6', default: 1, notes: blocks('Hearing a door.') }] }];
+    const klass = { skills: { names: { snare: 'Set a snare', hark: 'Hark' }, notes: { snare: blocks('Catching small game.'), hark: 'The class’s words.' }, byLevel: [{ level: 1, snare: 2 }] } };
+    const read = skillsOf({ 'skills.hark': 1, 'skills.snare': 2 }, klass, {}, sets);
+    const byCode = (code: string) => read.find((s) => s.code === code)!;
+    const kept = (p: string) => ({ blocks: [{ kind: 'p', text: p }, { kind: 'lead', lead: 'By night', text: 'Only with a lantern.' }] });
+    expect(byCode('hark').textBlocks).toEqual(kept('Hearing a door.'));
+    expect(byCode('snare').textBlocks).toEqual(kept('Catching small game.'));
+    expect(byCode('snare').text).toContain('Catching small game.');
+    expect(byCode('snare').text).toContain('Only with a lantern.');
+    expect(skillsOf({ 'skills.hark': 1 }, null, {}, rulesSets)[0]).not.toHaveProperty('textBlocks');
   });
 
   it("the class's line on its skills: skills.note, else a string skills.notes, else nothing", () => {

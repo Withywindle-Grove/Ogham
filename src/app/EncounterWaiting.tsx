@@ -1,43 +1,23 @@
-// The encounter's one card on the GM console (M5b step 2; docs/05 "Encounter waiting", ruled 2026-10-30, D11 and
-// S2-4; docs/06 Components "Encounter waiting card"). One card per hit of an encounter check, newest first; nothing when
-// none wait. One encounter, one card (sf-4; page 44, EN1 B to D and EN4 C, approved 2026-11-26): the heading "An
-// encounter", the row's words at body size, a detail row for each creature it names (sf-6a), one quiet line naming the
-// table and the row's range with "Change…" (it opens "Roll…"'s pop-up with that row ticked, sf-5), then "Reveal…"
-// and "Done", on one row (no Message… on either encounter card, es-2). No "Start" until fights are built; "Done" closes the card (⚑ 2, ruled 26 Nov).
-// "Reveal…" opens "Reveal to players" (EN6); once the words are shown it is the pressed "Revealed" in the same place,
-// a tap taking them back, and a line quotes what the players see (EN1 C).
-// "Who is awake…" stays where a camp's night hit asks which watch. Built from the scene card's parts, the detail row,
-// the stacked buttons and the roll's pop-up.
-// The encounter loop (EN4; page 65, 65-1, 65-7, 65-11 A and B, approved 2026-12-05): where a Detail row names a
-// creature, "Start encounter" (the Stacked button's wide variant, the hunting horn) on a row of its own between the
-// picked line and the buttons opens the run of sheets; once an answer stands, the results in its place, one a line
-// beside each step's plain name, and "Again" joins the buttons' row before Done (es-2; page 78, 78-4, 78-5 C and D,
-// approved 2026-12-09). EN5's cards made at a place (EncounterMetCard.tsx) follow the hits' cards.
-// The encounter tile (F-059; page 92, 92-12, 92-12b, 92-P6, approved 2026-12-18), in the place page's tile and in the
-// Urgent pop-up alike: the reveal is an eye beside the title, closed until revealed (no Reveal button); the table line
-// with "Change ›" (a quiet link) moves below the results, just above the buttons; Start encounter joins Done's row;
-// the buttons' three tiers are `EncounterButtons`'. Where this header says otherwise above, this paragraph wins.
+// The encounters waiting, as a source of "Waiting for you" (M5b step 2, S8a; docs/05 "Encounter waiting"): each one an
+// item marked by the encounter's crossed swords, named as its panel is, whose card is the encounter panel (EncounterPanels.tsx;
+// scene-build SB7, #1679). The panel stands over the place's card (EncounterStage.tsx) and in the Urgent pop-up; where
+// neither shows, the strip draws it. This file holds the pop-ups a panel opens: "Change ›" (the table, sf-5) and
+// "Reveal to players" (EN6). The run, the treasure, Resolve and the rules come from EncounterCardRun.tsx.
 import { useState } from 'react';
-import { cardWords, rowOfHit, type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { BookDetail } from './BookDetail.tsx';
-import { CardLoop, EncounterButtons, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
-import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
-import { missingWords } from '../modules/expedition/rowLinks.ts';
-import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
-import { Dialog } from '../ui/Dialog.tsx';
-import { FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
+import type { EncounterPanelLoop, TreasureToGive } from './EncounterPanel.tsx';
+import { HitEncounterPanel, MetEncounterPanel, metName } from './EncounterPanels.tsx';
+import { rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import type { StatBlockShown } from '../modules/library/statBlockLayout.ts';
-import { creatureLines, CreatureRows } from './EncounterCreatures.tsx';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { Chip, EyeToggle } from '../ui/parts.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { CardReturn, type CardTaps } from './EncounterCardReturn.tsx';
 import { shownWatch, watchChipWords } from './encounterWatch.ts';
 import { RevealToPlayers } from './RevealToPlayers.tsx';
 import './SceneExplore.css';
-import './EncounterCard.css';
 import { useWaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
-import { pickedWords, rowWordsOf, startWords } from './encounterWords.ts';
+import { panelWords, pickedWords, rowWordsOf, startWords } from './encounterWords.ts';
 export { pickedWords, rowWordsOf, shownWatch, startWords, watchChipWords };
 export { creatureDetail, creatureLines, CreatureRows, encounterPiecesOf, type CreatureLine } from './EncounterCreatures.tsx';
 
@@ -48,19 +28,6 @@ export interface StatBlockRef {
   full?: { shown: StatBlockShown; source: string | null };
   /** The pack's `shortName` for it (G-293), the other side's name on the encounter's answers; absent or null with none. */
   shortName?: string | null;
-}
-
-/**
- * The encounter loop on a card (EN4): the results (null while no answer stands), Start encounter and Again. The
- * caller gives it only where the card can meet the party (`encounterPiecesOf` names someone).
- */
-export interface EncounterCardLoop {
-  /** The newest run's results, one a line (es-2); null while no answer stands. */
-  results: readonly EncounterResult[] | null;
-  onStart: () => void;
-  onAgain: () => void;
-  /** What Done asks (LU13, lu-34; 86-A2): the foes' XP; null or absent, Done closes the card as built (lu-36). */
-  foes?: FoesXpAsk | null;
 }
 
 /** The encounters waiting (EncounterWaitingSource's props). */
@@ -76,10 +43,8 @@ export interface EncounterWaitingProps {
   met?: readonly MetCard[] | null;
   /** A place's card's Detail rows: each piece met (EN5; `metCardParts`). */
   metDetails?: (card: MetCard) => BookDetail[];
-  /** Done (⚑ 2): the card closes. Where the card's loop asks for the foes' XP (LU13), No XP in its pop-up does this. */
+  /** Done: the encounter ends, with no XP and no treasure step. */
   onDone: (card: WaitingCard) => void;
-  /** Add N XP in Foes' XP (LU13, lu-35): the card closes as Done does and one line of the foes' XP goes into party XP. */
-  onAddFoesXp?: (card: WaitingCard, amount: number, what: string) => void;
   /** "Change…" (sf-4, sf-5): another row tapped in the table's pop-up; the caller records it (check.setRoll). */
   onChange?: (card: EncounterCard, tap: TableTap) => void;
   /**
@@ -109,140 +74,21 @@ export interface EncounterWaitingProps {
   accent?: boolean;
   /** Items that stand before the cards, in the same source (the hit just rolled, S8b): their order kept. */
   lead?: readonly WaitingSourceItem[];
-  /** The encounter loop for a card (EN4): Start encounter, the results and Again; null or absent where it has none. */
-  loopFor?: (card: WaitingCard) => EncounterCardLoop | null;
+  /** The run of a card, with Resolve; null or absent where the party can meet no one on it. */
+  loopFor?: (card: WaitingCard) => EncounterPanelLoop | null;
+  /** The treasure an encounter has to give; null or absent where it has none. */
+  treasureFor?: (card: WaitingCard) => TreasureToGive | null;
+  /** Opens the setting's encounter rules; null or absent where it has none. */
+  onRules?: (() => void) | null;
   /** The GM's taps shown at once (ST4, #1237; page 71): a card fades when a tap on it went back. Absent: no fade. */
   taps?: CardTaps;
 }
 
 const CardsUnread = () => <p className="scene-card__note">Couldn't load the waiting encounters. They'll show when the connection is back.</p>;
 /**
- * The encounter's one card, whole (sf-4; page 44, EN1 B and D, EN4 C): "An encounter"; the row's words; its count and
- * note; each creature a detail row (sf-6a); the results once an answer stands; the picked line with "Change ›"; then
- * the buttons' row (`EncounterButtons`; F-059). The reveal is the eye beside the title. With no row picked yet it reads the check's own words
- * for a hit, or says no row is picked, with "Roll…" where the hit's tables can open. A camp's night hit keeps "Who is awake…" (its watches, as chips, in a sheet).
- */
-function EncounterOneCard({
-  card,
-  tables,
-  statBlock,
-  watchChoices,
-  onWatch,
-  onChange,
-  onReveal,
-  shown,
-  onTakeBack,
-  onRoll,
-  onDone,
-  note,
-  loop,
-}: {
-  card: EncounterCard;
-  tables: ReadonlyMap<string, ReadTable>;
-  statBlock: (id: string) => StatBlockRef | null;
-  watchChoices?: (card: EncounterCard) => string[] | null;
-  onWatch?: (card: EncounterCard, watch: string) => void;
-  /** "Change…" tapped: the table's pop-up opens with this row ticked. */
-  onChange: (() => void) | null;
-  /** The closed eye tapped: "Reveal to players" opens. */
-  onReveal?: () => void;
-  /** The words the players see while a reveal stands: the eye is open, a line quotes them. */
-  shown: string | null;
-  onTakeBack?: () => void;
-  onRoll: (() => void) | null;
-  onDone: () => void;
-  /** The check's own words for its hit, which stand in for a row not picked (as the hit's card had them). */
-  note: string | null;
-  /** Start encounter, the results and Again (EN4); null where the card has none. */
-  loop: EncounterCardLoop | null;
-}) {
-  const [asking, setAsking] = useState(false);
-  const { hit } = card;
-  const watches = !card.encounter.watch ? (watchChoices?.(card) ?? []) : [];
-  const found = rowOfHit(hit, tables);
-  const words = hit.rowText ? rowWordsOf(hit.rowText, found?.table ?? null) : null;
-  const blocks = found ? creatureLines(found.row, statBlock) : [];
-  // What the list names in its place isn't said again in the row's own "Not in your packs" line.
-  const inList = new Set(blocks.flatMap((b) => (b.missing !== undefined ? [b.missing] : [])));
-  const missingElse = (found?.row.missing ?? []).filter((ref) => !inList.has(ref));
-  const eye = shown !== null && onTakeBack ? true : onReveal ? false : null;
-  return (
-    <section className="scene-card waiting-encounter" aria-label={cardWords(card)}>
-      {/* The reveal is an eye beside the title (F-059; 92-12): closed until revealed, a tap opening "Reveal to players";
-          open while a reveal stands, a tap taking it back (EN1 C). No Reveal button. */}
-      <div className="waiting-encounter__head">
-        <h3 className="waiting-encounter__title">An encounter</h3>
-        {eye !== null && <EyeToggle label="An encounter shown to the players" shown={eye} onChange={(show) => (show ? onReveal?.() : onTakeBack?.())} />}
-      </div>
-      <p className="waiting-encounter__line">{words ?? note ?? 'No row picked yet.'}</p>
-      {found && rowCountShown(found.row) && <p className="scene-card__note">{`How many: ${found.row.count}`}</p>}
-      {found?.row.note && <p className="scene-card__note">{found.row.note}</p>}
-      {missingElse.length > 0 && <p className="scene-card__note">{missingWords(missingElse)}</p>}
-      {card.encounter.watch && <p className="scene-card__note">{`Awake: ${shownWatch(card.encounter.watch)}`}</p>}
-      <CreatureRows blocks={blocks} />
-      {loop && <CardLoop loop={loop} />}
-      {/* The table line with Change below the answers, just above the buttons (F-059; 92-12, 92-12b): Change the
-          quiet link, "Change ›". */}
-      {found && hit.roll ? (
-        <div className="waiting-encounter__picked">
-          <p className="scene-card__note">{pickedWords(found.table, hit.roll)}</p>
-          {onChange && (
-            <button type="button" className="button-quiet waiting-encounter__change" aria-haspopup="dialog" aria-label={`Change, ${found.table.name}`} onClick={onChange}>
-              Change ›
-            </button>
-          )}
-        </div>
-      ) : (
-        !words &&
-        onRoll && (
-          <div className="waiting-encounter__picked">
-            <button type="button" className="button-secondary" aria-haspopup="dialog" onClick={onRoll}>
-              Roll
-            </button>
-          </div>
-        )
-      )}
-      {watches.length > 0 && (
-        <button type="button" className="button-secondary waiting-encounter__awake" aria-haspopup="dialog" onClick={() => setAsking(true)}>
-          Who is awake
-        </button>
-      )}
-      {shown !== null && (
-        <p className="waiting-encounter__shown">
-          <Icon name="eye" size={20} />
-          <span>{`Players see: “${shown}”`}</span>
-        </p>
-      )}
-      <EncounterButtons loop={loop} onDone={onDone} />
-      {asking && watches.length > 0 && (
-        <Dialog label="Who is awake?" onClose={() => setAsking(false)}>
-          <div role="group" aria-label="Which watch?">
-            <p className="scene-card__note">Which watch?</p>
-            <div className="scene-card__foot">
-              {watches.map((w) => (
-                <Chip
-                  key={w}
-                  onClick={() => {
-                    setAsking(false);
-                    onWatch?.(card, w);
-                  }}
-                >
-                  {watchChipWords(w)}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        </Dialog>
-      )}
-    </section>
-  );
-}
-
-/**
- * The encounters waiting as a source of "Waiting for you" (S8a; sceneWaiting.tsx): each one an item, marked by the
- * encounter's crossed swords and named by its row (or, with none, the check), whose row's button is Done and whose
- * open card is the one card above, whole, with its own buttons' tiers (F-059). Where no panel shows they stand where
- * the strip draws this, as before. Encounters that couldn't be read are one item saying so, so the panel never says "Nothing
+ * The encounters waiting as a source of "Waiting for you" (S8a; sceneWaiting.tsx): each one an item, named as its
+ * panel is, whose row's button is the panel's own last one: Done, or Resolve encounter once an answer stands. Where no
+ * panel shows they stand where the strip draws this, as before. Encounters that couldn't be read are one item saying so, so the panel never says "Nothing
  * waits." over a failed read (#857's review). "Change…" opens the table's pop-up (sf-5) with the picked row ticked
  * and the focus on it; a tap on a row is the answer, the X changes nothing.
  */
@@ -252,7 +98,6 @@ export function EncounterWaitingSource({
   statBlock,
   describe = () => null,
   onDone,
-  onAddFoesXp,
   onChange,
   onShow,
   shownFor,
@@ -263,6 +108,8 @@ export function EncounterWaitingSource({
   onWatch,
   lead = [],
   loopFor,
+  treasureFor,
+  onRules,
   met = [],
   metDetails = () => [],
   taps,
@@ -272,64 +119,62 @@ export function EncounterWaitingSource({
   // for the next "Reveal…" (N5), by the card's hit.
   const [revealing, setRevealing] = useState<{ card: EncounterCard; start: string } | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
-  // Foes' XP open over a card (LU13): Done asked, once an answer stands and a foe has XP in the pack (lu-34).
-  const [foesOf, setFoesOf] = useState<{ card: WaitingCard; ask: FoesXpAsk } | null>(null);
-  // Done, from the card or from its row in "Waiting for you": the foes' XP first where the card's loop asks (lu-34);
-  // else the card closes as built (lu-36).
-  const done = (card: WaitingCard) => {
-    const ask = onAddFoesXp ? (loopFor?.(card)?.foes ?? null) : null;
-    if (ask) setFoesOf({ card, ask });
-    else onDone(card);
+  const partsFor = (card: WaitingCard) => {
+    const loop = loopFor?.(card) ?? null;
+    // Its row's one button, where an item is a row (`WaitingForYou`): what the panel's foot ends with.
+    const resolves = loop !== null && loop.results !== null;
+    return {
+      actions: [{ id: 'done', label: resolves ? 'Resolve encounter' : 'Done', icon: 'check-mark' }] satisfies WaitingSourceItem['actions'],
+      onAction: (action: string) => (action !== 'done' ? undefined : resolves ? loop.onResolve() : onDone(card)),
+      panel: {
+        loop,
+        treasure: treasureFor?.(card) ?? null,
+        rules: onRules ? <RuleBookButton label="Encounter rules" onOpen={onRules} /> : null,
+        onDone: () => onDone(card),
+      },
+    };
   };
   const unread: WaitingSourceItem[] = cards === null ? [{ id: 'encounter:unread', kind: 'encounter', title: "Couldn't load the waiting encounters", actions: [], card: <CardsUnread /> }] : [];
   const items: WaitingSourceItem[] = [...lead, ...unread, ...(cards ?? []).map((card): WaitingSourceItem => {
     const id = `encounter:${card.encounter.id}`;
     const table = card.hit.tableId ? (tables.get(card.hit.tableId) ?? null) : null;
+    const { actions, onAction, panel } = partsFor(card);
+    const note = noteFor?.(card) ?? null;
     return {
       id,
       kind: 'encounter',
-      // Named by what was rolled; with no row picked yet, "An encounter: <the check>", never the check's own name alone
-      // (its line on the card may wait beside it under that name).
-      title: card.hit.rowText ? rowWordsOf(card.hit.rowText, table) : `An encounter: ${card.hit.name}`,
-      actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
-      onAction: (action) => (action === 'done' ? done(card) : undefined),
+      title: panelWords(card, tables, note).name,
+      actions,
+      onAction,
       card: (
         <CardReturn taps={taps} card={card}>
-        <EncounterOneCard
-          card={card}
-          tables={tables}
-          statBlock={statBlock}
-          watchChoices={watchChoices}
-          onWatch={onWatch}
-          onChange={onChange && table ? () => setChanging(card) : null}
-          onReveal={onShow ? () => setRevealing({ card, start: drafts.get(card.hit.id) ?? startWords(card, tables, noteFor?.(card) ?? null) }) : undefined}
-          shown={shownFor?.(card) ?? null}
-          onTakeBack={onTakeBack ? () => onTakeBack(card) : undefined}
-          onRoll={rollFor?.(card) ?? null}
-          onDone={() => done(card)}
-          note={noteFor?.(card) ?? null}
-          loop={loopFor?.(card) ?? null}
-        />
+          <HitEncounterPanel
+            {...panel}
+            card={card}
+            tables={tables}
+            statBlock={statBlock}
+            watches={watchChoices?.(card) ?? []}
+            onWatch={(watch) => onWatch?.(card, watch)}
+            onChange={onChange && table ? () => setChanging(card) : null}
+            onReveal={onShow ? () => setRevealing({ card, start: drafts.get(card.hit.id) ?? startWords(card, tables, note) }) : undefined}
+            shown={shownFor?.(card) ?? null}
+            onTakeBack={onTakeBack ? () => onTakeBack(card) : undefined}
+            onRoll={rollFor?.(card) ?? null}
+            note={note}
+          />
         </CardReturn>
       ),
     };
   }), ...(met ?? []).map((card): WaitingSourceItem => {
-    const id = `encounter:${card.encounter.id}`;
     const details = metDetails(card);
+    const { actions, onAction, panel } = partsFor(card);
     return {
-      id,
+      id: `encounter:${card.encounter.id}`,
       kind: 'encounter',
-      title: `An encounter: ${metWords(details) || card.placeName || 'at a place'}`,
-      actions: [{ id: 'done', label: 'Done', icon: 'check-mark' }],
-      onAction: (action) => (action === 'done' ? done(card) : undefined),
-      card: (
-        <MetEncounterCard
-          card={card}
-          details={details}
-          loop={loopFor?.(card) ?? null}
-          onDone={() => done(card)}
-        />
-      ),
+      title: metName(card, details),
+      actions,
+      onAction,
+      card: <MetEncounterPanel {...panel} card={card} details={details} />,
     };
   })];
   const drawn = useWaitingSource('encounters', items);
@@ -351,20 +196,6 @@ export function EncounterWaitingSource({
             if (tap.table.id !== changing.hit.tableId || tap.roll !== changing.hit.roll) onChange(changing, tap);
           }}
           onClose={() => setChanging(null)}
-        />
-      )}
-      {foesOf && onAddFoesXp && (
-        <FoesXpPopUp
-          ask={foesOf.ask}
-          onClose={() => setFoesOf(null)}
-          onNoXp={() => {
-            setFoesOf(null);
-            onDone(foesOf.card);
-          }}
-          onAdd={(amount, what) => {
-            setFoesOf(null);
-            onAddFoesXp(foesOf.card, amount, what);
-          }}
         />
       )}
       {revealing && onShow && (

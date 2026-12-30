@@ -5,7 +5,7 @@
 // the campaign's stack (a homebrew copy of a class may lean on the rules pack under it), never from a pack above it,
 // and never through the stacked setting (one entry per kind and id, the winner), which would hand two same-named
 // classes in two packs the winner's table (ruled by the lead on #691).
-import { stackOrder } from '../library/stack.ts';
+import { ofKindByRef, stackOrder } from '../library/stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -21,7 +21,8 @@ export interface PackedTable {
 
 /**
  * The class's XP table: the copy with the class's `xpTableId` in the class's own pack, else in the nearest pack below
- * it in the stack (`packs`, in any order: stackOrder sorts them). A copy switched off is not carried. Null without a
+ * it in the stack (`packs`, in any order: stackOrder sorts them), by its id or an old one it `replaces` (#1985), as the
+ * sheet finds it. A copy switched off is not carried. Null without a
  * table id, or when neither its pack nor any below carries the table: no table, so no experience.
  */
 export function classXpTable(
@@ -36,7 +37,7 @@ export function classXpTable(
   // Its own pack, then those below it, nearest first; a class from a pack not in the stack reads only its own.
   const searched = at < 0 ? [klass.packId] : order.slice(at);
   for (const packId of searched) {
-    const found = tables.find((e) => e.kind === 'xpTable' && e.packEntryId === id && e.packId === packId && !e.optionOff);
+    const found = ofKindByRef(tables.filter((e) => e.kind === 'xpTable' && e.packId === packId && !e.optionOff), 'xpTable', id);
     if (found) return isRecord(found.data) ? found.data : null;
   }
   return null;

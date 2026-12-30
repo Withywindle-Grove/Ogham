@@ -13,7 +13,7 @@
 // Invented names and numbers only (hard rule 2); whole numbers (hard rule 8).
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine, NamedCarrier } from './inventory.ts';
-import { moveToPlaces, placeHolds, type MovePlace } from './moveToPlaces.ts';
+import { moveToPlaces, placeHolds, popUpPlaces, type MovePlace } from './moveToPlaces.ts';
 import { heldIn, roomLeft } from './packView.ts';
 
 let next = 0;
@@ -145,6 +145,34 @@ describe('Move to: what each place holds (ff-7, 94-7C)', () => {
     // Worn: the coat and the knife, not the worn backpack.
     const worn = moveToPlaces(coat, lines, 'coin', { carrier: WENNA })[0]!;
     expect([words([worn])[0], placeHolds(worn, lines)]).toEqual(['Worn (here)', 2]);
+  });
+});
+
+describe("the places on the new Pack tab's pop-up (#1875; pkb-3, pkb-33; 100-P5, P27)", () => {
+  const backpack = line('Backpack', { weightCoin: 20, details: { container: { capacityCoin: 400 } } });
+  const pouch = line('Belt pouch', { weightCoin: 1, details: { container: { capacityCoin: 50 } } });
+  const quiver = line('Quiver', { weightCoin: 5, details: { container: { capacityCount: 24, holds: ['ammunition'] } } });
+  const at = (thing: InventoryLine, others: InventoryLine[]) => words(popUpPlaces(thing, [...others, thing], 'coin', { carrier: WENNA }));
+
+  // Purpose: a tile never changes its spot when the thing moves, and a container for another kind of thing is not there.
+  it('keeps each place in its own spot, and leaves out a container of another kind', () => {
+    const knife = { weightCoin: 10, details: { slot: 'hand' } };
+    expect(at(line('Eel knife', { ...knife, containerLineId: backpack.id }), [backpack, pouch, quiver])).toEqual(['In hand', 'Carried loose', 'Backpack (here)', 'Belt pouch']);
+    expect(at(line('Eel knife', { ...knife, equipped: true }), [backpack, pouch, quiver])).toEqual(['In hand (here)', 'Carried loose', 'Backpack', 'Belt pouch']);
+    expect(at(line('Reed arrows', { category: 'ammunition', qty: 18, stack: 24, weightCoin: 1 }), [quiver])).toEqual(['Carried loose (here)', 'Quiver']);
+  });
+
+  // Purpose: a bag may be put down loose, and goes into no other bag.
+  it('lets a worn bag go loose, and into no other', () => {
+    const worn = line('Backpack', { weightCoin: 20, equipped: true, details: { slot: 'worn', container: { capacityCoin: 400 } } });
+    expect(at(worn, [pouch])).toEqual(['Worn (here)', 'Carried loose']);
+  });
+
+  // Purpose: the whole stack moves, so a pouch with exactly its room takes it, and one coin less is full.
+  it('is full when the whole stack is one coin too heavy, not when it fits exactly', () => {
+    const lead = (qty: number, weightCoin = 5) => line('Lead weights', { qty, stack: 20, weightCoin });
+    expect(at(lead(10), [pouch])).toEqual(['Carried loose (here)', 'Belt pouch']);
+    expect(at(lead(17, 3), [pouch])).toEqual(['Carried loose (here)', 'Belt pouch [full]']);
   });
 });
 

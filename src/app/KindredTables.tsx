@@ -209,7 +209,7 @@ export function OneTableSheet({
         }
         // The book's tapped table (dec-10 E's part): the table's name on its bar, the die over what is picked.
         head={<BookTapHead title={table.name} die={table.die} column={table.columns[table.columns.length - 1] || label} />}
-        rowOf={(row: TableSheetRow) => <OptionRow key={row.key} compact range={(row.range ?? '').replace('–', ' to ')} rangeWidth={rangeWidth} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />}
+        rowOf={(row: TableSheetRow) => <OptionRow key={row.key} compact range={row.range ?? ''} rangeWidth={rangeWidth} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />}
         take={{ marked: marked >= 0 || ownMarked, onTake: take }}
         // Clear only takes off what was taken before, a row or typed words; with nothing taken the X is the way out.
         onClear={at >= 0 || takenWords ? () => onPick(null) : undefined}
@@ -288,8 +288,7 @@ export function NameTableSheet({
     <>
       <RollRow die={dieOf(table.die)}>{nameSheetRollWords(table)}</RollRow>
       {table.description && <p className="entry-panel__lead">{table.description}</p>}
-      {/* In creation the parts are the two-sided switch (cs-7, ds-1d). */}
-      {parts.length > 1 && <ButtonRow label="Parts of the name" options={parts.map((p, n) => ({ value: String(n), label: p.heading }))} value={String(at)} onChange={(v) => setTab(Number(v))} sides={book} />}
+      {parts.length > 1 && <ButtonRow label="Parts of the name" options={parts.map((p, n) => ({ value: String(n), label: p.heading }))} value={String(at)} onChange={(v) => setTab(Number(v))} />}
       {long ? (
         <LongRows label={part.heading} long={long} rowOf={drawRow} role="radiogroup" head={head} />
       ) : (

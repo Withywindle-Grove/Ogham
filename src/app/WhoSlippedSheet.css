@@ -1,0 +1,7 @@
+/* "Who slipped?" (#1912; page 97, 97-G33): the people are PickedPeople.css's; the button fills the foot, which
+   stays in view while the people scroll (Dialog.css, `.dialog__actions`). */
+.who-slipped {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}

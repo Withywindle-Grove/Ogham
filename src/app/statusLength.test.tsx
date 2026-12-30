@@ -52,6 +52,7 @@ function table() {
   entry('mire-sleep', 'Mire-sleep', { duration: { formula: 'level', unit: 'day' }, notes: 'Drowsy and slow.' });
   entry('reed-sneeze', 'Reed-pollen sneeze', { duration: { roll: '1d6', unit: 'turn' } });
   entry('lamp-dazzle', 'Lamp-dazzle', { duration: { value: 1, unit: 'rest' } });
+  entry('bell-hush', 'Bell hush', { duration: { value: 1, unit: 'rest' }, durationHidden: true });
   entry('old-curse', 'Old curse', { duration: 'until the moon sets' });
   entry('mist-veil', 'Mist veil', { duration: { formula: 'level', unit: 'turn' }, durationHidden: true });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
@@ -163,6 +164,20 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     expect(statusesOn(t.ash).map((s) => [s.total_seconds, s.unit, s.length_figures])).toEqual([[3 * TURN, 'turn', { roll: 3 }]]);
   });
 
+  // Purpose (gms-3): the time row serves only a status with no time of its own; a row says its own time at its right.
+  it('the time row leaves a status with its own time alone, and each such row says its time', async () => {
+    const t = table();
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ash');
+    expect(within(add).getByRole('button', { name: 'Add Fen chill', description: /3 turns$/ })).toBeTruthy();
+    expect(within(add).getByRole('button', { name: 'Add Mire-sleep', description: /by level$/ })).toBeTruthy();
+    expect(within(add).getByRole('button', { name: 'Add Lamp-dazzle', description: /until rest$/ })).toBeTruthy();
+    await user.click(within(add).getByRole('button', { name: 'Hours' }));
+    await user.click(within(add).getByRole('button', { name: 'Add Fen chill' }));
+    await vi.waitFor(() => expect(statusesOn(t.ash).map((s) => [s.name, s.total_seconds, s.unit])).toEqual([['Fen chill', 3 * TURN, 'turn']]));
+  });
+
   it('Back from the ask puts nothing on', async () => {
     const t = table();
     marching(t, 'gm');
@@ -196,6 +211,17 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     await user.click(await within(card).findByRole('button', { name: /^Old curse/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Old curse' });
     expect(within(sheet).getByText('Lasts until the moon sets.')).toBeTruthy();
+  });
+
+  // Purpose: a rest that is the GM's alone (`durationHidden`) is not on the row, so no rest ends it: the GM is told once.
+  it("a secret length until a rest is not on the status, and the toast tells the GM to take it off", async () => {
+    const t = table();
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ash');
+    await user.click(within(add).getByRole('button', { name: 'Add Bell hush' }));
+    expect(await screen.findByText('Bell hush won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+    expect(statusesOn(t.ash).map((s) => [s.name, s.until_rest, s.ends_at])).toEqual([['Bell hush', false, null]]);
   });
 
   // Purpose: a secret length keeps its timer and figure in the GM's table with no toast; the player's device gets neither.

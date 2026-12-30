@@ -312,6 +312,36 @@ describe('the pinned spells At hand (Player sitting piece 2; pss-5, psb-5, psb-6
     expect(pinnedSpellBlocks([pin('marsh-light')], play, book())).toEqual([{ spell: 'marsh-light', ready: true, level: 1, times: 2, left: 0, castLevel: null }]);
   });
 
+  // Purpose (#1998): a pinned power is at will only where that power has no limit of its own; one with a limit shows it.
+  it('powers of a class with no slots: at will by each power, not by the class', () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: ['hush', 'marsh-light'], limits: new Map([['hush', null], ['marsh-light', { times: 2, per: 'day' }]]) };
+    const play = { prepared: [], spellsCast: { [castKey(1, 'marsh-light')]: 1 } };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], play, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 1, times: 1, left: 1, castLevel: 1, atWill: true },
+      { spell: 'marsh-light', ready: true, level: 1, times: 2, left: 1, castLevel: 1, usesPerDay: 2 },
+    ]);
+  });
+
+  // Purpose (#2520): a pinned power's block carries its limit in the book's words, with a count or without; none where the
+  // pack writes none.
+  it("powers of a class with no slots: the limit in the book's words", () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: ['hush', 'marsh-light'], limits: new Map([['hush', null], ['marsh-light', { times: 2, per: 'day' }]]), limitWords: new Map([['hush', 'Once per traveller'], ['marsh-light', '']]) };
+    const play = { prepared: [], spellsCast: {} };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], play, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 1, times: 1, left: 1, castLevel: 1, atWill: true, limitWords: 'Once per traveller' },
+      { spell: 'marsh-light', ready: true, level: 1, times: 2, left: 2, castLevel: 1, usesPerDay: 2 },
+    ]);
+  });
+
+  // Purpose (#2521): a pinned rune's block says it is a rune and has no level to cast at, whatever casts are stored.
+  it('a rune: to read, with no Cast', () => {
+    const cantrips = { group: { level: 1, ready: 'always' as const, size: 2, usesPerDay: null }, book: [], limits: new Map(), limitWords: new Map([['hush', 'Once a season']]), runes: [{ level: 2, book: ['hush', 'marsh-light'] }] };
+    expect(pinnedSpellBlocks([pin('hush'), pin('marsh-light')], { prepared: [], spellsCast: { [castKey(2, 'hush')]: 1 } }, book(), cantrips)).toEqual([
+      { spell: 'hush', ready: true, level: 2, times: 1, left: 1, castLevel: null, atWill: true, limitWords: 'Once a season', rune: true },
+      { spell: 'marsh-light', ready: true, level: 2, times: 1, left: 1, castLevel: null, atWill: true, rune: true },
+    ]);
+  });
+
   // Purpose: a pinned spell in the book but not ready today keeps its block, not ready (psb-5); one that has left the
   // book is ignored, and a trait pin is not a spell block.
   it('in the book, not ready: kept; gone from the book: ignored; traits: not here', () => {

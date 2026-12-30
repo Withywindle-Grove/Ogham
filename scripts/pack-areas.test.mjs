@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { areaEntrances, areaNotes } from './pack-areas.mjs';
+import { areaEntrances, areaNotes, explorationErrors } from './pack-areas.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -86,6 +86,19 @@ describe("an Area's notes", () => {
   });
 });
 
+describe('how a place is explored', () => {
+  // Purpose: each of the three words is accepted on any place, a Region, an Area and a room included; another value is
+  // an error that names the place and the three words.
+  it('refuses an exploration outside the three words, on any place', () => {
+    const fen = { id: 'fen', name: 'The Fen', type: 'region', exploration: 'waterborne' };
+    expect(explorationErrors(pack([fen, { ...MILL, exploration: 'wilderness' }, { ...WHEEL, exploration: 'dungeon' }, SLUICE]))).toEqual([]);
+    expect(explorationErrors(pack([{ ...WHEEL, exploration: 'Dungeon' }, { ...MILL, exploration: null }]))).toEqual([
+      'locations: "sm-wheel": exploration "Dungeon" isn\'t one of dungeon, wilderness, waterborne.',
+      'locations: "sm": exploration null isn\'t one of dungeon, wilderness, waterborne.',
+    ]);
+  });
+});
+
 describe("an Area's entrances", () => {
   // Purpose: a route whose `to` is in The Sunken Mill and whose `from` is in Reedwick is listed under the Mill; a route
   // inside one Area, and one from a place under no Area, are not.
@@ -121,6 +134,17 @@ describe('pack:check on Areas', () => {
         expect(result.stdout).toContain('Entrances, per Area (1; routes into it from another Area):\n  - The Sunken Mill (sm): rw-mill-road from rw-mill-lane in Reedwick, to sm-sluice');
         expect(result.status).toBe(0);
       }
+      // Purpose: a mark outside the three words is printed among the errors and makes the exit code 1; a good one is quiet.
+      const marked = (exploration) => {
+        writeFileSync(adventure, JSON.stringify(pack([MILL, { ...SLUICE, exploration }])));
+        return run(adventure);
+      };
+      const refused = marked('underground');
+      expect(refused.stdout).toContain('Errors (1):\n  - locations: "sm-sluice": exploration "underground" isn\'t one of dungeon, wilderness, waterborne.');
+      expect(refused.status).toBe(1);
+      const accepted = marked('dungeon');
+      expect(accepted.stdout).not.toContain('exploration "');
+      expect(accepted.status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

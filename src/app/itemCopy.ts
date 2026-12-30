@@ -19,6 +19,8 @@ export const copyOf = (entry: ResolvedEntry): ItemCopy => ({
   weightCoin: whole(entry.data.weightCoin),
   slots: whole(entry.data.slots),
   stack: whole(entry.data.stack) || 1,
+  // One that brings modifiers (#2229) gets a line of its own: `addItem` reads them here, the database from the entry.
+  ...(entry.data.modifiers !== undefined ? { details: { modifiers: entry.data.modifiers } } : {}),
 });
 
 /** A one-off by its name (rc-3: a `{ name }` gear line, a trinket): no library item, no weight or price. */

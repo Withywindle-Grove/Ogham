@@ -15,7 +15,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogEvent, type LogNames } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { giveFind, heldKey, heldOfKey, sentHeld, sentRows, undoFind } from './findSend.ts';
+import { giveFind, goneUnits, heldKey, heldOfKey, sentHeld, undoFind } from './findSend.ts';
+import { leftOf } from './hoardUnits.ts';
 
 const registry = createAppRegistry();
 
@@ -60,8 +61,9 @@ describe('2. what the GM’s log says she gave away (dg-12)', () => {
       'held:mother-sedge:iron-key': { to: null, placeId: 'mill', eventId: 'e3', seq: 3 },
       'held:mother-sedge:wardens-lantern': { to: 'wren', placeId: 'quay', eventId: 'e2', seq: 2 },
     });
-    // A place's hoard marks are unchanged by the held keys beside them: no held key among them.
-    expect([...sentRows(events, 'quay').keys()]).toEqual(['2:thing']);
+    // A place's own hoard is unchanged by the held keys beside it: the one row sent from it is gone, the next is not.
+    const left = leftOf(goneUnits(events, [], 'quay'));
+    expect([left({ key: '2:thing', qty: 4, of: 4 }), left({ key: '3:thing', qty: 4, of: 4 })]).toEqual([0, 4]);
     expect(sentHeld([]).size).toBe(0);
   });
 });

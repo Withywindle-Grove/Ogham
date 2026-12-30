@@ -4,16 +4,19 @@ import { percent } from '../library/percent.ts';
 import { facesOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
-import { plainSides } from '../library/skillChance.ts';
+import { chanceInN, lowFaces, plainSides, type SkillChance } from '../library/skillChance.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 type Value = Filled[string];
 
-const orList = (faces: number[]) => (faces.length === 1 ? String(faces[0]) : `${faces.slice(0, -1).join(', ')} or ${faces[faces.length - 1]}`);
+/** A chance "N in M" in words, by its low faces (#1891): "Succeeds on 1–2, 2 in 6". A penalty can leave no face. */
+export const lowOdds = ({ hits, sides }: SkillChance) => `${hits === 0 ? 'No face succeeds' : `Succeeds on ${lowFaces(hits)}`}, ${hits} in ${sides}`;
 
 /**
  * A skill value in the pack's style, and its odds both ways (CS-5a; sr-2): a skill rolled `equal-or-over` as its
  * target ("5+", 07), any other skill on a plain die as "1-in-N" ("2-in-6", "1-in-8"; #526), a percentage die ("%",
- * "d%", "d% (…)", "d100") as "87%", a value the pack writes in words ("1-2") as it is. Only a d6 skill has its odds in words.
+ * "d%", "d% (…)", "d100") as "87%", a value the pack writes in words ("1-2") as it is. "N-in-M" succeeds on the low
+ * faces, whatever the die (#1891).
  */
 export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { shown: string; odds: string | null } {
   const dieText = typeof die === 'string' ? die.trim() : '';
@@ -22,28 +25,23 @@ export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { sho
     const chance = sides === 6 && value >= 1 && value <= 6 ? `, ${7 - value} in 6` : '';
     return { shown: `${value}+`, odds: `Succeeds on ${value} or more${chance}` };
   }
-  const inSix = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*6$/i.exec(value) : null;
-  const d6 = sides === 6 && typeof value === 'number' ? value : inSix ? Number(inSix[1]) : null;
-  if (d6 !== null && d6 >= 1 && d6 <= 6) {
-    const faces = Array.from({ length: d6 }, (_, i) => 7 - d6 + i);
-    return { shown: `${d6}-in-6`, odds: `Succeeds on ${orList(faces)}, ${d6} in 6` };
-  }
-  // Any other plain die, read as the d6 is (ruled 2026-12-03, #526): "1-in-8", "2-in-10"; a d100 stays a percentage.
-  if (sides !== null && sides !== 100 && typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= sides) return { shown: `${value}-in-${sides}`, odds: null };
+  // Any plain die alike (ruled 2026-12-03, #526): "2-in-6", "1-in-8"; a d100 stays a percentage.
+  const inN = chanceInN(value, die);
+  if (inN) return { shown: `${inN.hits}-in-${inN.sides}`, odds: lowOdds(inN) };
   const chance = (/^d?%/i.test(dieText) || sides === 100) && typeof value === 'number' ? value : typeof value === 'string' && /^\d+%$/.test(value) ? Number(value.slice(0, -1)) : null;
   if (chance !== null) return { shown: percent(chance), odds: `Succeeds on ${chance} or less on d100, ${chance} in 100` };
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value) : null;
   if (plus) return { shown: value as string, odds: `Succeeds on ${plus[1]} or more` };
-  return { shown: value === null || value === undefined ? '—' : String(value), odds: null };
+  return { shown: value === null || value === undefined ? '—' : plainLinks(String(value)), odds: null };
 }
 
 /** A skill's figure when it is rolled the target or higher on one die (tfs-3): its words and the die for the glyph. */
 export interface TargetFigure {
-  /** What is heard and measured: "5+ on d6". */
+  /** What is measured: "5+ on 1d6" (Francis, 29 Dec 2026: "6+ on (icon) 1d6"; #2532). */
   words: string;
   /** What comes before the glyph: "5+ on". */
   target: string;
-  /** What comes after it: "d6". */
+  /** What comes after it: "1d6". */
   die: string;
   /** The die's sides, for the glyph. */
   sides: RollSides;
@@ -58,7 +56,7 @@ export interface TargetFigure {
 
 /**
  * The figure of a skill rolled the target or higher on one die (tfs-3, 2026-11-19; plan test-feedback-2026-11-19 row
- * C14): "5+ on", the die's glyph, "d6". `shown` is the skill's value in the pack's style (skillOdds: "5+" for a target)
+ * C14): "5+ on", the die's glyph, "1d6". `shown` is the skill's value in the pack's style (skillOdds: "5+" for a target)
  * and `sides` the die its chance is read on (Skill.chance). Null for a skill rolled another way ("2-in-6", "35%", a
  * value in words), or on a die the glyph can't draw: that skill keeps the pack's style.
  */
@@ -67,7 +65,7 @@ export function targetFigure(shown: string, sides: number | undefined): TargetFi
   const die = sides === undefined ? null : rollDie(`d${sides}`);
   if (!target || die === null) return null;
   const before = `${target[1]}+ on `;
-  return { words: `${before}d${die}`, target: before.trimEnd(), die: `d${die}`, sides: die, markAt: before.length, said: `${target[1]} or more on d${die}` };
+  return { words: `${before}1d${die}`, target: before.trimEnd(), die: `1d${die}`, sides: die, markAt: before.length, said: `${target[1]} or more on d${die}` };
 }
 
 /** A chance as a row's figure: its words, the die's sides for the glyph, where the glyph sits (0: before), what is heard. */
@@ -76,13 +74,13 @@ export interface ChanceFigure {
   sides: RollSides;
   /** The List row's `valueMarkAt`: 0 puts the glyph before the words, as "2-in-6" and "35%" have it. */
   markAt: number;
-  /** What a screen reader hears: the words, but "5 or more on d6" for "5+ on d6" (plf-8; finding 6's walk). */
+  /** What a screen reader hears: the words, but "5 or more on d6" for "5+ on 1d6" (plf-8; finding 6's walk). */
   said: string;
 }
 
 /**
  * An ability's `roll` as the skill row's figure (plf-8, 2026-11-29; page 53, frame 53-1): the chance in a skill's style
- * (skillOdds: "2-in-6", "35%"; a target, targetFigure: "5+ on d6"), composed from the same two functions the Skills
+ * (skillOdds: "2-in-6", "35%"; a target, targetFigure: "5+ on 1d6"), composed from the same two functions the Skills
  * list's rows are drawn from, so every chance on the sheet reads one way.
  */
 export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {

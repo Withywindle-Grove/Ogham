@@ -73,6 +73,10 @@ describe("the stand-in sends a place's name to players as words (#1302)", () => 
     const clock = toClock(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!);
     await must(runCommand(registry, world.db, users.gm, moveOn, { campaignId: campaign, placeId: jetty.value.id, turns: 1, seconds: 600, clock, way: null }));
     await showFirst();
+    // Its picture too: at the place where the group is, only a piece with an eye is sent (#2019).
+    const here = world.tables.group_places.find((g) => g.place_id === jetty.value.id)!;
+    world.tables.place_pieces.push({ id: 'piece-jetty-picture', campaign_id: campaign, place_id: jetty.value.id, kind: 'picture', body: '', lead: null, undone: false });
+    world.tables.piece_shows.push({ id: 'show-jetty-picture', campaign_id: campaign, group_place_id: here.id, piece_id: 'piece-jetty-picture', group_number: 1, shown: true, undone: false, shown_at: String(here.created_at) });
     await must(runCommand(registry, world.db, users.gm, setKnowledgeShare, { campaignId: campaign, group: 1, packId: 'pack-salt', entryId: 'the-jetty', sectionAt: 0, share: true }));
 
     // A second campaign, its party in a town whose lines
@@ -81,6 +85,8 @@ describe("the stand-in sends a place's name to players as words (#1302)", () => 
     world.addMember(town, sam, 'player', world.addCharacter(town, 'Bramble', { ownerId: sam }));
     const townStarted = (await world.db.rpc('start_expedition' as never, { campaign: town, mode_id: null } as never)) as unknown as { data: { id: string } | null };
     const at = '2026-12-16T12:00:00.000Z';
+    // The town's pack still has both places of its lines; neither has a name of its own for players.
+    for (const id of ['forge', 'well']) world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-town', kind: 'location', pack_entry_id: id, name: id, data: { id, parentId: 'fenwick' } });
     world.tables.places.push(
       {
         id: 'place-fenwick', campaign_id: town, name: 'Fenwick', players_name: marked('A market town'), pack_id: 'pack-town', pack_entry_id: 'fenwick', pack_parent_id: null, safety: 'safe', undone: false,

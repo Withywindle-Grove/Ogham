@@ -6,7 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
-import { loadTurnTravellers, speedFromTier, terrainOf } from './travelView.ts';
+import { loadPlayersTurnDistance, loadTurnTravellers, speedFromTier, terrainOf } from './travelView.ts';
 
 // Invented tiers: a carrier's load tier carries its movement as the pack words it ("115 ft", "Move 95 ft (25 ft)").
 const coinTiers = [
@@ -119,10 +119,63 @@ describe("the turn tile's travellers (DT1; #946)", () => {
     expect(found.get(2)).toEqual([{ id: orrin, name: 'Orrin', ownerUserId: null, speed: 95 }]);
   });
 
+  // Purpose (#1872): with slot bands that count coin and a score, the coin and the score are read and set the speed; when
+  // either read fails the speed is unknown, never that of an empty purse; bands that count neither need no such read.
+  it('counts coin and the score with slot bands, and gives no speed when one of them cannot be read', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    await world.db.from('purses' as never).select('*'); // the purse rows are made on the first read
+    world.tables.purses.find((p) => p.actor_id === wenna)!.coins = { heron: 201 };
+    const bands = { equipped: [{ maxSlots: 4, speed: 50 }], stowed: [{ maxSlots: 2, speed: 50 }, { maxSlots: 6, speed: 15 }] };
+    const speed = async (section: Record<string, unknown>) => {
+      const banded = { rulesSets: [], encumbrance: combineEncumbrance([{ mode: 'slot', ...section }]) } as unknown as CampaignSetting;
+      return (await loadTurnTravellers(world.db as unknown as Db, campaign, banded, { encumbrance: { mode: 'slot' } }, new Map(), [marcher(wenna, 'Wenna')])).get(1)![0]!.speed;
+    };
+    const counted = { slot: { bands, coinsPerSlot: 100 } };
+    const scored = { ...counted, scoreLimit: { ability: 'GRIT', table: [{ min: 13, add: 1 }] } };
+    Object.assign(world.tables.actors.find((a) => a.id === wenna)!, { fields: { grit: 13 } });
+    expect(await speed({ slot: { bands } })).toBe(50);
+    expect(await speed(counted)).toBe(15); // 3 slots of coin, past 2
+    expect(await speed(scored)).toBe(50); // the score makes it 3
+    world.failTable('purses', 'no answer');
+    expect(await speed(counted)).toBeNull();
+    expect(await speed({ slot: { bands } })).toBe(50);
+    world.failTable('purses', null);
+    world.failTable('actors', 'no answer');
+    expect(await speed(scored)).toBeNull();
+    expect(await speed(counted)).toBe(15);
+  });
+
   // Purpose: where the campaign tracks no load, everyone moves at the setting's own speed, so the tile still has a figure.
   it("gives everyone the setting's own speed when no load is tracked", async () => {
     const world = createFakeDb();
     const found = await loadTurnTravellers(world.db as unknown as Db, 'c', setting([{ movement: { default: 90 } }]), {}, new Map(), party);
     expect(found.get(1)!.map((t) => t.speed)).toEqual([90, 90, 90]);
+  });
+
+  // Purpose (SB23, #1794): on a player's device the slowest of the group's own members sets how far a turn goes, and
+  // where one of them has no speed that this device may read there is no figure, not the others' figure.
+  it("gives a player the group's distance only where every member's speed is known", async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    const player = world.addPerson('wenna@lantern.example', 'Wenna');
+    world.addMember(campaign, player, 'player');
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    const orrin = world.addCharacter(campaign, 'Orrin', { approval: 'approved' });
+    const pell = world.addCharacter(campaign, 'Pell', { approval: 'approved' });
+    world.tables.carrier_loads.push({ actor_id: wenna, campaign_id: campaign, tier: 'Light', load: 0, version: 1 }, { actor_id: orrin, campaign_id: campaign, tier: 'Heavy', load: 0, version: 1 });
+    world.signInAs(player);
+    const marchers = [marcher(wenna, 'Wenna'), marcher(orrin, 'Orrin'), marcher(pell, 'Pell')];
+    const turn = (groups: [string, number][], group: number) =>
+      loadPlayersTurnDistance(world.db as unknown as Db, campaign, setting([]), { encumbrance: { mode: 'coin' } }, new Map(groups), marchers, { perStep: { formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' }, group, userId: player });
+    expect(await turn([[pell, 2]], 1)).toBe(95);
+    expect(await turn([[orrin, 2], [pell, 2]], 1)).toBe(115);
+    expect(await turn([], 1)).toBeNull();
+    expect(await turn([[pell, 2]], 2)).toBeNull();
   });
 });

@@ -8,6 +8,7 @@ import { loadLog, loadLogNames } from '../../core/events.ts';
 import { addItem, loadInventory, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import { HOODED_LANTERN, REED_WARBLER_RING, SECRETS, STILLED_HERON_RING, inventedPack } from './inventedPack.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -18,13 +19,32 @@ const mirrors = {
 
 const PLAYERS: Who[] = ['playerA', 'playerB'];
 
-type Pack = typeof STILLED_HERON_RING | typeof REED_WARBLER_RING | typeof HOODED_LANTERN;
+type Pack = { id: string; name: string; category: string };
 
-/** A campaign using the invented pack, Player A's character in it, and the GM's add of one of the pack's items to it. */
-async function added(ctx: ScenarioContext, item: Pack): Promise<{ campaignId: string; lineId: string }> {
+const REED_PIPE = { id: 'pipe-01', name: 'Pipe of the reed bed', category: 'pipe', appearsAs: 'Hollow reed' };
+
+/** A pack whose category starts unidentified only under an option, by that option's default. */
+function packWithOption(choice: 'on' | 'off'): ReadPack {
+  const pipes = { id: 'pipe', name: 'Pipes', singular: 'Pipe' };
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { name: 'Heronmere Pipes', version: '1.0.0' },
+      options: [{ id: 'quiet-pipes', name: 'Quiet pipes', default: choice, choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }],
+      rulesSets: [{ id: 'pipe-rules', name: 'Pipe rules', itemCategories: [pipes], byOption: { 'quiet-pipes=on': { itemCategories: [{ ...pipes, unidentified: true }] } } }],
+      items: [REED_PIPE],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** A campaign using the invented pack (or the pack given), Player A's character in it, and the GM's add of one of the pack's items to it. */
+async function added(ctx: ScenarioContext, item: Pack, pack: ReadPack = inventedPack()): Promise<{ campaignId: string; lineId: string }> {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const packId = await ctx.as('gm', importPack, { pack: inventedPack() });
+  const packId = await ctx.as('gm', importPack, { pack });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const [entry] = await ctx.stored('library_entries', { pack_id: packId, pack_entry_id: item.id });
   if (!entry) throw new Error(`No entry ${item.id} in the invented pack (${ctx.side})`);
@@ -95,6 +115,24 @@ export const scenarios: Scenario[] = [
         expect(await playerLineName(ctx, who, campaignId, lineId), `${who} reads the face's word (${ctx.side})`).toBe('Ring');
         expect(leaksIn(await everythingRead(ctx, who, campaignId), SECRETS.warblerRing), `${who} reads nothing of the truth (${ctx.side})`).toEqual([]);
       }
+    },
+  },
+  {
+    says: "a category marked unidentified by an option in play: the item is stored as its face, and as itself while the option is off",
+    mirrors: {
+      rule: 'private.unidentified_categories (supabase/migrations/20261225160000_audit_70_categories_in_play.sql)',
+      test: 'supabase/tests/audit-70-categories-in-play.test.ts',
+    },
+    async run(ctx) {
+      const hidden = await added(ctx, REED_PIPE, packWithOption('on'));
+      const [face] = await ctx.stored('inventory_lines', { id: hidden.lineId });
+      expect({ identified: face!.identified, name: face!.name }, `the option on: the face (${ctx.side})`).toEqual({ identified: false, name: 'Hollow reed' });
+      for (const who of PLAYERS) {
+        expect(leaksIn(await everythingRead(ctx, who, hidden.campaignId), ['Pipe of the reed bed']), `${who} reads nothing of the truth (${ctx.side})`).toEqual([]);
+      }
+      const plain = await added(ctx, REED_PIPE, packWithOption('off'));
+      const [line] = await ctx.stored('inventory_lines', { id: plain.lineId });
+      expect({ identified: line!.identified, name: line!.name }, `the option off: the item itself (${ctx.side})`).toEqual({ identified: true, name: REED_PIPE.name });
     },
   },
   {

@@ -131,6 +131,23 @@ describe('the Gear step', () => {
     expect(weightWords([{ weightCoin: null, slots: null, qty: 2 }], 'coin')).toBe('');
   });
 
+  // Purpose (#1986): a bundle weighs what the Pack says it weighs: its weight is for the whole bundle, and a stack takes
+  // its slots once.
+  it('weighs a bundle once, not once a piece, and a stack by its slots', () => {
+    const arrows = { weightCoin: 10, slots: 1, qty: 20, perUnits: 20, stack: 20 };
+    expect(weightWords([arrows], 'coin')).toBe('10 coins');
+    expect(weightWords([arrows], 'slot')).toBe('1 slot');
+    expect(weightWords([{ ...arrows, qty: 21 }, { weightCoin: 30, slots: 2, qty: 1 }], 'coin')).toBe('41 coins');
+    expect(weightWords([{ ...arrows, qty: 21 }, { weightCoin: 30, slots: 2, qty: 1 }], 'slot')).toBe('4 slots');
+  });
+
+  // Purpose (#1986, #571): thousands of a coin read with a comma, as every other price does.
+  it('writes thousands of a coin with a comma', () => {
+    expect(showMoney(1250000, coins, gp)).toBe('12,500 gp');
+    expect(showMoney(1250050, coins, gp)).toBe('12,500 gp 5 sp');
+    expect(showMoney(-1250000, coins, gp)).toBe('−12,500 gp');
+  });
+
   it("a rolled kit's rows are tapped one per roll and time: the first untapped roll is named; a second tap unpicks", () => {
     const kit = {
       rolls: [

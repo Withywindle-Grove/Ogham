@@ -18,6 +18,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { hidePiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
@@ -26,6 +27,7 @@ import { showTownPiece } from '../../src/modules/expedition/townParts.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { smallReadsAsTheWhole } from './sceneSmallReads.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -46,8 +48,11 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 }
 
 // The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group. The chapel's own
-// piece is read by scene_town_pieces, a part of this answer since P3c (#733).
+// piece is read by scene_town_pieces, a part of this answer since P3c (#733). The first words of each are a piece with an
+// eye where its group is (#2019): the look of the jetty's hazard, and the words kept with the town's picture.
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'The harbour chart'] as const;
+/** The jetty's Knowledge the GM shared: everyone's in the campaign (Francis, 2026-12-23). */
+const SHARED = JETTY[1];
 const TOWN = ['Stalls under a leaning clock tower.', 'A small chapel'] as const;
 const CHAPEL_PIECE = 'Candles in green glass.';
 
@@ -67,8 +72,9 @@ const harbourPack = () => {
           type: 'area',
           key: '1',
           parentId: 'drowned-harbour',
-          playerView: { text: JETTY[0] },
-          gm: { sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
+          playerView: { text: 'Tarred boards over black water.' },
+          hazards: [{ name: 'The slick deck', appearance: JETTY[0] }],
+          gm: { text: { blocks: [{ id: 'planks', p: 'The planks are slick with weed.' }] }, sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
           rules: [{ id: 'falling-in', name: JETTY[2], text: 'A character in the water is cold at once.' }],
           encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
         },
@@ -97,6 +103,11 @@ const PARTS = [
   'encounter_check_for_players',
   // P3c (#733): the town's shown pieces (Places you know); the chapel's piece sends it a real row here.
   'scene_town_pieces',
+  // M4 (#1663): each group's way of exploring, and the names of the places it visited.
+  'group_exploration',
+  'visited_place_names',
+  // #1924: the rows of a place's book text the GM shows; the jetty's planks send it a real row here.
+  'scene_place_rows',
 ] as const;
 
 interface Answer {
@@ -133,12 +144,13 @@ beforeAll(async () => {
   // Player B's Ash goes to a travel group of its own.
   await ok(as(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group: null }));
 
-  // Group 1, Wren's: the jetty, its first piece and its picture shown, a section shared, the harbour's map shared.
+  // Group 1, Wren's: the jetty, its hazard's look and its picture shown, a section shared, the harbour's map shared.
   const found = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === 'the-jetty');
   if (!found) throw new Error('no jetty');
   await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
   const jetty = await visitOf(1);
   await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces.find((p) => p.text === JETTY[0])! }));
+  await ok(as(world.gm, showBookRow, { campaignId, placeId: jetty.place!.id, group: 1, rowId: 'planks' }));
   jettyPictureAsset = await asset('place', 'The jetty at dusk', 'gm');
   const jettyPicture = await piece(jetty.place!.id, 'picture', 'A picture', { asset_id: jettyPictureAsset, position: -1 });
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: jetty.id, piece_id: jettyPicture, group_number: 1 }).select());
@@ -157,7 +169,7 @@ beforeAll(async () => {
     town: { 'place:chapel': { name: TOWN[1], kind: 'other', shown: true, open: true } },
   });
   const chapel = await place({ name: 'The Lantern Chapel', players_name: TOWN[1], pack_id: townPack, pack_entry_id: 'chapel', pack_parent_id: 'fenwick' });
-  const townPiece = await piece(town, 'description', TOWN[0]);
+  const townPiece = await piece(town, 'picture', TOWN[0], { asset_id: await asset('place', 'The clock tower', 'gm') });
   const chapelPiece = await piece(chapel, 'description', CHAPEL_PIECE);
   const chapelPicture = await piece(chapel, 'picture', 'A picture', { asset_id: await asset('place', 'The chapel door', 'gm'), position: -1 });
   const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: town }).select('id').single()).id as string;
@@ -190,6 +202,11 @@ describe("the players' Scene in one read (P1)", () => {
     for (const name of PARTS) expect(wrens.parts[name]!.length + ashs.parts[name]!.length, name).toBeGreaterThan(0);
   });
 
+  // Purpose (#2318, #2336): the two small reads give each reader these same parts, at the same tick, less exactly eight.
+  it('#2318:gives each player and the GM the same parts in the two small reads', async () => {
+    for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, campaignId);
+  });
+
   // Purpose (⚑ 17): the GM reading as a player gets that player's parts, not his own; his role stays the GM's.
   it("gives the GM, as each player, that player's parts", async () => {
     for (const player of [world.playerA, world.playerB]) {
@@ -200,16 +217,52 @@ describe("the players' Scene in one read (P1)", () => {
       expect(asThem.role).toBe('gm');
       expect(asThem.as_player).toBe(player.id);
     }
-    // The split party stays apart both ways.
+    // The split party stays apart both ways, but for the Knowledge shared, which comes without the jetty's name.
     const asWren = JSON.stringify((await sceneOf(world.gm, world.playerA.id)).parts);
     const asAsh = JSON.stringify((await sceneOf(world.gm, world.playerB.id)).parts);
-    for (const words of JETTY) {
+    for (const read of [asWren, asAsh]) expect(read).toContain(SHARED);
+    expect(asAsh).not.toContain('The Jetty');
+    for (const words of JETTY.filter((w) => w !== SHARED)) {
       expect(asWren, words).toContain(words);
       expect(asAsh, words).not.toContain(words);
     }
     for (const words of TOWN) {
       expect(asAsh, words).toContain(words);
       expect(asWren, words).not.toContain(words);
+    }
+  });
+
+  // Purpose (#2310): a query plan kept between calls never gives one reader another's answer: Wren's player, the GM,
+  // Ash's player, the GM as each of them and somebody outside read in turn, ten times (the database may keep one plan
+  // for all after five calls in a connection), and each gets the answer of their own first read. Somebody outside is
+  // refused by the whole read, so they ask the four reads made fast there by themselves, and get no row each time.
+  it('#2310:gives each reader their own answer again when they read in turn', async () => {
+    const fast = ['campaign_ways_on', 'place_card_for_players', 'known_places_campaign', 'encounter_check_for_players'];
+    const outside = async () => Promise.all(fast.map(async (name) => must(await world.outsider.db.rpc(name, { campaign: campaignId })) as unknown[]));
+    const readers: (() => Promise<unknown>)[] = [
+      () => sceneOf(world.playerA),
+      () => sceneOf(world.gm),
+      () => sceneOf(world.playerB),
+      () => sceneOf(world.gm, world.playerA.id),
+      outside,
+      () => sceneOf(world.gm, world.playerB.id),
+    ];
+    expect(await outside()).toEqual(fast.map(() => []));
+    const first: unknown[] = [];
+    for (const read of readers) first.push(await read());
+    expect(new Set(first.map((answer) => JSON.stringify(answer))).size).toBe(readers.length);
+    for (let turn = 0; turn < 9; turn += 1) for (const [at, read] of readers.entries()) expect(await read(), `turn ${turn}, reader ${at}`).toEqual(first[at]);
+  });
+
+  // Purpose (#2469): the members come in one order, by user id, wherever their rows lie in the table: each member's row
+  // is written again in turn (the database then puts it in a new place), and the players' answer keeps its order.
+  it('#2469:keeps the order of the members when a member’s row is written again', async () => {
+    const membersRead = async () => (await sceneOf(world.playerA)).parts.members as { user_id: string; base_role: string }[];
+    const inOrder = [...(await membersRead())].sort((a, b) => (a.user_id < b.user_id ? -1 : 1));
+    expect(inOrder.length).toBeGreaterThan(1);
+    for (const { user_id, base_role } of inOrder) {
+      must(await world.admin.from('members').update({ base_role }).eq('campaign_id', campaignId).eq('user_id', user_id).select().single());
+      expect(await membersRead(), `after the row of ${user_id}`).toEqual(inOrder);
     }
   });
 

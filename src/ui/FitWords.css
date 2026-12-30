@@ -1,0 +1,16 @@
+/* FitWords.tsx: the room for the words, and the copy that is measured. */
+.fit-words {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.fit-words__ruler {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
+}

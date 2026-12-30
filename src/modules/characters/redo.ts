@@ -104,10 +104,18 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
     ...trinket,
   ];
   if (trinket.length > 0) delete next.trinket;
+  // What they still owed the pack (gearOwed.ts: each step is [kind, id, line or item, …]) is not put in any more.
+  if (Array.isArray(was.gearOwed)) {
+    const goes = (step: unknown) => Array.isArray(step) && (lines.includes(String(step[1])) || lines.includes(String(step[2])));
+    next.gearOwed = was.gearOwed.map((group) => (isRecord(group) && Array.isArray(group.steps) ? { ...group, steps: group.steps.filter((step) => !goes(step)) } : group)).filter((group) => !(isRecord(group) && Array.isArray(group.steps) && group.steps.length === 0));
+    if ((next.gearOwed as unknown[]).length === 0) delete next.gearOwed;
+  }
   next.bought = [];
   next.spentBase = 0;
   delete next.traitGear;
-  // The trait fields are cleared with a race or class change, and the spells rolled under their picks (bq3-18) go too.
+  // The trait fields are cleared with a race or class change, and the coins their picks granted (#2102) and the spells
+  // rolled under them (bq3-18) go too.
+  delete next.traitMoney;
   delete next.traitSpells;
   delete next.toFinish;
   delete next.gearDone;

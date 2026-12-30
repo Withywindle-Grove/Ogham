@@ -1,5 +1,5 @@
 // Three marks of an adventure in the pack checker (spec adventure-format, B2, #373; 07 Adventure packs §3, §5, §7,
-// §7a): a person's `canJoin`, a route's `added` (and its `locked` and `onlyAfter`, EB1, #798), and the `givenAt` of a rumour row or an adventure hook. Each is read by
+// §7a): a person's `canJoin`, a route's `added` (and its `locked` and `onlyAfter`, EB1, #798; and `stuck`, #1791), and the `givenAt` of a rumour row or an adventure hook. Each is read by
 // the app's own reader (packPeople.ts, routes.ts, rumours.ts, adventureHooks.ts) and kept as the GM's; none reaches a
 // player. Notes only: nothing blocks an import, and the exit code stays. The list of added links per Area is
 // `areaAddedLinks` (scripts/pack-areas.mjs), which reads Areas through `areaOf`.
@@ -7,6 +7,7 @@
 // Used by scripts/check-pack.mjs; tested in scripts/pack-adventure-marks.test.mjs with invented packs.
 
 import { readAdventureHooks } from '../src/modules/library/adventureHooks.ts';
+import { settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 import { canJoinOf, JOIN_AS } from '../src/modules/library/packPeople.ts';
 import { isRumoursTable } from '../src/modules/library/rumours.ts';
 
@@ -27,7 +28,7 @@ export function adventureMarkNotes(file) {
     const where = `npcs: "${label(person)}"`;
     const joinAs = canJoinOf(person);
     if (joinAs === null) notes.push(`${where}: canJoin ${JSON.stringify(person.canJoin)} isn't one of ${JOIN_AS.join(', ')}; it is read as none.`);
-    else if (joinAs === 'pet' && !isText(person.statBlockId)) notes.push(`${where}: canJoin is "pet" but it has no statBlockId; a pet needs its stat block.`);
+    else if (joinAs === 'pet' && !settingRefOf(person, 'statBlock')) notes.push(`${where}: canJoin is "pet" but ${isText(person.statBlockRef) ? `its statBlockRef ${JSON.stringify(person.statBlockRef)} names no stat block (write "<pack id>:<id>")` : 'it has no statBlockId'}; a pet needs its stat block.`);
   }
 
   // A link the Pack Creator drew where the book draws none (07 §3, lb-21): only a plain true is the mark.
@@ -44,6 +45,13 @@ export function adventureMarkNotes(file) {
       else if (route.locked.keyItemId !== undefined && !isText(route.locked.keyItemId)) notes.push(`${where}: locked.keyItemId should be an item's id; the lock is read with no key.`);
       else if (isText(route.locked.keyItemId) && !items.has(route.locked.keyItemId.trim()) && !requires)
         notes.push(`${where}: locked.keyItemId "${route.locked.keyItemId.trim()}" isn't an item in this pack; the lock names a key no one can carry.`);
+    }
+    // A door the book calls stuck (07 §3, `stuck`; G-314).
+    const isDoor = route.type === 'door' || route.type === 'secret';
+    if (route.stuck !== undefined) {
+      if (route.stuck !== true) notes.push(`${where}: stuck should be true (a door the book calls stuck) or left out; ${JSON.stringify(route.stuck)} is read as not stuck.`);
+      else if (!isDoor) notes.push(`${where}: stuck is only for a route of type "door" or "secret"; it is not read here.`);
+      else if (isObject(route.locked)) notes.push(`${where}: has both locked and stuck; the door is read as locked.`);
     }
     if (route.onlyAfter !== undefined && !isObject(route.onlyAfter)) notes.push(`${where}: onlyAfter should be { "note" } (the words for what opens it); it is read as a way that is always there.`);
     if (route.onlyAfter !== undefined && route.opensAfter !== undefined) notes.push(`${where}: has both onlyAfter (the GM opens it) and opensAfter (a visit opens it); keep one.`);

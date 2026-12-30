@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ICONS as STEP_ICON_NAMES } from '../modules/expedition/modes.ts';
 import { STATUS_SYMBOLS } from '../modules/expedition/statusLook.ts';
 import { routeWays } from '../modules/library/routes.ts';
-import { CC_BY_3, ICON_SET, SET_ICON_NAMES, isSetIconName, wayIconOf } from './iconSet.ts';
+import { CC_BY_3, ICON_SET, SET_ICON_NAMES, isSetIconName } from './iconSet.ts';
 import { Icon, packIconOf } from './icons.tsx';
 
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
@@ -260,6 +260,16 @@ describe('the icon set (ds-6)', () => {
     }
   });
 
+  // Purpose (#2430; tsr-38): the two-faced mask for Reverse is in the table, by Lorc, under the plain name the Credits
+  // show, resolving to its own path.
+  it('holds the two-faced mask for Reverse, by Lorc, resolving', () => {
+    expect(ICON_SET['duality-mask'].author.name).toBe('Lorc');
+    expect(ICON_SET['duality-mask'].plain).toBe('Two-faced mask');
+    const { container, unmount } = render(<Icon name="duality-mask" />);
+    expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['duality-mask'].d);
+    unmount();
+  });
+
   // Purpose (enc-17; the encounter loop, EN4; frame 65-1, approved 2026-12-05): Start encounter's hunting horn is in the
   // table, by Lorc, under the plain name the Credits show, resolving to its own path.
   it('holds Start encounter’s hunting horn, by Lorc, resolving', () => {
@@ -269,6 +279,39 @@ describe('the icon set (ds-6)', () => {
     const { container, unmount } = render(<Icon name="hunting-horn" />);
     expect(container.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['hunting-horn'].d);
     unmount();
+  });
+
+  // Purpose (MGT4, #2131; page 104, approved 2026-12-24): the Magic tab's icons and the symbols on its books are in the
+  // table, each with the author whose folder holds it in the set's repository, each resolving to its own path.
+  it('holds the Magic tab’s icons and its books’ symbols, each with its author, resolving', () => {
+    const picked = {
+      'secret-book': 'Delapouite', pentacle: 'Skoll', 'fire-shrine': 'Delapouite', oni: 'Delapouite', dolmen: 'Delapouite', erlenmeyer: 'Lorc', 'wizard-staff': 'Lorc',
+      eel: 'Delapouite', footprint: 'Lorc', heron: 'Caro Asercion', lungs: 'Delapouite', 'rope-coil': 'Delapouite', 'lantern-flame': 'Lorc',
+      'shambling-zombie': 'Delapouite', 'candle-flame': 'Lorc', drowning: 'Lorc',
+      'linden-leaf': 'Lorc', flame: 'Carl Olsen', mountains: 'Lorc', 'third-eye': 'Lorc', 'book-key': 'Sbed', 'book-open': 'Lorc',
+    } as const;
+    for (const [name, author] of Object.entries(picked) as [keyof typeof picked, string][]) {
+      expect(ICON_SET[name].author.name, name).toBe(author);
+      const { container, unmount } = render(<Icon name={name} />);
+      expect(container.querySelector('path')!.getAttribute('d'), name).toBe(ICON_SET[name].d);
+      unmount();
+    }
+  });
+
+  // Purpose (MGT4; mgt-39): the golden calf is the app's own drawing: it draws filled in the text colour, and neither
+  // the set's table nor the Credits made from it names it.
+  it('draws the calf filled, and leaves it out of the set', () => {
+    const { container } = render(<Icon name="calf" />);
+    expect(container.querySelector('svg > g')!.getAttribute('fill')).toBe('currentColor');
+    expect(container.querySelectorAll('path')).toHaveLength(3);
+    expect(isSetIconName('calf')).toBe(false);
+  });
+
+  // Purpose (MGT4): the set's key joins as `book-key`, so the app's own key (the big map's Key) keeps its line drawing.
+  it('keeps the app’s own key a line icon beside the books’ key', () => {
+    expect(isSetIconName('key')).toBe(false);
+    const { container } = render(<Icon name="key" />);
+    expect(container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 24 24');
   });
 
   // Purpose: the Credits' plain names say what each picture shows (the Studio's names, via the lead, 2026-11-14).
@@ -341,43 +384,9 @@ describe('the icon set (ds-6)', () => {
   });
 });
 
-describe('a way of travelling’s icon (pf-25’s reader; B16, p2p-30)', () => {
-  // Purpose: a way the pack calls row reads the crossed oars, swim the two fish and walk the leather boot, with no icon named by the pack.
-  it('reads row as the oars, swim as the two fish and walk as the boot', () => {
-    expect(wayIconOf({ by: 'row' })).toBe('paddles');
-    expect(wayIconOf({ by: 'swim' })).toBe('double-fish');
-    expect(wayIconOf({ by: 'walk' })).toBe('leather-boot');
-  });
-
-  // Purpose (ruled 2026-11-19, ⚑ 11: "Go with proposed"; page 18, PL7, ap-10): a way by climb shows the climber.
-  it('reads climb as the climber', () => {
-    expect(wayIconOf({ by: 'climb' })).toBe('mountain-climbing');
-  });
-
-  // Purpose: a way's own icon, where the pack names one from the app's set, wins over the picture its `by` would read.
-  it('lets a way’s own icon win over its by', () => {
-    expect(wayIconOf({ by: 'row', icon: 'water-splash' })).toBe('water-splash');
-    expect(wayIconOf({ by: 'wade', icon: 'leather-boot' })).toBe('leather-boot');
-  });
-
-  // Purpose (d5-11, ruled 2026-11-20: "A: the pins mark"; pf-25 and page 18's note on PL7): a way the app has no
-  // picture for gives the generic way mark, so its button keeps the one shape: an invented way, a route's one unnamed
-  // amount, a name that only looks like one (an object's own method), and a known id in capitals.
-  it('gives an unknown way the generic way mark', () => {
-    for (const by of ['wade', '', 'toString', 'Row', 'Climb']) expect(wayIconOf({ by }), by).toBe('way-mark');
-  });
-
-  // Purpose (d5-11; pf-25: an `icon` the set lacks "falls back to the mark"): an icon the app's set lacks gives the
-  // generic way mark; it is never swapped for the picture of the way's `by`, and a line icon's or a status symbol's
-  // name is not a name from the set.
-  it('gives the generic way mark for an icon the set lacks, even on a way it knows', () => {
-    expect(wayIconOf({ by: 'row', icon: 'lantern-moth' })).toBe('way-mark');
-    expect(wayIconOf({ by: 'swim', icon: 'scene' })).toBe('way-mark');
-    expect(wayIconOf({ by: 'walk', icon: 'toString' })).toBe('way-mark');
-  });
-
-  // Purpose: the icon a pack names on a way comes through the route's reader as written (trimmed), so the reader
-  // above gets it; a way that names none carries none, and an icon that isn't words is left out, never guessed.
+describe('a way of travelling’s icon (pf-25)', () => {
+  // Purpose: the icon a pack names on a way comes through the route's reader as written (trimmed); a way that names
+  // none carries none, and an icon that isn't words is left out, never guessed.
   it('reads a way’s icon from the pack’s route, and leaves out one that isn’t words', () => {
     const ways = routeWays([
       { by: 'wade', name: 'Wade', icon: ' leather-boot ', value: 2, unit: 'turn' },
@@ -392,7 +401,6 @@ describe('a way of travelling’s icon (pf-25’s reader; B16, p2p-30)', () => {
       { by: 'walk', name: 'Walk', value: 4, unit: 'turn' },
     ]);
     expect(ways.map((way) => 'icon' in way)).toEqual([true, false, false, false]);
-    expect(ways.map(wayIconOf)).toEqual(['leather-boot', 'paddles', 'double-fish', 'leather-boot']);
     // A route that gives one amount has one unnamed way: no icon to read, and none shown.
     expect(routeWays({ value: 2, unit: 'turn', icon: 'paddles' })).toEqual([{ by: '', name: '', value: 2, unit: 'turn' }]);
   });

@@ -16,24 +16,21 @@ const AccountItems = createContext<ReactNode>(null);
 /** The Rules library row, kept apart from the account's other items: the drawer shows it in Elsewhere (F-037, #1296). */
 const LibraryItem = createContext<ReactNode>(null);
 const CampaignItems = createContext<CampaignMenu | null>(null);
+/** Messages' row, on a screen whose top row has no button for it (the new Player tab, #1844): the drawer's first of This campaign. */
+export const DrawerMessages = createContext<ReactNode>(null);
 const Person = createContext<string | null>(null);
 
 /**
  * The campaign's items, in the drawer's groups. The ⋯ shows them in one list, in this order: `characters`, `items`,
  * `gm`. `characterRows` are the drawer's alone: one row per character, the current one marked.
  */
-type CampaignMenu = {
+export type CampaignMenu = {
   items?: ReactNode;
   characters?: ReactNode;
   characterRows?: ReactNode;
   gm?: ReactNode;
   /** The GM's campaign settings (Rules for this campaign): the gear at the drawer's top (Design on #549). A player has none. */
   settings?: () => void;
-  /**
-   * A player's Setting rules screen (the ⋯'s own item), for the players' Scene's Campaign Rules (sl-12, SC6). Absent
-   * where no player's menu stands (the GM's, and the GM's view as a player).
-   */
-  rules?: () => void;
   /** This device's rows of the screen's own, after the theme and the text size (the GM's idle fold switch, FB-14). */
   device?: ReactNode;
 };
@@ -60,13 +57,8 @@ export function PersonProvider({ name, children }: { name: string; children: Rea
  * player's Full character sheet, Company, Setting rules), `characters` the way to Your characters, `gm` the GM's
  * (Companies). `characterRows` show in the phone's drawer only.
  */
-export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, rules, device, children }: CampaignMenu & { children: ReactNode }) {
-  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, rules, device }}>{children}</CampaignItems.Provider>;
-}
-
-/** The way to a player's Setting rules screen, as the ⋯'s item goes there; null where the menu has none (sl-12). */
-export function useCampaignRules(): (() => void) | null {
-  return useContext(CampaignItems)?.rules ?? null;
+export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, device, children }: CampaignMenu & { children: ReactNode }) {
+  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, device }}>{children}</CampaignItems.Provider>;
 }
 
 /** The campaign's items (inside a campaign), the This device section (theme, text size) and the account section, for inside a MoreMenu. */
@@ -170,6 +162,7 @@ export function ShellDrawer({
   const account = useContext(AccountItems);
   const library = useContext(LibraryItem);
   const campaign = useContext(CampaignItems);
+  const messages = useContext(DrawerMessages);
   const person = useContext(Person);
   const [footOpen, setFootOpen] = useState(false);
   const settings = campaign?.settings;
@@ -190,6 +183,12 @@ export function ShellDrawer({
     <>
       {campaign.characterRows}
       {campaign.characters}
+    </>
+  ) : null;
+  const fromCampaign = messages || campaign?.items ? (
+    <>
+      {messages}
+      {campaign?.items}
     </>
   ) : null;
   const gm = reference || campaign?.gm ? (
@@ -221,7 +220,7 @@ export function ShellDrawer({
         <DrawerGroup title="Sections" sections>
           {sectionRows}
         </DrawerGroup>
-        <DrawerGroup title="This campaign">{campaign?.items}</DrawerGroup>
+        <DrawerGroup title="This campaign">{fromCampaign}</DrawerGroup>
         <DrawerGroup title="Your characters">{characters}</DrawerGroup>
         <DrawerGroup title="As the GM">{gm}</DrawerGroup>
         <DrawerGroup title="Elsewhere">

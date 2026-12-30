@@ -1,8 +1,9 @@
 // SB-3d (#1347): the Down mark read from each rules set's `death` part only
 // (supabase/migrations/20261217170000_sb3d_1347_down_mark_death_only.sql). TEST project or a local stack; invented
 // names, coins and rules.
-//   Purpose: the mark another player's purse opens at (the purse read rule's named exception, ruled 2026-10-29) is the
-//   same as before the cut, on the rules-set shapes the cut could get wrong:
+//   Purpose: the mark at which the database holds a character Down (private.is_down_or_dead; read here by itself since
+//   #1871, when no purse opens at it any more) is the same as before the cut, on the rules-set shapes the cut could get
+//   wrong:
 //   1. an optional rule's choice moves the mark, whether stored or the option's default;
 //   2. a rules set's hidden part replaces its `death` whole;
 //   3. an optional rule whose value is not an object leaves no mark;
@@ -11,10 +12,11 @@
 //   The behaviour is unchanged by the migration (these pass before and after it); they would fail if the cut dropped a
 //   part the mark can come from.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 let world: World;
-let ashPurse: string;
 const packs: string[] = [];
 
 type RulesSet = { data: Record<string, unknown>; hidden?: Record<string, unknown> };
@@ -37,23 +39,22 @@ async function setRules(sets: RulesSet[], choices: Record<string, string> = {}) 
   }
 }
 
-/** Whether Player A reads Ash's purse (Player B's character) with Ash at this HP: open only at or under the Down mark. */
-async function openAt(hp: number): Promise<boolean> {
+/** Whether the database holds Ash Down with this HP: only at or under the Down mark. */
+async function downAt(hp: number): Promise<boolean> {
   must(await world.admin.from('actors').update({ hp_current: hp }).eq('id', world.ashId).select('id'));
-  return must(await world.playerA.db.from('purses').select('id').eq('id', ashPurse)).length === 1;
+  return (JSON.parse(runSql(sqlTarget(), `select private.is_down_or_dead('${world.ashId}') as down`)) as { down: boolean }[])[0]!.down;
 }
-/** The mark: open at it, closed one above it. */
+/** The mark: Down at it, not Down one above it. */
 async function expectMark(mark: number) {
-  expect(await openAt(mark)).toBe(true);
-  expect(await openAt(mark + 1)).toBe(false);
+  expect(await downAt(mark)).toBe(true);
+  expect(await downAt(mark + 1)).toBe(false);
 }
 async function expectNoMark() {
-  expect(await openAt(-9)).toBe(false);
+  expect(await downAt(-9)).toBe(false);
 }
 
 beforeAll(async () => {
   world = await buildWorld();
-  ashPurse = must(await world.admin.from('purses').select('id').eq('actor_id', world.ashId).single()).id as string;
 }, 300_000);
 afterAll(async () => {
   await setRules([]);

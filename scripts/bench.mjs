@@ -4,6 +4,7 @@
 // the owner's private notes, never in the repository. The project comes from `.env.test`, checked as the seed script
 // checks it: neither setting may name the main project, and both must name the same one.
 import { createClient } from '@supabase/supabase-js';
+import { patientFetch } from './patient-fetch.mjs';
 import { checkTestProject, SeedStop } from './seed-test-campaigns.mjs';
 
 /** The bench's one campaign, found by this name and kept between runs. */
@@ -49,7 +50,7 @@ export function allowedRequest(requestUrl, testUrl) {
 
 /** Signs the bench account in with its password; the session comes back for the browser. */
 export async function signInBench(project, account) {
-  const db = createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = createClient(project.url, project.key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: patientFetch() } });
   const result = await db.auth.signInWithPassword(account);
   if (result.error || !result.data.session) {
     throw new BenchStop(`Couldn't sign the bench account in: ${result.error?.message ?? 'no session'}. Run npm run bench:setup first, or check .env.bench.`);

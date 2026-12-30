@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
 import { choicesInPlay } from '../modules/library/settingInPlay.ts';
-import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
+import { broughtLoadMethod, loadMethodOf,loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 
 const rulesSet: PackEntry = {
   kind: 'rulesSet',
@@ -23,6 +23,43 @@ describe('the load method (A3)', () => {
   it('sets only a method the packs give data for', () => {
     expect(modesOfferedBy([{ entries: [rulesSet], choices: {} }])).toEqual(['none', 'coin']);
     expect(loadMethodOf([{ entries: [rulesSet], choices: { carry: 'slot' } }])).toBe('none');
+  });
+
+  // Purpose: a rules set an option switches off gives no method and no data for one (#1971), so the campaign never keeps
+  // a method that nothing in play gives data for. With no choice stored, the option's default counts.
+  it('takes nothing from a rules set an option switches off', () => {
+    const weights: PackEntry = { kind: 'option', packEntryId: 'weights', name: 'Weights', data: { default: 'off', choices: [{ id: 'off' }, { id: 'on' }] } };
+    const heavy: PackEntry = { kind: 'rulesSet', packEntryId: 'heavy', name: 'Heavy', data: { option: 'weights', encumbrance: { mode: 'coin', coin: { maxLoadCoin: 300 } } } };
+    const packs = (choices: Record<string, string>) => [{ entries: [weights, heavy], choices }];
+    expect([modesOfferedBy(packs({ weights: 'on' })), loadMethodOf(packs({ weights: 'on' }))]).toEqual([['none', 'coin'], 'coin']);
+    expect([modesOfferedBy(packs({ weights: 'off' })), loadMethodOf(packs({ weights: 'off' }))]).toEqual([['none'], 'none']);
+    expect([modesOfferedBy(packs({})), loadMethodOf(packs({}))]).toEqual([['none'], 'none']);
+  });
+});
+
+describe('the load method a pack about to be added brings (#2100)', () => {
+  const sets = (packId: string, encumbrance: Record<string, unknown>) => ({
+    packId,
+    choices: {},
+    rules: [],
+    entries: [{ kind: 'rulesSet', packEntryId: packId, name: packId, data: { encumbrance } } as PackEntry],
+  });
+  const coin = { mode: 'coin', coin: { maxLoadCoin: 500 } };
+  const slot = { mode: 'slot', slot: { tiers: [{ label: 'Light', maxSlots: 10, effect: 'Full pace' }] } };
+
+  // Purpose: only a pack that decides another way than the campaign's is asked about: not one that says nothing of
+  // load, nor one a pack above it overrules, nor one that names a way no pack gives data for.
+  it('is null unless the pack itself decides another way', () => {
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', slot)], 'reed', 'coin')).toBe('slot');
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', slot)], 'reed', 'slot')).toBeNull();
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', {})], 'reed', 'none')).toBeNull();
+    expect(broughtLoadMethod([sets('reed', slot), sets('home', coin)], 'reed', 'none')).toBeNull();
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', { mode: 'slot' })], 'reed', 'coin')).toBeNull();
+  });
+
+  // Purpose: a pack that names no way but gives the data another pack's way lacked brings that way.
+  it('is the way of another pack whose data it completes', () => {
+    expect(broughtLoadMethod([sets('fen', { mode: 'slot' }), sets('reed', { slot: slot.slot })], 'reed', 'none')).toBe('slot');
   });
 });
 

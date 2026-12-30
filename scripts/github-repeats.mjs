@@ -1,7 +1,10 @@
 // The merge guard's five repeat test runs on GitHub, for the Scene (Francis, 23 Dec 2026, "Yes, build it for the
-// Scene"; #1913; docs/testing.md, The five runs on GitHub). A merge for scene-build is made on a ticket branch first
-// (scene-build's tip merged into it); .github/workflows/repeats.yml then runs the tests five times on that commit, side
-// by side, and the merge into scene-build takes that same tree. The commit hook calls:
+// Scene"; #1913; docs/testing.md, The five runs on GitHub), the Magic tab (his decision card, 25 Dec 2026),
+// the Player tab and the Pack tab (his yes in the project chat, 25 Dec 2026, 16:10 UTC), and the shared parts (his
+// decision card, "Yes, on GitHub", 28 Dec 2026, 00:25 UTC; this loop only). Below, scene-build and the Scene stand for
+// each loop in REPEATS_LOOPS. A merge for scene-build is made on a ticket branch first (scene-build's tip merged into
+// it); .github/workflows/repeats.yml then runs the tests five times on that commit, side by side, and the merge into
+// scene-build takes that same tree. The commit hook calls:
 //   node scripts/github-repeats.mjs plan <merged commit> [known]   prints how this merge's tests are repeated; `known`
 //                                         says that the merge's tree is the merged commit's own and passed the full check
 //       github    a merge into a numbered Scene ticket branch, in a cloud session: no repeat here. The merge into
@@ -20,20 +23,29 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SETTLED } from './checked-tree.mjs';
-import { branchNow, gh, git, inCloud, line, SCENE_TICKET } from './github-check.mjs';
+import { branchNow, branchRole, gh, git, inCloud, line, MAGIC_TICKET, PLAYER_TICKET, SCENE_TICKET, TOWN_TICKET } from './github-check.mjs';
 
-/** The one switch: the integration branch this covers. Set it to null to turn it off. */
-export const REPEATS_LOOP = 'scene-build';
+/** The one switch: each integration branch this covers, with the names of its ticket branches. {} is off. */
+export const REPEATS_LOOPS = {
+  'scene-build': SCENE_TICKET,
+  // The Scene's speed (#2298), under Francis's standing yes to these checks on GitHub (25 Dec 2026, 16:16 UTC).
+  'scene-speed': SCENE_TICKET,
+  'magic-tab': MAGIC_TICKET,
+  'player-tab': PLAYER_TICKET,
+  // Not in the GitHub check trial: its commits keep the full check on the machine that makes them.
+  'pack-tab': /^pack-tab-\d+(-|$)/,
+  // The town's build (#2238), this loop only: its line comes out when the loop is on main.
+  town: TOWN_TICKET,
+  // The repairs of the Scene findings (#2369), this loop only: these two lines come out when both are on main.
+  'scene-repairs': SCENE_TICKET,
+  'text-marks': SCENE_TICKET,
+};
 
 /** The jobs of repeats.yml that together are the five runs. */
 export const REPEAT_JOBS = [1, 2, 3, 4, 5].map((n) => `repeat ${n}/5`);
 
 /** What this covers of a branch: 'loop' (the integration branch), 'ticket', or null. */
-export function repeatsRole(branch, loop = REPEATS_LOOP) {
-  if (!loop || !branch) return null;
-  if (branch === loop) return 'loop';
-  return SCENE_TICKET.test(branch) ? 'ticket' : null;
-}
+export const repeatsRole = (branch, loops = REPEATS_LOOPS) => branchRole(branch, loops);
 
 /**
  * The five runs of one commit: { state: 'green' | 'red' | 'running' | 'none' | 'unread', words, url }. Every run by hand

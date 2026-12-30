@@ -1,5 +1,5 @@
 // Row C11 of the test feedback of 19 Nov 2026 (docs/plans/test-feedback-2026-11-19.md; tfr-3; page M1, frame M1g,
-// approved 2026-11-19 with fixes), on the shared P1-like character (`layout.html?as=player&p1=…`,
+// approved 2026-11-19 with fixes; page 99 keeps it), on the shared P1-like character (`layout.html?as=player&new=player&p1=…`,
 // src/testing/layoutP1Character.ts; his Lore 9 changes nothing). Purposes, in plain words:
 //   1. On the Player tab every score shows its modifier under it, "+0" for a score that changes nothing, every tile in
 //      a row is one height, and nothing runs off a 375 px phone or a tablet, in light and dark.
@@ -16,7 +16,7 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 async function openPlayer(page: Page, p1: string) {
-  await page.goto(`/layout.html?as=player&p1=${p1}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${p1}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Scores' })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -66,8 +66,8 @@ for (const scheme of SCHEMES) {
 
     test(`Muscle keeps "+2" while 16 waits, and its tile says nothing of it (${scheme})`, async ({ page }) => {
       await openPlayer(page, 'bare');
-      // The change waits in the notices box (row C1).
-      await expect(page.getByRole('button', { name: /, open it$/ })).toBeVisible();
+      // The change waits behind the header's Notices (99-Q2), which counts it.
+      await expect(page.getByRole('button', { name: 'Notices, 1 new' })).toBeVisible();
       const muscle = page.getByRole('region', { name: 'Scores' }).getByRole('button', { name: /^Muscle 15/ });
       await muscle.scrollIntoViewIfNeeded();
       await expect(muscle.locator('.stat-tile__caption')).toHaveText('+2');

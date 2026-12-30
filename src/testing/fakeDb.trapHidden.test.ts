@@ -5,13 +5,16 @@
 //   1. After Downtime a player reads no answer, no log line and no note of a trap the GM never showed.
 //   2. The same for a trap whose show the GM undid.
 //   3. After Downtime a player reads all three for a trap that was shown, then hidden again; the GM reads them always.
+//   4. After Downtime a player reads none of them for a trap shown by a look that no longer stands (#1668).
+//   5. The same for a trap whose answer is about a row of the book's text: an older show of its look tells nothing (#1668;
+//      src/testing/scenarios/trapTold.scenario.ts has what a show of the row tells).
 import { describe, expect, it } from 'vitest';
 import { createFakeDb } from './fakeDb.ts';
 
 const CAMPAIGN = 'camp-1';
 
 /** A campaign in Downtime after the pit in 3 was answered Not sprung and the GM noted its line; `show` is the pit's show. */
-function trapWorld(show: { shown: boolean; undone: boolean } | null) {
+function trapWorld(show: { shown: boolean; undone: boolean } | null, { lookUndone = false, row = null as string | null } = {}) {
   const world = createFakeDb();
   const gm = world.addPerson('gm@reedmouth.test');
   const player = world.addPerson('player@reedmouth.test');
@@ -19,7 +22,8 @@ function trapWorld(show: { shown: boolean; undone: boolean } | null) {
   add('members', { campaign_id: CAMPAIGN, user_id: gm, base_role: 'gm' }, { campaign_id: CAMPAIGN, user_id: player, base_role: 'player' });
   add('places', { id: 'crypt', campaign_id: CAMPAIGN, name: 'Flooded crypt', pack_key: '3' });
   add('group_places', { id: 'visit-1', campaign_id: CAMPAIGN, place_id: 'crypt', group_number: 1, undone: false });
-  add('place_pieces', { id: 'pit', campaign_id: CAMPAIGN, place_id: 'crypt', kind: 'hazard', body: 'Loose flagstones', gm_value: 'The pit', undone: false });
+  add('place_pieces', { id: 'pit', campaign_id: CAMPAIGN, place_id: 'crypt', kind: 'hazard', body: 'Loose flagstones', gm_value: 'The pit', undone: lookUndone });
+  if (row) add('trap_answer_rows', { check_result_id: 'answer', campaign_id: CAMPAIGN, row_id: row });
   if (show) add('piece_shows', { id: 'show-1', campaign_id: CAMPAIGN, group_place_id: 'visit-1', piece_id: 'pit', group_number: 1, ...show });
   add('check_results', { id: 'answer', campaign_id: CAMPAIGN, check_key: 'trap:visit-1:hazard-0', name: 'The pit in 3', revealed: true, undone: false });
   add(
@@ -53,5 +57,15 @@ describe("a trap's answer in the stand-in", () => {
     expect(await shown.reads(shown.player)).toEqual(all);
     const unshown = trapWorld(null);
     expect(await unshown.reads(unshown.gm)).toEqual(all);
+  });
+
+  it('stays from a player after Downtime when the look that was shown no longer stands', async () => {
+    const t = trapWorld({ shown: true, undone: false }, { lookUndone: true });
+    expect(await t.reads(t.player)).toEqual({ answers: [], lines: ['rest'], notes: [] });
+  });
+
+  it("stays from a player after Downtime when it is about a row of the book's text and only the look was shown", async () => {
+    const t = trapWorld({ shown: true, undone: false }, { row: 'flagstone' });
+    expect(await t.reads(t.player)).toEqual({ answers: [], lines: ['rest'], notes: [] });
   });
 });

@@ -53,7 +53,6 @@ function whereNow() {
         campaign: { id: campaign } as OpenCampaign,
         group: 1,
         groupLabel: null,
-        row: null,
         onChanged: () => undefined,
         explain: () => undefined,
       }),
@@ -76,7 +75,12 @@ describe('Where now? and the arrival step (#1638)', () => {
       });
     });
     expect(countedBefore).toEqual([1]);
-    expect(result.current.busy).toBe(false);
+    // The move has ended: the next one is not held.
+    const next = vi.fn(async () => null);
+    await act(async () => {
+      await result.current.move(placeAt('p-hall'), next);
+    });
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   // Purpose: a refused move (a place the campaign does not have) counts nothing and runs no step after the move.

@@ -48,7 +48,7 @@ export function Portrait({
   const shown = previewUrl ?? (path ? url : null);
   return (
     <span className={`portrait portrait--${size}`} aria-hidden="true">
-      {shown ? <img className="portrait__img" src={shown} alt="" /> : (initials ?? sigilLetter(name))}
+      {shown ? <img className="portrait__img" src={shown} alt="" draggable={false} /> : (initials ?? sigilLetter(name))}
     </span>
   );
 }

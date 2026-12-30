@@ -17,6 +17,11 @@
   background: var(--page);
 }
 
+/* Lifted at once (`atOnce`): a finger on a row never scrolls the page. */
+.sortable--at-once > .sortable__row {
+  touch-action: none;
+}
+
 /* The row in the finger: above the others, lifted, no lag. */
 .sortable__row--lifted {
   z-index: 2;

@@ -14,7 +14,7 @@ import { addPackPicture, loadKeptPictures, packPictureName, type PackPicture } f
 import type { Scenario, ScenarioContext, Who } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.can_read_pack_file (newest in supabase/migrations/20261226010135_print_1977_players_read_sheet_pages.sql)',
+  rule: 'private.can_read_pack_file (newest in supabase/migrations/20270102001020_print_1977_players_read_sheet_pages.sql)',
   test: 'supabase/tests/print-1977-sheet-pages.test.ts',
 };
 
@@ -35,7 +35,7 @@ async function packWithPictures(ctx: ScenarioContext): Promise<string> {
   if (!read.ok) throw new Error(read.message);
   const packId = await ctx.as('gm', importPack, { pack: read.pack });
   for (const picture of [...PAGES, ...OTHERS]) {
-    await ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, picture, image: new Blob([`${picture.kind} ${picture.id}`], { type: 'image/png' }) });
+    await ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: picture.id, type: picture.kind, image: new Blob([`${picture.kind} ${picture.id}`], { type: 'image/png' }) });
   }
   return packId;
 }
@@ -83,9 +83,9 @@ export const scenarios: Scenario[] = [
       const campaign = await ctx.build.campaign();
       const packId = await packWithPictures(ctx);
       await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
-      await ctx.refused('playerA', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, picture: PAGES[0]!, image: new Blob(['mine'], { type: 'image/png' }) });
+      await ctx.refused('playerA', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: PAGES[0]!.id, type: PAGES[0]!.kind, image: new Blob(['mine'], { type: 'image/png' }) });
       // Claiming to own the pack passes the app's check; the bucket's own rule refuses it.
-      await ctx.refused('playerA', addPackPicture, { packId, ownerUserId: ctx.who('playerA').userId, picture: PAGES[0]!, image: new Blob(['mine'], { type: 'image/png' }) });
+      await ctx.refused('playerA', addPackPicture, { packId, ownerUserId: ctx.who('playerA').userId, mapId: PAGES[0]!.id, type: PAGES[0]!.kind, image: new Blob(['mine'], { type: 'image/png' }) });
       await readsOnly(ctx, 'gm', packId, [...PAGES, ...OTHERS]);
     },
   },

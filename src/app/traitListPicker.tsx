@@ -7,7 +7,10 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
   addTraitOther,
+  chooseAsk,
+  choiceMissing,
   tapTraitPick,
+  traitChoicesProblem,
   takesOf,
   traitCountLine,
   traitHeadings,
@@ -28,12 +31,15 @@ import { rollTyped, spellRollHeading, spellRollProblem, type RolledSpell, type S
 import { EntryPanel, OtherRow, PickGroup, PickRow, RolledNumber, TableFold, type EntrySection } from '../ui/creation.tsx';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { TraitChoice } from './TraitChoice.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 
 export type TraitListPickerProps = {
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
   chosen: readonly TraitPick[];
+  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107). */
+  held?: readonly TraitPick[];
   /** An item's name in the setting, for the gear an entry grants. */
   itemName?: (itemId: string) => string | undefined;
   /** An entry's spell roll in the setting (bq3-18), or null when it has none. */
@@ -64,6 +70,7 @@ export type TraitListPicker = { body: ReactNode; hint: ReactNode; busy: boolean;
 export function useTraitListPicker({
   list,
   chosen,
+  held,
   itemName = () => undefined,
   rollPlan = () => null,
   powerSpell = () => null,
@@ -125,6 +132,8 @@ export function useTraitListPicker({
     const missing = traitPicksProblem(list, picks, !!onLater);
     if (missing) return refuse(missing);
     if (rollDue) return refuse(rollDue);
+    const choice = traitChoicesProblem(list, picks, { held });
+    if (choice) return refuse(choice);
     setBusy(true);
     await onDone(picks, rollToSave);
     setBusy(false);
@@ -256,6 +265,8 @@ export function useTraitListPicker({
     );
   const countLine = traitCountLine(list, picks);
   const left = list.rolls - picks.length;
+  const choiceDue = picks.find((p) => choiceMissing(list, p));
+  const dueEntry = choiceDue && 'entryId' in choiceDue ? list.entries.find((e) => e.id === choiceDue.entryId) : undefined;
   const hint =
     list.rolls > 1 && left > 0
       ? `${countLine}. Pick ${left} more${onLater ? ', or Decide later' : ''}`
@@ -266,7 +277,13 @@ export function useTraitListPicker({
                 {pickedWords}. Roll for your {plan.what}
               </>
             )
-          : pickedWords
+          : choiceDue && dueEntry?.choose
+            ? (
+                <>
+                  {pickedWords}. {chooseAsk(dueEntry.choose)}
+                </>
+              )
+            : pickedWords
         : onLater
           ? 'Pick one, or Decide later'
           : 'Pick one';
@@ -295,7 +312,6 @@ export function useTraitListPicker({
         )}
       </PickGroup>
     ) : null;
-
   return {
     body: (
       <>
@@ -321,6 +337,7 @@ export function useTraitListPicker({
                   entry={{ headings: entryHeadings(entry) }}
                 />
                 {pickedEntry?.id === entry.id && rollGroup}
+                <TraitChoice entry={entry} picks={picks} held={held} onPicks={(next) => setBoth(next, rolled)} refuse={refuse} />
               </Fragment>
             );
           })}
@@ -348,6 +365,15 @@ export function useTraitListPicker({
     hint,
     busy,
     done: () => void done(),
-    ...(onLater ? { later: () => onLater(picks, rollToSave) } : {}),
+    ...(onLater
+      ? {
+          later: () => {
+            // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
+            const choice = traitChoicesProblem(list, picks, { later: true, held });
+            if (choice) return refuse(choice);
+            onLater(picks, rollToSave);
+          },
+        }
+      : {}),
   };
 }

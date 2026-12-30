@@ -181,7 +181,7 @@ It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 - A player's device draws it (98-2, 98-3, 98-P2) and **does not darken** the squares that were not sent. On a source map it darkens them as today.
 - **The tile** on a player's Scene (98-5) shows the part round their marker, on the players' ground.
 - Before the first drawing arrives, and after a take-back, the frame waits, as built.
-- Doors, numbers and markers come from the players' read, as SB21 and SB23 have it. Where the read gives no door, the drawing has a wall.
+- Doors and markers come from the players' read, as SB21 and SB23 have it. No room has a number on the players' map (sfm-3): the numbers that 98-2, 98-3, 98-5 and 98-P2 draw are not built. Where the read gives no door, the drawing has a wall.
 
 ### CM6: when a level is drawn
 

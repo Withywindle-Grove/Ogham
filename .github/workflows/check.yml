@@ -70,6 +70,12 @@ concurrency:
 permissions:
   contents: read
 
+# A silent download from GitHub stops after a minute, and the checkout then tries again. Without these two lines a
+# download that hung used up its job's whole time (29 Dec 2026, twice).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
   # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
   # retired for good (2026-12-02). Every other job reads its answer.
@@ -191,8 +197,8 @@ jobs:
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
   # docs/generated/ and the docs code reads, top-level Markdown, Markdown under .claude/); else code.
-  # screens: something that can change what a screen looks like changed (app code, styles, the layout tests,
-  # the page, public files, dependencies or the build and browser settings).
+  # screens: something that can change what a screen looks like changed (app code, styles, the layout tests
+  # and how they are shared out, the page, public files, dependencies or the build and browser settings).
   # database: something the database tests can reach changed (anything except screen-only files: src/ui/,
   # src/gallery/, src/app/ screens (.tsx) and styles, CSS, tests/layout/, public/, the pages, the pack scripts,
   # and the CI files other than this one). The tests import src/core/, src/modules/, src/testing/ and three
@@ -237,7 +243,8 @@ jobs:
       # name. A hit fails this job, and with it check, database and layout. Our own pull requests must have the list
       # (a missing secret fails); a fork's or Dependabot's gets no secrets and passes unscanned, with a warning on the
       # run's summary page.
-      # GitHub lists a pull request's first 250 commits only, so a longer one fails instead of being part-scanned.
+      # GitHub's list of a pull request's commits stops at 250, so a longer one is listed by comparing its branch with
+      # its base (#1718). When fewer are listed than it has, the step fails: nothing is part-scanned.
       - name: Private-names scan
         if: github.event_name == 'pull_request'
         env:
@@ -248,14 +255,22 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_COMMITS: ${{ github.event.pull_request.commits }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          # A pull request's own list stops at 250 commits; a longer one is listed by comparing its branch with its base.
+          list="pulls/$PR_NUMBER/commits?per_page=100" each='.[]'
           if [ "$PR_COMMITS" -gt 250 ]; then
-            echo "::error::This pull request has $PR_COMMITS commits; the private-names scan can list only 250. Split it."
+            list="compare/$PR_BASE...$PR_HEAD?per_page=100" each='.commits[]'
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/$list" --jq "$each.commit.message" > "$RUNNER_TEMP/pr-commit-messages.txt"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/$list" --jq "$each.sha" > "$RUNNER_TEMP/pr-commits.txt"
+          listed=$(sort -u "$RUNNER_TEMP/pr-commits.txt" | wc -l)
+          if [ "$listed" -lt "$PR_COMMITS" ]; then
+            echo "::error::This pull request has $PR_COMMITS commits and GitHub listed only $listed; the private-names scan must read them all."
             exit 1
           fi
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits?per_page=100" --jq '.[].commit.message' > "$RUNNER_TEMP/pr-commit-messages.txt"
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits?per_page=100" --jq '.[].sha' > "$RUNNER_TEMP/pr-commits.txt"
           # The text is fetched as a file: in the environment, a text over ~128 KB fails the job before any check (#281).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.txt"
           # The pull request's own commits, each with its parent (the checkout above holds only the merge).
@@ -317,7 +332,7 @@ jobs:
             echo "package.json changed only its scripts: not a screen change." | tee -a "$GITHUB_STEP_SUMMARY"
             screen_files=$(echo "$files" | grep -vx 'package.json' || true)
           fi
-          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
+          if [ -z "$files" ] || echo "$screen_files" | grep -qE '^(src/|tests/layout/|scripts/layout-part|public/|index\.html|gallery\.html|package(-lock)?\.json|vite\.config\.|playwright\.config\.|tsconfig|\.nvmrc|\.github/)'; then
             echo "screens=true" >> "$GITHUB_OUTPUT"
           else
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -409,6 +424,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The function-lineage check asks which migrations main lacks (#2305). A ref of its own, not origin/main: the
+      # stamp-order and realtime-writes checks would begin to compare with it.
+      - if: matrix.part == 'static'
+        run: git fetch --no-tags --quiet --depth=1 origin +refs/heads/main:refs/lineage/main
       - run: ${{ matrix.run }}
 
   # A required check: it sums up the parts above, and does a docs-only change's one check itself. It runs even when the
@@ -638,7 +657,8 @@ jobs:
   # Twelve shards (three from 2026-11-05, Francis: "let's try it"; twelve since 2026-12-04, when the slowest of six took 22
   # minutes; six from ci-layout-shards-6, 2026-11-21, because on
   # GitHub's machines a shard of three took 25 to 45 minutes and gallery tests timed out at 120 s, run 44878408726):
-  # Playwright splits the tests twelve ways (--shard=N/12), each shard on its own runner with its own dev server. They run only when layout_plan is run;
+  # scripts/layout-parts.mjs shares the spec files out by measured time (#2341; --shard=N/12 cut them by count, and one
+  # shard could reach the time limit), each shard on its own runner with its own dev server. They run only when layout_plan is run;
   # each keeps its gallery pictures and its screenshots under its own name (gallery-baselines-N, layout-screens-N),
   # since an artifact name can be used once per run.
   # The shards run inside Playwright's own ready-made image (2026-11-06): WebKit and its system libraries and fonts
@@ -674,9 +694,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Asks Playwright itself, once for each run (#2341), on the last shard: it runs whatever the other lists don't name.
+      - name: Is every test in exactly one part?
+        if: matrix.shard == 12
+        run: node scripts/layout-parts.mjs --check
       # Missing gallery pictures are made, not failed: they're kept below for Claude Code to commit once approved.
       # PR_BASE: a pull request into a held stack (any base but main) skips the gallery's picture comparison (ci-held-gallery).
-      - run: npm run test:layout -- --update-snapshots=missing --shard=${{ matrix.shard }}/12
+      # The part's list comes first: when it fails or is empty, the step stops and never runs the whole suite instead.
+      - run: |
+          part=$(node scripts/layout-parts.mjs --part ${{ matrix.shard }})
+          case "$part" in --test-list*=*) ;; *) echo "::error::No list of tests for this shard."; exit 1 ;; esac
+          npm run test:layout -- --update-snapshots=missing "$part"
         env:
           PR_BASE: ${{ github.base_ref }}
       - name: Keep the gallery pictures
@@ -787,6 +815,8 @@ jobs:
               exit 1 ;;
           esac
 
+  # OFF since 2026-12-24 (Francis: the API credit ran out, and the job only added a red mark). The `false &&` in its
+  # condition is the switch; take it out to turn the triage on again.
   # CI triage (plan process-sdlc-1, P8): when check, database or layout fails on a pull request, Claude (Sonnet) reads
   # the failed jobs' logs and posts three lines as one comment: likely cause · flaky or real · what to try.
   # Runs only on a failure, never on Dependabot's pull requests (they can't use the key). It isn't a required check
@@ -796,7 +826,7 @@ jobs:
     # Not when the only red is layout waiting for the ready label: that's expected, not something to diagnose. Nor
     # when the redraw job committed the announced pictures: that commit replaces this one, with its checks green.
     if: >-
-      failure() && github.event_name == 'pull_request' && needs.redraw.outputs.pushed != 'true'
+      false && failure() && github.event_name == 'pull_request' && needs.redraw.outputs.pushed != 'true'
       && (needs.changes.result == 'failure' || needs.check.result == 'failure' || needs.database.result == 'failure'
           || (needs.layout.result == 'failure' && needs.changes.outputs.layout_plan != 'wait'))
       && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]' && !cancelled()

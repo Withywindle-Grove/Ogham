@@ -4,11 +4,11 @@
 // src/testing/scenarios/secretPatch.scenario.ts: the stand-in let every player read a patch that named a secret
 // condition, by its id or an old id, and changed no hidden part of it (a symbol), where the real read keeps it the GM's
 // whatever it changes (review of #1062, Important 3). The copies, checked by the function-lineage check (#1546):
-// mirrors: private.patch_hides_target_field from 20261212234500_kpg_old_id_whole_entry.sql
+// mirrors: private.patch_hides_target_field from 20261226021528_rules_read_lists_once.sql
 // mirrors: private.replaces_of from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_open_to_me from 20261222121000_fix_1584_log_follows_mask.sql
-// mirrors: private.patch_open_in from 20261222121000_fix_1584_log_follows_mask.sql
+// mirrors: private.patch_open_in from 20261226021528_rules_read_lists_once.sql
 // mirrors: private.patch_names_unknown_target from 20261222121000_fix_1584_log_follows_mask.sql
 import { patchIds, playerFacingEntry, type PatchTargets } from '../../modules/library/packFile.ts';
 

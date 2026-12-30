@@ -4,7 +4,7 @@
 // scripts/fixtures/m5b-creation.fixture.json with invented abilities added. Invented names only (hard rule 2).
 // Purposes, each a plain sentence:
 //   R1. On the full sheet an ability with a roll shows the skill row's figure where "at level N" sits: Water sense
-//       "2-in-6" with the d6's glyph, Bog footing "5+ on d6" heard "5 or more on d6", a picked trait-list entry's power
+//       "2-in-6" with the d6's glyph, Bog footing "5+ on 1d6" heard "5 or more on d6", a picked trait-list entry's power
 //       its own; Marsh sight (no roll) keeps its row as built.
 //   R2. An ability not gained yet reads "at level 3" and no figure; its pop-up still carries the Roll line after its
 //       words (sitting C, F3).
@@ -12,10 +12,7 @@
 //   R4. Each pop-up of an ability with a roll carries one labelled line, "Roll", between its words and "From": the
 //       figure, then "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"); none for Marsh sight;
 //       no "Roll" words outside a Roll row; nothing in it rolls a die.
-//   R5. On the Player tab a pinned row with a roll shows the figure before its chevron, heard after the name.
-//   R6. A pinned block's figure sits at the end of its second line, the uses now embers beside the name (lsc-6);
-//       unpinned, the plain row with Use has it in the same place (pfb-2); the block's own pop-up carries the Roll line
-//       after the ability's words.
+// On the Player tab an ability's chance is its roll on its page in the book (#2532): playerPage/playerPageRight.test.tsx.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +37,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -134,7 +131,7 @@ describe('the roll on an ability’s row, the full sheet (53-1; plf-8, pfb-3)', 
     expect(figureOf(within(traits).getByRole('button', { name: /^Water sense/ }))).toEqual({ words: '2-in-6', die: '6' });
     expect(within(traits).getByRole('button', { name: 'Water sense, 2-in-6' })).toBeTruthy();
     const footing = within(traits).getByRole('button', { name: 'Bog footing, 5 or more on d6' });
-    expect(figureOf(footing)).toEqual({ words: '5+ on d6', die: '6' });
+    expect(figureOf(footing)).toEqual({ words: '5+ on 1d6', die: '6' });
     expect(figureOf(within(traits).getByRole('button', { name: /^Marsh sight/ }))).toBeNull();
     const abilities = screen.getByRole('region', { name: 'Abilities' });
     expect(figureOf(within(abilities).getByRole('button', { name: /^Reed whisper/ }))).toEqual({ words: '1-in-6', die: '6' });
@@ -195,96 +192,30 @@ describe('the Roll line in an ability’s pop-up (53-2; plf-9)', () => {
     expect(words.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rollWordsOutsideRollRows(sense)).toEqual([]);
     expect(within(sense).queryByRole('button', { name: /roll/i })).toBeNull();
-    await user.click(within(sense).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sense).getByRole('button', { name: 'Close' }));
 
     await user.click(within(traits).getByRole('button', { name: /^Bog footing/ }));
     const footing = await screen.findByRole('dialog', { name: 'Bog footing' });
     expect(within(footing).getByRole('img', { name: '5 or more on d6' })).toBeTruthy();
     expect(footing.textContent).toContain('Roll d6: 5 or higher succeeds.');
-    await user.click(within(footing).getByRole('button', { name: 'Got it' }));
+    await user.click(within(footing).getByRole('button', { name: 'Close' }));
 
     await user.click(within(traits).getByRole('button', { name: /^Marsh sight/ }));
     const sight = await screen.findByRole('dialog', { name: 'Marsh sight' });
     expect(labels(sight)).toEqual(['From']);
-    await user.click(within(sight).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sight).getByRole('button', { name: 'Close' }));
 
     const abilities = screen.getByRole('region', { name: 'Abilities' });
     await user.click(within(abilities).getByRole('button', { name: /^Lantern oath/ }));
     const oath = await screen.findByRole('dialog', { name: 'Lantern oath' });
     expect(labels(oath)[0]).toBe('Roll');
     expect(oath.textContent).toContain('Roll d100: 35 or lower succeeds.');
-    await user.click(within(oath).getByRole('button', { name: 'Got it' }));
+    await user.click(within(oath).getByRole('button', { name: 'Close' }));
 
     await user.click(within(abilities).getByRole('button', { name: /^Reed whisper/ }));
     const whisper = await screen.findByRole('dialog', { name: 'Reed whisper' });
     expect(labels(whisper)[0]).toBe('Roll');
     expect(whisper.textContent).toContain('Roll d6: 1 or lower succeeds.');
     expect(rollWordsOutsideRollRows(whisper)).toEqual([]);
-  });
-});
-
-describe('the roll on the Player tab’s pinned rows and blocks (53-1; plf-8, pfb-2)', () => {
-  // Purpose R5: a pinned row with a roll shows the figure before its chevron, heard after the name.
-  it('shows the figure on a pinned row, before the chevron', async () => {
-    const { me } = rollWorld(['Water sense', 'Marsh sight', 'Bog footing']);
-    await openPlayer(me);
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const sense = await within(list).findByRole('button', { name: 'Water sense, 2-in-6, pinned' });
-    expect(figureOf(sense)).toEqual({ words: '2-in-6', die: '6' });
-    const value = sense.querySelector('.list-row__value')!;
-    expect(value.nextElementSibling?.classList.contains('list-row__chevron')).toBe(true);
-    expect(within(list).getByRole('button', { name: 'Bog footing, 5 or more on d6, pinned' })).toBeTruthy();
-    expect(figureOf(within(list).getByRole('button', { name: 'Marsh sight, pinned' }))).toBeNull();
-  });
-
-  // Purpose R4 on the Player tab: a pinned row's pop-up (its entry, in the book's lines) carries "Roll" before "From".
-  it('puts the Roll line before "From" in a pinned row’s pop-up on the Player tab', async () => {
-    const { me } = rollWorld(['Water sense']);
-    const user = await openPlayer(me);
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    await user.click(await within(list).findByRole('button', { name: 'Water sense, 2-in-6, pinned' }));
-    const sense = await screen.findByRole('dialog', { name: 'Water sense' });
-    const lines = [...sense.querySelectorAll('.book-line > .book-label')].map((l) => l.textContent);
-    expect(lines.slice(0, 2)).toEqual(['Roll', 'From']);
-    expect(within(sense).getByRole('img', { name: '2-in-6' })).toBeTruthy();
-    expect(within(sense).getByText('Roll d6: 2 or lower succeeds.')).toBeTruthy();
-    expect(rollWordsOutsideRollRows(sense)).toEqual([]);
-  });
-
-  // Purpose R6: a block holds one line (lsc-6, 91-E1 option B): the name, its uses as embers, then the figure; no
-  // second line; unpinned, the same; its pop-up's Roll line after the words.
-  it('puts a block’s name, uses embers and figure on one line, as the unpinned row with Use, and puts the Roll line in its pop-up', async () => {
-    const { me } = rollWorld(['Lantern oath']);
-    const user = await openPlayer(me);
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const block = (await within(list).findByRole('button', { name: 'Use Lantern oath' })).closest('.pinned-box--block') as HTMLElement;
-    expect(block.querySelector('.list-row__sub')).toBeNull();
-    const line = block.querySelector('.list-row__title > .uses-title')!;
-    expect(line.querySelectorAll(':scope > .embers--plain .embers__ember')).toHaveLength(2);
-    // The figure comes last on the line, after the embers.
-    expect(line.lastElementChild?.classList.contains('list-row__value')).toBe(true);
-    expect(line.lastElementChild?.textContent).toBe('35%');
-    // Heard in the one order for an ability's row (pfb-3): the name, the roll, "pinned", then the uses.
-    expect(within(block).getByRole('button', { name: 'Lantern oath, 35%, pinned, 2 of 3 left, back each day' })).toBeTruthy();
-    await user.click(within(block).getByRole('button', { name: /^Lantern oath/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Lantern oath' });
-    const words = within(sheet).getByText('A Lantern Warden reads old weir-marks.');
-    const roll = within(sheet).getByText('Roll d100: 35 or lower succeeds.');
-    expect(words.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(sheet).getByRole('img', { name: '35%' })).toBeTruthy();
-    expect(rollWordsOutsideRollRows(sheet)).toEqual([]);
-  });
-
-  // Purpose R6 (pfb-2): not pinned, the plain row with Use puts the figure on the name's line too (91-E1 option B).
-  it('puts the unpinned row’s figure on its name’s line, after the embers (pfb-2)', async () => {
-    const { me } = rollWorld();
-    await openPlayer(me);
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    const row = (await within(list).findByRole('button', { name: 'Use Lantern oath' })).closest('.list-row') as HTMLElement;
-    expect(row.closest('.pinned-box')).toBeNull();
-    expect(row.querySelector('.list-row__sub')).toBeNull();
-    const line = row.querySelector('.list-row__title > .uses-title')!;
-    expect(line.querySelector(':scope > .embers--plain')).not.toBeNull();
-    expect(line.lastElementChild?.textContent).toBe('35%');
   });
 });

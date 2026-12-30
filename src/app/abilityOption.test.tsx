@@ -8,8 +8,8 @@
 //   it is back on each, its `option` kept (it still groups under "From options"). The rules browser keeps the book.
 //   An ability with no `option` shows either way.
 //   On the screens, with the rule on, the gated ability is on none of the full sheet's Abilities and Traits, the Player
-//   tab's list and its pinned list; pinned and with a use spent beforehand, it leaves no box, and Move up and Move down
-//   step over it. With the rule off again it is back, pinned in its place, the use still spent.
+//   tab's Abilities book and its pins, left and right; pinned and with a use spent beforehand, it leaves no row or tile.
+//   With the rule off again it is back, pinned in its place, the use still spent.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -213,24 +213,26 @@ async function openPlayerTab() {
 }
 
 const GATED = ['Old lamp rite', 'Lamp lore', 'Reed whistle', 'Heron lamp'];
-/** The names in the Player tab's pinned list, one per box, in order. */
-// The name alone: the title also holds ", pinned" and, after the embers, the uses heard ("…, 1 of 1 left"; lsc-6).
-const boxNames = () => [...document.querySelectorAll('.pinned-box')].map((b) => b.querySelector('.list-row__title')?.textContent?.replace(/, pinned[\s\S]*$/, ''));
+/** The Player tab's pins, in order: the rows at the left (an ability with uses), then the tiles at the right. */
+const pinRows = () => [...document.querySelectorAll<HTMLElement>('.player-page .hand-row')];
+const pinNames = () => ({
+  left: pinRows().map((row) => row.querySelector('.hand-row__name')?.textContent?.split(',')[0]),
+  right: [...document.querySelectorAll('.pinned-tiles button')].map((tile) => tile.getAttribute('aria-label')),
+});
 
 describe('an ability gated by its option, on the screens (plf-11)', () => {
-  // Purpose: with the rule on, the gated abilities are on none of the Player tab's list, its pinned list, and the full
-  // sheet's Abilities and Traits; the pinned one leaves no box, and Move up and Move down step over it.
-  it('is on no list with the rule on, and its pin leaves no box', async () => {
+  // Purpose: with the rule on, the gated abilities are on none of the Player tab's pins, its Abilities book, and the full
+  // sheet's Abilities and Traits; the pinned ones leave no row and no tile.
+  it('is on no list with the rule on, and its pin leaves no row or tile', async () => {
     lampWorld('on');
     const user = await openPlayerTab();
-    const list = await screen.findByRole('region', { name: 'Abilities and traits' });
-    await waitFor(() => expect(boxNames()).toEqual(['Steady flame']));
-    for (const name of GATED) expect(within(list).queryByText(name)).toBeNull();
-    // Steady flame is the only pinned one shown: its pop-up has no Move up or Move down (no hidden one to step to).
-    await user.click(within(list).getByRole('button', { name: /^Steady flame/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Steady flame' }));
-    expect(sheet.queryByRole('group', { name: 'Order in At hand' })).toBeNull();
-    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(pinNames()).toEqual({ left: ['Steady flame'], right: [] }));
+    await user.click(screen.getByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    expect(book.getByRole('button', { name: 'Steady flame' })).toBeTruthy();
+    for (const name of GATED) expect(book.queryByText(name)).toBeNull();
+    await user.click(book.getByRole('button', { name: 'Close' }));
     await openFullSheetFromMenu(user);
     const abilities = await screen.findByRole('region', { name: 'Abilities' });
     expect(within(abilities).getByText("Heron's patience")).toBeTruthy();
@@ -247,12 +249,10 @@ describe('an ability gated by its option, on the screens (plf-11)', () => {
     world.tables.campaign_packs[0]!.option_choices = { 'fen-lamp-skills': 'off' };
     forgetCampaignSetting();
     await openPlayerTab();
-    await screen.findByRole('region', { name: 'Abilities and traits' });
-    await waitFor(() => expect(boxNames()).toEqual(['Old lamp rite', 'Steady flame', 'Lamp lore', 'Heron lamp']));
+    await waitFor(() => expect(pinNames()).toEqual({ left: ['Old lamp rite', 'Steady flame', 'Heron lamp'], right: ['Lamp lore'] }));
     // The uses are embers on screen and words in the row's name (lsc-6).
-    const box = (n: number) => document.querySelectorAll('.pinned-box')[n]!.querySelector('.list-row__body')!.getAttribute('aria-label');
-    expect(box(0)).toContain('1 of 2 left');
-    expect(box(3)).toContain('None of 1 left');
+    expect(pinRows()[0]!.textContent).toContain('1 of 2 left');
+    expect(pinRows()[2]!.textContent).toContain('None of 1 left');
     const play = world.tables.character_play.find((p) => p.actor_id === wren)!;
     expect(play.uses_spent).toEqual({ 'Old lamp rite': 1, 'Heron lamp': 1 });
   });

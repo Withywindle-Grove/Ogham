@@ -1,0 +1,1 @@
+- 2026-12-28 — [process] `town` (#2238) is in the GitHub check trial and in the five repeat runs on GitHub (`TRIAL_LOOPS`, `REPEATS_LOOPS`), with ticket branches `town-<ticket number>`, for this loop only. — Why: 44 tickets; a full check takes 5 to 8 minutes there, and about 24 on one cloud machine — Francis (decision card) — #2238

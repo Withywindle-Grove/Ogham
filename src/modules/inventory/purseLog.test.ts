@@ -85,7 +85,26 @@ describe('purse lines', () => {
     expect(read([from, to])).toBe('Your GM gave Moss 10 herons from the stash.');
   });
 
-  // Purpose: "<Name> took … from <Other>" stays only for a player's own take from a Down or dead character.
+  // Purpose (#1871): the GM's give from a character's purse reads as the GM's move, never as the character's own gift; a
+  // player's give keeps its words.
+  it('the GM giving from a character: "Your GM moved 5 herons from Wren to Moss.", or "to the stash."', () => {
+    const toMoss = [
+      line('purse.give', 'user-priya', 'purse-wren', 30, 25, 'req-gm-give', 'with:actor-moss'),
+      line('purse.give', 'user-priya', 'purse-moss', 0, 5, 'req-gm-give', 'with:actor-wren'),
+    ];
+    const toStash = [
+      line('purse.give', 'user-priya', 'purse-wren', 30, 25, 'req-gm-put', 'with:stash'),
+      line('purse.give', 'user-priya', 'purse-stash', 0, 5, 'req-gm-put', 'with:actor-wren'),
+    ];
+    expect(read(toMoss)).toBe('Your GM moved 5 herons from Wren to Moss.');
+    expect(read(toMoss, { me: 'user-priya' })).toBe('You moved 5 herons from Wren to Moss.');
+    expect(read(toStash)).toBe('Your GM moved 5 herons from Wren to the stash.');
+    expect(read(toMoss.map((e) => ({ ...e, actorUserId: 'user-sam' })))).toBe('Wren gave Moss 5 herons');
+    expect(read(toStash.map((e) => ({ ...e, actorUserId: 'user-sam' })))).toBe('Wren put 5 herons in the stash');
+  });
+
+  // Purpose: "<Name> took … from <Other>" stays only for a player's own take from a Down or dead character, made before
+  // #1871 ended them: an old line keeps its words.
   it('a player taking from a dead character: "Moss took 10 herons from Wren"', () => {
     const from = line('purse.take', 'user-jo', 'purse-wren', 10, 0, 'req-take', 'with:actor-moss');
     const to = line('purse.take', 'user-jo', 'purse-moss', 0, 10, 'req-take', 'with:actor-wren');

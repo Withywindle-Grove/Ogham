@@ -1,0 +1,150 @@
+// Areas, Locations, reading ahead, Relocate party and the map pop-up (scene-build SB5, #1676; page 97, frames 97-G35 to
+// 97-G38 and the phone's 97-H8, approved 2026-12-21; no line over a sheet's title and no title over the map, #1745), at
+// the jetty of the layout page's invented harbour (`&kinds=p2p&areas=1`: the island a Region with five lettered Areas,
+// the harbour's Locations numbered to 999, one with no number, one named at length). In a real browser on a tablet both
+// ways up, a PC and a phone, light and dark. Test pictures under test-results/layout-screens/97-*.png, to be set beside
+// the frames. Purposes, in plain words, stand over each test; in each, nothing scrolls sideways, no tap target is under
+// 44 px, and axe finds no serious problem (it measures "Party here" against its row, both modes).
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { name: 'tab', width: 1180, height: 820 },
+  { name: 'upright', width: 820, height: 1180 },
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'ph', width: 375, height: 812 },
+] as const;
+
+const NARROW = 599;
+
+async function openScene(page: Page) {
+  // The stand-in's file link is no picture: the gallery's invented harbour stands in for it.
+  await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+  await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p&areas=1&map=added&party=six&caller=1&check=none&bookRows=1');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const trail = (page: Page) => page.getByRole('navigation', { name: 'Where it sits' });
+
+async function clean(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
+}
+
+for (const size of SIZES) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`finding a place (${size.name}, ${size.width} px, ${scheme})`, () => {
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const phone = size.width <= NARROW;
+      const shot = (frame: string) => `test-results/layout-screens/${frame}-${size.name}-${size.width}-${scheme}.png`;
+
+      // Purpose: 97-G35. The Region's link, 44 px high, opens its Areas in the letters' order, with the title and no line
+      // over it; the party's Area says "Party here"; an Area opens its Locations under it, set in, in the same sheet,
+      // whose width does not change.
+      test('the Region opens its Areas, and an Area its Locations in the sheet', async ({ page }) => {
+        await openScene(page);
+        for (const link of await allOf(trail(page).getByRole('button'), { atLeast: 2 })) expect(Math.round((await link.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+        await trail(page).getByRole('button', { name: 'Saltwick Island' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Saltwick Island: Areas' });
+        await expect(sheet.getByRole('heading', { name: 'Areas' })).toBeVisible();
+        await expect(sheet.getByText('Saltwick Island')).toHaveCount(0);
+        expect(await sheet.locator('.place-row__name').allTextContents()).toEqual(['The Drowned Harbour', 'Gull Cliffs', 'Smugglers’ Caves', 'The Old Lighthouse', 'Saltmarsh']);
+        await expect(sheet.getByRole('button', { name: 'A The Drowned Harbour Party here' })).toBeVisible();
+        const width = (await sheet.boundingBox())!.width;
+        await clean(page);
+        await page.screenshot({ path: shot('97-G35-areas') });
+
+        const cliffs = sheet.getByRole('button', { name: 'B Gull Cliffs' });
+        await cliffs.click();
+        await expect(cliffs).toHaveAttribute('aria-expanded', 'true');
+        const foot = sheet.getByRole('button', { name: '1 The cliff foot' });
+        const [holder, inside] = await Promise.all([cliffs.boundingBox(), foot.boundingBox()]);
+        expect(inside!.x).toBeGreaterThan(holder!.x);
+        expect(inside!.y).toBeGreaterThanOrEqual(holder!.y + holder!.height - 1);
+        expect(Math.abs((await sheet.boundingBox())!.width - width)).toBeLessThan(1);
+        await clean(page);
+        await page.screenshot({ path: shot('97-G35-areas-open') });
+      });
+
+      // Purpose: 97-G36, with messy data. The Area's link opens its Locations by number, 10 after 9 and 999 last, then the
+      // one with no number; a long name wraps, no name is cut, and "999" stays whole in its disc.
+      test('the Area opens its Locations by number, long names whole', async ({ page }) => {
+        await openScene(page);
+        await trail(page).getByRole('button', { name: 'The Drowned Harbour' }).click();
+        const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Locations' });
+        await expect(sheet.getByRole('heading', { name: 'Locations' })).toBeVisible();
+        expect(await sheet.locator('.place-row__number').allTextContents()).toEqual(['1', '2', '3', '4', '5', '9', '10', '999', '']);
+        for (const cut of await sheet.locator('.place-row__name, .place-row__number').evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth))) expect(cut).toBeLessThanOrEqual(1);
+        // The names stand in one line, the one with no number too.
+        const lefts = await sheet.locator('.place-row__name').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+        expect(lefts.at(-1)).toBe(lefts[0]);
+        await clean(page);
+        await page.screenshot({ path: shot('97-G36-locations') });
+      });
+
+      // Purpose: 97-G37. A Location read ahead has the two buttons over its trail, side by side and of one size; Relocate
+      // party puts the party there at once, with no pop-up and no toast, and the clock's words stay as they were.
+      test('a Location read ahead; Relocate party moves the party there', async ({ page }) => {
+        await openScene(page);
+        await trail(page).getByRole('button', { name: 'The Drowned Harbour' }).click();
+        await page.getByRole('dialog', { name: 'The Drowned Harbour: Locations' }).getByRole('button', { name: '3 The breakwater' }).click();
+        await expect(page.getByRole('heading', { name: '3. The breakwater' })).toBeVisible();
+        const back = page.getByRole('button', { name: 'Back to the Scene' });
+        const relocate = page.getByRole('button', { name: 'Relocate party' });
+        const [b, r, t] = await Promise.all([back.boundingBox(), relocate.boundingBox(), trail(page).boundingBox()]);
+        if (!b || !r || !t) throw new Error('not drawn');
+        expect(Math.abs(b.width - r.width)).toBeLessThan(1);
+        expect(Math.abs(b.height - r.height)).toBeLessThan(1);
+        expect(Math.round(b.height)).toBeGreaterThanOrEqual(phone ? 48 : 56);
+        if (!phone) expect(Math.abs(b.y - r.y)).toBeLessThan(1);
+        expect(t.y).toBeGreaterThanOrEqual(r.y + r.height - 1);
+        await clean(page);
+        await page.screenshot({ path: shot('97-G37-read-ahead') });
+
+        const clock = await page.locator('.scene-page').getByText(/turn \d+/i).allTextContents();
+        await relocate.click();
+        await expect(relocate).toHaveCount(0);
+        await expect(page.getByRole('region', { name: 'Where the party is' }).getByRole('heading', { name: '3. The breakwater' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.locator('.toast')).toHaveCount(0);
+        expect(await page.locator('.scene-page').getByText(/turn \d+/i).allTextContents()).toEqual(clock);
+      });
+
+      // Purpose: 97-G38, 97-H8. The map tile opens the map with no title; the eye and the ✕ stand on one line; the zoom is
+      // over the picture's foot, inside it; the key is beside the map (under it on a phone, where the whole is a sheet from
+      // the foot), the party's row marked, words only.
+      test('the map tile opens the map with its key', async ({ page }) => {
+        await openScene(page);
+        await page.getByRole('button', { name: /show the map whole/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: The map' });
+        await expect(sheet.locator('img.map-picture__img[data-ready]')).toBeVisible();
+        await expect(sheet.getByRole('heading')).toHaveCount(0);
+        const key = sheet.getByRole('region', { name: 'Key' });
+        await expect(key.getByRole('listitem').first()).toHaveText(/The jetty\s+Party here/);
+        await expect(key.getByRole('button')).toHaveCount(0);
+        const eye = sheet.getByRole('switch', { name: 'The map shown to the players' });
+        await expect(eye).toBeVisible();
+        const [card, map, zoom, k, e, x] = await Promise.all([sheet.boundingBox(), sheet.locator('.map-picture').boundingBox(), sheet.getByRole('group', { name: 'Zoom' }).boundingBox(), key.boundingBox(), eye.boundingBox(), sheet.getByRole('button', { name: 'Close' }).boundingBox()]);
+        if (!card || !map || !zoom || !k || !e || !x) throw new Error('not drawn');
+        expect(Math.abs(e.y + e.height / 2 - (x.y + x.height / 2))).toBeLessThan(2);
+        expect(zoom.x).toBeGreaterThanOrEqual(map.x);
+        expect(zoom.x + zoom.width).toBeLessThanOrEqual(map.x + map.width);
+        expect(zoom.y + zoom.height).toBeLessThanOrEqual(map.y + map.height);
+        if (phone) {
+          expect(k.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
+          expect(Math.round(card.y + card.height)).toBe(size.height);
+          expect(card.y).toBeGreaterThan(size.height * 0.08);
+        } else {
+          expect(k.x).toBeGreaterThanOrEqual(map.x + map.width - 1);
+          expect(map.width).toBeGreaterThan(k.width);
+        }
+        await clean(page);
+        await page.screenshot({ path: shot(phone ? '97-H8-map' : '97-G38-map') });
+      });
+    });
+  }
+}

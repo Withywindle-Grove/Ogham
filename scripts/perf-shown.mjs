@@ -16,20 +16,32 @@ export async function delayed(route, ms, wait = (t) => new Promise((r) => setTim
 }
 
 /** One timed step's measure, for scripts/perf-count.mjs: ms from the tap to the result on screen, null when not shown. */
-export function measure({ step, words, kind, device, screen }, tappedAt, seenAt) {
-  return { step, words, kind, device, screen, ms: seenAt === null ? null : Math.max(0, Math.round(seenAt - tappedAt)) };
+export function measure({ step, words, kind, device, screen }, tappedAt, shown) {
+  return { step, words, kind, device, screen, ms: shown === null ? null : Math.max(0, Math.round(shown - tappedAt)) };
 }
 
-/** When `locator` is on screen, in ms on this computer's clock; null when it is not within SHOWN_LIMIT_MS. */
-const shownAt = (locator) =>
-  locator
-    .filter({ visible: true })
-    .first()
-    .waitFor({ state: 'visible', timeout: SHOWN_LIMIT_MS })
-    .then(
-      () => Date.now(),
-      () => null,
-    );
+/** How often a timed wait looks at the page, in ms: a time is at most about this much late. */
+export const LOOK_EVERY_MS = 15;
+
+/**
+ * When `locator` is on screen (or, with `gone`, no longer there), in ms on this computer's clock; null when that has
+ * not come within `timeout`. It looks every LOOK_EVERY_MS. Playwright's own waitFor looks only every 500 ms after its
+ * first moments, so a time taken with it is up to half a second too high: never time a step with it.
+ */
+export async function seenAt(locator, { timeout = SHOWN_LIMIT_MS, gone = false } = {}) {
+  const until = Date.now() + timeout;
+  for (;;) {
+    // A look can fail while the page loads again: the next look tells.
+    const there = await locator.isVisible().catch(() => null);
+    const now = Date.now();
+    if (there !== null && there !== gone) return now;
+    if (now >= until) return null;
+    await new Promise((r) => setTimeout(r, LOOK_EVERY_MS));
+  }
+}
+
+/** When `locator`'s first visible match is on screen; null when it is not within SHOWN_LIMIT_MS. */
+const shownAt = (locator) => seenAt(locator.filter({ visible: true }).first());
 
 /** Notes, in the page, the time of its next click (the capture phase: before the app's own handler runs). */
 const armTap = (page) =>
@@ -51,6 +63,16 @@ export const goTo = async (page, name) => {
   await section(page, name).click();
 };
 
+/**
+ * The GM's step button ("Next turn"; "Next day" on a day's clock), shown: a tile between Rules and Move on (#2357), not
+ * there before an expedition, so this waits for it. Call it before a counted or timed step, which starts at its tap.
+ */
+export async function openStep(gm) {
+  const step = gm.getByRole('group', { name: 'Where to', exact: true }).getByRole('button', { name: /^Next (turn|day)$/ });
+  await step.waitFor({ timeout: 30_000 });
+  return step;
+}
+
 /** The band's heading once the turn has moved on (la-15: "Dungeon, turn 2", no place name). */
 export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ });
 
@@ -60,7 +82,7 @@ export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ }
  * (KeptTab, the `hidden` attribute), so its mark, its Vitals, shows only while the tab does.
  */
 export const REOPEN = {
-  // The band's session line (only the GM's whole band has it): Next turn stays on the Players tab, in the compact strip.
+  // The session in the header's bar (only the GM's Scene has it): Next turn stays on the Players tab, in the compact strip.
   'gm-scene': { away: 'Players', back: 'Scene', shown: (page) => page.getByRole('button', { name: /Change the number$/ }) },
   'players-scene': { away: 'Player', back: 'Scene', shown: turnTwo },
   'player-tab': { away: 'Scene', back: 'Player', shown: (page) => page.getByRole('region', { name: 'Vitals' }) },
@@ -77,7 +99,7 @@ export async function timeTap(page, tap, watched) {
   const before = Date.now();
   await tap();
   const tapped = await tapAt(page, before);
-  return (await Promise.all(seen)).map((seenAt, i) => measure(watched[i].step, tapped, seenAt));
+  return (await Promise.all(seen)).map((at, i) => measure(watched[i].step, tapped, at));
 }
 
 /**

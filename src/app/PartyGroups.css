@@ -1,31 +1,13 @@
 /* The party on Scene, in its groups (M5 step 8, DG14): the GM's focus chips, each group's marching order, and Split
    the party / Join up. Tokens only. */
 
-/* Scene's time strip with the party (M5b step 1 follow-up, build order 7; 06 "Wilderness day"): one column, the time
-   strip first; in a wilderness day on a landscape tablet the GM's day controls sit left and the location view and
-   marching order right, each column scrolling with the page. */
+/* The party's Scene: its page, then what stands at its foot. */
 .groups-layout,
-.groups-layout__main,
-.groups-layout__side {
+.groups-layout__main {
   display: flex;
   flex-direction: column;
   gap: var(--pad);
   min-width: 0;
-}
-
-@media (min-width: 1024px) {
-  .groups-layout--day {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    column-gap: var(--space-4);
-  }
-
-  /* The right column starts with the place's name, not a rule. */
-  .groups-layout--day .groups-layout__side .groups__group:first-child > .place-card:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
 }
 
 .groups {

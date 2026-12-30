@@ -3,9 +3,12 @@
 import {
   defineCommand,
   failed,
+  fromError,
   fromWrite,
   isGm,
   isMember,
+  ok,
+  stale,
   type BaseRole,
   type CommandResult,
   type CurrentUser,
@@ -35,6 +38,8 @@ export interface CharacterRef {
   approval: Approval;
   /** Removed from the campaign but kept (status "archived"); only the GM can restore or delete it. */
   archived: boolean;
+  /** The GM marked it dead (`character.die`); left out, it is not. */
+  dead?: boolean;
 }
 
 export function toCharacterRef(row: {
@@ -52,6 +57,7 @@ export function toCharacterRef(row: {
     ownerUserId: row.owner_user_id,
     approval: row.approval as Approval,
     archived: row.status === 'archived',
+    ...(row.status === 'dead' ? { dead: true } : {}),
   };
 }
 
@@ -221,7 +227,7 @@ export function touchesRulesFigures(changes: CharacterChanges, scoreKeys: readon
  * (20261120100000_g208_expertise.sql): at most 40 skills, each under a code of 1 to 40 characters, with a whole number
  * of points from 1 to 99. Null when they're well formed.
  */
-function expertiseProblem(value: unknown): string | null {
+export function expertiseProblem(value: unknown): string | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'Each skill takes a whole number of points, from 1 to 99.';
   const entries = Object.entries(value);
   if (entries.length > 40 || entries.some(([code]) => code.trim() === '' || code.length > 40)) return "Each skill's points are kept under a short skill code.";
@@ -232,7 +238,11 @@ function expertiseProblem(value: unknown): string | null {
 export const editCharacter = defineCommand({
   name: 'character.edit',
   describe: editSentence,
-  target: (input: { character: CharacterRef; changes: CharacterChanges; scoreKeys?: readonly string[] }) => ({
+  /**
+   * `seen`: the row's stamp as the screen read it (#1986). The save then goes through only on that row: on one changed
+   * since, by anything, it changes nothing and answers stale. The answer's `stamp` is the row's new one.
+   */
+  target: (input: { character: CharacterRef; changes: CharacterChanges; scoreKeys?: readonly string[]; seen?: string }) => ({
     ...input.character,
     rulesFigures: touchesRulesFigures(input.changes, input.scoreKeys),
   }),
@@ -241,7 +251,7 @@ export const editCharacter = defineCommand({
   allowed: (user, character: CharacterRef & { rulesFigures: boolean }) =>
     isGm(user, character.campaignId) || (isOwner(user, character) && !(character.approval === 'approved' && character.rulesFigures)),
   fiat: gmRuling,
-  run: async (db, _user, input) => {
+  run: async (db, _user, input): Promise<CommandResult<CharacterRef & { stamp?: string }>> => {
     const { changes } = input;
     for (const hp of [changes.hpCurrent, changes.hpMax]) {
       if (hp !== undefined && hp !== null && !Number.isInteger(hp)) {
@@ -329,7 +339,15 @@ export const editCharacter = defineCommand({
     else if (markedFields !== undefined) patch.edited_fields = markedFields;
     if (changes.weaponSkills !== undefined) patch.weapon_skills = changes.weaponSkills as unknown as Json;
     if (changes.expertise !== undefined) patch.expertise = changes.expertise as Json;
-    return refResult(db.from('actors').update(patch).eq('id', input.character.id).select(REF_COLUMNS));
+    const write = db.from('actors').update(patch).eq('id', input.character.id);
+    if (input.seen === undefined) return refResult(write.select(REF_COLUMNS));
+    const saved = fromWrite(await write.eq('updated_at', input.seen).select(`${REF_COLUMNS}, updated_at` as const));
+    if (saved.ok) return ok({ ...toCharacterRef(saved.value), stamp: saved.value.updated_at });
+    // No row: changed since, or not theirs to change.
+    if (saved.reason !== 'not-allowed') return saved;
+    const now = await db.from('actors').select('updated_at').eq('id', input.character.id).maybeSingle();
+    if (now.error) return fromError(now.error);
+    return now.data && now.data.updated_at !== input.seen ? stale() : saved;
   },
 });
 

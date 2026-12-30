@@ -1,0 +1,42 @@
+/* Resolve encounter (page 97, 97-G20, 97-G21; #1679): the two tabs, then the one that is open. The foes' table keeps
+   FoesXp.css's rules; Additional XP is its last row, shaded whatever its place. */
+.resolve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: var(--popup-width-max); /* one width for both tabs, so the pop-up stands still as they change */
+  max-inline-size: 100%;
+  padding-block-end: var(--space-3);
+}
+
+/* The two tabs on the ✕'s line: the row of choices (97-G20). */
+.dialog__head:has(+ .resolve) {
+  align-items: center;
+}
+
+/* Taller than a title, so they keep the card's whole padding over them. */
+.dialog:not(.dialog--preview) > .dialog__head:has(+ .resolve),
+.dialog.dialog--preview > .dialog__head:has(+ .resolve) {
+  padding-block-start: var(--pad);
+}
+
+.resolve__name {
+  font-weight: var(--weight-bold);
+}
+
+.resolve__treasure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resolve__table tbody tr:nth-child(even) td {
+  background: none;
+}
+
+.resolve__table tbody tr:last-child td {
+  background: var(--book-band);
+}

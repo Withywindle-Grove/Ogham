@@ -19,31 +19,55 @@ import { packUpdateLists } from '../modules/library/libraryLog.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
+import { takeBackAdded } from '../modules/inventory/addedNotes.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
+import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
+import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
+import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { reversedForm } from '../modules/characters/magicTabView.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
 import { StackedButton } from '../ui/parts.tsx';
-import { useTabShown } from '../ui/tabShown.ts';
 import './LogView.css';
 
 // The lines only the GM reads that carry the "Only you" mark (the GM's line part's Mark variant; page 65, 65-9: a
-// dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14), in the whole log and in its
-// "Recently" lines alike. Other GM-alone lines stay unmarked, as built.
+// dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14). Other GM-alone lines stay unmarked, as built.
 const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.reaction']);
 
 /**
- * A level taken (LU12b, #834; lu-32): after its toast only the GM undoes it, from here; a player's own line offers
- * none. Every other line keeps `undoOffered`'s rule.
+ * The lines only the GM undoes from here; a player's own line offers none. A level taken (LU12b, #834; lu-32): the
+ * player's one undo is its toast. Every other line keeps `undoOffered`'s rule.
  */
 const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
+
+/**
+ * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
+ * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167). What
+ * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is.
+ */
+const NO_UNDO: ReadonlySet<string> = new Set(['character.send', takeBackAdded.name]);
+
+/**
+ * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
+ * or undid its making. The new Scene has no screen that can stop one, so the log offers no Undo here (Francis,
+ * 2026-12-24, #2176).
+ */
+const undoStartsReminder = (entry: LogEntry): boolean =>
+  entry.events.some((e) => e.targetTable === 'reminders' && (e.after?.active === false || e.after?.undone === true));
+
+/**
+ * A player's own marks and Notes (M7, #1658; #1689, #1692) and suggestions (#1661, #1690): only who did it undoes
+ * it, and the database refuses the GM, so the GM's log offers none on a player's line.
+ */
+const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name, writePlayerNotes.name, sendSceneSuggestion.name, passOnSceneSuggestion.name, putAwaySceneSuggestion.name]);
 
 /**
  * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its
@@ -75,7 +99,7 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 // The campaign's log: newest first, simple by default, every change with Verbose. Updates live; shows only
 // what this person may see (the database's rules decide). It opens from the top row's Log button (2026-10-23);
-// Scene shows a few recent lines (`recent`), read only, with no full-log link.
+// neither Scene shows lines of it (scene-build SB3; #1671, #2312).
 // Anyone writes a note (optionally about a character). Tap a line for its actions: add a note to it, Undo
 // (your own lines; the GM's on every line; not for making or deleting things), or edit your note.
 export function LogView({
@@ -83,15 +107,12 @@ export function LogView({
   user,
   campaignId,
   onChanged,
-  recent,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   /** Something changed through the log (an undo), so the screen around it can refresh. */
   onChanged?: () => void;
-  /** Only the newest few lines, read only (Scene). */
-  recent?: number;
 }) {
   const [events, setEvents] = useState<LogEvent[] | null | 'error'>(null);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -110,11 +131,7 @@ export function LogView({
   const [writing, setWriting] = useState(() => drafts.has(campaignId));
   const [open, setOpen] = useState<string | null>(null);
 
-  // The Scene's lines in a tab kept drawn while another shows (SB-5): no reads while hidden; read once when shown.
-  const shown = useTabShown();
-
   useEffect(() => {
-    if (!shown) return;
     let current = true;
     // The newest page, the notes, and fresh names (a new entry may mention a new character or company).
     const load = () =>
@@ -122,9 +139,8 @@ export function LogView({
         loadLog(db, campaignId, { verbose }),
         loadLogNames(db, campaignId, user.id),
         loadNotes(db, campaignId),
-        // The party, for the note form's About chips: the full log's only. The Scene's "Recently" lines never show it,
-        // so they read none (perf P3f, #759).
-        recent === undefined ? loadParty(db, campaignId) : null,
+        // The party, for the note form's About chips.
+        loadParty(db, campaignId),
         // The setting's coin names for the purse lines (December step 6b); without them a coin shows by its key.
         loadCampaignSetting(db, user.id, campaignId).catch(() => null),
       ]).then(
@@ -133,9 +149,11 @@ export function LogView({
           // Spells by their pack id (dec-8 B): a cast's line names the spell ("cast Mire lamp for Wren"), from the setting the reader's device has.
           // A pack's people by their pack id (dec5-gaps E, dg-16): a held send's GM line names whose it was; only the GM's read has them.
           const byKind = (kind: string) => new Map((setting?.all ?? []).filter((e) => e.kind === kind).map((e) => [e.packEntryId, e.name]));
+          // Each reversible spell's reversed name, from the same read (#2386): a cast the reversed way is named by it.
+          const reversedSpells = new Map((setting?.all ?? []).flatMap((e) => (e.kind === 'spell' ? [[e.packEntryId, reversedForm(e.data, []).name] as const] : [])).filter(([, name]) => name !== ''));
           // The exploration methods by id (EB7): a change of method's line names the method ("Now exploring by Wilderness.").
           const modeNames = new Map(methodsOf(readExploration(setting?.rulesSets ?? []).modes).map((m) => [m.id, m.name]));
-          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), heldPeople: byKind('npc'), modeNames });
+          setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), reversedSpells, heldPeople: byKind('npc'), modeNames });
           setNotes(foundNotes ?? []);
           setParty(foundParty ?? []);
           if (!page) return setEvents('error');
@@ -155,7 +173,7 @@ export function LogView({
       stop();
       if (pending.current) clearTimeout(pending.current);
     };
-  }, [db, campaignId, user.id, verbose, version, recent, shown]);
+  }, [db, campaignId, user.id, verbose, version]);
 
   async function older() {
     if (!Array.isArray(events) || events.length === 0) return;
@@ -217,39 +235,6 @@ export function LogView({
   const entries = groupEntries(loaded).filter(
     (entry) => !(entry.main.type === 'note.add' && eventIds.has(String(entry.main.after?.annotates_event_id ?? ''))) && shownInLog(entry, eventTypes),
   );
-
-  if (recent !== undefined) {
-    const lines = entries.slice(0, recent);
-    return (
-      <section className="log log--recent" aria-label="Recently">
-        <h2 className="log__title">Recently</h2>
-        {events === null && <p role="status">Opening…</p>}
-        {events === 'error' && (
-          <p className="form-error" role="alert">
-            Couldn't load the log. Check your connection and try again.
-          </p>
-        )}
-        {Array.isArray(events) && lines.length === 0 && <p className="auth__meta">Nothing logged yet.</p>}
-        {lines.length > 0 && names && (
-          <ol className="log__list">
-            {lines.map((entry) => (
-              <li key={entry.main.id} className="log__entry">
-                <p className="log__line">
-                  {describeEntry(entry, named ?? names, registry)}
-                  {ONLY_YOU.has(entry.main.type) && (
-                    <>
-                      {' '}
-                      <GmMark />
-                    </>
-                  )}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-    );
-  }
 
   return (
     <section className="log" aria-label="Log">
@@ -317,6 +302,9 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
+                (!gm || entry.main.actorUserId === user.id || !PLAYER_UNDOES_ONLY.has(entry.main.type)) &&
+                !NO_UNDO.has(entry.main.type) &&
+                !undoStartsReminder(entry) &&
                 (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}
@@ -347,7 +335,7 @@ export function LogView({
                     return undoTarget(db, campaignId, entry).then((eventId) => runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: entry.main.actorUserId }));
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).
-                  (back: CameBack | null | undefined) => cameBackText(back ?? null) ?? 'Undone.',
+                  (back: CameBack | null | undefined) => cameBackText(back ?? null, undefined, names?.coinAmount) ?? 'Undone.',
                   true,
                 )
               }

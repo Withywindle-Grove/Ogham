@@ -1,45 +1,79 @@
-// The Actions sheet's Modifier lines (the encounter loop, EN3b: docs/specs/encounter-loop.md, "EN3. The run of sheets",
-// The Modifier lines; enc-7 and SB-6 of docs/design/rulings/encounter-loop-a-2026-12-05.md; page 65, 65-6 A and B).
-// Information only: the caller's reaction modifier and the party's highest, read from the column the pack's `actions`
-// step names, each as a value and who it is. The GM chooses which to apply, if any, by hand: nothing here picks one,
+// The Reaction sheet's modifiers (the encounter loop, EN3b, enc-7 and SB-6; scene-build SB7, #1678; page 97, frames 97-G17
+// and 97-G18). Information only: the caller's reaction modifier and the party's highest, read from the column the pack's
+// `actions` step names, and that column's table. The GM chooses which to apply, if any, by hand: nothing here picks one,
 // adds one to anything or is written anywhere. Pure.
 import type { Filled } from '../library/fills.ts';
 import { signedNumber } from '../characters/modifierColumns.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const ROW = 'abilityModifiers.';
 
-/** One character of the party as the lines read it: its filled values (the score rows the sheet's pop-ups read). */
+/** One character of the party as the sheet reads it: its filled values (the score rows the sheet's pop-ups read). */
 export interface ReactionCharacter {
   id: string;
   name: string;
   filled: Filled;
 }
 
-/** One Modifier line: the value ("+1", "—") and who it is ("Wren (the caller)"). */
-export interface ReactionModifierLine {
-  value: string;
-  who: string;
+/** A character's figure in the column, and the ability whose row carries it. */
+export interface ReactionModifier {
+  value: number;
+  ability: string;
 }
 
+/** Who has a modifier: one character, or those who share the highest; no `modifier` where the character has none. */
+export interface ModifierOf {
+  who: readonly ReactionCharacter[];
+  modifier: ReactionModifier | null;
+}
+
+/** A figure as the sheet writes it: "+1", "−2", and "0" with no sign. */
+export const modifierWords = (value: number): string => (value === 0 ? '0' : signedNumber(value));
+
 /** A character's figure in the column, from the first score row that carries it (as the score pop-up reads a column); null with none. */
-export function reactionModifierOf(filled: Filled, column: string): number | null {
+export function reactionModifierOf(filled: Filled, column: string): ReactionModifier | null {
   for (const [name, row] of Object.entries(filled)) {
-    if (name.startsWith('abilityModifiers.') && isRecord(row) && typeof row[column] === 'number') return row[column];
+    if (name.startsWith(ROW) && isRecord(row) && typeof row[column] === 'number') return { value: row[column], ability: name.slice(ROW.length) };
   }
   return null;
 }
 
 /**
- * The two lines (enc-7): the caller's, then the party's highest, every character sharing it named; one line when the
- * caller is the highest alone; "— · No caller" with none. With no character carrying the column, no highest line.
+ * The caller's modifier and the party's highest (enc-7), every character sharing the highest named. `caller` is null with
+ * no caller; `highest` is null where no character carries the column.
  */
-export function reactionModifierLines(party: readonly ReactionCharacter[], callerId: string | null, column: string): ReactionModifierLine[] {
-  const values = party.map((c) => ({ c, value: reactionModifierOf(c.filled, column) }));
-  const known = values.filter((v): v is { c: ReactionCharacter; value: number } => v.value !== null);
-  const top = known.length > 0 ? Math.max(...known.map((v) => v.value)) : null;
-  const highest = top === null ? [] : known.filter((v) => v.value === top).map((v) => v.c);
-  const caller = values.find((v) => v.c.id === callerId) ?? null;
-  if (caller && highest.length === 1 && highest[0] === caller.c) return [{ value: signedNumber(top!), who: `${caller.c.name} (the caller, and the party’s highest)` }];
-  const first = caller ? { value: caller.value === null ? '—' : signedNumber(caller.value), who: `${caller.c.name} (the caller)` } : { value: '—', who: 'No caller' };
-  return top === null ? [first] : [first, { value: signedNumber(top), who: `${highest.map((c) => c.name).join(', ')} (the party’s highest)` }];
+export function reactionModifiers(party: readonly ReactionCharacter[], callerId: string | null, column: string): { caller: ModifierOf | null; highest: ModifierOf | null } {
+  const all = party.map((c) => ({ c, modifier: reactionModifierOf(c.filled, column) }));
+  const known = all.flatMap(({ c, modifier }) => (modifier ? [{ c, modifier }] : []));
+  const top = known.length > 0 ? Math.max(...known.map((k) => k.modifier.value)) : null;
+  const highest = known.filter((k) => k.modifier.value === top);
+  const caller = all.find(({ c }) => c.id === callerId);
+  return {
+    caller: caller ? { who: [caller.c], modifier: caller.modifier } : null,
+    highest: highest.length > 0 ? { who: highest.map((k) => k.c), modifier: highest[0]!.modifier } : null,
+  };
+}
+
+/** An ability's own table of the column: each range of scores and its modifier, as the book prints them. */
+export interface ModifierTable {
+  ability: string;
+  rows: { range: string; words: string }[];
+}
+
+/** The tables that carry the column, one an ability, each from the top rules set that has it (`rulesSets` lowest first). */
+export function modifierTablesOf(rulesSets: readonly Record<string, unknown>[], column: string): ModifierTable[] {
+  const found = new Map<string, ModifierTable>();
+  for (const rules of rulesSets) {
+    if (!isRecord(rules.abilityModifiers)) continue;
+    for (const [ability, raw] of Object.entries(rules.abilityModifiers)) {
+      const rows = (Array.isArray(raw) ? raw : []).flatMap((row) => {
+        const value = isRecord(row) ? row[column] : undefined;
+        const range = isRecord(row) ? row.range : undefined;
+        if (typeof value !== 'number' || (typeof range !== 'number' && typeof range !== 'string')) return [];
+        return [{ range: String(range).trim().replace(/\s*-\s*/, '–'), words: modifierWords(value) }];
+      });
+      if (rows.length > 0) found.set(ability, { ability, rows });
+    }
+  }
+  return [...found.values()];
 }

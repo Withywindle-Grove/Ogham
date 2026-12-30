@@ -1,6 +1,7 @@
 // The button group (la-4; LA2 of docs/specs/look-of-the-app.md; page 79, 79-4 G2, approved 2026-12-09), in a real
 // browser on the gallery's `button-group` section, at 1180 and 375 px, light and dark. What it checks, in plain words:
 //   * a group's buttons share one height (the tallest) and one width, 8 px apart, each at least 44 px;
+//   * one button alone keeps its own width, and shares the row once a second comes in before it;
 //   * an icon stands beside its word, on the same line, never over it;
 //   * a count stands outside the group, after it, and overlaps no button;
 //   * no button's words are cut; on a phone, words that don't fit one row turn the group into the list, one button
@@ -74,6 +75,24 @@ for (const size of [
         const b = await boxes(page, 'G2: three small buttons, one height, equal widths');
         const last = b[b.length - 1]!;
         expect(Math.abs(last.x + last.width - b[0]!.x - (stage.width - inner))).toBeLessThanOrEqual(1);
+      });
+
+      // Purpose: a second button that comes in before one that stood alone makes a row of equal widths (Safari kept the
+      // look of one alone; review of PR 2338).
+      test('one alone keeps its own width; a second put in before it shares the row', async ({ page }) => {
+        const caption = 'One button left standing keeps its own width';
+        const group = specimen(page, caption).locator('.button-group').first();
+        const row = (await group.boundingBox())!;
+        expect((await boxes(page, caption))[0]!.width).toBeLessThan(row.width / 2);
+        await group.evaluate((el) => {
+          const second = el.firstElementChild!.cloneNode(true) as HTMLElement;
+          second.textContent = 'Start the encounter';
+          el.prepend(second);
+        });
+        const [first, last] = await boxes(page, caption);
+        expect(Math.abs(first!.width - last!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(first!.y - last!.y)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(last!.x + last!.width - first!.x - row.width)).toBeLessThanOrEqual(1);
       });
 
       // Purpose: an icon stands beside its word, on the same line, never above it.
