@@ -237,27 +237,44 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    // Purpose: hard rule 5 at the arrival: a waiting line that says a magic item's real name reaches players with the
-    // item's plain name, as a line shown by the eye at the place does; the name is in no read of theirs, and the Undo of
-    // the arrival still works.
-    says: "a waiting line that names a magic item of the place reaches players with the item's plain name, never its real one",
-    mirrors: mirrors('private.keep_names_in_place_row, private.show_rows_ahead'),
+    // Purpose: hard rule 5 at the arrival: a waiting line, or a table's row, that says a magic item's real name reaches
+    // players with the item's plain name, as one shown by the eye at the place does; the name is in no read of theirs. It
+    // stays covered for a group that splits off, for a line hidden and shown again by a second arrival, and the Undo of the
+    // arrival still works.
+    says: "a waiting line that names a magic item of the place reaches players with the item's plain name, never its real one, also in a new group and at a second arrival",
+    mirrors: mirrors('private.keep_names_in_place_row, private.show_rows_ahead, private.take_rows_ahead_back'),
     async run(ctx) {
       const REAL = 'Horn of the Pale Tide';
-      const lines = [row('altar', `The ${REAL} lies on the altar.`)];
+      const lines = [row('altar', `The ${REAL} lies on the altar.`), { id: 'marks', table: { title: 'Tide marks', columns: ['d2', 'Mark'], rows: [['1', `The ${REAL} left it`], ['2', TIDE]] } }];
       const withHorn = places(lines).map((p) => (p.id === 'cellar' ? { ...p, treasure: [{ text: 'A dull horn', magicItem: { name: REAL, properties: [{ id: 'low', lead: 'Low', text: 'It calls the tide.' }] } }] } : p));
       const h = await atTheHeron(ctx, withHorn);
-      await arrive(ctx, await h.place('hut'));
+      const hut = await h.place('hut');
+      await arrive(ctx, hut);
       const cellar = await h.place('cellar');
       await ready(ctx, h, 'altar');
+      const covered = async (when: string, count: number) => {
+        for (const who of PLAYERS) {
+          const all = await allOf(ctx, who, h);
+          expect(all.toLowerCase().split('dull horn').length > 1, `${when}: the plain name (${who}, ${ctx.side})`).toBe(count > 0);
+          expect(await wordsRead(ctx, who, h), `${when}: the rows (${who}, ${ctx.side})`).toHaveLength(count);
+          expect(leaksIn(all, ['Pale Tide']), `${when}: the real name (${who}, ${ctx.side})`).toEqual([]);
+        }
+      };
       const { id } = await moveOn(ctx, h, cellar, 1);
-      for (const who of PLAYERS) {
-        expect((await wordsRead(ctx, who, h)).join().toLowerCase(), `the plain name (${who}, ${ctx.side})`).toContain('dull horn');
-        expect(leaksIn(await allOf(ctx, who, h), ['Pale Tide']), `the real name (${who}, ${ctx.side})`).toEqual([]);
-      }
+      await covered('arrived', 1);
       await undoArrival(ctx, h, id);
       expect(await wordsRead(ctx, 'playerA', h), `undone (${ctx.side})`).toEqual([]);
       expect(await eyes(ctx, h), `it waits again (${ctx.side})`).toEqual(['altar']);
+      await ready(ctx, h, 'marks', 1, 0);
+      await moveOn(ctx, h, cellar, 1);
+      await covered('a second arrival, with a row of a table', 2);
+      await hide(ctx, h, cellar, 'altar');
+      await moveOn(ctx, h, hut, 1);
+      await ready(ctx, h, 'altar');
+      await moveOn(ctx, h, cellar, 1);
+      await covered('hidden, then shown by a third arrival', 2);
+      await apart(ctx, h);
+      await covered('a group that splits off', 2);
     },
   },
   {

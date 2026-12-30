@@ -316,13 +316,10 @@ begin
         perform set_config('grimoire.rows_ahead', '', true);
       end if;
       update public.place_rows_ahead a set waiting = false, arrival_id = new.id, show_id = made where a.id = ahead.id;
-    exception
-      when raise_exception then
-        -- The pack no longer has the row, or it can't be shown now: it goes on waiting, and the arrival stands.
-        continue;
-      when others then
-        raise warning 'A row read ahead was not shown at the arrival: %', sqlerrm;
-        continue;
+    exception when others then
+      -- The pack no longer has the row, or it can't be shown now: it goes on waiting, and the arrival stands.
+      raise warning 'A row read ahead was not shown at the arrival: %', sqlerrm;
+      continue;
     end;
     if ahead.table_row is null then
       begin
