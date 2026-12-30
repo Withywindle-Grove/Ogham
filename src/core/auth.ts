@@ -1,6 +1,7 @@
 // Sign-in by email code (docs/05-features.md, Sign-in). No passwords, no links.
 // Screens call these; they never call Supabase directly.
 import type { Db } from './supabase.ts';
+import { forgetFileLinks } from './files.ts';
 import { BRAND } from '../brand.ts';
 
 export const CODE_LENGTH = 6;
@@ -96,12 +97,14 @@ const signOutAsked = new WeakSet<Db>();
 
 /**
  * Ends this device's session only (scope "local"). Supabase's default, "global",
- * would sign the account out on every device (docs/plans/m5-fix-signouts.md).
+ * would sign the account out on every device (docs/plans/m5-fix-signouts.md). The page is not reloaded, so the picture
+ * links kept in memory are forgotten here: the next person asks Storage for their own (#2553).
  */
 export async function signOut(db: Db): Promise<void> {
   signOutAsked.add(db);
   const { error } = await db.auth.signOut({ scope: 'local' });
   if (error) signOutAsked.delete(db);
+  forgetFileLinks();
 }
 
 /**
@@ -109,16 +112,23 @@ export async function signOut(db: Db): Promise<void> {
  * The session is kept on the device, so people stay signed in until they sign out.
  * A sign-out this device didn't ask for gets one more look at the stored session first,
  * so a passing hiccup doesn't send someone to the sign-in screen.
+ * When the person changes, the picture links kept in memory are forgotten first (#2553).
  * Returns a function that stops watching.
  */
 export function watchSession(db: Db, onChange: (userId: string | null) => void): () => void {
   let stopped = false;
   let latest = 0;
+  let last: string | null = null;
+  const tell = (userId: string | null) => {
+    if (userId !== last) forgetFileLinks();
+    last = userId;
+    onChange(userId);
+  };
   const { data } = db.auth.onAuthStateChange((event, session) => {
     const turn = ++latest;
     if (event !== 'SIGNED_OUT' || session || signOutAsked.has(db)) {
       if (event === 'SIGNED_OUT') signOutAsked.delete(db);
-      onChange(session?.user.id ?? null);
+      tell(session?.user.id ?? null);
       return;
     }
     // Supabase warns against calling it from inside this callback, so look again just after.
@@ -128,7 +138,7 @@ export function watchSession(db: Db, onChange: (userId: string | null) => void):
         .then(({ data: again }) => again.session?.user.id ?? null)
         .catch(() => null)
         .then((userId) => {
-          if (!stopped && turn === latest) onChange(userId);
+          if (!stopped && turn === latest) tell(userId);
         });
     }, 0);
   });

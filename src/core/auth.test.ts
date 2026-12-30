@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { codeFromAddress, friendlyAuthError, isCompleteCode, isValidEmail, normalizeCode, normalizeEmail, signOut, watchSession } from './auth.ts';
+import { fileLinks, forgetFileLinks } from './files.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 
 describe('email addresses', () => {
@@ -137,5 +138,66 @@ describe('signing out', () => {
     stop();
     await settle();
     expect(seen).toEqual([userId]);
+  });
+});
+
+describe('the picture links kept in memory (#2553)', () => {
+  const PATH = 'lantern-campaign/portrait-of-wren';
+
+  /** Storage that signs any link, and counts how often it is asked; an ask can be held back until `answer`. */
+  function signedStorage(world: ReturnType<typeof signedInWorld>['world']) {
+    forgetFileLinks();
+    const held: Array<() => void> = [];
+    const asks = { count: 0, hold: false, answer: () => held.splice(0).forEach((go) => go()) };
+    const createSignedUrls = async (paths: string[]) => {
+      asks.count += 1;
+      if (asks.hold) await new Promise<void>((resolve) => held.push(resolve));
+      return { data: paths.map((path) => ({ path, signedUrl: `https://files.example/${path}?signed=${asks.count}`, error: null })), error: null };
+    };
+    vi.spyOn(world.db.storage, 'from').mockReturnValue({ createSignedUrls } as unknown as ReturnType<typeof world.db.storage.from>);
+    return asks;
+  }
+
+  // Purpose: after a sign-out, Storage is asked again for a picture whose link this page already had.
+  it('asks Storage again after a sign-out', async () => {
+    const { world } = signedInWorld();
+    const asks = signedStorage(world);
+    await fileLinks(world.db, [PATH]);
+    await fileLinks(world.db, [PATH]);
+    expect(asks.count).toBe(1);
+    await signOut(world.db);
+    await fileLinks(world.db, [PATH]);
+    expect(asks.count).toBe(2);
+  });
+
+  // Purpose: when another person becomes the signed-in one with no sign-out here, their page asks for its own links; a
+  // renewed session of the same person keeps the links.
+  it('asks again when the signed-in person changes, and not when the same person is seen again', async () => {
+    const { world, userId } = signedInWorld();
+    const asks = signedStorage(world);
+    const stop = watchSession(world.db, () => {});
+    await settle();
+    await fileLinks(world.db, [PATH]);
+    world.emitAuthEvent('TOKEN_REFRESHED', userId);
+    await fileLinks(world.db, [PATH]);
+    expect(asks.count).toBe(1);
+    world.emitAuthEvent('SIGNED_IN', world.addPerson('ash@example.com', 'Ash'));
+    await fileLinks(world.db, [PATH]);
+    expect(asks.count).toBe(2);
+    stop();
+  });
+
+  // Purpose: a link asked for before the sign-out, whose answer lands after it, is not kept for the next person.
+  it('does not keep a link whose answer lands after the sign-out', async () => {
+    const { world } = signedInWorld();
+    const asks = signedStorage(world);
+    asks.hold = true;
+    const early = fileLinks(world.db, [PATH]);
+    await signOut(world.db);
+    asks.answer();
+    await early;
+    asks.hold = false;
+    await fileLinks(world.db, [PATH]);
+    expect(asks.count).toBe(2);
   });
 });

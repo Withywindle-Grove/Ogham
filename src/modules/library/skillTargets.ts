@@ -1,6 +1,6 @@
 // The `skillTargets` that hold only in a situation (#2101, #2532; docs/07): which number counts, who gives it, and its words. Pure.
 import { skillOdds } from '../characters/skillOdds.ts';
-import { classSkillScale } from './skillChance.ts';
+import { classSkillScale, type SkillScale } from './skillChance.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -14,15 +14,20 @@ export interface TargetAtTimes {
 export type Targets = Readonly<Record<string, readonly TargetAtTimes[]>>;
 
 /** The die and roll mode a skill's numbers are read on, by the skill's id. */
-export type SituationScale = (id: string) => { die?: unknown; rollMode?: unknown };
+export type SituationScale = (id: string) => SkillScale;
+
+/** The die and roll mode of a skill everyone has: its own, else the class's. */
+export function everyonesScale(skill: Record<string, unknown>, klass: Record<string, unknown> | null): SkillScale {
+  const skills = isRecord(klass?.skills) ? klass.skills : {};
+  return { die: skill.die ?? skills.die, rollMode: skill.rollMode ?? skills.rollMode };
+}
 
 /** The scale each skill is read on, as the Skills list reads it (play.ts skillsOf): the rules set's skill, else the class's. */
 export function situationScale(rules: readonly Record<string, unknown>[], klass: Record<string, unknown> | null): SituationScale {
-  const skills = isRecord(klass?.skills) ? klass.skills : {};
   const listed = (Object.assign({}, ...rules) as Record<string, unknown>).skills;
   return (id) => {
     const def = (Array.isArray(listed) ? listed : []).filter(isRecord).find((s) => s.id === id);
-    return def ? { die: def.die ?? skills.die, rollMode: def.rollMode ?? skills.rollMode } : classSkillScale(skills, id);
+    return def ? everyonesScale(def, klass) : classSkillScale(klass?.skills, id);
   };
 }
 
