@@ -32,6 +32,17 @@
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
+/* The row of a power still to pick: its words start where a row's star does. */
+.prepared-spell--owed {
+  gap: var(--space-3);
+  padding-inline-start: var(--space-2);
+}
+
+.prepared-spell--owed > :is(.button-primary, .button-secondary) {
+  flex: none;
+  inline-size: auto;
+}
+
 /* The row's tap: from the icon to the embers. */
 .prepared-spell__open {
   display: flex;
