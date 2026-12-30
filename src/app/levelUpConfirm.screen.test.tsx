@@ -253,10 +253,11 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Reed charms, roll' }));
     const picker = screen.getByRole('dialog', { name: 'Reed charms: 1 more at level 4' });
     expect(picker.textContent).not.toMatch(/\b(pick|choose)/i);
-    expect(within(picker).getByText('Roll d3, then tap the row.')).toBeTruthy();
+    // The roll alone: "then tap the row" is creation's (#2457).
+    expect(within(picker).getByText('Roll d3')).toBeTruthy();
     expect(picker.textContent).not.toContain('to go');
     await user.click(within(picker).getByRole('button', { name: 'Done' }));
-    expect(await tipSays('Roll d3, then tap the row.')).toBeTruthy();
+    expect(await tipSays('Roll d3')).toBeTruthy();
     // Names only: the pack's short line stands nowhere in the rows.
     expect(picker.textContent).not.toContain('of the fen.');
     await closeTip(user);
@@ -272,7 +273,7 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(picker).getByRole('radio', { name: /^3 Knot charm/ }));
     await user.click(within(picker).getByRole('radio', { name: /^2 Dry boots/ }));
     expect(within(picker).getByRole('radio', { name: /^2 Dry boots/ }).getAttribute('aria-checked')).toBe('true');
-    expect(picker.querySelector('.level-up__foot-say')).toBeNull();
+    expect(picker.querySelector('.level-up__left-say')).toBeNull();
     await user.click(within(picker).getByRole('button', { name: 'Done' }));
     expect(within(sheet).getByRole('button', { name: 'Reed charms: Dry boots, change' })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));

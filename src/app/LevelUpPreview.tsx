@@ -29,7 +29,7 @@ import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { AVERAGE_LINE, AverageStepper, EntryPanel } from '../ui/creation.tsx';
+import { AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
@@ -117,7 +117,7 @@ export function LevelUpSheet({
             text={picks.hp.text}
             touched={picks.hp.touched}
             caption={hpWorkedLine(picks.hp.text, hp.rule)}
-            untouchedLine={[`${AVERAGE_LINE}. Type what you rolled.`, hpAverageLine(hp.average, hp.rule)].filter(Boolean).join(' ')}
+            untouchedLine={hpAverageLine(hp.average, hp.rule)}
             onChange={setHp}
             onStep={(by) => {
               const range = diceRange(hp.rule.dice) ?? { min: 1, max: 999 };
@@ -160,9 +160,13 @@ export function LevelUpSheet({
       <ListRow
         key={a.key}
         title={
-          <>
-            {a.name} <span className="level-up__tag">{a.tag}</span>
-          </>
+          <span className="level-up__ability">
+            <span>
+              {a.name} <span className="level-up__tag">{a.tag}</span>
+            </span>
+            {/* What changes, beside the name where it fits, else on a line under it (#2457). */}
+            {a.change && <strong className="level-up__change">{a.change}</strong>}
+          </span>
         }
         sub={
           a.uses && !a.sub ? (
@@ -173,7 +177,6 @@ export function LevelUpSheet({
             sub
           )
         }
-        {...(a.change ? { value: a.change } : {})}
         onOpen={() => setReading(a)}
         openLabel={`${a.name}, ${a.tag.toLowerCase()}${a.change ? `, ${a.change}` : ''}`}
         action="Read"

@@ -2253,7 +2253,6 @@ function CreateCharacterSteps({
                   touched={!hpLeftAverage}
                   caption={worked}
                   untouchedLine={hpAverage !== null ? hpAverageLine(hpAverage, hpRule) : ''}
-                  unsaid
                   onChange={(text) => {
                     setHpTouched(true);
                     setHp(text);

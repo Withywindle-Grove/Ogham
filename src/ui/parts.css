@@ -2125,6 +2125,12 @@ details[open] > summary > .disclosure::before {
   flex: none;
 }
 
+/* A button of words never touches the row's lines (#2457): in the row's middle, 4 px at least over and under it. */
+.button-secondary.list-row__action {
+  align-self: center;
+  margin-block: var(--space-1);
+}
+
 /* The icon column variant (the Reminders sheet, page 16 T6): the icon alone in a 28 px column, centred on the text
    block; the name bold over its muted line. */
 .list-row__icon {

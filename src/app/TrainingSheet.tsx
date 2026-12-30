@@ -189,7 +189,6 @@ export function TrainingSheet({
                     label="Weeks"
                     text={weeks.text}
                     touched={weeks.touched}
-                    untouchedLine="Average. Type what you rolled."
                     caption={alone && rule.alone && rule.alone.weeksTimes !== 1 ? `Your roll, × ${figure(rule.alone.weeksTimes)} alone: ${read.weeks} weeks.` : 'Your roll.'}
                     onChange={(t) => {
                       setMissing(null);

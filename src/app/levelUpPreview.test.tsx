@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The level-up preview's screen (the level-up loop, LU11, #833; Seam 3; page 75, frames 75-E1, E2, E3 and RA). An
 // invented class and setting only (hard rule 2). In plain words:
-//   1. 75-E1: the sheet for Wren at level 4: the roll on the average and saying so, What changes as a book table with
+//   1. 75-E1: the sheet for Wren at level 4: the roll on the average, said to a screen reader alone, What changes as a book table with
 //      its source, a New ability and a Changed one each with Read, one choice to make, and the foot saying what is
 //      left; Confirm stays tappable and says what is left, in the pop-up from Confirm (#1406, 92-8).
 //   2. 75-E2: the roll typed and the knack picked in creation's picker: the hit points follow the roll, the choice row
@@ -77,7 +77,9 @@ describe('the level-up preview (75-E1 to E3)', () => {
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
     expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '3');
-    expect(within(sheet).getByText(/^Average\. Type what you rolled\./)).toBeTruthy();
+    // Only a screen reader hears that it is the average (std-25, #2457); left alone, the roll is still to be made.
+    expect(within(sheet).queryByText(/^Average|Type what you rolled/)).toBeNull();
+    expect(within(sheet).getByText('Starts at the average.').className).toBe('visually-hidden');
     expect(within(sheet).getByText('Hit points 22 → 25')).toBeTruthy();
     const table = within(sheet).getByRole('table', { name: 'What changes at level 4' });
     expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Hit dice3d64d6', 'Attack23']);
@@ -103,6 +105,7 @@ describe('the level-up preview (75-E1 to E3)', () => {
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
     await user.click(within(sheet).getByRole('button', { name: 'Lower Hit points rolled' }));
+    expect(within(sheet).queryByText('Starts at the average.')).toBeNull();
     expect(within(sheet).getByText('Hit points 22 → 24')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Fen knack, choose' }));
     const picker = screen.getByRole('dialog', { name: 'Fen knack' });

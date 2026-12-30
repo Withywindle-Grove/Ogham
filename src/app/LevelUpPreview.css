@@ -88,6 +88,26 @@
   display: flex;
 }
 
+/* An ability's name and mark, then what changes at the row's right; where they do not fit one line, what changes stands
+   under the name (#2457). A name breaks between its words, and inside one only when that word is wider than the row. */
+.level-up__ability {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.level-up__ability > * {
+  min-inline-size: 0;
+}
+
+.level-up__change {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 /* New or Changed beside an ability's name (75-E1): its word in a hairline box, in the info ink. */
 .level-up__tag {
   display: inline-block;

@@ -103,10 +103,13 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(within(sheet).getByRole('button', { name: 'Mentor: Dame Orrin. Change' }).textContent).toContain('Lantern Warden, level 7. The Fenwatch keep');
     expect(within(sheet).getByText('Roll 1d4, then enter it.')).toBeTruthy();
     expect((within(sheet).getByLabelText('Weeks') as HTMLInputElement).value).toBe('2');
-    expect(within(sheet).getByText('Average. Type what you rolled.')).toBeTruthy();
+    // Only a screen reader hears that it is the average, until it is touched (std-25, #2457).
+    expect(within(sheet).queryByText(/^Average|Type what you rolled/)).toBeNull();
+    expect(within(sheet).getByText('Starts at the average.').id).toBe(within(sheet).getByLabelText('Weeks').getAttribute('aria-describedby'));
     expect(within(sheet).getByText('2 weeks at level 4 × 50 herons a week')).toBeTruthy();
     expect(within(sheet).getByText('400 herons')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Raise Weeks' }));
+    expect(within(sheet).queryByText('Starts at the average.')).toBeNull();
     expect(within(sheet).getByText('3 weeks at level 4 × 50 herons a week')).toBeTruthy();
     expect(within(sheet).getByText('600 herons')).toBeTruthy();
     expect(within(sheet).getByText(/From Wren’s purse \(840 herons\), when the GM allows it\./)).toBeTruthy();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The Weather sheet (S10; st-3, wr-1; page 16, T6), drawn on its own. Invented fixtures only: the "Fen sky" table.
-//   The GM's sheet while a roll is due (#1677; 97-G10) draws the weather table with "Roll d8, then tap the row." and an
+//   The GM's sheet while a roll is due (#1677; 97-G10) draws the weather table with "Roll d8" and an
 //   Effect column; every row is a tap, and the sheet has no accent (sa-1: its one action is a row).
 //   Once the weather is in (97-G8), the GM's sheet says each effect in plain words, how long it lasts and what was
 //   rolled; Change weather turns it to the table, the row in now marked, and a tap changes it.
@@ -68,12 +68,12 @@ function sheet(user: CurrentUser, shown: WeatherView, handed = tables()) {
 }
 
 describe('the Weather sheet (S10)', () => {
-  // Purpose (SB6; 97-G10; st-3): the GM's roll is entered on the table itself, "Roll d8, then tap the row."; each row is
+  // Purpose (SB6; 97-G10; st-3): the GM's roll is entered on the table itself, "Roll d8"; each row is
   // a tap that names its effects ("None" for none), under the heads Weather and Effect; the foot says when it is rolled;
   // no title is drawn and the sheet has no accent of its own (sa-1); who rolls is behind an ⓘ (#1133 C-49).
   it('the GM gets the table while the roll is due: every row a tap with its effect, no title, no accent', () => {
     const s = sheet(gm, view('due'));
-    expect(s.getByText('Roll d8, then tap the row.')).toBeTruthy();
+    expect(s.getByText('Roll d8')).toBeTruthy();
     const rows = within(s.getByRole('group', { name: 'Fen sky' })).getAllByRole('radio');
     expect(rows.map((row) => [row.querySelector('.option-row__name')!.textContent, row.querySelector('.option-row__summary')!.textContent])).toEqual([
       ['Clear', 'None'],
@@ -125,7 +125,7 @@ describe('the Weather sheet (S10)', () => {
     cleanup();
     s = sheet(gm, waiting);
     expect(s.queryByRole('button', { name: 'Which season?' })).toBeNull();
-    expect(s.getByRole('button', { name: words }).closest('.weather-sheet__roll')!.textContent).toContain('Roll d8, then tap the row.');
+    expect(s.getByRole('button', { name: words }).closest('.weather-sheet__roll')!.textContent).toContain('Roll d8');
   });
 
   const drizzle = { id: 'w', tableId: 'fen-sky', roll: '4', result: 'Drizzle', tags: ['wet'], version: 1 } as unknown as WeatherRoll;

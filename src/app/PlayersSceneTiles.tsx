@@ -12,6 +12,7 @@ import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { SUGGEST_ICONS } from '../modules/expedition/suggestionRows.ts';
 import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { useAccentTaken } from './accentTurn.tsx';
 import { WeatherDice } from './WeatherCard.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
@@ -177,14 +178,16 @@ export function PlayersTopTiles({
  * Quest, Adventure, Move on. Quest opens the hooks and the rumours this player was given; it stands where the Scene has the
  * player's notices (their own, or the GM's view of it). Adventure opens the packs' rules for adventuring, with the
  * player's own chances over a rule. Move on stands where something can be suggested, on an expedition only (scn-8): it opens
- * its three small tiles, a sheet each, and moves nobody. `accent`: false while something else holds the screen's one accent. `initials`: the letters of each circle on the page
+ * its three small tiles, a sheet each, and moves nobody. It is quiet while a card on
+ * the page has the main color (accentTurn.tsx). `initials`: the letters of each circle on the page
  * (two where the first clash, mc-5), for the player's own over a rule.
  */
-export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string>; accent: boolean }) {
+export function PlayersBottomTiles({ db, userId, campaignId, initials }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string> }) {
   const [open, setOpen] = useState<'quest' | 'adventure' | null>(null);
   const quest = useContext(PlayersNoticesContext)?.quest;
   const own = useContext(OwnCharacterContext);
   const moveOn = useContext(PlayersSuggestionsContext);
+  const taken = useAccentTaken();
   const close = () => setOpen(null);
   const count = 1 + (quest ? 1 : 0) + (moveOn ? 1 : 0);
   return (
@@ -202,7 +205,7 @@ export function PlayersBottomTiles({ db, userId, campaignId, initials, accent }:
           />
         )}
         <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="rules" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
-        {moveOn && <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={moveOn.choosing} onClick={() => moveOn.setChoosing(!moveOn.choosing)} />}
+        {moveOn && <RaisedTile look={taken ? 'quiet' : 'accent'} icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={moveOn.choosing} onClick={() => moveOn.setChoosing(!moveOn.choosing)} />}
         {/* In the same row of tiles, so that the words of both lines are one size (97-Q5). */}
         {moveOn?.choosing && (
           <div className="raised-tiles__under" role="group" aria-label="Move on">

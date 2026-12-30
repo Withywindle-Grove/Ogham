@@ -131,7 +131,7 @@ for (const size of SIZES) {
       // Purpose 3 (86-A4; lu-36).
       test('the XP tab with messy data', async ({ page }) => {
         const pop = await openResolve(page, 'foesXp=messy');
-        await expect(pop.getByText('Average of 1d4. Set it to how many.')).toBeVisible();
+        await expect(pop.getByText(/Set it to how many/)).toHaveCount(0);
         await expect(pop.getByText('Bartholomew Reedwater-Finch of the Lower Fens')).toBeVisible();
         await expect(pop.getByText('1,248,750')).toBeVisible();
         await expect(pop.getByText('No XP in the pack', { exact: true })).toBeVisible();

@@ -16,6 +16,7 @@ import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { RuleBook } from '../ui/RuleBook.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
+import { useAccentTurn } from './accentTurn.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { GmNoticeSource, type GmNotice } from './gmNotices.tsx';
@@ -43,8 +44,9 @@ function Line({ name, words }: { name: string; words: string }) {
 
 /** The night asks what came: the encounter, or nothing (97-G95). */
 export function NightAsk({ check, onEncounter, onQuiet }: { /** The place's check, once for the night; null: none. */ check: string | null; onEncounter: () => void; onQuiet: () => void }) {
+  const { turn } = useAccentTurn(true, true);
   return (
-    <div className="night">
+    <div ref={turn} className="night">
       <div className="night__buttons">
         <button type="button" className="button-secondary" onClick={onEncounter}>
           <Icon name={ENCOUNTER_MARK} size={28} />

@@ -149,7 +149,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const which = await hitOnTurn3(user);
     await user.click(which.getByRole('button', { name: /^Abbey/ }));
     const abbey = within(await screen.findByRole('dialog', { name: 'Abbey' }));
-    expect(abbey.getByText('Roll d6, then tap the row.')).toBeTruthy();
+    expect(abbey.getByText('Roll d6')).toBeTruthy();
     await user.click(abbey.getByRole('radio', { name: /Reed cutters/ }));
     await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
     const setRoll = world.tables.events.filter((e) => e.type === 'check.setRoll');

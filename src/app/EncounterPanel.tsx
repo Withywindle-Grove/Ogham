@@ -13,6 +13,7 @@ import type { EncounterResult } from '../modules/expedition/encounterResults.ts'
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { WordsWithDice } from '../ui/StatWords.tsx';
+import { useAccentTurn } from './accentTurn.tsx';
 import type { BookDetail } from './BookDetail.tsx';
 import { CreatureBox } from './CreatureBox.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -89,6 +90,7 @@ export function EncounterPanel({
     if (ended > 0 && lines > 0) foot.current?.scrollIntoView?.({ block: 'nearest' });
   }, [ended, lines]);
   const answered = loop !== null && loop.results !== null;
+  const { turn } = useAccentTurn(!inPopUp, true);
   const start = !answered && loop && (
     <button type="button" className="button-primary" aria-haspopup="dialog" onClick={loop.onStart}>
       <Icon name={ENCOUNTER_MARK} size={24} />
@@ -96,7 +98,7 @@ export function EncounterPanel({
     </button>
   );
   return (
-    <section className="encounter-panel" aria-label={spoken}>
+    <section ref={turn} className="encounter-panel" aria-label={spoken}>
       <div className="encounter-panel__head">
         <h3 className="encounter-panel__name">{name}</h3>
         {(eye || rules) && (

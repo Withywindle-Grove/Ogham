@@ -23,6 +23,7 @@ import { WithInfo } from '../ui/WithInfo.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
+import { useAccentTurn } from './accentTurn.tsx';
 
 /** What the GM's device reads from the pack for a buy or sell request (WaitingForYou, from the campaign's setting). */
 export interface TradeView {
@@ -279,12 +280,13 @@ export const waitsForReply = (r: Request): boolean =>
  */
 export function PricedAnswerCard({ request, words, onReply, accent = true }: { request: Request; words: string; onReply: (accept: boolean) => void; accent?: boolean }) {
   const sell = request.answer?.kind === 'offer';
+  const { turn, mine } = useAccentTurn(accent && !sell);
   const note = request.answer && 'note' in request.answer ? request.answer.note : '';
   if (!sell) {
     const prompt = readBuyPrompt(request.prompt);
     const price = request.answer && 'price' in request.answer ? request.answer.price : '';
     return (
-      <article className="request request--answered request--for-you" aria-label="The GM's answer">
+      <article ref={turn} className="request request--answered request--for-you" aria-label="The GM's answer">
         <p className="request__title">For you</p>
         <div className="request__offer">
           <span className="request__mark" aria-hidden="true">
@@ -298,7 +300,7 @@ export function PricedAnswerCard({ request, words, onReply, accent = true }: { r
           </div>
         </div>
         <div className="pack__actions request__reply">
-          <StackedButton icon="two-coins" label="Buy it" variant={accent ? 'primary' : 'secondary'} onClick={() => onReply(true)} />
+          <StackedButton icon="two-coins" label="Buy it" variant={mine ? 'primary' : 'secondary'} onClick={() => onReply(true)} />
           <StackedButton icon="cancel" label="Leave it" onClick={() => onReply(false)} />
         </div>
       </article>
