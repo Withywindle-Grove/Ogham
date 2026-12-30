@@ -1,7 +1,7 @@
 // The GM's page of a town for the layout checks (#2246; docs/specs/town.md, TWN3), only with ?as=gm&townPage=…: an invented
 // lake town with its map, its people, a gang, a boxed rule and its watch, two of its rows shown; the party stands there on
 // an expedition. Invented names and words only (hard rule 2).
-//   ?townPage=town | inn | trade   where the party stands: the town itself, its inn, its smithy;
+//   ?townPage=town | inn | trade | road   where the party stands: the town itself, its inn, its smithy, a road out (#2254);
 //   &map=none         the town has no map: the Places tile (twn-16);
 //   &offers=none      no shop and no service in the town (twn-18);
 //   &read=wait|fail   the pack's places never come (loading), or can't be read;
@@ -23,6 +23,7 @@
 //   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
 //                     player), &read=fail: the place can't be read.
 // The big map's own settings: layoutTownMap.ts (#2250). Those of the shops and services: layoutTownTrade.ts (#2256).
+// What stands over the card, `&rest=` and `&asks=`: layoutTownNotices.ts.
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -32,6 +33,7 @@ import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { addTownPeople, morePlaces, setTownMap, TOWN_PINS } from './layoutTownMap.ts';
+import { LAKE_COINS, townNotices } from './layoutTownNotices.ts';
 import { holdNames, thatSell, tradeRules } from './layoutTownTrade.ts';
 import { showInTown } from './showInTown.ts';
 import { crabPng } from './shownPictures.ts';
@@ -113,7 +115,7 @@ function placesOf(query: URLSearchParams) {
         },
       },
     },
-    { id: 'lake-stair', name: 'The Ferry Stair', key: '7', type: 'location', parentId: 'lake-town', gm: { text: { blocks: [{ id: 'stair', p: 'Nine wet steps and a rope.' }] } } },
+    { id: 'lake-stair', name: 'The Ferry Stair', key: '7', type: 'location', parentId: 'lake-town', wayOut: true, gm: { text: { blocks: [{ id: 'stair', p: 'Nine wet steps and a rope.' }] } } },
     ...thatSell(query, morePlaces(query)),
     { id: 'lake-tower', name: 'The Leaning Light', type: 'location', parentId: 'lake-shore', gm: { text: { blocks: [{ id: 'light', p: 'A tower on the shore, one floor of it under water.' }] } } },
   ];
@@ -141,7 +143,7 @@ const NIGHT_ROWS = [
 ];
 const LONG_ROWS = Array.from({ length: 20 }, (_, i) => ({ min: i + 1, max: i + 1, result: i % 4 === 0 ? `[[mark:b|The Lamp-eaters of the Seventh Landing]] quarrel over a lantern that none of them can lift, and each wants the party to judge (${i + 1})` : `A bell rings ${i + 1} times, and the whole street counts aloud`, ...(i % 4 === 0 ? { statBlockId: 'lamp-eater', count: '1d6' } : {}) }));
 
-const AT = { town: 'lake-town', inn: 'lake-inn', trade: 'lake-smithy' } as const;
+const AT = { town: 'lake-town', inn: 'lake-inn', trade: 'lake-smithy', road: 'lake-stair' } as const;
 
 /** Adds the town and sends the party there, by the GM's own commands. */
 export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign: string; gm: string }, query: URLSearchParams): Promise<void> {
@@ -154,6 +156,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   for (const place of places) entry('location', place);
   const trade = tradeRules(query);
   if (trade) entry('rulesSet', trade);
+  if (query.get('asks')) entry('rulesSet', LAKE_COINS);
   const checks = CHECKS[query.get('checks') ?? ''];
   if (checks) {
     const long = query.get('checks') === 'long';
@@ -169,6 +172,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   const was = (await world.db.auth.getUser()).data.user?.id;
   world.signInAs(gm);
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
+  townNotices(world, String(world.tables.actors.find((a) => a.campaign_id === campaign && String(a.name).startsWith('Wren'))!.id), query);
   addTownPeople(world, campaign, query);
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
   // The town first, so that it is in the campaign with its map, then the place in it where the party stands.

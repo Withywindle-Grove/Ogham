@@ -8,6 +8,7 @@
 //   Behind both: the big map with its key, or the list Places; a tap on a place opens its page (#2250; twn-57), where
 //   "Move all here" brings the characters who are elsewhere (twn-65).
 //   The action tiles (TownTrade.tsx, #2256): Shops and Services (twn-18); at a place that sells something, a tile for it.
+//   A road that the pack marks a way out has Start expedition there (TownWayOut.tsx, #2254; M63), between expeditions.
 //   The full tiles at the right: people, groups, rules, then the watch (twn-7; r32).
 // Not in a town (twn-2, twn-5, twn-8): Caller, marching order, light, Rules, Next turn, Move on. On an expedition the way
 // on is the caller's ask, or a place outside the town read ahead and Relocate. What a tap opens is drawn as on the Scene.
@@ -47,15 +48,17 @@ import { EditPiece } from './PlaceCard.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import { meetablesAt } from './placeMeet.ts';
 import { NIGHT_WORDS } from './restWords.ts';
+import { START_EXPEDITION } from './StartExpedition.tsx';
 import { useSceneMover, type MoveRequest } from './sceneMove.tsx';
 import { registry } from './services.ts';
 import { commonOf } from './townOffers.ts';
-import { GreyTiles, useWatchTile } from './TownTiles.tsx';
+import { GreyTiles, TOWN_UNREAD, TownUnread, useWatchTile } from './TownTiles.tsx';
 import { GmTownTrade } from './TownTrade.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import { useTownMapTile } from './townMapTile.tsx';
 import { TownEncounterSheet, useTownEncounter } from './TownEncounter.tsx';
 import { useTownRead } from './townRead.ts';
+import { useStartFromTown, WayOutTile } from './TownWayOut.tsx';
 import { useGmTownMap } from './useGmTownMap.tsx';
 import { useTownPack } from './useTownPack.ts';
 import { usePhone } from './useWide.ts';
@@ -93,7 +96,6 @@ export interface GmTownPageProps {
   onChanged: () => void;
 }
 
-export const TOWN_UNREAD = 'Couldn’t read this place. Check your connection and try again.';
 const NO_ENCOUNTER_BETWEEN = 'Encounters run during an expedition: open ⋯ and tap Start expedition.';
 const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
 const NO_PIECES: Piece[] = [];
@@ -214,6 +216,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     return false;
   };
   const common = cardLines ? commonOf(cardLines.read, town, rules, place?.settlement?.size) : [];
+  const sceneMover = useSceneMover();
+  const start = useStartFromTown();
   const townMap = useGmTownMap({
     db,
     user,
@@ -227,12 +231,12 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     moveParty: between ? null : moveParty,
     common,
     regionalTables,
+    onStart: start,
     explain: blocked.explain,
     onRead: read,
     onChanged,
   });
 
-  const sceneMover = useSceneMover();
   useGmScenePageGroup(group);
   // The Encounter tile: the town's own checks, and from there the encounter's own sheet.
   const townChecks = useTownEncounter({ db, user, campaignId: campaign.id, group, town, now: strip?.town ?? null, between, explain: blocked.explain, onChanged });
@@ -297,14 +301,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
       tiles={{ slot: tilesSlot, place: `${campaign.id}/${bookKey}`, more, onSheet }}
     />
   ) : (
-    fromPack && (
-      <div className="town-page__unread" role="alert">
-        <p>{TOWN_UNREAD}</p>
-        <button type="button" className="button-secondary" onClick={retry}>
-          Try again
-        </button>
-      </div>
-    )
+    fromPack && <TownUnread onRetry={retry} />
   );
 
   // The places up from the one shown. A town that nothing holds stands there itself, or its own places had no way in.
@@ -356,6 +353,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
         <div className="town-page__area" data-area="actions">
           {opening && <GreyTiles />}
           {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
+          {start && !away && !onTownsPage && cardData?.wayOut === true && <WayOutTile word={START_EXPEDITION} onTap={start} />}
         </div>
         <div className="town-page__area" data-area="card">
           {!phone && <GmNoticeTiles />}

@@ -18,6 +18,7 @@ import type { Db } from '../core/supabase.ts';
 import type { PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
 import type { PlayersMap } from '../modules/expedition/placeMap.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
+import { SUGGEST_ICONS } from '../modules/expedition/suggestionRows.ts';
 import type { PlaceInTown } from '../modules/expedition/townForPlayers.ts';
 import { loadTownNames, type TownName } from '../modules/expedition/townNames.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -27,7 +28,6 @@ import { Icon } from '../ui/icons.tsx';
 import { OfflineMark, SkeletonRows } from '../ui/parts.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { useLogVersion } from './campaignLog.tsx';
-import { TOWN_UNREAD } from './GmTownPage.tsx';
 import { PlayersMapCard } from './PlaceMap.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
@@ -38,7 +38,9 @@ import { PlayersTownMap } from './PlayersTownMap.tsx';
 import { usePlayersTownRest } from './PlayersTownRest.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import type { TownOffers } from './townOffers.ts';
-import { GreyTiles } from './TownTiles.tsx';
+import { TownSuggestPlace } from './TownSuggestPlace.tsx';
+import { GreyTiles, TownUnread } from './TownTiles.tsx';
+import { SUGGEST_A_PLACE, WayOutTile } from './TownWayOut.tsx';
 import { PlayersTownTrade, type PlayersTownTradeProps } from './TownTrade.tsx';
 import { useWide } from './useWide.ts';
 import './GmTownPage.css';
@@ -157,12 +159,7 @@ export const PlayersTownUnread = ({ onRetry }: { onRetry: () => void }) => (
     top={null}
     card={
       <section className="players-page__card tile-surface" aria-label="Where you are">
-        <div className="town-page__unread" role="alert">
-          <p>{TOWN_UNREAD}</p>
-          <button type="button" className="button-secondary" onClick={onRetry}>
-            Try again
-          </button>
-        </div>
+        <TownUnread onRetry={onRetry} />
       </section>
     }
   />
@@ -180,7 +177,7 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   /** Null: not read yet since a change. */
   known: TownKnown | null;
   /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
-  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[] };
+  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
   /** For the action tiles (#2256): the setting's towns, the character whose page this is, and a new read of names that got no answer. */
   trade: Pick<PlayersTownTradeProps, 'rules' | 'character' | 'unread'>;
   /** Under the card: today's parts of a day's travel. */
@@ -200,7 +197,14 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   const rest = usePlayersTownRest({ db, user: moves.user, campaignId, character: trade.character, asPlayer: moves.asPlayer });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [listOpen, setListOpen] = useState(false);
-  const townMap = { db, campaignId, group, explain: blocked.explain, ...moves };
+  const [suggesting, setSuggesting] = useState(false);
+  const { suggests, ...ofTown } = moves;
+  const { id, ownerUserId } = trade.character;
+  const onSuggest = suggests && moves.townId !== null ? () => setSuggesting(true) : null;
+  // The road where they stand, by what they were sent of it: a hidden one says nothing.
+  const at = moves.people.find((person) => person.id === id)?.at ?? null;
+  const onRoad = at !== null && moves.names.some((name) => name.key === at && name.wayOut);
+  const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
   const top = map ? (
@@ -226,7 +230,12 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
         group={group}
         own={rest}
         top={top}
-        actions={<PlayersTownTrade db={db} campaignId={campaignId} {...moves} {...trade} names={known && moves.names} explain={blocked.explain} />}
+        actions={
+          <>
+            <PlayersTownTrade db={db} campaignId={campaignId} {...ofTown} {...trade} names={known && moves.names} explain={blocked.explain} />
+            {onRoad && onSuggest && <WayOutTile icon={SUGGEST_ICONS.travel} word={SUGGEST_A_PLACE} onTap={onSuggest} />}
+          </>
+        }
         card={
           <>
             <PlayersPlaceCard {...card} here={{ placeId: place.placeId, name: place.name || 'Somewhere new' }} town={{ slot, userId, campaignId, mark: online ? null : <OfflineMark /> }}>
@@ -241,6 +250,18 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
         <BookFaces>
           <PlayersTownMap {...townMap} given={null} onClose={() => setListOpen(false)} />
         </BookFaces>
+      )}
+      {suggesting && moves.townId !== null && (
+        <TownSuggestPlace
+          db={db}
+          user={moves.user}
+          campaignId={campaignId}
+          character={{ id, campaignId, ownerType: 'user', ownerUserId, approval: 'approved', archived: false }}
+          group={group}
+          townId={moves.townId}
+          {...(moves.asPlayer ? { viewed: moves.asPlayer } : {})}
+          onClose={() => setSuggesting(false)}
+        />
       )}
       <BookFaces>{blocked.sheet}</BookFaces>
     </>

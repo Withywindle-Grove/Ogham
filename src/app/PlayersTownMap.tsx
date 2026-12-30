@@ -26,10 +26,12 @@ export interface PlayersTownMapProps {
   explain: ReturnType<typeof useBlockedSheet>['explain'];
   /** The map as its card gives it; null: the list Places. */
   given: TownMapGiven | null;
+  /** Opens Suggest a place, once the map has closed (#2255); null: none may be sent now. */
+  onSuggest?: (() => void) | null;
   onClose: () => void;
 }
 
-export function PlayersTownMap({ db, user, campaignId, group, townId, names, people, reader, asPlayer, explain, given, onClose }: PlayersTownMapProps) {
+export function PlayersTownMap({ db, user, campaignId, group, townId, names, people, reader, asPlayer, explain, given, onSuggest = null, onClose }: PlayersTownMapProps) {
   const picks = useTownPicks(reader, campaignId, townId ?? '');
   const isOwn = (person: TownPerson) => person.ownerUserId === reader;
   const own = people.filter(isOwn);
@@ -48,7 +50,11 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
     if (goers.every((person) => person.at === target.key)) return explain(alreadyThere(goers), '', button);
     void mover.move(goers, target.key, button);
   };
-  const foot = <TownMoveOn moving={mover.moving} onTap={moveOn} />;
+  const suggest = onSuggest && (() => {
+    onClose();
+    onSuggest();
+  });
+  const foot = <TownMoveOn moving={mover.moving} onTap={moveOn} onSuggest={suggest} />;
 
   if (!given) return <TownPlacesSheet lines={lines.places} picked={target?.key ?? null} circles={circles} foot={foot} onPlace={(line) => setPicked(line.key)} onClose={onClose} />;
   return (

@@ -72,6 +72,22 @@ describe('a rest on a player’s page of a town', () => {
     await waitFor(() => expect(screen.queryByText(/You rest until/)).toBeNull());
   });
 
+  // Purpose (L9): the page is open while the GM moves the clock past the dawn. The tile of the rest gives way to what the night gave.
+  it('wakes the character on the open page when the dawn comes', async () => {
+    const m = await atBed(s.ctx);
+    await hurt(s.ctx, m, 2);
+    await rests(s.ctx, m, 'sleep');
+    await open('playerA');
+    await within(page()!).findByRole('group', { name: 'You rest until dawn, day 4' });
+    await act(async () => {
+      await clockTo(s.ctx, m, dawn(1));
+      // The page on this device is the player's again before it reads.
+      await s.signIn('playerA');
+    });
+    await within(page()!).findByRole('region', { name: WAKES });
+    expect(screen.queryByText(/You rest until/)).toBeNull();
+  });
+
   // Purpose (M128): after the dawn the page says what the night gave; Heal gives it, the tile goes, and Undo brings it back.
   it('says what the night gave, and heals', async () => {
     const m = await woken(s.ctx, 2);

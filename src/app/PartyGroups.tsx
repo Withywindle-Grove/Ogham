@@ -890,6 +890,7 @@ export function PartyGroups({
           townId: townId ?? null,
           names: (here ? townId && townScene?.town.names?.get(townId) : groupTownNames?.get(n)) || [],
           people: here ? peopleInTown(townScene?.town.where, townId) : [],
+          suggests: here !== null && !expedition,
         }}
         trade={{ rules: townRules, character: { id: who, campaignId: campaign.id, ownerUserId: me, name: marchers.find((m) => m.id === who)?.name ?? '' }, unread: here ? null : groupNamesUnread }}
       />

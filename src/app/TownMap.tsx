@@ -24,6 +24,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import { goersOf, type TownPicks } from './townPicks.ts';
+import { SUGGEST_A_PLACE } from './TownWayOut.tsx';
 import './TownMap.css';
 
 type Explain = ReturnType<typeof useBlockedSheet>['explain'];
@@ -235,10 +236,15 @@ export function useTownMover({ db, user, campaignId, picks, explain, onMoved }: 
   return { moving, move };
 }
 
-/** Move on, a player's: the foot of the map and of Places. */
-export function TownMoveOn({ moving, onTap }: { moving: boolean; onTap: (button: Element) => void }) {
+/** Move on, a player's: the foot of the map and of Places; at its left Suggest a place, where one may be sent (#2255). */
+export function TownMoveOn({ moving, onTap, onSuggest = null }: { moving: boolean; onTap: (button: Element) => void; onSuggest?: (() => void) | null }) {
   return (
     <div className="dialog__actions">
+      {onSuggest && (
+        <button type="button" className="button-secondary" onClick={onSuggest}>
+          {SUGGEST_A_PLACE}
+        </button>
+      )}
       <button type="button" className="button-primary" aria-busy={moving || undefined} onClick={(event) => onTap(event.currentTarget)}>
         <StepIcon name="travel" size={24} />
         Move on

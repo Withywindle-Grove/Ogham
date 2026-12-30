@@ -598,7 +598,7 @@ describe("the sleeping group's page", () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep, town: null }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -638,7 +638,7 @@ describe('what cannot run while the group sleeps', () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, town: null }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -726,7 +726,7 @@ describe('what cannot run while the group sleeps', () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, town: null }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>

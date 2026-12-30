@@ -18,7 +18,7 @@
 // mirrors: private.scene_part_town from 20270102001250_town_2248_name_and_map.sql
 // mirrors: private.scene_parts_town_known from 20270102000270_town_2247_players_read.sql
 // mirrors: private.town_mark from 20270102000270_town_2247_players_read.sql
-// mirrors: private.town_names_in from 20270102001420_town_2256_inn_named.sql
+// mirrors: private.town_names_in from 20270102001510_town_2254_suggest_way_out.sql
 import { offersOf } from '../../modules/expedition/townFields.ts';
 
 type Row = Record<string, unknown>;
@@ -157,11 +157,12 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     );
     return parts.namesOf(withOpen(town, [...new Set(theirs.map((s) => keyNow(town, String(s.spot))))]));
   };
-  /** The key `lodging` of private.town_names_in: a place named by its own eye, by the part of its entry that players read. */
-  const hasLodging = (town: Row, name: Row): boolean => {
+  /** The keys `lodging` and `way_out` of private.town_names_in: a place named by its own eye, by the part of its entry that players read. */
+  const marksOf = (town: Row, name: Row): Row => {
     const key = String(name.entry_key);
     const entry = name.listed === true && name.common !== true && key.startsWith('place:') && town.pack_id ? parts.entryNow(town.pack_id, key.slice('place:'.length)) : undefined;
-    return !!entry && offersOf(entry.data as Row).includes('lodging');
+    const data = entry?.data as Row | undefined;
+    return { ...(data && offersOf(data).includes('lodging') ? { lodging: true } : {}), ...(data?.wayOut === true ? { way_out: true } : {}) };
   };
   const gmName = (town: Row, key: string | null) => {
     const entry = key?.startsWith('place:') ? parts.entryNow(town.pack_id, key.slice('place:'.length)) : undefined;
@@ -275,7 +276,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       town_known: {
         mark,
         where,
-        names: towns.flatMap((town) => namesTo(town, reader).map((n) => ({ town_id: town.id, ...n, ...(hasLodging(town, n) ? { lodging: true } : {}) })).sort((a, b) => order(a).localeCompare(order(b)))),
+        names: towns.flatMap((town) => namesTo(town, reader).map((n) => ({ town_id: town.id, ...n, ...marksOf(town, n) })).sort((a, b) => order(a).localeCompare(order(b)))),
         rows: parts.rowsOf(campaign, reader, left),
       },
     };

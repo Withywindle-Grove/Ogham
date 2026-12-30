@@ -54,7 +54,7 @@ export async function loadTownRest(db: Db, { userId, campaignId, who, player }: 
 export function RestingTile({ rest, time }: { rest: TownRest; time: TownTime }) {
   const words = `You rest until ${endWords(rest.ends, time)}`;
   return (
-    <div className="notice-tile raised-tile--glowing" role="group" aria-label={words}>
+    <div className="notice-tile raised-tile--glowing resting" role="group" aria-label={words}>
       <div className="notice-tile__head">
         <span className="notice-mark">
           <Icon name="night-sleep" size={36} />

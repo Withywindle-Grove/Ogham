@@ -22,6 +22,7 @@ import type { TownMapGiven } from './PlaceMap.tsx';
 import { registry } from './services.ts';
 import { alreadyThere, MoveHere, OFFLINE, TownMapPopup, TownPlacesSheet, useTownMover, type TownCircles, type TownPerson } from './TownMap.tsx';
 import { useOnline } from '../ui/creation.tsx';
+import { StartFoot } from './TownWayOut.tsx';
 import { goersOf, useTownPicks } from './townPicks.ts';
 import { whyNotUndone } from './undoWords.ts';
 
@@ -44,6 +45,8 @@ export interface GmTownMapProps {
   /** The setting's common shops and services here, for their eyes in the lists (#2256). */
   common: readonly CommonOne[];
   regionalTables?: Record<string, unknown> | undefined;
+  /** Start expedition, at the foot of the map and of Places (M64); null while it can't open. */
+  onStart: (() => void) | null;
   explain: ReturnType<typeof useBlockedSheet>['explain'];
   /** Opens a place's page. */
   onRead: (at: PackPlace) => void;
@@ -53,7 +56,7 @@ export interface GmTownMapProps {
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 
-export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, common, regionalTables, explain, onRead, onChanged }: GmTownMapProps) {
+export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, common, regionalTables, onStart, explain, onRead, onChanged }: GmTownMapProps) {
   const picks = useTownPicks(user.id, campaignId, townId ?? '');
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: () => moveParty === null, isOwn: () => false };
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onChanged });
@@ -193,6 +196,17 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
     return false;
   };
 
+  /** The foot: what stands open closes first, then the sheet opens. */
+  const startFoot = (close: () => void) =>
+    onStart && (
+      <StartFoot
+        onTap={() => {
+          close();
+          onStart();
+        }}
+      />
+    );
+
   return {
     /** The big map, in the place of the map's own pop-up (`PlaceMapPart`). */
     map: (given: TownMapGiven) => (
@@ -203,6 +217,7 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
         lines={keyLines}
         picked={picked}
         keyEye={keyEye}
+        foot={startFoot(given.onClose)}
         onPlace={(key) => {
           if (open(key)) given.onClose();
         }}
@@ -216,6 +231,7 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
         picked={picked}
         circles={circles}
         eyeOf={rowEye}
+        foot={startFoot(() => setListOpen(false))}
         onPlace={(line) => {
           if (open(line.key)) setListOpen(false);
         }}
@@ -240,11 +256,11 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
   };
 }
 
-function GmBigMap({ given, circles, lines, picked, keyEye, onPlace, onOpen }: { given: TownMapGiven; circles: TownCircles; lines: readonly TownLine[]; picked: string | null; keyEye: ReactNode; onPlace: (key: string) => void; onOpen: (open: boolean) => void }) {
+function GmBigMap({ given, circles, lines, picked, keyEye, foot, onPlace, onOpen }: { given: TownMapGiven; circles: TownCircles; lines: readonly TownLine[]; picked: string | null; keyEye: ReactNode; foot: ReactNode; onPlace: (key: string) => void; onOpen: (open: boolean) => void }) {
   useEffect(() => {
     onOpen(true);
     return () => onOpen(false);
   }, [onOpen]);
   const pins = (given.pins ?? []).map(({ locationId, x, y }) => ({ key: `place:${locationId}`, x, y }));
-  return <TownMapPopup source={given.source} place={given.place} lines={lines} pins={pins} picked={picked} circles={circles} keyEye={keyEye} mapEye={given.eye} onPlace={onPlace} onClose={given.onClose} onRetry={given.onRetry} />;
+  return <TownMapPopup source={given.source} place={given.place} lines={lines} pins={pins} picked={picked} circles={circles} keyEye={keyEye} mapEye={given.eye} foot={foot} onPlace={onPlace} onClose={given.onClose} onRetry={given.onRetry} />;
 }

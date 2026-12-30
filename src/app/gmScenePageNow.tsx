@@ -32,6 +32,8 @@ export interface GmSceneNow {
   encounter: EncounterNow;
   /** The groups whose night is open (SB26, #1805): what moves such a group, or changes who is in it, waits. */
   nights: readonly number[];
+  /** Start expedition can open now: the ⋯ menu has its row, and a town's page its ways in (#2254). */
+  depart: boolean;
   /** What a town's page works its encounter checks out from (#2277; TownEncounter.tsx); null while no such page stands. */
   town: TownNow | null;
 }
