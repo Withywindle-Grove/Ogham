@@ -184,7 +184,8 @@ async function userOf(person: Person): Promise<CurrentUser> {
 /**
  * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
  * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id (the
- * database applies a request once), up to four times. No client does this yet: #1512.
+ * database applies a request once), up to four times. The app's own connection does this by itself (deadlockFetch.ts,
+ * #1512); the test world's clients are plain.
  */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
   for (let attempt = 1; ; attempt += 1) {
