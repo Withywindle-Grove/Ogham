@@ -78,10 +78,12 @@ export function MarchingOrder({
   ownGroup = false,
   footer,
   dark = false,
+  lightsWait = false,
   player,
   menuPlace = null,
   callerApart = false,
   openTab,
+  onInvite,
 }: {
   db: Db;
   user: CurrentUser;
@@ -99,6 +101,8 @@ export function MarchingOrder({
   footer?: ReactNode;
   /** The group is in darkness (05: the "in darkness" symbol): each circle's label says "no light" (SC-g6-2, ruled B 2026-11-03). */
   dark?: boolean;
+  /** The GM's: the move's read is out, so the lights drawn may be a turn old: the "waiting" tag (#2357). */
+  lightsWait?: boolean;
   /**
    * The GM's view as the player (C15f, pg32-3): whose order this is, so the tiles show what that player sees (hit points
    * by the player's rules, statuses as a player reads them). What the GM may do here stays his.
@@ -116,6 +120,8 @@ export function MarchingOrder({
   callerApart?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview: their Player tab, or null where this viewer has none to open. */
   openTab?: (marcher: Marcher) => (() => void) | null;
+  /** The GM's: "Invite a player" under an empty order (#2381). */
+  onInvite?: () => void;
 }) {
   const blocked = useBlockedSheet();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
@@ -381,7 +387,14 @@ export function MarchingOrder({
       {blocked.sheet}
       {refusal.sheet}
       {rows.length === 0 ? (
-        <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
+        <>
+          <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
+          {gm && !split && onInvite && (
+            <button type="button" className="button-quiet marching__invite" onClick={onInvite}>
+              Invite a player ›
+            </button>
+          )}
+        </>
       ) : (
         <>
           {/* A split party: whose order it is, or in a player's own group who is elsewhere (PL6). */}
@@ -417,7 +430,7 @@ export function MarchingOrder({
               />
             </span>
           </ValueReturn>
-          {marchTap.waiting && <SyncTag waiting />}
+          {(marchTap.waiting || lightsWait) && <SyncTag waiting />}
           {/* Drawn out of the Scene's kept tab into the top row (cs-45). While the tab is hidden it does not show: its
               place is there only while the Scene is the tab (PlayerScreen.tsx, `sceneMenu`), so it goes with the tab and
               is never a dead ⋯. */}

@@ -64,13 +64,12 @@ export function partyXpOf(lines: readonly PartyXpLine[], sources: readonly XpSou
 
 /**
  * Whether treasure gives XP, and how much a gold piece gives (07 `xp.treasure.perGp`; 04 the campaign's `treasureXp`,
- * "Treasure gives XP"): the campaign's word when set, else the pack's perGp above 0. Given by the campaign where the
- * pack names no figure, a gold piece gives 1.
+ * "Treasure gives XP"). Only the pack's figure gives it: with none, or 0, treasure gives none whatever the campaign says
+ * (#2428, Francis, 28 Dec 2026: "Leave it out"). With a figure, the campaign's word turns it off or leaves it on.
  */
 export function treasureGivesXp(rules: XpRules, treasureXp: boolean | null): { gives: boolean; perGp: number } {
   const perGp = rules.treasurePerGp ?? 0;
-  const gives = treasureXp ?? perGp > 0;
-  return { gives, perGp: gives && perGp <= 0 ? 1 : perGp };
+  return { gives: perGp > 0 && treasureXp !== false, perGp };
 }
 
 /** The coin a treasure's worth is counted in for XP: the setting's gp, else its base coin, else its smallest. */

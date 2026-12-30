@@ -149,7 +149,7 @@ export interface PlayersTime {
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
   lights: PartyLight[];
-  /** loadPartyLightRows: every light row as stored (the GM's Light tile, GP5); absent where a reader made none. */
+  /** loadPartyLightRows: every light row as stored (the GM's marching order); absent where a reader made none. */
   lightRows?: CharacterLight[];
   /** loadGroupMembers. */
   members: GroupOf;
@@ -197,7 +197,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
   const time = parts.scene_time;
   if (!isObject(time)) return null;
   const rows = (name: string) => rowsOf(parts, name);
-  // The light rows read once: the lit lights are made from them, and the GM's Light tile reads them whole (GP5; review
+  // The light rows read once: the lit lights are made from them, and the GM's marching order reads them whole (GP5; review
   // of PR 1405, finding 10).
   const lightRows = rows('character_lights').map(toCharacterLight);
   return {

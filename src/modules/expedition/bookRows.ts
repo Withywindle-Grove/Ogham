@@ -8,6 +8,7 @@
 import { bookPictureAt, type BookPicture } from '../library/packArt.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { statNamesOf, type StatNames } from '../library/statLineWords.ts';
 import { creaturesNamed, MARK_ID, type CreaturesMet } from './placeCreatures.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
 
@@ -83,6 +84,8 @@ export interface BookRow<E> {
   named?: true;
   /** A box about a group: a gang, a guild, a society (`group`, #2242); the person of its tap may carry the mark. */
   group?: true;
+  /** What the stat block of each stat line in the box calls its figures, by the id the line names; none without one. */
+  statNames?: ReadonlyMap<string, StatNames>;
 }
 
 /** A picture of a place's book text (#2046), and the part of the text it stands in. */
@@ -104,6 +107,16 @@ const named = <E extends Entry>(entries: readonly E[], kind: string, id: string)
     kind,
     id,
   ) ?? null;
+
+/** The names of the stat blocks that a box's stat lines name, where a pack has them. */
+const statNamesIn = <E extends Entry>(block: RuleBlock, entries: readonly E[]): Map<string, StatNames> =>
+  new Map(
+    (block.kind === 'box' ? block.blocks : []).flatMap((line) => {
+      const id = line.kind === 'statLine' ? line.statBlockId : null;
+      const entry = id === null ? null : named(entries, 'statBlock', id);
+      return id !== null && entry ? [[id, statNamesOf(entry)] as const] : [];
+    }),
+  );
 
 /** Whether a treasure line of the place names this hoard (a hoard is the lines sharing its name, 07 §2). */
 const hasHoard = (place: Record<string, unknown>, name: string): boolean => list(place.treasure).some((t) => isObject(t) && isWords(t.hoard) && t.hoard.trim() === name);
@@ -168,8 +181,9 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
       const rawId = isWords(raw.id) ? raw.id.trim() : null;
       const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && !isDangerTap(raw.tap) ? rawId : null;
       if (rawId !== null) seen.add(rawId);
+      const names = statNamesIn(block, entries);
       const group = block.kind === 'box' && (raw.group === true || (tap?.kind === 'npc' && isGroup(tap.entry?.data)));
-      rows.push({ block, id, aloud: raw.aloud === true && ALOUD_ON.includes(block.kind), tap, ...(group ? { group } : {}) });
+      rows.push({ block, id, aloud: raw.aloud === true && ALOUD_ON.includes(block.kind), tap, ...(group ? { group } : {}), ...(names.size > 0 && { statNames: names }) });
     }
   }
   if (rows.length > 0 && !rows.some((r) => r.block.kind === 'source') && isWords(place.source)) {

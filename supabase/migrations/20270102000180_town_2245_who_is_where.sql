@@ -341,7 +341,7 @@ begin
   perform 1 from public.actors a where a.id = any (who) order by a.id for no key update;
   before_now := private.request_targets('character_settlements');
   if cardinality(before_now) > 0 then
-    return query select s.* from public.character_settlements s where s.id = any (before_now) and s.left_by is null and not s.undone;
+    return query select s.* from public.character_settlements s where s.id = any (before_now) and s.campaign_id = move_in_town.campaign and s.actor_id = any (who) and s.left_by is null and not s.undone;
     return;
   end if;
 

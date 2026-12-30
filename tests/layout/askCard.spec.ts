@@ -49,9 +49,9 @@ async function measure(page: Page) {
       tops: [price, label, toggle].map((b) => b.top + b.height / 2),
       order: [price.left, label.left, toggle.left],
       // Sitting C (C1, TW8g): the drawn pill sits near the card's edge (its end half reaches past it into the open
-      // card's padding, never past its border).
+      // tile's padding, never past the tile's edge: since #2461 the tile is the one box round what waits).
       pillGap: box(li).right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - track.right,
-      targetRoom: box(open).right - parseFloat(getComputedStyle(open).borderRightWidth) - toggle.right,
+      targetRoom: box(open.closest('.waiting-card__tile')!).right - toggle.right,
       // Never past the card's left edge either: a row too wide for its card would run out at the left.
       leftRoom: price.left - (box(li).left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)),
       priceToToggle: halves[0]!.left - price.right,

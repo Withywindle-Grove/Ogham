@@ -107,9 +107,10 @@ describe('what is in the way', () => {
     expect([plain!.words, plain!.locked]).toEqual(['walk, 10 minutes, locked', true]);
   });
 
-  // Purpose 4: "out of the harbour" only where the far end is outside the Area the party stands in; the Area itself is
-  // not outside.
-  it('says a way out of the Area', () => {
+  // Purpose 4: a far end outside the Area the party stands in names its own Area; one in no named Area says which Area the
+  // way leaves; the party's Area itself is not outside.
+  it('says the Area that a way out of this one leads to', () => {
+    expect(words(link('road', 'pans', walk), { ...end('pans', '8', 'The salt pans'), area: { entryId: 'moor', name: 'The Salt Moor' } })).toEqual(['walk, 10 minutes, to the Salt Moor']);
     expect(words(link('road', 'fen', walk), end('fen', null, 'The fen road', null))).toEqual(['walk, 10 minutes, out of the Harbour']);
     expect(words(link('road', 'harbour', walk), end('harbour', null, 'The Harbour', null))).toEqual(['walk, 10 minutes']);
     expect(words(link('road', 'islet', walk))).toEqual(['walk, 10 minutes']);

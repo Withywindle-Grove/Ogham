@@ -633,7 +633,7 @@ begin
   end if;
   before := private.made_by_request('town_shop_marks');
   if before is not null then
-    select * into kept from public.town_shop_marks m where m.id = before;
+    select * into kept from public.town_shop_marks m where m.id = before and m.campaign_id = campaign;
     return kept;
   end if;
   if wants <> 'true'::jsonb and (jsonb_typeof(wants) <> 'object' or jsonb_typeof(wants -> 'name') is distinct from 'string'

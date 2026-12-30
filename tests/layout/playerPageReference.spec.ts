@@ -7,10 +7,12 @@
 //   3. On a phone the chapters come first, then one section with a way back to it.
 //   4. Long names, 0 and 999, and larger text: no page scrolls sideways, and a wide table scrolls in its own box.
 //   5. A heading tapped below a long open chapter stays in sight when that chapter shuts.
+//   6. A rule an ability names opens over the Abilities book, its list and table with it; a rule it names in turn opens
+//      over it, and says that it is off (#2373).
 // Each page is sound: targets of 44 px, no words under the ✕, axe clean. Each is saved as a picture.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { waitForSettled } from './checks.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
 import { SCHEMES, SIZES, sound } from './openBookScreen.ts';
 
 const save = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/${name}.png`, animations: 'disabled' });
@@ -93,6 +95,36 @@ for (const scheme of SCHEMES) {
         await expect(book.getByRole('article')).toContainText('Off in this campaign');
         await save(page, `player-reference-off-${at}`);
         await sound(page, book);
+      });
+
+      // Purpose 6.
+      test('a rule that an ability names', async ({ page }) => {
+        await page.goto('/layout.html?as=player&new=player&p1=details&away=1&reference=1');
+        await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+        for (const name of ['Character', 'Abilities']) await page.locator('.page-groups').getByRole('button', { name, exact: true }).click();
+        const book = page.getByRole('dialog', { name: 'Abilities' });
+        await contents(book).getByRole('button', { name: 'Steady flame', exact: true }).click();
+        const link = book.getByRole('link', { name: 'Deep dark' });
+        await expect(link).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await waitForSettled(page, 'the ability');
+        await save(page, `2373-ability-${at}`);
+        await link.click();
+        const rule = page.getByRole('dialog', { name: 'Deep dark' });
+        await expect(rule.getByRole('table', { name: 'What a light shows' })).toBeVisible();
+        await waitForSettled(page, 'the rule');
+        await rule.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+        await save(page, `2373-rule-${at}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        await rule.getByRole('link', { name: 'Winter nights' }).click();
+        const inner = page.getByRole('dialog', { name: 'Winter nights' });
+        await expect(inner.getByText('Off in this campaign')).toBeVisible();
+        await waitForSettled(page, 'the rule it names');
+        await save(page, `2373-rule-off-${at}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        await inner.getByRole('button', { name: 'Close' }).click();
+        await expect(rule).toBeVisible();
       });
 
       // Purpose 4, 5.

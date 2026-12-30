@@ -103,6 +103,16 @@ describe('a move', () => {
     expect((await live(m)).map((r) => r.spot)).toEqual([HEALER.key]);
   });
 
+  // Purpose: a request sent again answers only the rows of the characters it asks for this time, and moves nobody (#2487).
+  it('answers no other character\'s row when the same request names another one', async () => {
+    const m = await named();
+    const requestId = crypto.randomUUID();
+    const send = (who: string) => taggedDb(world.gm.db as unknown as Db, { type: 'town.moveTo', level: 'simple', requestId }).rpc('move_in_town', { campaign: m.h.campaign.id, who: [who], spot: SMITHY.key });
+    expect(must(await send(m.h.wren.id)) as Row[]).toHaveLength(1);
+    expect(must(await send(m.h.ash.id))).toEqual([]);
+    expect((await rowsOf(m)).map((r) => r.actor_id)).toEqual([m.h.wren.id]);
+  });
+
   // Purpose: two people who move the same character at one moment never leave that character at two places.
   it('leaves one live row when two come at one moment', async () => {
     const m = await named();

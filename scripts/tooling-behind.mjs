@@ -38,7 +38,7 @@ export const CHECK_ROOTS = ['check', 'check:quick'];
  * The variables that point git at a repository, as `.githooks/pre-commit` unsets them: inside a hook they would aim
  * this command at the hook's repository. The rest (a certificate, a proxy, credentials) stay, so the fetch works.
  */
-const REPOSITORY_VARIABLES = ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
+export const REPOSITORY_VARIABLES = ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
 
 const NPM_RUN = /\bnpm\s+(?:run(?:-script)?\s+([\w:.-]+)|(test)\b)/g;
 const NPM_RUN_IN_STRING = /['"]npm\s+(?:run(?:-script)?\s+([\w:.-]+)|(test)\b)/g;

@@ -640,7 +640,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Start expedition shows only while a session runs
       await openDepart(page);
-      await expect(page.getByRole('button', { name: /^Where: / })).toBeVisible();
+      await expect(page.getByRole('dialog').getByRole('button', { name: /^Where: / })).toBeVisible();
     },
   },
   {
@@ -1380,8 +1380,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await expect(page.getByRole('heading', { name: 'Where are we?' })).toBeVisible();
-      // Set place is Move on's small tile (#1669).
-      await page.getByRole('button', { name: 'Move on' }).click();
+      // Set place stands in Move on's place (#2357).
       await expect(page.getByRole('button', { name: 'Set place' })).toBeVisible();
     },
   },
@@ -2599,9 +2598,9 @@ for (const width of [820, 1180]) {
       const content = (await page.locator('.creation-step__content').boundingBox())!;
       expect(content.width).toBeGreaterThan(step.width - 4);
       expect(step.width).toBeGreaterThan(width - 140);
-      // Running text keeps the reading measure: the step's line is no wider than about 65 characters.
+      // Running text fills the column too (#2376): the step's line is as wide as the content.
       const line = (await page.locator('.creation-step .guided-instruction').first().boundingBox())!;
-      if (width >= 1180) expect(line.width).toBeLessThan(step.width - 100);
+      expect(line.width).toBeGreaterThan(content.width - 4);
     });
   });
 }

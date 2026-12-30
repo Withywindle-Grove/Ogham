@@ -321,7 +321,7 @@ export async function loadEncounterXp(db: Db, campaignId: string, encounterId: s
   return standing.length > 0 ? standing.reduce((sum, line) => sum + line.amount, 0) : null;
 }
 
-/** The campaign's Treasure gives XP (04 `treasureXp`): true or false overrides the pack; anything else follows it. */
+/** The campaign's Treasure gives XP (04 `treasureXp`): false turns the pack's figure off; true or anything else follows it. */
 export async function loadTreasureXp(db: Db, campaignId: string): Promise<boolean | null> {
   const { data } = await db.from('campaigns').select('settings').eq('id', campaignId).maybeSingle();
   const settings = (data as { settings?: unknown } | null)?.settings;

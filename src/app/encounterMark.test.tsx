@@ -14,6 +14,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTimeOptions, startExpedition } from '../testing/depart.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { Root } from './App.tsx';
 import { RevealedCard } from './CallCard.tsx';
@@ -202,6 +203,7 @@ describe('"Encounter tables" left the ⋯ menu (SB2, #1670)', () => {
   // Encounter tile is) does the ⋯ menu hold "Encounter tables".
   it('is not in the menu, between expeditions or on one', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     withSetting(campaign, gm);
     const user = await openScene(gm);
     const rows = () => Array.from(document.querySelectorAll('.more-menu__item')).map((i) => i.textContent);

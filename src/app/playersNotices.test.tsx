@@ -2,9 +2,9 @@
 // The players' notices, each its own tile (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4),
 // on the whole player's screen against the stand-in database. Invented names only. What it checks, in plain words:
 //   1. a hook and a rumour the GM sent are a tile each over the place's card, the newest first, the level last;
-//   2. "Got it" and ✕ put a tile away for this player on every device; the bar's Notices counts it, its menu lists it,
-//      and a row reads it again;
-//   3. Undo brings the tile back; a refused tap brings it back too and says so;
+//   2. "Got it" and ✕ put a tile away for good, for this player on every device; on the Player tab the menu lists what
+//      still waits, and a row whose details were opened and closed is gone from it, and from the count (#2372);
+//   3. Undo brings the tile back; a refused tap brings the tile or the row back too and says so;
 //   4. a notice put away on another device leaves this one, live;
 //   5. a hook archived is in neither; a "Got it" from before the marks counts as put away;
 //   6. a hook sent to another player's character never reaches this screen;
@@ -127,11 +127,23 @@ const PARTY_HOOK = 'A call to adventure, for the party';
 const titles = () => [...document.querySelectorAll('.notice-tile__title')].map((t) => t.textContent);
 const tile = (name: string) => screen.findByRole(/^Level/.test(name) ? 'group' : 'region', { name });
 const gotIt = (name: string) => screen.findByRole('button', { name: `Got it: ${name}` });
+/** The Notifications menu, from the Player tab's banner. */
 const openMenu = async (user: User) => {
+  await openTab(user, 'Player');
+  await screen.findByRole('button', { name: /^Notices, \d+ new$/ });
   await user.click(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: /^Notices/ }));
   return within(await screen.findByRole('dialog', { name: 'Notifications' }));
 };
 const settle = () => act(() => new Promise((r) => setTimeout(r, 60)));
+/** Every put away gets this answer from the database, or none (`Failed to fetch`: no connection). */
+function refusePutAway(message: string) {
+  const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+    if (name !== 'put_notice_away') return rpc(name, args);
+    const refused = Promise.resolve({ data: null, error: { message, code: message === 'Failed to fetch' ? '' : 'P0001' } });
+    return Object.assign(refused, { setHeader: () => refused });
+  }) as never);
+}
 
 describe('the tiles over the place’s card (1; 97-P1)', () => {
   // Purpose: each notice is one tile with its own words, what it pays and its day, the newest first and the level last,
@@ -162,37 +174,79 @@ describe('the tiles over the place’s card (1; 97-P1)', () => {
   });
 });
 
-describe('put away, counted and found again (2; 97-P23)', () => {
-  // Purpose: "Got it" writes the player's own mark, the tile goes, the bar counts it in words, and the menu's row reads
-  // the same words again.
-  it('Got it puts the tile away under Notices, where a row reads it again', async () => {
+describe('read or put away, it is gone (2; 97-P23, #2372)', () => {
+  // Purpose: "Got it" writes the player's own mark and the notice is gone: no tile, no count on the Scene, none on the
+  // Player tab. The toast says where a call stays, and the Quest sheet has it.
+  it('Got it takes the notice away for good, and the call stays in Quest', async () => {
     const sent = await send('bounty', 'A bounty on the Bog lurker.');
     const user = await openScene();
     await user.click(await gotIt(PARTY_HOOK));
     await waitFor(() => expect(titles()).toEqual([]));
-    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
+    expect(await screen.findByText('Kept in the Quest sheet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
     expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, mark: 'putAway', kind: 'hook', about: sent.id, undone: false }]);
+    await user.click(screen.getByRole('button', { name: /^Quest/ }));
+    expect(within(await screen.findByRole('dialog', { name: /^Quest/ })).getByText('A bounty on the Bog lurker.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await openTab(user, 'Player');
+    await settle();
+    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose (Francis, F57 and 28 Dec): a tap on a call in the menu opens its words and takes nothing away; each way out
+  // (the ✕, Escape) makes it go from the menu and the count, and the Quest sheet has it; the toast's Undo is there.
+  it.each(['✕', 'Escape'])('a call opened from the menu stays until %s, then is gone and in Quest', async (way) => {
+    const sent = await send('bounty', 'A bounty on the Bog lurker.');
+    const user = await openScene();
     const menu = await openMenu(user);
     await user.click(menu.getByRole('button', { name: new RegExp(PARTY_HOOK) }));
-    const again = within(await screen.findByRole('dialog', { name: PARTY_HOOK }));
-    expect(again.getByText('A bounty on the Bog lurker.')).toBeTruthy();
-    expect(again.getByText('Ten silver a head')).toBeTruthy();
-    // Its ✕ only closes it: nothing is put away a second time.
-    await user.click(again.getByRole('button', { name: 'Close' }));
+    const words = within(await screen.findByRole('dialog', { name: PARTY_HOOK }));
+    expect(words.getByText('A bounty on the Bog lurker.')).toBeTruthy();
+    expect(words.getByText('Ten silver a head')).toBeTruthy();
+    await settle();
+    expect(world.tables.player_marks).toEqual([]);
+    if (way === '✕') await user.click(words.getByRole('button', { name: 'Close' }));
+    else await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: PARTY_HOOK })).toBeNull();
+    await waitFor(() => expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, mark: 'putAway', kind: 'hook', about: sent.id, undone: false }]));
+    expect(await screen.findByText('Kept in the Quest sheet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Nothing new.');
+    await user.keyboard('{Escape}');
+    await openTab(user, 'Scene');
+    await user.click(await screen.findByRole('button', { name: /^Quest/ }));
+    expect(within(await screen.findByRole('dialog', { name: /^Quest/ })).getByText('A bounty on the Bog lurker.')).toBeTruthy();
     expect(world.tables.player_marks).toHaveLength(1);
   });
 
-  // Purpose: a level put away is found again too: its row closes the menu and opens the same level-up as its tile.
-  it('opens the level-up from a closed level’s row', async () => {
+  // Purpose: a level's row closes the menu, opens the same level-up as its tile, and closing that puts the notice
+  // away; the banner no longer counts it and its sheet no longer holds it, but the level's tile stays on the Player tab.
+  it('opens the level-up from the level’s row, and leaves its tile', async () => {
     levelWaits();
     const user = await openScene();
-    await user.click(await screen.findByRole('button', { name: 'Put away: Level 4 is ready' }));
-    await waitFor(() => expect(titles()).toEqual([]));
     const menu = await openMenu(user);
     await user.click(menu.getByRole('button', { name: 'Level 4 is ready' }));
     expect(await screen.findByRole('dialog', { name: /reaches level 4$/ })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+    await settle();
+    expect(world.tables.player_marks).toEqual([]);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(world.tables.player_marks).toMatchObject([{ mark: 'putAway', kind: 'level' }]));
+    await user.click(await screen.findByRole('button', { name: 'Notices' }));
+    expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Nothing new.');
+    expect(document.querySelector('.player-page__level .level-tile')).toBeTruthy();
+  });
+
+  // Purpose (#2372): while the player's marks can't be read, nothing says that the level was put away: it stays among the
+  // Player tab's notices, and in their count.
+  it('keeps the level’s notice and its count while the marks are unread', async () => {
+    levelWaits();
+    world.failTable('player_marks', 'Failed to fetch');
+    const user = await openScene();
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 new' }));
+    expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Ready for level 4');
   });
 
   // Purpose: focus never falls to the top of the page: it goes to the next tile's button, then to the bar's Notices.
@@ -209,35 +263,35 @@ describe('put away, counted and found again (2; 97-P23)', () => {
     expect(titles()).toEqual([]);
   });
 
-  // Purpose: with nothing put away the menu says so, in words; no count on the button.
-  it('says so when nothing is closed', async () => {
+  // Purpose: with nothing new the Scene's banner has no count, and says so in words.
+  it('says so when nothing is new', async () => {
     const user = await openScene();
-    expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
-    const menu = await openMenu(user);
-    expect(menu.getByText('No closed notifications.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Notices' }));
+    expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Nothing new.');
   });
 
-  // Purpose: the Player tab's own notices are not lost from the Scene: with something put away too, one row leads there.
-  it('leads to the Player tab’s own notices from one row', async () => {
+  // Purpose: the Scene's banner counts the Player tab's own notices alone, for the tiles show the rest; the Player tab's
+  // menu holds both, its own as one row that leads to their sheet.
+  it('counts the Player tab’s own notices, and leads to them from one row', async () => {
     world.tables.sheet_changes.push({
       id: 'change-1', campaign_id: campaign, actor_id: brannoch, requester_id: sam, field: 'MUS', label: 'Muscle', from_value: 15, to_value: 16,
       status: 'waiting', reason: null, answered_at: null, created_at: '2026-12-22T09:00:00Z', version: 1, undone: false,
     });
     await send('bounty', 'A bounty on the Bog lurker.');
     const user = await openScene();
-    const before = screen.getByRole('button', { name: /^Notices/ }).getAttribute('aria-label')!;
-    const others = Number(/(\d+)/.exec(before)?.[1] ?? 0);
+    await gotIt(PARTY_HOOK);
+    const count = () => Number(/(\d+) new$/.exec(screen.getByRole('button', { name: /^Notices/ }).getAttribute('aria-label')!)?.[1] ?? 0);
+    const others = count();
     expect(others).toBeGreaterThan(0);
-    await user.click(await gotIt(PARTY_HOOK));
-    await screen.findByRole('button', { name: `Notices, ${others + 1} waiting` });
     const menu = await openMenu(user);
-    await user.click(menu.getByRole('button', { name: /^On the Player tab/ }));
+    expect(count()).toBe(others + 1);
+    await user.click(menu.getByRole('button', { name: /^More notices/ }));
     expect(await screen.findByRole('dialog', { name: 'Notices' })).toBeTruthy();
   });
 });
 
 describe('back again (3)', () => {
-  // Purpose: Undo over confirm: the toast's Undo brings the tile back and takes it out of the count, on the database too.
+  // Purpose: Undo over confirm: the toast's Undo brings the tile back, on the database too.
   it('Undo brings the tile back', async () => {
     await send('bounty', 'A bounty on the Bog lurker.');
     const user = await openScene();
@@ -255,17 +309,30 @@ describe('back again (3)', () => {
     await send('bounty', 'A bounty on the Bog lurker.');
     const user = await openScene();
     const button = await gotIt(PARTY_HOOK);
-    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
-      if (name !== 'put_notice_away') return rpc(name, args);
-      const refused = Promise.resolve({ data: null, error: { message: 'The weir gate is shut.', code: 'P0001' } });
-      return Object.assign(refused, { setHeader: () => refused });
-    }) as never);
+    refusePutAway('The weir gate is shut.');
     await user.click(button);
     await gotIt(PARTY_HOOK);
     expect(await screen.findByText('The weir gate is shut.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Notices' })).toBeTruthy();
-    expect(screen.queryByText('Put away under Notices')).toBeNull();
+    expect(screen.queryByText('Kept in the Quest sheet')).toBeNull();
+  });
+
+  // Purpose: details closed while the put away is refused, or gets no answer: it says why, and the row is back in the
+  // menu and the count.
+  it.each([
+    ['refused', 'The weir gate is shut.', /The weir gate is shut\./],
+    ['with no connection', 'Failed to fetch', /Failed to fetch/],
+  ])('a row closed while the put away is %s comes back, and says why', async (_, answer, why) => {
+    await send('bounty', 'A bounty on the Bog lurker.');
+    const user = await openScene();
+    const menu = await openMenu(user);
+    refusePutAway(answer);
+    await user.click(menu.getByRole('button', { name: new RegExp(PARTY_HOOK) }));
+    const words = within(await screen.findByRole('dialog', { name: PARTY_HOOK }));
+    await user.click(words.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText(why)).toBeTruthy();
+    expect((await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) })).toBeTruthy();
+    expect(world.tables.player_marks).toEqual([]);
   });
 });
 
@@ -278,25 +345,34 @@ describe('on all of the player’s devices (4, 5)', () => {
     await gotIt(PARTY_HOOK);
     expect((await putAwayElsewhere('hook', first.id)).ok).toBe(true);
     await waitFor(() => expect(titles()).toEqual([]));
-    expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
     await send('lantern', 'A Lantern Warden never came back.', brannoch);
     await waitFor(() => expect(titles()).toEqual([`A call to adventure, for ${P1_CHARACTER}`]));
   });
 
-  // Purpose: an archived hook has left both lists; a "Got it" given before the marks came is not asked again. The two
-  // rules give different answers for the same screen: one row in the menu, not two.
-  it('leaves an archived hook out of both, and keeps an old Got it as put away', async () => {
+  // Purpose: the same on the Player tab: put away on another device, the call leaves this one's count, live.
+  it('leaves the Player tab’s count when it is put away on another device', async () => {
+    const sent = await send('bounty', 'A bounty on the Bog lurker.');
+    const user = await openScene();
+    await openTab(user, 'Player');
+    await screen.findByRole('button', { name: 'Notices, 1 new' });
+    expect((await putAwayElsewhere('hook', sent.id)).ok).toBe(true);
+    expect(await screen.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose: an archived hook is no notice; a "Got it" given before the marks came is not asked again; a third, new one
+  // shows that the menu was read: one row, not three.
+  it('leaves out an archived hook and an old Got it', async () => {
     const old = await send('bounty', 'A bounty on the Bog lurker.');
     const kept = await send('lantern', 'A Lantern Warden never came back.', brannoch);
     world.signInAs(sam);
     expect((await runCommand(registry, world.db, as(sam), markCallSeen, { send: old })).ok).toBe(true);
     expect((await runCommand(registry, world.db, as(sam), archiveHook, { send: kept })).ok).toBe(true);
+    levelWaits();
     const user = await openScene();
-    await screen.findByRole('button', { name: 'Notices, 1 waiting' });
-    expect(titles()).toEqual([]);
+    await tile('Level 4 is ready');
+    expect(titles()).toEqual(['Level 4 is ready']);
     const menu = await openMenu(user);
-    expect(menu.getByRole('button', { name: new RegExp(PARTY_HOOK) })).toBeTruthy();
-    expect(menu.queryByRole('button', { name: new RegExp(P1_CHARACTER) })).toBeNull();
+    expect(menu.getAllByRole('button').map((row) => row.textContent)).toEqual(['Level 4 is ready']);
   });
 });
 
@@ -320,6 +396,20 @@ describe('whose notices they are (6, 7)', () => {
     await user.click(await gotIt(PARTY_HOOK));
     expect(await screen.findByRole('dialog', { name: 'Only Sam can put this away' })).toBeTruthy();
     expect(titles()).toEqual([PARTY_HOOK]);
+    expect(world.tables.player_marks).toEqual([]);
+  });
+
+  // Purpose: in the GM's view of a player's Player tab a row opens to read and writes nothing: it is still in the menu.
+  it('lets the GM read a row and puts nothing away', async () => {
+    await send('bounty', 'A bounty on the Bog lurker.', null, gm);
+    const user = await openScene('gmView');
+    await gotIt(PARTY_HOOK);
+    await user.click((await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) }));
+    const words = within(await screen.findByRole('dialog', { name: PARTY_HOOK }));
+    expect(words.getByText('A bounty on the Bog lurker.')).toBeTruthy();
+    await user.click(words.getByRole('button', { name: 'Close' }));
+    await settle();
+    expect((await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) })).toBeTruthy();
     expect(world.tables.player_marks).toEqual([]);
   });
 
@@ -433,13 +523,12 @@ describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
     return () => heard.join('\n');
   }
 
-  // Purpose: the giver, the place and the day, on the tile, in the menu's row and in the words read again.
-  it('names the giver, the place and the day, on the tile, in the menu and read again', async () => {
+  // Purpose: the giver, the place and the day, on the tile, in the menu's row and in the words the row opens.
+  it('names the giver, the place and the day, on the tile, in the menu and in the words it opens', async () => {
     await addPlayersNotices(world, { gm, campaign, flag: '1' });
     const user = await openScene();
     const told = ['Mother Tallow, harbour clerk', 'The harbour office, Day 1'];
     expect(origins(await tile(PARTY_HOOK))).toEqual(told);
-    await user.click(await gotIt(PARTY_HOOK));
     const row = (await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) });
     for (const line of told) expect(within(row).getByText(line)).toBeTruthy();
     // Heard with commas between, as every row of a list.

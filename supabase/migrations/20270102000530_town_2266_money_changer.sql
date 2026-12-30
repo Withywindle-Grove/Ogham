@@ -400,7 +400,7 @@ begin
   end if;
   made := private.made_by_request('town_shop_marks');
   if made is not null then
-    select * into kept from public.town_shop_marks m where m.id = made;
+    select * into kept from public.town_shop_marks m where m.id = made and m.campaign_id = campaign;
     return kept;
   end if;
   if what is null or what not in ('stock', 'price', 'shown', 'buys', 'share', 'fee') then

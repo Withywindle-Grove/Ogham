@@ -76,6 +76,17 @@ export function GmWeatherSheet({
   const standing = live?.kind === 'in' ? live.weather : null;
 
   const { first, rest } = ((): { first: ReactNode; rest: ReactNode } => {
+    if (view.kind === 'loading') return { first: <p className="weather__quiet">Loading today's weather…</p>, rest: null };
+    if (view.kind === 'error') {
+      return {
+        first: (
+          <p className="form-error" role="alert">
+            Couldn't load today's weather. Check your connection.
+          </p>
+        ),
+        rest: null,
+      };
+    }
     if (!live) return { first: <p className="weather__quiet">No weather to roll now.</p>, rest: null };
     if (live.kind === 'unset') return { first: <p className="weather__quiet">Weather is due, but the setting rules name no weather table for it.</p>, rest: null };
     if (standing && !live.again && !changing) return today(live);

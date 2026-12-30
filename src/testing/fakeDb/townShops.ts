@@ -255,7 +255,7 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
     set_in_town_shop: ({ campaign, town, shop, what, value, trade = '', make = '', item = '' }, tag) => {
       if (!parts.isGm(campaign)) return denied;
       const before = parts.madeBefore(tag);
-      if (before) return answer(marks().find((m) => m.id === before));
+      if (before) return answer(marks().find((m) => m.id === before && m.campaign_id === campaign));
       if (!['stock', 'price', 'shown', 'buys', 'share', 'fee'].includes(String(what))) return raised("That can't be set in a shop.");
       if (what === 'fee') {
         const at = tables.places!.find((p) => p.id === town && p.campaign_id === campaign && !p.undone);
@@ -284,7 +284,7 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
     add_to_town_shop: ({ campaign, town, shop, trade, make = '', item = null, made = null }, tag) => {
       if (!parts.isGm(campaign)) return denied;
       const before = parts.madeBefore(tag);
-      if (before) return answer(marks().find((m) => m.id === before));
+      if (before) return answer(marks().find((m) => m.id === before && m.campaign_id === campaign));
       if (made !== null && !(isObject(made) && typeof made.name === 'string' && made.name.trim().length >= 1 && made.name.trim().length <= 200)) return raised('The item needs a name.');
       if (JSON.stringify(made).length > 20000) return raised('That item is too long.');
       const id = made === null ? String(item ?? '') : `made:${crypto.randomUUID()}`;

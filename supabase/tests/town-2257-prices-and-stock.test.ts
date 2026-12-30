@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { addShopItem, loadTownShop, merchantShop, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShop, type TownShopRef } from '../../src/modules/requests/townShops.ts';
@@ -128,6 +129,27 @@ describe("what the GM set in a town's shop, in the database", () => {
     expect((await run(setShopStock, { ...knife(), inStock: false })).ok).toBe(true);
     expect((await run(setShopStock, { ...knife(), inStock: true }, late)).ok).toBe(true);
     expect((await shop()).trades[0]!.rows.find((r) => r.itemId === 'knife' && r.make === 'plain')!.inStock).toBe(false);
+  });
+
+  // Purpose: 3, asked of another campaign: a request sent again there gives back no row of this one (#2487).
+  it('gives no row of this campaign to a request sent again for another one', async () => {
+    const other = must(await world.admin.from('campaigns').insert({ name: 'The Fen Road', created_by: world.gm.id }).select('id').single()).id as string;
+    try {
+      must(await world.admin.from('members').insert({ campaign_id: other, user_id: world.gm.id, base_role: 'gm' }).select('user_id'));
+      const where = { town: marl.townId, shop: marl.shop, trade: 'blades', make: 'plain' };
+      const calls: ['set_in_town_shop' | 'add_to_town_shop', object][] = [['set_in_town_shop', { ...where, what: 'stock', value: false, item: 'knife' }], ['add_to_town_shop', { ...where, made: { name: 'Bent hook' } }]];
+      for (const [fn, args] of calls) {
+        const requestId = crypto.randomUUID();
+        const send = (campaign: string) => taggedDb(asDb(world.gm), { type: 'test.repeat', level: 'simple', requestId }).rpc(fn, { ...args, campaign } as never);
+        expect((must(await send(campaignId)) as Row).id).toBeTruthy();
+        const again = await send(other);
+        expect(again.error).toBeNull();
+        expect((again.data as Row | null)?.id ?? null).toBeNull();
+      }
+      expect(await marks()).toHaveLength(2);
+    } finally {
+      must(await world.admin.from('campaigns').delete().eq('id', other).select('id'));
+    }
   });
 
   // Purpose: 4.

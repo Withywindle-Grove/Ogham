@@ -130,10 +130,12 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         </BookType>
       </Specimen>
       <Specimen name="The soft patron's reason on the GM's approval card, in the card's frame: the followers' alignments and the class's usual ones, with Allow it">
-        {/* Inside the card's own frame (the GM screen's `.gm` and `.gm__approval`), as the GM sees it; the card's heading and the review under it left out.
+        {/* Inside the card's own frame (the GM screen's `.gm` and `.gm__approval`, its tile and the book's type, #2461), as the GM sees it; the card's heading and the review under it left out.
             `gm--sub`: the whole width on a tablet, as the card is in the Players section (not the 280 px side column). */}
         <div className="gm gm--sub">
-          <div className="gm__approval">{SOFT_REASON && <GmException exception={SOFT_REASON} settled={false} onAllow={none} />}</div>
+          <BookType>
+            <div className="gm__approval tile-surface">{SOFT_REASON && <GmException exception={SOFT_REASON} settled={false} onAllow={none} />}</div>
+          </BookType>
         </div>
       </Specimen>
     </>

@@ -215,7 +215,10 @@ export async function loadLog(
     .from('events')
     .select(EVENT_COLUMNS)
     .eq('campaign_id', campaignId)
-    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple']);
+    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple'])
+    // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
+    // grid is named place.addGrid.
+    .neq('type', 'level_grids.insert');
   if (options.olderThan !== undefined) query = query.lt('seq', options.olderThan);
   const { data, error } = await query.order('seq', { ascending: false }).limit(PAGE + 1);
   if (error) return null;
@@ -312,6 +315,7 @@ export async function loadTargetEnds(db: Db, campaignId: string, targetTable: st
 /** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */
 type LogNameRows = {
   members: { user_id: string; base_role: string; profiles: { display_name: string } | null }[];
+  removed_players: { user_id: string; name: string }[];
   actors: { id: string; name: string }[];
   companies: { id: string; name: string }[];
   field_definitions: { id: string; label: string }[];
@@ -348,7 +352,8 @@ export async function loadLogNames(db: Db, campaignId: string, me: string): Prom
   const lines = itemLinesWithGone(rows('inventory_lines'), rows('gone_lines'));
   return {
     me,
-    people: new Map(rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'])),
+    // One the GM removed keeps the name of that day (#2453); a member's own name wins.
+    people: new Map([...rows('removed_players').map((r) => [r.user_id, r.name] as const), ...rows('members').map((m) => [m.user_id, m.profiles?.display_name ?? 'Someone'] as const)]),
     gms: new Set(rows('members').filter((m) => m.base_role === 'gm').map((m) => m.user_id)),
     characters,
     companies: new Map(rows('companies').map((c) => [c.id, c.name])),

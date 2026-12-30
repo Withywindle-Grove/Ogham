@@ -153,6 +153,8 @@ export const SKIP_TABLES = [
   'table_reads',
   'requests',
   'invites',
+  // Those the GM removed (#2453): history, each of a person the copy has no row for.
+  'removed_players',
   'campaign_ticks',
   // The share-out records (LU2, #824): history; the XP they gave is already on the copied characters.
   'xp_shares',

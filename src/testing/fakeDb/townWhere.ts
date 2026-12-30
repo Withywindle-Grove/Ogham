@@ -275,7 +275,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
       const going = inPlay(campaign).filter((a) => ids.includes(a.id) && (gm || ownerOf(a) === parts.me()));
       if (!parts.isMember(campaign) || ids.length === 0 || going.length < ids.length) return refused("You don't have permission to do that.", '42501');
       const before = parts.madeBefore(tag);
-      if (before.size > 0) return { data: tables.character_settlements.filter((s) => before.has(s.id) && isLive(s)).map((s) => ({ ...s })), error: null };
+      if (before.size > 0) return { data: tables.character_settlements.filter((s) => before.has(s.id) && s.campaign_id === campaign && ids.includes(s.actor_id) && isLive(s)).map((s) => ({ ...s })), error: null };
       const here = inTowns(campaign).filter((c) => ids.includes(c.actor.id));
       if (here.length < ids.length) return refused('Only a character in a town can go there.');
       const town = here[0]!.town;

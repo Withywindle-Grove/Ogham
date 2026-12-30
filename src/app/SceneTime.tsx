@@ -25,13 +25,10 @@ import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts'
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
-import { lightNow } from '../modules/expedition/light.ts';
-import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
-import { SceneLightOffer } from './sceneLight.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { useSticky } from './stickyState.ts';
@@ -112,7 +109,7 @@ import {
   type WentCharacter,
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
-import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
+import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { durationChoices, loadRests, restNow, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerGroupRest, answerRest, callerIn, callRest, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
@@ -139,7 +136,7 @@ import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, 
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hasWeatherRules, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -148,7 +145,7 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, partOfDayFact, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, neverSetOut, NO_LIGHT_WORDS, NO_WEATHER, noneCheckFact, partOfDayFact, playersTopFacts, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, FactsRow, NextTurnButton, SessionButton } from './SceneBand.tsx';
 import { SceneHeaderParts } from './SceneBarWords.tsx';
@@ -170,6 +167,8 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
+import { firstPlaceOf, keepFirstPlace } from './firstPlace.ts';
+import { FirstScene, type FirstStart } from './FirstScene.tsx';
 import { PLACE_GONE } from '../modules/expedition/placeMove.ts';
 import { readableEntryAtHand, type Place } from '../modules/expedition/placePlay.ts';
 import { placeByLink } from '../modules/expedition/placeTaps.ts';
@@ -197,7 +196,8 @@ import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
+import { startWords, WhichSeason } from './CalendarStart.tsx';
+import { SetDateSheet } from './SetDateSheet.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterLoop } from './EncounterCardRun.tsx';
 import type { XpToAdd } from './ResolveEncounter.tsx';
@@ -384,6 +384,9 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
+  /** The first card's pick, which the first Start takes (#2381). */
+  const firstStart = useRef<FirstStart | null>(null);
+  const beginning = useRef(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'why' | 'depart' | 'end' | 'giveXp' | 'hooks' | null>(null);
   // The list "Players still see" (#2083), as its line in the ⋯ read it.
   const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
@@ -550,9 +553,6 @@ export function SceneTime({
   // out as it moves); the engine says which warn or burn out on an advance.
   const [ownLights, setLights] = useState<PartyLight[] | null>([]);
   const lights = sliceTime ? sliceTime.lights : ownLights;
-  // Every light row as stored (GP5 #1389): the GM's Light tile lists those put out or burnt out too.
-  const [ownLightRows, setLightRows] = useState<CharacterLight[]>([]);
-  const lightRows = sliceTime ? (sliceTime.lightRows ?? []) : ownLightRows;
   // The party's groups in play (DG14): with a split, each group gets its own wandering checks on the same schedule.
   const [groupNumbers, setGroupNumbers] = useState<number[]>([1]);
   // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track), who
@@ -755,11 +755,7 @@ export function SceneTime({
   useEffect(() => {
     if (!ownReads) return;
     let current = true;
-    void loadPartyLightRows(db, campaign.id).then((found) => {
-      if (!current) return;
-      setLights(found?.party ?? null);
-      setLightRows(found?.rows ?? []);
-    });
+    void loadPartyLights(db, campaign.id).then((found) => current && setLights(found));
     return () => {
       current = false;
     };
@@ -890,7 +886,7 @@ export function SceneTime({
   }, [setting]);
   // The reader of a link's book entry over this person's setting (pw-5), for the Light pop-up's rule (pp-15): the
   // setting already read here, so no second load.
-  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all }) : null), [setting]);
+  const settingLinks = useMemo(() => (setting ? linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) : null), [setting, user, campaign.id]);
   // The place's check, named by p2p-18 (B9): its own name, else its table's, else "Encounter check"; never its id.
   const placeCheck: PlaceCheck | null = useMemo(
     () => (placeCheckRead ? placeCheckOf(placeCheckRead.chain, placeCheckRead.switches, (id) => tables.get(id)?.name ?? null) : null),
@@ -1033,7 +1029,10 @@ export function SceneTime({
   const units = campaignUnits(settings, rulesSets);
   const exploration = readExploration(rulesSets);
   const choices = setting ? settledChoices(setting) : {};
+  // Only a campaign with weather rules has a Weather tile (#2357).
+  const weatherRules = hasWeatherRules(rulesSets, choices);
   const { clock, session, expedition, seasonNotNow: seasonDeclined, played = false, campaignMode = 'downtime', lastMode = null } = scene;
+  const firstScene = gm && neverSetOut({ expedition, campaignMode, lastMode });
   // Between expeditions (dt-2, M5b step 6a): in Adventure ("in town": End expedition leaves the party there, and End
   // downtime comes back to it), or in Downtime (Start downtime).
   // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
@@ -1286,12 +1285,14 @@ export function SceneTime({
   async function saveDateSheet(next: { date: CalendarStart | null; time: StartTime | null }): Promise<boolean> {
     const was = startTimeOf(settings?.startTime);
     const time = next.time && (!was || next.time.hour !== was.hour || next.time.minute !== was.minute) ? next.time : null;
-    if (next.date && time) {
-      const dated = await saveStart(next.date);
+    // A date already said, by the campaign or its pack, comes back from a new campaign's card unchanged: it is not saved again (#2381).
+    const date = next.date && (next.date.month !== startSaid?.month || next.date.day !== startSaid.day) ? next.date : null;
+    if (date && time) {
+      const dated = await saveStart(date);
       if (!dated) return false;
       return (await saveStartTime(time)) !== null;
     }
-    if (next.date) return (await saveStart(next.date)) !== null;
+    if (date) return (await saveStart(date)) !== null;
     if (time) return (await saveStartTime(time)) !== null;
     return true;
   }
@@ -1916,13 +1917,14 @@ export function SceneTime({
   // The scene reading at now (CS3): the lit lights with their steps left, the minute of day, the campaign's day.
   const sceneNow = sceneReading({ at: now, lights: lights ?? [], units, perStep, startedAt: expedition?.startedAt ?? null, daySeconds: mode?.pace === 'day' ? perStep : null });
   const litNow = sceneNow.lights.map((r) => r.light);
+  // Each group's own way: a split party can stand in a dungeon and in the woods at once. With none read, the first
+  // group's is the page's.
+  const wayOf = (g: { number: number }) => method && way && wayOfGroup(sliceTime?.exploring, g.number, method, g === groupsInPlay[0] ? way : wayOfMethod(method));
   const darkGroups = expedition
-    ? groupsInPlay.filter((g, i) =>
+    ? groupsInPlay.filter((g) =>
         groupInDark({
           underWay: true,
-          // Each group's own way: a split party can stand in a dungeon and in the woods at once. With none read, the
-          // first group's is the page's.
-          way: method && way && wayOfGroup(sliceTime?.exploring, g.number, method, i === 0 ? way : wayOfMethod(method)),
+          way: wayOf(g),
           group: g.ids,
           litBy: litNow.map((l) => l.id),
         }),
@@ -1949,10 +1951,12 @@ export function SceneTime({
    * clock; the night stop (a camp made, or the move held for the night check) always counts as night.
    */
   function checkEngine(base: Running | null, at = now): Running | null {
+    return base ? { ...base, now: at, situation: { ...base.situation, night: nightAt(at) } } : null;
+  }
+  function nightAt(at: number): boolean {
     const nightStop = nightAsked !== null || (openCamps ?? []).length > 0;
     const sun = daylightOn(daylightOf(rulesSets), { date, season: date?.season ?? null });
-    const minute = minuteOfDay(at, units);
-    return base ? { ...base, now: at, situation: { ...base.situation, night: isNight(sun, minute, nightStop, (perStep ?? 0) >= (units.day ?? Infinity)) } } : null;
+    return isNight(sun, minuteOfDay(at, units), nightStop, (perStep ?? 0) >= (units.day ?? Infinity));
   }
 
   // Move on (5b-0, pt-f2): the sheet beside the strip runs its moves through this strip's advance. OfferMover offers
@@ -2465,7 +2469,18 @@ export function SceneTime({
 
   /** Start session, or Resume session after a pause (B7): one tap; no toast, the band shows it (92-7), Undo in the log. */
   async function beginSession() {
-    await actOn(startSession, { campaignId: campaign.id });
+    // A new campaign's first Start puts the party at the place picked on its card (#2381); with none it starts the session alone.
+    // A second tap while the first is on its way (the place's own read included) does nothing.
+    if (beginning.current) return;
+    const first = firstStart.current?.pick() ?? null;
+    if (first && 'why' in first) return refusal.refuse(first.why);
+    beginning.current = true;
+    try {
+      const started = await actOn(startSession, { campaignId: campaign.id });
+      if (started && first) await depart(first);
+    } finally {
+      beginning.current = false;
+    }
   }
 
   // The Compact time strip (DG2): the mode and step, the pips and the main advance, on the GM's other screens. Its
@@ -2516,8 +2531,9 @@ export function SceneTime({
           : { kind: 'none' },
     );
   // What Set the date asks (mc-24): the date while it's unset; the hour play starts while the clock hasn't moved.
-  const asksDate = months.length > 0 && !start;
+  // A new campaign's card (#2381) asks both until the clock moves, a date already set or the pack's own included.
   const asksTime = clockMoved === false && !expedition && !!units.day && !!units.hour;
+  const asksDate = months.length > 0 && (!start || (firstScene && asksTime));
   const bandDate = {
     // The GM's: at the time his heading shows (DC4, #887).
     words: dateWords({ date: headingNow === now || !start ? date : dateOnClock(months, start, headingNow, 0, units), season: null, dayNumber: campaignDay(headingNow, units) }),
@@ -2530,26 +2546,14 @@ export function SceneTime({
   // group for a player with nobody in the marching order.
   const factGroups = gm || myGroups.length === 0 ? groupsInPlay : myGroups;
   const factFlows = gm || myFlows.length === 0 ? flows : myFlows;
-  // The light by group, for the Light fact and a player's Light pop-up (PL8); for the GM's Light tile (GP5 #1389) each
-  // light's own name, its carrier and the share of its burn left, and the group's lights not lit now.
-  const rowOf = (actorId: string) => lightRows.find((l) => l.actorId === actorId);
+  // The light by group, for the Light fact and a player's Light pop-up (PL8).
   const lightGroups = factGroups.map((g) => ({
     group: g.number,
     name: groupName(g.number),
     dark: darkGroups.includes(g),
     lights: sceneNow.lights
       .filter((r) => g.ids.includes(r.light.id))
-      .map((r) => {
-        const row = rowOf(r.light.id);
-        return { name: r.light.name, stepsLeft: r.stepsLeft, typeId: r.light.typeId, light: r.light.lightName, carrier: r.light.who, fraction: ringFraction(lightNow(r.light, now).left, row?.fullSeconds ?? row?.burnSeconds) };
-      }),
-    unlit: g.ids.flatMap((id) => {
-      const row = rowOf(id);
-      if (!row || sceneNow.lights.some((r) => r.light.id === id)) return [];
-      // Burnt out, ended, put out, or no light to list (unlitWhy, sceneTop.ts).
-      const why = unlitWhy(row);
-      return why ? [{ light: row.name, carrier: nameOf(id), why }] : [];
-    }),
+      .map((r) => ({ name: r.light.name, stepsLeft: r.stepsLeft, typeId: r.light.typeId })),
   }));
   const bandFacts: Fact[] =
     sessionNow === 'none'
@@ -2593,16 +2597,10 @@ export function SceneTime({
   };
   // gpp-12: Rest's waiting tag, on its item in the ⋯, while the rest the move brings waits for the Scene's read (DC4, MOVE_BRINGS).
   const restWaiting = followingLate && bandRest !== null && MOVE_BRINGS.has('rest');
-  // gpp-12 (GP5 #1389): the GM's light goes to the place page's Light tile, where the Light fact stood (a town's mode
-  // has none, mc-69): each group's lights, the waiting tag while the move's read is out, the light types' rules.
   const lightRules = lightRuleLines(lightGroups, (id) => {
     const entry = entryByRef(setting?.all, 'lightType', id);
     return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
   });
-  const lightOffer =
-    gm && !compact && expedition && mode && sessionNow !== 'none' && !isPartOfDay(mode.step.unit)
-      ? { groups: lightGroups, stepWord, waiting: followingLate && MOVE_BRINGS.has('light'), rules: lightRules, links: settingLinks }
-      : null;
   // Whether the current mode has a check that reads this town switch (onlyWhen), for the ⋯ items (sw-2).
   const usesSwitch = (which: keyof TownSwitches) => !!mode?.checks.some((c) => c.onlyWhen === which);
   const switchOffered = (which: keyof TownSwitches) => (expedition || inTown) && !page?.switches && (switches?.[which] || usesSwitch(which));
@@ -3027,6 +3025,8 @@ export function SceneTime({
       setHeldUntil(null);
       return;
     }
+    // The party is there: the place picked on a new campaign's first Scene is forgotten (#2381).
+    keepFirstPlace(campaign.id, null);
     // The place picked, for the heading at once (st-1); the start place's read confirms it.
     const named = picked.kind === 'other' ? picked.name.trim() : picked.place.name;
     setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: startMode.id } : null });
@@ -3056,7 +3056,7 @@ export function SceneTime({
   // Started after all (the GM's other device, or a way of exploring that couldn't be kept): the sheet goes for good.
   if (asking === 'depart' && expedition) setAsking(null);
   const departDialog = asking === 'depart' && gm && !expedition && (
-    <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
+    <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} first={firstScene ? firstPlaceOf(campaign.id) : null} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
   );
   if (asking === 'end' && !expedition) setAsking(null);
   const endDialog = asking === 'end' && gm && expedition && (
@@ -3097,7 +3097,6 @@ export function SceneTime({
       time={asksTime ? (startTimeOf(settings?.startTime) ?? DEFAULT_START_TIME) : null}
       hoursInDay={units.day && units.hour ? Math.floor(units.day / units.hour) : 24}
       minutesInHour={units.hour ? Math.floor(units.hour / 60) : 60}
-      over={campaign.name}
       onSave={saveDateSheet}
       onClose={() => setAsking(null)}
     />
@@ -3119,7 +3118,7 @@ export function SceneTime({
         onNumber: gm ? () => setNumberOpen(true) : null,
         returnedAt: clockTap.returnedAt,
       }}
-      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
+      date={{ day: `Day ${campaignDay(headingNow, units)}`, date: date ? bandDate.words : null, season: bandDate.season, onSet: gm && !firstScene ? bandDate.onSet : null, returnedAt: clockTap.returnedAt }}
       diagram={units.day ? <TimeDiagram seconds={headingNow} units={units} hours={units.hour !== undefined} onAdvance={gm && clock ? () => setAsking('by') : undefined} /> : null}
       menu={menu}
     />
@@ -3134,7 +3133,24 @@ export function SceneTime({
     </>
   );
   // Between expeditions the few facts stand centred (ap-8; T4, T5), then the strip (S7, mc-53). Weather is the page's tile.
-  const betweenParts = !expedition && (
+  // Before the party has set out once, the first card stands there alone (#2381).
+  const startsAt = startTimeOf(settings?.startTime);
+  const clockWords = startsAt && `${String(startsAt.hour).padStart(2, '0')}:${String(startsAt.minute).padStart(2, '0')}`;
+  const dateOwed = asksDate && !start;
+  const timeHint = clockWords ? `Starts at ${clockWords}${dateOwed ? '. Set the date' : ''}` : asksDate ? 'Set the date and the time of day' : 'Set the time of day';
+  const whenHint = asksTime ? timeHint : dateOwed ? 'Set the date' : 'Move the time on';
+  const betweenParts = firstScene ? (
+    <FirstScene
+      db={db}
+      campaignId={campaign.id}
+      modes={setting ? exploration.modes : null}
+      recent={recentRows}
+      onReadRules={() => setRulesAsked((n) => n + 1)}
+      when={{ name: [`Day ${campaignDay(headingNow, units)}`, date ? bandDate.words : null].filter(Boolean).join(', '), hint: whenHint, onSet: bandDate.onSet ?? (() => setAsking('by')) }}
+      onSetOut={sessionNow === 'running' ? () => !heldBySave() && setAsking('depart') : null}
+      start={firstStart}
+    />
+  ) : !expedition && (
     <>
       <FactsRow facts={page?.stands ? bandFacts.filter((f) => f.id !== 'weather') : bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />
       <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
@@ -3142,10 +3158,11 @@ export function SceneTime({
   );
   const gmPart = (
     <BookFaces>
-      <SceneLightOffer light={lightOffer} />
       <GmSceneNowOffer
         now={{
-          weather: sessionNow === 'none' ? null : bandWeather(),
+          weather: (sessionNow === 'none' ? null : bandWeather()) ?? (weatherRules ? NO_WEATHER : null),
+          dark: darkGroups.map((g) => g.number),
+          lightsWait: expedition && followingLate ? groupsInPlay.filter((g) => lights?.some((l) => g.ids.includes(l.id))).map((g) => g.number) : [],
           step: mode && !stepsByPart ? advanceLabel(mode, units) : null,
           checks: checksDue,
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
@@ -3178,7 +3195,8 @@ export function SceneTime({
   // take them (its groups can't be read) the row stands here.
   const pageFacts = !gm && tableView
     ? {
-        facts: bandFacts,
+        // A town's facts stay as they come.
+        facts: sessionNow === 'none' || !expedition || !mode || isPartOfDay(mode.step.unit) ? bandFacts : playersTopFacts(bandFacts, { dungeon: factGroups.some((g) => wayOf(g) === 'dungeon'), weatherRules }),
         onOpen: openFact,
         claim: setFactsInPage,
         slotAccent,
@@ -3423,7 +3441,7 @@ export function SceneTime({
             </EncounterLoop>
           )}
           {/* The tables full screen, from a hit; between expeditions the library itself. */}
-          {gm && !expedition && tablesLibrary}
+          {gm && !expedition && !firstScene && tablesLibrary}
           {gm && tablesOpen && hit && (
             <EncounterTables
               key={hit.result.id}

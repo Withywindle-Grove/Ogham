@@ -39,6 +39,8 @@ export interface PlayerCharacter {
   reviewSections: string[];
   /** The weapon skill picks as saved (actors.weapon_skills): the GM's review lists a typed one (PR G). */
   weaponSkills?: unknown;
+  /** The spells and powers it knows (actors.spell_book): a rune gives it a Magic tab (`holdsRunes`, #2521). */
+  spellBook?: unknown;
 }
 
 export interface Player {
@@ -72,7 +74,7 @@ export async function loadPlayers(db: Db, campaignId: string): Promise<Player[] 
       .eq('base_role', 'player'),
     db
       .from('actors')
-      .select('id, campaign_id, name, approval, status, owner_user_id, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills')
+      .select('id, campaign_id, name, approval, status, owner_user_id, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills, spell_book')
       .eq('campaign_id', campaignId)
       .eq('kind', 'pc')
       .eq('owner_type', 'user'),
@@ -109,6 +111,7 @@ export async function loadPlayers(db: Db, campaignId: string): Promise<Player[] 
           editedFields: actor.edited_fields ?? [],
           reviewSections: actor.review_sections ?? [],
           weaponSkills: actor.weapon_skills ?? [],
+          spellBook: actor.spell_book,
         })),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
@@ -131,20 +134,20 @@ export function characterLabel(character: Pick<PlayerCharacter, 'name' | 'approv
 export type GmCharacter = Omit<PlayerCharacter, 'ownerType' | 'ownerUserId'> & { ownerType: 'gm'; ownerUserId: null };
 
 /**
- * The GM's own characters still in the campaign, oldest first (plan dec-give-a-character-to-a-player, the lead's
- * ruling of 2026-11-14): listed on the Players page after the players' rows, each with "Give to a player…".
+ * The GM's own characters, oldest first (plan dec-give-a-character-to-a-player, the lead's ruling of 2026-11-14): listed
+ * on the Players page after the players' rows, each with "Give to a player…"; the archived ones under Archived
+ * characters, where a removed player's come too (#2453).
  */
 export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCharacter[] | null> {
   const { data, error } = await db
     .from('actors')
-    .select('id, campaign_id, name, approval, status, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills')
+    .select('id, campaign_id, name, approval, status, level, hp_max, backstory, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, review_sections, weapon_skills, spell_book')
     .eq('campaign_id', campaignId)
     .eq('kind', 'pc')
     .eq('owner_type', 'gm');
   if (error) return null;
   const alignments = await loadAlignments(db, data.map((a) => a.id));
   return [...data]
-    .filter((actor) => actor.status !== 'archived')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map((actor) => ({
       id: actor.id,
@@ -154,7 +157,7 @@ export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCh
       name: actor.name,
       approval: actor.approval as Approval,
       active: false,
-      archived: false,
+      archived: actor.status === 'archived',
       level: actor.level,
       hpMax: actor.hp_max,
       backstory: actor.backstory,
@@ -167,6 +170,7 @@ export async function loadGmCharacters(db: Db, campaignId: string): Promise<GmCh
       editedFields: actor.edited_fields ?? [],
       reviewSections: actor.review_sections ?? [],
       weaponSkills: actor.weapon_skills ?? [],
+      spellBook: actor.spell_book,
     }));
 }
 
@@ -187,7 +191,7 @@ export async function loadPreparedIds(db: Db, campaignId: string): Promise<Reado
 export function whoseIs(characterId: string, players: readonly Player[], gmCharacters: readonly GmCharacter[]): { player: string | null } | 'gone' {
   const owner = players.find((p) => p.characters.some((c) => c.id === characterId && !c.archived));
   if (owner) return { player: owner.name };
-  return gmCharacters.some((c) => c.id === characterId) ? { player: null } : 'gone';
+  return gmCharacters.some((c) => c.id === characterId && !c.archived) ? { player: null } : 'gone';
 }
 
 /** "Wren (active) · Old Tobin (waiting for approval)", or "No character yet". Archived characters aren't listed. */

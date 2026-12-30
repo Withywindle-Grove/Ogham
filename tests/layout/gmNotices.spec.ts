@@ -5,8 +5,8 @@
 // words:
 //   * on Players the Menu bar's right group holds the "!" left of ✉, a 44 px circle; on, it is the danger colour (92-1, 92-5d),
 //     quiet a hollow ring; its name says what waits; axe finds no contrast problem in either theme;
-//   * Notices opens its pop-up in the middle (92-2): its head, the Scene's group then the Players', each item's source
-//     line over its card, no accent inside;
+//   * Notices opens its pop-up in the middle (92-2): its head, the Scene's group then the Players', each a red
+//     heading over one tile, with no source line and no accent inside (#2484, approved 2026-12-29);
 //   * the "!" opens the Urgent pop-up in the middle (92-5), its encounter cards whole, no accent inside;
 //   * with nothing urgent, the "!" is a hollow ring and says "Nothing urgent." (92-4; the harbour always has a character
 //     waiting, so Notices's "Nothing waits for you." is the unit tests', src/app/gmMenuBar.test.tsx case 5);
@@ -69,17 +69,30 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await accessibilityProblems(page, '.top-row--menu-bar')).toEqual([]);
     });
 
-    // Purpose (92-2): Notices opens in the middle, "Notices", "N waiting" and ✕ in its head, the Scene's group then the
-    // Players', each item's source line over its whole card, and no accent inside.
+    // Purpose (92-2, #2484): Notices opens in the middle, "Notices", "N waiting" and ✕ in its head, the Scene's group then
+    // the Players', each a red heading over one tile with no box in the box, no source line, and no accent inside.
     test('Notices open', async ({ page }) => {
       await openScene(page, FULL);
       await bar(page).getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
       const popUp = page.getByRole('dialog', { name: 'Notices' });
       await expect(popUp).toBeVisible();
       await expect(popUp.locator('.waiting-pop__count')).toHaveText(/^\d+ waiting$/);
-      await expect(popUp.locator('.waiting-pop__heading')).toHaveText(['Scene', 'Players']);
-      await expect(popUp.getByText('Scene, way')).toBeVisible();
-      await expect(popUp.getByText(/^Players, /).first()).toBeVisible();
+      await expect(popUp.locator('.section-heading')).toHaveText(['Scene', 'Players']);
+      await expect(popUp.locator('.waiting-pop__source')).toHaveCount(0);
+      const look = await popUp.evaluate((el) => {
+        const label = document.createElement('i');
+        label.style.color = 'var(--book-label)';
+        el.append(label);
+        const red = getComputedStyle(label).color;
+        label.remove();
+        const cards = [...el.querySelectorAll('.waiting-pop__item > *')];
+        return {
+          notRed: [...el.querySelectorAll('.section-heading')].filter((h) => getComputedStyle(h).color !== red).length,
+          tiles: [...el.querySelectorAll('.waiting-pop__group')].map((g) => g.querySelectorAll('.waiting-pop__tile').length),
+          boxed: cards.filter((c) => getComputedStyle(c).borderLeftStyle !== 'none').length,
+        };
+      });
+      expect(look).toEqual({ notRed: 0, tiles: [1, 1], boxed: 0 });
       await expect(popUp.locator('.button-primary')).toHaveCount(0);
       await expectCentred(page, 'Notices');
       await page.screenshot({ path: `test-results/layout-screens/1333-92-2-notices-1180-${scheme}.png` });
@@ -96,6 +109,8 @@ for (const scheme of ['light', 'dark'] as const) {
       const popUp = page.getByRole('dialog', { name: 'Urgent' });
       await expect(popUp).toBeVisible();
       await expect(popUp.locator('.waiting-pop__count')).toHaveText('2 waiting');
+      // Its count keeps the app's letters: Notices' new look does not reach Urgent (#2484).
+      expect(await popUp.locator('.waiting-pop__count').evaluate((el) => getComputedStyle(el).fontFamily === getComputedStyle(document.body).fontFamily)).toBe(true);
       await expect(popUp.getByText('Scene, encounter')).toHaveCount(2);
       await expect(popUp.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(2);
       await expect(popUp.locator('.button-primary')).toHaveCount(0);

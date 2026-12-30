@@ -174,6 +174,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `marching.savePreset` | verbose | Player A: a player can save the marching order as a preset | Player B: a player can't save a preset when players can't reorder it |
 | `marching.set` | simple | Player A: a player can move the marching order<br>GM: the GM can move the marching order<br>Player B: a player can still move it in a campaign locked before the lock went<br>GM: the GM can move it in a campaign locked before the lock went<br>GM: the GM can move it when players can't reorder it | Outsider: an outsider can't move the marching order<br>Player A: a player can't move it when players can't reorder it<br>Player B: a player can't move it when players can't reorder it, locked or not |
 | `marching.usePreset` | simple | Player B: a player can use a saved preset | Outsider: an outsider can't use a preset |
+| `member.remove` | simple | GM: the GM can remove a player | GM: the GM can't remove themselves<br>Player A: a player can't remove another player<br>Player A: a player can't remove themselves<br>Outsider: an outsider can't remove a player |
 | `member.setActiveCharacter` | simple | Player A: a player can make their own character active | Player A: a player can't make someone else's character active<br>Outsider: an outsider can't pick an active character<br>GM: the GM can't make a player's character that player's active one<br>Player A: a player can't make their waiting character active |
 | `mentor.hide` | simple | GM: the GM can hide a mentor from players | Player B: a player can't hide a mentor |
 | `mentor.mark` | simple | GM: the GM can mark a person a mentor | Player A: a player can't mark a person a mentor |
@@ -201,6 +202,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |
 | `place.addPiece` | verbose | GM: the GM can add a piece to a place | Player A: a player can't add a piece to a place |
 | `place.backAt` | verbose | GM: the GM can bring back what was shown on the last visit | Player B: a player can't bring back a visit's shows |
+| `place.drawGrid` | none | GM: the GM can keep a grid with no map file | Player A: a player can't keep a grid with no map file<br>Outsider: an outsider can't keep a grid with no map file |
 | `place.edit` | verbose | GM: the GM can write the place's description and notes | Player A: a player can't write a place's description |
 | `place.editPiece` | verbose | GM: the GM can edit a piece's kind and text | Player A: a player can't edit a piece |
 | `place.fromPack` | simple | GM: the GM can make a place from an attached pack's location | Player A: a player can't make a place from a pack |
@@ -257,7 +259,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `sceneSuggestion.passOn` | verbose | Player A: the caller can pass a player's suggestion on to the GM | Player B: a player who isn't the caller can't pass one on<br>GM: the GM can't pass one on<br>Outsider: an outsider can't pass one on |
 | `sceneSuggestion.putAway` | verbose | Player B: its writer can take a suggestion back<br>Player A: the caller can put a suggestion away<br>GM: the GM can put a suggestion away | Outsider: an outsider can't put a suggestion away |
 | `sceneSuggestion.send` | verbose | Player B: a player can suggest a wait to the caller<br>Player A: the caller can suggest a wait to the GM | Player B: a player can't suggest as another player's character<br>GM: the GM can't suggest<br>Outsider: an outsider can't suggest |
-| `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
+| `sceneVote.call` | simple | Player A: the caller can call a vote<br>Player B: a player who isn't the caller can call a vote | Player B: a player can't call a vote as another's character<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
 | `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
 | `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |
 | `service.collect` | simple | Player A: a player can collect their own character's item from a service<br>GM: the GM can collect a player's character's item from a service | Player A: a player can't collect another player's character's item from a service<br>Outsider: an outsider can't collect an item from a service |

@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
 import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -64,6 +65,11 @@ function table() {
   Object.assign(world.tables.actors.find((a) => a.id === wren)!, { level: 2, hp_current: 5, hp_max: 11, classes: [{ classRef: 'lantern-warden', level: 2, xp: 0 }] });
   const clock = () => world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
   return { gm, sam, campaign, wren, clock };
+}
+
+/** In town and never set out: the clock hasn't moved, and a new campaign's first card (#2381) is gone, so the header's date is the tap. */
+function inTown(campaign: string) {
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
 }
 
 /** Invented setting rules: a warden whose ward comes back on a rest, and a healing rule. */
@@ -160,7 +166,7 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     // The session and the day in the header (SB2): no clock time.
     expect(await screen.findByText('Session 1')).toBeTruthy();
-    expect(screen.getByText('Day 1')).toBeTruthy();
+    expect(screen.getByText('Day 1', { selector: '.scene-bar__day' })).toBeTruthy();
     expect(screen.queryByText('Started session 1')).toBeNull();
     expect(world.tables.sessions).toHaveLength(1);
     // Sessions mark play, never the clock.
@@ -268,7 +274,8 @@ describe('the time strip (M5 step 5)', () => {
   // Purpose (st-1): Downtime's Next day (the band's one button, once "+1 day"), and +1 week and To day (now items in
   // the ⋯ menu) move the clock; To day only goes forward.
   it("Downtime's Next day, and +1 week and To day in ⋯, move the clock; To day only goes forward", async () => {
-    const { gm, clock } = table();
+    const { gm, campaign, clock } = table();
+    addPastExpedition(world, campaign);
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
@@ -1072,6 +1079,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
   it('setting the date keeps a setting that another device changed since the Scene loaded', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
+    addPastExpedition(world, campaign);
     const user = await openGmScene(gm);
     await screen.findByRole('button', { name: 'Day 1. Set the date' });
     world.tables.campaigns.find((c) => c.id === campaign)!.settings = { ...settingsOf(campaign), startLevelFixed: 3 };
@@ -1083,6 +1091,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
   it("saves no date while the campaign's settings can't be read, and says so", async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
+    addPastExpedition(world, campaign);
     const user = await openGmScene(gm);
     await screen.findByRole('button', { name: 'Day 1. Set the date' });
     const before = settingsOf(campaign);
@@ -1098,6 +1107,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
   it('until it is set the Menu bar\'s date reads "Day N. Set the date"; the first step needing the season asks "Which season?", and a chip sets the start', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
+    addPastExpedition(world, campaign, 'wade');
     const user = await openGmScene(gm);
     expect(await screen.findByRole('button', { name: 'Day 1. Set the date' })).toBeTruthy();
     expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
@@ -1236,7 +1246,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await openWaiting(user, 'Weather: to roll');
     const notices = within(screen.getByRole('dialog', { name: 'Notices' }));
     expect(waitingTitles()).toContain('Weather: to roll');
-    expect(within(notices.getByRole('region', { name: 'Scene' })).getByText('Scene, weather')).toBeTruthy();
+    expect(notices.getByRole('region', { name: 'Scene' }).querySelector('[data-kind="weather"]')).toBeTruthy();
     await user.click(within(await screen.findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Enter roll, Weather' }));
     expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
   });
@@ -1305,13 +1315,14 @@ describe('the calendar start (ruled 2026-10-29)', () => {
   it("a pack's defaultStart (months counted from 1) prefills the start: the Menu bar shows the date, with no Set date ›", async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
+    inTown(campaign);
     const user = await openGmScene(gm);
     expect(await screen.findByText(barWords('Day 1, 14 Reedmonth'))).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
     // The date is known, so the date is not the calendar start's tap: the tap offers only the first day's start time.
     await user.click(screen.getByRole('button', { name: 'Day 1, 14 Reedmonth, spring. Set the date' }));
-    // Set the date (S10) asks only what isn't known: the hour, not the day and month.
-    const sheet = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
+    // Set the date (S10) asks only what isn't known: the hour, not the day and month, so it is "Set the time" (#2381).
+    const sheet = within(await screen.findByRole('dialog', { name: 'Set the time' }));
     expect(sheet.getByLabelText('Hour')).toBeTruthy();
     expect(sheet.queryByLabelText('Day')).toBeNull();
   });
@@ -1323,6 +1334,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
   it('Set the date asks the day, the month from a sheet of months, and the hour; one accent; no toast, and the log’s Undos put back both', async () => {
     const { gm, campaign, clock } = table();
     withCalendar(campaign, gm);
+    inTown(campaign);
     const user = await openGmScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
@@ -1393,14 +1405,15 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
   // command, with no toast and the log's Undo (92-7; #1342); it goes once the clock moves.
   it("the GM's date in the Menu bar offers the start time while the clock hasn't moved: the same form and command, no toast, the log's Undo; it goes once the clock moves", async () => {
     const { gm, campaign, clock } = table();
+    inTown(campaign);
     const user = await openGmScene(gm);
     expect(screen.queryByRole('button', { name: 'Set start time ›' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
-    const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
-    expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
+    const form = within(await screen.findByRole('dialog', { name: 'Set the time' }));
+    expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('06');
     await user.clear(form.getByLabelText('Minute'));
     await user.type(form.getByLabelText('Minute'), '30');
-    await user.click(form.getByRole('button', { name: 'Set the date' }));
+    await user.click(form.getByRole('button', { name: 'Set the time' }));
     await waitFor(() => expect(clock().seconds).toBe(6 * 3600 + 30 * 60));
     expect(settingsOf(campaign).startTime).toEqual({ hour: 6, minute: 30 });
     expect(world.tables.events.filter((e) => e.type === 'time.start').map((e) => e.target_table).sort()).toEqual(['campaign_clocks', 'campaigns']);
@@ -1408,24 +1421,56 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     expect(document.querySelector('.toast')).toBeNull();
     expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.start')).ok).toBe(true);
     await waitFor(() => expect(clock().seconds).toBe(0));
-    // Once the clock moves, the tap goes.
+    // Once the clock moves (the town's step is ten minutes), the tap goes.
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await user.click(await nextStep('Next day'));
-    await waitFor(() => expect(clock().seconds).toBe(86400));
+    await user.click(await screen.findByRole('button', { name: 'Advance time' }));
+    await waitFor(() => expect(clock().seconds).toBe(600));
     await waitFor(() => expect(screen.queryByRole('button', { name: /Set the date/ })).toBeNull());
   });
 
   // Purpose (#873's review): with no start time saved, the sheet shows the default 06:00 while the clock stands at
   // 00:00; saving the sheet untouched saves that hour and puts the clock there.
-  it('Set the date saved untouched, with no start time saved, puts the clock at the default 06:00', async () => {
+  it('Set the time saved untouched, with no start time saved, puts the clock at the default 06:00', async () => {
     const { gm, campaign, clock } = table();
+    inTown(campaign);
+    const user = await openGmScene(gm);
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
+    const form = within(await screen.findByRole('dialog', { name: 'Set the time' }));
+    expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('06');
+    await user.click(form.getByRole('button', { name: 'Set the time' }));
+    await waitFor(() => expect(clock().seconds).toBe(6 * 3600));
+    expect(settingsOf(campaign).startTime).toEqual({ hour: 6, minute: 0 });
+  });
+
+  // Purpose (#2381, the standard look): each number is stepped as well as typed. The hour and the minute go round, the
+  // minute five at a time; a day at its month's first or last day stays, and says why.
+  it('Set the date steps the day, the hour and the minute; the time goes round, and the day says its limits', async () => {
+    const { gm, campaign, clock } = table();
+    withCalendar(campaign, gm);
+    inTown(campaign);
     const user = await openGmScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
-    expect((form.getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
+    const at = (name: string) => (form.getByLabelText(name) as HTMLInputElement).value;
+    await user.click(form.getByRole('button', { name: 'Lower Day' }));
+    expect(await screen.findByText(/^Thawmonth has days 1 to \d+$/)).toBeTruthy();
+    expect(at('Day')).toBe('1');
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('button', { name: 'Raise Day' }));
+    expect(at('Day')).toBe('2');
+    await user.click(form.getByRole('button', { name: 'Lower Minute' }));
+    expect(at('Minute')).toBe('55');
+    await user.click(form.getByRole('button', { name: 'Raise Minute' }));
+    expect(at('Minute')).toBe('00');
+    await user.clear(form.getByLabelText('Hour'));
+    await user.type(form.getByLabelText('Hour'), '23');
+    await user.click(form.getByRole('button', { name: 'Raise Hour' }));
+    expect(at('Hour')).toBe('00');
+    await user.click(form.getByRole('button', { name: 'Lower Hour' }));
+    expect(at('Hour')).toBe('23');
     await user.click(form.getByRole('button', { name: 'Set the date' }));
-    await waitFor(() => expect(clock().seconds).toBe(6 * 3600));
-    expect(settingsOf(campaign).startTime).toEqual({ hour: 6, minute: 0 });
+    await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 1, day: 2 }));
+    expect(clock().seconds).toBe(23 * 3600);
   });
 
   it("players never see Set start time ›", async () => {
@@ -1548,6 +1593,7 @@ describe("the Scene's header: the session, the day and the ⋯ (#1670)", () => {
   it('opens Set the date from the Menu bar while the date is unset', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
+    addPastExpedition(world, campaign);
     const user = await openGmScene(gm);
     await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
     expect(await screen.findByRole('dialog', { name: /Set the date$/ })).toBeTruthy();

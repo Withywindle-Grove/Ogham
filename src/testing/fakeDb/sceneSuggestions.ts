@@ -4,7 +4,7 @@
 // mirrors: private.scene_caller from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.suggested_travel from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261226021550_m8s_1661_suggestions.sql
-// mirrors: public.send_scene_suggestion from 20261226021606_fix_2018_suggestion_readers_and_times.sql
+// mirrors: public.send_scene_suggestion from 20270102000900_db_2487_repeated_request_check.sql
 // mirrors: public.pass_on_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.put_away_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.scene_suggestions_now from 20261226021550_m8s_1661_suggestions.sql
@@ -161,7 +161,7 @@ export function sceneSuggestionRpcs<Tag>(tables: SceneSuggestionTables, parts: S
       if (!character || group === null) return refused(denied);
       const campaign = character.campaign_id;
       const made = tables.scene_suggestions.find((s) => s.id === parts.madeBefore('scene_suggestions', tag));
-      if (made) return answer(made);
+      if (made) return made.campaign_id === campaign ? answer(made) : refused(denied);
       const known =
         (what.kind === 'rest' && ['due', 'morning'].includes(String(what.rest))) || (what.kind === 'wait' && ['turn', 'hour', 'dusk', 'dawn'].includes(String(what.wait))) || what.kind === 'travel';
       if (!known) return raised(UNSURE);

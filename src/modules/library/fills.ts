@@ -7,6 +7,7 @@
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
 import { bestSkill, classSkillScale, compareChance, isOtherFaces, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
+import { targetNotes, type SituationScale, type Targets } from './skillTargets.ts';
 import { rowAtLevel } from './byLevel.ts';
 
 export type Filled = Record<string, Value>;
@@ -466,10 +467,16 @@ export function conSaveBonus(race: Record<string, unknown> | null, scores: Recor
  * the rules set's `rolls.save`; characters/saveWorking.ts counts it, and the screens read that from batch B on.
  *  - `saves.<key>`: the race's `saveBonusByCon` {saves, byCon [{con, bonus}]}, the row for the CON score: "+3 to the
  *    roll", or "+3 to the roll vs poison" for a save named "D(poison)". A 0 bonus says nothing;
- *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation ({value, when}): "5 when foraging". The
- *    skill's own number stays as `ruleFills` works it out.
+ *  - `skills.<id>`: a `skillTargets` entry that holds only in a situation (`skillTargetsAtTimes`): "5+ when foraging".
+ *    The skill's own number stays as `ruleFills` works it out. `targets`: the ones that are the kindred's to say
+ *    (a class's better number for the same situation leaves it out; skillTargetsBySource).
  */
-export function raceNotes(race: Record<string, unknown> | null, scores: Record<string, number>): Record<string, string> {
+export function raceNotes(
+  race: Record<string, unknown> | null,
+  scores: Record<string, number>,
+  targets: Targets = {},
+  scaleOf: SituationScale = () => ({}),
+): Record<string, string> {
   const notes: Record<string, string> = {};
   const add = (name: string, text: string) => {
     notes[name] = notes[name] ? `${notes[name]}; ${text}` : text;
@@ -483,13 +490,7 @@ export function raceNotes(race: Record<string, unknown> | null, scores: Record<s
       add(`saves.${key}`, against ? `${shown} to the roll vs ${against}` : `${shown} to the roll`);
     }
   }
-  const targets = isRecord(race?.skillTargets) ? race.skillTargets : {};
-  for (const [id, target] of Object.entries(targets)) {
-    if (!isRecord(target)) continue;
-    const value = whole(target.value);
-    const when = typeof target.when === 'string' ? target.when.trim() : '';
-    if (value !== null && when) add(`skills.${id}`, `${value} when ${when}`);
-  }
+  for (const [name, note] of Object.entries(targetNotes(targets, scaleOf))) add(name, note);
   return notes;
 }
 

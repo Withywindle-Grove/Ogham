@@ -21,6 +21,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { usePlaceActions } from './placeActions.ts';
+import { useLinkDetails } from './LinkedNote.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import type { PickedPlace } from './PlacePicker.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -129,6 +130,32 @@ describe('the book’s list of entries', () => {
     down = false;
     await plainLine();
     await waitFor(() => expect(result.current.lines).not.toBeNull());
+  });
+});
+
+describe('a rule the pack keeps for the GM', () => {
+  // Purpose (hard rule 5, #2373): the two readers of a link know who reads: the panel opens for the GM, and never for a
+  // player, even on a device that still holds it.
+  it.each([
+    ['the place page', () => useCardLines(world.db, campaign)?.linkDetail ?? null],
+    ['a note', () => useLinkDetails(world.db, campaign)],
+  ])('opens from %s for the GM alone', async (_, links) => {
+    const id = 'under-stair';
+    world.tables.library_entries.push({ id: 'entry-under-stair', pack_id: PACK, kind: 'gmReferencePanel', pack_entry_id: id, name: 'Under the stair', data: { id, title: 'Under the stair', gmOnly: true, entries: [{ text: 'It counts their steps.' }] } });
+    const opened = async (role: 'gm' | 'player') => {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <CampaignLog db={world.db} user={{ id: gmId, roles: { [campaign]: role } } as CurrentUser} campaignId={campaign}>
+          {children}
+        </CampaignLog>
+      );
+      const { result, unmount } = renderHook(links, { wrapper });
+      await waitFor(() => expect(result.current).not.toBeNull());
+      const detail = result.current!({ kind: 'rule', packId: '', id, label: id }, PACK);
+      unmount();
+      return detail?.name ?? null;
+    };
+    expect(await opened('gm')).toBe('Under the stair');
+    expect(await opened('player')).toBeNull();
   });
 });
 

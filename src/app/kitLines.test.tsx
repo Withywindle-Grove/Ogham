@@ -222,10 +222,10 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     expect(within(sheet(2)).getByText('0 of 2 marked')).toBeTruthy();
     // P27: each row shows its price and weight, as the shop does; a price in a coin the setting lacks is left out.
     expect(rowIn(2, /^1 Reed rope/).textContent).toContain('1 gp, 50 coins');
-    expect(rowIn(2, /^3 to 4 Bog eel ×2/).textContent).toContain('10 coins');
-    expect(rowIn(2, /^3 to 4 Bog eel ×2/).textContent).not.toContain('gp');
+    expect(rowIn(2, /^3–4 Bog eel ×2/).textContent).toContain('10 coins');
+    expect(rowIn(2, /^3–4 Bog eel ×2/).textContent).not.toContain('gp');
     await user.click(rowIn(2, /^1 Reed rope/));
-    await user.click(rowIn(2, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(2, /^3–4 Bog eel ×2/));
     await take(user, 2);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Fen odds and ends: pick up to 2' })).toBeNull());
     expect(pickRow(2).textContent).toContain('2 of 2 picked: Reed rope, Bog eel ×2');
@@ -240,23 +240,23 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     const user = userEvent.setup();
     await withOdds(user, 4, ODDS3);
     await user.click(pickRow(4));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).getAttribute('aria-checked')).toBe('true');
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).toContain('✓✓');
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).getAttribute('aria-label')).toContain('picked twice');
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).getAttribute('aria-checked')).toBe('true');
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).toContain('✓✓');
+    expect(rowIn(4, /^3–4 Bog eel ×2/).getAttribute('aria-label')).toContain('picked twice');
     // The foot sums a row of two marked twice (T2a's one list): "Bog eel ×4".
     expect(within(sheet(4)).getByText('2 of 4 marked: Bog eel ×4')).toBeTruthy();
-    await user.click(within(sheet(4)).getByRole('button', { name: 'Put back one 3 to 4: Bog eel ×2' }));
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).not.toContain('✓✓');
+    await user.click(within(sheet(4)).getByRole('button', { name: 'Put back one 3–4: Bog eel ×2' }));
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).not.toContain('✓✓');
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^2 Reed basket/));
     expect(within(sheet(4)).getByText('4 of 4 marked: Bog eel ×2, Reed rope ×2, Reed basket')).toBeTruthy();
     // Past N: the row stays a tap, says why, and marks nothing; no row is greyed.
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
     expect((await screen.findAllByText('4 of 4 marked: take one off to mark another.')).length).toBeGreaterThan(0);
-    expect(rowIn(4, /^3 to 4 Bog eel ×2/).textContent).not.toContain('✓✓');
+    expect(rowIn(4, /^3–4 Bog eel ×2/).textContent).not.toContain('✓✓');
     expect(tamsLines().filter((l) => l.name !== 'Dry rations')).toHaveLength(0);
   });
 
@@ -268,8 +268,8 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     await withOdds(user, 4, ODDS2);
     await user.click(pickRow(4));
     // Bog eels stack (their own rule): two marks are one line of 4. Reed rope doesn't: two marks are two lines.
-    await user.click(rowIn(4, /^2 to 4 Bog eel ×2/));
-    await user.click(rowIn(4, /^2 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^2–4 Bog eel ×2/));
+    await user.click(rowIn(4, /^2–4 Bog eel ×2/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await user.click(rowIn(4, /^1 Reed rope/));
     await take(user, 4);
@@ -290,8 +290,8 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     const user = userEvent.setup();
     await withOdds(user, 4, ODDS3);
     await user.click(pickRow(4));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
-    await user.click(rowIn(4, /^3 to 4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
+    await user.click(rowIn(4, /^3–4 Bog eel ×2/));
     expect(within(sheet(4)).getByText('2 of 4 marked: Bog eel ×4')).toBeTruthy();
     await take(user, 4);
     expect((await screen.findAllByText('In the pack: Bog eel ×4')).length).toBeGreaterThan(0);
@@ -410,7 +410,7 @@ describe("the setting's given pick in its sheet (of-11, G-83; cts-1, cts-3)", ()
     await user.click(screen.getByRole('button', { name: /^Open Fen catch: pick up to 1 / }));
     const catchSheet = screen.getByRole('dialog', { name: 'Fen catch: pick up to 1' });
     // Up to 1: the rows are radios.
-    await user.click(within(catchSheet).getByRole('radio', { name: /^1 to 3 Bog eel/ }));
+    await user.click(within(catchSheet).getByRole('radio', { name: /^1–3 Bog eel/ }));
     await user.click(within(catchSheet).getByRole('button', { name: 'Take it' }));
     await waitFor(() => expect(tamsLines().map((l) => l.name)).toEqual(['Bog eel']));
     expect(screen.getByRole('button', { name: /^Change Fen catch: pick up to 1 / }).textContent).toContain('1 of 1 picked: Bog eel');
@@ -432,7 +432,7 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     await toGear(user);
     const sheet = () => screen.getByRole('dialog', { name: 'Fen odds and ends: pick up to 4' });
     const open = () => user.click(screen.getByRole('button', { name: /^(Open|Change) Fen odds and ends: pick up to 4 / }));
-    const eel = () => within(sheet()).getByRole('checkbox', { name: /^2 to 4 Bog eel ×2/ });
+    const eel = () => within(sheet()).getByRole('checkbox', { name: /^2–4 Bog eel ×2/ });
     const take = () => user.click(within(sheet()).getByRole('button', { name: 'Take these' }));
     await open();
     await user.click(eel());
@@ -453,7 +453,7 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
     // − and Take these whose save fails: nothing comes out, the record and the step still have both picks, and it says so.
     const putBackOne = async () => {
       await open();
-      await user.click(within(sheet()).getByRole('button', { name: 'Put back one 2 to 4: Bog eel ×2' }));
+      await user.click(within(sheet()).getByRole('button', { name: 'Put back one 2–4: Bog eel ×2' }));
       await take();
     };
     await putBackOne();
@@ -496,7 +496,7 @@ describe('a given pick on a broken line (#1986)', () => {
     const sheet = () => screen.getByRole('dialog', { name: 'Fen odds and ends: pick up to 2' });
     const take = async () => {
       await user.click(screen.getByRole('button', { name: /^Open Fen odds and ends: pick up to 2 / }));
-      await user.click(within(sheet()).getByRole('checkbox', { name: /^3 to 4 / }));
+      await user.click(within(sheet()).getByRole('checkbox', { name: /^3–4 / }));
       await user.click(within(sheet()).getByRole('button', { name: 'Take these' }));
     };
     const picks = () => ((tam().creation as { givenPicks?: Record<string, unknown[]> }).givenPicks?.['fen-odds'] ?? []).length;

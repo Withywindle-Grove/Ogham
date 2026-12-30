@@ -1,7 +1,7 @@
 // The one pop-up for a spell and for a power (specs/magic-tab.md, MGT5, #2132; page 104, frames 104-B1, B2, G4 and
 // Q8): opened by the Magic tab's rows, Spell lists, the Spell book, the pinned spell's block At hand and the light's
 // name At hand.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import './MagicTab.css';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
@@ -60,7 +60,6 @@ function CastSheet({
   results = [],
   source,
   children,
-  moves,
   foot,
   onClose,
 }: {
@@ -83,8 +82,6 @@ function CastSheet({
   results?: readonly RuleBlock[] | undefined;
   source: string;
   children?: ReactNode;
-  /** A pinned one's place in the player's order (`PinMoves`), after the source (the Player tab, #1835). */
-  moves?: ReactNode;
   foot?: ReactNode;
   onClose: () => void;
 }) {
@@ -108,7 +105,6 @@ function CastSheet({
       }
       rolls={roll}
       source={source}
-      moves={moves}
       foot={foot}
       onClose={onClose}
     >
@@ -130,12 +126,20 @@ function Facts({ facts }: { facts: readonly Fact[] }) {
   ));
 }
 
+/** The reversed way's figures: its own, and the spell's where it has none of its own, as its cast reads them (`spellInPlay`). */
+function reversedFacts(own: readonly Fact[], reversed: readonly Fact[]): Fact[] {
+  const labels = [...own, ...reversed.filter((f) => !own.some((o) => o.label === f.label))];
+  return labels.map((f) => reversed.find((r) => r.label === f.label) ?? f);
+}
+
 /**
  * A spell opened: its Duration, Range and Save, its whole text, its reversed form under a sub-heading with that form's
  * own figures and words (`reversed.text`, #1293), and "To cast" where the pack says what casting needs
- * (`spellcasting.castingNeeds`). At its foot **Cast**, the one accent; for a spell whose way is chosen at the cast
- * (`reverseAt: "cast"`, G-250) a button for each way, the spell's own at the right (104-B2). Opened from a list, a book
- * or a light it is only to read: no embers, no Cast. With none left Cast stays, and `onCast` says why (hard rule 10).
+ * (`spellcasting.castingNeeds`). At its foot **Cast**, the one accent. A spell whose way is chosen at the cast
+ * (`reverseAt: "cast"`, G-250) shows one way at a time, its own first: **Reverse**, at the left, turns the pop-up to the
+ * other way and casts nothing, and Cast casts the way that shows (#2370, Francis 2026-12-28; it replaces 104-B2's button
+ * for each way). Opened from a list, a book or a light it is only to read: no embers, no Cast. With none left Cast
+ * stays, and `onCast` says why (hard rule 10).
  */
 export function SpellSheet({
   db,
@@ -151,7 +155,6 @@ export function SpellSheet({
   staysReady = false,
   memorisedReversed = false,
   countInWords = false,
-  moves,
 }: {
   db: Db;
   user: CurrentUser;
@@ -162,8 +165,8 @@ export function SpellSheet({
   /** The spell's id: its pin's key. */
   spell: string;
   /**
-   * The spell as it is ready today: `castings` its embers (null: at will), `onCast` its Cast, `reversed` true for the
-   * reversed way of a two-way Cast. Null where the spell is only to read.
+   * The spell as it is ready today: `castings` its embers (null: at will), `onCast` its Cast, `reversed` true while a
+   * two-way spell's pop-up is turned. Null where the spell is only to read.
    */
   cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void } | null;
   onClose: () => void;
@@ -174,27 +177,31 @@ export function SpellSheet({
   memorisedReversed?: boolean;
   /** The Player tab's pop-up says the count in words (99-P19; question 6 of specs/magic-tab.md is open). */
   countInWords?: boolean;
-  /** Its moves among the pinned spells (the Player tab). */
-  moves?: ReactNode;
 }) {
   const described = facts.describe(choice);
   const lines = facts.linesOf(choice);
   const reversed = facts.reversedOf(choice);
   const reversedName = reversed ? reversed.name || `${choice.name}, reversed` : '';
-  const title = memorisedReversed && reversedName ? reversedName : choice.name;
   const twoWay = !!cast && !!reversed && !memorisedReversed && facts.reverseOf(spell)?.at === 'cast';
-  // Memorised the reversed way, with words of its own: those words come first, and the spell's own form goes under the
-  // sub-heading.
-  const reversedFirst = memorisedReversed && !!reversed && reversed.blocks.length > 0;
+  // Null until Reverse is tapped: the pop-up opens at the spell's own way, and a screen reader hears each turn's title.
+  const [turn, setTurn] = useState<boolean | null>(null);
+  const turned = twoWay && turn === true;
+  const title = (memorisedReversed || turned) && reversedName ? reversedName : choice.name;
   const own = { heading: choice.name, facts: lines, blocks: described.blocks };
   const other = reversed && { heading: `Reversed: ${reversedName}`, facts: reversed.facts, blocks: reversed.blocks };
-  const first = reversedFirst && other ? other : own;
-  const second = reversedFirst ? own : other;
-  // A two-way Cast already names the reversed form (104-B2 draws no sub-heading): it has one only over its own words.
-  const secondShown = second && (!twoWay || second.facts.length > 0 || second.blocks.length > 0) ? second : null;
-  const castButton = (label: string, name: string, way: boolean, primary: boolean) => (
-    <StackedButton key={name} icon="magic-palm" label={label} variant={primary ? 'primary' : 'secondary'} aria-label={`Cast ${name}`} onClick={() => cast?.onCast(way)} />
-  );
+  let first: typeof own = own;
+  let second: typeof own | null = other;
+  if (twoWay) {
+    // One way at a time. A reversed way with no words of its own is described in the spell's, so those stand under it.
+    if (turned) first = { ...reversed, heading: title, facts: reversedFacts(lines, reversed.facts) };
+    second = turned && reversed.blocks.length === 0 && own.blocks.length > 0 ? { ...own, facts: [] } : null;
+  } else if (memorisedReversed && other && other.blocks.length > 0) {
+    // Memorised the reversed way, with words of its own: those words come first, and the spell's own form goes under
+    // the sub-heading.
+    first = other;
+    second = own;
+  }
+  const castButton = <StackedButton icon="magic-palm" label="Cast" variant="primary" aria-label={`Cast ${title}`} onClick={() => cast?.onCast(turned)} />;
   return (
     <CastSheet
       name={title}
@@ -207,27 +214,44 @@ export function SpellSheet({
       facts={first.facts}
       blocks={first.blocks}
       source={described.source}
-      moves={moves}
       onClose={onClose}
-      foot={cast && (twoWay ? [castButton(reversedName, reversedName, true, false), castButton(choice.name, choice.name, false, false)] : castButton('Cast', title, false, true))}
+      foot={
+        cast && (
+          <>
+            {twoWay && (
+              <>
+                <span className="visually-hidden" aria-live="polite">
+                  {turn === null ? '' : title}
+                </span>
+                <StackedButton icon="duality-mask" label="Reverse" onClick={() => setTurn(!turned)} />
+              </>
+            )}
+            {castButton}
+          </>
+        )
+      }
     >
-      {secondShown && (
+      {(second || facts.castingNeeds) && (
         <>
-          <h3 className="book-subhead">{secondShown.heading}</h3>
-          <Facts facts={secondShown.facts} />
-          {secondShown.blocks.length > 0 && <RuleText marked blocks={secondShown.blocks} />}
-        </>
-      )}
-      {facts.castingNeeds && (
-        <p className="book-line cast-sheet__fact">
-          <span className="book-label">To cast</span> {facts.castingNeeds}
-          {!staysReady && (
+          {second && (
             <>
-              {' '}
-              <InfoWords title="Once cast" words={LEAVES_MEMORY} />
+              <h3 className="book-subhead">{second.heading}</h3>
+              <Facts facts={second.facts} />
+              {second.blocks.length > 0 && <RuleText marked blocks={second.blocks} />}
             </>
           )}
-        </p>
+          {facts.castingNeeds && (
+            <p className="book-line cast-sheet__fact">
+              <span className="book-label">To cast</span> {facts.castingNeeds}
+              {!staysReady && (
+                <>
+                  {' '}
+                  <InfoWords title="Once cast" words={LEAVES_MEMORY} />
+                </>
+              )}
+            </p>
+          )}
+        </>
       )}
     </CastSheet>
   );
@@ -262,7 +286,6 @@ export function PowerSheet({
   act,
   countInWords = false,
   back = '',
-  moves,
   onUse,
   onClose,
 }: {
@@ -277,8 +300,6 @@ export function PowerSheet({
   countInWords?: boolean;
   /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
   back?: string;
-  /** Its moves among the pinned abilities (the Player tab). */
-  moves?: ReactNode;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -299,7 +320,6 @@ export function PowerSheet({
       blocks={power.blocks}
       results={power.results}
       source={power.source}
-      moves={moves}
       onClose={onClose}
       foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}
     />
