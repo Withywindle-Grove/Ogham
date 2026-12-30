@@ -1,46 +1,40 @@
-// The stand-in's copy of how a hidden door is sent as plain wall (hard rule 5): the walls of a level in one form that does
-// not say where a door was. Used by dungeonDoors.ts. The copy, checked by the function-lineage check:
-// mirrors: private.walls_joined from 20261226021554_m11_1791_dungeon_doors.sql
-import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
-import { wallPieces } from '../../modules/expedition/levelFile.ts';
-
+// The stand-in's copy of how walls and hidden doors are sent to players (hard rule 5; #1590): as whole edges of squares, so
+// that neither where a wall stands inside a square nor what is cut into it says where a door is. Used by dungeonDoors.ts.
+// The copy, checked by the function-lineage check:
+// mirrors: private.wall_edges from 20270102001070_maps_1590_1619_1863.sql
 type Row = Record<string, unknown>;
-type End = [number, number];
-const compared = (a: readonly number[], b: readonly number[]) => a[0]! - b[0]! || a[1]! - b[1]!;
-const rounded = (n: number, places: number) => Number(n.toFixed(places)) + 0;
-
-/** private.walls_joined: touching pieces of one straight line on the same squares as one, in the order of their numbers. */
-export function wallsJoined(walls: readonly Pick<GridWall, 'line' | 'squares'>[]): Row[] {
-  const groups = new Map<string, { squares: End[]; parts: { lo: End; hi: End }[] }>();
-  for (const { line, squares } of walls) {
-    const [a, b] = [line[0]!, line[1]!].map(([x, y]): End => [rounded(x, 6), rounded(y, 6)]) as [End, End];
-    if (compared(a, b) === 0) continue;
-    const [lo, hi] = compared(a, b) < 0 ? [a, b] : [b, a];
-    const [dx, dy] = [hi[0] - lo[0], hi[1] - lo[1]];
-    const long = Math.hypot(dx, dy);
-    const on = squares.map(([x, y]): End => [x, y]).sort(compared);
-    const key = JSON.stringify([on, rounded(dx / long, 4), rounded(dy / long, 4), rounded((lo[0] * dy - lo[1] * dx) / long, 4)]);
-    const group = groups.get(key) ?? { squares: on, parts: [] };
-    group.parts.push({ lo, hi });
-    groups.set(key, group);
-  }
-  return [...groups.values()]
-    .flatMap(({ squares, parts }) => {
-      const runs: { lo: End; hi: End }[] = [];
-      for (const part of parts.sort((a, b) => compared(a.lo, b.lo) || compared(a.hi, b.hi))) {
-        const last = runs[runs.length - 1];
-        if (last && compared(part.lo, last.hi) <= 0) last.hi = compared(part.hi, last.hi) > 0 ? part.hi : last.hi;
-        else runs.push({ ...part });
-      }
-      return runs.map((run) => ({ ...run, squares }));
-    })
-    .sort((a, b) => compared(a.lo, b.lo) || compared(a.hi, b.hi) || JSON.stringify(a.squares).localeCompare(JSON.stringify(b.squares)))
-    .map(({ lo, hi, squares }) => ({ line: [lo, hi], squares }));
+type End = readonly [number, number];
+interface Edge {
+  line: [End, End];
+  squares: End[];
 }
 
-/** private.door_wall_pieces: a door as the walls beside it are kept. */
-export function doorAsWalls(door: Row, level: Row): GridWall[] {
-  const line = door.line as End[];
-  const parts = line.slice(1).map(([x, y], i) => ({ from: { x: line[i]![0], y: line[i]![1] }, to: { x, y } }));
-  return wallPieces(parts, Number(level.width), Number(level.height));
+const NEAR = 1e-6;
+
+/** The edges one part of a wall shuts between the squares of a row; `down`: x and y were changed over, so of a column. */
+function shutBy([a0, b0]: End, [a1, b1]: End, wide: number, high: number, down: boolean): Edge[] {
+  // `+ 0`: no -0 from Math.ceil, which the database has not.
+  const turned = (a: number, b: number): End => (down ? [b + 0, a + 0] : [a + 0, b + 0]);
+  const edges: Edge[] = [];
+  for (let beside = Math.max(0, Math.ceil(Math.min(b0, b1) - 0.5 - NEAR)); beside <= Math.min(high - 1, Math.floor(Math.max(b0, b1) - 0.5 + NEAR)); beside += 1) {
+    const met = Math.abs(b1 - b0) > NEAR ? a0 + (a1 - a0) * Math.min(1, Math.max(0, (beside + 0.5 - b0) / (b1 - b0))) : null;
+    const last = Math.min(wide - 1, Math.floor((met ?? Math.max(a0, a1)) - 0.5 + NEAR));
+    for (let at = Math.max(-1, Math.ceil((met ?? Math.min(a0, a1)) - 1.5 - NEAR)); at <= last; at += 1)
+      edges.push({ line: [turned(at + 1, beside), turned(at + 1, beside + 1)], squares: [at, at + 1].filter((q) => q >= 0 && q < wide).map((q) => turned(q, beside)) });
+  }
+  return edges;
+}
+
+/** The edges these walls and doors shut that touch a known square, each once, in the order of their numbers. */
+export function wallEdges(pieces: readonly { line?: unknown }[], level: Row, known: ReadonlySet<string>): Edge[] {
+  const [width, height] = [Number(level.width), Number(level.height)];
+  const edges = new Map<string, Edge>();
+  for (const { line } of pieces)
+    (line as End[]).slice(1).forEach(([x1, y1], i) => {
+      const [x0, y0] = (line as End[])[i]!;
+      if (Math.abs(x1 - x0) <= NEAR && Math.abs(y1 - y0) <= NEAR) return;
+      for (const edge of [...shutBy([x0, y0], [x1, y1], width, height, false), ...shutBy([y0, x0], [y1, x1], height, width, true)])
+        if (edge.squares.some(([x, y]) => known.has(`${x},${y}`))) edges.set(JSON.stringify(edge.line), edge);
+    });
+  return [...edges.values()].sort((a, b) => a.line[0][0] - b.line[0][0] || a.line[0][1] - b.line[0][1] || a.line[1][0] - b.line[1][0]);
 }

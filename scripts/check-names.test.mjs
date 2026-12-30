@@ -393,6 +393,89 @@ describe("the real-names scan of a pull request (--pr), the GitHub check's scan"
     }
   });
 
+  // Purpose: a file whose own name holds a private name, renamed by a later commit, keeps its old name in the public
+  // history: each commit's new files' names are read, not only the end result's (#2099).
+  it("fails on a name in a file's name that a later commit changes, saying the commit but never the name", () => {
+    const dir = repoWith({ 'docs/fine.md': 'clean\n', 'docs/gloomwater codex.md': 'clean\n' });
+    try {
+      commitMore(dir, { 'docs/gloomwater codex.md': null, 'docs/table.md': 'clean\n' });
+      const result = scan(dir, { GRIMOIRE_NAMES: list });
+      expect(result.status).toBe(1);
+      expect(result.stderr.match(/A private name was found in .*/g)).toEqual([
+        expect.stringMatching(/found in commit [0-9a-f]{7}: a new file's name \(new file 2 of 2\)\.$/),
+      ]);
+      expect((result.stdout + result.stderr).toLowerCase()).not.toContain('gloomwater');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Purpose: a commit that only moves a file to a private name adds that name, so a rename counts as a new file, whatever
+  // git's own rename detection says (review of #2099).
+  it("fails on a name that a commit gives to a file it only renames, and a later commit takes away", () => {
+    const text = 'one\ntwo\nthree\nfour\n';
+    const dir = repoWith({ 'docs/fine.md': text });
+    try {
+      commitMore(dir, { 'docs/fine.md': null, 'docs/gloomwater codex.md': text });
+      const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8', env: withoutGitVariables() }).slice(0, 7);
+      commitMore(dir, { 'docs/gloomwater codex.md': null, 'docs/fine.md': text });
+      const result = scan(dir, { GRIMOIRE_NAMES: list });
+      expect(result.status).toBe(1);
+      expect(result.stderr.match(/A private name was found in .*/g)).toEqual([
+        `A private name was found in commit ${sha}: a new file's name (new file 1 of 1).`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Purpose: a commit with no parent (an unrelated history merged in) is read whole, lines and file names, also on a
+  // machine whose git is set not to show such a commit (log.showRoot; review of #2099).
+  it('reads a commit that has no parent, whatever log.showRoot says', () => {
+    const dir = repoWith({ 'docs/new.md': 'one\n' });
+    const run = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', env: withoutGitVariables() });
+    try {
+      run('config', 'log.showRoot', 'false');
+      run('checkout', '-q', '--orphan', 'other');
+      run('rm', '-rfq', '.');
+      mkdirSync(join(dir, 'docs'), { recursive: true });
+      commitMore(dir, { 'docs/gloomwater codex.md': 'clean\n', 'docs/other.md': 'the GWC pack\n' });
+      const root = run('rev-parse', 'HEAD').slice(0, 7);
+      commitMore(dir, { 'docs/gloomwater codex.md': null, 'docs/other.md': 'clean\n' });
+      run('checkout', '-q', 'b6-table');
+      run('merge', '-q', '--no-edit', '--allow-unrelated-histories', 'other');
+      const result = scan(dir, { GRIMOIRE_NAMES: list });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`found in commit ${root}: a new file's name (new file 1 of 2).`);
+      expect(result.stderr).toContain(`found in commit ${root}: docs/other.md, line 1.`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Purpose: a file that only the merge commit itself adds is in no other commit, so its name is read there; a file the
+  // merge brings along from main is main's, so its name is no hit (#2099).
+  it("fails on a name in the name of a file only a merge commit adds, and not on a file's name the merge brings along", () => {
+    const dir = repoWith({ 'docs/new.md': 'one\n' });
+    const run = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', env: withoutGitVariables() });
+    try {
+      run('checkout', '-q', 'main');
+      commitMore(dir, { 'docs/gwc main.md': 'clean\n' });
+      run('checkout', '-q', 'b6-table');
+      run('merge', '-q', '--no-commit', '--no-ff', 'main');
+      commitMore(dir, { 'docs/gloomwater codex.md': 'clean\n' }, 'B6: merge main');
+      const merge = run('rev-parse', 'HEAD').slice(0, 7);
+      commitMore(dir, { 'docs/gloomwater codex.md': null });
+      const result = scan(dir, { GRIMOIRE_NAMES: list });
+      expect(result.status).toBe(1);
+      expect(result.stderr.match(/A private name was found in .*/g)).toEqual([
+        `A private name was found in commit ${merge}: a new file's name (new file 1 of 1).`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // Purpose: git's own diff of a merge says only "Binary files differ" of a file with a NUL byte or one marked as not for
   // diffing, whatever it is asked, so a name typed there in a merge must be found another way; so must a picture's words.
   it('reads a merge whole: a file git calls binary, a picture, and a merge of three sides', () => {

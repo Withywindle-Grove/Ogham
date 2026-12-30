@@ -452,8 +452,42 @@ describe("a secret condition's status, as players see it (KG-4)", () => {
     expect(within(sheet).queryByText("From the setting's conditions")).toBeNull();
   });
 
+  // Purpose: a secret condition's status is the GM's alone to end (kpgc-2, #1273; frame 83-2 draws no Remove): its
+  // player's sheet offers neither Remove nor the step down that would end it; from a higher level it steps down as
+  // before. Once every part is shown, Remove is back.
+  it("the player's sheet has no way to end it while a part is hidden", async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: ['name'] });
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Wren, Uneasy. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: 'Uneasy, 3 turns left. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Uneasy' });
+    expect(within(sheet).queryByRole('button', { name: /Remove|End it now|Step down/ })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Step up' }));
+    const higher = await screen.findByRole('dialog', { name: 'Drawn to the water' });
+    expect(within(higher).getByRole('button', { name: 'Step down' })).toBeTruthy();
+    expect(within(higher).queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  // Purpose: with nothing hidden any more, the status ends as any other: its player has Remove again.
+  it('once every part is shown, its player has Remove again', async () => {
+    const t = table();
+    await putOnFenLure(t, { gmOnly: ['name'], levels: undefined });
+    const status = world.tables.character_statuses.find((s) => s.actor_id === t.wren)!;
+    expect((await world.db.rpc('show_status_part', { status: String(status.id), part: 'name' })).error).toBeNull();
+    marching(t, 'sam');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Wren, Fen lure.*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await within(card).findByRole('button', { name: /^Fen lure.*Details$/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Fen lure' });
+    expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();
+  });
+
   // Purpose: the GM's own sheet of the same status keeps today's rows (Source from the setting's conditions, Set by,
-  // Log); only the player's sheet changes.
+  // Log) and End it now; only the player's sheet changes.
   it("the GM's sheet of a secret condition's status keeps Source, Set by and Log", async () => {
     const t = table();
     await putOnFenLure(t);
@@ -467,6 +501,8 @@ describe("a secret condition's status, as players see it (KG-4)", () => {
     expect(await within(sheet).findByText('Set by')).toBeTruthy();
     expect(within(sheet).getByText("From the setting's conditions")).toBeTruthy();
     expect(within(sheet).queryByText('The GM')).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'End it now' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Step down (ends it)' })).toBeTruthy();
   });
 
   // Purpose: the ring keeps the condition's own look (kpg-5): its tone's colour, and with no symbol the first letter

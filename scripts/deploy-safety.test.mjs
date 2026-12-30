@@ -121,13 +121,13 @@ describe('the headers on every path', () => {
 })
 
 describe('the component gallery', () => {
-  // Purpose: a build makes the gallery page only when BUILD_GALLERY=1 asks for it, so a build that doesn't ask (the
-  // live site's) leaves it out.
-  it('is built only when BUILD_GALLERY=1 asks for it', async () => {
+  // Purpose: a build makes the gallery page and the print trial only when BUILD_GALLERY=1 asks for them, so a build that
+  // doesn't ask (the live site's) leaves both out.
+  it('is built, with the print trial, only when BUILD_GALLERY=1 asks for it', async () => {
     const { buildPages } = await import('../src/buildPages.ts')
     expect(buildPages({})).toEqual({ main: 'index.html' })
     expect(buildPages({ BUILD_GALLERY: '0' })).toEqual({ main: 'index.html' })
-    expect(buildPages({ BUILD_GALLERY: '1' })).toEqual({ main: 'index.html', gallery: 'gallery.html' })
+    expect(buildPages({ BUILD_GALLERY: '1' })).toEqual({ main: 'index.html', gallery: 'gallery.html', printTrial: 'gallery-print.html' })
   })
 
   // Purpose: vite.config.ts builds the pages that choice names, not a fixed list with the gallery in it.
@@ -135,6 +135,14 @@ describe('the component gallery', () => {
     const text = readFileSync('vite.config.ts', 'utf8')
     expect(text).toContain('input: buildPages(process.env)')
     expect(text).not.toContain("gallery: 'gallery.html'")
+  })
+
+  // Purpose: the preview's offline copy leaves out the gallery, the print trial and the trial's pictures, by the names
+  // that the build gives them.
+  it('stays out of the offline copy, with the print trial', () => {
+    const text = readFileSync('vite.config.ts', 'utf8')
+    expect(text).toContain("globIgnores: ['**/gallery*.html', '**/printTrial-*', '**/low-marsh-*']")
+    expect(text).toContain('navigateFallbackDenylist: [/^\\/gallery/]')
   })
 
   // Purpose: the preview (on the test database) still asks for the gallery, and no other workflow does, so the live

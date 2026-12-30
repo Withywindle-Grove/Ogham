@@ -89,6 +89,8 @@ export const COPY_TABLES = [
   'grid_reveals',
   // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
   'level_grid_views',
+  // #1863: each group's drawing of a level that the app draws.
+  'level_drawings',
   'way_reveals',
   'door_states',
   // M11 of the Scene build (#1791): which door of a level is which way, and the doors and rooms each group saw.
