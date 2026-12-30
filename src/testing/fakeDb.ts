@@ -5793,7 +5793,7 @@ export function createFakeDb(): FakeWorld {
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); one that the app draws neither, nor that it was found (#1863); `fresh`:
     // when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20270102001070_maps_1590_1619_1863.sql
+    // mirrors: public.level_for_players from 20270102001350_maps_2619_border_doors.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };

@@ -1,7 +1,8 @@
 // The stand-in's copy of how walls and hidden doors are sent to players (hard rule 5; #1590): as whole edges of squares, so
 // that neither where a wall stands inside a square nor what is cut into it says where a door is. Used by dungeonDoors.ts.
-// The copy, checked by the function-lineage check:
+// The copies, checked by the function-lineage check:
 // mirrors: private.wall_edges from 20270102001070_maps_1590_1619_1863.sql
+// mirrors: private.players_walls from 20270102001350_maps_2619_border_doors.sql
 type Row = Record<string, unknown>;
 type End = readonly [number, number];
 interface Edge {
@@ -25,16 +26,47 @@ function shutBy([a0, b0]: End, [a1, b1]: End, wide: number, high: number, down: 
   return edges;
 }
 
-/** The edges these walls and doors shut that touch a known square, each once, in the order of their numbers. */
-export function wallEdges(pieces: readonly { line?: unknown }[], level: Row, known: ReadonlySet<string>): Edge[] {
+/** The edges these walls and doors shut, each once, by their line. */
+function wallEdges(pieces: readonly { line?: unknown }[], level: Row): Map<string, Edge> {
   const [width, height] = [Number(level.width), Number(level.height)];
   const edges = new Map<string, Edge>();
   for (const { line } of pieces)
     (line as End[]).slice(1).forEach(([x1, y1], i) => {
       const [x0, y0] = (line as End[])[i]!;
       if (Math.abs(x1 - x0) <= NEAR && Math.abs(y1 - y0) <= NEAR) return;
-      for (const edge of [...shutBy([x0, y0], [x1, y1], width, height, false), ...shutBy([y0, x0], [y1, x1], height, width, true)])
-        if (edge.squares.some(([x, y]) => known.has(`${x},${y}`))) edges.set(JSON.stringify(edge.line), edge);
+      for (const edge of [...shutBy([x0, y0], [x1, y1], width, height, false), ...shutBy([y0, x0], [y1, x1], height, width, true)]) edges.set(JSON.stringify(edge.line), edge);
     });
-  return [...edges.values()].sort((a, b) => a.line[0][0] - b.line[0][0] || a.line[0][1] - b.line[0][1] || a.line[1][0] - b.line[1][0]);
+  return edges;
+}
+
+/**
+ * The walls players are sent, of the squares they know, in the order of their numbers: the file's walls, and each hidden
+ * door as wall. In the grid's own border a hidden door is wall only where the border is walled there: the run of walls and
+ * doors it stands in holds a wall, or fills all the floor between two walls that end at the border (a corridor's end).
+ * Elsewhere it is left out: a lone piece of wall would tell of it (#2619).
+ */
+export function playersWalls(level: Row, hidden: (door: number) => boolean, known: ReadonlySet<string>): Edge[] {
+  const doors = (level.doors as Row[] | undefined) ?? [];
+  const walls = wallEdges((level.walls as Row[] | undefined) ?? [], level);
+  const pieces = new Map([...walls, ...wallEdges(doors, level)]);
+  const at = (line: [End, End]) => JSON.stringify(line);
+  /** What stands at the end of the run along the border, on this side of the edge. */
+  const runEnd = ({ line: [from, to], squares }: Edge, on: boolean): 'wall' | 'turned' | 'open' => {
+    const [x, y] = on ? to : from;
+    const [col, row] = squares[0] as End;
+    const upright = from[0] === to[0];
+    const past = on ? 0 : -1;
+    const next = at(upright ? [[x, y + past], [x, y + past + 1]] : [[x + past, y], [x + past + 1, y]]);
+    const piece = pieces.get(next);
+    if (piece) return walls.has(next) ? 'wall' : runEnd(piece, on);
+    return pieces.has(at(upright ? [[col, y], [col + 1, y]] : [[x, row], [x, row + 1]])) ? 'turned' : 'open';
+  };
+  const walledThere = (edge: Edge) => {
+    const ends = [runEnd(edge, true), runEnd(edge, false)];
+    return ends.includes('wall') || !ends.includes('open');
+  };
+  const shut = [...wallEdges(doors.filter((_, i) => hidden(i)), level)].filter(([, edge]) => edge.squares.length > 1 || walledThere(edge));
+  return [...new Map([...walls, ...shut]).values()]
+    .filter((edge) => edge.squares.some(([x, y]) => known.has(`${x},${y}`)))
+    .sort((a, b) => a.line[0][0] - b.line[0][0] || a.line[0][1] - b.line[0][1] || a.line[1][0] - b.line[1][0]);
 }
