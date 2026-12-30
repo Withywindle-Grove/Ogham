@@ -33,6 +33,7 @@
 // and the price that Wren sold another thing at.
 // And 150 to 152 (#2252): the size of a town as written, the id of its art and the region around it, at the arrival there.
 // And 159 (#2250): a place there with a spot on the map that players see, and no number, so the open key does not name it.
+// And 156 to 158 (#2683): on the way without Ash, a secret check's result that waits for a dawn, an open one, and a note on it.
 // And 160 to 162 (#2680): the words in which Wren asked for a service there, the price that the GM named for it, and the price
 // that Wren paid for another one.
 // Every name is invented.
@@ -57,6 +58,8 @@ import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
 import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { doorsToSend, sendDoors } from '../../src/modules/expedition/levelDoors.ts';
+import { addNote } from '../../src/core/notes.ts';
+import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
 import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRows.ts';
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
@@ -234,6 +237,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   132: { what: 'the name of the place where the party went without Ash (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table places, column name' },
   133: { what: 'an open paragraph of that place (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
   // Then Wren travels fast, without Ash, by two places (#2255).
+  156: { what: 'the name of a secret check whose result waits for a dawn in a town (#2683)', told: [], gm: 'table check_results, column name' },
+  157: { what: 'the name of an open check on the way without Ash (#2683)', told: ['A'], tells: 'table check_results, column name', gm: 'table check_results, column name' },
+  158: { what: "the GM's note on that check (#2683)", told: ['A'], tells: 'table notes, column text', gm: 'table notes, column text' },
   142: { what: 'the name of the place where Wren came by Fast travel, without Ash (#2255)', told: ['A'], tells: 'function places_to_suggest', gm: 'table places, column name' },
   143: { what: "the GM's name of the place that Wren suggested by its name for players (#2255)", told: [], gm: 'table places, column name' },
   // The arrival at the ferry (#2252): players get its name for players, one word of its size and a copy of its art.
@@ -781,7 +787,14 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const leftBy = async (person: typeof world.playerA) => (await loadRoomsLeft(person.db as unknown as typeof db, campaignId))?.map((q) => q.name);
   expect([await leftBy(world.playerA), await leftBy(world.playerB)], 'the question').toEqual([[`Dorm ${mark(115)}`], []]);
   const foam = await gm(showBookRow, { campaignId, placeId: weir, group: 1, rowId: 'cn-foam' });
+  // The checks of that trip (#2683): one that waits for a dawn in a town, an open one, and the GM's note on it.
+  const checked = (n: number, secret: boolean) => gm(recordCheck, { campaignId, record: { checkKey: 'gm:listen', name: `Ears for ${mark(n)}`, source: 'gm', outcome: 'miss', modifiers: [], secret } });
+  const secretly = await checked(156, true);
+  const heard = await checked(157, false);
+  await gm(addNote, { campaignId, text: `It was ${mark(158)}.`, annotatesEventId: String(await latestChange(db, campaignId, 'check.record', world.gm.id, { table: 'check_results', id: heard.id })) });
   await sweepHere('the weir, without Ash');
+  // The secret one is taken back, so the dawns to come don't open it; the open one stays, and the start's Undo gives Ash nothing.
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'check.record', world.gm.id, { table: 'check_results', id: secretly.id })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.showRow', world.gm.id, { table: 'place_row_shows', id: foam! })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.start', world.gm.id, { table: 'expeditions', id: without.id })), authorUserId: world.gm.id });
   // Fast travel, again without Ash (#2255): to a place, and on to one with a name for players, which Wren then suggests.

@@ -9812,6 +9812,7 @@ export type Database = {
         Args: { grid: string; party_group?: number }
         Returns: Json
       }
+      level_phase: { Args: { actor: string; campaign: string }; Returns: string }
       level_take_backs: {
         Args: { campaign: string }
         Returns: {

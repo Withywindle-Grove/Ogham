@@ -5,10 +5,12 @@
 // rule answers a select of `events` and a live channel's new line, as Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
-// mirrors: private.event_readable from 20270102000020_speed_2311_log_access_check.sql
+// mirrors: private.event_readable from 20270102001473_town_2683_dawn_and_stayed.sql
 // Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
 // mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
-// mirrors: private.opened_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
+// mirrors: private.opened_by_downtime from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: private.note_opened_by_dawn from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: private.trip_note_told from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20270102000480_town_2259_buy.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
@@ -29,6 +31,7 @@
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { locationNow, wasRightThere } from './bookRowShows.ts';
+import { resultLineUntold, tripTold } from './townReturn.ts';
 import { staysBehind } from './townWhere.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
@@ -39,7 +42,10 @@ export interface EventReadTables extends StatusLineTables {
   members: Row[];
   events: Row[];
   notes: Row[];
+  check_reveals: Row[];
   check_results: Row[];
+  /** private.dawn_openings: what a town's dawn opened (#2683). */
+  dawn_openings: Row[];
   places: Row[];
   group_places: Row[];
   expeditions: Row[];
@@ -142,7 +148,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
 
 type TrapTables = Pick<
   EventReadTables,
-  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events'
+  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events' | 'library_entries' | 'library_entry_secrets'
 >;
 
 /** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */
@@ -176,7 +182,9 @@ const downtimeSince = (events: Row[], line: Row, beforeSeq = Infinity): boolean 
  * Like private.opened_by_downtime (#1589): a Start downtime that stands opened this check result, which stood when that
  * Downtime started: from its recording, or the line that put it back, to the next line that undid it.
  */
-export const openedByDowntime = (events: Row[], result: Row): boolean => {
+export const openedByDowntime = ({ events, dawn_openings }: Pick<EventReadTables, 'events' | 'dawn_openings'>, result: Row): boolean => {
+  // What a town's dawn opened stays open too (#2683).
+  if (dawn_openings.some((d) => d.check_result_id === result.id)) return true;
   const lines = events.filter((e) => e.target_table === 'check_results' && e.target_id === result.id);
   const says = (line: Row, undone: boolean) => (line.after as Row | null)?.undone === undone;
   return lines.some((line) => {
@@ -195,12 +203,31 @@ const revealedByDowntime = (tables: Pick<EventReadTables, 'events' | 'check_resu
  * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
  * gone into Downtime after it; a line about a trap's answer only once its trap is revealed to this member too (#1193, #1668).
  */
-export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events'>, event: Row, userId: string | null): boolean {
+export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events' | 'notes' | 'dawn_openings' | 'check_reveals'>, event: Row, userId: string | null): boolean {
   if (event.target_table === 'check_results' && hiddenTrap(tables, tables.check_results.find((r) => r.id === event.target_id), userId)) return false;
+  if (resultLineUntold(tables, event, userId)) return false;
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
-  return revealedByDowntime(tables, event);
+  return revealedByDowntime(tables, event) || (event.target_table === 'notes' && noteOpenedByDawn(tables, event.target_id));
+}
+
+/** Like private.note_opened_by_dawn (#2683): the note stands on a result that a town's dawn opened. */
+function noteOpenedByDawn(tables: Pick<EventReadTables, 'events' | 'notes' | 'dawn_openings'>, id: unknown): boolean {
+  const ground = noteGround(tables, tables.notes.find((n) => n.id === id)?.annotates_event_id ?? null);
+  const line = tables.events.find((e) => e.id === ground && e.target_table === 'check_results');
+  return !!line && tables.dawn_openings.some((d) => d.check_result_id === line.target_id);
+}
+
+/** Like private.trip_told and private.trip_note_told (#2683): a group's line, or a note on one, that one who stayed has heard of since. */
+function toldSince(tables: EventReadTables, line: Row, userId: string | null): boolean {
+  if (line.audience !== 'group') return false;
+  if (line.target_table !== 'notes' && 'target_table' in line) return tripTold(tables, line, userId);
+  const note = 'target_table' in line ? tables.notes.find((n) => n.id === line.target_id) : line;
+  const ground = tables.events.find((e) => e.id === noteGround(tables, note?.annotates_event_id ?? null));
+  // By when the note was last written, or by its own line in the log.
+  const written = 'target_table' in line ? Number(line.seq) : Math.max(-1, ...tables.events.filter((e) => e.target_id === note?.id).map((e) => Number(e.seq)));
+  return !!ground && tripTold(tables, ground, userId, written);
 }
 
 /** Like private.trap_line_told (#1796): a spring's line is the GM's, and the players' of a group that was shown the trap's row. */
@@ -228,7 +255,7 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
       m.user_id === userId &&
       (m.base_role === 'gm' ||
         (revealedEvent(tables, event, userId) &&
-          (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
+          (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId) || toldSince(tables, event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
           !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)) &&
           !takenBackLineHidden(tables, event, userId))),
@@ -283,7 +310,7 @@ export function noteReadable(tables: EventReadTables, note: Row, userId: string 
         m.user_id === userId &&
         (m.base_role === 'gm' ||
           ((!line || revealedEvent(tables, line, userId)) &&
-            (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId)))),
+            (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId) || toldSince(tables, note, userId)))),
     ) && noteLineReadable(tables, note.annotates_event_id, userId)
   );
 }
