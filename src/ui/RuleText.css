@@ -16,8 +16,16 @@
   overflow-wrap: anywhere;
 }
 
-.rule-text__p strong {
+:is(.rule-text__p, .rule-text__list--pointers) strong {
   font-weight: var(--weight-heading);
+}
+
+/* An ability's list has the pointer in place of a bullet (#2536), as the open book's. */
+.rule-text__list--pointers {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-5);
+  list-style: none;
 }
 
 /* The book's red pointer: a special case in a spell's or a power's pop-up (104-B2, E2), and one or a list's item in the
@@ -26,11 +34,11 @@
   margin-inline-start: var(--space-5);
 }
 
-:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li) {
+:is(.rule-text--marked .rule-text__p--lead, .rule-text__list--pointers > li, .open-book__words .book-line--case, .open-book__words ul.book-list > li) {
   position: relative;
 }
 
-:is(.rule-text--marked .rule-text__p--lead, .open-book__words .book-line--case, .open-book__words ul.book-list > li)::before {
+:is(.rule-text--marked .rule-text__p--lead, .rule-text__list--pointers > li, .open-book__words .book-line--case, .open-book__words ul.book-list > li)::before {
   content: '';
   position: absolute;
   inset-block-start: calc((1lh - var(--space-2)) / 2);

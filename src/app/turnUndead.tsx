@@ -7,7 +7,8 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { noPlayRow, useAbility, type CharacterPlay } from '../modules/characters/playState.ts';
-import { turningOf, type Turning } from '../modules/characters/turning.ts';
+import { usesWords } from '../modules/characters/magicLists.ts';
+import { countedUses, turningOf, type Turning } from '../modules/characters/turning.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -20,8 +21,7 @@ import type { characterFigures } from './fromSetting.ts';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import { registry } from './services.ts';
 import { PowerSheet } from './SpellSheet.tsx';
-import { targetsWords } from './turnWords.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { targetsWords, turnLimit } from './turnWords.ts';
 
 /** The character's turning at its level (RC-2's reader), its table read from the setting by id; null: it doesn't turn. */
 export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<ReturnType<typeof characterFigures>, 'klass'>, level: number): Turning | null {
@@ -31,56 +31,61 @@ export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<
   });
 }
 
+/** The turning's dice with their glyph before them (la-12). */
+function TurnDie({ die, size }: { die: string; size: number }) {
+  const glyph = dieOf(die);
+  return (
+    <span className="turn-targets__die">
+      {glyph && <DieGlyph die={glyph} size={size} />}
+      {die}
+    </span>
+  );
+}
+
 /**
- * The pinned block's second line (84-I1): the targets at the turner's level, then the die with its
- * glyph before it (la-12), "2 HD: 5+, 3 HD: 9+, 4 HD: 13+ on ⬡ d20" (84-B1 draws middle dots; words rule 11). With no matrix, the ability's words, then the
- * die. Null when there is nothing to say.
+ * The pinned block's second line (84-I1): the targets at the turner's level, then the die, "2 HD: 5+, 3 HD: 9+,
+ * 4 HD: 13+ on ⬡ d20" (84-B1 draws middle dots; words rule 11). With no matrix, the die and its limit, "⬡ 2d6, once a
+ * turn" (#2536): the ability's words are behind the tap, never here. Null when there is nothing to say.
  */
 export function TurnTargets({ turning }: { turning: Turning }) {
-  const lead = turning.targets === null ? plainLinks(turning.words) : targetsWords(turning);
-  const die = turning.die ? dieOf(turning.die) : null;
-  if (!lead && !turning.die) return null;
+  const targets = targetsWords(turning);
+  const limit = turning.targets === null ? turnLimit(turning) : '';
+  const die = turning.die && <TurnDie die={turning.die} size={16} />;
+  if (!targets && !limit && !die) return null;
   return (
     <span className="turn-targets">
-      {lead}
-      {turning.die && (
-        <>
-          {lead ? ' on ' : 'On '}
-          <span className="turn-targets__die">
-            {die && <DieGlyph die={die} size={16} />}
-            {turning.die}
-          </span>
-        </>
-      )}
+      {targets}
+      {die && targets && ' on '}
+      {die && !targets && turning.targets !== null && 'On '}
+      {die}
+      {limit && (die ? `, ${limit}` : `${limit.charAt(0).toUpperCase()}${limit.slice(1)}`)}
     </span>
   );
 }
 
 /**
  * What the player rolls at the table (104-E9, 104-Q16): the die with its glyph, "the number or higher", then a line for
- * each kind with its number, the pack's automatic result as written, or "Cannot". With no table the die alone; null with
- * neither.
+ * each kind with its number, the pack's automatic result as written, or "Cannot". Null with no table: the die alone stands on the
+ * line of uses (#2536).
  */
 function TurnRoll({ turning }: { turning: Turning }) {
   const { die, kinds } = turning;
-  if (!die && !kinds) return null;
+  if (!kinds) return null;
   const glyph = die ? dieOf(die) : null;
   return (
     <div className="turn-roll">
       <p className="turn-roll__die">
         {glyph && <DieGlyph die={glyph} size={28} />}
-        {die && <strong>{die}</strong>} {kinds && <span>{die ? 'the number or higher' : 'The number or higher'}</span>}
+        {die && <strong>{die}</strong>} <span>{die ? 'the number or higher' : 'The number or higher'}</span>
       </p>
-      {kinds && (
-        <dl className="turn-roll__kinds">
-          {kinds.map((k) => (
-            <div key={k.column}>
-              <dt>{k.column}</dt>
-              <dd>{'never' in k ? 'Cannot' : 'roll' in k ? k.roll : k.auto}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <dl className="turn-roll__kinds">
+        {kinds.map((k) => (
+          <div key={k.column}>
+            <dt>{k.column}</dt>
+            <dd>{'never' in k ? 'Cannot' : 'roll' in k ? k.roll : k.auto}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -116,7 +121,8 @@ export function TurnSheet({
 }) {
   const toast = useToast();
   const blocked = useBlockedSheet();
-  const { name, uses } = turning;
+  const { name } = turning;
+  const uses = countedUses(turning);
   const before = play.usesSpent[name] ?? 0;
   const spent = uses ? Math.min(uses.count, before) : before;
   const packId = entryByRef(setting.all, 'class', character.classRef)?.packId ?? null;
@@ -140,7 +146,10 @@ export function TurnSheet({
         power={{ name, icon: turning.icon, facts: [], blocks: text, source: packAndPage(pack?.shortName ?? '', turning.page, pack?.sourceTitles) }}
         uses={uses && { left: uses.count - spent, times: uses.count }}
         star={<EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
-        roll={<TurnRoll turning={turning} />}
+        back={uses?.per && uses.per.toLowerCase() !== 'day' ? `back each ${uses.per}` : ''}
+        limit={uses ? '' : usesWords(turning.uses)}
+        die={!turning.kinds && turning.die && <strong className="turn-die"><TurnDie die={turning.die} size={24} /></strong>}
+        roll={turning.kinds && <TurnRoll turning={turning} />}
         act={{ icon: 'sun', label: 'Turn' }}
         countInWords={countInWords}
         onUse={() => void turn()}

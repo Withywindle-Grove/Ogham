@@ -1,6 +1,6 @@
 // A check's figure as the roll it is (Francis, 29 Dec 2026; #2532): "6+ on", the die's glyph, "1d6". One of the pack's
-// own form keeps it, the glyph before it ("2-in-6"), and a d100's is its percent with no glyph. `short` leaves the glyph
-// and "6+" of a target, where the whole roll has no room; `checkSaid` is what is heard for both.
+// own form keeps it, the glyph before it ("2-in-6"), and a percent has its two dice before it (#2555). `short`, where
+// the whole has no room, leaves the glyph and "6+" of a target, and a percent alone; `checkSaid` is what is heard for both.
 import type { SkillChance } from '../modules/library/skillChance.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
 import { DieGlyph, isDieSize } from './dice.tsx';
@@ -13,9 +13,9 @@ export const checkSaid = (shown: string, chance: SkillChance | null) => targetFi
 export function CheckFigure({ shown, chance, size = 20, short = false }: { shown: string; chance: SkillChance | null; size?: number; short?: boolean }) {
   const target = targetFigure(shown, chance?.sides);
   const sides = chance?.sides;
-  const glyph = sides !== undefined && sides !== 100 && isDieSize(sides) ? <DieGlyph die={sides} size={size} /> : null;
+  const glyph = sides !== undefined && !(sides === 100 && short) && isDieSize(sides) ? <DieGlyph die={sides} size={size} /> : null;
   const said = target ? { role: 'img', 'aria-label': target.said } : {};
-  // With no glyph (a d100's target) the short form would name no die.
+  // With no glyph (a d100, `short`) the short form would name no die.
   if (!target || (short && glyph)) {
     return (
       <span className="check-figure" {...said}>

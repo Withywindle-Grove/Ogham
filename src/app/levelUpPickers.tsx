@@ -85,7 +85,8 @@ function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: 
   return <PickerPopUp title={list.name} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
 }
 
-function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; onDone: (book: string[]) => void; onClose: () => void }) {
+/** The First spells picker in a pop-up: a level's new spells, and the powers a kindred still owes (the Magic tab). */
+export function SpellPicker({ title, plan, start, level, tables, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; tables?: Parameters<typeof useFirstSpellsPicker>[0]['tables']; onDone: (book: string[]) => void; onClose: () => void }) {
   const [picks, setPicks] = useState<FirstSpellsPicks>(start);
   const picker = useFirstSpellsPicker({
     plan,
@@ -93,6 +94,7 @@ function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: st
     onPicks: setPicks,
     title,
     level,
+    tables,
     onDone: async (book) => {
       onDone(book);
       return true;

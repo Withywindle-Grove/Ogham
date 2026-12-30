@@ -1,6 +1,7 @@
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import { everySkill, weaponBreakdown, weaponFigures, weaponRolls, NO_MAGIC, type Skill } from '../../modules/characters/play.ts';
 import { proficiencyFor, weaponPenalty, weaponSkillsOf } from '../../modules/characters/weaponSkills.ts';
+import { fuelIds } from '../../modules/expedition/light.ts';
 import type { ActorFacts } from '../../modules/expedition/activities.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { ModeFigureParts, WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
@@ -65,6 +66,7 @@ export function playerFigures({
       skill: skillFor(item, mode),
       conditions: mode?.conditions ?? [],
     });
+  const fuels = fuelIds(setting?.all ?? []);
   // The Attack sheet's rolls (as-1): the same parts, each with its own figure, the score named with its value.
   const scores = setting ? scoresOf(setting, character.fields, character.creation) : {};
   const weaponRollsOf: WeaponRolls = (item, damageDelta, mode) =>
@@ -74,6 +76,7 @@ export function playerFigures({
       damageDelta: damageDelta ?? 0,
       klassName: figures.className,
       longName: (k) => figures.abilityName(k).long,
+      burning: typeof mode?.entryId === 'string' && fuels.has(mode.entryId),
       scoreOf: (k) => (typeof scores[k] === 'number' ? scores[k] : null),
       attack: mode?.attack ?? null,
       damageSource: mode?.damageSource ?? null,
