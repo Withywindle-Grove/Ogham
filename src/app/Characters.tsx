@@ -58,7 +58,7 @@ import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBoo
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, rolledAgain, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { gearOf } from './gearOf.ts';
 import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
@@ -1283,7 +1283,9 @@ function CreateCharacterSteps({
         if (!trait) continue;
         const value = text(values[trait.field.key]);
         const picks = value ? traitPicksOf(trait, value) : [];
-        const many = trait.list.rolls > 1;
+        // A row that asks for two (#2571) is no result: the list asks for as many as it stands for.
+        const { list: askedList, made } = rolledAgain(trait.list, picks);
+        const many = askedList.rolls > 1;
         const shownValue = value ? (many ? picks.map((p) => traitPickWords(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
         // A picked entry's spell roll (bq3-18): the spell rolled under the pick (the first that has one), or that it's still to roll.
         const pickedEntries = picks.flatMap((p) => ('entryId' in p ? trait.list.entries.filter((e) => e.id === p.entryId) : []));
@@ -1298,7 +1300,7 @@ function CreateCharacterSteps({
           lines: [{ ...(manyLine ?? (value ? listedLine('', trait.field, value, shownValue) : { text: shownValue })), why: nothingLeftToPick(trait.id, lists, traits, values) ? undefined : putOff(trait.id) }, ...(roll ? [{ text: roll.text, strong: roll.strong }] : [])],
           onChange: open(trait.id),
         });
-        const left = trait.list.rolls - picks.length;
+        const left = askedList.rolls - made.length;
         if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
       } else if (step === 'details' && kindredNow) {
         // Details (cs-1): optional, so never a check; what's filled in, or that it was left blank.
