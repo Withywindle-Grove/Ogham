@@ -24,7 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
-import { runesHeld } from './listLevelGroup.ts';
+import { kindredGives, runesHeld } from './listLevelGroup.ts';
 import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import type { StoredPack } from './storedPack.ts';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
@@ -801,7 +801,7 @@ export function PlayerScreen({
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character));
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character), kindredGives(setting, figures, character));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
@@ -818,7 +818,7 @@ export function PlayerScreen({
   // At hand once pinned. Only the holder's lines are read, so only the holder (and the GM) sees them.
   const itemPowers = itemPowersOf(held, character.level);
   // The pack's names and notation, everyone's skills first (sr-2).
-  const skills = skillsOf(figures.filled, figures.klass, figures.notes, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
+  const skills = skillsOf(figures.filled, figures.klass, figures.skillTargets, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
   const attackField = combatFields(fieldDefs).attack;
   const typedFields = character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {};

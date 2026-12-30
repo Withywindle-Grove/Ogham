@@ -140,6 +140,7 @@ import { setCheckInForce, setRegionSwitch, setRuleEye } from '../modules/expedit
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { drawLevelGrid } from '../modules/expedition/drawnGrid.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
@@ -223,6 +224,9 @@ const SMALL_GRID = {
   walls: [{ line: [[0, 3], [4, 3]] as [number, number][], squares: [[0, 2], [1, 2], [2, 2], [3, 2]] as [number, number][] }],
   doors: [{ line: [[4, 3], [5, 3]] as [number, number][], squares: [[4, 2], [4, 3]] as [number, number][], closed: true }],
 };
+
+/** The same grid as made from a pack's squares, with no picture and so no pixels (#1862). */
+const DRAWN_GRID = { width: SMALL_GRID.width, height: SMALL_GRID.height, feet: SMALL_GRID.feet, walls: SMALL_GRID.walls, doors: SMALL_GRID.doors };
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
 /** A new character of Player A's that carries a fresh line: a draft, one at 0 hit points, a dead one or an archived one. */
@@ -526,6 +530,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'map.sendView',
   'map.sendDoors',
   'map.sendDoorsOfLevels',
+  'place.drawGrid',
   'sceneVote.cast',
 ]);
 
@@ -1647,6 +1652,10 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can change the feet in one square of a level's map", 'gm', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), true),
   rule("a player can't change the feet in one square of a level's map", 'playerA', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
   rule("an outsider can't change the feet in one square of a level's map", 'outsider', setGridFeet, async (w) => ({ ...(await w.freshLevelGrid()), feet: 10 }), false),
+  // place.drawGrid (#1862): a level with no map file keeps a grid made from the pack's squares.
+  rule('the GM can keep a grid with no map file', 'gm', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), true),
+  rule("a player can't keep a grid with no map file", 'playerA', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), false),
+  rule("an outsider can't keep a grid with no map file", 'outsider', drawLevelGrid, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshMapCopy()).placeId, ...DRAWN_GRID }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
     return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };

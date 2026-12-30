@@ -82,6 +82,21 @@
   padding-top: 0;
 }
 
+/* A roll's figure, its die's glyph before it, on one line (`FaceFigure`). */
+.face-figure {
+  white-space: nowrap;
+}
+
+.face-figure .die-glyph {
+  margin-inline-end: var(--space-1);
+  vertical-align: -0.2em;
+}
+
+/* One roll of a quiet line (`QuietLine`): the line breaks between two rolls first, inside one only when it has no room. */
+.quiet-roll {
+  display: inline-block;
+}
+
 /* The weapon in hand on the new Player tab (`WeaponTile`, #1835; page 99, 99-P1, Q2): a raised tile with the ink edge. */
 .weapon-tile {
   display: flex;

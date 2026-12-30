@@ -48,6 +48,7 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db,
     const cut = fill && blank !== 'failed' ? await cutPicture(blank, source.part, grid) : null;
     return fill && cut ? makePlayersCopy(cut.image, grid, cleared, fill, unfound, rooms) : null;
   }
+  if (!grid.assetId) return 'none';
   const path = assetPath(campaignId, grid.assetId);
   const link = (await fileLinks(db, [path])).get(path);
   if (!fill || !link) return null;

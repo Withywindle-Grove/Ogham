@@ -31,6 +31,7 @@ export function PreparedSpells({
   star,
   onOpen,
   onCast,
+  owed,
 }: {
   spells: readonly PreparedSpell[];
   /** The caster's kind, the embers' colour (mt-25). */
@@ -38,16 +39,30 @@ export function PreparedSpells({
   star: (key: string) => ReactNode;
   onOpen: (key: string) => void;
   onCast: (key: string) => void;
+  /** A power still to pick (a kindred's): the last row, its words and Pick in the button's place, `quiet` for one who may not pick it. */
+  owed?: { title: string; line: string; label: string; quiet?: boolean; onPick: () => void } | null;
 }) {
   const half = Math.ceil(spells.length / 2);
   const columns = [spells.slice(0, half), spells.slice(half)].filter((column) => column.length > 0);
+  if (owed && columns.length === 0) columns.push([]);
   return (
     <div className="tile-surface prepared-spells">
-      {columns.map((column) => (
-        <ul key={column[0]!.key} className="tile-surface prepared-spells__column">
+      {columns.map((column, at) => (
+        <ul key={column[0]?.key ?? 'owed'} className="tile-surface prepared-spells__column">
           {column.map((spell) => (
             <Row key={spell.key} spell={spell} kind={kind} star={star(spell.key)} onOpen={() => onOpen(spell.key)} onCast={() => onCast(spell.key)} />
           ))}
+          {owed && at === columns.length - 1 && (
+            <li className="prepared-spell prepared-spell--owed">
+              <span className="prepared-spell__words">
+                <span className="prepared-spell__name">{owed.title}</span>
+                <span className="prepared-spell__line">{owed.line}</span>
+              </span>
+              <button type="button" className={owed.quiet ? 'button-secondary' : 'button-primary'} aria-label={owed.label} onClick={owed.onPick}>
+                Pick
+              </button>
+            </li>
+          )}
         </ul>
       ))}
     </div>

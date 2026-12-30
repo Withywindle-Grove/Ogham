@@ -81,6 +81,7 @@ import { createFakeDb } from './fakeDb.ts';
 import { addArcana } from './layoutArcana.ts';
 import { addMagicPage } from './layoutMagicPage.ts';
 import { addPatronPage } from './layoutPatronPage.ts';
+import { addKindredPowers } from './layoutKindredPowers.ts';
 import { addPowers } from './layoutPowers.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
@@ -894,6 +895,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('arcana')) addArcana(world, search);
   // A class with powers and no spell slots (#1998; 104-A8, Q17), with &powers=… too: layoutPowers.ts.
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('powers')) addPowers(world, search.get('powers')!, wrenRow);
+  // The powers a kindred gives, with &kindred=… too: layoutKindredPowers.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('kindred')) addKindredPowers(world, search.get('kindred')!, wrenRow);
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
   // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
   // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
@@ -2644,8 +2647,8 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
 // ?p1=units|unitsmessy: counts that name their unit, pinned At hand (G-233, page 49 frame 49-1).
 // ?p1=fromclass: Hark standing for a long-named class skill under Expertise points (#250; frame 53-4, pfb-4).
 // ?p1=rolls: abilities with a roll, pinned rows and a block, and the full sheet's rows (page 53, frames 53-1, 53-2).
-// ?p1=saves|savesmessy|saves20|savesshort|savesstop: save and armour class bonuses, the tiles' at-times lines (pp-24;
-// with the pack's short words, pp-15) and the save's sheet with its stops (pp-30; layoutSaveBonuses.ts).
+// ?p1=saves|savesmessy|savesshort|savesstop|savesall: save and armour class bonuses, the Armour class tile's at-times
+// lines (pp-24), Save tiles with none (#2568) and the save's sheet with its stops (pp-30; layoutSaveBonuses.ts).
 // ?p1=1 is the head 'four'; every other head by its name in P1_HEADS.
 const p1Flag = new URLSearchParams(window.location.search).get('p1');
 const p1Page = p1Flag ? await import('./layoutP1Character.ts') : null;

@@ -3,8 +3,8 @@
 // pfb-1, pfb-4; frame 53-4, approved 2026-11-29). On the invented fixture pack (Fen sample), its rules set given
 // everyone's Listening (1-in-6, `fill.best` naming the class's Keen ear) and the Mire Stalker given Keen ear and Work
 // locks. Purposes:
-//   Listening shows alone with the better chance and Keen ear has no row, in the Player tab's Skills book (99-P8), as a
-//   percent, and on the full sheet; the class's other skill keeps its row.
+//   Listening shows alone with the better chance and Keen ear has no row, in the Player tab's Skills book (99-P8), as
+//   its roll (#2532), and on the full sheet; the class's other skill keeps its row.
 //   Listening's page in the book says "From your class" and "Keen ear, 3-in-6." when the class's chance is the one used, after
 //   the setting's words and before the source; the class skill's own words are shown nowhere.
 //   A GM-rolled class skill makes Listening a GM roll.
@@ -154,12 +154,12 @@ function pageOrder(at: HTMLElement) {
 }
 
 describe('one row for two skills that are one (plf-1, plf-12; frame 53-4)', () => {
-  // Purpose: Listening shows at 3-in-6 (50% in the book) and Keen ear has no row, in the Skills book and on the full
-  // sheet; Work locks keeps its own row.
+  // Purpose: Listening shows at 3-in-6 and Keen ear has no row, in the Skills book and on the full sheet; Work locks
+  // keeps its own row.
   it('shows Listening at the better chance and no Keen ear row, in the book and on the full sheet', async () => {
     oneRowWorld({ ear: 3 });
     const user = await openSkills();
-    expect(await bookRows(user)).toEqual(['Listening 50% or lower', 'Work locks 33% or lower']);
+    expect(await bookRows(user)).toEqual(['Listening 3-in-6', 'Work locks 2-in-6']);
     await user.click(book().getByRole('button', { name: 'Close' }));
     await openFullSheetFromMenu(user);
     await screen.findByRole('region', { name: 'Level' });
@@ -186,7 +186,7 @@ describe('one row for two skills that are one (plf-1, plf-12; frame 53-4)', () =
   it('on a tie, shows Listening’s own chance and no line', async () => {
     oneRowWorld({ ear: 1 });
     const user = await openSkills();
-    expect(await bookRows(user)).toEqual(['Listening 17% or lower', 'Work locks 33% or lower']);
+    expect(await bookRows(user)).toEqual(['Listening 1-in-6', 'Work locks 2-in-6']);
     expect((await openListening(user)).textContent).not.toContain('From your class');
   });
 
@@ -194,7 +194,7 @@ describe('one row for two skills that are one (plf-1, plf-12; frame 53-4)', () =
   it('shows both rows when the class’s value cannot be compared', async () => {
     oneRowWorld({ ear: 'as keen as a heron' });
     const user = await openSkills();
-    expect(await bookRows(user)).toEqual(['Listening 17% or lower', 'Keen ear as keen as a heron', 'Work locks 33% or lower']);
+    expect(await bookRows(user)).toEqual(['Listening 1-in-6', 'Keen ear as keen as a heron', 'Work locks 2-in-6']);
   });
 
   // Purpose: a class skill the GM rolls makes the kept row a GM roll (plf-3).
@@ -209,7 +209,7 @@ describe('one row for two skills that are one (plf-1, plf-12; frame 53-4)', () =
   it('writes the class skill’s chance in the class’s own style', async () => {
     oneRowWorld({ ear: 50, die: '%' });
     const user = await openSkills();
-    expect(await bookRows(user)).toEqual(['Listening 50% or lower', 'Work locks 2% or lower']);
+    expect(await bookRows(user)).toEqual(['Listening 3-in-6', 'Work locks 2% or lower']);
     expect(lineOf(await openListening(user), 'From your class')).toBe('From your class Keen ear, 50%.');
   });
 });
@@ -221,7 +221,7 @@ describe('the hidden class skill’s Expertise on the kept row (pfb-4; page 29, 
   it('carries "From your class", then Keen ear’s Expertise line, then the source; no Move points for the player', async () => {
     oneRowWorld({ ear: 1, points: { EAR: 2 } });
     const user = await openSkills();
-    expect(await bookRows(user)).toEqual(['Listening 50% or lower', 'Work locks 17% or lower']);
+    expect(await bookRows(user)).toEqual(['Listening 3-in-6', 'Work locks 1-in-6']);
     const listening = await openListening(user);
     expect(lineOf(listening, 'From your class')).toBe('From your class Keen ear, 3-in-6.');
     expect(lineOf(listening, 'Expertise')).toBe('Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.');

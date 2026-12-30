@@ -273,6 +273,15 @@ export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
   ((typeof line.details.weapon === 'object' && line.details.weapon !== null) || isWeaponCategory(line.category || ''));
 
 /**
+ * A weapon by its kind (Francis, 30 Dec 2026: "it is not a weapon even if it can be thrown"): gear that can be used as
+ * one (a flask of oil, holy water, a torch) has a `weapon` block and another category, so it keeps the look of gear.
+ * It can still be taken in hand, and its rolls stay on its pop-up (`isWeapon`). Where the category can't tell, the block
+ * does: a thing with none, a twin made on a base (pp-6), and a magic item, whose category may say only "magic".
+ */
+export const isWeaponByKind = (line: Pick<InventoryLine, 'category' | 'details'>) =>
+  isWeapon(line) && (!line.category || isWeaponCategory(line.category) || /(^|-)magic(-|$)/i.test(line.category) || typeof line.details.baseId === 'string');
+
+/**
  * What an At hand row's button does (Francis, 2026-11-07, on #552), in this order: Use a charge (a charged item), Light
  * or Put out (a light), use one up (Fire, Drink, Eat, Use), then for a weapon with nothing to count Wield while it isn't
  * in hand and Attack once it is (ah-2, ruling m5b-at-hand-actions-2026-11-08: one button, the state deciding which;

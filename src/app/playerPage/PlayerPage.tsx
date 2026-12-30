@@ -48,6 +48,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const [saves, setSaves] = useState<HTMLElement | null>(null);
   const [load, setLoad] = useState<HTMLElement | null>(null);
   const [level, setLevel] = useState<HTMLElement | null>(null);
+  const [detailsPlace, setDetailsPlace] = useState<HTMLElement | null>(null);
   const [rightPlace, setRightPlace] = useState<HTMLElement | null>(null);
 
   const [editing, setEditing] = useState(false);
@@ -58,6 +59,8 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const vitals = <Vitals key="vitals" data={data.vitals} />;
   const left = <PlayerPageLeft key={`left-${data.readAgain}`} data={data.left} light={light} />;
   const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
+  // The foot of the left, under the level and the load; in one column, right after the left's rows.
+  const details = <RightPlace place={setDetailsPlace} />;
   const right = <RightPlace place={setRightPlace} />;
   const foot = (
     <div className="player-page__foot">
@@ -84,6 +87,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
             {vitals}
             {left}
             {foot}
+            {details}
           </div>
           <div className="player-page__column">
             {lightAndMovement}
@@ -97,6 +101,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
           {vitals}
           <FigurePlace place={setSaves} />
           {left}
+          {details}
           {lightAndMovement}
           <FigurePlace place={setScores} />
           {right}
@@ -112,7 +117,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />
         )}
-        right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
+        right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} details={detailsPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
       />
       {data.popUps}
     </div>

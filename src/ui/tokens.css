@@ -227,9 +227,9 @@
   --text-30: calc(30px * var(--text-scale, 1));
   --text-36: calc(36px * var(--text-scale, 1));
   --text-48: calc(48px * var(--text-scale, 1));
-  /* The one named exception under 14 (Francis, 2026-11-25; pp-24): the at-times line of a Save tile and of the Armour
-     class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
-     test holds it there). A role token, not a step of the scale: there is no --text-12. */
+  /* The one named exception under 14 (Francis, 2026-11-25; pp-24): the at-times line of the Armour class tile
+     ("16 in the dark"; a Save tile has none since #2568), used by one rule only (`.stat-tile__at-times`, parts.css; a
+     guard test holds it there). A role token, not a step of the scale: there is no --text-12. */
   --text-save-line: calc(12px * var(--text-scale, 1));
   /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
      the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */

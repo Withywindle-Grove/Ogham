@@ -24,9 +24,11 @@ import { plainLinks } from '../modules/library/linkMarks.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
+import { isWeaponByKind } from '../modules/inventory/packView.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { isFlask } from './itemKindIcon.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -101,7 +103,10 @@ export function treasureIcon(stack: Pick<TreasureStack, 'kind'>, entry: Campaign
   if (stack.kind !== 'thing') return 'two-coins';
   if (!entry) return 'gem';
   const category = String(entry.data.category ?? '');
-  if (entry.data.weapon || /weapon/i.test(category)) return 'broadsword';
+  if (isWeaponByKind({ category, details: entry.data })) return 'broadsword';
+  if (typeof entry.data.lightTypeId === 'string') return 'torch';
+  // Gear that can be thrown is no weapon; a flask of oil may be filed under light, and is no light.
+  if (entry.data.weapon && isFlask(entry.name)) return 'round-bottom-flask';
   if (entry.data.light || /light/i.test(category)) return 'torch';
   return 'knapsack';
 }
