@@ -11,12 +11,13 @@ import { useState } from 'react';
 import { cardView, checkedWords, modifierWords, type CardLine } from '../modules/expedition/card.ts';
 import { dueStep } from '../modules/expedition/clock.ts';
 import { chanceWords } from '../modules/expedition/play.ts';
-import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
+import type { ReadTable } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { DiceWords } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
+import type { CardRoll } from './cardRoll.ts';
 import { TableRollPopUp, type TableTap } from './EncounterTables.tsx';
 import './SceneExplore.css';
 import './EncounterCard.css';
@@ -43,18 +44,6 @@ export interface CardActions {
   onRollRow?: (line: CardLine, tap: TableTap) => void;
   /** "Dismiss" on a check that is a roll on its table (sf-4; page 44, EN1 A and F): the line goes, Undo brings it back. */
   onDismissCheck?: (line: CardLine) => void;
-}
-
-/** What the card needs to open a check's table in its pop-up (sf-5; page 44, EN2). */
-export interface CardRoll {
-  /** The line whose table's pop-up is open; null when none is. */
-  openKey: string | null;
-  /** The pop-up's X: nothing recorded, and the check waits on its card. */
-  onClose: () => void;
-  /** The setting's tables, by id. */
-  tables: ReadonlyMap<string, ReadTable>;
-  /** A row's one-line description (its note, or its stat block's). */
-  describe: (row: TableRow) => string | null;
 }
 
 /**
@@ -304,7 +293,7 @@ function RollOnTable({
         <StackedButton icon={ANSWER_ICON.roll} label="Roll" variant={accent ? 'primary' : 'secondary'} aria-label={`Roll, ${line.name}`} onClick={table ? onOpen : onHit} />
         {onDismiss && <StackedButton icon="cancel" label="Dismiss" aria-label={`Dismiss, ${line.name}`} onClick={onDismiss} />}
       </div>
-      {table && roll?.openKey === line.key && <TableRollPopUp title={line.name} table={table} tables={roll.tables} describe={roll.describe} onRow={onRow} onClose={roll.onClose} />}
+      {table && roll?.openKey === line.key && <TableRollPopUp title={line.name} table={table} tables={roll.tables} describe={roll.describe} loadResolved={roll.loadResolved} onRow={onRow} onClose={roll.onClose} />}
     </>
   );
 }

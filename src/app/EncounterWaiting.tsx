@@ -4,7 +4,7 @@
 // neither shows, the strip draws it. This file holds the pop-ups a panel opens: "Change ›" (the table, sf-5) and
 // "Reveal to players" (EN6). The run, the treasure, Resolve and the rules come from EncounterCardRun.tsx.
 import { useState } from 'react';
-import { type EncounterCard, type MetCard, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import type { EncounterCard, MetCard, ResolvedLoad, WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import type { BookDetail } from './BookDetail.tsx';
 import type { EncounterPanelLoop, TreasureToGive } from './EncounterPanel.tsx';
 import { HitEncounterPanel, MetEncounterPanel, metName } from './EncounterPanels.tsx';
@@ -39,6 +39,8 @@ export interface EncounterWaitingProps {
   statBlock: (id: string) => StatBlockRef | null;
   /** A row's one-line description in the roll's pop-up (its note, or its stat block's). */
   describe?: (row: TableRow) => string | null;
+  /** The rows whose encounter is resolved (#2368), for "Change…". */
+  loadResolved?: ResolvedLoad;
   /** The cards made at a place (EN5), newest first, drawn after the hits' cards; null when they couldn't be read. */
   met?: readonly MetCard[] | null;
   /** A place's card's Detail rows: each piece met (EN5; `metCardParts`). */
@@ -97,6 +99,7 @@ export function EncounterWaitingSource({
   tables,
   statBlock,
   describe = () => null,
+  loadResolved,
   onDone,
   onChange,
   onShow,
@@ -189,6 +192,7 @@ export function EncounterWaitingSource({
           table={changingTable}
           tables={tables}
           describe={describe}
+          loadResolved={loadResolved}
           picked={picked >= 0 ? picked : null}
           onRow={(tap) => {
             setChanging(null);

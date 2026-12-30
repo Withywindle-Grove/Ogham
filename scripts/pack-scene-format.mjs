@@ -17,6 +17,7 @@ import { personBoxNotes } from './pack-person-boxes.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
 import { printedSheetNotes } from './pack-printed-sheet.mjs';
 import { ruleHitNotes, ruleHitStackNotes } from './pack-rule-hits.mjs';
+import { tableCreatureNotes } from './pack-table-creatures.mjs';
 import { tableTitleNotes } from './pack-table-titles.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
@@ -30,6 +31,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
     ...personBoxNotes(file), // spb-1 (#2058)
     ...tableTitleNotes(file), // the title over a shown table row (#2092)
+    ...tableCreatureNotes(file), // a row's creature with no stat block (#2368)
     ...magicRowNotes(file), // PF5
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7

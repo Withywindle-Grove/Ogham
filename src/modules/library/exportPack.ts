@@ -33,9 +33,9 @@ export function idFromName(name: string, fallback = 'pack'): string {
 }
 
 /**
- * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`; a
- * stat block's, a person's or a patron's `imageAlt` and `imageTitle`, which are the image's own, PF6; a place's `bookPictures`,
- * #2046; a printed sheet's page's `file`, PRS2).
+ * An entry's data without what the importer added to it (a hook's `giver`, `order` and empty `pays`; a person's or a level's `order`; a
+ * stat block's, a person's or a patron's `imageAlt` and `imageTitle`, which are the image's own, PF6; a place's `bookPictures`, #2046;
+ * a printed sheet's page's `file`, PRS2).
  * A hook's giver the pack named in words (PF7, no `giverNpcId`) goes back as the pack wrote it: `{ name, role?, placeId? }`.
  */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
@@ -47,6 +47,8 @@ function withoutImported(kind: string, data: Record<string, unknown>): Record<st
   if (kind === 'adventureHook') {
     const giver = rest.giver;
     delete rest.giver;
+    // The importer keeps a hook with no `pays` as empty words: the file goes back without it, as the pack had it (#2418).
+    if (rest.pays === '') delete rest.pays;
     const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : '');
     if (!rest.giverNpcId && typeof giver === 'object' && giver !== null) {
       const { name, role, placeId } = giver as Record<string, unknown>;

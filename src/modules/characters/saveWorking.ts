@@ -15,8 +15,8 @@
 //    raises it where a low roll succeeds. With no `rolls.save`, or a save that is not a whole number, nothing.
 //  - A bonus of 0 gives no row (S4).
 //  - A condition's short word (`short`, pp-15; ruled ⚑ 4, A): beside the whole words, on a `saveBonus` entry, on the
-//    kindred's `saveBonusByCon` (one for its whole table) and on a `saveModifiers` entry. Only a Save tile's at-times
-//    line shows it; it is heard, and every other place says it, in the whole words. Two sources on one condition are
+//    kindred's `saveBonusByCon` (one for its whole table) and on a `saveModifiers` entry. Shown
+//    nowhere since #2568 took the line off the Save tile (#2574 takes the field out). Two sources on one condition are
 //    one row: the first short word given wins (`pack:check` notes two different ones).
 //  - The stops (row 2): the easy end is the die's lowest face (the highest where low rolls succeed); a row past it
 //    shows the stop and is marked with the stop's number, a row landing on it exactly is not. The hard end has no stop
@@ -57,7 +57,7 @@ export interface CountedRow extends SavePart {
 export interface AtTimesRow {
   /** The condition as the pack words it, without a leading "vs" ("venom"). */
   condition: string;
-  /** The pack's short word for it (`short`, pp-15: "rot" for "marsh-rot fever"), for the tile's line only; null for none. */
+  /** The pack's short word for it (`short`, pp-15: "rot" for "marsh-rot fever"), shown nowhere since #2568; null for none. */
   short: string | null;
   parts: SavePart[];
   bonus: number;

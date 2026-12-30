@@ -50,8 +50,11 @@ const LISTED = ['skills', 'traits', 'languages', 'spells', 'spellsReady', 'notes
 const HIDDEN_TRAIT = 'Drowned bargain';
 const HIDDEN_FIELD = 'Owes the heron king a name';
 const NOT_HELD = 'Crown of the drowned bell';
-/** A trait that names two of the fen setting's tables: one that players read, and one that is the GM's. */
-const REED_SENSE = { name: 'Reed sense', note: { blocks: [{ p: 'Hears what the reeds heard.' }, { tableRef: 'first-charms' }, { tableRef: 'fen-sky' }] } };
+/**
+ * A trait that names two of the fen setting's tables: one that players read, and one that is the GM's. One word of it is
+ * bold in the book: the paper has its plain words, never the mark (#2365).
+ */
+const REED_SENSE = { name: 'Reed sense', note: { blocks: [{ p: 'Hears what the [[mark:b|reeds]] heard.' }, { tableRef: 'first-charms' }, { tableRef: 'fen-sky' }] } };
 const HIDDEN_ROW = 'Drizzle';
 const ALL_SECRETS = [HIDDEN_ROW,...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
 

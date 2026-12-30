@@ -169,7 +169,7 @@ export function acBonusCounts(bonus: AcBonus, state: ArmourState | null): 'count
 
 /**
  * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all), and the
- * pack's short word for what it is against (`short`, pp-15: only a Save tile's at-times line shows it; null for none).
+ * pack's short word for what it is against (`short`, pp-15: shown nowhere since #2568; null for none).
  */
 export interface SaveBonus {
   bonus: number;

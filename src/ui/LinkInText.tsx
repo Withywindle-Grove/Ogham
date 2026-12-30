@@ -4,25 +4,29 @@
 // underlined in the accent, read as a link named by its label; its tap area is 44 px tall (and at least 44 px wide)
 // by an invisible box over the words, so the line keeps its height (the named exception to the 8 px gap, Component
 // patterns 5). A link whose entry can't be found, or of a kind the app can't open, is its label in plain words.
+// The book's bold, italic and underlined words print as the book has them (#2366, BookMarks.tsx).
 // First use: the facts on the GM's place page (the place facts and the town watch's leads); then an item's notes on its
 // sheet and its entry (pp-10, `LinkedNote` in src/app/LinkedNote.tsx); and a power's spell in a trait entry's Powers at
 // creation's pick step (mg-12, `TraitListStep.tsx`).
-import { Fragment, type ReactNode } from 'react';
-import { linkParts, type LinkMark } from '../modules/library/linkMarks.ts';
+import type { ReactNode } from 'react';
+import { textRuns, type LinkMark } from '../modules/library/linkMarks.ts';
+import { InStyle } from './BookMarks.tsx';
 import './LinkInText.css';
 
 export function LinkInText({ text, canOpen, onOpen }: { text: string; canOpen: (link: LinkMark) => boolean; onOpen: (link: LinkMark) => void }) {
   return (
     <>
-      {linkParts(text).map((part, i) => {
-        const link = part.link;
-        if (!link || !canOpen(link)) return <Fragment key={i}>{part.text}</Fragment>;
-        return (
-          <TextLink key={i} onOpen={() => onOpen(link)}>
-            <span className="link-in-text__words">{part.text}</span>
-          </TextLink>
-        );
-      })}
+      {textRuns(text).map(({ text: words, link, style }, i) => (
+        <InStyle key={i} style={style}>
+          {link && canOpen(link) ? (
+            <TextLink onOpen={() => onOpen(link)}>
+              <span className="link-in-text__words">{words}</span>
+            </TextLink>
+          ) : (
+            words
+          )}
+        </InStyle>
+      ))}
     </>
   );
 }

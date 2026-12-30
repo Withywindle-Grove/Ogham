@@ -271,9 +271,31 @@ button.table-rows__row {
   padding-block: var(--space-3);
 }
 
-.roll-pop--place .option-row__range {
-  color: var(--ink);
+/* A table to roll on has its numbers in bold ink, as the book has (#2368; F11), in every pop-up and page of one. */
+:is(.roll-pop, .roll-pop--place, .table-rows__book) .option-row__range {
   font-weight: 700;
+}
+
+:is(.roll-pop, .roll-pop--place, .table-rows__book) .option-row:not(.option-row--resolved) .option-row__range {
+  color: var(--ink);
+}
+
+/* The table's own line, between its title and its rows (#2368). */
+:is(.roll-pop, .table-rows__sheet) > .table-rows__lead {
+  color: var(--ink);
+  font-size: var(--text-16);
+}
+
+.table-rows__sheet > .table-rows__lead {
+  margin: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.roll-pop > .table-rows__lead {
+  margin: 0;
+}
+
+.roll-pop--place > .table-rows__lead {
+  margin: var(--space-2) var(--space-3) 0;
 }
 
 /* The same table in the Encounter tile's sheet (97-G11; #1678): its head stands over the rows. */

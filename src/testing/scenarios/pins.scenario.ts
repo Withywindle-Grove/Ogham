@@ -74,15 +74,15 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a pin whose thing is gone is not shown, and shows again when the thing is back; an ability that gains uses moves from the right to the left, and the list is not written",
+    says: "a pin whose thing is gone is not shown, and shows again when the thing is back; an ability that gains uses moves from the right to the left, where a detail always stands, and the list is not written",
     mirrors,
     async run(ctx) {
       const character = await withPins(ctx, ONE_OF_EACH);
       const [spell, trait, skill, detail, section] = ONE_OF_EACH as [Pin, Pin, Pin, Pin, Pin];
       const places = async (abilities: readonly PinnableAbility[]) => placePins((await pinsRead(ctx, 'playerA', character.id)) ?? [], all(abilities));
-      expect(await places([{ name: 'Night eyes' }]), `no uses (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [], items: [] }, right: [trait, skill, detail, section] });
-      expect(await places([]), `gone (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [], items: [] }, right: [skill, detail, section] });
-      expect(await places([{ name: 'Night eyes', uses: 2 }]), `back, with uses (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [trait], items: [] }, right: [skill, detail, section] });
+      expect(await places([{ name: 'Night eyes' }]), `no uses (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [], items: [], details: [detail] }, right: [trait, skill, section] });
+      expect(await places([]), `gone (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [], items: [], details: [detail] }, right: [skill, section] });
+      expect(await places([{ name: 'Night eyes', uses: 2 }]), `back, with uses (${ctx.side})`).toEqual({ left: { spells: [spell], abilities: [trait], items: [], details: [detail] }, right: [skill, section] });
       const [row] = await ctx.stored('character_play', { actor_id: character.id });
       expect(row!.pins, `the stored list (${ctx.side})`).toEqual(ONE_OF_EACH);
     },

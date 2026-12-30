@@ -117,6 +117,13 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // The sign of a row that gives treasure (#2383; Francis, 2026-12-29: the open hand alone) is a graphic on the card and
+    // in a box.
+    it(`${theme}: the open hand of a row that gives is at least 3:1 on the card and in a box`, () => {
+      const short = ['page', 'surface'].filter((bg) => contrast(c['give-hand']!, c[bg]!) < 3).map((bg) => `give-hand on ${bg}: ${contrast(c['give-hand']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // K1 Rose, the leaving fill (pt-39; page 85, 85-K): Give, Use and Drop's words are ink on the fill, and the fill's
     // edge marks the button out on the sheet and the pop-up it sits on.
     it(`${theme}: ink is at least 4.5:1 on the leaving fill; its edge at least 3:1 on sheet and pop-up`, () => {
@@ -538,8 +545,8 @@ function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): {
 }
 
 // The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
-// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, which a Save tile and the
-// Armour class tile share; no component sets it inline.
+// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, the Armour class tile's (a
+// Save tile has none since #2568); no component sets it inline.
 describe('the at-times line, the one exception under 14 px', () => {
   it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
     const { defines, uses } = tokenPlaces(styles, '--text-save-line');
