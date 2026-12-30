@@ -303,13 +303,13 @@ export function withPatron(record: Record<string, unknown>, patron: Pick<Patron,
   return patron ? { ...rest, patron: { id: patron.id, name: patron.name } } : rest;
 }
 
-/** The row's second line (pt-3): the blurb, then who may follow ("Lawful or Neutral followers"). */
+/** The row's second line (pt-3): the blurb, or the title without one, then who may follow ("Lawful or Neutral followers"). */
 export function patronRowLine(patron: Patron): string {
   const who = patron.alignments.length > 0 ? `${orList(patron.alignments)} followers` : '';
-  // A blurb with no end punctuation gets a full stop before the followers (cp-1 d); one ending in . ! ? or …, a closing
-  // quote after it included, is left as it stands.
-  const blurb = plainLinks(patron.blurb);
-  return [blurb || patron.title, who].filter(Boolean).join(blurb && !ENDS_SENTENCE.test(blurb) ? '. ' : ' ');
+  // Either one with no end punctuation gets a full stop before the followers (cp-1 d, #2698); one ending in . ! ? or …, a
+  // closing quote after it included, is left as it stands.
+  const about = plainLinks(patron.blurb) || patron.title;
+  return [about, who].filter(Boolean).join(ENDS_SENTENCE.test(about) ? ' ' : '. ');
 }
 
 /** A sentence's end: . ! ? or …, with any closing quotes or brackets after it. */
