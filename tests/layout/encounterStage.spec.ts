@@ -101,7 +101,7 @@ for (const size of SIZES) {
       };
 
       // Purpose 1 (97-G13, 97-H3).
-      test('before a run: the name, the creature, the treasure, then Start encounter and Done', async ({ page }) => {
+      test('before a run: the name, the creature, the treasure, then Done and Start encounter', async ({ page }) => {
         await openPage(page, '&encounter=before&give=1');
         const panel = stage(page);
         await expect(panel).toHaveCount(1);
@@ -135,10 +135,13 @@ for (const size of SIZES) {
         const s = await box(start);
         const d = await box(done);
         const c = await box(change);
-        expect(s.y).toBeGreaterThanOrEqual(c.y + c.height);
+        // Start encounter is the last: at the right of Done, or under it on a phone; both 56 px high (#2452).
+        expect(d.y).toBeGreaterThanOrEqual(c.y + c.height);
         expect(Math.abs(s.width - d.width)).toBeLessThanOrEqual(1);
-        if (phone) expect(d.y).toBeGreaterThanOrEqual(s.y + s.height + 7.5);
+        for (const b of [s, d]) expect(b.height).toBeGreaterThanOrEqual(55.5);
+        if (phone) expect(s.y).toBeGreaterThanOrEqual(d.y + d.height + 7.5);
         else expect(Math.abs(s.y - d.y)).toBeLessThanOrEqual(1);
+        if (!phone) expect(s.x).toBeGreaterThanOrEqual(d.x + d.width);
         await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
         await page.evaluate(() => window.scrollTo(0, 0));
         await shot(page, phone ? '97-H3-panel' : '97-G13-panel');

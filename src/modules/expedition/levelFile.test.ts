@@ -97,13 +97,12 @@ describe('what the file holds (frame 82-7)', () => {
     ]);
   });
 
-  // Purpose: with no square size from the pack the 5 ft is said to be assumed; no doors and no walls read as "none";
-  // no secret door leaves out "of them"; a picture whose size can't be read is sized by its grid.
-  it('says 5 ft was assumed, and reads empty lists as none', () => {
-    const read = gullGround({ walls: [], doors: [], squareFeetNote: 'The pack gives no square size, so each square counts as 5 ft.', picture: { type: 'image/png', base64: 'AAAA' } });
+  // Purpose: with no square size from the pack the grid's line says none (tsr-34, #2429); no doors and no walls read as
+  // "none"; no secret door leaves out "of them"; a picture whose size can't be read is sized by its grid.
+  it('says no feet when the pack gives none, and reads empty lists as none', () => {
+    const read = gullGround({ walls: [], doors: [], squareFeet: null, picture: { type: 'image/png', base64: 'AAAA' } });
     expect(levelFileLines(read, [])).toEqual([
-      'A grid of 24 by 16 squares, 5 ft each',
-      'The pack gives no square size, so each square counts as 5 ft.',
+      'A grid of 24 by 16 squares',
       'Walls that block sight: none',
       'Doors: none',
       'A picture, 2400 by 1600',

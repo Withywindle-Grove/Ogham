@@ -9,6 +9,7 @@ import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
+import { StyledWords } from './BookMarks.tsx';
 import { ButtonRow } from './ButtonRow.tsx';
 import { PillStep, Stepper, TypedStepper } from './Stepper.tsx';
 
@@ -133,13 +134,13 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * where the row beside it already says what it turns (a light's lit or out).
  * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
  * favour; the GM's "Favoured" in the patron's pop-up.
- * Variant **boxed switch** (#1680; page 97, 97-G24): the row in a box of its own, the name bold, for switches side by side.
+ * Variant **strong switch** (#1680, #2452): the name bold at the reading size, for switches side by side; no box (std-13).
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; strong?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
-  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.boxed ? ' switch--boxed' : ''}`;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.strong ? ' switch--strong' : ''}`;
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
@@ -200,7 +201,7 @@ export function StockToggle({ thing, state, onChange }: { thing: string; state: 
 export function EyeToggle({ label, shown, onChange }: { label: string; shown: boolean; onChange: (shown: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={shown} aria-label={label} className="eye-toggle" data-eye={shown ? 'open' : 'shut'} onClick={() => onChange(!shown)}>
-      <Icon name={shown ? 'eye' : 'eye-shut'} size={28} />
+      <Icon name={shown ? 'eye' : 'eye-shut'} size={24} />
     </button>
   );
 }
@@ -1108,7 +1109,7 @@ export function ChoiceCard({ title, summary, onChoose }: { title: string; summar
 }
 
 /**
- * A card that opens its panel or sheet (What we know, S4-4; the location view on a phone, S7): its title on one line
+ * A card that opens its panel or sheet (S4-4; the location view on a phone, S7): its title on one line
  * and a quiet summary under it, the whole card one tap target. On a phone the › sits at the card's right edge, centred
  * (long names wrap in the text column); from 600 px it follows the summary. `label` is what a screen reader hears.
  */
@@ -1153,7 +1154,9 @@ export function OptionRow({
   checks = 1,
   label,
   multiple = false,
+  resolved = false,
 }: {
+  /** The row's words, the book's bold, italic and underline with them (#2368). */
   name: string;
   summary: string;
   marks?: string;
@@ -1181,6 +1184,8 @@ export function OptionRow({
   notAllowedLabel?: string;
   /** One of several picks (a list where more than one is taken, dec-10 E): a checkbox to a screen reader, not a radio. */
   multiple?: boolean;
+  /** Its encounter was played and ended (#2368): grey, its words struck through, "resolved" to a screen reader, and still a tap. */
+  resolved?: boolean;
   /** Chosen. */
   selected?: boolean;
   /** The one being viewed beside its detail. */
@@ -1188,7 +1193,7 @@ export function OptionRow({
   onPick: () => void;
 }) {
   return (
-    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}`} onClick={onPick}>
+    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`} onClick={onPick}>
       {range !== undefined && (
         <span className="option-row__range" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
           {range}
@@ -1198,10 +1203,11 @@ export function OptionRow({
       {range !== undefined && ' '}
       <span className="option-row__body">
         <span className="option-row__name">
-          {name}
+          <StyledWords>{name}</StyledWords>
           {marks && <span className="option-row__marks"> {marks}</span>}
         </span>
-        {summary && <span className="option-row__summary">{plainLinks(summary)}</span>}
+        {summary && <span className="option-row__summary"><StyledWords>{summary}</StyledWords></span>}
+        {resolved && <span className="visually-hidden">, resolved</span>}
         {notAllowed && (
           <span className="option-row__not-allowed">
             <strong>
@@ -1891,6 +1897,7 @@ export function StackedButton({
   wide = false,
   beside = false,
   busy,
+  unavailable,
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
@@ -1926,12 +1933,23 @@ export function StackedButton({
   beside?: boolean;
   /** Its request is on its way (`aria-busy`): a tap meanwhile does nothing, as the caller guards (LogView's Undo). */
   busy?: boolean;
+  /**
+   * Why it can't be used now (#2466), only where docs/06 lists the look ("Never a disabled button"): `.button--unavailable`,
+   * never the accent. The tap still runs, so the caller says why; a screen reader hears it here.
+   */
+  unavailable?: string;
 }) {
-  const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
+  const why = useId();
+  const classes = [variant === 'primary' && !unavailable ? 'button-primary' : 'button-secondary', unavailable && 'button--unavailable', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
-    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
+    <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} aria-disabled={unavailable ? true : undefined} aria-describedby={unavailable ? why : undefined} onClick={onClick}>
       {icon !== 'none' && <Icon name={icon ?? GENERIC_MARK} size={24} />}
       <span>{label}</span>
+      {unavailable && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
     </button>
   );
 }

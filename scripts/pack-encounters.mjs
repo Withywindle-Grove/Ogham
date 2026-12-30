@@ -9,6 +9,7 @@
 // (#1943), and a figure whose first value holds no number.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-encounters.test.mjs with invented packs.
+import { isNightLength } from './pack-night-lengths.mjs';
 import { firstFigure, isSituational } from '../src/modules/library/situational.ts';
 import { encounterSequenceNotes } from './pack-encounter-sequence.mjs';
 
@@ -203,7 +204,8 @@ function reactionNotes(file) {
 
 /**
  * `grantsTempHp`: { dice | formula, duration } on spells, class and race abilities, and items; or (ZS-T11) `byLevel`
- * rows in place of dice and formula, `{ byLevel: [{ level, dice | formula }], duration }`.
+ * rows in place of dice and formula, `{ byLevel: [{ level, dice | formula }], duration }`. The duration is words, or a
+ * length of one rest or until dawn (#2462; pack-night-lengths.mjs).
  */
 function tempHpNotes(where, grant) {
   if (grant === undefined) return [];
@@ -216,7 +218,7 @@ function tempHpNotes(where, grant) {
   if (hasDice === hasFormula) notes.push(`${where}: grantsTempHp needs dice or a formula (one of them).`);
   if (hasDice && !isDice(grant.dice)) notes.push(`${where}: grantsTempHp.dice should be dice like "1d6".`);
   if (hasFormula && !isText(grant.formula)) notes.push(`${where}: grantsTempHp.formula should be a formula ("level").`);
-  if (!isText(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
+  if (!isText(grant.duration) && !isNightLength(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
   return notes;
 }
 
@@ -236,7 +238,7 @@ function tempHpByLevelNotes(where, grant) {
     });
   }
   if (grant.dice !== undefined || grant.formula !== undefined) notes.push(`${where}: grantsTempHp has byLevel and its own dice or formula; keep the rows.`);
-  if (!isText(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
+  if (!isText(grant.duration) && !isNightLength(grant.duration)) notes.push(`${where}: grantsTempHp has no duration; the bonus HP would have no timer.`);
   return notes;
 }
 

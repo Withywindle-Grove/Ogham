@@ -1,9 +1,8 @@
-/* Scene's explore parts (M5 step 6): the reminder card and a hit's table, the hour track, the procedure strip, the
-   encounter table and the players' reminders. Tokens only. */
+/* Scene's explore parts (M5 step 6): the reminder card and a hit's table, the hour track, the procedure strip and the
+   encounter table. Tokens only. */
 
 .scene-card,
-.encounter-table,
-.scene-reminders {
+.encounter-table {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -13,8 +12,7 @@
 }
 
 .scene-card__title,
-.encounter-table .label,
-.scene-reminders .label {
+.encounter-table .label {
   margin: 0;
 }
 
@@ -28,8 +26,7 @@
 }
 
 .scene-card__lines,
-.scene-card__modifiers,
-.scene-reminders__list {
+.scene-card__modifiers {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -352,28 +349,6 @@
   .procedure-strip__name {
     display: none;
   }
-}
-
-.scene-reminders__list {
-  gap: var(--space-1);
-}
-
-.scene-reminders__static {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  inline-size: 100%;
-  min-height: var(--tap);
-  padding: var(--space-2) 0;
-  border-bottom: var(--row-rule);
-  text-align: start;
-}
-
-.scene-reminders__label {
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
 }
 
 .tables-link {

@@ -110,6 +110,16 @@ describe('Movement and the light (#1834)', () => {
     expect(await screen.findByRole('dialog', { name: 'Light which?' })).toBeTruthy();
   });
 
+  // Purpose: a character who carries no light still has the Light tile (99-P3), and its tap says why nothing lights.
+  it('keeps the Light tile with no light in the pack, and says so', async () => {
+    const user = await open(undefined, () => {
+      world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => !(l.item_data as { lightTypeId?: string } | null)?.lightTypeId);
+      world.tables.character_lights = [];
+    });
+    await user.click(await screen.findByRole('button', { name: 'Light' }));
+    expect((await screen.findByRole('dialog', { name: 'Nothing to light' })).textContent).toContain('No light in your pack.');
+  });
+
   // Purpose: Refill stays in reach: the light's name opens its own pop-up, which holds it (the Pack's has no Refill).
   it('keeps Refill in the pop-up of the light’s name', async () => {
     const user = await open();

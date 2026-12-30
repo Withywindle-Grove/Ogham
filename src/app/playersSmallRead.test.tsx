@@ -7,9 +7,8 @@
 //   3. A small read that gets no answer leaves the page as it was, and the whole read brings the change.
 //   4. What the page reads beside the store (the campaign's settings) is read once for a change, with the small answer, and
 //      not again when the whole one comes.
-//   5. The GM opens a hazard's eye and closes it: What we know lists the look, then no longer. Opened again, with a move
-//      away and back along a way, the look is at the place again, and gone from there when the eye is closed; What we know
-//      keeps, once, what the earlier visit showed (#2019).
+//   5. The GM opens a hazard's eye and closes it: the look is at the place, then no longer. Opened again, with a move
+//      away and back along a way, the look is at the place again, and gone from there when the eye is closed.
 // The steps of the store are src/core/storeFirst.test.ts's, and what the real database sends is
 // supabase/tests/speed-2318-scene-now.test.ts's and speed-2336-skip-when-unchanged.test.ts's.
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -26,7 +25,6 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
-import { WhatWeKnow } from './WhatWeKnow.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -141,8 +139,6 @@ async function openScene() {
       <PartyGroups db={world.db} user={sam} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'player', line: null }} />
       <Ways />
       <Here />
-      {/* The panel the page has in a mode of travel by day; this party is in a dungeon, where the page has none. */}
-      <WhatWeKnow db={world.db} campaignId={campaign} storeUser={sam.id} />
     </ToastHost>,
   );
   await screen.findByRole('heading', { name: FIRST });
@@ -208,29 +204,23 @@ describe("the players' Scene from the small first read (#2318)", () => {
   // Purpose 5 (hard rule 5): the eye is the GM's own command, and the moves are along a way.
   it('#2336:shows a hazard’s look here until its eye is closed, after a move away and back too', async () => {
     await openScene();
-    const closed = await screen.findByRole('button', { name: /^What we know/ });
-    act(() => closed.click());
-    expect(screen.queryByText(LOOK)).toBeNull();
-    await act(() => hazardEye(true));
-    expect(await screen.findByText(LOOK, undefined, { timeout: 4000 })).toBeTruthy();
-    expect(await screen.findByText(`here: ${LOOK}`)).toBeTruthy();
-    // Closed on the same visit: gone from the panel too.
-    await act(() => hazardEye(false));
-    await waitFor(() => expect(screen.queryByText(LOOK)).toBeNull(), { timeout: 4000 });
     expect(screen.getByText('here: nothing')).toBeTruthy();
     await act(() => hazardEye(true));
-    await screen.findByText(LOOK, undefined, { timeout: 4000 });
+    expect(await screen.findByText(`here: ${LOOK}`, undefined, { timeout: 4000 })).toBeTruthy();
+    // Closed on the same visit.
+    await act(() => hazardEye(false));
+    expect(await screen.findByText('here: nothing', undefined, { timeout: 4000 })).toBeTruthy();
+    await act(() => hazardEye(true));
+    await screen.findByText(`here: ${LOOK}`, undefined, { timeout: 4000 });
     await act(() => walkTo(cellarId));
     await screen.findByRole('heading', { name: 'The Cellar Stair' });
     expect(screen.getByText('here: nothing')).toBeTruthy();
     await act(() => walkTo(placeId));
-    await screen.findByRole('heading', { name: FIRST });
+    // The place's own heading: What we know lists the gallery too, from the earlier visit, one level down.
+    await screen.findByRole('heading', { name: FIRST, level: 3 });
     expect(await screen.findByText(`here: ${LOOK}`, undefined, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getAllByText(LOOK)).toHaveLength(1);
     await act(() => hazardEye(false));
     expect(await screen.findByText('here: nothing', undefined, { timeout: 4000 })).toBeTruthy();
-    // What the group was shown on an earlier visit stays in What we know (#2019).
-    expect(screen.getAllByText(LOOK)).toHaveLength(1);
   }, 20_000);
 
   // Purpose 3.

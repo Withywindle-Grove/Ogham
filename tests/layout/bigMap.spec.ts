@@ -141,6 +141,21 @@ for (const size of SIZES) {
         await expect(sheet.getByText('No move yet, up to 60 ft this turn')).toBeVisible();
       });
 
+      // Purpose (Francis, 29 Dec 2026, #2424): while the group sleeps Next turn looks inactive, in the place and at the
+      // height it has awake, and says why to a screen reader.
+      test('Next turn waits for the night', async ({ page }) => {
+        const next = (sheet: Locator) => sheet.getByRole('button', { name: 'Next turn', exact: true });
+        const awake = await box(next(await openGmMap(page, 'plain')));
+        const held = next(await openGmMap(page, 'asleep'));
+        await expect(held).toHaveAttribute('aria-disabled', 'true');
+        await expect(held).toHaveAccessibleDescription('End the night first.');
+        await expect(held).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(held).toHaveCSS('box-shadow', 'none');
+        const asleep = await box(held);
+        expect(Math.abs(asleep.y - awake.y) + Math.abs(asleep.height - awake.height)).toBeLessThanOrEqual(1);
+        await pictured(page, `2424-map-asleep-${size.name}-${scheme}`);
+      });
+
       // Purpose 6 (97-G64, 97-H25): the stair's group, clear of the stair and of the zoom buttons.
       test('97-G64, 97-H25: a stair in the plan: which level', async ({ page }) => {
         const sheet = await openGmMap(page, 'stair');

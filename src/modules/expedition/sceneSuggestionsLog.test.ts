@@ -16,7 +16,7 @@ describe("the log's words for a suggestion", () => {
   it('says each thing that can be suggested', () => {
     const cases: [object, string][] = [
       [{ kind: 'rest', rest_length: 'due' }, 'a rest'],
-      [{ kind: 'rest', rest_length: 'morning' }, 'resting until morning'],
+      [{ kind: 'rest', rest_length: 'morning' }, 'sleeping'],
       [{ kind: 'wait', wait_for: 'turn' }, 'waiting a turn'],
       [{ kind: 'wait', wait_for: 'hour' }, 'waiting an hour'],
       [{ kind: 'wait', wait_for: 'dusk' }, 'waiting until dusk'],

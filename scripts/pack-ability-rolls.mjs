@@ -1,8 +1,8 @@
 // The pack checker's rules for an ability's `roll` (ruled 2026-11-29, plf-5 to plf-7,
-// docs/design/rulings/player-feedback-2026-11-29.md; G-236): `roll: { die, target, rollMode? }` on the abilities of
+// docs/design/rulings/player-feedback-2026-11-29.md; G-236): `roll: { die, target, rollMode?, when? }` on the abilities of
 // classes, races and trait-list entries, read as the app reads it (src/modules/library/abilityRoll.ts).
 //   errors    a `roll` that isn't that shape: a die other than "d6" or "%", a target that isn't a whole number from 1
-//             to the die's faces (100 for "%"), an unknown rollMode (each names the entry and the ability)
+//             to the die's faces (100 for "%"), an unknown rollMode, a `when` with no words (#2555; each names the entry and the ability)
 //   notes     (1) an ability whose `note` or `blurb` names a chance ("N-in-6", "N %", "N+ on dN") and has no `roll`:
 //             the audit (plf-6); (2) one whose words name a chance its `roll` doesn't give (plf-7); (3) a class skill an
 //             everyone's skill names in `fill.best` whose value can't be compared, so both rows show (plf-2)

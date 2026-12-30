@@ -34,6 +34,7 @@ export const COPY_TABLES = [
   'patron_standings',
   'spell_books',
   'spell_failures',
+  'spell_risks',
   'character_rests',
   'character_statuses',
   'status_secrets',

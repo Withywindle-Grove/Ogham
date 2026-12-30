@@ -405,7 +405,7 @@ The date part of each stamp is 20270102. The coordinator gives the stamps. The n
 | from the coordinator, at the start | #2390 | a new read, the rings of the caller's map |
 | from the coordinator, at the start | #2411 | replaces `private.route_ways` |
 | 000190 | #2414 | replaces `private.scene_part_lights` |
-| 000260 | #2416 | replaces `private.weather_every` |
+| 000930 (was 000260) | #2416 | replaces `private.weather_every` |
 | from the coordinator, at the start | #2425 | replaces `private.apply_rest_flow` and `public.end_night` |
 | from the coordinator, at the start | #2426, likely | builds on #2425's `public.end_night` |
 | from the coordinator, at the start | #2432, if needed | the GM's outdoors mark and the picked season |

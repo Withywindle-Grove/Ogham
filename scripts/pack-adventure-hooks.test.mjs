@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { adventureHookNotes } from './pack-adventure-hooks.mjs';
 import { formatNotes } from './pack-format.mjs';
+import { packFile } from '../src/modules/library/exportPack.ts';
 import { readPackJson } from '../src/modules/library/packFile.ts';
 
 /** An invented adventure pack written the way pf-7a and pf-5a say: no notes. */
@@ -44,12 +45,64 @@ describe("pack:check on an adventure's hooks", () => {
     expect(read.ok && read.pack.warnings.filter((w) => w.startsWith('adventureHooks'))).toEqual([
       'adventureHooks: "ew-bare" has no name; the GM sees its id.',
       'adventureHooks: "ew-bare" has no text (the hook in the book\'s own words); it reads as empty.',
-      'adventureHooks: "ew-bare" has no pays (what it pays, in words); it reads as empty.',
       "adventureHooks: entry 4 isn't a hook; skipped.",
     ]);
     expect(adventureHookNotes(pack)).toEqual([]);
     const out = check(pack);
-    expect(out.split('has no pays (what it pays, in words)').length - 1).toBe(1);
+    expect(out.split('has no text (the hook in the book').length - 1).toBe(1);
+  });
+
+  /** The invented pack with a request Odo Marsh makes at his hut, written as 07 §7a says (#2418). */
+  const withRequest = (person = {}, hook = {}) => {
+    const pack = good();
+    pack.npcs.push({ id: 'ew-odo', name: 'Odo Marsh', locationId: 'ew-hut', ...person });
+    pack.locations = [
+      { id: 'ew-hut', name: 'The hut', gm: { text: { blocks: [{ id: 'requests', p: '[[adventureHook:ew-odo-request|Requests]]: Bring back my eel trap (it lies in the mill, p. 9). I will pay five silver.' }] } } },
+    ];
+    pack.adventureHooks.push({ id: 'ew-odo-request', name: 'Odo Marsh: Requests', text: 'Bring back my eel trap. I will pay five silver.', suits: 'It lies in the mill, p. 9.', giverNpcId: 'ew-odo', givenAt: 'ew-hut', ...hook });
+    return pack;
+  };
+  const hiddenName = 'adventureHooks: "ew-odo-request": its name has its giver\'s name in it, which the pack keeps from players; sent, players read it. Write the person\'s playerView.name in its place, or the book\'s label alone ("Requests").';
+
+  // Purpose: a person's request written as a hook, with no pays and the place's text linked to it, has no note, and an
+  // export gives the hook back as the pack wrote it (#2418).
+  it("has nothing to say about a person's request, and an export gives it back", () => {
+    const pack = withRequest();
+    const read = readPackJson(JSON.stringify(pack));
+    if (!read.ok) throw new Error('the pack should import');
+    expect(read.pack.warnings).toEqual([]);
+    expect(formatNotes(pack).filter((n) => /adventureHook|ew-hut/.test(n))).toEqual([]);
+    expect(check(pack)).not.toContain('ew-odo-request');
+    const { file } = packFile({ name: 'The eel weirs', version: '1', kind: 'adventure' }, read.pack.entries);
+    expect(file.adventureHooks).toEqual(pack.adventureHooks);
+    expect(file.locations[0].gm).toEqual(pack.locations[0].gm);
+  });
+
+  // Purpose: the label's link in a place's text to a hook the pack lacks is said with its place (#2418).
+  it("warns on a place's request whose hook isn't in the pack, with its place", () => {
+    const pack = withRequest();
+    pack.adventureHooks.pop();
+    expect(formatNotes(pack).filter((n) => n.includes('ew-odo-request'))).toEqual([
+      'locations[0].gm.text.blocks[0].p: the link to adventureHook "ew-odo-request" names nothing in this pack (fine if another attached pack has it); the app shows "Requests" as plain text.',
+    ]);
+  });
+
+  // Purpose: a send copies a hook's name to the player's device, so a name with its giver's hidden name in it is said,
+  // however the pack hides it: any mark that hides the name, a name for players, or the hook's own mark (raq-5, #2418).
+  it("warns on a hook named after a giver whose name is the GM's", () => {
+    for (const person of [{ gmOnly: true }, { gmOnly: ['name'] }, { gmOnly: null }, { playerView: { name: 'The eel man' } }]) {
+      expect(adventureHookNotes(withRequest(person))).toEqual([hiddenName]);
+      expect(adventureHookNotes(withRequest(person, { name: 'Requests' }))).toEqual([]);
+    }
+    expect(adventureHookNotes(withRequest({}, { gmOnly: ['giver'] }))).toEqual([hiddenName]);
+    expect(adventureHookNotes(withRequest({ gmOnly: ['name'], shortName: 'Odo' }, { name: 'Odo: Requests' }))).toEqual([hiddenName]);
+    expect(adventureHookNotes(withRequest({}, { giverNpcId: undefined, giver: { name: 'Old Moss' }, gmOnly: ['giver'], name: 'Old Moss: Requests' }))).toEqual([hiddenName]);
+  });
+
+  // Purpose: a hook named after a giver players may read, by the name they read, has no note (raq-5, #2418).
+  it('has nothing to say about a hook named with the name players read', () => {
+    expect(adventureHookNotes(withRequest({ gmOnly: ['role'] }))).toEqual([]);
+    expect(adventureHookNotes(withRequest({ gmOnly: ['name'], playerView: { name: 'The eel man' } }, { name: 'The eel man: Requests' }))).toEqual([]);
   });
 
   // Purpose: a giver who isn't an npc of this pack is said; no giver at all is fine (a posted hook, pf-7a).

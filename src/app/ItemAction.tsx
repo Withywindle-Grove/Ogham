@@ -9,6 +9,8 @@ import type { SetIconName } from '../ui/iconSet.ts';
 export const ACTION_ICONS: Readonly<Record<string, SetIconName>> = {
   Wield: 'sword-hilt',
   Grip: 'fist',
+  // Gear taken in hand (#2579; Francis, 30 Dec 2026).
+  Hold: 'fist',
   Quiver: 'quiver',
   Pouch: 'swap-bag',
   Use: 'pointing',

@@ -1,0 +1,25 @@
+/* Words with their ⓘ (std-21, #2456). The words keep room for the ⓘ after their last letter, and the ⓘ stands back in that
+   room and takes none of its own: so a line can break inside the words, never between the last word and the ⓘ. (No rule
+   against a break holds before a box in a line: it was tried, and the ⓘ went to the next line alone.) */
+.with-info {
+  --with-info-room: calc(var(--tap) - var(--space-4));
+}
+
+.with-info__words {
+  padding-inline-end: var(--with-info-room);
+}
+
+/* 7 px from the last letter to the ring: the 44 px begin 6 px before the letter's end. The ⓘ takes no height, and keeps
+   its own face beside italic, bold or small capital words. */
+.with-info > .info-button {
+  margin-block: calc(var(--tap) / -2);
+  margin-inline: calc(var(--with-info-room) * -1 - var(--space-3) / 2) calc(var(--with-info-room) + var(--space-3) / 2 - var(--tap));
+  font-family: var(--font-body);
+  font-style: normal;
+  font-variant: normal;
+  font-weight: normal;
+  letter-spacing: normal;
+  line-height: 1;
+  text-transform: none;
+  vertical-align: middle;
+}

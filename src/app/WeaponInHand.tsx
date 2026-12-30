@@ -2,9 +2,10 @@
 // the weapon's name, the roll to hit and the damage, each its die's glyph, the die and what the line adds in bold, and a
 // small muted word ("d20 +2 to hit", "d8 +1 damage"). The sum is the Attack sheet's own (weaponRolls' `adds`), never added
 // again here. The block itself is ItemRow's `inHand` variant ("the weapon in hand", 06's inventory).
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Icon } from '../ui/icons.tsx';
+import type { SetIconName } from '../ui/iconSet.ts';
 import { DieGlyph, dieOf, type DieSize } from '../ui/dice.tsx';
 import './WeaponInHand.css';
 
@@ -30,7 +31,7 @@ export function rollFace(roll: AttackRoll): RollFace {
   const dice = roll.dice.replace(/^1(?=d\d)/i, '');
   const adds = roll.roll === 'hit' || roll.adds !== 0 ? ` ${signed(roll.adds)}` : '';
   const which = roll.which ? WHICH[roll.which] : '';
-  const label = roll.roll === 'damage' ? `damage${which}${limited(roll)}` : roll.againstTarget ? '' : `to hit${which}`;
+  const label = roll.roll === 'damage' ? `${roll.burning ? 'fire damage' : 'damage'}${which}${roll.burning ? ', if lit' : ''}${limited(roll)}` : roll.againstTarget ? '' : `to hit${which}`;
   return { die: dieOf(roll.dice), figure: `${dice}${adds}`, label };
 }
 
@@ -101,22 +102,46 @@ export function FaceLines({ faces, stacked = false }: { faces: readonly { key: s
   );
 }
 
-/** The rolls in words, as a pinned weapon's quiet line says them ("d20 +3 to hit, d4 damage"; 99-P2). */
-export const rollWords = (rolls: readonly AttackRoll[]): string => rolls.map((r) => faceWords(rollFace(r))).join(', ');
+/** A roll's figure with its die's glyph before it, never parted from it (std-35; Francis, 30 Dec 2026): "(die) d20 +3". */
+export function FaceFigure({ face, size, children }: { face: RollFace; size: number; children?: ReactNode }) {
+  return (
+    <span className="face-figure">
+      {face.die && <DieGlyph die={face.die} size={size} />}
+      {children ?? face.figure}
+    </span>
+  );
+}
 
-/** One face in words: the figure, then its small word where it has one ("d6 +2 turns"). */
-export const faceWords = (face: RollFace): string => [face.figure, face.label].filter(Boolean).join(' ');
+/** What a pinned thing's quiet line says, with commas between: a weapon's or a spell's rolls ("d20 +3 to hit, d4 damage"; 99-P2), then any words. */
+export function QuietLine({ faces, words = [] }: { faces: readonly RollFace[]; words?: readonly string[] }) {
+  return (
+    <>
+      {faces.map((face, at) => (
+        <Fragment key={at}>
+          {at > 0 && ' '}
+          <span className="quiet-roll">
+            <FaceFigure face={face} size={16} />
+            {face.label && ` ${face.label}`}
+            {(at < faces.length - 1 || words.length > 0) && ','}
+          </span>
+        </Fragment>
+      ))}
+      {faces.length > 0 && words.length > 0 && ' '}
+      {words.join(', ')}
+    </>
+  );
+}
 
 /**
  * The weapon in hand on the new Player tab (#1835; page 99, 99-P1, Q2): one tile with the ink edge, the sword, the name
  * and the rolls at its right (under the name on a phone). The whole tile is one tap, which opens the weapon's pop-up; it
  * has no button of its own. `line` is a quiet line, only where there is something to say.
  */
-export function WeaponTile({ name, rolls, line = null, onOpen }: { name: ReactNode; rolls: readonly AttackRoll[]; line?: ReactNode; onOpen: () => void }) {
+export function WeaponTile({ name, icon = 'broadsword', rolls, line = null, onOpen }: { name: ReactNode; /** Gear held as a weapon keeps its own icon. */ icon?: SetIconName | 'gem'; rolls: readonly AttackRoll[]; line?: ReactNode; onOpen: () => void }) {
   return (
     <button type="button" className="tile-surface weapon-tile" aria-haspopup="dialog" onClick={onOpen}>
       <span className="weapon-tile__icon">
-        <Icon name="broadsword" size={32} />
+        <Icon name={icon} size={32} />
       </span>
       <span className="weapon-tile__words">
         <span className="weapon-tile__name">{name}</span>{' '}
@@ -127,7 +152,10 @@ export function WeaponTile({ name, rolls, line = null, onOpen }: { name: ReactNo
           const face = rollFace(r);
           return (
             <span key={`${at}:${r.line}`} className="weapon-tile__roll">
-              <b>{face.figure}</b> {face.label}{' '}
+              <FaceFigure face={face} size={20}>
+                <b>{face.figure}</b>
+              </FaceFigure>{' '}
+              {face.label}{' '}
             </span>
           );
         })}

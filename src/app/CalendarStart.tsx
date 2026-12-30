@@ -6,11 +6,12 @@
 //     the day the advance lands on that season's first day (today, outside an advance), the start worked back from
 //     the clock (ruled 2026-10-30; editable later). "Not
 //     now" goes on without one, and holds on every GM device until the next session (ruled 2026-10-30).
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import type { CalendarMonth, CalendarStart } from '../modules/expedition/clock.ts';
 import type { StartTime } from '../modules/expedition/play.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ActionBar, Chip, InfoButton } from '../ui/parts.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import './SceneTime.css';
 
 /**
@@ -124,8 +125,8 @@ export function WhichSeason({
 }) {
   const [about, setAbout] = useState(false);
   return (
-    // #1133 R4-6 (Francis, 2026-12-19): what picking does went behind an ⓘ in the pop-up's head, beside its title.
-    <Dialog label="Which season?" onClose={onCancel} headAction={<InfoButton label="Which season?" said="About picking the season" onOpen={() => setAbout(true)} />}>
+    // #1133 R4-6 (Francis, 2026-12-19): what picking does went behind an ⓘ, after the title's words (#2456).
+    <Dialog label="Which season?" onClose={onCancel} titleInfo={<InfoButton label="Which season?" said="About picking the season" onOpen={() => setAbout(true)} />}>
       {about && (
         <Dialog label="Which season?" onClose={() => setAbout(false)}>
           <p className="reading">{START_WORDS.season}</p>
@@ -144,6 +145,26 @@ export function WhichSeason({
         </button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * "Start time" over its form; its how-to behind the ⓘ after the words (#1133 R4-7, R4-8; std-21, #2456). `moved`: whether
+ * the clock has moved; null while that is not known, with no ⓘ then.
+ */
+export function StartTimeHeading({ moved }: { moved: boolean | null }) {
+  const [about, setAbout] = useState(false);
+  return (
+    <div>
+      <WithInfo className="label" info={moved !== null && <InfoButton label="Start time" onOpen={() => setAbout(true)} />}>
+        <h4 className="label start-time__heading">Start time</h4>
+      </WithInfo>
+      {about && (
+        <Dialog label="Start time" onClose={() => setAbout(false)}>
+          <p className="reading">{moved ? START_WORDS.moved : START_WORDS.notMoved}</p>
+        </Dialog>
+      )}
+    </div>
   );
 }
 
@@ -171,29 +192,19 @@ export function StartTimeForm({
   const [hour, setHour] = useState(String(start.hour));
   const [minute, setMinute] = useState(String(start.minute).padStart(2, '0'));
   const [problem, setProblem] = useState<string | null>(null);
-  const [about, setAbout] = useState(false);
   const shown = `${String(start.hour).padStart(2, '0')}:${String(start.minute).padStart(2, '0')}`;
-  // #1133 R4-7, R4-8 (Francis, 2026-12-19): the start time's how-to went behind an ⓘ beside it.
-  const info = <InfoButton label="Start time" onOpen={() => setAbout(true)} />;
-  const aboutDialog = about && (
-    <Dialog label="Start time" onClose={() => setAbout(false)}>
-      <p className="reading">{moved ? START_WORDS.moved : START_WORDS.notMoved}</p>
-    </Dialog>
-  );
   if (moved) {
     return (
       <div className="calendar-start">
         <p className="reading">
-          The first day started at {shown}. {info}
+          The first day started at {shown}.
         </p>
-        {aboutDialog}
       </div>
     );
   }
   return (
     <div className="calendar-start">
-      <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} info={info} />
-      {aboutDialog}
+      <StartHourFields hour={hour} minute={minute} onHour={setHour} onMinute={setMinute} />
       {problem && (
         <p className="form-error" role="alert">
           {problem}
@@ -221,12 +232,11 @@ export function StartTimeForm({
  * The start time's Hour and Minute in Rules for this campaign, two plain boxes until that page's redraw. Set the date
  * (SetDateSheet.tsx) asks the same two in the standard look.
  */
-export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void; /** An ⓘ after the fields (#1133 R4-8). */ info?: ReactNode }) {
+export function StartHourFields({ hour, minute, onHour, onMinute }: { hour: string; minute: string; onHour: (hour: string) => void; onMinute: (minute: string) => void }) {
   const hourId = useId();
   const minuteId = useId();
   return (
-    // With its ⓘ the row never wraps: the ⓘ stays level with the boxes at 375 (#1133 review of PR 1439, finding 4).
-    <div className={info ? 'start-time__fields start-time__fields--info' : 'start-time__fields'}>
+    <div className="start-time__fields">
       <label className="field" htmlFor={hourId}>
         <span className="label">Hour</span>
         <input id={hourId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={hour} onChange={(e) => onHour(e.target.value)} />
@@ -235,7 +245,6 @@ export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour
         <span className="label">Minute</span>
         <input id={minuteId} className="field__input field__input--short" inputMode="numeric" pattern="[0-9]*" value={minute} onChange={(e) => onMinute(e.target.value)} />
       </label>
-      {info}
     </div>
   );
 }

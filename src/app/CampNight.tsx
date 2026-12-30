@@ -127,7 +127,8 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
       <p className="camp__note">{off.length ? `Not on watch: ${off.map(nameOf).join(', ')}` : 'Everyone is on a watch'}</p>
       {castersOn.length > 0 && <Note tone="info">{`Casters on watch: ${castersOn.map((m) => m.name).join(', ')}`}</Note>}
       {adding !== null && (
-        <Dialog label={`Add to the ${ordinal(adding)} watch`} onClose={() => setAdding(null)}>
+        // The cap opens from the ⓘ after the title (#1133 C-40; #2456).
+        <Dialog label={`Add to the ${ordinal(adding)} watch`} titleInfo={<InfoWords title={`Add to the ${ordinal(adding)} watch`} words={WATCH_WORDS.cap} />} onClose={() => setAdding(null)}>
           {off.length ? (
             <div className="camp__buttons">
               {marching
@@ -153,8 +154,6 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
               <InfoWords title={WATCH_WORDS.everyone} words={WATCH_WORDS.moveHere} />
             </p>
           )}
-          {/* The cap opens from an ⓘ at the right, where its line stood (#1133 C-40). */}
-          <InfoWords title={`Add to the ${ordinal(adding)} watch`} words={WATCH_WORDS.cap} end />
         </Dialog>
       )}
     </>

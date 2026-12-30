@@ -12,6 +12,7 @@
 //   R4. Each pop-up of an ability with a roll carries one labelled line, "Roll", between its words and "From": the
 //       figure, then "Roll d6: 2 or lower succeeds." (or "d100 … 35 or lower", "5 or higher"); none for Marsh sight;
 //       no "Roll" words outside a Roll row; nothing in it rolls a die.
+//   R5. A roll that holds in one situation says it under the ability's name, and it is heard after the number (#2555).
 // On the Player tab an ability's chance is its roll on its page in the book (#2532): playerPage/playerPageRight.test.tsx.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -172,6 +173,21 @@ describe('the roll on an ability’s row, the full sheet (53-1; plf-8, pfb-3)', 
     const abilities = await screen.findByRole('region', { name: 'Abilities' });
     const oath = within(abilities).getByRole('button', { name: 'Lantern oath, 35%, 3 uses a day' });
     expect(figureOf(oath)).toEqual({ words: '35%', die: '100' });
+  });
+
+  // Purpose R5 (#2555): a roll that holds in one situation says it under the ability's name, and it is heard after the
+  // number; a roll with none has no such line.
+  it('says the situation a roll holds in under the name', async () => {
+    const { me } = rollWorld();
+    const kindred = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
+    kindred.data = { ...(kindred.data as Record<string, unknown>), abilities: [{ ...KINDRED_ABILITIES[0], roll: { die: 'd6', target: 2, when: 'beside still water' } }, KINDRED_ABILITIES[2]] };
+    const user = await openPlayer(me);
+    await openFullSheetFromMenu(user);
+    const traits = await screen.findByRole('region', { name: 'Traits' });
+    const sense = within(traits).getByRole('button', { name: 'Water sense, 2-in-6 when beside still water' });
+    expect(within(sense).getByText('when beside still water')).toBeTruthy();
+    expect(figureOf(sense)).toEqual({ words: '2-in-6', die: '6' });
+    expect(within(traits).getByRole('button', { name: 'Bog footing, 5 or more on d6' }).textContent).not.toContain('when');
   });
 });
 

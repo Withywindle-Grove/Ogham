@@ -3,6 +3,7 @@
 // night, at its edges and with no hours. In the book's faces, as the Scene is. Invented words only.
 import type { ReactElement, ReactNode } from 'react';
 import { timeUnits } from '../modules/expedition/clock.ts';
+import { WEATHER_ICONS } from '../modules/expedition/modes.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { DieGlyph } from '../ui/dice.tsx';
@@ -31,7 +32,7 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word="No caller" name="Caller: No caller" open={false} onClick={nothing} />
-            <RaisedTile icon={rain} tone="info" word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
+            <RaisedTile icon={rain} word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
             <RaisedTile look="glowing" icon={encounter} word="Encounter" onClick={nothing} />
           </RaisedTiles>
         </div>
@@ -48,7 +49,7 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word="No caller" name="Caller: No caller" open onClick={nothing} />
-            <RaisedTile icon={rain} tone="info" word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
+            <RaisedTile icon={rain} word="Drizzle" name="Drizzle, the weather" onClick={nothing} />
             <RaisedTile icon={encounter} word="Encounter" onClick={nothing} />
           </RaisedTiles>
           <RaisedTiles columns={2} label="Caller">
@@ -70,8 +71,17 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <RaisedTiles>
             <RaisedTile icon={caller} word={BARTHOLOMEW} name={`Caller: ${BARTHOLOMEW}`} open={false} onClick={nothing} />
-            <RaisedTile icon={<WeatherSymbol name="fog" size={56} />} tone="info" word="Freezing fog" name="Weather: Freezing fog" onClick={nothing} />
+            <RaisedTile icon={<WeatherSymbol name="fog" size={56} />} word="Freezing fog" name="Weather: Freezing fog" onClick={nothing} />
             <RaisedTile icon={encounter} word="Encounter" onClick={nothing} />
+          </RaisedTiles>
+        </div>
+      </Specimen>
+      <Specimen name="The weather's nine icons, each in the colour of its weather, and the cloud where none is named">
+        <div className="gallery__scene">
+          <RaisedTiles label="Weather icons">
+            {[...WEATHER_ICONS, null].map((icon) => (
+              <RaisedTile key={icon ?? 'none'} icon={<WeatherSymbol name={icon} size={56} />} word={icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk'} onClick={nothing} />
+            ))}
           </RaisedTiles>
         </div>
       </Specimen>

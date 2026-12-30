@@ -11,7 +11,7 @@ import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { ROLL_FOR_WEATHER, type Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
@@ -30,6 +30,7 @@ import { factName } from './SceneBand.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
+import { WeatherDice } from './WeatherCard.tsx';
 import './GmScenePage.css';
 
 const TILE_ICON = 56;
@@ -87,7 +88,7 @@ export interface GmTopTilesProps {
   /** The place on the page, for its Notes; null where there is none to write on (`onNoNotes` says why on the tile). */
   notesOn: Place | null;
   onNoNotes: (tile: Element) => void;
-  /** The group explores a Dungeon: no weather there (SB6). */
+  /** No weather stands here (SB6): a Dungeon the pack does not mark outdoors, or a place marked indoors (#2438). */
   dungeon: boolean;
   /** Null in a campaign with no weather rules; with rules and no weather to say, `NO_WEATHER`. */
   weather: Fact | null;
@@ -133,9 +134,9 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
       <RaisedTiles columns={sky ? 3 : 2} label="The party now">
         <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
         {rollDue ? (
-          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
+          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<WeatherDice die={sky.die} size={TILE_ICON} />} word={ROLL_FOR_WEATHER} name={ROLL_FOR_WEATHER} onClick={onWeather} />
         ) : sky ? (
-          <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
+          <RaisedTile icon={<WeatherSymbol name={sky.icon} size={TILE_ICON} />} word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}
         <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>
@@ -165,6 +166,8 @@ export interface GmBottomTilesProps {
   /** The step's words ("Next turn"); null where there is none to take, and Move on is wide. */
   step: string | null;
   onStep: (tile: Element) => void;
+  /** Why neither the step nor the way on can run now (the group's night, #2424): both look inactive, and a tap says it. */
+  held?: string | undefined;
   /** The party is at no place yet: beside the step, Move on is "Set place". */
   noPlace?: boolean;
   /** The ways on from here. */
@@ -176,7 +179,7 @@ export interface GmBottomTilesProps {
  * on is wide. While no session runs it is Resume (97-G40; Start before the first one). Rules shows its small tiles under
  * the row (97-G67), Region and Adventure; a second tap hides them, and so does Move on.
  */
-export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, noPlace = false, onMoveOn }: GmBottomTilesProps) {
+export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, held, noPlace = false, onMoveOn }: GmBottomTilesProps) {
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
   const session = useGmScenePage()?.now?.session ?? null;
@@ -190,12 +193,13 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
           <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
         ) : (
           <>
-            {step !== null && <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />}
+            {step !== null && <RaisedTile icon={small('hourglass')} word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
             <RaisedTile
               look={accent ? 'accent' : 'quiet'}
               wide={step === null}
               icon={<StepIcon name="travel" size={TILE_ICON} />}
               word={step !== null && noPlace ? 'Set place' : 'Move on'}
+              unavailable={held ?? false}
               onClick={() => {
                 setOpen(false);
                 onMoveOn();
