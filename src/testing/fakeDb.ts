@@ -2495,6 +2495,16 @@ export function createFakeDb(): FakeWorld {
     visitShown,
     plainText,
     arrivalsTo: arrivals.playersPart,
+    ownName: (town) => {
+      const given = String(town.players_name ?? '').trim();
+      if (given || !town.pack_id) return plainText(given || String(town.name));
+      if (namedInDoubt(town.campaign_id, town.pack_id, town.pack_entry_id)) return null;
+      const entry = fakeLocationNow(town.pack_id, town.pack_entry_id);
+      const inPack = ((entry?.data as Row | undefined)?.playerView as Row | undefined)?.name;
+      if (typeof inPack === 'string' && inPack.trim()) return plainText(inPack.trim());
+      const kept = entry && tables.library_entry_secrets.some((s) => s.id === entry.id && 'name' in (s.data as Row));
+      return kept ? null : plainText(String(town.name));
+    },
     madeBefore: (tag) => new Set(tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'character_settlements' && e.before === null && e.actor_user_id === me()).map((e) => e.target_id) : []),
     logMade: (row, tag) => log('character_settlements', null, structuredClone(row), tag),
     change: (row, patch, tag) => changeRow('character_settlements', row, patch, tag),
@@ -3975,7 +3985,9 @@ export function createFakeDb(): FakeWorld {
     },
     // The players' map (P5), like …_p5_players_map.sql: for each of the reader's groups, the copy of the map of the last
     // place shown to it on the expedition under way (its own tie, else the copy another place holds for the same pack
-    // map, up the place's trail), only while its eye is open.
+    // map, up the place's trail), only while its eye is open. With no expedition under way, that of the place in a town
+    // where the last one ended (#2248).
+    // mirrors: public.map_for_players from 20270102001250_town_2248_name_and_map.sql
     map_for_players: ({ campaign, as_player }) => {
       withGroupRows();
       const packMap = (packId: unknown, entryId: unknown) => {
@@ -3990,8 +4002,13 @@ export function createFakeDb(): FakeWorld {
         return null;
       };
       const groups = groupsRead(campaign, as_player);
+      const endedInTown = (group: number) => {
+        const visit = townVisit(campaign, group);
+        const ended = tables.expeditions.some((x) => x.id === visit?.expedition_id && (x.ended_at ?? null) !== null);
+        return visit && ended && names.townOfGroup(campaign, group) && placeShown(campaign, group, visit.place_id) ? visit : undefined;
+      };
       const rows = groups.flatMap((group) => {
-        const visit = lastShownVisit(campaign, group);
+        const visit = lastShownVisit(campaign, group) ?? endedInTown(group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place) return [];
         const own = packMap(place.pack_id, place.pack_entry_id);

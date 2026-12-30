@@ -13,6 +13,7 @@
 // A row whose tap gives treasure has an open hand after its words (#2383, GiveSign.tsx).
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
+import { wordsUnderHead } from '../modules/expedition/bookTiles.ts';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
 import { ownStatBlock, type BookFoe, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
@@ -209,10 +210,10 @@ const nothing = () => undefined;
 /**
  * The rows a player was shown (#1688; 97-P2): the same card with no eye, no shaded box and nothing to tap, a name bold,
  * and no section folded: a shut one would hide what the GM just showed. `rowClass`: a class of the
- * row's own, " reveal-glow" say, by its place in the card.
+ * row's own, " reveal-glow" say, by its place in the card. `inTile`: the words of a full tile of a town's page (#2248).
  */
-export function PlayersBookRows({ card, rowClass, spark }: { card: BookCard<never>; rowClass: (at: number) => string; spark: (at: number) => boolean }) {
-  return <BookRows card={card} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} rowClass={rowClass} spark={spark} />;
+export function PlayersBookRows({ card, rowClass, spark, inTile = false }: { card: BookCard<never>; rowClass: (at: number) => string; spark: (at: number) => boolean; inTile?: boolean }) {
+  return <BookRows card={card} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} rowClass={rowClass} spark={spark} inTile={inTile} />;
 }
 
 /** Before a magic item's title: the Spark, and the word for a screen reader. */
@@ -314,7 +315,8 @@ function Box<E extends NamedEntry>({ row, untitled = false, mark, tableEntry, on
   const foes = row.tap?.kind === 'fight' ? row.tap.foes : [];
   const links = useContext(BookLinksContext);
   if (row.block.kind !== 'box') return null;
-  const { blocks } = row.block;
+  // Under a tile's own head, a text that begins with the same name does not say it again (F47).
+  const blocks = untitled ? wordsUnderHead(row.block.title, row.block.blocks) : row.block.blocks;
   const title = untitled ? null : row.block.title;
   const named = !row.aloud && row.tap?.kind !== 'fight' && (row.named || row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
   const [first] = blocks;

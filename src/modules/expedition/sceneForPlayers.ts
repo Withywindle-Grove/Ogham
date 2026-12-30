@@ -42,7 +42,7 @@ import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
 import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
@@ -297,6 +297,12 @@ export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{
   // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
   return { value: playersSceneOf(answer, campaignId, sent), tick: Number(answer.tick ?? 0), kept: answer };
 }
+/** The same answer for the GM, as this player reads it (none named: his own characters'); null when it can't be read (#2248). */
+export async function loadSceneAsPlayer(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersScene | null> {
+  const { data, error } = await db.rpc('scene_for_players', readsAs(campaignId, asPlayer));
+  return error || !isObject(data) || data.refused === true ? null : playersSceneOf(data, campaignId);
+}
+
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
   kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;

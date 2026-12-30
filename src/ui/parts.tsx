@@ -868,6 +868,16 @@ export function OfflinePill({
   );
 }
 
+/** `OfflinePill`'s mark alone (M120, #2248): the page shows the device's copy. Nothing waits and nothing opens, so it is no button. */
+export const OfflineMark = () => (
+  <p className="offline-mark" role="status">
+    <span aria-hidden="true">
+      <WarningSign />
+    </span>
+    Offline
+  </p>
+);
+
 /** "waiting" on your own unsynced value; an age on someone else's older than 2 minutes. */
 export function SyncTag({ waiting, ageMinutes }: { waiting?: boolean; ageMinutes?: number }) {
   if (waiting) return <span className="sync-tag sync-tag--waiting">waiting</span>;

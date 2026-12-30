@@ -7,20 +7,32 @@
 //   &read=wait|fail   the pack's places never come (loading), or can't be read;
 //   &read=entry|watch only the town's own entry, or only the watch's stat block, can't be read;
 //   &refuse=1|undo    an eye is refused, or an Undo is;
-//   &name=long        the town's name of 72 characters;
+//   &name=long       the town's name of 72 characters;
 //   &between=1        after the expedition ended;
 //   &clock=22         the hour of the day it is (#2276);
 //   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00.
+// Without ?as=gm it is the page of the player whose character is there (#2248), after the expedition ended, with every row
+// shown and the names of the town's places; `map`, `offers` (none is known) and `name` as above, and:
+//   &open=none        nothing is shown, and no place is named: the name alone;
+//   &tiles=many       nine full tiles, one with a long name;
+//   &read=wait        the campaign's settings never come (loading);
+//   &trip=1           still on the expedition, the town opened to the group; with ?as=gm&viewScene=1 (the GM's view as the
+//                     player), &read=fail: the place can't be read.
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
-import { setPlace } from '../modules/expedition/placePlay.ts';
+import { setPlace, toPlace } from '../modules/expedition/placePlay.ts';
+import { showTownPlace } from '../modules/expedition/townPlaces.ts';
+import { moveInTown } from '../modules/expedition/townWhere.ts';
 import type { FakeWorld } from './fakeDb.ts';
+import { showInTown } from './showInTown.ts';
 import { crabPng } from './shownPictures.ts';
 
 const PACK = 'pack-lake';
 const WATCH_BLOCK = 'lamp-bearer';
 const box = (title: string, words: string, more: Record<string, unknown> = {}) => ({ title, box: [{ p: words }], ...more });
+
+const MANY = ['The Guild of Net Menders, Bargemen and Keepers of the Seventh Lantern', 'Smoked perch', 'The toll pole', 'Wet feast', 'Bell ropes', 'The cousins’ quarrel'].map((title, i) => box(title, 'It is an old matter in the town, and everybody has an opinion on it.', { id: `many-${i}` }));
 
 function placesOf(query: URLSearchParams) {
   const none = query.get('offers') === 'none';
@@ -50,6 +62,7 @@ function placesOf(query: URLSearchParams) {
             box('The Tallow Hands', 'Seven smugglers with a boathouse, a grudge and one good boat.', { id: 'gang', group: true }),
             box('Drawn bridges', 'After the second bell a crossing costs 1 herring or a song.', { id: 'bridges' }),
             box('Anselm Pike', 'He knows who owes whom, and says so at supper.', { id: 'reeve', tap: { npc: 'reeve-anselm' } }),
+            ...(query.get('tiles') === 'many' ? MANY : []),
           ],
         },
       },
@@ -117,6 +130,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
 
   await world.db.storage.from('pack-files').upload(`${PACK}/art-smith`, await crabPng());
 
+  const was = (await world.db.auth.getUser()).data.user?.id;
   world.signInAs(gm);
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
@@ -134,6 +148,11 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
     world.tables.assets.push({ id: 'asset-lake-map', campaign_id: campaign, kind: 'map', name: 'Sallowmere', visibility: 'gm' });
     await world.db.storage.from('campaign-files').upload(`${campaign}/asset-lake-map`, new Blob(['a map'], { type: 'image/png' }));
     rowOf('lake-town')!.map_asset_id = 'asset-lake-map';
+  }
+  if (query.get('as') !== 'gm' || query.get('viewScene') === '1') {
+    await playersTown(world, { campaign, signed, registry, places, at }, query);
+    if (was) world.signInAs(was);
+    return;
   }
   for (const rowId of ['arrive', 'folk']) await runCommand(registry, world.db, signed, showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town')!.id), group: 1, rowId });
   if (!world.tables.sessions?.some((s) => s.campaign_id === campaign && !s.ended_at)) await world.db.rpc('start_session' as never, { campaign } as never);
@@ -170,7 +189,62 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
       });
     Object.assign(world.db, { from: (table: string) => (table === 'library_entries' ? failing(from(table)) : from(table)) });
   }
-  if (held === 'wait' || held === 'fail') {
+  holdPacks(world, held);
+}
+
+interface Made {
+  campaign: string;
+  signed: CurrentUser;
+  registry: ReturnType<typeof createAppRegistry>;
+  places: ReturnType<typeof placesOf>;
+  at: keyof typeof AT;
+}
+
+/** The player's page (#2248): what the GM opened, the expedition ended in the town, and the players' characters at `at`. */
+async function playersTown(world: FakeWorld, { campaign, signed, registry, places, at }: Made, query: URLSearchParams): Promise<void> {
+  const run = async (command: Parameters<typeof runCommand>[3], input: unknown) => {
+    const done = await runCommand(registry, world.db, signed, command, input as never);
+    if (!done.ok) throw new Error(done.message);
+  };
+  const rowOf = (id: string) => world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === id && !p.undone)!;
+  for (const asset of world.tables.assets.filter((a) => a.id === 'asset-lake-map')) asset.visibility = query.get('open') === 'none' ? 'gm' : 'all';
+  if (!world.tables.sessions?.some((s) => s.campaign_id === campaign && !s.ended_at)) await world.db.rpc('start_session' as never, { campaign } as never);
+  const here = AT[at] ?? AT.town;
+  if (query.get('open') !== 'none') {
+    const blocks = (places.find((p) => p.id === here)!.gm as { text: { blocks: { id?: string }[] } }).text.blocks;
+    // The town is shown too, or its map is not the players' to see.
+    if (here !== AT.town) await run(showBookRow, { campaignId: campaign, placeId: String(rowOf('lake-town').id), group: 1, rowId: 'arrive' });
+    for (const { id } of blocks) if (id) await run(showBookRow, { campaignId: campaign, placeId: String(rowOf(here).id), group: 1, rowId: id });
+    if (query.get('offers') !== 'none') {
+      for (const id of ['lake-inn', 'lake-smithy']) await run(showTownPlace, { campaignId: campaign, place: toPlace(rowOf('lake-town'), null), entry: { key: `place:${id}`, name: places.find((p) => p.id === id)!.name, group: 'other' }, shown: true });
+    }
+  }
+  if (here !== AT.town) await run(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: AT.town, name: places[1]!.name, data: places[1] } });
+  if (query.get('trip') === '1') {
+    await showInTown(world, signed.id, campaign, [{ key: 'place:lake-inn', name: 'The Drowned Bell', group: 'other' }]);
+    if (query.get('read') === 'fail') {
+      const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+      Object.assign(world.db, { rpc: (name: string, args: unknown) => (name === 'place_card_for_players' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args)) });
+    }
+    return;
+  }
+  const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
+  await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
+  if (here !== AT.town) {
+    const who = world.tables.actors.filter((a) => a.campaign_id === campaign && a.owner_user_id && (a.kind ?? 'pc') === 'pc' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active');
+    await run(moveInTown, { campaignId: campaign, who: who.map((a) => ({ id: String(a.id), campaignId: campaign, ownerUserId: String(a.owner_user_id) })), to: `place:${here}` });
+  }
+  if (query.get('read') === 'wait') {
+    // The campaign's settings, which the page reads beside the Scene's own answer.
+    const from = world.db.from.bind(world.db) as unknown as (table: string) => { select: (columns: string) => unknown };
+    const never: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'then' ? () => undefined : () => never), apply: () => never });
+    Object.assign(world.db, { from: (table: string) => (table === 'campaigns' ? { select: (columns: string) => (columns === 'settings' ? never : from(table).select(columns)) } : from(table)) });
+  }
+}
+
+/** The packs' entries never come (`wait`), or can't be read (`fail`). */
+function holdPacks(world: FakeWorld, held: string | null) {
+  if (held === 'wait'|| held === 'fail') {
     const from = world.db.from.bind(world.db) as (table: string) => unknown;
     const answer = held === 'wait' ? new Promise<never>(() => undefined) : Promise.resolve({ data: null, error: { message: 'Failed to fetch' } });
     const chain: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'then' ? answer.then.bind(answer) : () => chain), apply: () => chain });

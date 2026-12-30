@@ -7,7 +7,8 @@
 //   screen stands on its own where the party stayed. A setting with no settlement mode (a turn-by-turn mode only)
 //   still gets the town screen at a settlement place.
 //   The town's own page (#2246) took the panel's place in the app, so the panel is drawn alone here until #2279 takes it
-//   away; what players read of a town, and the ⋯ menu, are still the whole app's.
+//   away. What players read of a town is the app's own Scene without their page of a town (#2248), and the ⋯ menu is the
+//   whole app's.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -35,6 +36,8 @@ vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
+// A player's page of a town (#2248; playersTownPage.test.tsx) took the players' old parts' place too.
+vi.mock('./PlayersTownPage.tsx', async (original) => ({ ...(await original<object>()), onTownsPage: () => false }));
 
 let world: FakeWorld;
 

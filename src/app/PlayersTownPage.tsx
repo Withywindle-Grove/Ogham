@@ -1,0 +1,214 @@
+// A player's page of a town (#2248; docs/specs/town.md, TWN3 and "What each player may read"; mockups M56, M57, M84, M88,
+// M107, M110, M112, M115, M117 and M120, approved 2026-12-27), for the place where the player's own character is: the town,
+// or a place in it. It stands in the frame of the GM's page (GmTownPage.tsx) and shares its parts:
+//   The card (PlayersPlaceCard.tsx): the name, and the words the GM opened, whole. A person's name is plain words.
+//   The top row: the group's shared map. With none, Places where the player knows a place here, else a grey Map (M110).
+//   The action tiles, on the town's own page: Shops and Services. Their lists come with #2256: until then a tap says so.
+//   The full tiles: the boxes and the rules open to this player, all of one look.
+// Nothing of the marching order, the caller, light, Rules, Next turn or Move on (twn-2). Weather waits for #2421.
+//
+// Hidden means hidden: everything here is what the player was sent (`PlayersScene.town`, its open words, the group's map).
+// A list with nothing in it says "You know of no shops here.", whether the town has none or the GM hides them (L5).
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Db } from '../core/supabase.ts';
+import type { PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
+import type { PlayersMap } from '../modules/expedition/placeMap.ts';
+import { keyedName } from '../modules/expedition/placeTree.ts';
+import type { PlaceInTown } from '../modules/expedition/townForPlayers.ts';
+import { loadTownNames, type TownName } from '../modules/expedition/townNames.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { useOnline } from '../ui/creation.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { OfflineMark, SkeletonRows } from '../ui/parts.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { useLogVersion } from './campaignLog.tsx';
+import { TOWN_UNREAD } from './GmTownPage.tsx';
+import { PlayersMapCard } from './PlaceMap.tsx';
+import { PlayersNotices } from './PlayersNotices.tsx';
+import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
+import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
+import { PlayersSuggestionsContext } from './playersSuggestions.ts';
+import type { TownOffers } from './townOffers.ts';
+import { GreyTiles, TownListTiles } from './TownTiles.tsx';
+import { useWide } from './useWide.ts';
+import './GmTownPage.css';
+import './PlayersTownPage.css';
+
+const TILE_ICON = 56;
+
+/** What a player knows of the town round the place they read. */
+export interface TownKnown {
+  /** They stand on the town's own page, or at a place that has no name for them, which reads as the town round it (L3). */
+  ownPage: boolean;
+  /** They can name a place here. */
+  places: boolean;
+  offers: TownOffers;
+}
+
+/** What `actor`, a character of the reader who is in a town between expeditions or stayed there, knows of it; null: not read yet. Pure. */
+export function townKnownBy(town: PlayersScene['town'], actor: string): TownKnown | null {
+  const at = town.where?.get(actor);
+  return at && town.names ? townKnownFrom(town.names.get(at.townId) ?? [], at.at === null) : null;
+}
+
+/** What the names that a reader was sent of a town say. Pure. */
+export const townKnownFrom = (names: readonly TownName[], ownPage: boolean): TownKnown => ({
+  ownPage,
+  places: names.some((n) => !n.common),
+  offers: { shops: names.some((n) => n.shop), services: names.some((n) => n.service) },
+});
+
+/**
+ * The names of the towns where the reader's groups stand on an expedition, by group: the Scene's own read has them between
+ * expeditions only. Read with every log line; null until the first answer, and a failed read keeps the last good one.
+ */
+export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPlayer?: string): ReadonlyMap<number, readonly TownName[]> | null {
+  const logVersion = useLogVersion();
+  const [names, setNames] = useState<ReadonlyMap<number, readonly TownName[]> | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void loadTownNames(db, campaignId, asPlayer).then((read) => live && read && setNames(read));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, on, asPlayer, logVersion]);
+  return on ? names : null;
+}
+
+/**
+ * Whether a reader's page is a town's: `own`, their character is in one between expeditions or stayed there; `groupInTown`,
+ * their group stands in one on an expedition. Pure.
+ */
+export const onTownsPage = (own: boolean, groupInTown: boolean): boolean => own || groupInTown;
+
+/** The page's areas, in the phone's order (GmTownPage.css): the notices, the top row, the action tiles, the card, the tiles. */
+function Frame({ group, top, actions, card, tiles }: { group: number | null; top: ReactNode; actions?: ReactNode; card: ReactNode; tiles?: ReactNode }) {
+  const wide = useWide();
+  const [notices, pictures, suggestions] = [useContext(PlayersNoticesContext), useContext(PlayersPicturesContext), useContext(PlayersSuggestionsContext)];
+  const said = group !== null && (notices !== null || pictures !== null || suggestions !== null) && <PlayersNotices group={group} />;
+  return (
+    <BookFaces>
+      <div className="town-page town-page--player">
+        {!wide && said && (
+          <div className="town-page__area" data-area="notices">
+            {said}
+          </div>
+        )}
+        <div className="town-page__area" data-area="top">
+          {top}
+        </div>
+        <div className="town-page__area" data-area="actions">
+          {actions}
+        </div>
+        <div className="town-page__area" data-area="card">
+          {wide && said}
+          {card}
+        </div>
+        <div className="town-page__area" data-area="tiles">
+          {tiles}
+        </div>
+      </div>
+    </BookFaces>
+  );
+}
+
+/** The page while it is read (M115). */
+export const PlayersTownLoading = () => (
+  <Frame
+    group={null}
+    top={<GreyTiles wide />}
+    actions={<GreyTiles />}
+    card={
+      <div className="players-page__card tile-surface">
+        <SkeletonRows rows={5} label="Loading where you are" />
+      </div>
+    }
+  />
+);
+
+/** The place could not be read and the device holds none of it (M117). */
+export const PlayersTownUnread = ({ onRetry }: { onRetry: () => void }) => (
+  <Frame
+    group={null}
+    top={null}
+    card={
+      <section className="players-page__card tile-surface" aria-label="Where you are">
+        <div className="town-page__unread" role="alert">
+          <p>{TOWN_UNREAD}</p>
+          <button type="button" className="button-secondary" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      </section>
+    }
+  />
+);
+
+export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookRows' | 'visited' | 'knowledge' | 'rules' | 'picture'> {
+  db: Db;
+  userId: string;
+  campaignId: string;
+  group: number;
+  /** The place the character is at. `placeId` '' while nothing there is open to them; `name` '': there is none to tell. */
+  place: { placeId: string; name: string };
+  /** The shared map of the group, for one who is with it; null: none. */
+  map: PlayersMap | null;
+  /** Null: not read yet since a change. */
+  known: TownKnown | null;
+  /** Under the card: today's parts of a day's travel. */
+  foot?: ReactNode;
+}
+
+/** The place where `actor`, a character of the reader, is, with its number on the map where the reader was told it (M56). Pure. */
+export function placeInTown(town: PlayersScene['town'], actor: string, here: PlaceInTown, visited: PlayersPlaceCardProps['visited']): { placeId: string; name: string } {
+  // An answer kept from before the name was sent (#2248) has it among the visited places, while something is open there.
+  const name = here.name ?? visited.find((p) => p.placeId === here.placeId)?.name ?? '';
+  return { placeId: here.placeId ?? '', name: name && keyedName(town.where?.get(actor)?.at?.mapNumber, name) };
+}
+
+export function PlayersTownPage({ db, userId, campaignId, group, place, map, known, foot, ...card }: PlayersTownPageProps) {
+  const online = useOnline();
+  const blocked = useBlockedSheet();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
+  const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
+  const top = map ? (
+    <RaisedTiles columns={2} label="The town now">
+      <div className="town-page__map">
+        <PlayersMapCard db={db} campaignId={campaignId} map={map} label="The map" />
+      </div>
+    </RaisedTiles>
+  ) : !known ? (
+    <GreyTiles wide />
+  ) : (
+    <RaisedTiles columns={2} label="The town now">
+      {known.places ? (
+        <RaisedTile wide icon={mapIcon} word="Places" onClick={explain('The list of places isn’t ready yet.')} />
+      ) : (
+        <RaisedTile wide unavailable icon={mapIcon} word="Map" onClick={explain('You have no map of this place.')} />
+      )}
+    </RaisedTiles>
+  );
+  return (
+    <>
+      <Frame
+        group={group}
+        top={top}
+        actions={!known ? <GreyTiles /> : known.ownPage && <TownListTiles player offers={known.offers} explain={blocked.explain} />}
+        card={
+          <>
+            <PlayersPlaceCard {...card} here={{ placeId: place.placeId, name: place.name || 'Somewhere new' }} town={{ slot, userId, campaignId, mark: online ? null : <OfflineMark /> }}>
+              {!place.name && <p className="players-page__line">Your GM hasn’t described this place yet.</p>}
+            </PlayersPlaceCard>
+            {foot}
+          </>
+        }
+        tiles={<div ref={setSlot} className="town-page__tiles" />}
+      />
+      {blocked.sheet}
+    </>
+  );
+}

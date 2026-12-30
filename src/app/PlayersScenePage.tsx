@@ -149,19 +149,19 @@ export function SomewhereNew({ children }: { children?: ReactNode }) {
 }
 
 /** The page's loading (PL9): still bars where the marching order and the card will be. */
+export const PLAYERS_SCENE_WAITING = {
+  marching: (
+    <PlayersSceneCard>
+      <SkeletonRows rows={2} label="Loading the marching order" />
+    </PlayersSceneCard>
+  ),
+  card: (
+    <PlayersSceneCard>
+      <SkeletonRows rows={3} label="Loading where you are" />
+    </PlayersSceneCard>
+  ),
+};
+
 export function PlayersSceneLoading() {
-  return (
-    <PlayersScenePage
-      marching={
-        <PlayersSceneCard>
-          <SkeletonRows rows={2} label="Loading the marching order" />
-        </PlayersSceneCard>
-      }
-      card={
-        <PlayersSceneCard>
-          <SkeletonRows rows={3} label="Loading where you are" />
-        </PlayersSceneCard>
-      }
-    />
-  );
+  return <PlayersScenePage {...PLAYERS_SCENE_WAITING} />;
 }

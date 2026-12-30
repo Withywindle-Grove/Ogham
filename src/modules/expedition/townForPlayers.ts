@@ -14,6 +14,8 @@ import { readWhereabouts, type Whereabouts } from './townWhere.ts';
 export interface PlaceInTown {
   /** The campaign's place, which the open words name too; null: nothing there is open to the reader. */
   placeId: string | null;
+  /** Its name for players, also with nothing open there (#2248); null: no name to tell, or an answer kept from before. */
+  name: string | null;
   /** Its rules, narrowest first; none while nothing there is open. */
   rules: Omit<PlayersRule, 'group'>[];
 }
@@ -51,7 +53,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
     here: new Map(
       rowsOf(part, 'here').map((row) => [
         String(row.actor_id),
-        { placeId: row.place_id ? String(row.place_id) : null, rules: readPlayersRules(rowsOf(row, 'rules')).map(({ placeName, name, blocks, button }) => ({ placeName, name, blocks, button })) },
+        { placeId: row.place_id ? String(row.place_id) : null, name: row.place_name ? String(row.place_name) : null, rules: readPlayersRules(rowsOf(row, 'rules')).map(({ placeName, name, blocks, button }) => ({ placeName, name, blocks, button })) },
       ]),
     ),
     orders: readShopAsks(rowsOf(part, 'orders')),

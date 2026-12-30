@@ -1,4 +1,4 @@
-// Parts of a town's page (GmTownPage.tsx; #2246; docs/specs/town.md, TWN3): the action tiles Shops and Services,
+// Parts of a town's page (GmTownPage.tsx; #2246; PlayersTownPage.tsx; #2248; docs/specs/town.md, TWN3): the action tiles Shops and Services,
 // the grey blocks while it is read, and the full tile of the town's watch, a rule of the whole town (twn-7; r32).
 import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
@@ -14,33 +14,35 @@ import { PlaceWatchBox } from './PlaceFacts.tsx';
 import type { useCardLines } from './placeLinesAtHand.ts';
 import type { TownOffers } from './townOffers.ts';
 
-/** Shops and Services: with nothing in them (twn-18), and until their lists are built (#2256). */
+/** Shops and Services: with nothing in them (twn-18), as the GM and as a player read it, and until their lists are built (#2256). */
 const LISTS = {
-  shops: { word: 'Shops', icon: 'barrel', none: 'This town has no shops.', later: 'The list of shops isn’t ready yet.' },
-  services: { word: 'Services', icon: 'sewing-needle', none: 'This town has no services.', later: 'The list of services isn’t ready yet.' },
+  shops: { word: 'Shops', icon: 'barrel', none: 'This town has no shops.', unknown: 'You know of no shops here.', later: 'The list of shops isn’t ready yet.' },
+  services: { word: 'Services', icon: 'sewing-needle', none: 'This town has no services.', unknown: 'You know of no services here.', later: 'The list of services isn’t ready yet.' },
 } as const;
 
 /**
  * Shops and Services, filled in the accent (twn-6; not counted as the page's one accent button). With nothing in one it
  * looks unavailable and its tap says so. `offers`: null while the packs are read, when neither is said to be empty.
+ * `player`: `offers` is what this player was sent; one with nothing says the same words whether the town has none or the
+ * GM hides them (L5).
  */
-export function TownListTiles({ offers, explain }: { offers: TownOffers | null; explain: (title: string, why: string, button: Element) => void }) {
+export function TownListTiles({ offers, player = false, explain }: { offers: TownOffers | null; player?: boolean; explain: (title: string, why: string, button: Element) => void }) {
   return (
     <RaisedTiles columns={2} label="In town">
       {(['shops', 'services'] as const).map((which) => {
-        const { word, icon, none, later } = LISTS[which];
+        const { word, icon, none, unknown, later } = LISTS[which];
         const has = offers === null || offers[which];
-        return <RaisedTile key={which} look={has ? 'accent' : 'quiet'} unavailable={!has} icon={<Icon name={icon} size={56} />} word={word} onClick={(event) => explain(has ? later : none, '', event.currentTarget)} />;
+        return <RaisedTile key={which} look={has ? 'accent' : 'quiet'} unavailable={!has} icon={<Icon name={icon} size={56} />} word={word} onClick={(event) => explain(has ? later : player ? unknown : none, '', event.currentTarget)} />;
       })}
     </RaisedTiles>
   );
 }
 
-/** Two grey blocks in the room of two tiles, while the page is read (M115). The card's own grey lines say it aloud. */
-export const GreyTiles = () => (
+/** Two grey blocks in the room of two tiles, or one across (`wide`), while the page is read (M115). The card's own grey lines say it aloud. */
+export const GreyTiles = ({ wide = false }: { wide?: boolean }) => (
   <div className="town-page__waiting" aria-hidden="true">
     <span className="skeleton__row" />
-    <span className="skeleton__row" />
+    {!wide && <span className="skeleton__row" />}
   </div>
 );
 

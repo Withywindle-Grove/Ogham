@@ -15,7 +15,7 @@
 // mirrors: private.stay_in_towns from 20270102001090_town_2254_start_with_who_goes.sql
 // What a player reads there (#2247), held to it by townRead.scenario.ts:
 // mirrors: private.town_places_known from 20270102000270_town_2247_players_read.sql
-// mirrors: private.scene_part_town from 20270102000270_town_2247_players_read.sql
+// mirrors: private.scene_part_town from 20270102001250_town_2248_name_and_map.sql
 // mirrors: private.scene_parts_town_known from 20270102000270_town_2247_players_read.sql
 // mirrors: private.town_mark from 20270102000270_town_2247_players_read.sql
 type Row = Record<string, unknown>;
@@ -98,6 +98,8 @@ export interface WhereParts<Tag> {
   ordersOf(campaign: unknown, reader: string): Row[];
   /** private.town_part_arrival. */
   arrivalsTo(campaign: unknown, reader: string): Row[];
+  /** A town's own name as players read it; null where it is in doubt (private.named_in_doubt) or the pack keeps it for the GM. */
+  ownName(town: Row): string | null;
   /** The rows this request made already (private.request_targets). */
   madeBefore(tag: Tag): Set<unknown>;
   logMade(row: Row, tag: Tag): void;
@@ -240,7 +242,8 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
             const [group, byGroup] = [parts.groupOf(actor.id), !staysBehind(tables, actor.id)];
             const open = here.filter((k) => k.actor === actor).sort((a, b) => String(a.place.id).localeCompare(String(b.place.id)))[0];
             const place = open?.place ?? (spot === null && byGroup && parts.placeShown(campaign, group, town.id) ? town : null);
-            return { actor_id: actor.id, place_id: place?.id ?? null, rules: place ? parts.rulesOf(campaign, group, place, byGroup, open?.name ?? null) : [] };
+            const named = spot ? namesTo(town, reader).find((n) => !n.common && n.entry_key === keyNow(town, spot)) : undefined;
+            return { actor_id: actor.id, place_id: place?.id ?? null, place_name: named ? String(named.name) : parts.ownName(town), rules: place ? parts.rulesOf(campaign, group, place, byGroup, open?.name ?? null) : [] };
           }),
         rows: parts.rowsOf(campaign, reader, here),
         shops: [],
