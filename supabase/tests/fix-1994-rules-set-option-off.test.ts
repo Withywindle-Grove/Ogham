@@ -83,6 +83,8 @@ const UNSURE = { ...ON, levels: true, alignments: false, lowerScores: true };
 beforeAll(async () => {
   world = await buildWorld();
   must(await world.admin.from('campaigns').update({ mode: 'adventure' }).eq('id', world.campaignId).select('id'));
+  // An adventure is an expedition under way, as the app reads it (#2683).
+  must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'wilderness' }).select('id'));
   lower = await makePack('Fen sample', 901);
   upper = await makePack('Moss sample', 902);
   await entry(lower, 'rulesSet', 'fen-rules', LOWER);

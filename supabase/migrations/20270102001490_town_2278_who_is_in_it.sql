@@ -10,7 +10,7 @@
 --   4. Its changes tell the other players' devices that the campaign's clock moved, as any act of the GM's, nothing more.
 --   5. public.queue_encounter and public.meet_encounter take `who` as their last argument. Left out, as every app before
 --      this one leaves it: the whole group, as before.
--- It replaces twelve functions and one read rule (party_xp_lines). It drops, renames and deletes no data.
+-- It replaces thirteen functions and one read rule (party_xp_lines). It drops, renames and deletes no data.
 
 -- 1. --------------------------------------------------------------------------------------------------------------------
 
@@ -429,8 +429,44 @@ begin
 end;
 $$;
 
+-- As there, but nothing of an encounter that a character of this reader is picked for is kept from them: it is their own.
+-- builds on: private.check_result_untold_to from 20270102001473_town_2683_dawn_and_stayed.sql
+create or replace function private.check_result_untold_to(result uuid, reader uuid) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  trip record;
+  stays boolean;
+begin
+  if check_result_untold_to.reader = any (private.who_reads_hit(check_result_untold_to.result)) then
+    return false;
+  end if;
+  select r.campaign_id, coalesce(x.created_at, r.created_at) as created_at, x.who_went, coalesce(x.undone, false) as undone into trip
+  from public.check_results r left join public.expeditions x on x.id = r.expedition_id
+  where r.id = check_result_untold_to.result;
+  if trip.undone and cardinality(trip.who_went) > 0 then
+    select not bool_or(a.id = any (trip.who_went)) into stays
+    from public.actors a
+    where a.campaign_id = trip.campaign_id and a.owner_type = 'user' and a.owner_user_id = check_result_untold_to.reader
+      and a.kind = 'pc' and a.approval = 'approved' and a.status = 'active';
+    return coalesce(stays, false);
+  end if;
+  if trip.campaign_id is null or not exists (
+    select 1 from public.actors a join public.character_settlements s on s.actor_id = a.id and s.left_by is null and not s.undone
+    where a.campaign_id = trip.campaign_id and a.owner_type = 'user' and a.owner_user_id = check_result_untold_to.reader
+  ) then
+    return false;
+  end if;
+  select bool_and(coalesce(trip.created_at >= private.parted_since(a.id), false)) into stays
+  from public.actors a
+  where a.campaign_id = trip.campaign_id and a.owner_type = 'user' and a.owner_user_id = check_result_untold_to.reader
+    and a.kind = 'pc' and a.approval = 'approved' and a.status = 'active';
+  return coalesce(stays, false);
+end;
+$$;
+
 -- As there, but the words of an encounter with characters picked reach the players of those alone.
--- builds on: public.revealed_words from 20261126200000_sf_7a_reveal_words.sql
+-- builds on: public.revealed_words from 20270102001473_town_2683_dawn_and_stayed.sql
 create or replace function public.revealed_words(campaign uuid)
 returns table (id uuid, words text, shown_at timestamptz)
 language sql stable security definer set search_path = '' as $$
@@ -439,6 +475,7 @@ language sql stable security definer set search_path = '' as $$
   join public.check_results c on c.id = r.check_result_id and not c.undone
   where r.campaign_id = revealed_words.campaign and not r.taken_back and private.is_member(revealed_words.campaign)
     and (private.is_gm(revealed_words.campaign) or coalesce((select auth.uid()) = any (private.who_reads_hit(r.check_result_id)), true))
+    and (private.is_gm(revealed_words.campaign) or not private.check_result_untold(c.id))
   order by r.shown_at desc, r.id;
 $$;
 

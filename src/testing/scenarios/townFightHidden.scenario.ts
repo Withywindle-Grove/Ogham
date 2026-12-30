@@ -136,7 +136,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "with Ash left in the town and Wren on the road, each player reads their own fight and nothing of the other's, both wait for the GM, and the fight in the town still waits when the expedition has ended",
+    says: "with Ash left in the town and Wren on the road, each player reads their own fight, and the words shown for it, and nothing of the other's, both wait for the GM, and the fight in the town still waits when the expedition has ended",
     mirrors: mirrors('private.gm_scene_part_waiting_encounters, private.gm_scene_part_met_places, private.waiting_encounter_rules'),
     async run(ctx) {
       const m = await inTown(ctx);
@@ -150,6 +150,16 @@ export const scenarios: Scenario[] = [
       await named(docks, 'Dock thief');
       const reads = async (who: Who) => leaksIn((await allOf(ctx, who, m)).join(''), ['Road owl', 'Dock thief']);
       expect([await reads('playerA'), await reads('playerB')], ctx.side).toEqual([['Road owl'], ['Dock thief']]);
+      // A check of the town made after the others left: the one who stayed is in its fight, so they read its words.
+      const late = await hitInTown(ctx, m);
+      const lateCard = await ctx.as('gm', queueEncounter, { campaignId, result: late, who: idsOf([m.h.ash]) });
+      await ctx.as('gm', showCheckWords, { campaignId, resultId: late.id, words: 'Knives by the water' });
+      const wordsFor = async (who: Who) => [
+        (await ctx.read(who, (db) => loadRevealedWords(db, campaignId)))?.map((w) => w.words),
+        (await logRead(ctx, who, campaignId)).all.includes('Knives by the water'),
+      ];
+      expect([await wordsFor('playerA'), await wordsFor('playerB')], `the words shown (${ctx.side})`).toEqual([[[], false], [['Knives by the water'], true]]);
+      await ctx.as('gm', dismissEncounter, { campaignId, encounter: lateCard });
       await endTrip(ctx, m);
       expect((await cards(ctx, m)).met.map((c) => c.encounter.id), `the expedition over (${ctx.side})`).toEqual([docks.id]);
     },

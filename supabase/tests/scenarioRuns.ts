@@ -14,9 +14,8 @@ const all = collectScenarios(import.meta.glob<ScenarioFile>('../../src/testing/s
 /** A town's scenario: its file's name starts with "town". Every other one is in scenarios.test.ts. */
 const ofTown = ([says]: (typeof all)[number]) => says.startsWith('town');
 
-/** Makes the file's world, runs its scenarios there, and gives its context to the tests that follow. */
-export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
-  const scenarios = all.filter((s) => ofTown(s) === (which === 'town'));
+/** Makes the file's world, and gives its context, and the world itself, to the tests that follow. */
+export function databaseContext(): { ctx: () => ScenarioContext; world: () => World } {
   let world: World;
   let ctx: ScenarioContext;
 
@@ -53,6 +52,13 @@ export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
   afterAll(async () => {
     await tearDownWorld(world);
   }, 60_000);
+  return { ctx: () => ctx, world: () => world };
+}
+
+/** Makes the file's world, runs its scenarios there, and gives its context to the tests that follow. */
+export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
+  const scenarios = all.filter((s) => ofTown(s) === (which === 'town'));
+  const { ctx } = databaseContext();
 
   describe('the shared scenarios, on the real database', () => {
     it('finds the scenario files', () => {
@@ -60,8 +66,8 @@ export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
     });
 
     it.each(scenarios)('%s', async (_says, scenario) => {
-      await scenario.run(ctx);
+      await scenario.run(ctx());
     });
   });
-  return () => ctx;
+  return ctx;
 }

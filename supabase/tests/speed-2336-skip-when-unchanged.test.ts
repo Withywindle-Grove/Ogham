@@ -237,7 +237,9 @@ describe('the kinds are safe (the catalogue)', () => {
       'place_pieces', // A new piece alone counts as the place's; it names an item only once shown (piece_shows, the rest).
       'places', // A new place alone counts as the place's; nothing of it is shown yet (piece_shows, the rest).
     ]);
-    expect([...clocks.tables, ...events.tables].filter((table) => ways.has(table))).toEqual([]);
+    expect([...clocks.tables, ...events.tables].filter((table) => ways.has(table))).toEqual([
+      'events', // Only by private.place_called (#2683): the lines of a place's new name, and that change of the place itself counts as the rest.
+    ]);
   });
 
   it('#2336:item_truths asks the log for nothing but lines of items and those that take one back', () => {

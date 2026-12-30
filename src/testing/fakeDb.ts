@@ -41,6 +41,7 @@ import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { townNames } from './fakeDb/townNames.ts';
 import { townSpots } from './fakeDb/townSpots.ts';
+import { dawnResults, levelPhase, resultUntold, trailUntil } from './fakeDb/townReturn.ts';
 import { moveUndoRefusal, settlementReadable, staysBehind, townWhere } from './fakeDb/townWhere.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal, riskStands } from './fakeDb/groupNights.ts';
@@ -237,6 +238,7 @@ export interface FakeWorld {
     | 'town_rests'
     | 'town_rest_gains'
     | 'town_leavings'
+    | 'dawn_openings'
     | 'town_left_items'
     | 'town_left_answers'
     | 'town_room_shares'
@@ -515,6 +517,7 @@ export function createFakeDb(): FakeWorld {
     town_rest_gains: [],
     // The rooms that characters left behind at a start, and the answers (#2272): ./fakeDb/townLeaving.ts.
     town_leavings: [],
+    dawn_openings: [],
     town_left_items: [],
     town_left_answers: [],
     // Who shares them (#2270): written by share_town_room, leave_town_room and what ends a share, and by Undo.
@@ -1121,7 +1124,7 @@ export function createFakeDb(): FakeWorld {
   const openCheckResults = (campaignId: unknown, byUndo = false) => {
     for (const r of tables.check_results) {
       if (r.campaign_id !== campaignId || r.revealed || r.undone || isTownCheck(r.check_key)) continue;
-      if (!byUndo || openedByDowntime(tables.events, r)) r.revealed = true;
+      if (!byUndo || openedByDowntime(tables, r)) r.revealed = true;
     }
   };
   // Like private.unreveal_check_results (#1589): an Undo that leaves Downtime closes each secret result which was recorded
@@ -1131,7 +1134,7 @@ export function createFakeDb(): FakeWorld {
     for (const r of tables.check_results) {
       if (r.campaign_id !== campaignId || !r.revealed || r.secret === false || r.revealed_by_hand) continue;
       const made = tables.events.find((e) => e.target_table === 'check_results' && e.target_id === r.id && !e.before);
-      if (made && (made.after as Row).revealed === false && !openedByDowntime(tables.events, r)) r.revealed = false;
+      if (made && (made.after as Row).revealed === false && !openedByDowntime(tables, r)) r.revealed = false;
     }
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {
@@ -2468,7 +2471,8 @@ export function createFakeDb(): FakeWorld {
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
   const visitsOf = groupVisits(tables);
-  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: visitsOf, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, inTowns: (campaign, asPlayer) => inTowns.placesKnown(campaign, readerAs(campaign, asPlayer)), plain: plainText });
+  const trailOf = (campaign: unknown, group: number, asPlayer: unknown) => trailUntil(tables, campaign, group, readerAs(campaign, asPlayer));
+  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: visitsOf, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, trailUntil: trailOf, inTowns: (campaign, asPlayer) => inTowns.placesKnown(campaign, readerAs(campaign, asPlayer)), plain: plainText });
   // A map's title as players read it (#2037, src/testing/fakeDb/mapTitles.ts).
   const titles = mapTitles(tables, {
     me,
@@ -3097,6 +3101,12 @@ export function createFakeDb(): FakeWorld {
     living,
     resting: (): TownRest<Tag> => rest,
     leftAs: (...room) => leaving.leftAs(...room),
+    results: (campaign, at, undo) => {
+      const opened = new Set<unknown>();
+      dawnResults(tables, campaign, at, undo, opened, { isTownCheck, whereOf: inTowns.whereOf });
+      for (const id of opened) if (!tables.dawn_openings.some((d) => d.check_result_id === id)) tables.dawn_openings.push({ check_result_id: id, campaign_id: campaign, at_seconds: at });
+    },
+    resultsWait: (campaign) => tables.check_results.some((r) => r.campaign_id === campaign && !r.revealed && !r.undone),
     pay: (campaign, actor, sum, name, tag, reason, as) => payInn(campaign, actor, sum, name, linedAs(tag, as), reason),
     payFor: inns.payFor,
     paidBefore: (tag) => requestTargets('town_nights', tag)[0],
@@ -3625,8 +3635,14 @@ export function createFakeDb(): FakeWorld {
       return copy(shown);
     },
     scene_place_rows: ({ campaign, as_player }) => {
-      const groups = groupsRead(campaign, as_player);
-      return { data: isMemberOf(campaign) ? shownBookRows(tables, campaign, groups, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })) : [], error: null };
+      const now = groupsRead(campaign, as_player);
+      // One who stays reads what the group knew when it left (#2683).
+      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))]
+        .sort((a, b) => a - b)
+        .flatMap((group) => (now.includes(group) ? { group, until: Infinity } : ((until) => (until === null ? [] : { group, until }))(trailOf(campaign, group, as_player))));
+      const known = groups.some((g) => g.until !== Infinity) ? inTowns.placesKnown(campaign, readerAs(campaign, as_player)) : [];
+      const inTown = (group: number, place: Row) => known.some((k) => k.group === group && k.place === place);
+      return { data: isMemberOf(campaign) ? shownBookRows(tables, campaign, groups, inTown, plainText).map((r) => ({ ...r, words: placeWordsRead(tables, r.words as Row) })) : [], error: null };
     },
     // Like public.show_magic_row, public.magic_item_rows and public.magic_rows_shown (M2 of the Scene build,
     // …_m2_1665_magic_rows_shown.sql): one row of a magic item shown to everyone or hidden; the GM's eyes; the players' read.
@@ -4509,6 +4525,13 @@ export function createFakeDb(): FakeWorld {
       change: (row, patch, tag) => changeRow('exploration_choices', row, patch, tag),
     }),
     visited_place_names: ({ campaign, as_player }) => ({ data: visitedPlaceNames(campaign, as_player), error: null }),
+    // What the time gate of a level reads for a character (#2683): the player's own, and the GM's any.
+    level_phase: ({ campaign, actor }) => {
+      if (!isMemberOf(campaign)) return { data: null, error: null };
+      const own = tables.actors.some((a) => a.id === actor && a.campaign_id === campaign && (isGmOf(campaign) || ((a.owner_type ?? 'user') === 'user' && a.owner_user_id === me())));
+      const parts = { whereOf: inTowns.whereOf, broughtBy: inTowns.broughtBy, dawnAfter: nights.dawnAfter, clock: clockNow, mode: (id: unknown) => tables.campaigns.find((c) => c.id === id)?.mode };
+      return { data: levelPhase(tables, campaign, actor, own, parts), error: null };
+    },
     places_to_suggest: ({ campaign, as_player }) => ({ data: visitedPlaceNames(campaign, as_player, false), error: null }),
     // Each group's open night and its morning (M13 of the Scene build): one call of the built functions too.
     ...groupNightRpcs<Tag>(tables, {
@@ -6269,7 +6292,7 @@ export function createFakeDb(): FakeWorld {
     revealed_words: ({ campaign }) => ({
       data: isMemberOf(campaign)
         ? tables.check_reveals
-            .filter((r) => r.campaign_id === campaign && !r.taken_back && (isGmOf(campaign) || (readersOfHit(tables, r.check_result_id)?.includes(String(me())) ?? true)) && tables.check_results.some((c) => c.id === r.check_result_id && !c.undone))
+            .filter((r) => r.campaign_id === campaign && !r.taken_back && (isGmOf(campaign) || (readersOfHit(tables, r.check_result_id)?.includes(String(me())) ?? true)) && tables.check_results.some((c) => c.id === r.check_result_id && !c.undone && (isGmOf(campaign) || !resultUntold(tables, c, me()))))
             .sort((x, y) => String(y.shown_at).localeCompare(String(x.shown_at)))
             .map((r) => ({ id: r.id, words: r.words, shown_at: r.shown_at }))
         : [],
@@ -10805,7 +10828,7 @@ class Query implements PromiseLike<Result> {
     // Like the access rules (M12 of the Scene build): a trap's changes, its springs and the alerts are the GM's tables.
     if (TRAP_TABLES.includes(this.table)) rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
-    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row, this.me())));
+    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row, this.me()) && !resultUntold(this.tables, row, this.me())));
     // Like the access rules (sf-7a): the GM alone reads a reveal's row (it names the hit); players' words come from revealed_words.
     if (this.table === 'check_reveals') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b): every member reads today's weather.
