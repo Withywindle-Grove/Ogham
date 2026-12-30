@@ -157,7 +157,8 @@ function tripGroup(tables: ReturnTables, trip: Row, town: unknown): number | nul
 
 /** private.trip_told: a group's line of a trip that this reader, who stayed, has heard of since; `at`: when what stands on it was written. */
 export function tripTold(tables: ReturnTables, line: Row, reader: unknown, at = -1): boolean {
-  if (line.audience !== 'group' || !['travel_groups', 'encounter_answers', 'scene_votes'].includes(String(line.target_table))) return false;
+  // A line with no group's number names its own few readers (a fight in a town, #2278): it is of no trip.
+  if (line.audience !== 'group' || line.group_number == null || !['travel_groups', 'encounter_answers', 'scene_votes'].includes(String(line.target_table))) return false;
   const seq = Number(line.seq);
   // A start that was undone counts here: its lines stay with those who went.
   const trip = tables.expeditions

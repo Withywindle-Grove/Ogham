@@ -386,7 +386,8 @@ begin
     return false;
   end if;
   select e.target_table, e.audience, e.group_number, e.created_at into told from public.events e where e.campaign_id = trip_told.campaign and e.seq = trip_told.line;
-  if told.audience is distinct from 'group' or told.target_table not in ('travel_groups', 'encounter_answers', 'scene_votes') then
+  -- A line with no group's number names its own few readers (a fight in a town, #2278): it is of no trip.
+  if told.audience is distinct from 'group' or told.group_number is null or told.target_table not in ('travel_groups', 'encounter_answers', 'scene_votes') then
     return false;
   end if;
   -- A start that was undone counts here: nobody comes back from that trip, so its lines stay with those who went.

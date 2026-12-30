@@ -2,6 +2,7 @@
 // of it. The world: stiltMarket.ts, with Wren (Player A's) and Ash (Player B's). Every name is invented.
 import { expect } from 'vitest';
 import { addToPartyXp, ENCOUNTER_FROM, loadPartyXpLines } from '../../modules/characters/partyXp.ts';
+import { startExpedition } from '../../modules/expedition/play.ts';
 import { giveFind, undoFind } from '../../modules/expedition/findSend.ts';
 import { dismissEncounter, meetEncounter, queueEncounter, startEncounter, type WaitingEncounter } from '../../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerSurprise } from '../../modules/expedition/encounterSteps.ts';
@@ -162,6 +163,23 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', dismissEncounter, { campaignId, encounter: lateCard });
       await endTrip(ctx, m);
       expect((await cards(ctx, m)).met.map((c) => c.encounter.id), `the expedition over (${ctx.side})`).toEqual([docks.id]);
+      expect(await reads('playerA'), `the traveller, home again (${ctx.side})`).toEqual(['Road owl']);
+    },
+  },
+  {
+    says: 'one who stayed hears nothing of a fight they are not in when the expedition ends, also of an expedition that started at no place, whose group has no number to tell it by',
+    mirrors: { ...mirrors(''), rule: 'private.trip_told in supabase/migrations/20270102001473_town_2683_dawn_and_stayed.sql' },
+    async run(ctx) {
+      const m = await inTown(ctx);
+      const campaignId = m.h.campaign.id;
+      await ctx.as('gm', startExpedition, { campaignId, mode: 'wilderness', who: idsOf([m.h.wren]) });
+      await surprise(ctx, await met(ctx, m, [m.h.wren]));
+      const reads = async (who: Who) => leaksIn((await logRead(ctx, who, campaignId)).all, ['Dock thief']);
+      expect([await reads('playerA'), await reads('playerB')], `on the road (${ctx.side})`).toEqual([['Dock thief'], []]);
+      await endTrip(ctx, m);
+      expect(await reads('playerB'), `the expedition over (${ctx.side})`).toEqual([]);
+      await ctx.as('gm', startExpedition, { campaignId, mode: 'wilderness', who: idsOf([m.h.wren, m.h.ash]) });
+      expect(await reads('playerB'), `on the next one (${ctx.side})`).toEqual([]);
     },
   },
   {
