@@ -117,6 +117,13 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // The sign of a row that gives treasure (#2383; Francis, 2026-12-29: the open hand alone) is a graphic on the card and
+    // in a box.
+    it(`${theme}: the open hand of a row that gives is at least 3:1 on the card and in a box`, () => {
+      const short = ['page', 'surface'].filter((bg) => contrast(c['give-hand']!, c[bg]!) < 3).map((bg) => `give-hand on ${bg}: ${contrast(c['give-hand']!, c[bg]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // K1 Rose, the leaving fill (pt-39; page 85, 85-K): Give, Use and Drop's words are ink on the fill, and the fill's
     // edge marks the button out on the sheet and the pop-up it sits on.
     it(`${theme}: ink is at least 4.5:1 on the leaving fill; its edge at least 3:1 on sheet and pop-up`, () => {
@@ -220,6 +227,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       const short = Object.entries(grounds).filter(([, bg]) => contrast(c.disfavour!, bg) < 3).map(([name]) => `disfavour on ${name}`);
       for (const [name, bg] of Object.entries(washes)) for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, bg) < 4.5) short.push(`${fg} on ${name}`);
       expect(short).toEqual([]);
+    });
+
+    // Purpose (std-40, #2492): the name on a book's rules tile is ink, at least 4.5:1 on its pale blue, which is the info
+    // blue over the raised tile's fill: 14% in light, 24% in dark, in both of the dark theme's places.
+    it(`${theme}: ink is at least 4.5:1 on a rules tile`, () => {
+      const shares = [...tokensCss.matchAll(/--tile-rule: color-mix\(in srgb, var\(--info\) (\d+)%, var\(--tile-fill\)\);/g)].map((m) => Number(m[1]));
+      expect(shares).toEqual([14, 24, 24]);
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      expect(contrast(c.ink!, mix(c.info!, tile, shares[theme === 'light' ? 0 : 1]! / 100))).toBeGreaterThanOrEqual(4.5);
     });
 
     // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.

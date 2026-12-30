@@ -14,7 +14,8 @@
 // silence; packArt.ts reads it. A `picture` beside words in one block is read past, as any key it doesn't know is.
 // One level of nesting: a box holds blocks, never another box; a list holds strings only. Anything the reader can't
 // use is left out and named, never thrown and never shown as raw JSON. Pure, shared by the app and the pack checker
-// (scripts/pack-rule-text.mjs). How blocks are drawn is another piece (dec-7 piece 6): nothing here is a screen.
+// (scripts/pack-rule-text.mjs). A text keeps its marks as written: its links, and the book's bold, italic and underlined
+// words (#2365, linkMarks.ts); its plain words have neither. How blocks are drawn is another piece (dec-7 piece 6): nothing here is a screen.
 import { linksIn, plainLinks, type LinkMark } from './linkMarks.ts';
 
 export type RuleBlock =
@@ -176,7 +177,7 @@ function blockParagraphs(block: RuleBlock): string[] {
 
 /**
  * A text as plain words in reading order (pf-18a), one paragraph each: headings, lead-ins as "Term. text", list
- * items, a table's title, a box's title and words, the source last. Link marks show as their labels. A plain string
+ * items, a table's title, a box's title and words, the source last. Marks show as their words. A plain string
  * is one paragraph. A table by id adds nothing (its name lives in the table).
  */
 export function ruleTextParagraphs(value: RuleText | null): string[] {

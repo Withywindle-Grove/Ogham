@@ -216,7 +216,8 @@ describe("the players' Scene from the small first read (#2318)", () => {
     await screen.findByRole('heading', { name: 'The Cellar Stair' });
     expect(screen.getByText('here: nothing')).toBeTruthy();
     await act(() => walkTo(placeId));
-    await screen.findByRole('heading', { name: FIRST });
+    // The place's own heading: What we know lists the gallery too, from the earlier visit, one level down.
+    await screen.findByRole('heading', { name: FIRST, level: 3 });
     expect(await screen.findByText(`here: ${LOOK}`, undefined, { timeout: 4000 })).toBeTruthy();
     await act(() => hazardEye(false));
     expect(await screen.findByText('here: nothing', undefined, { timeout: 4000 })).toBeTruthy();

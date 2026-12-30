@@ -441,7 +441,8 @@ describe('rolled and limited languages, and a background that gives coins', () =
     // in the die's order, its range in its own column, the sign its ▲ line, and is picked all the same.
     const row = within(screen.getByRole('group', { name: 'Rolled on d6' })).getByRole('radio', { name: /^1–3 Reedspeak/ });
     expect(row.closest('details.creation-fold')).toBeNull();
-    expect(row.querySelector('.option-row__not-allowed')?.textContent).toContain("Needs the GM's special approval");
+    expect(row.closest('.option-row')?.querySelector('.option-row__not-allowed')?.textContent).toContain("Needs the GM's special approval");
+    expect(row.getAttribute('aria-label')).toContain("Needs the GM's special approval");
     await user.click(row);
     expect(row.getAttribute('aria-checked')).toBe('true');
     await next(user);

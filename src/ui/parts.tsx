@@ -9,6 +9,7 @@ import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
+import { StyledWords } from './BookMarks.tsx';
 import { ButtonRow } from './ButtonRow.tsx';
 import { PillStep, Stepper, TypedStepper } from './Stepper.tsx';
 
@@ -136,12 +137,12 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * Variant **strong switch** (#1680, #2452): the name bold at the reading size, for switches side by side; no box (std-13).
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; strong?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; strong?: boolean; /** For a name outside it, a `<label htmlFor>`, whose tap turns it too. */ id?: string; /** The id of the hint read out with it. */ describedBy?: string } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
   const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.strong ? ' switch--strong' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" id={props.id} aria-checked={on} aria-label={props.bare ? props.label : undefined} aria-describedby={props.describedBy} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>
@@ -1099,10 +1100,10 @@ export function aboveTheFoot(field: HTMLElement): void {
   });
 }
 
-/** A large card that moves on with one tap ("Which way?"): no selected state, nothing to confirm. */
+/** A large raised tile that moves on with one tap (106-6b, Guided or Freeform): no selected state, nothing to confirm. */
 export function ChoiceCard({ title, summary, onChoose }: { title: string; summary: string; onChoose: () => void }) {
   return (
-    <button type="button" className="choice-card" onClick={onChoose}>
+    <button type="button" className="choice-card tile-surface" onClick={onChoose}>
       <span className="choice-card__title">{title}</span>
       <span className="choice-card__summary">{summary}</span>
     </button>
@@ -1155,7 +1156,16 @@ export function OptionRow({
   checks = 1,
   label,
   multiple = false,
+  resolved = false,
+  info,
 }: {
+  /**
+   * The **ⓘ** variant (a tapped table's row with an entry to read; std-21, #2404): the ⓘ stands right after the row's
+   * name, with its last word, a 44 px tap of its own. The rest of the row stays one tap: a button of the row's size under
+   * the ⓘ, since a button can't hold another; the words are read by it, so hidden from a screen reader themselves.
+   */
+  info?: { label: string; onOpen: () => void };
+  /** The row's words, the book's bold, italic and underline with them (#2368). */
   name: string;
   summary: string;
   marks?: string;
@@ -1183,16 +1193,21 @@ export function OptionRow({
   notAllowedLabel?: string;
   /** One of several picks (a list where more than one is taken, dec-10 E): a checkbox to a screen reader, not a radio. */
   multiple?: boolean;
+  /** Its encounter was played and ended (#2368): grey, its words struck through, "resolved" to a screen reader, and still a tap. */
+  resolved?: boolean;
   /** Chosen. */
   selected?: boolean;
   /** The one being viewed beside its detail. */
   current?: boolean;
   onPick: () => void;
 }) {
-  return (
-    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}`} onClick={onPick}>
+  const className = `option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`;
+  const state = { role: multiple ? 'checkbox' : 'radio', 'aria-checked': !!selected, 'aria-current': current ? 'true' : undefined } as const;
+  const read = info ? true : undefined;
+  const parts = (
+    <>
       {range !== undefined && (
-        <span className="option-row__range" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+        <span className="option-row__range" aria-hidden={read} style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
           {range}
         </span>
       )}
@@ -1200,12 +1215,20 @@ export function OptionRow({
       {range !== undefined && ' '}
       <span className="option-row__body">
         <span className="option-row__name">
-          {name}
-          {marks && <span className="option-row__marks"> {marks}</span>}
+          <span aria-hidden={read}>
+            <StyledWords>{name}</StyledWords>
+            {marks && <span className="option-row__marks"> {marks}</span>}
+          </span>
+          {info && (
+            <button type="button" className="option-row__info" aria-label={info.label} onClick={info.onOpen}>
+              <Icon name="info" size={20} />
+            </button>
+          )}
         </span>
-        {summary && <span className="option-row__summary">{plainLinks(summary)}</span>}
+        {summary && <span className="option-row__summary" aria-hidden={read}><StyledWords>{summary}</StyledWords></span>}
+        {resolved && !info && <span className="visually-hidden">, resolved</span>}
         {notAllowed && (
-          <span className="option-row__not-allowed">
+          <span className="option-row__not-allowed" aria-hidden={read}>
             <strong>
               <WarningSign />
               {notAllowedLabel}
@@ -1218,7 +1241,20 @@ export function OptionRow({
       <span className="row-check" aria-hidden="true">
         {selected ? '✓'.repeat(Math.max(1, checks)) : ''}
       </span>
-    </button>
+    </>
+  );
+  if (!info)
+    return (
+      <button type="button" {...state} aria-label={label} className={className} onClick={onPick}>
+        {parts}
+      </button>
+    );
+  const spoken = label ?? [[range, plainLinks(name), marks].filter(Boolean).join(' '), plainLinks(summary), notAllowed && [notAllowedLabel, notAllowed].filter(Boolean).join(' '), resolved && 'resolved'].filter(Boolean).join(', ');
+  return (
+    <div className={`${className} option-row--info`}>
+      <button type="button" {...state} aria-label={spoken} className="option-row__tap" onClick={onPick} />
+      {parts}
+    </div>
   );
 }
 
@@ -1775,19 +1811,47 @@ export function DamagePad({
 
 /** One line of guidance at the top of a guided step (the named exception to "no explanations on screen"). */
 export function GuidedInstruction({ children }: { children: ReactNode }) {
-  return <p className="guided-instruction">{typeof children === 'string' ? plainLinks(children) : children}</p>;
+  return <p className="guided-instruction">{typeof children === 'string' ? <StyledWords>{children}</StyledWords> : children}</p>;
 }
 
-/** "Step 3 of 8" above a guided step's title: only this character's steps count (05, M5b step 0). */
-export function StepCounter({ children }: { children: ReactNode }) {
-  return <p className="step-counter">{children}</p>;
+/** "Step 3 of 8" of a set-up's step; `spoken`: for a screen reader alone (character creation, #2402). */
+export function StepCounter({ children, spoken = false }: { children: ReactNode; spoken?: boolean }) {
+  return <p className={spoken ? 'visually-hidden' : 'step-counter'}>{children}</p>;
+}
+
+/** The choices Help me choose has a line for. */
+export const blurbsOf = <T extends { blurb: string }>(choices: readonly T[] = []): T[] => choices.filter((c) => c.blurb.trim() !== '');
+
+/** What Help me choose says: the help's paragraphs, else the choices' blurbs side by side. */
+export function HelpWords({ help, blurbs }: { help: string | null; blurbs: { name: string; blurb: string }[] }) {
+  return (
+    <>
+      {help ? (
+        help.split(/\n\s*\n/).map((paragraph, n) => (
+          <p key={n} className="help-choose__text">
+            <StyledWords>{paragraph}</StyledWords>
+          </p>
+        ))
+      ) : blurbs.length === 0 ? null : (
+        <ul className="help-choose__side">
+          {blurbs.map((c) => (
+            <li key={c.name} className="help-choose__choice">
+              <span className="help-choose__name">{c.name}</span>
+              <span className="help-choose__blurb"><StyledWords>{c.blurb}</StyledWords></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 
 /**
- * Help me choose (05, M5b step 0): a full-width button with ⓘ under the why-line (final drafts A6). Open, it becomes a
+ * Help me choose (05, M5b step 0): a button with ⓘ at its own width, at the end of the step's line (106-1). Open, it becomes a
  * full-width box that grows to its text, closed by a ✕ at its top right (no worded close button). It shows the pack's
  * longer guidance for the step; without any, the choices' blurbs side by side (ruled 2026-11-01, ⚑ 1). With neither
- * there's nothing to show, so the button isn't there.
+ * there's nothing to show, so the button isn't there. New campaign's steps have it; a step of
+ * character creation has its button in the foot, which opens the same words in a pop-up (`CreationStep`, #2492).
  */
 export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }: { help: string | null; choices?: { name: string; blurb: string }[]; defaultOpen?: boolean; /** After the help's words (R3-7: the prime experience table). */ extra?: ReactNode }) {
   // `defaultOpen` draws it open (the gallery's specimen, #526); in the app it starts folded.
@@ -1805,7 +1869,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
     moved.current = true;
     setOpen(next);
   };
-  const withBlurbs = choices.filter((c) => c.blurb.trim() !== '');
+  const withBlurbs = blurbsOf(choices);
   if (!help && withBlurbs.length === 0 && !extra) return null;
   return (
     <div className="help-choose">
@@ -1816,26 +1880,11 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
         </button>
       )}
       {open && (
-        <div id={id} className="help-choose__panel" role="region" aria-label="Help me choose">
+        <div id={id} className="help-choose__panel tile-surface" role="region" aria-label="Help me choose">
           <button ref={closer} type="button" className="help-choose__close" aria-label="Close help" onClick={() => toggle(false)}>
             <span aria-hidden="true">✕</span>
           </button>
-          {help ? (
-            help.split(/\n\s*\n/).map((paragraph, n) => (
-              <p key={n} className="help-choose__text">
-                {plainLinks(paragraph)}
-              </p>
-            ))
-          ) : withBlurbs.length === 0 ? null : (
-            <ul className="help-choose__side">
-              {withBlurbs.map((c) => (
-                <li key={c.name} className="help-choose__choice">
-                  <span className="help-choose__name">{c.name}</span>
-                  <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <HelpWords help={help} blurbs={withBlurbs} />
           {extra}
         </div>
       )}
@@ -1849,11 +1898,12 @@ export function SourceLine({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of things for sale (cs-21, picture creation/final 21-F5; built once for the creation shop, the town's market to
- * reuse it, po-2): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
- * weight, the price at the right of that line; the two-coins **Buy** at the row's end, buying at once; where the
- * character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still bought.
- * Nothing only a town would need (stock, a seller): the town names its own variant.
+ * A row of things for sale (cs-21, crs-5; page 106, frame 106-4b; built once for the creation shop and the town's
+ * market, po-2, twn-44): the name as the tap to the thing's entry, in the link style (no ⓘ); under it what it is and its
+ * weight; at the row's end the two coins and the price, which buys one at once ("Buy" alone where it has no price);
+ * where the character can't use it, the warning sign and why ("A Reed Witch can't use it." and the pack's reason), still
+ * bought. The rows stand in a `StockRows`, which gives their buttons one width. Nothing only a town would need (stock, a
+ * seller): the town names its own variant.
  */
 export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: string; line: string; price: string; warn?: string; onOpen: () => void; onBuy: () => void }) {
   return (
@@ -1862,15 +1912,17 @@ export function StockRow({ name, line, price, warn, onOpen, onBuy }: { name: str
         <button type="button" className="stock-row__name" onClick={onOpen}>
           {name}
         </button>
-        <span className="stock-row__line">
-          {price && <span className="stock-row__price">{price}</span>}
-          {line}
-        </span>
+        {line && <span className="stock-row__line">{line}</span>}
         {warn && <WarningLine>{warn}</WarningLine>}
       </span>
-      <StackedButton icon="two-coins" label="Buy" aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
+      <StackedButton icon="two-coins" label={price || 'Buy'} aria-label={`Buy ${name}${price ? `, ${price}` : ''}`} className="stock-row__buy" onClick={onBuy} />
     </li>
   );
+}
+
+/** The list the stock rows stand in: every price button as wide as the widest, a thin line between two rows. */
+export function StockRows({ children }: { children: ReactNode }) {
+  return <ul className="stock-rows">{children}</ul>;
 }
 
 /** The set's generic mark (the scales; pf-12e, sb-2): a button whose word has no ruled icon yet carries it beside its word. */

@@ -12522,6 +12522,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_grid_feet: {
+        Args: { feet: number; grid: string }
+        Returns: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          doors: Json
+          feet: number
+          height: number
+          id: string
+          pixels: number
+          place_id: string
+          replaced: boolean
+          undone: boolean
+          updated_at: string
+          version: number
+          view_asset_id: string | null
+          walls: Json
+          width: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_group_place: {
         Args: { campaign: string; group_no: number; place_name: string }
         Returns: {

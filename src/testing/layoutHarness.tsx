@@ -93,6 +93,8 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
+import { firstSpellsPack } from './firstSpellsPack.ts';
+import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from './stepWordsPack.ts';
 
 const world = createFakeDb();
 const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -2106,12 +2108,18 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
+  // With &rolledTongues=1 (#2404) the setting's tongues have a number each on one die, so the step draws its roll table.
+  const rolledTongues = new URLSearchParams(window.location.search).get('rolledTongues') === '1';
   const withBareTongue = (rules: Record<string, unknown>): Record<string, unknown> => {
     const languages = rules.languages as { list?: Record<string, unknown>[] } | undefined;
+    if (rolledTongues && languages?.list) return { ...rules, languages: { ...languages, list: languages.list.map((l, i) => ({ blurb: 'A speech of the fen, slow and low.', ...l, roll: { die: 'd12', min: i + 1, max: i + 1 } })) } };
     if (!bareTongue || !languages?.list) return rules;
     return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
   };
-  for (const source of [fenPack, extras])
+  // With &spells=<states, by commas> (#2501): the pack holds a book's words on casting and its spells' whole texts, and the
+  // other kinds of first spells (the states: firstSpellsPack.ts; `words` for the marks and texts alone).
+  const spellStates = new URLSearchParams(window.location.search).get('spells');
+  for (const source of [spellStates ? firstSpellsPack(fenPack, spellStates.split(',')) : fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
         const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
@@ -2148,6 +2156,83 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
       const type = f.type === 'list' && !f.choices?.length && !fromList ? 'text' : f.type;
       world.tables.field_definitions.push({ id: `field-full-${f.key}`, campaign_id: census, applies_to: 'pc', key: f.key, label: f.label, type, choices: f.choices ?? [], field_group: f.group ?? '', sort_order: order, show_on_card: false, hidden: false, fill: f.fill ?? null, required: !!f.required, from_list: fromList, created_at: '2026-11-24T12:00:00Z' });
     });
+  // With &bookwords=1 (#2492): the pack marks its book's words for the first step (stepWordsPack.ts); &bookwords=long: with
+  // a long name on a rule, on a block and in the step's title, and both optional rules on, so their words show too.
+  const bookWords = new URLSearchParams(window.location.search).get('bookwords');
+  if (bookWords) {
+    const fen = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!;
+    const long: Record<string, string> = { 'Two Ways to Begin': 'The Two Ways in Which a Marsher of the Drowned Causeway May Begin', 'For and Against': 'For and Against, as the Lampkeepers of the Nine Drowned Bells Have Argued It', 'Kindred and Calling Apart': 'Kindred and Calling Apart, with Unforeseeablecircumstances', 'Trade One Score for Another': 'Trade One Score for Another, as the Lampkeepers of the Nine Drowned Bells Allow It', 'Living by Your Leaning': 'Living by Your Leaning in Unforeseeablecircumstances of the Drowned Causeway' };
+    const named = (panel: { entries: { heading: string }[] }) => ({ ...panel, entries: panel.entries.map((e) => ({ ...e, heading: long[e.heading] ?? e.heading })) });
+    fen.data = { ...(fen.data as Record<string, unknown>), gmReference: [...((fen.data as { gmReference?: unknown[] }).gmReference ?? []), ...[METHOD_PANEL, ADJUST_PANEL, LEANING_PANEL].map((p) => (bookWords === 'long' ? named(p) : p))] };
+    const link = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full')!;
+    if (bookWords === 'long') link.option_choices = { ...(link.option_choices as Record<string, string>), 'fen-two-bands': 'on', 'fen-omens': 'on' };
+  }
+  // With &leanings=2 or 5 (#2399, page 106's rule for the alignments): that many to pick from on Who they are, not three.
+  const leanings = Number(new URLSearchParams(window.location.search).get('leanings'));
+  const leaning = world.tables.field_definitions.find((f) => f.id === 'field-full-alignment');
+  if (leanings && leaning) leaning.choices = ['Lantern', 'Reed', 'Mire', 'Causeway-keeper', 'Eel'].slice(0, leanings);
+  // With &literate=yesno (#2403): the campaign asks Literacy as a Yes/No, the one own field creation explains behind an ⓘ.
+  const literacy = world.tables.field_definitions.find((f) => f.id === 'field-full-literacy');
+  if (literacy && new URLSearchParams(window.location.search).get('literate') === 'yesno') Object.assign(literacy, { type: 'checkbox', fill: null });
+  // With &secondWind=1 (#2399): the setting lets a low roll of the hit points be rolled again.
+  const fullPack = world.tables.campaign_packs.find((l) => l.id === 'campaign-pack-full');
+  if (new URLSearchParams(window.location.search).get('secondWind') === '1' && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-second-wind': 'on' };
+  // With &liege=1 (#2399): a field rolled on a table whose rows set the leaning, as knightsLiege.test.tsx's.
+  if (new URLSearchParams(window.location.search).get('liege') === '1') {
+    const rows = [['The Lantern Court', 'Lantern'], ['The Reed Moot', 'Reed'], ['The Drowned Hall', 'Mire']].map(([name, alignment], i) => ({ min: i + 1, max: i + 1, name, result: name, alignment, note: 'Sworn since the first flood.' }));
+    const oath = { key: 'lodge', label: 'Lodge', type: 'text', group: 'Who they are', from: 'fen-lodges', help: 'The lodge your character is sworn to.' };
+    const template = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'fieldTemplate')!;
+    template.data = { ...(template.data as Record<string, unknown>), fields: [...((template.data as { fields: unknown[] }).fields), oath] };
+    world.tables.library_entries.push({ id: 'entry-full-table-fen-lodges', pack_id: 'pack-fen-full', kind: 'table', pack_entry_id: 'fen-lodges', name: 'Lodges', data: { id: 'fen-lodges', name: 'Lodges', die: 'd3', gmOnly: false, description: 'The lodge a character is sworn to.', rows } });
+    world.tables.field_definitions.push({ id: 'field-full-lodge', campaign_id: census, applies_to: 'pc', key: oath.key, label: oath.label, type: oath.type, choices: [], field_group: oath.group, sort_order: 80, show_on_card: false, hidden: false, fill: null, required: false, from_list: null, created_at: '2026-11-24T12:00:00Z' });
+  }
+  // With &gear2400=<states, by commas> (#2400): the states of the Gear step that page 106 names but does not draw.
+  //   given: the market is off, so two things are Yours already and there is no shop; nocoin: no starting coin to roll;
+  //   noload: the load isn't tracked; approval: no kit is the Reed Witch's own; kits: two more of hers, one free, one with
+  //   a long name; coins: copper too, and a thing at a price of three coins; money: the causeway mason brings 15 gold.
+  const states = (new URLSearchParams(window.location.search).get('gear2400') ?? '').split(',');
+  const entryOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === kind && e.pack_entry_id === id)!;
+  const fullRules = world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!;
+  const more = (entry: Record<string, unknown>, data: Record<string, unknown>) => Object.assign(entry, { data: { ...(entry.data as Record<string, unknown>), ...data } });
+  if (states.includes('given') && fullPack) fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-market': 'off' };
+  if (states.includes('nocoin')) more(fullRules, { startingMoney: undefined });
+  if (states.includes('noload')) Object.assign(world.tables.campaigns.find((c) => c.id === census)!, { settings: { encumbrance: { mode: 'none' }, hpRequired: true } });
+  if (states.includes('approval')) more(entryOf('startingKit', 'witch-kit'), { classIds: ['lantern-warden'] });
+  if (states.includes('kits'))
+    for (const kit of [
+      { id: 'gift-kit', name: "Gleaner's bundle", blurb: 'What the bog left at the door.', items: [{ itemId: 'rope-reed', qty: 1 }] },
+      { id: 'night-ferry-kit', name: 'Kit of the Night Ferry across the Drowned Causeway', blurb: 'The long way round, for a party that travels by night.', costGp: 999, items: [{ itemId: 'storm-lantern', qty: 1 }] },
+    ])
+      world.tables.library_entries.push({ id: `entry-full-startingKit-${kit.id}`, pack_id: 'pack-fen-full', kind: 'startingKit', pack_entry_id: kit.id, name: kit.name, data: { ...kit, classIds: ['reed-witch'] } });
+  if (states.includes('coins')) {
+    more(fullRules, { currency: [{ key: 'gp', label: 'Gold', valueInBase: 100 }, { key: 'sp', label: 'Silver', valueInBase: 10 }, { key: 'cp', label: 'Copper', valueInBase: 1 }] });
+    more(entryOf('item', 'storm-lantern'), { value: { gp: 12, sp: 5, cp: 3 } });
+  }
+  //   gifts: the stone kin and the Drowned Lamp each give a thing, the kin's age is dice in words only, and a stack of
+  //   coats asks which armour they are.
+  if (states.includes('gifts')) {
+    const kin = entryOf('race', 'stone-kin');
+    more(kin, { startingItems: ['rope-reed'], usual: { ...((kin.data as { usual: Record<string, unknown> }).usual), age: undefined } });
+    more(entryOf('patron', 'the-drowned-lamp'), { holyGarb: [{ atSpellLevel: 0, text: 'A lantern, lit under water.', itemIds: ['storm-lantern', 'drowned-veil'] }] });
+    more(entryOf('item', 'waxed-coat'), { stack: 5, armour: { baseArmour: { choose: ['waxed-coat', 'bog-iron-coat'] } } });
+  }
+  if (states.includes('money')) {
+    const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
+    more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });
+  }
+  // With &review2401=<states, by commas> (#2401): atonce: the campaign needs no approval, so the review and Freeform read
+  // "Add to the party"; coat: the witch's kit holds a coat that her class can't wear.
+  const reviewStates = (new URLSearchParams(window.location.search).get('review2401') ?? '').split(',');
+  if (reviewStates.includes('atonce')) Object.assign((world.tables.campaigns.find((c) => c.id === census) as { settings: Record<string, unknown> }).settings, { characterApproval: false });
+  if (reviewStates.includes('coat')) {
+    const kit = entryOf('startingKit', 'witch-kit');
+    more(kit, { items: [...(kit.data as { items: unknown[] }).items, { itemId: 'bog-iron-coat', qty: 1 }] });
+    more(entryOf('class', 'reed-witch'), { armourAllowed: { types: [], note: 'Iron drowns the whisper.' } });
+  }
+  // With &ownFields=1|long (#2399, #2483; layoutOwnFields.ts): the campaign asks more of its own on Who they are.
+  const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
+  const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;
+  if (ownFields?.isOwnFieldsFlag(ownFlag)) ownFields.addOwnFields(world, { campaign: census, flag: ownFlag });
 }
 
 // #1133 group c's pictures (review of PR 1439; tests/layout/campaignScreens1133cScenes.spec.ts), a block of its own:
@@ -2671,6 +2756,13 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &ownFields=1|long (#2483; layoutOwnFields.ts): the campaign's own fields, some written, for Edit and the full sheet.
+  const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
+  const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;
+  if (ownFields?.isOwnFieldsFlag(ownFlag)) {
+    ownFields.addOwnFields(world, { campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: ownFlag });
+    ownFields.fillOwnFields(world, p1Id);
+  }
   // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
   const partsFlag = new URLSearchParams(window.location.search).get('parts');
   if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });
@@ -2829,9 +2921,11 @@ if (p1Page && p1Head) {
   // nothing to choose (E3);
   // `previewmessy`: a long-named new ability, and 12 What changes rows. `previewgarb` (#1378): as `previewset`, and Wren
   // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
-  // level 4. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb') {
+  // level 4. `previewroll` (#2404; 106-7): in place of the knack, one more marsh rite, rolled on the class's table of six;
+  // Wren has the first. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll') {
     const messy = levelUpFlag === 'previewmessy';
+    const rolled = levelUpFlag === 'previewroll';
     const set = levelUpFlag === 'previewset' || levelUpFlag === 'previewgarb';
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: [] } };
@@ -2872,7 +2966,23 @@ if (p1Page && p1Head) {
       );
       Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { creation: { patron: { id: 'heron-mother', name: heron.name } } });
     }
-    if (!set) world.tables.library_entries.push({
+    if (rolled) {
+      const rites = [
+        ['still-water', 'Still Water', 'Calm a pool or a reach of river.'],
+        ['mend-net', 'Mend the Net', 'Knots and tears close up as you watch.'],
+        ['herons-patience', 'Heron’s Patience', 'Stand unseen while you do not move.'],
+        ['fog-hand', 'Fog Hand', 'A hand of fog that carries one small thing.'],
+        ['smoke-reading', 'Smoke Reading', 'Learn which way a fire’s maker went.'],
+        ['dry-boots', 'Dry Boots', 'Water does not touch your feet.'],
+      ] as const;
+      const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-pack-p1-fen-${kind}-${String(found.id)}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
+      warden.data = { ...(warden.data as Record<string, unknown>), spellcasting: { listId: 'marsh-rites', known: { listLevel: 1, byLevel: [{ level: 4, count: 1 }] }, firstSpells: { rollTable: 'first-rite' } } };
+      for (const [id, name, blurb] of rites) add('spell', { id, name, blurb, duration: { text: '3 turns' }, range: '30 feet' });
+      add('spellList', { id: 'marsh-rites', name: 'Marsh rites', levels: [{ level: 1, spells: rites.map(([id]) => id) }] });
+      add('table', { id: 'first-rite', name: 'Marsh rites', die: 'd6', gmOnly: false, rows: rites.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
+      Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { spell_book: ['still-water'] });
+    }
+    if (!set && !rolled) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
       data: {
         id: 'fen-knack', name: 'Fen knack', atLevels: [1, 4, 8], forClasses: ['lantern-warden'], source: 'p. 22',
@@ -3000,6 +3110,8 @@ if (p1Page && p1Head) {
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
 //   &check=table  the harbour's own check, 1 in 6 on every move, on its own table (#1678)
+//   &check=resolved  the same check on a table of 20 rows with its own line, a creature in bold, rows 4 and 11–12 resolved
+//               and row 7's end undone (#2368)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &explored=dungeon  the harbour marked as a dungeon by its pack (SB1), so a group with no light has "No light".
 //   &open=1            with it: the pack marks the harbour outdoors too (#2438); &daylight=1 and &sky= give its weather.
@@ -3123,7 +3235,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
         : new URLSearchParams(window.location.search).get('check') === 'roll'
           ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, onHit: { tableId: 'on-the-water' }, note: 'Roll d8 for an encounter each time the party rows to a new Location.' } }
-          : new URLSearchParams(window.location.search).get('check') === 'table'
+          : ['table', 'resolved'].includes(new URLSearchParams(window.location.search).get('check') ?? '')
             ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'harbour-encounters' } } }
           : { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, note: 'Roll d6 for an encounter each time the party rows to a new Location.' } }),
     rules: [{ id: 'falling-in', name: 'Falling into the harbour', button: { icon: 'water-splash', words: 'Someone fell in' }, text: 'A character in the harbour’s water is cold at once.' }],
@@ -3521,6 +3633,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
               { min: 4, max: 4, result: 'A flock of shrieking gulls' },
               { min: 5, max: 5, result: 'Bog lurkers' },
               { min: 6, max: 6, result: 'Something on the water', tableId: 'on-the-water' },
+            ],
+          },
+        ]
+      : []),
+    ...(new URLSearchParams(window.location.search).get('check') === 'resolved'
+      ? [
+          {
+            id: 'harbour-encounters',
+            name: 'Harbour encounters',
+            die: 'd20',
+            description: 'Roll 1d20 for an encounter each time the party rows to a new [[mark:i|Location]].',
+            rows: [
+              ...['A cold mist', '[[mark:b|Two tide crabs]], hungry', 'A flock of shrieking gulls', 'A harbour watch patrol of 1d6, who ask for [[mark:u|a pass]]', 'An empty skiff', 'A bell under the water'].map((result, i) => ({ min: i + 1, max: i + 1, result })),
+              { min: 7, max: 7, result: '1d4 smugglers with a hooded lantern, who say they are looking for a lost boat and are not' },
+              ...['A drowned lantern', 'Oars in the dark', 'A raft of weed'].map((result, i) => ({ min: i + 8, max: i + 8, result })),
+              { min: 11, max: 12, result: '[[mark:b|Bog lurkers]] under the jetty, with a net', note: 'They let go of anyone who sings.' },
+              ...['A seal', 'Rain', 'A ship’s cat', 'The Harbourmaster’s launch', 'Lamp oil on the water', 'A chain across the gap'].map((result, i) => ({ min: i + 13, max: i + 13, result })),
+              { min: 19, max: 19, result: 'Something on the water', tableId: 'on-the-water' },
+              { min: 20, max: 20, result: 'Nothing at all' },
             ],
           },
         ]
@@ -4167,6 +4298,16 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       table_id: 'on-the-water', roll: '1–8', row_text: 'Bog lurkers', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T11:00:00Z',
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
+  }
+  // &check=resolved (#2368): rows 4 and 11–12 played and ended, and row 7's end undone, so its encounter waits again.
+  if (started.data && new URLSearchParams(window.location.search).get('check') === 'resolved') {
+    for (const [i, [roll, state]] of ([['4', 'started'], ['11–12', 'started'], ['7', 'waiting']] as const).entries()) {
+      world.tables.check_results.push({
+        id: `check-reed-played-${i}`, campaign_id: campaign, expedition_id: started.data.id, check_key: `place:drowned-harbour:played-${i}`, name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+        table_id: 'entry-reed-harbour-encounters', roll, row_text: 'Harbour encounters', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: `2026-11-14T10:0${i}:00Z`,
+      });
+      world.tables.waiting_encounters.push({ id: `waiting-reed-played-${i}`, campaign_id: campaign, expedition_id: started.data.id, check_result_id: `check-reed-played-${i}`, watch: null, state, started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: `2026-11-14T10:0${i}:00Z` });
+    }
   }
   // &revealed=arrive (ST5, spd-4; page 90): the same hit, not yet shown; `window.__revealArrives()` is the GM's "Show
   // players" while the player's Scene is open, so the card lands with the reveal glow.

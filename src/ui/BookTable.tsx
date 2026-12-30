@@ -1,6 +1,6 @@
 // The Book table (06 Components, Entry, book format: variant book table; ds-8, dec-10 S3), in a file of its own so that
 // the book's blocks (`BookBlocks`) and creation's entry (`creation.tsx`, which hands it on) both draw it. Its look is
-// `.book-table` in creation.css.
+// `.book-table` in bookEntry.css.
 import type { ReactNode } from 'react';
 import { WithInfo } from './WithInfo.tsx';
 import './creation.css';

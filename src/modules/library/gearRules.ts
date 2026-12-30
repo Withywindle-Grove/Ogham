@@ -78,7 +78,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** A GM reference panel as the pack carries it: its key, its data, and the rules set it sits on ('' at the top level). */
-interface Panel {
+export interface Panel {
   key: string;
   data: Record<string, unknown>;
   /** A top-level panel (its own entry), not one in a rules set's `gmReference`. */
@@ -99,7 +99,7 @@ export const inCampaign = ({ optionOff, offLabel }: MarkedEntry): 'on' | 'off' |
  * `provenance` there), so the panel is open and only a mark that is no list closes it (delta review of PR 1053, 3). A list
  * that names `entries` keeps all its words from players, so that panel is closed too (second delta review, nit 4).
  */
-const panelClosed = (panel: Panel) =>
+export const panelClosed = (panel: Panel) =>
   !panelOpenToPlayers(panel.data) &&
   !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.includes('entries'));
 
@@ -109,7 +109,7 @@ const panelClosed = (panel: Panel) =>
  * rule is read, marked `off` (#1840). A panel is known by its id, else by its title; by its place only where
  * another before it has the same title.
  */
-function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
+export function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
   const character = mark === 'character';
   const off = (entry: MarkedEntry) => (character && inCampaign(entry) === 'off' ? { off: true as const } : {});
   const onRules = entries
@@ -125,10 +125,10 @@ function panelsOf(entries: readonly MarkedEntry[], mark: RulesFor): Panel[] {
   return [...onRules, ...top];
 }
 
-const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
+export const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
 
 /** The words of one entry, or null where nothing in it can be read. */
-function entryOf(key: string, heading: string | null, raw: unknown, source: unknown, table?: unknown): ChapterEntry | null {
+export function entryOf(key: string, heading: string | null, raw: unknown, source: unknown, table?: unknown): ChapterEntry | null {
   const { value } = readRuleText(raw);
   if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
   const tableId = words(table);

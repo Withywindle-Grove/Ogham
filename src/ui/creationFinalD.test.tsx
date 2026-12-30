@@ -12,12 +12,14 @@
 //   asks for a change" and the author line stay (clo-2, frame 22-G5).
 //   Sent back, a marked card and an unmarked card each keep their own "Change", which opens that part's step; the card
 //   itself is not a button, so no button sits inside another.
-import { act, cleanup, render, screen } from '@testing-library/react';
+//   Sent back, the review has creation's bar (#2501), and says "Changed" and "Broken rule" before a line.
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keptWhen } from '../app/keptCreation.ts';
 import { CreationLeave, CreationLoading, CreationStep, OFFLINE_LINE, PickRow, useBackWord } from './creation.tsx';
-import { PinnedNote, ReviewScreen, type ReviewSection } from './organisms.tsx';
+import { PinnedNote, type ReviewSection } from './organisms.tsx';
+import { SentBackReview } from './SentBackReview.tsx';
 import { ToastHost } from './ToastHost.tsx';
 
 afterEach(() => {
@@ -145,8 +147,10 @@ describe('when picks were kept (final drafts F)', () => {
 });
 
 const sentBack = (sections: ReviewSection[], onBack: () => void, onAction: () => void, onOpenStep: (id: string) => void = () => {}) => (
-  <ReviewScreen
+  <SentBackReview
     heading="Oswin Adderbald"
+    stillNeeded={[]}
+    onExplain={() => {}}
     note={
       <PinnedNote from="your GM" title="Your GM asks for a change" by="Maren, your GM, today">
         <p>Croak is not for a Stone kin in this campaign. Pick another tongue.</p>
@@ -176,28 +180,29 @@ describe('the sent-back review (clo-2, frame 22-G5)', () => {
     const note = screen.getByRole('complementary', { name: 'Note from your GM' });
     expect(note.textContent).toContain('Your GM asks for a change');
     expect(note.textContent).toContain('Maren, your GM, today');
-    const marked = [...container.querySelectorAll('.review__section--flagged')];
+    const marked = [...container.querySelectorAll('.creation-review__part--flagged')];
     expect(marked).toHaveLength(1);
     expect(marked[0]!.textContent).toContain('Languages');
-    expect(marked[0]!.querySelector('.review__flag .warning-sign')).not.toBeNull();
-    expect(marked[0]!.querySelector('.review__flag')?.textContent?.trim()).toBe('Your GM asks for a change');
-    const foot = container.querySelector('.review__foot') as HTMLElement;
-    expect(foot.querySelector('.review__foot-state')?.textContent).toBe('1 part marked');
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Back', 'Send to the GM']);
+    expect(marked[0]!.querySelector('.creation-review__flag .warning-sign')).not.toBeNull();
+    expect(marked[0]!.querySelector('.creation-review__flag')?.textContent?.trim()).toBe('Your GM asks for a change');
+    // The foot of a creation step (#2402): its hint, and the pair in the one foot that sets their size.
+    const foot = container.querySelector('.creation-step__foot') as HTMLElement;
+    expect(foot.querySelector('.creation-step__hint')?.textContent).toBe('1 part marked');
+    expect([...foot.querySelectorAll('.dialog__actions--page > button')].map((b) => b.textContent)).toEqual(['Back', 'Send to the GM']);
     expect(screen.queryByRole('button', { name: 'Start over' })).toBeNull();
     // One Send on the screen, in the foot: not also at the top.
     expect(screen.getAllByRole('button', { name: 'Send to the GM' })).toHaveLength(1);
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(within(foot).getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
     expect(onAction).toHaveBeenCalledOnce();
     // All three ticked: "3 parts marked". None ticked: no card marked, and no count.
     rerender(sentBack(parts.map((p) => ({ ...p, flagged: true })), onBack, onAction));
-    expect(container.querySelector('.review__foot-state')?.textContent).toBe('3 parts marked');
+    expect(container.querySelector('.creation-step__hint')?.textContent).toBe('3 parts marked');
     rerender(sentBack(parts.map((p) => ({ ...p, flagged: false })), onBack, onAction));
-    expect(container.querySelectorAll('.review__section--flagged')).toHaveLength(0);
-    expect(container.querySelector('.review__foot-state')).toBeNull();
+    expect(container.querySelectorAll('.creation-review__part--flagged')).toHaveLength(0);
+    expect(container.querySelector('.creation-step__hint')?.textContent).toBe('');
     expect(screen.getByRole('complementary', { name: 'Note from your GM' }).textContent).toContain('Maren, your GM, today');
   });
 
@@ -210,8 +215,8 @@ describe('the sent-back review (clo-2, frame 22-G5)', () => {
       { id: 'languages', title: 'Languages', flagged: true, lines: [{ text: 'Marsh-common, Stone-speech, Croak' }] },
     ];
     const { container } = render(sentBack(parts, () => {}, () => {}, onOpenStep));
-    expect(container.querySelectorAll('button.review__section')).toHaveLength(0);
-    expect(container.querySelectorAll('.review__section button')).toHaveLength(2);
+    expect(container.querySelectorAll('section.creation-review__part')).toHaveLength(2);
+    expect(container.querySelectorAll('.creation-review__part button')).toHaveLength(2);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Change Languages' }));
     expect(onOpenStep).toHaveBeenLastCalledWith('languages');
@@ -219,5 +224,67 @@ describe('the sent-back review (clo-2, frame 22-G5)', () => {
     expect(onOpenStep).toHaveBeenLastCalledWith('who');
     expect(onOpenStep).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'Change Languages' }).textContent).toBe('Change');
+  });
+
+  // Purpose (#2501): it looks as creation's review: creation's bar with Back, the name as the page's one title and ⋯,
+  // whose sheet has the app's own items and Leave; the icons ⋯ does not hold stand before it; Back goes back.
+  it("has creation's bar: Back, the name, the icons given, then ⋯ with the app's items", async () => {
+    const onBack = vi.fn();
+    render(
+      <SentBackReview
+        heading="Oswin Adderbald"
+        note={<PinnedNote from="your GM">Pick another tongue.</PinnedNote>}
+        sections={[{ id: 'who', title: 'Who they are', lines: [{ text: 'Oswin' }] }]}
+        action="Send to the GM"
+        stillNeeded={[]}
+        onOpenStep={() => {}}
+        onAction={() => {}}
+        onExplain={() => {}}
+        onBack={onBack}
+        menu={<p>The app's items</p>}
+        barActions={<button type="button">Messages</button>}
+      />,
+    );
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Oswin Adderbald']);
+    const bar = document.querySelector<HTMLElement>('.creation-step__bar--app')!;
+    expect(within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Back', 'Messages', 'More']);
+    const user = userEvent.setup();
+    await user.click(within(bar).getByRole('button', { name: 'More' }));
+    const menu = within(screen.getByRole('dialog', { name: 'More' }));
+    expect(menu.getByText("The app's items")).toBeTruthy();
+    await user.click(menu.getByRole('button', { name: 'Leave' }));
+    expect(onBack).toHaveBeenCalledOnce();
+    await user.click(within(bar).getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledTimes(2);
+  });
+
+  // Purpose (#2501): a changed value and a broken rule say so in bold before the line; the sign stands before a broken
+  // rule only in a tile that the GM did not mark, since a marked one has the sign already. While something is still to
+  // do, Send says it and does not send.
+  it('says Changed and Broken rule before a line, with one sign in a tile; Send explains what is still to do', async () => {
+    const [onAction, onExplain] = [vi.fn(), vi.fn()];
+    const { container } = render(
+      <SentBackReview
+        heading="Oswin Adderbald"
+        note={null}
+        sections={[
+          { id: 'scores', title: 'Scores', lines: [{ text: 'Wit 16', mark: 'override', why: 'traded' }] },
+          { id: 'hp', title: 'Hit points', lines: [{ text: '9 hp', mark: 'broken' }] },
+          { id: 'money', title: 'Starting coin', flagged: true, lines: [{ text: 'over by 3', mark: 'broken' }] },
+        ]}
+        action="Send to the GM"
+        stillNeeded={['Enter your hit points again']}
+        onOpenStep={() => {}}
+        onAction={onAction}
+        onExplain={onExplain}
+        onBack={() => {}}
+      />,
+    );
+    const tiles = [...container.querySelectorAll('.creation-review__part')];
+    expect(tiles.map((t) => [...t.querySelectorAll('.creation-review__line')].map((l) => l.textContent?.trim()))).toEqual([['Changed: Wit 16, traded'], ['Broken rule: 9 hp'], ['Broken rule: over by 3']]);
+    expect(tiles.map((t) => t.querySelectorAll('.warning-sign').length)).toEqual([0, 1, 1]);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Send to the GM' }));
+    expect(onExplain).toHaveBeenCalledWith(['Enter your hit points again']);
+    expect(onAction).not.toHaveBeenCalled();
   });
 });

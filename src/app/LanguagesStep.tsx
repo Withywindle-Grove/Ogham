@@ -19,6 +19,7 @@ import {
 } from '../modules/characters/languagesStep.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookTapTable, CreationStep, languageFoldLabel, EntryPanel, OtherRow, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { searchDone } from '../ui/searchDone.ts';
@@ -130,7 +131,7 @@ export function LanguagesStep({
     );
   };
   // A numbered row in the table (dec-10 E): a closed one keeps its place and its ▲ reason, and its tap says why; one
-  // needing the GM's leave is picked all the same, the sign its line. The build's ⓘ stays beside an open one (cs-30).
+  // needing the GM's leave is picked all the same, the sign its line. The build's ⓘ stays on an open one (cs-30).
   const tableRow = (row: Row): BookTapRow => {
     if ('closed' in row) {
       const c = row.closed;
@@ -235,8 +236,8 @@ export function LanguagesStep({
         {plan.die && <RollRow die={dieOf(plan.die)}>{`Roll ${plan.die}, or tap any row.`}</RollRow>}
         {plan.offered.length > SEARCH_ABOVE && (
           <div className="field pick-group__search">
-            <label className="label" htmlFor={`${id}-search`}>
-              Search languages
+            <label htmlFor={`${id}-search`}>
+              <SmallName>Search languages</SmallName>
             </label>
             <input id={`${id}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
@@ -259,7 +260,7 @@ export function LanguagesStep({
         </PickGroup>
       )}
       {derived.map((d) => (
-        <p key={d.label} className="derived-line">
+        <p key={d.label} className="derived-line tile-surface">
           {d.label}: <b>{d.value}</b>, from {scoreWords} (Derived values)
         </p>
       ))}

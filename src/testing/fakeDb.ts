@@ -46,7 +46,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
-import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
+import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
@@ -2147,9 +2147,6 @@ export function createFakeDb(): FakeWorld {
   // Null for an entry that is not an object (the read sends none).
   const playersActionOf = (entry: unknown): Row | null =>
     entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
-  // mirrors: private.plain_link_marks from 20261113200000_players_never_get_link_ids.sql
-  const plainDeep = (value: unknown): unknown =>
-    typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
   // (pf-12e's `{ icon, words }`), nothing as ''.
   const fakeButtonText = (value: unknown): string =>
@@ -3157,7 +3154,7 @@ export function createFakeDb(): FakeWorld {
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
             const own = plainText(String(place.players_name || place.name));
             const placeName = depth === 0 ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
-            return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
+            return [{ group_number: group, place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : markedDeep(r.text), button: fakeButtonText(r.button) }];
           });
         });
       });
@@ -3267,7 +3264,7 @@ export function createFakeDb(): FakeWorld {
         const listOf = (d: Row | undefined) => {
           const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
             const entry = playersActionOf(a);
-            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+            return entry && Object.keys(entry).length > 0 ? [markedDeep(entry)] : [];
           });
           return kept.length > 0 ? kept : null;
         };
@@ -3316,7 +3313,7 @@ export function createFakeDb(): FakeWorld {
           const itself = !!place && k.pack_id === place.pack_id && entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id);
           // The place it belongs to, when the group may know its name; else the group's own place where that holds it.
           const placeName = itself ? own : (fakeKnownEntryName(campaign, group, k.pack_id, entry) ?? (holds(place, k) ? own : ''));
-          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
+          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : markedDeep(k.body), shared_clock: Number(k.shared_clock) };
         });
       });
       return { data: rows, error: null };
@@ -5581,6 +5578,15 @@ export function createFakeDb(): FakeWorld {
       tables.level_grids.push(row);
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
+    },
+    // mirrors: public.set_grid_feet from 20270102000250_scene_2429_square_feet.sql
+    set_grid_feet: ({ grid, feet }, tag) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (!Number.isInteger(feet) || Number(feet) < 1 || Number(feet) > 1000) return raised('A square is 1 to 1000 feet.');
+      if (level.feet !== feet) changeRow('level_grids', level, { feet }, tag);
+      return copy(level);
     },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({

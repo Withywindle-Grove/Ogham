@@ -1,0 +1,152 @@
+/* Details: its rows, and age, height and weight. Loaded by creation.css, in its order. Tokens only. */
+/* Three tiles in a row where each has 280 px, else two, one on a phone (106-4a, 106-4c). */
+.detail-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(280px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
+  gap: var(--space-3);
+}
+
+.detail-tiles:empty {
+  display: none;
+}
+
+/* The roll line over the tiles it is for. */
+.roll-row + .detail-tiles {
+  margin-block-start: var(--space-2);
+}
+
+/* The ⓘ beside Body: 8 px after the word, in ink as creation's other ⓘ, its 44 px not pushing the lines apart. */
+.pick-group__head > .info-button {
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-start: calc(-1 * var(--space-3));
+  color: var(--ink);
+}
+
+/* The rows (cs-1, DetailRow; mockup creation/11): what it is, what was tapped, and Change, a raised tile each. The tile
+   is the button; its action has the shared button's look. */
+.detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.detail-row + .detail-row {
+  margin-block-start: var(--space-3);
+}
+
+.detail-tiles > .detail-row {
+  margin: 0;
+}
+
+.detail-row__label {
+  flex: none;
+  min-inline-size: 6em;
+  font-weight: 700;
+}
+
+/* Another pack's table (ct-6): "Optional, from Table Kit" under the label. */
+.detail-row__note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+
+/* Wraps to its own line under a long label rather than shrinking to a letter a line (slice B's gallery). */
+.detail-row__value {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The label with its value under it, as one column beside the button (after-test A8: the first row like the rest). */
+.detail-row__text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.detail-row__text .detail-row__value {
+  flex: none;
+}
+
+.detail-row__value--blank {
+  color: var(--muted);
+}
+
+.detail-row__action {
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* Age, height and weight (106-4c): the small name, its dice, then the stepper with its unit; or its box to type in. */
+.physical-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.physical-row > .field {
+  margin: 0;
+}
+
+/* A box to type in: its name stands as high as the other tiles' names, and its dice line leaves no gap under it. */
+.physical-row > .field > label {
+  display: flex;
+}
+
+.physical-row > .field > .auth__meta {
+  margin: 0;
+}
+
+.physical-row__caption {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.physical-row__control {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.physical-row__unit {
+  color: var(--muted);
+}
+
+/* A height reads "5 ft 11 in" in its box: wider, a size down so it never clips. */
+.physical-row--height .typed-stepper__input--wide {
+  inline-size: 8.5rem;
+  font-size: var(--text-20);
+}
+
+/* DetailRow's pick table variant (cts-3, frame TS1): what was taken, two lines at most, then "…". */
+.detail-row__note--two-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* DetailRow's one-row variant (picked): the picked entry's words take the row; Change stays at its end. */
+.detail-row__label--picked,
+.detail-row--open .detail-row__label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

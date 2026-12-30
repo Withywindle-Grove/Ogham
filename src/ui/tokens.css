@@ -17,6 +17,7 @@
   --control: #8a8378; /* the edge of anything tappable (≥3:1) */
   --pill-line: var(--control); /* the edge and the lines of a joined pill (prt-8): 3:1 on the button fill and the pop-up */
   --outline: #191714; /* focus ring */
+  --give-hand: #73797f; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #6e2a1f;
   --on-accent: #ffffff;
   --warning: #7a4a00; /* always with ▲ */
@@ -215,7 +216,7 @@
   --weight-folio-heading: 600;
   --weight-heading: var(--weight-folio-heading);
   --weight-archivist: 500;
-  --weight-bold: 700; /* a line's emphasis outside the book's type (tk-1); inside it, the book's bold (creation.css) */
+  --weight-bold: 700; /* a line's emphasis outside the book's type (tk-1); inside it, the book's bold (creationType.css) */
   /* Book text: the book's own words in a stat block (December 5c; type (B), 2026-11-12), never the app's own text. */
   --font-book-text: 'Bitter', Georgia, serif;
   --font-book-label: 'Bitter', Georgia, serif;
@@ -360,6 +361,7 @@
      than the surface; in dark the ink at 11% over the page and a stronger shadow. The glow and the open ring are drawn
      outside the tile, so neither moves its words. */
   --tile-fill: var(--page);
+  --tile-rule: color-mix(in srgb, var(--info) 14%, var(--tile-fill)); /* a book's rule on a creation step (std-40, #2492) */
   --shadow-tile: 0 2px 6px rgb(0 0 0 / 28%);
   /* the glow round Load's alert past the limit (#1885; 100-P25) */
   --alert-glow: 0 0 14px color-mix(in srgb, var(--danger) 55%, transparent);
@@ -398,6 +400,7 @@
     --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
     --outline: #e4dccb; /* focus ring */
+    --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
     --accent: #c9875a;
     --on-accent: #12100d;
     --warning: #f2d46b; /* always with ▲ */
@@ -496,6 +499,7 @@
     --ember-plain-glow: #8fcfae;
     /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
     --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
+    --tile-rule: color-mix(in srgb, var(--info) 24%, var(--tile-fill));
     --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
     --level-waits: #8db4d0;
     --level-ready: #e6ba66;
@@ -534,6 +538,7 @@
   --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
   --outline: #e4dccb; /* focus ring */
+  --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #c9875a;
   --on-accent: #12100d;
   --warning: #f2d46b; /* always with ▲ */
@@ -632,6 +637,7 @@
   --ember-plain-glow: #8fcfae;
   /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
   --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
+  --tile-rule: color-mix(in srgb, var(--info) 24%, var(--tile-fill));
   --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
   --level-waits: #8db4d0;
   --level-ready: #e6ba66;

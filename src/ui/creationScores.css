@@ -1,0 +1,351 @@
+/* Scores and Adjust scores: the tiles, the trades, the strip and the average stepper (docs/06, Score tiles). Loaded by creation.css, in its order. Tokens only. */
+/* The ⓘ right after the name it opens (cw-11; LOOK, ⓘ), in the words' ink. As in a row to pick, it takes no room of its
+   own on the line (its room is kept at the name's end), so it never drops to a line alone after a long name. */
+.score-tile__label {
+  min-inline-size: 0;
+  padding-inline-end: calc(var(--space-5) + var(--space-1));
+}
+
+/* "Prime" keeps its one line beside a long name. */
+.score-tile__key > .small-name {
+  flex: none;
+}
+
+.score-tile__label > .icon {
+  display: inline-block;
+  margin-inline: var(--space-2) calc(-1 * (var(--space-5) + var(--space-1)));
+  vertical-align: -3px;
+}
+
+/* The average stepper (A5): the stepper, then its line (the average's, or the field's caption) under it. */
+.average-stepper {
+  display: inline-grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.average-stepper__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/*
+ * Score tiles (106-2a, 106-2b; ct3-2): three to a row on a tablet, never under 212 px, so a narrow screen takes two; on a
+ * phone one to a row (below). − / number / + always on one line; the rows of a tablet share one height.
+ */
+.score-tiles {
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(212px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--space-3);
+}
+
+/* A traded score's number before the trade (Design on #555): the quiet line under the value, the modifier after it. */
+.score-tile__was {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* The Adjust variant (ct-3, final draft 1) is laid out as Scores is: one row each on a phone, three across wider. */
+
+/* The trades as chips under the Adjust tiles (ct-3): "WIS −2 → STR +1 ✕", each ✕ undoes that trade. */
+/* The prime experience table (R3-7, mockup creation/final/11): body 16, headers 14, the character's band washed and
+   worded. */
+.prime-xp {
+  inline-size: 100%;
+  margin-block: var(--space-3);
+  border-collapse: collapse;
+  font-size: var(--text-16);
+}
+
+.prime-xp__caption {
+  padding-block-end: var(--space-1);
+  font-weight: 600;
+  text-align: start;
+}
+
+.prime-xp th {
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 600;
+  text-align: start;
+}
+
+.prime-xp td {
+  padding: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.prime-xp th:last-child,
+.prime-xp td:last-child {
+  text-align: end;
+}
+
+.prime-xp tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.prime-xp__you td {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.prime-xp__mark {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.trade-chips {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.trade-chips__head {
+  margin: 0;
+  /* The shared small name is the head's words; the heading adds no size of its own. */
+  font-size: var(--text-16);
+}
+
+.trade-chips__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.score-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.score-tile__key {
+  margin: 0;
+  font-weight: 700;
+}
+
+/* The full name, a 44 px button that opens what the score does (cw-11). "Prime" goes under a long name, never beside it
+   at the cost of the name's room. */
+.score-tile__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-block-size: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  /* Never inside a word (Design on #544): a long name wraps between words; only a word wider than the tile breaks. */
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+/* The ability pop-up's rules note: the book's words, after the plain ones (cw-11). */
+.ability-explained__note {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* The ability pop-up's capped line (cl-7, 63-C2): after the score's words, on an edge in the info colour. */
+.ability-explained__capped {
+  border-inline-start: var(--line-selected) solid var(--info);
+  padding-inline-start: var(--space-3);
+}
+
+.score-tile__value {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.score-tile__words {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.score-tile__words {
+  margin: 0;
+  overflow-wrap: anywhere;
+  /* Two lines share their words: never one word alone under a line. */
+  text-wrap: balance;
+}
+
+/* The scores strip: wraps on a phone. */
+.scores-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.scores-strip b {
+  color: var(--ink);
+}
+
+.scores-strip__lead {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.scores-strip__why {
+  color: var(--muted);
+}
+
+/* A capped score's entry (cl-11, 63-C1): the tap to the score's pop-up, bordered as a control, "capped" in bold
+   words (not colour alone, 63-C5). With one, the strip's wrapped lines stand 8 px apart (cl-16, 63-C3), its entries 16 px
+   across. */
+.scores-strip--taps {
+  gap: var(--space-2) var(--space-4);
+}
+
+/* As 63-C1 draws them: every entry a 44 px line beside the capped one, 16 px across. */
+.scores-strip--taps > li {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+}
+
+.scores-strip__capped {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-block-size: var(--tap);
+  padding: 0 var(--space-2);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.scores-strip__capped-word {
+  font-weight: 700;
+}
+
+/* The start-over callout: a raised tile of its own (`tile-surface`); the Rules tab's choices, which share these rules,
+   draw their own box (ruleRows.css). */
+.creation-callout {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+/* Its two buttons: one height, equal widths (LOOK, Button), one over the other where their words do not fit side by side. */
+.creation-callout.tile-surface > .creation-callout__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.creation-callout.tile-surface > .creation-callout__actions > button {
+  padding-inline: var(--space-2);
+}
+
+/* As far under the tiles as the tiles are from each other. */
+.score-tiles + .creation-callout {
+  margin-block-start: var(--space-1);
+}
+
+.creation-callout:not(.tile-surface) {
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.creation-callout__text {
+  margin: 0;
+}
+
+.creation-callout__meta {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.creation-callout__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Wider (mockup creation/13): three tiles across, the name with ⓘ centred above the centred stepper. */
+@media (min-width: 601px) {
+  .score-tiles .score-tile__name {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .score-tiles .score-tile__words {
+    text-align: center;
+  }
+
+  .score-tiles .score-tile__was {
+    text-align: center;
+  }
+}
+
+/* A phone (cw-11, mockup creation/12): one row per ability, the full name and the stepper in line, the caption under
+   them. Wider, three tiles across with the stepper centred (above). */
+@media (max-width: 600px) {
+  .score-tiles {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+
+  /* The name and the stepper share a line while the whole name fits beside it; a longer name takes its own line (wrapping
+     between words, never inside one) and the stepper drops under it at the right; the caption under both (Design on
+     #544). Scores and Adjust alike. */
+  .score-tiles .score-tile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .score-tiles .score-tile__key {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .score-tiles .score-tile__value {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .score-tiles .score-tile__words {
+    flex: 1 0 100%;
+  }
+
+  /* An empty line would still take a gap. */
+  .score-tiles .score-tile__words:empty {
+    display: none;
+  }
+
+  /* A narrower number, so a long name keeps one row with its − and + (106-2a). */
+  .score-tiles .typed-stepper__input {
+    flex-basis: 56px;
+    inline-size: 56px;
+  }
+
+  .score-tiles .score-tile__was {
+    flex: 1 0 100%;
+  }
+}

@@ -15,7 +15,7 @@ import { readWordsOrBlocks } from '../modules/library/ruleText.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
 import { skillPercent } from '../modules/characters/skillPercent.ts';
 import { classSkillScale, successChance } from '../modules/library/skillChance.ts';
-import { CreationStep, EntryPanel } from '../ui/creation.tsx';
+import { CreationStep, EntryPanel, PickGroupHead } from '../ui/creation.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -277,13 +277,7 @@ export function useExpertisePicker({ setup, level, saved, chosen, who, title, so
   return {
     body: (
       <>
-        <h2 className="pick-group__head expertise__count">
-          <span className="pick-group__title">{expertiseHeading(allowed, toSpend, level, afterApproval)}</span>
-          <span className="visually-hidden">,</span>{' '}
-          <span className="pick-group__meta">
-            {spentHere} of {toSpend} spent
-          </span>
-        </h2>
+        <PickGroupHead title={expertiseHeading(allowed, toSpend, level, afterApproval)} meta={`${spentHere} of ${toSpend} spent`} />
         <p className="expertise__range">
           {setup.die && <DieGlyph die={setup.die} size={16} />}
           <span>

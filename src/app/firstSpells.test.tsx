@@ -144,7 +144,8 @@ describe('First spells (cr-13)', () => {
     await closeTip(user);
     await pick(user, 'Frog chorus');
     await pick(user, 'Knot charm');
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    // Only the roll is left: the line over its table says it, the foot nothing (#2501).
+    expect(hint()).toBe('');
     await pick(user, '3: Damp wick');
     expect(hint()).toBe('6 spells in your book');
     await next(user);
@@ -171,12 +172,16 @@ describe('First spells (cr-13)', () => {
     await pastWho(user, 'Fen Cantor');
     await screen.findByRole('heading', { name: 'First spells' });
     expect(rollGroups()).toEqual(['First whispers', 'First charms']);
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    // The foot names no die while only rolls are left (#2501); Next names the first one still to roll.
+    expect(hint()).toBe('');
     await user.click(table('First whispers').getByRole('radio', { name: /^2 Mire grip/ }));
-    expect(hint()).toBe('Roll d2 at the table, then tap what it shows');
+    expect(hint()).toBe('');
+    await next(user);
+    expect(await tipSays(/^Roll d2 at the table, then tap what it shows/)).toBeTruthy();
+    await closeTip(user);
     // The second table's Mire grip is now a duplicate; the whole-book row goes in as two spells.
     const charms = table('First charms');
-    expect(charms.getByRole('radio', { name: /^2 Mire grip/ }).textContent).toContain('Already yours: roll again');
+    expect(charms.getByRole('radio', { name: '2 Mire grip, Already yours: roll again' })).toBeTruthy();
     await user.click(charms.getByRole('radio', { name: /^1 Light and dark/ }));
     expect(hint()).toBe('3 spells in your book');
     await next(user);
@@ -364,7 +369,7 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
     );
     const roll = table('First whispers');
     // The given spell's row is a duplicate: it says so, and a tap answers.
-    expect(roll.getByRole('radio', { name: /^4 Glimmer/ }).textContent).toContain('Already yours: roll again');
+    expect(roll.getByRole('radio', { name: '4 Glimmer, Already yours: roll again' })).toBeTruthy();
     await user.click(roll.getByRole('radio', { name: /^4 Glimmer/ }));
     expect(await tipSays('Already yours: roll again.')).toBeTruthy();
     await closeTip(user);
@@ -372,7 +377,7 @@ describe('First spells: the roll, with the table readable (cr-13; mockup creatio
     await pick(user, 'Mire grip');
     await pick(user, 'Frog chorus');
     await pick(user, 'Knot charm');
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    expect(hint()).toBe('');
     await user.click(roll.getByRole('radio', { name: /^3 Damp wick/ }));
     expect(hint()).toBe('6 spells in your book');
     // One count per step (P26a): the foot's; the roll's group says no "1 of 1 tapped".
@@ -423,7 +428,7 @@ describe('First spells: a later level’s power on the class’s own table', () 
     // The latest tap wins, as on the first roll.
     await user.click(later.getByRole('radio', { name: /^4 Glimmer/ }));
     await user.click(later.getByRole('radio', { name: /^2 Mire grip/ }));
-    expect(hint()).toBe('Roll d4 at the table, then tap what it shows');
+    expect(hint()).toBe('');
     await user.click(group(/^From your kindred$/).getByRole('radio', { name: /^1 Reed whisper/ }));
     expect(hint()).toBe('All picked: 3 yours');
     await next(user);

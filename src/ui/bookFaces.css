@@ -2,7 +2,7 @@
    `.book-faces` repoints the body and heading tokens to the book's faces, headings at the face's bold, and draws the
    small-capitals labels in the book's small-capitals face (not the browser's made-up capitals). It changes faces and
    nothing else: creation's own behaviour (row lines, its fold chevron, the book format) stays under `.book-type`
-   (creation.css), whose face rules are the same three as here. */
+   (creationType.css), whose face rules are the same three as here. */
 .book-faces {
   --font-body: var(--font-book-text);
   --font-heading: var(--font-book-text);

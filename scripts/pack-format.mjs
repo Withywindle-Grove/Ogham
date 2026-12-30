@@ -37,6 +37,7 @@ import { monsterOverlayNotes } from './pack-monster-overlay.mjs';
 import { todayShapeNotes } from './pack-today-shapes.mjs';
 import { descriptionNotes } from './pack-descriptions.mjs';
 import { gmReferenceNotes } from './pack-reference.mjs';
+import { stepWordNotes } from './pack-step-words.mjs';
 import { explorationCounts, explorationNotes, tableOptionNotes } from './pack-exploration.mjs';
 import { dungeonTurnNotes, weatherIconNote } from './pack-dungeon-turn.mjs';
 import { dungeonMapNotes } from './pack-dungeon-maps.mjs';
@@ -77,6 +78,9 @@ export { FORMAT_ONLY_PARTS } from '../src/modules/library/expectedNotes.ts';
 
 /** Guided creation's steps, as `creationGuide` and `creation.require` name them (07). */
 export const CREATION_STEPS = ['method', 'scores', 'race', 'class', 'who', 'spells', 'gear', 'languages', 'weaponSkills', 'expertise', 'traits', 'details'];
+
+/** The steps the mark `step` names (#2500): those, and Adjust scores, which a pack neither orders nor requires. */
+const WORD_STEPS = [...CREATION_STEPS, 'adjust'];
 
 /** When spells come back (`spellcasting.recover`). */
 export const RECOVER = ['rest', 'restAndStudy', 'prayer'];
@@ -879,7 +883,7 @@ export function levelNamesNotes(file) {
 
 export function formatNotes(file) {
   if (!isObject(file)) return [];
-  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
+  const notes = [...replacesNotes(file), ...traitListNotes(file), ...rulesSetNotes(file), ...skillChanceNotes(file), ...classNotes(file), ...armourBlockNotes(file), ...encounterNotes(file), ...tableOptionNotes(file), ...shortLabelNotes(file), ...extendsNotes(file), ...unreadOptionNotes(file), ...foodNotes(file), ...descriptionNotes(file), ...additionNotes(file), ...creationNotes(file), ...kindredGrantNotes(file), ...kindredTableNotes(file), ...tableUseNotes(file), ...gmReferenceNotes(file), ...stepWordNotes(file, WORD_STEPS), ...linkNotes(file), ...townNotes(file), ...procedureNotes(file), ...ruleTextNotes(file), ...rollsNotes(file), ...abilityRollNotes(file), ...adventureHookNotes(file), ...equipmentNotes(file), ...patchNotes(file), ...carryBonusBandNotes([file]), ...weaponBonusNotes(file), ...uncommonSpellNotes(file), ...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...reversibleNotes(file), ...saveModifierNotes([file]), ...saveShortNotes(file), ...levelNamesNotes(file), ...expertiseNotes(file), ...weaponBarAndArmourNotes(file), ...burdenWordNotes(file), ...itemQualityNotes(file), ...spreadNotes(file), ...levelUpNotes(file)];
   // blurb is one field name on every kind (E39); classes, races and trait lists are checked above.
   for (const part of ['spells', 'items', 'startingKits', 'statBlocks', 'conditions', 'lightTypes', 'spellLists', 'options']) {
     for (const entry of entriesOf(file, part)) notes.push(...blurbNotes(`${part}: "${label(entry)}"`, entry));

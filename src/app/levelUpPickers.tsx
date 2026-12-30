@@ -4,7 +4,7 @@
 // bodies: trait list, spells, cantrips, expertise) in a pop-up of its own with Done. The sheet is LevelUpPreview.tsx.
 import { useState, type ReactNode } from 'react';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { firstSpellsPlan, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
+import { firstSpellsPlan, knownOnTable, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
@@ -50,19 +50,21 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
     if (!plan) return <Missing name={choice.name} onClose={onClose} />;
     const chosen = choice.kind === 'spell' ? picks.spells : picks.cantrips;
     const start: FirstSpellsPicks = choice.kind === 'spell' ? { ...NO_PICKS, learned: { [level]: chosen } } : { ...NO_PICKS, cantrips: chosen };
-    return <SpellPicker title={choice.name} plan={plan} start={start} level={level} onDone={(book) => onPicks(choice.kind === 'spell' ? { ...picks, spells: book } : { ...picks, cantrips: book })} onClose={onClose} />;
+    // Rolled on the class's table (106-7): the title holds the list's name and the level, and no heading stands over it.
+    const title = plan.rollAgain ? `${choice.name}: ${choice.count} more at level ${level}` : choice.name;
+    return <SpellPicker title={title} plan={plan} start={start} level={level} onDone={(book) => onPicks(choice.kind === 'spell' ? { ...picks, spells: book } : { ...picks, cantrips: book })} onClose={onClose} />;
   }
   if (!pickers.expertise) return <Missing name={choice.name} onClose={onClose} />;
   return <ExpertisePicker title={choice.name} level={level} setup={pickers.expertise.setup} saved={pickers.expertise.saved} chosen={picks.expertise ?? pickers.expertise.saved} onDone={(points) => onPicks({ ...picks, expertise: points })} onClose={onClose} />;
 }
 
-/** The picker's pop-up: the body, the hint, and Done (its own accent). */
+/** The picker's pop-up: the body, the hint (null: none, Done alone), and Done (its own accent). */
 function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
     <Dialog label={title} onClose={onClose}>
       {body}
       <div className="dialog__actions">
-        <span className="level-up__foot-say">{hint}</span>
+        {hint != null && <span className="level-up__foot-say">{hint}</span>}
         <button type="button" className="button-primary" onClick={onDone}>
           Done
         </button>
@@ -77,6 +79,7 @@ function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: 
     chosen,
     held,
     itemName,
+    inPopUp: true,
     onDone: async (picks) => {
       onDone(picks);
       return true;
@@ -98,7 +101,9 @@ function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: st
       return true;
     },
   });
-  return <PickerPopUp title={title} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
+  // Rolled on the class's table: the marked row says it all, so Done stands alone (Francis, 2026-12-29); a tap on it too
+  // early says to roll.
+  return <PickerPopUp title={title} body={picker.body} hint={plan.rollAgain ? null : picker.hint} onDone={picker.done} onClose={onClose} />;
 }
 
 function ExpertisePicker({ title, level, setup, saved, chosen, onDone, onClose }: { title: string; level: number; setup: ExpertiseSetup; saved: Expertise; chosen: Expertise; onDone: (points: Expertise) => void; onClose: () => void }) {
@@ -200,9 +205,14 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
           learned: full.learned.filter((g) => g.level === to).map((g) => ({ ...g, count: learn.count, options: g.options.filter((o) => !book.has(o.id)) })),
         }
       : null;
-  const cantripPlan = full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: full.cantrips.options.filter((o) => !book.has(o.id)) } } : null;
+  const newPowers = full?.cantrips?.options.filter((o) => !book.has(o.id)) ?? [];
+  // A class that rolls its powers rolls each later one on the same table (#2404; crs-15), the ones it has on it too. With
+  // fewer left than the level gives, no roll could end it: the rows, as for a class that chooses.
+  const table = full && known && newPowers.length >= known.count ? knownOnTable(full) : null;
+  const cantripPlan: FirstSpellsPlan | null =
+    full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : newPowers }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) } : null;
   // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
-  const preview: LevelUpPreview = full ? { ...read, choices: read.choices.map((c) => (c.kind === 'known' ? { ...c, name: full.knownTitle } : c)) } : read;
+  const preview: LevelUpPreview = full ? { ...read, choices: read.choices.map((c) => (c.kind === 'known' ? { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) } : c)) } : read;
   const setup = expertiseSetup(now.klass, setting.rulesSets);
   const pickers: LevelUpPickers = {
     traitList: (id) => traitLists.find((l) => l.id === id),

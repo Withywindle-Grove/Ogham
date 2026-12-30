@@ -2202,11 +2202,11 @@ test.describe('phone (375×667): the back link and ≡', () => {
 });
 
 // Score tiles (m5b-0c second test, PR D, 2026-11-02): −, the number and + in the one pill of 105-4 (#2323), the number
-// field 88 px, or as little as 64 in a narrow tile, so a two-digit score never clips; every tile the same height; room for
-// four 212 px tiles on a row on an iPad in landscape (1024); every control at least 44 px.
-// On a phone, from the creation rework (cw-11, mockup creation/12): one ability per row, the name and the stepper in line.
-// The column fills the screen (Design on #555): three across on an iPad upright, four past 1000 px.
-for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, height: 1180, perRow: 3 }, { width: 375, height: 667, perRow: 1 }]) {
+// field 88 px, or as little as 64 in a narrow tile, so a two-digit score never clips; every tile the same height; three
+// tiles on a row on an iPad, upright and in landscape (106-2a, #2398); every control at least 44 px.
+// On a phone, from the creation rework (cw-11, mockup creation/12): one ability per row, the name and the stepper in line,
+// the number field 56 px.
+for (const size of [{ width: 1024, height: 768, perRow: 3 }, { width: 820, height: 1180, perRow: 3 }, { width: 375, height: 667, perRow: 1 }]) {
   test.describe(`score tiles at ${size.width}px`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
     test('a two-digit score never clips; the controls stay on one line; the tiles are one height', async ({ page }) => {
@@ -2225,7 +2225,7 @@ for (const size of [{ width: 1024, height: 768, perRow: 4 }, { width: 820, heigh
       expect(tiles.length).toBeGreaterThan(0);
       for (const tile of tiles) {
         if (size.perRow > 1) expect(tile.width).toBeGreaterThanOrEqual(211.5);
-        expect(tile.input).toBeGreaterThanOrEqual(64);
+        expect(tile.input).toBeGreaterThanOrEqual(size.perRow === 1 ? 56 : 64);
         expect(tile.input).toBeLessThanOrEqual(88);
         expect(tile.inside).toBe(true);
         expect(tile.smallest).toBeGreaterThanOrEqual(43.5);
