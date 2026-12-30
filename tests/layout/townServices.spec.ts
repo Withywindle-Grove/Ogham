@@ -41,7 +41,7 @@ for (const width of [1180, 375] as const) {
         await expect(page.getByText('20 gp to 60 gp')).toBeVisible();
         await expect(pays(page, 'Map, copied')).toHaveCount(0);
         expect(await widths(page)).toBe(1);
-        const [name, unit, button] = await Promise.all([page.getByRole('link', { name: 'Letter, written' }).boundingBox(), page.getByText('page', { exact: true }).first().boundingBox(), pays(page, 'Letter, written').boundingBox()]);
+        const [name, unit, button] = await Promise.all([page.getByRole('link', { name: 'Letter, written' }).boundingBox(), page.getByText('per page', { exact: true }).first().boundingBox(), pays(page, 'Letter, written').boundingBox()]);
         // The link's box holds its tap area too, so the unit is measured from its middle.
         expect(unit!.y).toBeGreaterThanOrEqual(name!.y + name!.height / 2);
         expect(button!.x).toBeGreaterThan(name!.x + name!.width);

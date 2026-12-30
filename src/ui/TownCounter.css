@@ -141,6 +141,7 @@
 
   /* A long price breaks between two coins in its button. */
   .counter-table.book-table--stack td.counter-table__act {
+    grid-column: 2;
     white-space: normal;
   }
 

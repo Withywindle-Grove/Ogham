@@ -66,7 +66,8 @@ export interface CounterRow {
   name: string;
   /** Small quiet words under the name: a service's unit. */
   under?: string;
-  onOpen: () => void;
+  /** Left out: the name opens nothing. */
+  onOpen?: () => void;
   /** Beside the name: `CounterWords`, say. */
   beside: ReactNode;
   count?: ReactNode;
@@ -85,9 +86,13 @@ export function CounterTable({ title, head, rows }: { title: string; head: reado
       className="counter-table"
       rows={rows.map((row) => [
         <Fragment key={row.key}>
-          <TextLink className="counter-table__name" label={row.name} popup onOpen={row.onOpen}>
-            {row.name}
-          </TextLink>
+          {row.onOpen ? (
+            <TextLink className="counter-table__name" label={row.name} popup onOpen={row.onOpen}>
+              {row.name}
+            </TextLink>
+          ) : (
+            <span className="counter-table__name">{row.name}</span>
+          )}
           {row.under && <span className="counter-table__under">{row.under}</span>}
         </Fragment>,
         row.beside,

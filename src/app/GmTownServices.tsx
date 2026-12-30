@@ -4,25 +4,33 @@
 //     the campaign yet makes the place, as an eye on the town's page does. A second tap shuts it; the log has the Undo.
 //   * Such a line with no item has neither an eye nor a button: it is the GM's alone.
 //   * Where the pack gives no price the row has the book's words: the GM's own price (twn-60) has no command yet.
+//   * What players left here stands first (#2265, M134): a tap opens it, to set its day and write the answer, also later.
 //   * The lines of a place that is a shop alone stand in the shop's pop-up (#2260), so none are drawn here.
 import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { loadParty } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { readableEntryAtHand } from '../modules/expedition/placePlay.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
+import { loadGmLeftItems } from '../modules/requests/townLeftItems.ts';
 import { loadGmServices, type GmServiceRow } from '../modules/requests/townServices.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BookTable } from '../ui/BookTable.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { EyeToggle, SkeletonRows } from '../ui/parts.tsx';
 import { CounterTable } from '../ui/TownCounter.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { useEyeTaps } from './eyeTaps.tsx';
+import { GmLeftItem, someone } from './GmLeftItem.tsx';
+import { LEFT_WORDS, readyWords } from './leftItemWords.ts';
 import { ServiceDetails } from './ServiceDetails.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { NotRead } from './NotRead.tsx';
-import { priceShown, SERVICE_WORDS } from './serviceWords.ts';
+import { perWords, priceShown, SERVICE_WORDS, unbroken } from './serviceWords.ts';
 import { registry } from './services.ts';
 import { useOpenRead } from './useOpenRead.tsx';
 import './TownServices.css';
@@ -47,11 +55,19 @@ export function GmTownServices({ db, user, campaignId, townId, at, onClose }: {
   const { sheet, explain } = useBlockedSheet();
   const eyes = useEyeTaps(explain);
   const { value: read, failed, again } = useOpenRead(`${campaignId}|${townId}|${at.key}`, async () => {
-    const [lines, setting] = await Promise.all([loadGmServices(db, { campaignId, townId, key: at.key }), loadCampaignSetting(db, user.id, campaignId)]);
-    return lines && setting ? { rows: lines.services?.own ? lines.services.rows : [], setting } : null;
+    const [lines, left, party, setting, settings] = await Promise.all([
+      loadGmServices(db, { campaignId, townId, key: at.key }),
+      loadGmLeftItems(db, campaignId),
+      loadParty(db, campaignId),
+      loadCampaignSetting(db, user.id, campaignId),
+      loadCampaignSettings(db, campaignId),
+    ]);
+    if (!lines || !left || !party || !setting) return null;
+    return { rows: lines.services?.own ? lines.services.rows : [], left: left.filter((item) => item.townId === townId && item.key === at.key), party, setting, units: campaignUnits(settings, setting.rulesSets) };
   });
   const links = useLinkDetails(db, campaignId);
   const [opened, setOpened] = useState<GmServiceRow | null>(null);
+  const [answering, setAnswering] = useState<string | null>(null);
   const coins = denominationsOf(read?.setting.rulesSets ?? []);
 
   /** The place's row, made by its first eye. */
@@ -73,33 +89,46 @@ export function GmTownServices({ db, user, campaignId, townId, at, onClose }: {
     );
 
   const rows = read?.rows ?? [];
+  const left = read?.left ?? [];
+  const answered = left.find((item) => item.id === answering);
+  const whoOf = (actorId: string) => someone(read?.party ?? [], actorId);
   return (
     <BookTypeScope.Provider value>
       <Dialog label={at.name} onClose={onClose} wide>
         {!read && !failed && <SkeletonRows rows={4} label={SERVICE_WORDS.reading} />}
         {failed && <NotRead what="the services" onRetry={again} />}
-        {read && rows.length === 0 && <p className="town-services__none">{SERVICE_WORDS.none}</p>}
-        {rows.length > 0 && (
+        {read && rows.length + left.length === 0 && <BookTable title={SERVICE_WORDS.title} head={['']} wordsColumn={0} rows={[[<span key="none" className="town-services__none">{SERVICE_WORDS.none}</span>]]} />}
+        {read && rows.length + left.length > 0 && (
           <div className="gm-services">
             <CounterTable
               title={SERVICE_WORDS.title}
-              head={['Service', 'Price']}
-              rows={rows.map((row) => ({
-                key: row.ref,
-                name: row.name,
-                under: row.per,
-                onOpen: () => setOpened(row),
-                beside: row.price ? <strong>{priceShown(coins, row.price)}</strong> : <span className="town-services__ask">{row.ask}</span>,
-                act: row.eye && at.place && (
-                  <span className={eyes.glowClass('town-services__eye', row.ref)}>
-                    <EyeToggle label={`Show players: ${row.name}`} shown={eyes.asked.get(row.ref) ?? row.shown} onChange={() => tapEye(row, at.place!)} />
-                  </span>
-                ),
-              }))}
+              head={['Service', '']}
+              rows={[
+                ...left.map((item) => ({
+                  key: item.id,
+                  name: item.item,
+                  under: `${item.service}, ${whoOf(item.actorId).name}`,
+                  onOpen: () => setAnswering(item.id),
+                  beside: <strong className="town-services__state">{readyWords(item, read.units) ?? LEFT_WORDS.waitingForYou}</strong>,
+                })),
+                ...rows.map((row) => ({
+                  key: row.ref,
+                  name: row.name,
+                  under: perWords(row.per),
+                  onOpen: () => setOpened(row),
+                  beside: row.price ? <strong>{unbroken(priceShown(coins, row.price))}</strong> : <span className="town-services__ask">{unbroken(row.ask)}</span>,
+                  act: row.eye && at.place && (
+                    <span className={eyes.glowClass('town-services__eye', row.ref)}>
+                      <EyeToggle label={`Show players: ${row.name}`} shown={eyes.asked.get(row.ref) ?? row.shown} onChange={() => tapEye(row, at.place!)} />
+                    </span>
+                  ),
+                })),
+              ]}
             />
           </div>
         )}
         {opened && read && <ServiceDetails row={opened} setting={read.setting} links={links} onClose={() => setOpened(null)} />}
+        {answered && <GmLeftItem key={answered.id} db={db} user={user} campaignId={campaignId} item={answered} who={whoOf(answered.actorId)} coins={coins} onClose={() => setAnswering(null)} />}
         {sheet}
       </Dialog>
     </BookTypeScope.Provider>

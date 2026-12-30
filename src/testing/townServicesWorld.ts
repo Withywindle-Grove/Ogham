@@ -8,6 +8,8 @@ import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { toPlace } from '../modules/expedition/placePlay.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
+import { leaveItem, setReady } from '../modules/requests/townLeftItems.ts';
+import { loadOpenServices } from '../modules/requests/townServices.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { addTownShops, type TownShopOptions, type TownShopWorld } from './townShopWorld.ts';
 
@@ -21,6 +23,12 @@ export const LONG_SERVICE = 'A letter of passage written, sealed and carried by 
 type Line = Record<string, unknown> & { id: string; name: string };
 /** `long`: longer names and prices; `none`: the hidden lines alone. */
 export type ServiceLines = 'long' | 'none' | null;
+/** What Wren left at the scribe's (#2265): it waits for the GM; has its day, two days on; is ready with an answer, or with none; or one of each. */
+export type LeftState = 'waiting' | 'day' | 'ready' | 'silent' | 'each' | null;
+/** What no player may read before the day: that an answer is written, and its words. */
+export const EARLY_ANSWER = 'The ring hums because the weir keeper wears its twin.';
+export const ANSWER = 'It is a ferry pass from the old crossing.\nThe name on it has been scratched out.';
+const LONG_LOOK = 'Item, looked over by the light of three lamps and written down in the great book of the house';
 const HIDDEN: Line[] = [
   { id: 'pass', name: 'Ferry pass, forged', itemId: 'chalk', price: { gp: 551 }, special: true },
   { id: 'name', name: 'A name for the drowned', price: { gp: 662 }, special: true },
@@ -28,19 +36,21 @@ const HIDDEN: Line[] = [
 const LINES: Line[] = [
   { id: 'letter', name: 'Letter, written', price: { gp: 1 }, per: 'page', note: 'In a fair hand, on paper made from reeds.' },
   { id: 'reading', name: 'Letter, read aloud', price: { sp: 5 }, per: 'page' },
+  { id: 'look', name: 'Item, looked over', price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
   { id: 'copy', name: 'Map, copied', price: { from: { gp: 20 }, to: { gp: 60 } } },
   { id: 'deed', name: 'Deed, drawn up', price: 'By the length and the haste' },
   { id: 'advice', name: 'A word of advice', price: { gp: 0 }, note: 'Keep off the weir after dark.' },
   { id: 'rope', name: 'Cord for a bundle', itemId: 'rope', price: { sp: 1 }, per: 'yard' },
 ];
 const LONG: Line[] = [
+  { id: 'look', name: LONG_LOOK, price: { gp: 2 }, per: 'item', onItem: true, note: 'The scribe keeps the item for 1d3 days.' },
   { id: 'letter', name: LONG_SERVICE, price: { gp: 999, sp: 99, cp: 99 }, per: 'page of close writing, with the seal and the ribbon', note: 'In a fair hand.' },
   { id: 'deed', name: 'Deed, drawn up', price: 'By the length, the haste, the number of witnesses and the mood of the scribe that day' },
   { id: 'chalk', name: 'Chalk', itemId: 'chalk', price: { sp: 1 }, per: 'stick' },
 ];
 
 /** Adds the town and its services, by the GM's and the players' own commands. The caller signs in again. */
-export async function addTownServices(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, lines: ServiceLines, options: TownShopOptions = {}): Promise<TownShopWorld> {
+export async function addTownServices(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, lines: ServiceLines, options: TownShopOptions & { left?: LeftState; noItems?: boolean } = {}): Promise<TownShopWorld> {
   const { campaign, gm, sam, jo, wren } = people;
   const made = await addTownShops(world, people, options);
   const entry = (kind: string, data: Line) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
@@ -66,5 +76,27 @@ export async function addTownServices(world: FakeWorld, people: { campaign: stri
   await run(theGm, placeFromPack, { campaignId: campaign, entry: { packId: PACK, packEntryId: house.id, name: house.name, data: house } });
   await run(theGm, showBookRow, { campaignId: campaign, placeId: String(placeRow(house.id).id), group: 1, rowId: 'desks' });
   for (const [player, who] of [[sam, wren], [jo, made.briar]] as const) await run(as(player, 'player'), moveInTown, { campaignId: campaign, who: [{ id: who, campaignId: campaign, ownerUserId: player }], to: SCRIBE });
+
+  // What Wren carries here: a plain thing, a stack, and a thing known by its face alone.
+  world.tables.inventory_lines = options.noItems ? world.tables.inventory_lines.filter((l) => l.actor_id !== wren) : world.tables.inventory_lines;
+  const line = (id: string, name: string, more: Record<string, unknown> = {}) =>
+    world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category: 'gear', qty: 1, stack: 1, approval: 'approved', identified: true, item_data: {}, source_entry_id: null, version: 1, ...more });
+  if (!options.noItems) {
+    line('ring', options.long ? 'Tarnished ring with a band of river pearls and a word that nobody at the ferry can read' : 'Tarnished ring', { identified: false, source_pack_id: PACK, source_entry_id: 'drowned-bell' });
+    line('pass', 'Torn pass');
+    line('beads', 'Glass beads', { qty: 12, stack: 20 });
+  }
+  const states = options.left === 'each' ? (['waiting', 'day', 'ready'] as const) : options.left ? [options.left] : [];
+  for (const [n, state] of states.entries()) {
+    const buyer = { id: wren, campaignId: campaign, ownerUserId: sam };
+    world.signInAs(sam);
+    const services = await loadOpenServices(world.db, { campaignId: campaign, who: wren, key: SCRIBE });
+    const row = services?.services?.rows.find((r) => r.onItem);
+    if (!row?.price) throw new Error('No service on an item is here');
+    await run(as(sam, 'player'), leaveItem, { buyer, key: SCRIBE, ref: row.ref, price: row.price, line: { id: ['line-ring', 'line-pass', 'line-beads'][n]! } });
+    const item = world.tables.town_left_items.at(-1)!;
+    const set = { waiting: null, day: { days: 2, answer: EARLY_ANSWER }, ready: { days: 0, answer: ANSWER }, silent: { days: 0, answer: '' } }[state];
+    if (set) await run(theGm, setReady, { item: { id: String(item.id), campaignId: campaign, ownerUserId: sam }, ...set });
+  }
   return made;
 }

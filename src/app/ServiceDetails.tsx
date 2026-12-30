@@ -9,6 +9,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
+import { perWords, unbroken } from './serviceWords.ts';
 
 export function ServiceDetails({ row, setting, links, foot, onClose }: { row: ServiceRow; setting: CampaignSetting; links: LinkDetails | null; /** The button that pays; left out for the GM. */ foot?: ReactNode; onClose: () => void }) {
   const item = entryByRef(setting.items, 'item', row.item);
@@ -17,7 +18,7 @@ export function ServiceDetails({ row, setting, links, foot, onClose }: { row: Se
   return (
     <Dialog label={row.name} onClose={onClose}>
       <div className="service-details">
-        {(row.per || row.ask) && <p className="service-details__quiet">{[row.per, row.ask].filter(Boolean).join(', ')}</p>}
+        {(row.per || row.ask) && <p className="service-details__quiet">{unbroken([perWords(row.per), row.ask].filter(Boolean).join(', '))}</p>}
         {row.note && (
           <p>
             <LinkedNote text={row.note} home={null} links={links} />

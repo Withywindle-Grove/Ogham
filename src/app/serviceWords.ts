@@ -9,5 +9,9 @@ export const SERVICE_WORDS = {
   paid: (name: string) => `Paid for ${name}`,
 } as const;
 
+/** A number never parts from its coin where the words wrap (as PriceWords). */
+export const unbroken = (words: string): string => words.replace(/(\d) /g, '$1\u00a0');
+/** The unit under a service's name, as M77 has it: "per item". */
+export const perWords = (per: string): string => (per && !/^per\b/i.test(per) ? `per ${per}` : per);
 /** A price in the setting's coins; one of no coins has no coin words, and is free. */
 export const priceShown = (coins: readonly Denomination[], price: Coins): string => priceWords(coins, price) || 'Free';
