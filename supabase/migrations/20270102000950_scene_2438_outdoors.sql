@@ -59,7 +59,7 @@ grant execute on function public.group_exploration(uuid, uuid) to authenticated,
 -- The weather step due on an expedition now. The way is the one the app reads for the person asking: their first group's
 -- (public.group_exploration, WeatherCard.tsx), as `skyWay` turns it: indoors a Dungeon's; outdoors never one. Null at a
 -- typed place, or for no person: the method says it.
--- builds on: private.weather_now from 20270102000260_scene_2416_weather_any_pack.sql
+-- builds on: private.weather_now from 20270102000930_scene_2416_weather_any_pack.sql
 create or replace function private.weather_now(campaign uuid, expedition uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare

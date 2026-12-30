@@ -643,7 +643,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Start expedition shows only while a session runs
       await openDepart(page);
-      await expect(page.getByRole('button', { name: /^Where: / })).toBeVisible();
+      await expect(page.getByRole('dialog').getByRole('button', { name: /^Where: / })).toBeVisible();
     },
   },
   {

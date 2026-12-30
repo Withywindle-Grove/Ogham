@@ -22,7 +22,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
-import { closePopUp, notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
+import { addPastExpedition } from '../testing/pastExpedition.ts';
+import { closePopUp,notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -247,6 +248,7 @@ describe('the reminder card (M5 step 6)', () => {
   // is for reading. (On an expedition the tables open from a check's Hit and from the Encounter tile.)
   it('Table library › opens the table library full screen: every table by name with a pin button; one opened is for reading', async () => {
     const { gm, campaign } = table();
+    addPastExpedition(world, campaign);
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await user.click(await screen.findByRole('button', { name: 'Table library ›' }));

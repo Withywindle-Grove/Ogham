@@ -30,10 +30,13 @@ function panelsOf(file) {
   return [...entries(file.gmReference), ...entries(file.rulesSets).flatMap((set) => entries(set.gmReference))];
 }
 
-const isUsage = (usage) =>
-  isObject(usage) &&
+const isCounted = (usage) =>
   USES_PER.includes(usage.per) &&
   (usage.byLevel === undefined ? isCount(usage.times) : Array.isArray(usage.byLevel) && usage.byLevel.length > 0 && usage.byLevel.every((row) => isObject(row) && isCount(row.level) && isCount(row.times)));
+/** A count, the book's words for the limit (`text`, #2520), or both. */
+const isUsage = (usage) =>
+  isObject(usage) &&
+  (usage.text === undefined ? isCounted(usage) : words(usage.text) !== '' && (isCounted(usage) || ['per', 'times', 'byLevel'].every((key) => usage[key] === undefined)));
 
 /** Words, or the blocks form of rule text. */
 const isRuleWords = (value) => words(value) !== '' || isRuleTextBlocks(value);
@@ -88,7 +91,7 @@ export function magicTabNotes(file) {
   for (const spell of entries(file.spells)) {
     icon(`spells: "${label(spell)}"`, spell.icon);
     if (spell.usage !== undefined && !isUsage(spell.usage)) {
-      notes.push(`spells: "${label(spell)}": usage should be { per, times } or { per, byLevel: [{ level, times }] }, per one of ${USES_PER.join(', ')}.`);
+      notes.push(`spells: "${label(spell)}": usage should be { per, times } or { per, byLevel: [{ level, times }] }, per one of ${USES_PER.join(', ')}, with the book's words as text or not, or { text } alone.`);
     }
     if (isObject(spell.reversed) && spell.reversed.text !== undefined && !isReversedText(spell.reversed.text)) {
       notes.push(`spells: "${label(spell)}": reversed.text should be words or { blocks: [...] }, or one of these for each class id.`);

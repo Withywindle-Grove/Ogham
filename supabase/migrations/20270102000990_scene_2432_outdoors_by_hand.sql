@@ -28,7 +28,7 @@ drop function private.outdoors_of_place(uuid, uuid);
 -- The nearest place, from this one up, that the GM or the pack marks outdoors or indoors, on one place the GM's first; null
 -- with no mark. A place that is in no attached pack has the GM's own mark or none. The pack's entry is read whole, its
 -- GM-only part too, as private.exploration_chain does. `without`: as if that row held no mark (mark_outdoors asks it).
--- builds on: private.outdoors_of_place from 20270102000290_scene_2438_outdoors.sql
+-- builds on: private.outdoors_of_place from 20270102000950_scene_2438_outdoors.sql
 create function private.outdoors_of_place(campaign uuid, place uuid, without uuid default null) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -74,7 +74,7 @@ revoke execute on function private.outdoors_of_place(uuid, uuid, uuid) from publ
 -- (public.group_exploration, WeatherCard.tsx), as `skyWay` turns it: indoors a Dungeon's; outdoors never one. Null at a
 -- place with no way and no mark, or for no person: the method says it. Rolled once a day, each step but the first begins
 -- at dawn.
--- builds on: private.weather_now from 20270102000360_scene_2464_weather_day_at_dawn.sql
+-- builds on: private.weather_now from 20270102000960_scene_2464_weather_day_at_dawn.sql
 create or replace function private.weather_now(campaign uuid, expedition uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare

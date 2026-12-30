@@ -95,8 +95,7 @@ describe("the GM's Menu bar", () => {
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
     const players = within(popUp.getByRole('region', { name: 'Players' }));
     expect(players.getByRole('heading', { name: 'Players' })).toBeTruthy();
-    expect(players.getByText('Players, Hollis')).toBeTruthy();
-    expect(await players.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await players.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(popUp.getByText('1 waiting')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Players and characters' })).toBeNull();
   });
@@ -219,7 +218,7 @@ describe("the GM's Menu bar", () => {
     await playersRead(user);
     await user.click(screen.getByRole('button', { name: 'Notices, 2 waiting' }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
-    expect(await popUp.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await popUp.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
   });
 
   // Purpose (sc-1, unknown counts): with an ask waiting but the players unread, what else waits is unknown, so Notices's

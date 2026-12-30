@@ -1,5 +1,5 @@
 // Ticket #2438: the weather at a place that its pack marks outdoors or indoors, asked of the app and of the database
-// (supabase/migrations/20270102000290_scene_2438_outdoors.sql). TEST project or a local stack only; invented content.
+// (supabase/migrations/20270102000950_scene_2438_outdoors.sql). TEST project or a local stack only; invented content.
 //   Purpose: for each case of the one list (src/testing/outdoorsCases.ts) the app says, from what Player A's device reads,
 //   whether the day's weather is due there, and the database takes Player A's roll there and nowhere else. The function
 //   that reads the marks can't be called from outside.

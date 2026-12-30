@@ -47,7 +47,7 @@ create trigger until_dawn before insert or update of ends_at on public.status_se
   execute function private.status_until_dawn();
 
 -- As there, and: the condition of pressing on may stay through a rest (`outlastsRest`).
--- builds on: private.apply_rest_flow from 20270102000280_scene_2425_until_good_rest.sql
+-- builds on: private.apply_rest_flow from 20270102000940_scene_2425_until_good_rest.sql
 create or replace function private.apply_rest_flow(campaign uuid, from_at bigint, rest jsonb) returns void
 language plpgsql security invoker set search_path = '' as $$
 declare

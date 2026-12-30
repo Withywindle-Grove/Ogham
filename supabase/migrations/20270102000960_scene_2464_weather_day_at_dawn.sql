@@ -21,7 +21,7 @@ revoke execute on function private.day_dawn(uuid) from public, anon, authenticat
 -- The weather step due on an expedition now. The way is the one the app reads for the person asking: their first group's
 -- (public.group_exploration, WeatherCard.tsx), as `skyWay` turns it: indoors a Dungeon's; outdoors never one. Null at a
 -- typed place, or for no person: the method says it. Rolled once a day, each step but the first begins at dawn.
--- builds on: private.weather_now from 20270102000290_scene_2438_outdoors.sql
+-- builds on: private.weather_now from 20270102000950_scene_2438_outdoors.sql
 create or replace function private.weather_now(campaign uuid, expedition uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare

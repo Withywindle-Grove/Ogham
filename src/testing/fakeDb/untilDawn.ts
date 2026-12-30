@@ -1,8 +1,8 @@
 // The stand-in's copy of the trigger `until_dawn` on public.character_statuses and public.status_secrets (#2462): a status
 // whose unit is `dawn` ends at the next dawn from now, whatever seconds came with it. Held to the database by
 // src/testing/scenarios/endsOrStays.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.next_dawn from 20270102000440_scene_2462_ends_or_stays.sql
-// mirrors: private.status_until_dawn from 20270102000440_scene_2462_ends_or_stays.sql
+// mirrors: private.next_dawn from 20270102001000_scene_2462_ends_or_stays.sql
+// mirrors: private.status_until_dawn from 20270102001000_scene_2462_ends_or_stays.sql
 import { nextDawn } from '../../modules/expedition/clock.ts';
 import { campaignUnits } from '../../modules/expedition/play.ts';
 

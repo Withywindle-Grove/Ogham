@@ -1,5 +1,5 @@
 // Ticket #2432: the GM's own mark of a place, outdoors or indoors (supabase/migrations/
-// 20270102000430_scene_2432_outdoors_by_hand.sql). The rules a player and a GM meet through the app are the shared
+// 20270102000990_scene_2432_outdoors_by_hand.sql). The rules a player and a GM meet through the app are the shared
 // scenarios' (src/testing/scenarios/outdoors.scenario.ts, run on this database by scenarios.test.ts); which mark wins is the
 // one case table (src/testing/outdoorsCases.ts). Here: what only the real database can answer. A local stack or the TEST
 // project; invented names.

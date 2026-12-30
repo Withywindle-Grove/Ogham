@@ -25,7 +25,7 @@ import { atTheTable, HOUR, lieDown, morning, readClock, refOf, targetOf, undoFro
 import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 
-const MIGRATION = 'supabase/migrations/20270102000440_scene_2462_ends_or_stays.sql';
+const MIGRATION = 'supabase/migrations/20270102001000_scene_2462_ends_or_stays.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 const WORDS = 'The sight stays [[mark:b|until the traveler rests]].';

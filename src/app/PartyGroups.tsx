@@ -17,6 +17,7 @@ import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
+import { neverSetOut } from '../modules/expedition/sceneTop.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
@@ -277,6 +278,7 @@ export function PartyGroups({
   player,
   errorLine = false,
   openTab,
+  onInvite,
   menuPlace = null,
   light = null,
 }: {
@@ -306,6 +308,8 @@ export function PartyGroups({
   errorLine?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview (SB12): the GM's, that character's Player tab; a player's own, theirs; null keeps the overview. */
   openTab?: (marcher: Marcher) => (() => void) | null;
+  /** The GM's: opens Players' "Invite a player", offered while the marching order is empty (#2381). */
+  onInvite?: () => void;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;
   /** The players' Scene: the character's own light, which the page's Light tile lights and puts out (SB17). */
@@ -646,11 +650,11 @@ export function PartyGroups({
       menuPlace={gm ? null : menuPlace}
       callerApart={callerApart}
       openTab={openTab}
+      onInvite={onInvite}
     />
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
   const callerId = callerOf(settings, callersOf(marchers));
-  const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
   const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
@@ -678,7 +682,8 @@ export function PartyGroups({
   // The last things under the GM's card: his Mentors list in downtime (LU10, #832; 75-D4), and Split party.
   const gmFootOf = () => (
     <>
-      {!adventure && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
+      {/* None before the party has set out once: the first card stands alone (#2381). */}
+      {!adventure && !neverSetOut({ expedition, campaignMode: 'downtime', lastMode: townMode }) && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
       {groupActions}
     </>
   );
@@ -842,7 +847,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
-            callerRow={callerRow ?? null}
+            own={marchers.find((m) => m.kind === 'pc' && !m.archived && m.ownerUserId === user.id && groupOf(members, m.id) === n) ?? null}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}

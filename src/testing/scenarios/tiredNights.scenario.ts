@@ -16,7 +16,7 @@ import type { CharacterHandle } from './sceneBuilder.ts';
 import { logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { atTheTable, HOUR, lieDown, morning, readClock, registry, targetOf, undoFromLog, undoFromToast } from './groupNights.scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20270102000280_scene_2425_until_good_rest.sql';
+const MIGRATION = 'supabase/migrations/20270102000940_scene_2425_until_good_rest.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 /** Each shape a pack writes: it adds up, with and without a most; it does not; it has levels; its name is the GM's. */

@@ -61,7 +61,6 @@ function CastSheet({
   results = [],
   source,
   children,
-  moves,
   foot,
   onClose,
 }: {
@@ -84,8 +83,6 @@ function CastSheet({
   results?: readonly RuleBlock[] | undefined;
   source: string;
   children?: ReactNode;
-  /** A pinned one's place in the player's order (`PinMoves`), after the source (the Player tab, #1835). */
-  moves?: ReactNode;
   foot?: ReactNode;
   onClose: () => void;
 }) {
@@ -109,7 +106,6 @@ function CastSheet({
       }
       rolls={roll}
       source={source}
-      moves={moves}
       foot={foot}
       onClose={onClose}
     >
@@ -160,7 +156,6 @@ export function SpellSheet({
   staysReady = false,
   memorisedReversed = false,
   countInWords = false,
-  moves,
 }: {
   db: Db;
   user: CurrentUser;
@@ -183,8 +178,6 @@ export function SpellSheet({
   memorisedReversed?: boolean;
   /** The Player tab's pop-up says the count in words (99-P19; question 6 of specs/magic-tab.md is open). */
   countInWords?: boolean;
-  /** Its moves among the pinned spells (the Player tab). */
-  moves?: ReactNode;
 }) {
   const described = facts.describe(choice);
   const lines = facts.linesOf(choice);
@@ -222,7 +215,6 @@ export function SpellSheet({
       facts={first.facts}
       blocks={first.blocks}
       source={described.source}
-      moves={moves}
       onClose={onClose}
       foot={
         cast && (
@@ -296,7 +288,6 @@ export function PowerSheet({
   act,
   countInWords = false,
   back = '',
-  moves,
   onUse,
   onClose,
 }: {
@@ -311,8 +302,6 @@ export function PowerSheet({
   countInWords?: boolean;
   /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
   back?: string;
-  /** Its moves among the pinned abilities (the Player tab). */
-  moves?: ReactNode;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -333,7 +322,6 @@ export function PowerSheet({
       blocks={power.blocks}
       results={power.results}
       source={power.source}
-      moves={moves}
       onClose={onClose}
       foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}
     />

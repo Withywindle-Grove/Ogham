@@ -71,7 +71,7 @@ revoke execute on function private.set_spell_risk(uuid, uuid, uuid, text) from p
 grant execute on function private.set_spell_risk(uuid, uuid, uuid, text) to authenticated, service_role;
 
 -- As there, and: `spellRisk`, why this one's spells may fail until the next good night.
--- builds on: private.night_result_ok from 20270102000280_scene_2425_until_good_rest.sql
+-- builds on: private.night_result_ok from 20270102000940_scene_2425_until_good_rest.sql
 create or replace function private.night_result_ok(part jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select case when jsonb_typeof(part) is distinct from 'object' then false else
@@ -115,7 +115,7 @@ revoke execute on function private.night_result_ok(jsonb) from public, anon;
 grant execute on function private.night_result_ok(jsonb) to authenticated, service_role;
 
 -- As there, and: each result says whether that character's spells may fail (`spellRisk`).
--- builds on: public.end_night from 20270102000280_scene_2425_until_good_rest.sql
+-- builds on: public.end_night from 20270102000940_scene_2425_until_good_rest.sql
 create or replace function public.end_night(campaign uuid, night uuid, seen_version integer, results jsonb, next_due jsonb default null, days jsonb default null)
 returns public.campaign_clocks
 language plpgsql security invoker set search_path = '' as $$

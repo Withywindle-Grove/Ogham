@@ -24,6 +24,7 @@ import { type CampaignSetting, settledChoices } from '../modules/library/setting
 import { weaponDamageRule } from '../modules/characters/weaponDamage.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
 import { campaignChoices } from './weaponSetup.ts';
+import { runesHeld } from './listLevelGroup.ts';
 import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
 import type { StoredPack } from './storedPack.ts';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
@@ -800,7 +801,7 @@ export function PlayerScreen({
   }
 
   // The Magic tab (mp-20, mm-2; dec-8 B): for a character with spells. Should they go (a level lost), Player shows.
-  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting));
+  const magic = !!setting && !!play && hasSpells(figures, play, character.level, settledChoices(setting), runesHeld(setting, figures, character));
   const current: Tab = tab === 'magic' && !magic ? 'player' : tab;
   // The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9): Traits rows with dots.
   // The same reading as the full sheet's foot (`powersWithUses`).
@@ -889,7 +890,7 @@ export function PlayerScreen({
 
   // Turning, where the class has it, is an act with its own button (ptb-24): the page's left.
   const turning = setting ? turningFor(setting, figures, character.level) : null;
-  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
+  const pinsRow = play && { db, user, character, play, onChanged: () => playChanged() };
   const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
   const headProps: PlayerPageData['head'] = { db, user, character, book: statuses.book, onStatusesChanged: statuses.reload, casting, onPortraitSaved: sheetChanged, onOpenLog: () => select('log'), hp: hpShown[0], downAt };

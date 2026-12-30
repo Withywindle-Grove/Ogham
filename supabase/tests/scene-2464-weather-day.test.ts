@@ -1,5 +1,5 @@
 // Ticket #2464: a new day of weather starts at dawn, also on the road (supabase/migrations/
-// 20270102000360_scene_2464_weather_day_at_dawn.sql). TEST project or a local stack only; invented content.
+// 20270102000960_scene_2464_weather_day_at_dawn.sql). TEST project or a local stack only; invented content.
 //   Purpose: each case of the one list (src/testing/weatherDayCases.ts) is asked of the database as the app's own reader
 //   answers it: a player who enters the weather that the app has due gets a row at the same step and start, and one who
 //   enters the step after it is refused.

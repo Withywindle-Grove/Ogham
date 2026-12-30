@@ -394,7 +394,7 @@ describe("the GM's Campaign screen", () => {
     expect(row.querySelector('.gm__row-main')!.textContent).toMatch(/^Wren, level 1Sam, joined /);
     expect(screen.queryByText(/\(active\)/)).toBeNull();
     expect(screen.queryByText(/Hollis \(waiting for approval\)/)).toBeNull();
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
   });
 
   function waitingCharacter(hpMax: number | null = 5) {
@@ -417,11 +417,13 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
 
-    expect(await screen.findByText('New character waiting: Hollis')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: 'New character waiting: Hollis' })).toBeTruthy();
     expect(screen.getByText('Raised by lock-keepers.')).toBeTruthy();
-    // A6: the review card reads like the player's review: who they are (with the level) first, then the rest.
+    // A6: the review card reads like the player's review: the name and the level first, then the rest. With no class and
+    // no kindred "Who they are" would only say them again, so it is not there (#2461).
+    expect(screen.getByText('Hollis, level 2')).toBeTruthy();
     expect(screen.getByText('From Sam, freeform')).toBeTruthy();
-    expect(screen.getByText('Level 2')).toBeTruthy();
+    expect(screen.queryByText('Who they are')).toBeNull();
     // HP isn't asked at approval (ruled 2026-10-24).
     expect(screen.queryByLabelText('HP max')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
@@ -470,10 +472,23 @@ describe("the GM's Campaign screen", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(user);
     await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
-    await user.selectOptions(screen.getByLabelText('Ask for level'), '1');
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
+    await user.click(screen.getByRole('button', { name: 'Less level' }));
     await user.click(screen.getByRole('button', { name: 'Ask for level 1' }));
     await screen.findByText(/Sent back to Sam/);
     expect(world.tables.actors.find((a) => a.name === 'Hollis')).toMatchObject({ approval: 'rejected', level: 1, hp_max: null, review_note: 'Your GM asks for level 1.' });
+  });
+
+  // Purpose (#2484, point 3): the form never opens on the level the character has: one higher, and at 20 one lower.
+  it.each([[2, 3], [19, 20], [20, 19]])('"Ask for a different level" at level %i opens on level %i', async (has, opensOn) => {
+    const { gm } = waitingCharacter();
+    world.tables.actors.find((a) => a.name === 'Hollis')!.level = has;
+    world.signInAs(gm);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(user);
+    await user.click(await screen.findByRole('button', { name: 'Ask for a different level' }));
+    expect(screen.getByRole('button', { name: `Ask for level ${opensOn}` })).toBeTruthy();
   });
 
   it('the GM sends a character back with a note and a ticked section; the player sees it marked, fixes it, and sends it again', async () => {

@@ -191,8 +191,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await sheet.getByText('Sleep', { exact: true }).click();
         await sheet.getByRole('button', { name: 'Rest', exact: true }).click();
         await expect(page.getByRole('group', { name: 'Group 2 rests until 05:00' })).toBeVisible();
-        // Playwright waits for `aria-disabled` to go before a click; a finger does not (#2466).
-        await page.getByRole('button', { name: 'Change groups' }).click({ force: true });
+        // Playwright waits for `aria-disabled` to go before a click; a finger does not (#2466). A forced click does not
+        // look what lies over the place, so the button first comes clear of a phone's tab bar.
+        const change = page.getByRole('button', { name: 'Change groups' });
+        await change.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await change.click({ force: true });
         await expect(page.getByText('End the night first.').filter({ visible: true })).toHaveCount(1);
         await checked(page, `2424-change-groups-${at}`);
         await page.keyboard.press('Escape');

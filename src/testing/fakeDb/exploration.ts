@@ -7,9 +7,9 @@
 // mirrors: private.exploration_choice_of from 20261226021548_m4_1663_region_switches_and_way.sql
 // mirrors: private.way_of_place from 20270102000005_speed_2310_players_scene_plans.sql
 // mirrors: public.choose_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
-// mirrors: public.group_exploration from 20270102000290_scene_2438_outdoors.sql
-// mirrors: private.outdoors_of_place from 20270102000430_scene_2432_outdoors_by_hand.sql
-// mirrors: public.mark_outdoors from 20270102000430_scene_2432_outdoors_by_hand.sql
+// mirrors: public.group_exploration from 20270102000950_scene_2438_outdoors.sql
+// mirrors: private.outdoors_of_place from 20270102000990_scene_2432_outdoors_by_hand.sql
+// mirrors: public.mark_outdoors from 20270102000990_scene_2432_outdoors_by_hand.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';
 import { withPlaceType } from '../../modules/expedition/placePlay.ts';
 import { explorationMark, outdoorsSaid, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';

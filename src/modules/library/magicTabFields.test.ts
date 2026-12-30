@@ -2,7 +2,7 @@
 // content only: the Fen rules' reed circle and its Warden.
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
-import { heldSpellsOf, magicActivitiesOf, magicSectionCasters, patronKindOf, patronPictureOf, patronsWordOf, patronWordsOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
+import { heldSpellsOf, limitWordsOf, magicActivitiesOf, magicSectionCasters, patronKindOf, patronPictureOf, patronsWordOf, patronWordsOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
 import { readPackJson } from './packFile.ts';
 import { storedDowntime, withStoredLists } from './storedLists.ts';
 
@@ -88,6 +88,16 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(powerLimitOf(spell, { usesPerDay: 1 }, 1)).toEqual({ per: 'day', times: 1 });
     expect(powerLimitOf({}, { usesPerDay: 4 }, 1)).toEqual({ per: 'day', times: 4 });
     expect(powerLimitOf({}, {}, 1)).toBeNull();
+  });
+
+  // Purpose (#2520): a limit in the book's words is read whole, without its final full stop alone; words that are missing
+  // or no words read as none. The app counts nothing from them, so the class's own count stands beside words alone.
+  it("reads a power's limit in the book's words, and no count from them", () => {
+    expect(limitWordsOf({ text: ' Once per traveller, p. 9. Not twice. ' })).toBe('Once per traveller, p. 9. Not twice');
+    expect(limitWordsOf({ per: 'day', times: 1, text: 'Once at dusk' })).toBe('Once at dusk');
+    for (const none of [undefined, {}, { text: '' }, { text: 7 }, 'Once', { per: 'day', times: 1 }]) expect(limitWordsOf(none), JSON.stringify(none)).toBe('');
+    expect(powerLimitOf({ usage: { text: 'Once per traveller' } }, {}, 1)).toBeNull();
+    expect(powerLimitOf({ usage: { text: 'Once per traveller' } }, { usesPerDay: 2 }, 1)).toEqual({ per: 'day', times: 2 });
   });
 
   // Purpose: an activity is shown to the classes or the kind of caster it names, and to nobody when it names neither;

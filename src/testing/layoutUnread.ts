@@ -17,6 +17,8 @@ const READS: Record<string, { table: keyof FakeWorld['tables']; popUp: string; s
 };
 
 export function addUnread(world: FakeWorld, flag: string) {
+  // `invites` (#2461): the GM's Players page cannot read its invites.
+  if (flag === 'invites') return world.failTable('invites', FAILED);
   if (flag === 'standing' || flag === 'standingLight') {
     const ward = world.tables.library_entries.find((e) => e.kind === 'spell' && e.name === 'Ward of the fen');
     if (flag === 'standingLight' && ward) ward.data = { ...(ward.data as object), lightTypeId: 'fen-glow' };

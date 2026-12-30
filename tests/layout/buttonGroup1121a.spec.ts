@@ -1,7 +1,7 @@
 // #1121 part A (la-4; page 79, 79-4 G2, approved 2026-12-09): rows of two action buttons moved to the button group,
 // measured in a real browser on a phone (375 px) and a landscape tablet (1180 px). The Start over? pop-up's pair is
 // checked in creationWorld.spec.ts, where the walk to the review lives. Purposes, in plain words:
-//   1. The GM's Yes and No on a player's ask in Waiting for you are one group: one height, one width, one size of
+//   1. The GM's No and Yes on a player's ask in Waiting for you are one group: one height, one width, one size of
 //      words, side by side (read on the Players tab, whose panel stays at every width: the place page has none since
 //      #1334, notices-for-the-gm).
 //   2. The camp's talk, It worked and It didn't work, is one group across the step's row: one height, one width.
@@ -64,13 +64,13 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
     });
 
-    test("the GM's Yes and No on a player's ask: one group", async ({ page }) => {
+    test("the GM's No and Yes on a player's ask: one group, Yes at the right", async ({ page }) => {
       await openCampaign(page, '/layout.html?as=gm&placePage=spot&session=running&viewScene=1', /The Drowned Marches/);
       await openTab(page, 'Players');
       const card = page.locator('.request--gm').filter({ hasText: 'Search the hold' });
       await expect(card).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      oneShape(await group(card.locator('.button-group')), ['Yes', 'No'], size.name);
+      oneShape(await group(card.locator('.button-group')), ['No', 'Yes'], size.name);
       expect(await layoutProblems(page)).toEqual([]);
       // The card in the middle of the screen, drawn with what stands around it (the phone's bars stay over its edges).
       await card.evaluate((c) => c.scrollIntoView({ block: 'center', inline: 'center' }));

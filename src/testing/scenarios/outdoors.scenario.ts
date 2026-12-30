@@ -13,7 +13,7 @@ import type { PlaceHandle, Row } from './sceneBuilder.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const mirrors = (rule: string) => ({
-  rule: `${rule} in supabase/migrations/20270102000430_scene_2432_outdoors_by_hand.sql`,
+  rule: `${rule} in supabase/migrations/20270102000990_scene_2432_outdoors_by_hand.sql`,
   test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2438-outdoors.test.ts; supabase/tests/scene-2432-outdoors-by-hand.test.ts',
 });
 
@@ -52,7 +52,7 @@ const yard = (more: Row = {}): Row[] => [{ id: 'yard', name: 'The Broken Yard', 
 export const scenarios: Scenario[] = [
   {
     says: "the nearest mark up the place's chain says whether it is outdoors, else whether it is played as a Dungeon; a player is told that answer and the way, and nothing of the mark",
-    mirrors: mirrors('public.group_exploration (20270102000290), private.outdoors_of_place'),
+    mirrors: mirrors('public.group_exploration (20270102000950), private.outdoors_of_place'),
     async run(ctx) {
       const id = (c: number) => (i: number) => `o${c}-p${i}`;
       const f = await onTheHeath(ctx, OUTDOORS_CASES.flatMap(({ chain }, c) => outdoorsPlaces(chain, id(c))));
@@ -137,7 +137,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "a place of no pack takes the GM's mark, though it has no way of its own; without one, the method says it",
-    mirrors: mirrors('public.mark_outdoors, private.outdoors_of_place; public.group_exploration (20270102000290)'),
+    mirrors: mirrors('public.mark_outdoors, private.outdoors_of_place; public.group_exploration (20270102000950)'),
     async run(ctx) {
       const f = await onTheHeath(ctx, yard());
       const typed = await ctx.build.place(f.campaign, { name: 'The Cold Ford' });

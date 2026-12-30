@@ -10,10 +10,10 @@
 // mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: private.night_result_ok from 20270102000370_scene_2426_spell_risk.sql
-// mirrors: public.end_night from 20270102000370_scene_2426_spell_risk.sql
-// mirrors: private.set_spell_risk from 20270102000370_scene_2426_spell_risk.sql
-// mirrors: private.night_marks from 20270102000280_scene_2425_until_good_rest.sql
+// mirrors: private.night_result_ok from 20270102000970_scene_2426_spell_risk.sql
+// mirrors: public.end_night from 20270102000970_scene_2426_spell_risk.sql
+// mirrors: private.set_spell_risk from 20270102000970_scene_2426_spell_risk.sql
+// mirrors: private.night_marks from 20270102000940_scene_2425_until_good_rest.sql
 // mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.undo_check_night from 20261226021555_m13_1804_group_nights.sql
 import { splitHpChange } from '../../modules/characters/hp.ts';

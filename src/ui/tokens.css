@@ -178,6 +178,7 @@
   --sky-frost: #2a839e; /* snow and cold */
   --sky-wind: #47786c; /* wind */
   --sky-coral: #c2562f; /* heat */
+  --sky-plum: #6e3b5e; /* people (std-23, #2455): an icon or a person's letter only, never words */
   /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
   --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
   --star-line-light: #ffffff;
@@ -516,6 +517,7 @@
     --sky-frost: #bfe0f0;
     --sky-wind: #8fc0b1;
     --sky-coral: #e9845f;
+    --sky-plum: #cf9cc0;
     --star-line-light: rgb(255 255 255 / 22%);
     --star-line-dark: rgb(0 0 0 / 90%);
     --moon: #dfe5ef;
@@ -652,6 +654,7 @@
   --sky-frost: #bfe0f0;
   --sky-wind: #8fc0b1;
   --sky-coral: #e9845f;
+  --sky-plum: #cf9cc0;
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;

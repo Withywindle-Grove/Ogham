@@ -190,6 +190,21 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     ]));
   });
 
+  // Purpose (#2521): a class's list of runes that is no spell list of the pack is named, for its runes would not show; one
+  // of the pack is right, and so is any other where a required pack may hold it.
+  it('notes a runesListId that names no spell list', () => {
+    const notesOf = (runesListId, alone = true) => {
+      const pack = { ...good(), spellLists: [{ id: 'eel-runes', name: 'Eel runes', levels: [] }] };
+      if (alone) delete pack.meta.requires;
+      pack.classes[0].spellcasting.runesListId = runesListId;
+      return additionNotes(pack).filter((n) => /runesListId/.test(n));
+    };
+    expect(notesOf('eel-runes')).toEqual([]);
+    expect(notesOf('gone')).toEqual([expect.stringMatching(/^classes: "reed-singer": spellcasting\.runesListId "gone" isn't a spell list in this pack/)]);
+    expect(notesOf(['eel-runes'])).toEqual([expect.stringMatching(/should be the id of one spell list/)]);
+    expect(notesOf('gone', false)).toEqual([]);
+  });
+
   // Purpose: a known block that never says how its cantrips are ready is read as always ready (mg-8), so the checker
   // asks the author to say it once; a memorise on the block or on a byLevel row says it, and the note goes.
   it('notes a known block without memorise, and not one that has it', () => {

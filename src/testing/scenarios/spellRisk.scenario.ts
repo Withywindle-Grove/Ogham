@@ -9,7 +9,7 @@ import type { CharacterHandle } from './sceneBuilder.ts';
 import { readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { atTheTable, lieDown, morning, readClock, undoFromLog, undoFromToast } from './groupNights.scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20270102000370_scene_2426_spell_risk.sql';
+const MIGRATION = 'supabase/migrations/20270102000970_scene_2426_spell_risk.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 type Table = Awaited<ReturnType<typeof atTheTable>>;
