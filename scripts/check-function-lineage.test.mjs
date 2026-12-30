@@ -410,12 +410,12 @@ describe('the stand-in mirrors check', () => {
   // #1925, #1955's one, #2086's one, the seven of #2058, the two of #2105, #1682's two, #2155's one, #2113's two, the six
   // of #2019, two more of #2098, #2164's two, #2045's one and one of the final review; the Player tab's: the eight of
   // #1827, the seven of #1825 and the three of #1826; the Pack tab's: the two of #1871, the three of #1872, the nine of
-  // #1869, the nine of #1870, #1828's one among them, and the two of #2229; the two of #2318 and #2336; the two of #2367; #2429's one; the two of #2505; and #2390's one), so the real-stand-in test above is not passing on fewer; a marker
+  // #1869, the nine of #1870, #1828's one among them, and the two of #2229; the two of #2318 and #2336; the two of #2367; #2429's one; the two of #2505; #2390's one; and the two of #2285), so the real-stand-in test above is not passing on fewer; a marker
   // added or taken away changes this count on purpose.
-  it('finds all 333 of the real stand-in\'s markers', () => {
+  it('finds all 335 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(333);
+    expect(found).toHaveLength(335);
   });
 });

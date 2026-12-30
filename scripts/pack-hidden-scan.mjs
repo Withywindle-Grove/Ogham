@@ -14,6 +14,7 @@ import { factFields, hiddenFacts, hiddenLabels } from '../src/modules/inventory/
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { magicPropertiesOf, magicWordsOf } from '../src/modules/library/magicRows.ts';
+import { hintWords, LEAKS } from '../src/modules/inventory/foundLook.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -21,24 +22,6 @@ const entriesOf = (file, part) => (Array.isArray(file?.[part]) ? file[part].filt
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 const quoted = (words) => `"${words.join('", "')}"`;
-
-/** Common words that hint at nothing, whatever the item. */
-const COMMON_WORDS = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'onto', 'its', 'his', 'her', 'their', 'that', 'this', 'not']);
-
-/**
- * The words of an id or a name, lower case: three letters or more, common words aside. Each word is taken both split at
- * its apostrophes (’ or ') and hyphens and with them folded away (#176), so "Warden’s" gives "warden" and "wardens",
- * and "Bog-warden’s" also "bogwardens": an id spelling either way is caught.
- */
-export function hintWords(text) {
-  const lower = text.toLowerCase();
-  const split = lower.split(/[^\p{L}\p{N}]+/u);
-  const folded = lower.replace(/[’'-]+/gu, '').split(/[^\p{L}\p{N}]+/u);
-  return new Set([...split, ...folded].filter((word) => word.length >= 3 && !COMMON_WORDS.has(word)));
-}
-
-/** Conclusions a player's words must not draw (07 `noticed`: the senses only, never magic, cursed, enchanted, sentient or +N). */
-const LEAKS = /\b(magic(?:al)?|cursed|enchanted|sentient)\b|\+\s*\d+/giu;
 
 /** The leak words in some words, lower case, each once; one the face shows anyway is passed over ("magical" where it says "magic"). */
 function leakWords(text, face) {
