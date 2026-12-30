@@ -1,0 +1,36 @@
+// A service, opened from its name (#2264; docs/specs/town.md, TWN9): the unit, the book's words on the line, and the words
+// of the item that it names, as this reader's setting holds them; then the button that pays, where the line has one.
+import type { ReactNode } from 'react';
+import { itemFields } from '../modules/library/itemFields.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { entryByRef } from '../modules/library/stack.ts';
+import type { ServiceRow } from '../modules/requests/townServices.ts';
+import { Dialog } from '../ui/Dialog.tsx';
+import { ItemFieldLines } from './ItemFields.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
+
+export function ServiceDetails({ row, setting, links, foot, onClose }: { row: ServiceRow; setting: CampaignSetting; links: LinkDetails | null; /** The button that pays; left out for the GM. */ foot?: ReactNode; onClose: () => void }) {
+  const item = entryByRef(setting.items, 'item', row.item);
+  // The price stands on the button (std-18), so the book's own cost of the item is left out.
+  const fields = item && itemFields(item, { rulesSets: setting.rulesSets, cost: '' });
+  return (
+    <Dialog label={row.name} onClose={onClose}>
+      <div className="service-details">
+        {(row.per || row.ask) && <p className="service-details__quiet">{[row.per, row.ask].filter(Boolean).join(', ')}</p>}
+        {row.note && (
+          <p>
+            <LinkedNote text={row.note} home={null} links={links} />
+          </p>
+        )}
+        {fields?.paragraphs.map((paragraph, n) => (
+          <p key={n}>
+            <LinkedNote text={paragraph} home={item?.packId ?? null} links={links} />
+          </p>
+        ))}
+        {fields && <ItemFieldLines fields={fields} />}
+      </div>
+      {foot && <div className="dialog__actions">{foot}</div>}
+    </Dialog>
+  );
+}

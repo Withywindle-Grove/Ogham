@@ -4,7 +4,7 @@
 //     words, what is for sale, the purse; Leave first at the foot. ✕ leaves too.
 //   * `CounterTable`: the red band, then a row for each thing: its name opens the details, words beside it, a count, a
 //     button. On a phone the count and the button take the line under the name.
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { BookTable } from './BookTable.tsx';
 import { BookTypeScope, Dialog, SheetScope } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
@@ -64,6 +64,8 @@ export function TownCounter({ title, place, words, children, purse, acts, onLeav
 export interface CounterRow {
   key: string;
   name: string;
+  /** Small quiet words under the name: a service's unit. */
+  under?: string;
   onOpen: () => void;
   /** Beside the name: `CounterWords`, say. */
   beside: ReactNode;
@@ -82,9 +84,12 @@ export function CounterTable({ title, head, rows }: { title: string; head: reado
       wordsColumn={[0, 1]}
       className="counter-table"
       rows={rows.map((row) => [
-        <TextLink key={row.key} className="counter-table__name" label={row.name} popup onOpen={row.onOpen}>
-          {row.name}
-        </TextLink>,
+        <Fragment key={row.key}>
+          <TextLink className="counter-table__name" label={row.name} popup onOpen={row.onOpen}>
+            {row.name}
+          </TextLink>
+          {row.under && <span className="counter-table__under">{row.under}</span>}
+        </Fragment>,
         row.beside,
         row.count ?? null,
         row.act ?? null,

@@ -1,0 +1,4 @@
+- 2026-12-30 — [ui] A service whose price has two ends, or is in words, shows the book's words with no button (ours) — Why: the database takes an ask of a shop alone, so an Ask button here would send nothing — Claude — #2264
+- 2026-12-30 — [ui] A service is paid one at a time: its row has no count (ours) — Why: the picture M77 draws none — Claude — #2264
+- 2026-12-30 — [ui] A place whose lines are all hidden from players says "No services today.", the same as a place with none (ours) — Why: other words would tell that more exists (L15) — Claude — #2264
+- 2026-12-30 — [ui] The GM's list of a place's services has the players' table with the price in words and an eye at the row's end (ours; no picture draws it) — Why: M102 draws the town's list of places alone — Claude — #2264

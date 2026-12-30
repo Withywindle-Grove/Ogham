@@ -1,0 +1,85 @@
+// The services' pop-ups in a town, drawn alone for the layout checks (#2264; tests/layout/townServices.spec.ts) inside the
+// app's own wrappers, until the town's pages open them. The town is townServicesWorld.ts's. Invented names only.
+//   ?townServices=place | common   the scribe's, where Wren and Briar stand, or the common service; ?as=gm: the GM's;
+//   &lines=none|long               hidden lines alone; long names and prices;
+//   &coins=few|none|much           a purse of 5 sp, of nothing, of 999 of each coin;
+//   &read=wait|fail                the read never comes, or fails until Try again;
+//   &refuse=price|gone             the payment finds another price, or the line gone.
+import { useState } from 'react';
+import { CampaignLog } from '../app/campaignLog.tsx';
+import { GmTownServices } from '../app/GmTownServices.tsx';
+import { TownServices } from '../app/TownServices.tsx';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { ScenePopUpScope } from '../ui/Dialog.tsx';
+import { BookToasts, ToastHost } from '../ui/ToastHost.tsx';
+import type { FakeWorld } from './fakeDb.ts';
+import { addTownServices, BONES, SCRIBE, type ServiceLines } from './townServicesWorld.ts';
+
+const REFUSALS = {
+  gone: { code: 'GR427', message: "That isn't here now. You paid nothing." },
+  price: { code: 'GR426', message: 'The price is different now. You paid nothing.', details: '{"price": {"gp": 7}}' },
+};
+const COINS = { few: { sp: 5 }, none: {}, much: { gp: 999, sp: 999, cp: 999 } };
+const READS = ['town_services_for_players', 'town_services_for_gm'];
+
+export interface TownServicesSceneProps {
+  db: Db;
+  campaignId: string;
+  townId: string;
+  placeKey: string;
+  wren: string;
+  sam: string;
+  /** Set: the GM's pop-up is drawn. */
+  gm: string | null;
+}
+
+/** Adds the town by the page's address, and signs Wren's player or the GM in. */
+export async function townServicesScene(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, query: URLSearchParams): Promise<Omit<TownServicesSceneProps, 'db'>> {
+  const lines = query.get('lines') as ServiceLines;
+  const coins = COINS[query.get('coins') as keyof typeof COINS];
+  const { townId } = await addTownServices(world, people, lines, { ...(coins ? { coins } : {}), long: lines === 'long' });
+  const gm = query.get('as') === 'gm' ? people.gm : null;
+  world.signInAs(gm ?? people.sam);
+  const read = query.get('read');
+  const refused = REFUSALS[query.get('refuse') as keyof typeof REFUSALS];
+  const page = window as unknown as { __serviceReads?: boolean };
+  const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+  Object.assign(world.db, {
+    rpc: (name: string, args?: unknown) => {
+      if (READS.includes(name) && read === 'wait') return new Promise(() => undefined);
+      // `window.__serviceReads = true` lets the next read through.
+      if (READS.includes(name) && read === 'fail' && !page.__serviceReads) return Promise.resolve({ data: null, error: { message: 'no answer' } });
+      return name === 'pay_town_service' && refused ? Promise.resolve({ data: null, error: refused }) : rpc(name, args);
+    },
+  });
+  return { campaignId: people.campaign, townId, placeKey: query.get('townServices') === 'common' ? BONES : SCRIBE, wren: people.wren, sam: people.sam, gm };
+}
+
+export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam, gm }: TownServicesSceneProps) {
+  const [open, setOpen] = useState(true);
+  const user = { id: gm ?? sam, roles: { [campaignId]: gm ? 'gm' : 'player' } } as CurrentUser;
+  const onClose = () => setOpen(false);
+  const place = placeKey === SCRIBE ? { id: null, packId: 'pack-eel-market', entryId: 'ink-house' } : null;
+  return (
+    <ToastHost>
+      <BookToasts>
+        <CampaignLog db={db} user={user} campaignId={campaignId}>
+          <ScenePopUpScope.Provider value>
+            <BookFaces>
+              <main>
+                <h1>Eel Market</h1>
+                <button type="button" className="button-secondary" onClick={() => setOpen(true)}>
+                  Open the services
+                </button>
+                {open && gm && <GmTownServices db={db} user={user} campaignId={campaignId} townId={townId} at={{ key: placeKey, name: place ? '7. The Ink House' : 'Bone reading', place }} onClose={onClose} />}
+                {open && !gm && <TownServices db={db} user={user} campaignId={campaignId} townId={townId} placeKey={placeKey} character={{ id: wren, campaignId, ownerUserId: sam }} onClose={onClose} />}
+              </main>
+            </BookFaces>
+          </ScenePopUpScope.Provider>
+        </CampaignLog>
+      </BookToasts>
+    </ToastHost>
+  );
+}

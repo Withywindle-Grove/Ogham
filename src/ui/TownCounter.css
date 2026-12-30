@@ -76,6 +76,11 @@
   overflow-wrap: anywhere;
 }
 
+.counter-table__under {
+  display: block;
+  color: var(--muted);
+}
+
 .counter-table .counter-table__count,
 .counter-table .counter-table__act {
   inline-size: 0;
@@ -125,6 +130,11 @@
   .counter-table .counter-table__count,
   .counter-table .counter-table__act {
     inline-size: auto;
+  }
+
+  /* A long price breaks between two coins in its button. */
+  .counter-table.book-table--stack td.counter-table__act {
+    white-space: normal;
   }
 
   .counter-table td:empty {

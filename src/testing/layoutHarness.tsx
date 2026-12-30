@@ -5470,6 +5470,15 @@ if (playersMap) {
       <TownShopScene db={harnessDb(world.db)} {...shop} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('townServices')) {
+  // The services in a town, the player's and the GM's pop-up (#2264; townServicesScenes.tsx), alone until the town's pages open them.
+  const { TownServicesScene, townServicesScene } = await import('./townServicesScenes.tsx');
+  const services = await townServicesScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownServicesScene db={harnessDb(world.db)} {...services} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('powerSheet')) {
   // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
   const { PowerSheetScene } = await import('./powerSheetScenes.tsx');

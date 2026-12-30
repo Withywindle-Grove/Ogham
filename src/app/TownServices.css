@@ -1,0 +1,39 @@
+/* The services at a place of a town (#2264, M77): its few lines of its own; the frame and the table are the counter's
+   (src/ui/TownCounter.css). Tokens only. */
+.town-services__none,
+.service-details__quiet {
+  color: var(--muted);
+}
+
+/* The book's words of a price that is an Ask wrap in their column. */
+.town-services__ask {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.not-read,
+.service-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.service-details > * {
+  margin: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The GM's row: the eye after the price, at the row's end. */
+.town-services__eye {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* On a phone the eye stays on its row's line, in a column of its own. */
+@container (max-width: 34em) {
+  .gm-services .counter-table.book-table--stack tr {
+    grid-template-columns: minmax(0, 10fr) minmax(0, 7fr) calc(var(--tap) + var(--space-2));
+  }
+}
