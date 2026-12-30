@@ -123,6 +123,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `town_nights` | the GM, and each player their own | — | an undo | — |
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `town_rest_gains` | the GM, and each player their own | — | an undo | — |
+| `town_rests` | the GM, and each player their own | — | an undo | — |
 | `town_room_shares` | the GM, who shares and who pays | — | an undo | — |
 | `town_rooms` | the GM, and each player their own | — | an undo | — |
 | `town_shop_marks` | the GM reads | — | an undo by the GM | — |

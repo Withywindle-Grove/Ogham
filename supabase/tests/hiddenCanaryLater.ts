@@ -55,6 +55,7 @@ import { loadMoneyChanger } from '../../src/modules/requests/moneyChanger.ts';
 import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/modules/requests/townLeftItems.ts';
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
+import { loadRest } from '../../src/modules/requests/townRest.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
@@ -161,6 +162,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
   119: { what: "the name of the way that Wren's player picked (#2275)", told: ['A'], tells: 'table lifestyle_picks, column name', gm: 'table lifestyle_picks, column name' },
   120: { what: 'the name of the day of living that is due (#2275)', told: ['A'], tells: 'table lifestyle_days, column name', gm: 'table lifestyle_days, column name' },
+  // How Wren rests there (#2273).
+  126: { what: 'a full day of rest that the pack keeps for the GM (#2273)', told: [], gm: 'table library_entry_secrets, column data' },
+  127: { what: 'what a rest gave Wren, open until they heal (#2273)', told: ['A'], tells: 'table town_rest_gains, column heal', gm: 'table town_rest_gains, column heal' },
+  128: { what: 'when the rest that Wren is in ends (#2273)', told: ['A'], tells: 'table town_rests, column ends_seconds', gm: 'table town_rests, column ends_seconds' },
   // The merchants' lines at both (#2264).
   110: { what: 'a hidden line that names an item, its eye shut (#2264)', told: [], gm: 'function town_services_for_gm' },
   111: { what: 'a hidden line that names no item, which has no eye (#2264)', told: [], gm: 'function town_services_for_gm' },
@@ -418,7 +423,8 @@ function laterPack(updated: boolean) {
             rulesSets: [
               { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
               {
-                id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime'],
+                id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime', 'betweenAdventures'],
+                betweenAdventures: { fullDayRest: { heal: '1d4', text: `Lie still by the ${mark(126)} fire.` } },
                 settlement: { services: [{ id: `cn-${idMark(98)}`, name: `The ${mark(98)} scales`, kind: 'change' }] },
                 downtime: { storedPlaces: [{ name: `The ${mark(97)} vault`, kind: 'bank' }], lifestyles: [{ name: `Way ${mark(118)}`, rate: { heron: 1 } }] },
               },
@@ -576,6 +582,14 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const ways = (await loadLifestyles(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id }))?.living?.ways ?? [];
   expect(ways.map((way) => way.name), 'the ways of living').toEqual(['Reedward']);
   must(await world.admin.from('lifestyle_picks').insert({ campaign_id: campaignId, actor_id: wren.id, way: ways[0]!.ref, name: `Picked ${mark(119)}`, picked_seconds: 0 }).select('id').single());
+  // Wren has a room and could go to rest, and the full day that the pack keeps is not there; then they are in one that ends
+  // far from now, and an earlier one gave them something (#2273).
+  const open = await loadRest(world.playerA.db as unknown as typeof db, { campaignId, who: wren.id });
+  expect([open?.rest?.sleepEnds != null, open?.rest?.fullDay], 'a sleep alone').toEqual([true, null]);
+  const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('actor_id', wren.id).is('ended_by', null).eq('undone', false).single());
+  const inTown = { campaign_id: campaignId, actor_id: wren.id, town_id };
+  const restId = must(await world.admin.from('town_rests').insert({ ...inTown, kind: 'day', began_seconds: 0, ends_seconds: numberMark(128) }).select('id').single()).id as string;
+  must(await world.admin.from('town_rest_gains').insert({ ...inTown, rest_id: restId, at_seconds: 0, what: 'day', heal: `1d4 ${mark(127)}` }).select('id').single());
   // A day on, the purse is empty: that room's night is due, its name in the notice and in a line of Wren's player's and the
   // GM's own (#2271). Then the clock is put back.
   const clock = (await loadScene(db, campaignId))!.clock!;

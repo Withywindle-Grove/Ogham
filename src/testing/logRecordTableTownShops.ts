@@ -74,6 +74,23 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'lifestyle.payDay', names: gmReads, sentence: 'You paid the day of living due for Wren: Modest (2 heron).',
     events: [event('lifestyle.payDay', 'lifestyle_days', 'day-1', { what: 'due' }, { what: 'paidLate' }, { reason: JSON.stringify({ paid: { who: 'actor-wren', name: 'Modest', count: 1, sum: { heron: 2 } } }) })],
   },
+  // #2273: a rest in a town, from its lines' own record (the other values are the scenarios').
+  {
+    label: 'town.restHere', names: gmReads, sentence: 'You put Wren to rest for a full day.',
+    events: [event('town.restHere', 'town_rests', 'rest-1', null, { actor_id: 'actor-wren', kind: 'day' }, { reason: JSON.stringify({ rest: { who: 'actor-wren', kind: 'day' } }) })],
+  },
+  {
+    label: 'town.restUntil', names: gmReads, sentence: 'You changed when the full day of rest of Wren ends.',
+    events: [event('town.restUntil', 'town_rests', 'rest-1', { ends_seconds: 100 }, { ends_seconds: 200 }, { reason: JSON.stringify({ rest: { who: 'actor-wren' } }) })],
+  },
+  {
+    label: 'town.endRest', names: gmReads, sentence: 'You ended the rest of Wren.',
+    events: [event('town.endRest', 'town_rests', 'rest-1', { ended_by: null }, { ended_by: 'gm' }, { reason: JSON.stringify({ rest: { who: 'actor-wren' } }) })],
+  },
+  {
+    label: 'town.restNight', names: gmReads, sentence: 'Wren slept a night in the town.',
+    events: [event('town.restNight', 'town_rest_gains', 'gain-1', null, { what: 'night', heal: 1 }, { reason: JSON.stringify({ rest: { who: 'actor-wren', what: 'night' } }) })],
+  },
   // #2264: a service in a town, from the payment's own record.
   {
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',
