@@ -14,7 +14,7 @@ import { inSentence } from '../modules/expedition/moveOn.ts';
 import { hidePicture } from '../modules/expedition/pictureShows.ts';
 import { hideStillShown, loadStillShown, type LiveShow } from '../modules/expedition/stillShown.ts';
 import { loadPackUses } from '../modules/library/library.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { EyeToggle, ListRow, RowList } from '../ui/parts.tsx';
@@ -64,7 +64,7 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
   async function undo(one: StillShown, on: ChangeTarget | null) {
     const type = one.what.kind === 'row' ? hideBookRow.name : hidePicture.name;
     const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, one.campaignId, type, on) : { kind: 'nothing' });
-    if (notUndone) return show({ text: notUndone, error: true });
+    if (notUndone) return show({ text: notUndone, error: true, book: true });
     mark(one.showId, false);
     onUndone?.();
   }
@@ -77,10 +77,10 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
     setAsked((was) => new Set(was).add(one.showId));
     const done = await hideStillShown((command, input) => runCommand(registry, db, user, command, input), one);
     setAsked((was) => new Set([...was].filter((id) => id !== one.showId)));
-    if (!done.ok) return show({ text: done.message, error: true });
+    if (!done.ok) return show({ text: done.message, error: true, book: true });
     const focused = document.activeElement === button;
     mark(one.showId, true);
-    show({ text: `Hidden from ${groupWords(one.group)}`, onUndo: () => void undo(one, done.target ?? null) });
+    show({ text: `Hidden from ${groupWords(one.group)}`, book: true, onUndo: () => void undo(one, done.target ?? null) });
     if (hidden.current.size === shows.length) return onClose();
     // The row took the eye with it: the next one has the focus, so a keyboard stays in the list. On a slow device the
     // frame can come before the row has gone, so its own eye is passed over.
@@ -92,20 +92,22 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
   }
 
   return (
-    <Dialog label={STILL_SEE} onClose={onClose}>
-      <div ref={list} className="still-shown">
-        <RowList>
-          {left.map((one) => (
-            <ListRow
-              key={one.showId}
-              title={<span className="still-shown__words">{one.words}</span>}
-              sub={whereWords(one)}
-              control={<EyeToggle label={`Players see: ${one.words}`} shown={!asked.has(one.showId)} onChange={() => void hide(one)} />}
-            />
-          ))}
-        </RowList>
-      </div>
-    </Dialog>
+    <BookFacesScope.Provider value>
+      <Dialog label={STILL_SEE} onClose={onClose}>
+        <div ref={list} className="still-shown">
+          <RowList>
+            {left.map((one) => (
+              <ListRow
+                key={one.showId}
+                title={<span className="still-shown__words">{one.words}</span>}
+                sub={whereWords(one)}
+                control={<EyeToggle label={`Players see: ${one.words}`} shown={!asked.has(one.showId)} onChange={() => void hide(one)} />}
+              />
+            ))}
+          </RowList>
+        </div>
+      </Dialog>
+    </BookFacesScope.Provider>
   );
 }
 

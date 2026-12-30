@@ -6,16 +6,29 @@
 //   place to the players, with Undo; Closed reaches them; a hidden one never shows. After End expedition the town
 //   screen stands on its own where the party stayed. A setting with no settlement mode (a turn-by-turn mode only)
 //   still gets the town screen at a settlement place.
+//   The town's own page (#2246) took the panel's place in the app, so the panel is drawn alone here until #2279 takes it
+//   away; what players read of a town, and the ⋯ menu, are still the whole app's.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
+import type { GroupPlace } from '../modules/expedition/placePlay.ts';
+import { readTown } from '../modules/expedition/town.ts';
+import { loadLastPlaces } from '../modules/expedition/townPlaces.ts';
+import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
+import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
+import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting } from './campaignSetting.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
+import { GmTownParts } from './GmTownParts.tsx';
 import { openDepart, openTimeOptions, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
@@ -95,15 +108,67 @@ async function setOut(user: User, where: string) {
   await screen.findByRole('heading', { name: where });
 }
 
-/** Marks the group's place Safe in the stand-in (the place card's row went, m8b-0 delivery 5; the town still reads it). */
-async function markSafe() {
-  const row = world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
-  await world.db.from('places').update({ safety: 'safe', version: Number(row.version) }).eq('id', String(row.id));
+/** The old panel, read again after each change: the town's own page (#2246) no longer draws it, and #2279 takes it away. */
+function OldPanel({ gm, campaign }: { gm: CurrentUser; campaign: string }) {
+  const [version, setVersion] = useState(0);
+  const [read, setRead] = useState<{ row: GroupPlace; setting: CampaignSetting | null; switches: TownSwitches | null } | null>(null);
+  useEffect(() => {
+    void Promise.all([loadLastPlaces(world.db, campaign), loadCampaignSetting(world.db, gm.id, campaign), loadTownSwitches(world.db, campaign)]).then(([places, setting, switches]) => {
+      const row = places?.get(1);
+      if (row) setRead({ row, setting, switches });
+    });
+  }, [gm, campaign, version]);
+  if (!read?.row.place) return null;
+  const { row, setting, switches } = read;
+  const choices = setting ? settledChoices(setting) : {};
+  const trip = world.tables.expeditions.at(-1)!;
+  return (
+    <section aria-label="The old town panel">
+      <GmTownParts
+        db={world.db}
+        user={gm}
+        campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
+        place={read.row.place}
+        visit={row}
+        rules={readTown(setting?.rulesSets ?? [], choices)}
+        checks={(modeById(readExploration(setting?.rulesSets ?? []).modes, String(trip.mode))?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices))}
+        switches={switches}
+        offerSwitches
+        underWay={!trip.ended_at}
+        onChanged={() => setVersion((v) => v + 1)}
+      />
+    </section>
+  );
+}
+
+/** Closes the app and draws the old panel alone, where the party is. */
+async function openPanel() {
+  cleanup();
+  const campaign = String(world.tables.campaigns[0]!.id);
+  const gm = { id: String(world.tables.packs[0]!.owner_user_id), roles: { [campaign]: 'gm' } } as CurrentUser;
+  world.signInAs(gm.id);
+  render(
+    <ToastHost>
+      <OldPanel gm={gm} campaign={campaign} />
+    </ToastHost>,
+  );
   await screen.findByRole('heading', { name: 'Places in town' });
 }
 
-/** The GM's town: the place card and, under it, its places, things to do and Safety and encounters (SB2, #1669). */
-const town = () => screen.getByRole('region', { name: 'Where the party is' }).closest<HTMLElement>('[data-area="card"]')!;
+/** Marks the group's place Safe in the stand-in (the place card's row went, m8b-0 delivery 5; the town still reads it). */
+async function makeTown() {
+  const row = world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
+  await world.db.from('places').update({ safety: 'safe', version: Number(row.version) }).eq('id', String(row.id));
+}
+
+/** The place is a town, and its old panel is open. */
+async function markSafe() {
+  await makeTown();
+  await openPanel();
+}
+
+/** The old panel: the town's places, things to do and Safety and encounters (SB2, #1669). */
+const town = () => screen.getByRole('region', { name: 'The old town panel' });
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
 /** The town's place eyes, and those open (the "N of M shown" count went in #1133 B, G3). */
 const eyes = (checked?: boolean) =>
@@ -188,24 +253,22 @@ describe('the town screen (M5b step 6c)', () => {
     expect(await within(town()).findByText('Closed today.')).toBeTruthy();
   });
 
-  // Purpose (#1670): one way to the town's switch at a time: ⋯ has its row while the page draws no town, and loses it once
-  // the page draws the fact that holds it.
-  it('⋯ has Out and about today only while the page does not draw it', async () => {
-    const { gm } = table();
+  // Purpose (#1670; #2246): the town's switch always has a way: the town's own page draws no Safety and encounters, so ⋯
+  // keeps the switch's row there, and its tap turns the switch on.
+  it('⋯ has Out and about today on the town’s own page too', async () => {
+    const { gm, campaign } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
+    await makeTown();
+    await screen.findByRole('region', { name: 'Quay Gate' });
     await openTimeOptions(user);
-    const row = { name: /^Out and about today/ };
-    const menu = () => within(document.querySelector<HTMLElement>('.more-menu__panel')!);
-    expect(await menu().findByRole('button', row)).toBeTruthy();
-    await markSafe();
-    if (!document.querySelector('.more-menu__panel')) await openTimeOptions(user);
-    expect(menu().getByRole('button', { name: 'Advance time' })).toBeTruthy();
-    await waitFor(() => expect(menu().queryByRole('button', row)).toBeNull());
+    await user.click(await within(document.querySelector<HTMLElement>('.more-menu__panel')!).findByRole('button', { name: 'Out and about today: Off' }));
+    await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.out_day).toBe(true));
+    expect(await within(screen.getByRole('region', { name: 'Time' })).findByText('Out and about today')).toBeTruthy();
   });
 
   // Purpose (step 6d, sw-2; page 92 part 2, 92-6): the town screen's switch is the strip's own: On there is one Simple
-  // `town.outDay` line, the campaign keeps it, the strip shows its marker, no toast, and Off turns it off again.
+  // `town.outDay` line, the campaign keeps it, no toast, and Off turns it off again.
   it("flips Out and about today from the town screen, as the strip's ⋯ does, with no toast", async () => {
     const { gm, campaign } = table();
     const user = await openAs(gm);
@@ -216,11 +279,9 @@ describe('the town screen (M5b step 6c)', () => {
     await user.click(switchRow.getByRole('button', { name: 'On' }));
     await waitFor(() => expect(row().out_day).toBe(true));
     expect(events('town.outDay').map((e) => e.level)).toEqual(['simple']);
-    expect(await within(screen.getByRole('region', { name: 'Time' })).findByText('Out and about today')).toBeTruthy();
-    expect(screen.queryByText('Out and about today: On')).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
     await user.click(switchRow.getByRole('button', { name: 'Off' }));
     await waitFor(() => expect(row().out_day).toBe(false));
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Time' })).queryByText('Out and about today')).toBeNull());
   });
 
   // Purpose (sm-1; page 92 part 2, 92-6): lighting one half from the town screen while the other is lit puts the other
@@ -280,8 +341,9 @@ describe('the town screen (M5b step 6c)', () => {
     expect(screen.queryByRole('button', { name: /Show players/ })).toBeNull();
   });
 
-  // Purpose: after End expedition the party stays in town, and the town screen stands on its own there.
-  it('stays after End expedition, on its own', async () => {
+  // Purpose: after End expedition the party stays in town: the town's page stands there (#2246), the old panel says when
+  // its checks come due, and players still see what is shown.
+  it('stays after End expedition', async () => {
     const { gm, sam } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
@@ -289,18 +351,18 @@ describe('the town screen (M5b step 6c)', () => {
     await markSafe();
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Lantern Rest' }));
     await screen.findByText('Shown: Quay Gate and The Lantern Rest');
+    cleanup();
+    await openAs(gm);
+    await screen.findByRole('region', { name: 'Quay Gate' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
     // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
-    // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
-    // Overview; the town's places stand under its card (#1669).
+    // The town's page stays where the party stayed, its name on top.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
-    const card = await screen.findByRole('region', { name: 'Where the party is' });
-    expect(await within(town()).findByRole('group', { name: 'Places in town' })).toBeTruthy();
-    expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
-    expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
+    expect(within(await screen.findByRole('region', { name: 'Quay Gate' })).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
+    await openPanel();
     // When the checks come due opens from the ⓘ beside Encounters (#1133 rule 4, R4-48), not as a line.
     const safety = await openSafety(user);
     expect(safety.queryByText('They come due only during an expedition.')).toBeNull();
@@ -394,24 +456,19 @@ describe("the town follows its entries' options and a rules overlay (fix-town-op
     world.tables.campaign_packs.find((l) => l.id === 'link-quay')!.option_choices = choices;
   }
 
-  // Purpose: with the options off the GM's town has no "Living:" line and no valuer; with them on, both.
-  it('shows a lifestyle and a service only while their option is on', async () => {
+  // Purpose: with its option off the GM's town has no valuer; with it on, it has.
+  it('shows a service only while its option is on', async () => {
     const { gm } = optionTable({ 'living-costs': 'off', valuing: 'off' });
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    expect(within(town()).queryByText(/^Living:/)).toBeNull();
-    expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect(within(town()).queryByText('The Glass-eyed Valuer')).toBeNull();
     expect(within(town()).getByText('The Tinker’s Stall')).toBeTruthy();
     expect(eyes()).toHaveLength(3);
     expect(eyes(true)).toHaveLength(0);
 
     choose({ 'living-costs': 'on', valuing: 'on' });
-    await openAs(gm);
-    await screen.findByRole('heading', { name: 'Places in town' });
-    // Piece E of loop 5b (TC1): the cost of living is read in the place page's Overview.
-    expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Threadbare, 1 sp a day.');
+    await openPanel();
     expect(within(town()).getByText('The Glass-eyed Valuer')).toBeTruthy();
     expect(eyes()).toHaveLength(4);
     expect(eyes(true)).toHaveLength(0);

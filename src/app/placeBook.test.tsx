@@ -540,6 +540,39 @@ describe('a box’s tap', () => {
     expect(moveOn().className).toContain('raised-tile--accent');
   });
 
+  // Purpose (#2382): a point under a lead opens the treasure it names, and the lead above it opens nothing. Its eye is a
+  // button of its own beside the tap: it shows the point's words alone, and what players are sent holds nothing of the tap.
+  it('a point of a list opens its treasure or its item, with its eye beside it', async () => {
+    const blocks = [
+      { id: 'tent', lead: 'Tent', text: 'Patched with sailcloth.' },
+      { id: 'flap', list: ['The flap is tied shut.'] },
+      { id: 'inside', list: ['Inside: a barrel that smells of tar.'], tap: { hoard: 'Tar barrel' } },
+      { id: 'peg', list: ['On the peg: a key.'], tap: { item: 'iron-key' } },
+    ];
+    const user = page(await atShed({ ...SHED, gm: { text: { blocks } } }));
+    const inside = await screen.findByRole('button', { name: 'Open the treasure: Tar barrel' });
+    // The open hand after the last word stands behind a space (#2383).
+    expect(inside.closest('.book-rows__row')!.textContent.trim()).toBe('Inside: a barrel that smells of tar.');
+    expect(document.querySelectorAll('.book-rows__tap')).toHaveLength(2);
+    expect(words().querySelectorAll('button button')).toHaveLength(0);
+
+    const shows = await eye('Inside: a barrel that smells of…');
+    await user.click(shows);
+    await waitFor(() => expect(shown()).toEqual([[1, 'inside', null]]));
+    expect(isOpen(shows)).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.tables.place_row_shows[0]!.words).toEqual({ blocks: [{ list: ['Inside: a barrel that smells of tar.'] }] });
+
+    // The find is read after the words.
+    await waitFor(async () => {
+      await user.click(inside);
+      expect(screen.getByRole('dialog', { name: 'Treasure here' })).toBeTruthy();
+    });
+    await user.click(within(screen.getByRole('dialog', { name: 'Treasure here' })).getByRole('button', { name: /Close/ }));
+    await user.click(screen.getByRole('button', { name: 'Open Iron key' }));
+    expect(within(await screen.findByRole('dialog')).getByText(/Cold, and too large for the door/)).toBeTruthy();
+  });
+
   // Purpose (hard rule 10): a box that names what no attached pack has still answers its tap.
   it('says when no pack has what the box names', async () => {
     const user = page(await atShed());

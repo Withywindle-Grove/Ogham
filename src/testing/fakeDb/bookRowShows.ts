@@ -2,7 +2,7 @@
 // …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
-// mirrors: private.book_block from 20261226021542_m1_1657_place_rows_shown.sql
+// mirrors: private.book_block from 20270102000320_text_2367_marks_for_players.sql
 // mirrors: private.place_row_words from 20261226021635_scene_2092_table_titles.sql
 // mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
 // The town's rows, open to everyone (#2244), are held to it by townEyes.scenario.ts.
@@ -13,6 +13,7 @@
 // mirrors: private.special_line from 20270102000540_town_2264_services.sql
 import { stockItemOf } from '../../modules/library/packShops.ts';
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
+import { markedText } from './playerLinks.ts';
 import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
 type Row = Record<string, unknown>;
@@ -83,11 +84,13 @@ const readBlock = (raw: unknown): RuleBlock | undefined => {
   return value !== null && typeof value !== 'string' ? value.blocks[0] : undefined;
 };
 
-/** A read block as the database keeps it: its own words alone, their link marks plain. */
+/** A read block as the database keeps it: its own words alone, each link its label, the book's marks kept in its texts (#2367). */
 function kept(block: RuleBlock, plain: (words: string) => string): Row {
   const say = (words: string) => plain(words).trim();
+  const mark = (words: string) => markedText(words).trim();
   switch (block.kind) {
     case 'p':
+      return { p: mark(block.text) };
     case 'h':
     case 'source':
     case 'statLine':
@@ -95,11 +98,11 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
     case 'tableRef':
       return { tableRef: say(block.tableId) };
     case 'lead':
-      return { lead: say(block.lead), text: say(block.text) };
+      return { lead: say(block.lead), text: mark(block.text) };
     case 'list':
-      return { list: block.items.map(say), ...(block.numbered ? { numbered: true } : {}) };
+      return { list: block.items.map(mark), ...(block.numbered ? { numbered: true } : {}) };
     case 'table':
-      return { table: { title: plain(block.title), columns: block.columns.map(plain), rows: block.rows.map((r) => r.map(plain)), ...(block.die ? { die: block.die } : {}) } };
+      return { table: { title: plain(block.title), columns: block.columns.map(plain), rows: block.rows.map((r) => r.map(markedText)), ...(block.die ? { die: plain(block.die) } : {}) } };
     case 'box':
       return { ...(block.title ? { title: say(block.title) } : {}), box: block.blocks.map((b) => kept(b, plain)) };
   }
@@ -110,7 +113,7 @@ function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract
   if (block.kind === 'table') {
     const cells = block.rows[tapped];
     if (!cells) return null;
-    const from = block.die !== null || /^(roll|\d*d\d+%?)$/i.test((block.columns[0] ?? '').trim()) ? 1 : 0;
+    const from = block.die !== null || /^(roll|\d*d\d+%?)$/i.test(plain(block.columns[0] ?? '').trim()) ? 1 : 0;
     const said = cells.slice(from);
     const view = isObject(raw.table) ? raw.table.playerView : undefined;
     const title = misshapen(view, 'title') ? '' : (wordsForPlayers(isObject(view) ? view.title : undefined, plain) ?? block.title);
@@ -155,7 +158,7 @@ export function rowWords(tables: BookRowTables, place: Row, rowId: string, tappe
     if (tapped === null) return 'Pick a row of the table first.';
     const said = tappedWords(tables, place, raw, block, tapped, plain);
     if (!said) return "That row isn't in the table any more.";
-    return answer({ table: { title: plain(said.title).trim(), columns: said.columns.map(plain), rows: [said.cells.map(plain)] } });
+    return answer({ table: { title: plain(said.title).trim(), columns: said.columns.map(plain), rows: [said.cells.map(markedText)] } });
   }
   if (tapped !== null) return "That row isn't a table.";
   if (block.kind !== 'box') return answer(kept(block, plain));

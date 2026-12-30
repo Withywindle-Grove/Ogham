@@ -9,6 +9,7 @@ import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, embersAsCounts } from './Embers.tsx';
+import { StyledWords } from './BookMarks.tsx';
 import { ButtonRow } from './ButtonRow.tsx';
 import { PillStep, Stepper, TypedStepper } from './Stepper.tsx';
 
@@ -1155,7 +1156,9 @@ export function OptionRow({
   checks = 1,
   label,
   multiple = false,
+  resolved = false,
 }: {
+  /** The row's words, the book's bold, italic and underline with them (#2368). */
   name: string;
   summary: string;
   marks?: string;
@@ -1183,6 +1186,8 @@ export function OptionRow({
   notAllowedLabel?: string;
   /** One of several picks (a list where more than one is taken, dec-10 E): a checkbox to a screen reader, not a radio. */
   multiple?: boolean;
+  /** Its encounter was played and ended (#2368): grey, its words struck through, "resolved" to a screen reader, and still a tap. */
+  resolved?: boolean;
   /** Chosen. */
   selected?: boolean;
   /** The one being viewed beside its detail. */
@@ -1190,7 +1195,7 @@ export function OptionRow({
   onPick: () => void;
 }) {
   return (
-    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}`} onClick={onPick}>
+    <button type="button" role={multiple ? 'checkbox' : 'radio'} aria-label={label} aria-checked={!!selected} aria-current={current ? 'true' : undefined} className={`option-row${compact ? ' option-row--compact' : ''}${resolved ? ' option-row--resolved' : ''}`} onClick={onPick}>
       {range !== undefined && (
         <span className="option-row__range" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
           {range}
@@ -1200,10 +1205,11 @@ export function OptionRow({
       {range !== undefined && ' '}
       <span className="option-row__body">
         <span className="option-row__name">
-          {name}
+          <StyledWords>{name}</StyledWords>
           {marks && <span className="option-row__marks"> {marks}</span>}
         </span>
-        {summary && <span className="option-row__summary">{plainLinks(summary)}</span>}
+        {summary && <span className="option-row__summary"><StyledWords>{summary}</StyledWords></span>}
+        {resolved && <span className="visually-hidden">, resolved</span>}
         {notAllowed && (
           <span className="option-row__not-allowed">
             <strong>

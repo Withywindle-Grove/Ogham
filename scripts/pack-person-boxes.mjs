@@ -30,7 +30,7 @@ const wordsOf = (block) =>
 
 const escaped = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The name, whole, as written or in capitals: "Ash" is not in "full of ash". */
-const nameIn = (name) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped(name.trim())}|${escaped(name.trim().toUpperCase())})(?![\\p{L}\\p{N}])`, 'u');
+export const nameIn = (name) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped(name.trim())}|${escaped(name.trim().toUpperCase())})(?![\\p{L}\\p{N}])`, 'u');
 
 /** The notes on the people, or the creatures (`list`), with a name for players (spb-2). */
 function aliasNotes(list, people, rows) {

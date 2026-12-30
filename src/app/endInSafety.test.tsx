@@ -112,16 +112,17 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     expect(screen.queryByRole('group', { name: 'Safe or hostile' })).toBeNull();
+    // Away first: a town's page has no Move on (#2246).
+    await goTo(user, 'The Old Mill');
     // An old mark stays in the database, unread by the strip.
     await world.db.from('places').update({ safety: 'safe', version: Number(place('Quay Gate').version) }).eq('id', String(place('Quay Gate').id));
-    // Marked Safe, it is a town again, on the GM's place page (piece E of loop 5b): wait for its Overview.
-    await screen.findByRole('group', { name: 'Overview' }, { timeout: 3000 });
-    await goTo(user, 'The Old Mill');
     await goTo(user, 'Quay Gate');
+    // Marked Safe, it is a town again: the town's own page, its card named by the place.
+    await screen.findByRole('region', { name: 'Quay Gate' }, { timeout: 3000 });
     expect(screen.queryByRole('status', { name: 'Back in a safe place' })).toBeNull();
     expect(screen.queryByText(/back in a safe place/i)).toBeNull();
-    // Purpose (st-2, superseding "the main advance stays the accent"): the band's advance is never the accent.
-    expect(screen.getByRole('button', { name: 'Next part of day' }).className).not.toContain('button-primary');
+    // No button steps the clock on a town's page (#2246): ⋯ Advance time does.
+    expect(screen.queryByRole('button', { name: 'Next part of day' })).toBeNull();
   });
 
   // Purpose: End still ends at once; the summary's first line asks In a safe place?, unanswered, with no downtime offer yet.

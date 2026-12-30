@@ -21,6 +21,7 @@ import { runCommand } from '../core/commands.ts';
 import { askFor as askForCommand, chooseStay } from '../modules/requests/townRequests.ts';
 import { registry } from './services.ts';
 import { closeTip } from '../testing/buttonTip.ts';
+import { showInTown } from '../testing/showInTown.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -122,15 +123,12 @@ async function townReady(gm: string) {
   world.tables.place_pieces.push({ id: `piece-${place.id}`, campaign_id: place.campaign_id, place_id: place.id, kind: 'description', body: 'Mud streets and a lantern-lit quay.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
   // Marked Safe in the stand-in (the place card's row went, m8b-0 delivery 5; the town still reads it).
   await world.db.from('places').update({ safety: 'safe', version: Number(place.version) }).eq('id', String(place.id));
-  await screen.findByRole('heading', { name: 'Places in town' });
-  for (const name of ['The Tinker’s Stall', 'The Pelt Buyer', 'The Lantern Rest']) {
-    // Piece F: the eye is a switch on the GM's place card (TW1b).
-    // The eye opens in place, with no toast (page 92 part 2, 92-6); the first one shows the town too, with its toast.
-    await user.click(screen.getByRole('switch', { name: `Shown to players: ${name}` }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: `Shown to players: ${name}` }).getAttribute('aria-checked')).toBe('true'));
-    if (name === 'The Tinker’s Stall') await screen.findByText(`Shown: Quay Gate and ${name}`);
-  }
   cleanup();
+  await showInTown(world, gm, String(place.campaign_id), [
+    { key: 'service:buy-gear', name: 'The Tinker’s Stall', group: 'shop' },
+    { key: 'service:sell-pelts', name: 'The Pelt Buyer', group: 'shop' },
+    { key: 'lodging:the lantern rest', name: 'The Lantern Rest', group: 'lodging' },
+  ]);
 }
 
 async function playerTown(person: string) {

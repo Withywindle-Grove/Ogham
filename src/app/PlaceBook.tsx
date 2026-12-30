@@ -8,16 +8,24 @@
 // with its own eye (#2043; placePictures.tsx).
 // A row that a hazard of the place names is a trap (#1697; SB24): its name opens the trap's pop-up, which holds the row's
 // own eye, so an eye tapped in either is the same one. Nothing opens by itself when the party comes in.
-import { useMemo, useState } from 'react';
+// In a town (#2246; twn-7) the boxes of people, groups and rules leave the card for full tiles (`tiles`, bookTiles.ts):
+// drawn from here into the page's own slot, so the card and its tiles share one read of the eyes and one set of taps.
+import { useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { allParts, allPictures, bookCardOf, type BookCard, type BookCardPart } from '../modules/expedition/bookCard.ts';
-import { bookPicturesOf, bookRowsOf, showsWhole, type BookTap } from '../modules/expedition/bookRows.ts';
+import { allParts, allPictures, bookCardOf, bookRowName, type BookCard, type BookCardPart } from '../modules/expedition/bookCard.ts';
+import { bookPicturesOf, bookRowsOf, showsWhole, type BookRow, type BookTap } from '../modules/expedition/bookRows.ts';
+import { bookTilesOf, type BookTileKind } from '../modules/expedition/bookTiles.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { trapRowsOf } from '../modules/expedition/trapRows.ts';
+import { BookTile, BookTileList } from '../ui/BookTile.tsx';
+import { EyeToggle } from '../ui/parts.tsx';
 import { BookPartWords, BookRows, type BookRowEyes, type BookRowsProps } from '../ui/BookRows.tsx';
-import { useBookRowEyes } from './bookRowEyes.tsx';
+import type { BookGiving } from './bookGiving.tsx';
+import { useBookRowEyes, type BookRowEyesAt } from './bookRowEyes.tsx';
 import type { BookLinks } from '../ui/bookLinks.ts';
+import { useOpenTiles } from './openTiles.ts';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -44,15 +52,19 @@ export interface PlaceBookProps {
    * The place and the group the eyes show to; or why an eye shows nothing here (read ahead, between expeditions); or the
    * party is on its way there (#2302): which eyes are open is not known, so none is drawn on a row, and a picture's says so.
    */
-  eyes: { placeId: string; group: number } | { blocked: () => void; group: number } | { coming: () => void; group: number };
+  eyes: BookRowEyesAt | { blocked: () => void; group: number } | { coming: () => void; group: number };
   /** The screen's pop-up for a refusal. */
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
   onCreature: BookRowsProps<BookEntry>['onCreature'];
   onTable: (tableId: string, button: Element) => void;
+  /** What a tap can give (#2383); left out, no row has the sign. */
+  giving?: BookGiving;
   /** What a link in the words opens (#2355); left out, a linked name is no tap. */
   links?: BookLinks;
   traps: PlaceTraps;
+  /** A town's page: the slot of its full tiles, which place they are (what the device keeps open), and those of no row. */
+  tiles?: { slot: Element | null; place: string; more?: readonly { kind: BookTileKind; key: string; title: string; words: ReactNode }[]; /** A person's sheet is open: where their row's eye stands on it (M36). */ onSheet?: { personId: string; slot: HTMLElement } | null };
 }
 
 /** What the place's traps need: whose figures stand over the trap rules, and what a change of one does to the page. */
@@ -69,11 +81,14 @@ export interface PlaceTraps {
 
 const NO_ENTRIES: readonly BookEntry[] = [];
 
-export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, links, traps }: PlaceBookProps) {
+export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, giving, links, traps, tiles }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries), bookPicturesOf(data)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
   const trapRows = useMemo(() => trapRowsOf(data), [data]);
+  const { card: left, tiles: apart } = useMemo(() => (tiles ? bookTilesOf(card, (row) => row.id !== null && trapRows.has(row.id)) : { card, tiles: [] }), [tiles, card, trapRows]);
+  const more = tiles?.more ?? [];
+  const fold = useOpenTiles(user.id, tiles?.place ?? '', apart.length + more.length);
   /** The row whose trap is open. */
   const [open, setOpen] = useState<string | null>(null);
   const parts = allParts(card);
@@ -82,14 +97,27 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   const pictures = allPictures(card);
   const drawn = usePlacePictures({ db, user, at: { campaignId, group: eyes.group, packId }, pictures, held: 'blocked' in eyes ? eyes.blocked : 'coming' in eyes ? eyes.coming : null, explain });
 
-  if (parts.length === 0 && pictures.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   const shownEyes = 'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes;
   const trap = open === null ? undefined : trapRows.get(open);
   const trapPart = trap && partOf(card, trap.rowId);
   // A table's rows are shown one by one, each by its own eye in the text (#1657): the table as a whole has none.
   const trapEyes = trapPart && showsWhole(trapPart.row.block) ? shownEyes : null;
+  const rows = { tableEntry, pictures: drawn.pictures, eyes: shownEyes, onTap, onCreature, onTable, ...(giving && { giving }), ...(links && { links }), traps: { has: (rowId: string) => trapRows.has(rowId), onOpen: setOpen } };
+  // One alone stands open with nothing to fold it (twn-7).
+  const foldOf = (key: string) => (apart.length + more.length === 1 ? { open: true } : { open: fold.open(key), onToggle: () => fold.toggle(key) });
+  const eyeOf = (row: BookRow<BookEntry>) => {
+    const { id } = row;
+    return id !== null && shownEyes ? (
+      <span className={shownEyes.glowClass('book-tile__eye', id, null)}>
+        <EyeToggle label={`Show players: ${bookRowName(row)}`} shown={shownEyes.shown(id, null)} onChange={() => shownEyes.onToggle(id, null)} />
+      </span>
+    ) : null;
+  };
+  const sheet = tiles?.onSheet;
+  const onSheet = sheet && parts.find(({ row }) => row.tap?.kind === 'npc' && row.tap.id === sheet.personId);
   return (
     <>
+      {sheet && onSheet && createPortal(eyeOf(onSheet.row), sheet.slot)}
       {(live.failed || drawn.eyesFailed) && (
         <PictureFailed
           words={EYES_UNREAD}
@@ -99,7 +127,23 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
           }}
         />
       )}
-      <BookRows card={card} tableEntry={tableEntry} pictures={drawn.pictures} eyes={shownEyes} onTap={onTap} onCreature={onCreature} onTable={onTable} {...(links && { links })} traps={{ has: (rowId) => trapRows.has(rowId), onOpen: setOpen }} />
+      {parts.length === 0 && pictures.length === 0 ? <p className="place-page__hint">{NO_BOOK_TEXT}</p> : <BookRows card={left} {...rows} />}
+      {tiles?.slot &&
+        createPortal(
+          <BookTileList>
+            {apart.map(({ kind, key, part }) => (
+              <BookTile key={key} kind={kind} title={bookRowName(part.row)} eye={eyeOf(part.row)} {...foldOf(key)}>
+                <BookRows card={{ pictures: [], parts: [part], sections: [], sources: [] }} {...rows} inTile />
+              </BookTile>
+            ))}
+            {more.map(({ kind, key, title, words }) => (
+              <BookTile key={key} kind={kind} title={title} {...foldOf(key)}>
+                {words}
+              </BookTile>
+            ))}
+          </BookTileList>,
+          tiles.slot,
+        )}
       {trap && trapPart && (
         <TrapPopUp
           db={db}

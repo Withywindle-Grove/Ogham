@@ -1,6 +1,6 @@
-// The Link in text on the GM's place page (pw-5, 2026-11-30; spec popups-wide, #297, Seam 2; page 55, frame 55-8 A,
-// approved 2026-11-30), in a real browser on the layout page's invented river town with `&links=1`: a watch lead on
-// the card, naming the Heron Wardens and a Bog lurker (in the pack) and Captain Orla (not in it). (The fact lines left
+// The Link in text on the GM's page of a town (pw-5, 2026-11-30; spec popups-wide, #297, Seam 2; page 55, frame 55-8 A,
+// approved 2026-11-30), in a real browser on the layout page's invented river town with `&links=1`: a watch lead in
+// the watch's tile (#2246), naming the Heron Wardens and a Bog lurker (in the pack) and Captain Orla (not in it). (The fact lines left
 // the GM's page with the Knowledge sheet, #1742.) What it checks, in plain words:
 //   * each name the pack has is a link with a dotted underline in the accent, the line as thick as a control's line
 //     (ff-9; page 94, frame 94-9B, approved 2026-12-18); the name it lacks is plain words;
@@ -95,7 +95,8 @@ for (const size of [
       // line; a tap opens the entry.
       test("a watch lead's names: dotted links, 44 px taps, the line's height kept", async ({ page }) => {
         await openTown(page);
-        const watch = page.locator('.place-page__card').getByRole('group', { name: 'The watch' });
+        // The town's own page (#2246): the watch is a full tile beside the card.
+        const watch = page.locator('.town-page').getByRole('region', { name: 'The watch' });
         const line = watch.locator('p', { hasText: 'By night.' });
         // Room under the page, then the line in the middle of the window: with the one-row band (pp93-1) the 1024 px
         // page scrolls only a few px, which left the line at the window's foot and the point under a link off-screen.
@@ -104,7 +105,7 @@ for (const size of [
         await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await checkLinks(line);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.town-page')).toEqual([]);
         // The watch's own group, not the whole page: scrolled to the line, a full-page picture drew the folded strip
         // mid-page (review of PR 1381, nit 11).
         await watch.screenshot({ path: `test-results/layout-screens/link-in-text-watch-${size.width}-${scheme}.png` });

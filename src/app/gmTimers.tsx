@@ -161,7 +161,7 @@ export function ClockSide({ what, clock, onTurn }: { what: string; clock: TimerC
     const at = side.current;
     // The time is up while the focus is in the tile: it goes to the page's first tile, not to the top of the page.
     return () => {
-      if (at?.closest('.notice-tile')?.contains(document.activeElement)) at.closest('.scene-page')?.querySelector<HTMLElement>('.raised-tile')?.focus({ preventScroll: true });
+      if (at?.closest('.notice-tile')?.contains(document.activeElement)) at.closest('.scene-page, .town-page')?.querySelector<HTMLElement>('.raised-tile')?.focus({ preventScroll: true });
     };
   }, []);
   return (

@@ -3,8 +3,8 @@
 // clicked through like a person would, against the stand-in database. Invented rules only.
 //   A town mode's step is a part of the day: its main advance is Next part of day, the strip shows the part, and it
 //   moves morning → afternoon → night → the next morning, each a Simple log line.
-//   End expedition leaves the campaign in Adventure, in town, with no expedition: the strip offers the town's Next
-//   part of day and Start expedition again; Undo on its summary brings the expedition back.
+//   End expedition leaves the campaign in Adventure, in town, with no expedition: on the town's page (#2246) ⋯ offers
+//   Advance time and Start expedition again; Undo on its summary brings the expedition back.
 //   Start downtime (⋯) gives every character in play a full rest once (who went and who stayed) and switches to
 //   Downtime; Undo reverses both. End downtime (⋯) returns to Adventure.
 //   A town switch left on turns off at the next morning part, not at midnight.
@@ -17,6 +17,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openTimeOptions, startExpedition } from '../testing/depart.ts';
 import { endAtSettlement, endFromMenu, openEndCard } from '../testing/endExpedition.ts';
+import { advanceTimeAt } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -112,8 +113,9 @@ describe('time in town (M5b step 6a)', () => {
     expect(world.tables.events.filter((e) => e.type === 'time.partOfDay').map((e) => e.level)).toEqual(['simple', 'simple', 'simple']);
   });
 
-  // Purpose: End expedition leaves the campaign in Adventure with no expedition; Undo restores the expedition.
-  it('End expedition leaves the party in town, in Adventure, with Next part of day and Start expedition; Undo brings the expedition back', async () => {
+  // Purpose: End expedition leaves the campaign in Adventure with no expedition, on the town's page, where no button steps
+  // the clock (#2246) and ⋯ Advance time does; Undo restores the expedition.
+  it('End expedition leaves the party in town, in Adventure, with Advance time and Start expedition in ⋯; Undo brings the expedition back', async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
@@ -137,7 +139,7 @@ describe('time in town (M5b step 6a)', () => {
     await waitFor(() => expect(tripsUnderWay()).toHaveLength(1));
     expect(row().mode).toBe('adventure');
 
-    // End it again and close the summary: in town, the town's step and Start expedition.
+    // End it again and close the summary: in town, Advance time and Start expedition, both in ⋯.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await endFromMenu(user);
     await user.click(within(await screen.findByRole('region', { name: 'Expedition ended' })).getByRole('button', { name: 'Done' }));
@@ -145,7 +147,9 @@ describe('time in town (M5b step 6a)', () => {
     await openTimeOptions(user);
     expect(screen.getByRole('button', { name: 'Start expedition' })).toBeTruthy();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'Advance time' }));
+    expect(screen.queryByRole('button', { name: 'Advance time' })).toBeNull();
+    // A part of the day is 8 hours.
+    await user.click(await advanceTimeAt(user, 8, 'hour'));
     expect(await screen.findByRole('heading', { name: 'Market town, afternoon' })).toBeTruthy();
     expect(tripsUnderWay()).toHaveLength(0);
   });
@@ -177,9 +181,8 @@ describe('time in town (M5b step 6a)', () => {
     expect(new Set(lines.map((e) => e.request_id)).size).toBe(1);
     expect(lines.filter((e) => e.target_table === 'character_play')).toHaveLength(2);
     expect(lines.every((e) => e.level === 'simple')).toBe(true);
-    // Downtime's own moves now.
-    // (Next day, the band's one button in Downtime now, st-1; "+1 day" is gone.)
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeTruthy();
+    // On the town's page no button steps the day (#2246): ⋯ Advance time does.
+    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
 
     await user.click(within(screen.getByText('Downtime began').closest('.time-strip__end') as HTMLElement).getByRole('button', { name: 'Undo' }));

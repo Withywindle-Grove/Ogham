@@ -27,9 +27,13 @@ const NO_ROW: readonly RuleBlock['kind'][] = ['source', 'statLine'];
 /** Whether a row shows by one eye, whole: a table shows a row at a time, each by its own (#1657). */
 export const showsWhole = (block: RuleBlock): boolean => block.kind !== 'table' && block.kind !== 'tableRef';
 
-/** The blocks `aloud` is read on, and the blocks `tap` is read on (PF1). */
+/** The blocks `aloud` is read on (PF1). */
 export const ALOUD_ON: readonly RuleBlock['kind'][] = ['p', 'box'];
-export const TAP_ON: readonly RuleBlock['kind'][] = ['box', 'lead', 'p'];
+
+/** What a `tap` may do on each block it is read on (PF1); a list opens its treasure or its item, and no more (#2382). */
+const TAPS_ON: Partial<Record<RuleBlock['kind'], readonly TapKind[]>> = { box: TAP_KINDS, lead: TAP_KINDS, p: TAP_KINDS, list: ['item', 'hoard'] };
+/** The kinds of `tap` a block takes: none where a `tap` is not read. */
+export const tapsOn = (block: RuleBlock['kind']): readonly TapKind[] => TAPS_ON[block] ?? [];
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
@@ -41,13 +45,13 @@ export type TapRead = { ok: true; kind: TapKind; value: unknown } | { ok: false;
 /** Whether a person's entry is a group: a gang, a guild, a society (`group: true`, #2242). */
 export const isGroup = (person: unknown): boolean => isObject(person) && person.group === true;
 
-/** Reads a block's `tap`: exactly one key, one of TAP_KINDS (PF1). */
-export function readTap(tap: unknown): TapRead {
+/** Reads a block's `tap`: exactly one key, one of `kinds`, those its block takes (PF1). */
+export function readTap(tap: unknown, kinds: readonly TapKind[] = TAP_KINDS): TapRead {
   const keys = isObject(tap) ? Object.keys(tap) : [];
   if (keys.length === 0) return { ok: false, why: 'no key', keys };
   if (keys.length > 1) return { ok: false, why: 'two keys', keys };
   const key = keys[0]!;
-  if (!(TAP_KINDS as readonly string[]).includes(key)) return { ok: false, why: 'unknown key', keys };
+  if (!(kinds as readonly string[]).includes(key)) return { ok: false, why: 'unknown key', keys };
   return { ok: true, kind: key as TapKind, value: (tap as Record<string, unknown>)[key] };
 }
 
@@ -163,8 +167,8 @@ export function bookPicturesOf(place: Record<string, unknown>): BookRowPicture[]
  * aloud, and its tap resolved against `entries` (the pack's library entries: stat blocks, people, items) and the
  * place's own rules and hoards. A block the rule text reader leaves out is left out here too. A mark where it is not
  * read gives nothing: an id on a source, a stat line or a danger box (a `tap` with the key `fight`, as written), an id that is not lower case or that an earlier
- * block has, `aloud` off a `p` or a `box`, a `tap` off a `box`, `lead` or `p`. Marks are read on the text's own blocks,
- * never inside a box. A plain-string `gm.text` is one paragraph with no row. When the text has no `source` block and
+ * block has, `aloud` off a `p` or a `box`, a `tap` its block does not take (`tapsOn`). Marks are read on the text's own blocks, never
+ * inside a box. A plain-string `gm.text` is one paragraph with no row. When the text has no `source` block and
  * the place has a `source`, its source line comes last (srp-11). No book text: no rows.
  */
 export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entries: readonly E[]): BookRow<E>[] {
@@ -177,7 +181,7 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
     for (const raw of text.blocks) {
       const block = blockOf(raw);
       if (!block || !isObject(raw)) continue;
-      const tap = TAP_ON.includes(block.kind) && raw.tap !== undefined ? resolveTap(readTap(raw.tap), place, entries) : null;
+      const tap = raw.tap !== undefined ? resolveTap(readTap(raw.tap, tapsOn(block.kind)), place, entries) : null;
       const rawId = isWords(raw.id) ? raw.id.trim() : null;
       const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && !isDangerTap(raw.tap) ? rawId : null;
       if (rawId !== null) seen.add(rawId);

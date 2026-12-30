@@ -29,6 +29,7 @@ import { useGmPartyPage } from './gmPartyPage.tsx';
 import { GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
+import { GmTownPage } from './GmTownPage.tsx';
 import { GmTownParts } from './GmTownParts.tsx';
 import { readTown } from '../modules/expedition/town.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
@@ -408,7 +409,7 @@ export function PartyGroups({
   // A place page (and with it "Waiting for you") shows for the GM wherever the party is during an expedition, and in a
   // town between expeditions (piece E); while the read is still out it may: the strip keeps what waits out of sight
   // meanwhile (S8b).
-  useExpectPanel(gm && (loaded === null || (loaded !== 'error' && (!!loaded.expedition || [...loaded.lastPlaces.values()].some((row) => isSettlement(row.place))))));
+  useExpectPanel(gm && (loaded === null || (loaded !== 'error' && (!!loaded.expedition || (!!gmScene.value?.town?.here.size || [...loaded.lastPlaces.values()].some((row) => isSettlement(row.place)))))));
   // The players' page holds the band's facts from its first draw, its loading too, so the band's own row of them never
   // shows for a moment first (#1683).
   const claimFacts = pageFacts?.claim;
@@ -674,6 +675,28 @@ export function PartyGroups({
   );
   const pageOf = (n: number) => {
     const last = lastPlaces.get(n) ?? null;
+    const stands = expedition ? (places.get(n) ?? null) : last;
+    // In a town, and at a place in one, on an expedition or between them: the town's own page (#2246).
+    if (stands?.place && (isSettlement(stands.place) || gmScene.value?.town?.here.has(n)))
+      return (
+        <GmTownPage
+          // One group's page at a time: another group's opens nothing the first had open.
+          key={n}
+          db={db}
+          user={user}
+          campaign={campaign}
+          expeditionId={expedition?.id ?? null}
+          group={n}
+          groupLabel={split ? groupName(n) : null}
+          row={stands}
+          regionalTables={regionalTables}
+          turns={turns}
+          rules={townRules}
+          party={callerPeople}
+          foot={split ? groupActions : null}
+          onChanged={changed}
+        />
+      );
     if (!expedition && !isSettlement(last?.place)) return nowhereOf(n);
     const row = expedition ? (places.get(n) ?? null) : last;
     const searching: SearchParts | null =

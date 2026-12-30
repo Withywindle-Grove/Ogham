@@ -12,8 +12,9 @@ import type { BookTap } from '../modules/expedition/bookRows.ts';
 import type { PlaceRule } from '../modules/expedition/placeRules.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import type { GoneLog } from './bookGiving.tsx';
 import type { BookEntry } from './PlaceBook.tsx';
-import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
+import { NOT_HERE, NOT_SHOWN_YET, NOT_THERE, NOT_UNDER_WAY, refusedAt, useBookTaps, type BookDeed, type BookTaps, type Standing } from './placeBookHere.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 
 vi.mock('./services.ts', async () => {
@@ -47,12 +48,12 @@ describe('what is refused where the reader stands (#2303)', () => {
   });
 
   // Purpose (#2246): with `eyesAnywhere` an eye works reading ahead and between expeditions; everything else is refused
-  // as before.
-  it('lets a town ask for eyes that work anywhere, and changes nothing else', () => {
+  // as before, and reading ahead the words no longer say that nothing can be shown.
+  it('lets a town ask for eyes that work anywhere, and refuses the same deeds as before', () => {
     for (const standing of [HERE, AHEAD, BETWEEN, AHEAD_BETWEEN]) {
       const town = { ...standing, eyesAnywhere: true };
       expect(refusedAt(town, 'eye')).toBeNull();
-      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
+      for (const deed of ['section', 'region', 'fight', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed) === NOT_HERE ? NOT_THERE : refusedAt(standing, deed));
     }
   });
 });
@@ -84,7 +85,9 @@ beforeEach(() => {
   for (const spy of [explain, meet, openHoard, openItem, openPerson]) spy.mockReset();
 });
 
-function Host({ standing, read, cardData }: { standing: Standing; read: AtHandRead | null; cardData: Record<string, unknown> }) {
+const NOTHING_GONE: GoneLog = { events: [], destroyed: [] };
+
+function Host({ standing, read, cardData, log }: { standing: Standing; read: AtHandRead | null; cardData: Record<string, unknown>; log: GoneLog | null }) {
   const world = createFakeDb();
   const now = useBookTaps({
     db: world.db,
@@ -99,8 +102,14 @@ function Host({ standing, read, cardData }: { standing: Standing; read: AtHandRe
     packs: { card: 'pack-fen', party: 'pack-fen' },
     linked: { places: [], shown: null, onPlace: () => undefined },
     cardData,
-    hoards: { hoardNamed: (name) => (name === 'The sunken chest' ? openHoard : null), itemNamed: (id) => (id === 'reed-flute' ? openItem : null) },
-    person: { open: openPerson, close: () => undefined } as never,
+    hoards: {
+      hoardNamed: (name) => (name === 'The sunken chest' ? openHoard : null),
+      itemNamed: (id) => (id === 'reed-flute' ? openItem : null),
+      hoardGiving: (name) => (name === 'The sunken chest' ? 'toGive' : null),
+      itemGiving: (id) => (id === 'reed-flute' ? 'given' : null),
+      log,
+    },
+    person: { open: openPerson, close: () => undefined, log: null } as never,
     meeting: { meet },
     explain,
     onChanged: () => undefined,
@@ -112,11 +121,11 @@ function Host({ standing, read, cardData }: { standing: Standing; read: AtHandRe
 }
 
 /** The module alone, with a button to tap from. */
-function stand(standing: Standing, read: AtHandRead | null = READ, cardData: Record<string, unknown> = {}) {
+function stand(standing: Standing, read: AtHandRead | null = READ, cardData: Record<string, unknown> = {}, log: GoneLog | null = NOTHING_GONE) {
   render(
     <ToastHost>
       <button type="button">Box</button>
-      <Host standing={standing} read={read} cardData={cardData} />
+      <Host standing={standing} read={read} cardData={cardData} log={log} />
     </ToastHost>,
   );
   return screen.getByRole('button', { name: 'Box' });
@@ -173,6 +182,27 @@ describe('a tap on the book (#2303)', () => {
       expect(openPerson).toHaveBeenCalledTimes(1);
       expect(within(screen.getByRole('dialog', { name: 'Tin bell' })).queryByRole('button', { name: 'Give' })).toBeNull();
     }
+  });
+
+  // Purpose (#2383): what each tap can give, where the reader stands. A hoard and a thing of the place's treasure answer
+  // as the treasure does; a thing that a person holds can be given on an expedition only; a fight, a rule and a thing
+  // that nobody here has give nothing; read ahead, nothing does.
+  it('says what each tap can give, by where the reader stands', () => {
+    const read = { ...READ, entries: [...READ.entries, entry('item', 'tin-bell', 'Tin bell', {}), entry('npc', 'old-hamo', 'Old Hamo', { holds: [{ itemId: 'tin-bell', text: 'A bell on a cord' }] })] };
+    const words = { gm: { text: { blocks: [{ title: 'Old Hamo', box: [{ p: 'He mends nets.' }], tap: { npc: 'old-hamo' } }] } } };
+    const tapped = [hoard, box('reed-flute'), box('tin-bell'), box('lost-crown'), fight, { kind: 'rule', id: RULE.id, rule: RULE } as BookTap<BookEntry>];
+    const giving = (standing: Standing, log?: GoneLog | null) => {
+      cleanup();
+      stand(standing, read, words, log);
+      return tapped.map((tap) => taps.giving(tap));
+    };
+    expect(giving(HERE)).toEqual(['toGive', 'given', 'toGive', null, null, null]);
+    expect(giving(BETWEEN)).toEqual(['toGive', 'given', null, null, null, null]);
+    expect(giving(AHEAD)).toEqual([null, null, null, null, null, null]);
+    // What went is not read yet: the held thing may have gone.
+    expect(giving(HERE, null)[2]).toBe('unread');
+    // The party is on its way there: nothing can be given yet.
+    expect(giving({ ...HERE, coming: true })).toEqual(['unread', 'unread', 'unread', null, null, null]);
   });
 
   // Purpose: between expeditions an encounter and a rule say so from their box; a hoard still opens.

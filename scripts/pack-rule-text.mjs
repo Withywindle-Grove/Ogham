@@ -12,12 +12,15 @@
 //   warnings  no blocks at all ({ blocks: [] }: the app shows nothing); a source block that isn't the last; an empty title (a table's or a box's); a tableRef naming no table in
 //             this pack, and a link naming nothing in this pack (either may live in another attached pack); a link of
 //             a kind no link may name
-// A plain string is always valid; only its links are checked. Links elsewhere in a pack stay with the town check
+// And the book's bold, italic and underlined words (`[[mark:b|words]]`, #2365), in every text of the pack (styleMarkErrors):
+// a mark the app can't read, or one where none may stand, is an error.
+// A plain string is always valid; only its links and its marks are checked. Links elsewhere in a pack stay with the town check
 // (scripts/pack-town.mjs), which leaves these four fields to this one (RULE_TEXT_PATH), so nothing is said twice.
 //
 // Used by scripts/pack-format.mjs (warnings) and scripts/check-pack.mjs (errors, exit 1); tested in
 // scripts/pack-rule-text.test.mjs with invented packs.
-import { LINK_KINDS, linksIn } from '../src/modules/library/linkMarks.ts';
+import { startsUnidentified } from '../src/modules/characters/play.ts';
+import { LINK_KINDS, STYLE_KIND, STYLES, linksIn, markNodes, nodeWords, plainLinks } from '../src/modules/library/linkMarks.ts';
 import { isRuleTextBlocks, readRuleText } from '../src/modules/library/ruleText.ts';
 import { entriesWithSpread, takesAfterLevel } from './pack-spread.mjs';
 import { PART_OF } from './pack-town.mjs';
@@ -183,10 +186,83 @@ export function spreadTextFields(file) {
   ]);
 }
 
-/** Every rule text in the file, checked: `{ errors, warnings }`. */
+const STYLE_START = `[[${STYLE_KIND}`;
+/** The fields that hold a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id: words
+ * with one look of their own, or words the app compares. The app sends players such words with no mark. */
+const NO_STYLE = /^(?:name|names|title|label|lead|h|heading|group|source|columns|die|hoard|key|id|ids)$|[a-z](?:Name|Title|Id|Ids|Ref|Refs)$/;
+/** The field a path ends in ("locations[0].gm.text.blocks[2].list[1]" gives "list"). */
+const fieldOf = (path) => path.replace(/(?:\[\d+\])+$/, '').replace(/^.*\./, '');
+
+/** The true names a pack keeps from players until the GM tells them: each magic item's, and each item's that starts unidentified. */
+function trueNames(file) {
+  const rulesSets = list(file.rulesSets).filter(isObject);
+  const names = list(file.items).filter((item) => isObject(item) && startsUnidentified(item, rulesSets)).map((item) => item.name);
+  const walk = (value) => {
+    if (typeof value !== 'object' || value === null) return;
+    if (isObject(value.magicItem)) names.push(value.magicItem.name);
+    Object.values(value).forEach(walk);
+  };
+  walk(file);
+  return [...new Set(names.filter(isText).map((name) => plainLinks(name).trim()).filter(Boolean))];
+}
+
+/** Finds a name in plain words as the app hides one: any case, any spaces, either apostrophe, never inside a longer word. */
+const nameIn = (name) => new RegExp(`(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/['’]/g, "['’]").replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}_])`, 'giu');
+
+/** What is wrong with the style marks of one text, each in words; `names` the true names no mark may cut. */
+function styleFaults(text, names) {
+  const faults = [];
+  const edges = [];
+  let words = '';
+  const walk = (node, inside) => {
+    if (typeof node === 'string') {
+      const broken = node.indexOf(STYLE_START);
+      if (broken >= 0) faults.push(`"${node.slice(broken, broken + 40)}" isn't a whole mark; write [[mark:b|words]], with no ], no | and no [[ in the words but a whole link's.`);
+      words += node;
+      return;
+    }
+    if (node.kind !== STYLE_KIND) {
+      const before = words;
+      (node.holds ?? []).forEach((held) => walk(held, 'a link'));
+      words = before + nodeWords(node);
+      return;
+    }
+    const own = nodeWords(node);
+    const shown = `the mark on "${own.trim()}"`;
+    if (inside) faults.push(`${shown} stands inside ${inside}; a mark may hold a link, and neither holds a mark.`);
+    if (!STYLES.test(node.target)) faults.push(`${shown} has the letters "${node.target}"; they are b (bold), i (italic) and u (underline), each once and in that order.`);
+    if (!own.trim()) faults.push(`the mark [[mark:${node.target}|]] has no words.`);
+    else if (own !== own.trim()) faults.push(`${shown} starts or ends with a space; write the space outside the mark.`);
+    if ((node.holds ?? []).some((held) => typeof held === 'string' && held.includes('|'))) faults.push(`${shown} has a | in its words.`);
+    edges.push(words.length);
+    (node.holds ?? []).forEach((held) => walk(held, 'a mark'));
+    edges.push(words.length);
+  };
+  markNodes(text).forEach((node) => walk(node, ''));
+  for (const name of names) {
+    for (const found of words.matchAll(nameIn(name))) {
+      if (edges.some((at) => at > found.index && at < found.index + found[0].length)) faults.push(`a mark cuts the true name "${name}"; put the whole name inside one mark, or outside all.`);
+    }
+  }
+  return [...new Set(faults)];
+}
+
+/** The errors of the book's bold, italic and underlined words (#2365), in every text of the pack. */
+export function styleMarkErrors(file) {
+  if (!isObject(file)) return [];
+  const marked = Object.entries(file).flatMap(([part, value]) => stringsIn(value, part)).filter(([, text]) => text.includes(STYLE_START));
+  if (marked.length === 0) return [];
+  const names = trueNames(file);
+  return marked.flatMap(([path, text]) => [
+    ...(NO_STYLE.test(fieldOf(path)) ? [`${path}: a mark for bold, italic or underline has no place in a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id; write the words alone.`] : []),
+    ...styleFaults(text, names).map((fault) => `${path}: ${fault}`),
+  ]);
+}
+
+/** Every rule text in the file, and every style mark, checked: `{ errors, warnings }`. */
 export function ruleTextFileCheck(file) {
   const ctx = ruleTextContext(file);
-  const errors = [];
+  const errors = styleMarkErrors(file);
   const warnings = [];
   for (const [path, value] of ruleTextFields(file)) {
     const found = ruleTextCheck(value, path, ctx);

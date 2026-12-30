@@ -17,6 +17,7 @@
   --control: #8a8378; /* the edge of anything tappable (≥3:1) */
   --pill-line: var(--control); /* the edge and the lines of a joined pill (prt-8): 3:1 on the button fill and the pop-up */
   --outline: #191714; /* focus ring */
+  --give-hand: #73797f; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #6e2a1f;
   --on-accent: #ffffff;
   --warning: #7a4a00; /* always with ▲ */
@@ -416,6 +417,7 @@
     --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
     --outline: #e4dccb; /* focus ring */
+    --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
     --accent: #c9875a;
     --on-accent: #12100d;
     --warning: #f2d46b; /* always with ▲ */
@@ -543,6 +545,7 @@
   --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
   --outline: #e4dccb; /* focus ring */
+  --give-hand: #b4b9bf; /* the open hand after a text that gives treasure (#2383): 3:1 on a tile */
   --accent: #c9875a;
   --on-accent: #12100d;
   --warning: #f2d46b; /* always with ▲ */

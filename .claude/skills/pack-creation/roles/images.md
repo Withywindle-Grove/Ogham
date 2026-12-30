@@ -49,4 +49,4 @@ Lay the pictures out as [the folder a bundle is zipped from](../../../../docs/07
 
 ## Hand back
 
-The manifest, the counts per type, the pages skipped (and why), the pictures you were unsure of, and the maps without a player version.
+The manifest, the counts per type, the pages skipped (and why), the pictures you were unsure of, the maps without a player version, and the misprints ([`SKILL.md`](../SKILL.md), §5).

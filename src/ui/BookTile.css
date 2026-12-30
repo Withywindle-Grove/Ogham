@@ -1,0 +1,109 @@
+/* A full tile of a town's page (BookTile.tsx; #2246; twn-7). Tokens only: the book's own brick, thinned for the ground. */
+.book-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.book-tiles:empty {
+  display: none;
+}
+
+.book-tile {
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: var(--line-control) solid var(--book-label);
+  /* On the page's own colour, not the tile's: in the dark a link's words keep their contrast. */
+  background: color-mix(in srgb, var(--book-label) 12%, var(--page));
+}
+
+.book-tile__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.book-tile__name {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.book-tile__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+  text-align: start;
+}
+
+button.book-tile__fold {
+  cursor: pointer;
+}
+
+.book-tile__title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-tile__icon {
+  display: flex;
+  flex: none;
+}
+
+.book-tile__icon--person,
+.book-tile__icon--group {
+  color: var(--sky-plum);
+}
+
+.book-tile__icon--rule {
+  color: var(--info-3);
+}
+
+.book-tile__arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.book-tile__words {
+  padding-block-end: var(--space-2);
+}
+
+/* The card's quiet eye (BookRows.css). */
+.book-tile__eye .eye-toggle {
+  color: var(--muted);
+}
+
+.book-tile__eye .eye-toggle > svg {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+/* The words are the card's own rows, a size smaller, with no box of their own: the tile is the box. */
+.book-tile__words .book-rows {
+  font-size: var(--text-16);
+}
+
+.book-tile__words .book-rows__box:not(.book-rows__row--eye) {
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}

@@ -51,7 +51,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
-import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
+import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
@@ -2083,7 +2083,7 @@ export function createFakeDb(): FakeWorld {
       if (['time.advanceBy', 'time.partOfDay'].includes(String(tag?.type))) endSuggestions(campaign, null, 'waited', tag);
       else endSuggestions(campaign, null, 'turn', tag, true);
     }
-    if (now > from) burnLights(campaign, now, tag);
+    if (now > from) burnLights(campaign, from, now, tag);
     // Like the database (M5 step 9): an advance applies the rest choices; any move forwards ends the status timers
     // that ran out.
     if (now > from && rest) applyRests(campaign, from, rest, tag);
@@ -2130,8 +2130,20 @@ export function createFakeDb(): FakeWorld {
     fuel ? (tables.inventory_lines.find((l) => l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1 && l.source_entry_id === fuel)?.id ?? null) : null;
   // Like the database (…_keep_lit_goes_1132.sql): lights whose time ran out burn out with the clock, logged as
   // light.burnOut (Simple). None is lit again, whatever its stored Keep lit (#1132): someone taps Light.
-  const burnLights = (campaign: unknown, to: number, tag: Tag) => {
+  // A light in a town burns nothing (#2246): its start moves on with the clock, in the move's own line.
+  // mirrors: private.burn_lights from 20270102001140_town_2246_gm_page.sql
+  // mirrors: private.lights_kept_in_town from 20270102001140_town_2246_gm_page.sql
+  const keptInTown = (campaign: unknown, tag: Tag) => (light: Row): boolean => {
+    if (inTowns.settledInTown(campaign, light.actor_id)) return true;
+    const group = groupNumberOf(light.actor_id);
+    if (staysBehind(tables, light.actor_id) || !names.townOfGroup(campaign, group)) return false;
+    // A move writes its place before it moves the clock: a group whose visit this request made was on its way there.
+    const visit = townVisit(campaign, group);
+    return !tables.events.some((e) => tag?.requestId && e.request_id === tag.requestId && e.target_id === visit?.id && e.before === null);
+  };
+  const burnLights = (campaign: unknown, from: number, to: number, tag: Tag) => {
     withLightRows();
+    for (const light of tables.character_lights.filter((l) => l.campaign_id === campaign && l.lit_at !== null && l.burn_seconds !== null).filter(keptInTown(campaign, tag))) changeRow('character_lights', light, { lit_at: Number(light.lit_at) + to - from }, tag);
     const burnTag = tag ? { ...tag, type: 'light.burnOut', level: 'simple' } : tag;
     const due = tables.character_lights
       .filter((l) => l.campaign_id === campaign && l.lit_at !== null && l.burn_seconds !== null && Number(l.lit_at) + Number(l.burn_seconds) <= to)
@@ -2286,9 +2298,6 @@ export function createFakeDb(): FakeWorld {
   // Null for an entry that is not an object (the read sends none).
   const playersActionOf = (entry: unknown): Row | null =>
     entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
-  // mirrors: private.plain_link_marks from 20261113200000_players_never_get_link_ids.sql
-  const plainDeep = (value: unknown): unknown =>
-    typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
   // (pf-12e's `{ icon, words }`), nothing as ''.
   const fakeButtonText = (value: unknown): string =>
@@ -2430,7 +2439,7 @@ export function createFakeDb(): FakeWorld {
         if (r.gmOnly === true || (eye && eye.value !== true)) return [];
         const own = plainText(knownAs ?? String(place.players_name || place.name));
         const placeName = depth === 0 || !byGroup ? own : fakeShownPlaceName(campaign, group, place.pack_id, entry, own);
-        return [{ place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : plainDeep(r.text), button: fakeButtonText(r.button) }];
+        return [{ place_name: placeName, name: plainText(String(r.name)), body: r.text === undefined ? null : markedDeep(r.text), button: fakeButtonText(r.button) }];
       });
     });
   };
@@ -3792,7 +3801,7 @@ export function createFakeDb(): FakeWorld {
         const listOf = (d: Row | undefined) => {
           const kept = (d && Array.isArray(d.playerActions) ? d.playerActions : []).flatMap((a: unknown) => {
             const entry = playersActionOf(a);
-            return entry && Object.keys(entry).length > 0 ? [plainDeep(entry)] : [];
+            return entry && Object.keys(entry).length > 0 ? [markedDeep(entry)] : [];
           });
           return kept.length > 0 ? kept : null;
         };
@@ -3841,7 +3850,7 @@ export function createFakeDb(): FakeWorld {
           const itself = !!place && k.pack_id === place.pack_id && entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id);
           // The place it belongs to, when the group may know its name; else the group's own place where that holds it.
           const placeName = itself ? own : (fakeKnownEntryName(campaign, group, k.pack_id, entry) ?? (holds(place, k) ? own : ''));
-          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
+          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : markedDeep(k.body), shared_clock: Number(k.shared_clock) };
         });
       });
       return { data: rows, error: null };
@@ -6140,6 +6149,15 @@ export function createFakeDb(): FakeWorld {
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
     },
+    // mirrors: public.set_grid_feet from 20270102000250_scene_2429_square_feet.sql
+    set_grid_feet: ({ grid, feet }, tag) => {
+      const level = tables.level_grids.find((g) => g.id === grid);
+      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
+      if (level.replaced || level.undone) return raised('That map has changed since.');
+      if (!Number.isInteger(feet) || Number(feet) < 1 || Number(feet) > 1000) return raised('A square is 1 to 1000 feet.');
+      if (level.feet !== feet) changeRow('level_grids', level, { feet }, tag);
+      return copy(level);
+    },
     // mirrors: public.draw_level_grid from 20270102000620_scene_1862_drawn_grid.sql
     // Like public.draw_level_grid (#1862): a grid with no map file; a place with a live one gives that one back.
     draw_level_grid: ({ place, width, height, feet, walls = [], doors = [] }) => {
@@ -8252,8 +8270,8 @@ export function createFakeDb(): FakeWorld {
     // reader may see them in THIS campaign: the GM all of them; another member the player-facing ones (a patch's
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
-    // A player's rows follow the rule for link marks (#2103); the face of an item that starts unidentified isn't made here.
-    // mirrors: private.library_read from 20261226021540_fix_2103_link_marks_for_players.sql
+    // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
+    // mirrors: private.library_read from 20270102000580_text_2505_setting_keeps_marks.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
@@ -8264,7 +8282,9 @@ export function createFakeDb(): FakeWorld {
       const asRead = (e: Row): Row => {
         if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
         const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
-        return { ...e, name: playerLinkText(String(e.name), []), data: playerLinkMarks(e.data, open) };
+        // An unidentified item's face (data made by libraryFaces, not the row's own) is plain words, as the database gives it.
+        const face = !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
+        return { ...e, name: playerLinkText(String(e.name), []), data: face ? playerLinkMarks(e.data, []) : playerMarkedData(e.data, open) };
       };
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
@@ -9079,6 +9099,20 @@ export function createFakeDb(): FakeWorld {
             groups_meeting: ((await db.rpc('groups_meeting', { campaign: id })) as Result).data,
             // The place, the travel, the rest and the camp (ST3c, #1203), as the SQL's parts send them.
             ...(await gmPlaceParts(campaign)),
+            // The page of a town (#2246).
+            // mirrors: private.gm_scene_part_town from 20270102001140_town_2246_gm_page.sql
+            // mirrors: private.gm_scene_town_here from 20270102001140_town_2246_gm_page.sql
+            town: {
+              where: ((await db.rpc('town_whereabouts', { campaign: id })) as Result).data,
+              here: tables.party_groups.flatMap((g) => {
+                const town = g.campaign_id === campaign ? names.townOfGroup(campaign, Number(g.number)) : undefined;
+                return town ? [{ group_number: g.number, town_id: town.id }] : [];
+              }),
+              shops: [],
+              orders: [],
+              rooms: [],
+              arrival: null,
+            },
           },
         },
         error: null,
