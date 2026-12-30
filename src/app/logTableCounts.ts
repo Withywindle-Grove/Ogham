@@ -16,7 +16,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689).
 // `votes`: a vote called, ended or undone (#1686), or held by the GM, whose own line that is (#1687); a ballot has no
 // line, so none is heard. `timer`: the GM's timer (#1687). `bookRow`: what the eyes of a place's book text read
-// (#1671): a row shown or hidden, an Undo of either, and a character moved to another group (the group's record is
+// (#1671): a row shown or hidden, or readied at a place read ahead (#2388), an Undo of either, and a character moved to another group (the group's record is
 // carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo of it (#1674); the GM's log alone
 // has these lines. `pictures`: a creature's or a person's picture shown to a group (#1673): the GM's show, hide or
 // Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
@@ -33,7 +33,7 @@ export const TABLE_VERSIONS = {
   notices: new Set(['player_marks', 'hook_sends', 'calls_seen', 'hook_send_ends']),
   votes: new Set(['scene_votes', 'campaign_timers']),
   timer: new Set(['campaign_timers']),
-  bookRow: new Set(['place_row_shows', 'party_group_members']),
+  bookRow: new Set(['place_row_shows', 'place_rows_ahead', 'party_group_members']),
   bookPictures: new Set(['picture_shows', 'party_group_members']),
   magicRow: new Set(['magic_row_shows']),
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),

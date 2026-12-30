@@ -81,6 +81,9 @@ for (const [width, height] of [[1180, 820], [1440, 900], [375, 812]] as const) {
         await drawn(page, `2191-person-magic-read-ahead-${width}-${scheme}`);
         await sheet.getByRole('button', { name: 'Give', exact: true }).click();
         await expect(page.getByText("The party isn't here", { exact: false }).first()).toBeVisible();
+        // The words of every refusal while reading ahead (#2388).
+        await expect(page.getByText('Do this once the party arrives.')).toBeVisible();
+        await drawn(page, `2388-refused-read-ahead-${width}-${scheme}`);
       });
 
       // Purpose (#2191): eyes that can't be told say so in one row with Try again, and the item's own rows stay.

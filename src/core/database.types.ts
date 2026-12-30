@@ -5647,6 +5647,86 @@ export type Database = {
           },
         ]
       }
+      place_rows_ahead: {
+        Row: {
+          arrival_id: string | null
+          campaign_id: string
+          created_at: string
+          group_number: number
+          id: string
+          pack_entry_id: string
+          pack_id: string
+          replaced: boolean
+          row_id: string
+          show_id: string | null
+          table_row: number | null
+          undone: boolean
+          updated_at: string
+          waiting: boolean
+        }
+        Insert: {
+          arrival_id?: string | null
+          campaign_id: string
+          created_at?: string
+          group_number: number
+          id?: string
+          pack_entry_id: string
+          pack_id: string
+          replaced?: boolean
+          row_id: string
+          show_id?: string | null
+          table_row?: number | null
+          undone?: boolean
+          updated_at?: string
+          waiting?: boolean
+        }
+        Update: {
+          arrival_id?: string | null
+          campaign_id?: string
+          created_at?: string
+          group_number?: number
+          id?: string
+          pack_entry_id?: string
+          pack_id?: string
+          replaced?: boolean
+          row_id?: string
+          show_id?: string | null
+          table_row?: number | null
+          undone?: boolean
+          updated_at?: string
+          waiting?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "place_rows_ahead_arrival_id_fkey"
+            columns: ["arrival_id"]
+            isOneToOne: false
+            referencedRelation: "group_places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_rows_ahead_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_rows_ahead_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_rows_ahead_show_id_fkey"
+            columns: ["show_id"]
+            isOneToOne: false
+            referencedRelation: "place_row_shows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       place_rule_switches: {
         Row: {
           campaign_id: string
@@ -11863,6 +11943,19 @@ export type Database = {
               place_name: string
             }[]
           }
+      place_rows_ready: {
+        Args: {
+          campaign: string
+          pack: string
+          party_group: number
+          place_entry: string
+        }
+        Returns: {
+          row_id: string
+          table_row: number
+          waits: boolean
+        }[]
+      }
       player_tab_for_players: {
         Args: { as_player?: string; campaign: string }
         Returns: Json
@@ -11977,6 +12070,39 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "table_reads"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      ready_place_row: {
+        Args: {
+          book_row: string
+          campaign: string
+          pack: string
+          party_group: number
+          place_entry: string
+          ready_it: boolean
+          tapped_row?: number
+        }
+        Returns: {
+          arrival_id: string | null
+          campaign_id: string
+          created_at: string
+          group_number: number
+          id: string
+          pack_entry_id: string
+          pack_id: string
+          replaced: boolean
+          row_id: string
+          show_id: string | null
+          table_row: number | null
+          undone: boolean
+          updated_at: string
+          waiting: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "place_rows_ahead"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -1040,10 +1040,34 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(count()).toEqual(before);
   });
 
-  // Purpose (the driver's ruling "A", 2026-11-19): while reading ahead the eyes are drawn as LA3 draws them, and a tap
-  // on one opens a pop-up that says the party isn't there (never a disabled button); so does a tap on a danger box and
-  // on a treasure's (#1671). Nothing is written.
-  it('reading ahead, a tap on an eye, a danger box or a treasure’s explains in a pop-up and writes nothing', async () => {
+  // Purpose (#2388): reading ahead, the eye of a line opens at a tap and shuts at the next; the line waits for the party
+  // and nothing is shown. The eyes are asked for once, for the place read ahead alone.
+  it('reading ahead, a line’s eye opens and shuts, the line waits, and the eyes are read once', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const rpc = vi.spyOn(world.db, 'rpc');
+    const reads = () => rpc.mock.calls.filter(([name]) => (name as string) === 'place_rows_ready').length;
+    page(trip, row);
+    await screen.findByRole('heading', { name: 'The Anchorage', level: 2 });
+    expect(reads()).toBe(0);
+    await readAheadAt(user, /^3 The Breakwater/);
+    const card = await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
+    const eye = () => within(card).findByRole('switch', { name: /^Show players: The gap silts/ });
+    const waiting = () => world.tables.place_rows_ahead.map((r) => [r.pack_entry_id, r.group_number, r.row_id, r.waiting]);
+    expect((await eye()).getAttribute('aria-checked')).toBe('false');
+    await user.click(await eye());
+    await waitFor(() => expect(waiting()).toEqual([['breakwater', 1, 'silt', true]]));
+    expect((await eye()).getAttribute('aria-checked')).toBe('true');
+    expect([world.tables.place_row_shows, screen.queryByRole('dialog')]).toEqual([[], null]);
+    await user.click(await eye());
+    await waitFor(() => expect(waiting()).toEqual([['breakwater', 1, 'silt', false]]));
+    expect((await eye()).getAttribute('aria-checked')).toBe('false');
+    expect(reads()).toBe(1);
+  });
+
+  // Purpose (#1671, #2388): reading ahead, a tap on a danger box or on a treasure's opens a pop-up that says to do it once
+  // the party arrives (never a disabled button). Nothing is written.
+  it('reading ahead, a tap on a danger box or a treasure’s explains in a pop-up and writes nothing', async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     const count = () => ({ places: world.tables.places.length, shows: (world.tables.place_row_shows ?? []).length, lines: world.tables.events.length });
@@ -1051,11 +1075,11 @@ describe('the trail and reading ahead (SB5)', () => {
     page(trip, row);
     await readAheadAt(user, /^3 The Breakwater/);
     const card = await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
-    const eye = await within(card).findByRole('switch', { name: /^Show players: The gap silts/ });
-    for (const tap of [eye, within(card).getByRole('button', { name: 'Open the encounter: Danger' }), within(card).getByRole('button', { name: 'Open the treasure: Tin box' })]) {
+    await within(card).findByRole('switch', { name: /^Show players: The gap silts/ });
+    for (const tap of [within(card).getByRole('button', { name: 'Open the encounter: Danger' }), within(card).getByRole('button', { name: 'Open the treasure: Tin box' })]) {
       await user.click(tap);
       const why = await screen.findByRole('dialog', { name: "The party isn't here" });
-      expect(within(why).getByText("You're reading ahead. Show and change what is here once the party arrives.")).toBeTruthy();
+      expect(within(why).getByText('Do this once the party arrives.')).toBeTruthy();
       await user.click(within(why).getByRole('button', { name: /Close/ }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull());
     }
@@ -1503,9 +1527,9 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(world.tables.group_places).toHaveLength(visits + 1);
   });
 
-  // Purpose: at a Location the party was at before, every eye is closed while it is read ahead, even one of a row shown on
-  // that earlier visit.
-  it('a Location visited before is read ahead with its eyes closed', async () => {
+  // Purpose (#2388): at a Location the party was at before, the eye of a line shown on that visit stands open while it is
+  // read ahead, for players read the line still; a tap shuts it and hides the line at once.
+  it('a Location visited before is read ahead with the eyes of its shown lines open, and a tap hides one', async () => {
     const user = userEvent.setup();
     const first = await partyAt(BREAKWATER);
     const shown = await runCommand(registry, world.db, gm(), showBookRow, { campaignId: campaign, placeId: first.row.placeId!, group: 1, rowId: 'silt' });
@@ -1513,7 +1537,11 @@ describe('the trail and reading ahead (SB5)', () => {
     const { trip, row } = await partyAt(ANCHORAGE, first.trip);
     page(trip, row);
     await readAheadAt(user, /^3 The Breakwater/);
-    expect((await screen.findByRole('switch', { name: /^Show players: The gap silts/ })).getAttribute('aria-checked')).toBe('false');
+    const eye = await screen.findByRole('switch', { name: /^Show players: The gap silts/ });
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    await user.click(eye);
+    await waitFor(() => expect(world.tables.place_row_shows.map((s) => [s.row_id, s.shown])).toEqual([['silt', false]]));
+    expect(eye.getAttribute('aria-checked')).toBe('false');
   });
 
   // Purpose: reading ahead ends when the party moves (here, or on another device): the page is the party's again.

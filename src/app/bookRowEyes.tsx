@@ -1,5 +1,7 @@
 // The eyes of one place's rows of book text for one group: which are open, and a tap that shows or hides one (place.showRow,
 // place.hideRow). Used by the place's book text (PlaceBook.tsx). Read again when a row's show, its Undo or a group's members change.
+// At a place read ahead (#2388) an open eye waits for the group's arrival, when the database shows the row and its hidden
+// ways; a row that the group read on an earlier visit stands open too, and its shut eye hides it, its ways with it.
 // A row that describes a hidden way shows and hides that way with it (#2437, lineWays.ts): the row first, then the way.
 // When the way fails, the row stays as it now is, the pop-up says so, and the next tap tries the way alone, once: the tap
 // after that turns the eye again, so that a way that always fails never holds a row open.
@@ -7,6 +9,7 @@ import { useRef } from 'react';
 import { failed as refused, ok, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { hideBookRow, loadBookRowEyes, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { loadRowsAhead, readyBookRow, unreadyBookRow } from '../modules/expedition/rowsAhead.ts';
 import type { BookRowEyes } from '../ui/BookRows.tsx';
 import { onScreen, tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -23,8 +26,9 @@ export const WAY_LEFT = {
   hidden: { title: 'Players still have the hidden way', why: 'This line is hidden, but the way isn’t. Tap the eye to try again.' },
 } as const;
 
+/** The place whose eyes these are for a group: the campaign's own, or null for the book's place read ahead. */
 export interface BookRowEyesAt {
-  placeId: string;
+  placeId: string | null;
   group: number;
 }
 
@@ -35,27 +39,42 @@ export function useBookRowEyes({ db, user, campaignId, at, book, explain }: { db
   const left = useRef(new Map<string, boolean>());
   /** One row's ways after another's: two rows may describe one way. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  /** Of a place read ahead: the open eyes whose row the group reads already. */
+  const read = useRef<ReadonlySet<string>>(new Set());
+  const here = ({ placeId, group }: BookRowEyesAt) => `${placeId ?? `ahead:${book.packId}/${book.entryId}`}|${group}`;
+  const loadAhead = async (group: number) => {
+    const rows = await loadRowsAhead(db, { campaignId, ...book, group });
+    if (rows) read.current = new Set(rows.filter((r) => !r.waits).map((r) => eyeKey(r.rowId, r.tableRow)));
+    return rows;
+  };
   const { shown, toggle, glowClass, failed, retry } = useStoredEyes({
-    here: at && `${at.placeId}|${at.group}`,
+    here: at && here(at),
     version: useBookRowVersion(),
-    load: async () => (at && (await loadBookRowEyes(db, at.placeId, at.group)))?.map((eye) => eyeKey(eye.rowId, eye.tableRow)) ?? null,
+    load: async () => (at && (await (at.placeId === null ? loadAhead(at.group) : loadBookRowEyes(db, at.placeId, at.group))))?.map((eye) => eyeKey(eye.rowId, eye.tableRow)) ?? null,
     explain,
   });
 
   function tapRow(at: BookRowEyesAt, rowId: string, tableRow: number | null) {
-    const row = { campaignId, placeId: at.placeId, group: at.group, rowId, ...(tableRow === null ? {} : { tableRow }) };
+    const row = { campaignId, group: at.group, rowId, ...(tableRow === null ? {} : { tableRow }) };
+    const { placeId } = at;
+    const tap = (show: boolean) =>
+      placeId === null
+        ? runCommand(registry, db, user, show ? readyBookRow : unreadyBookRow, { ...row, ...book })
+        : runCommand(registry, db, user, show ? showBookRow : hideBookRow, { ...row, placeId });
     const key = eyeKey(rowId, tableRow);
     const button = tappedButton();
-    const kept = `${at.placeId}|${at.group}|${key}`;
+    const kept = `${here(at)}|${key}`;
     const again = left.current.get(kept) === (shown?.has(key) ?? false);
     left.current.delete(kept);
     let wayOnly = again;
     const send = async (show: boolean) => {
       const second = wayOnly;
       wayOnly = false;
-      const done = second ? ok(null) : await runCommand(registry, db, user, show ? showBookRow : hideBookRow, row);
+      const done = second ? ok(null) : await tap(show);
       // A table is shown a row at a time, so it is no way's line.
       if (!done.ok || tableRow !== null) return done;
+      // Read ahead, a way is shown by the arrival; only a row that players read already takes its ways along.
+      if (placeId === null && (show || !read.current.has(key))) return done;
       const settled = queue.current.then(() => settleLineWays(db, user, { campaignId, ...book, rowId }, show)).catch(() => false);
       queue.current = settled;
       if (await settled) return done;
