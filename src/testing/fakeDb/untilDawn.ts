@@ -1,9 +1,10 @@
 // The stand-in's copy of the trigger `until_dawn` on public.character_statuses and public.status_secrets (#2462): a status
 // whose unit is `dawn` ends at the next dawn from now, whatever seconds came with it. Held to the database by
 // src/testing/scenarios/endsOrStays.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.next_dawn from 20270102001000_scene_2462_ends_or_stays.sql
+// mirrors: private.next_dawn from 20270102001500_town_2421_weather.sql
 // mirrors: private.status_until_dawn from 20270102001000_scene_2462_ends_or_stays.sql
-import { nextDawn } from '../../modules/expedition/clock.ts';
+import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk, nextDawn } from '../../modules/expedition/dawnAndDusk.ts';
 import { campaignUnits } from '../../modules/expedition/play.ts';
 
 type Row = Record<string, unknown>;
@@ -15,6 +16,8 @@ export function endAtDawn(tables: Record<'campaigns' | 'campaign_clocks' | 'camp
   const settings = (tables.campaigns.find((c) => c.id === row.campaign_id)?.settings ?? null) as Row | null;
   const packs = tables.campaign_packs.filter((cp) => cp.campaign_id === row.campaign_id).map((cp) => cp.pack_id);
   const rulesSets = tables.library_entries.filter((e) => e.kind === 'rulesSet' && packs.includes(e.pack_id)).map((e) => e.data as Row);
-  row.ends_at = nextDawn(Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? 0), campaignUnits(settings, rulesSets));
+  const units = campaignUnits(settings, rulesSets);
+  const hours = dawnAndDusk(settings, readBetweenAdventures(rulesSets).time, units);
+  row.ends_at = nextDawn(Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? 0), hours, units);
   row.total_seconds = Number(row.ends_at) - began;
 }

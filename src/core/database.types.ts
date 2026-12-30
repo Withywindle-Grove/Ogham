@@ -9284,7 +9284,7 @@ export type Database = {
           created_at: string
           entered_at: string
           entered_by: string | null
-          expedition_id: string
+          expedition_id: string | null
           icon: string | null
           id: string
           period: number
@@ -9303,7 +9303,7 @@ export type Database = {
           created_at?: string
           entered_at?: string
           entered_by?: string | null
-          expedition_id: string
+          expedition_id?: string | null
           icon?: string | null
           id?: string
           period: number
@@ -9322,7 +9322,7 @@ export type Database = {
           created_at?: string
           entered_at?: string
           entered_by?: string | null
-          expedition_id?: string
+          expedition_id?: string | null
           icon?: string | null
           id?: string
           period?: number
@@ -11997,7 +11997,7 @@ export type Database = {
           created_at: string
           entered_at: string
           entered_by: string | null
-          expedition_id: string
+          expedition_id: string | null
           icon: string | null
           id: string
           period: number
@@ -12513,7 +12513,7 @@ export type Database = {
           created_at: string
           entered_at: string
           entered_by: string | null
-          expedition_id: string
+          expedition_id: string | null
           icon: string | null
           id: string
           period: number

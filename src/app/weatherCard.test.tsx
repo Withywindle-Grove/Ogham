@@ -255,6 +255,33 @@ describe("the players' weather roll (M5b)", () => {
     await waitFor(() => expect(result.current.view.kind).toBe('none'));
   });
 
+  // Purpose (#2421): what the page of a town reads for its Weather tile: with no expedition the day's weather is due there,
+  // then in, for the GM and a player; a page that is no town's reads none, and with an expedition out it is the
+  // expedition's, entered there.
+  it('in a town with no expedition the weather is due, then in; elsewhere none; with an expedition out, the expedition’s', async () => {
+    const { gm, sam, campaign } = await table();
+    const trip = world.tables.expeditions[0]!;
+    const seenBy = async (who: string, role: 'gm' | 'player', inTown: boolean) => {
+      world.signInAs(who);
+      const viewer: CurrentUser = { id: who, roles: { [campaign]: role } };
+      const { result, unmount } = renderHook(() => useWeather(world.db, viewer, campaign, 0, undefined, inTown));
+      await waitFor(() => expect(result.current.view.kind).not.toBe('loading'));
+      const { view } = result.current;
+      unmount();
+      return 'now' in view ? [view.kind, view.expeditionId, view.now.period, view.weather?.result ?? null] : [view.kind];
+    };
+    expect(await seenBy(gm, 'gm', true)).toEqual(['due', trip.id, 0, null]);
+    trip.ended_at = 0;
+    for (const [who, role] of [[gm, 'gm'], [sam, 'player']] as const) {
+      expect(await seenBy(who, role, true), role).toEqual(['due', null, 0, null]);
+      expect(await seenBy(who, role, false), role).toEqual(['none']);
+    }
+    world.signInAs(gm);
+    const { error } = await world.db.rpc('enter_weather', { campaign, expedition: null as unknown as string, period: 0, starts_at: 0, table_id: 'spring-sky', roll: '2' }).setHeader('x-grimoire-command', encodeEventTag({ type: 'weather.enter', level: 'simple', requestId: crypto.randomUUID() }));
+    expect(error).toBeNull();
+    for (const [who, role] of [[gm, 'gm'], [sam, 'player']] as const) expect(await seenBy(who, role, true), role).toEqual(['in', null, 0, 'Drizzle']);
+  });
+
   // Purpose (#2416; tsr-10): a session that starts on a day with no weather asks the GM to roll it, once.
   it('a session starts and the day has no weather: the GM is asked once', async () => {
     const { gm } = await table({ rolledBy: 'gm' });

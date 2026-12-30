@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { ringView } from '../../app/statusRings.ts';
 import { lengthOf } from '../../app/trapWords.ts';
-import { NEXT_DAWN_CASES } from '../../testing/nextDawnCases.ts';
+import { NEXT_DAWN_CASES, nextDawnSettings } from '../../testing/nextDawnCases.ts';
 import { tempHpAtLevel } from '../characters/countsLine.ts';
 import { durationWords } from '../characters/firstSpells.ts';
-import { nextDawn, timeUnits } from './clock.ts';
+import { readBetweenAdventures } from './betweenAdventures.ts';
+import { timeUnits } from './clock.ts';
+import { dawnAndDusk, nextDawn } from './dawnAndDusk.ts';
 import { readDuration } from './effects.ts';
 import { readExploration } from './modes.ts';
 import { isUntilDawn, nightEndOf, nightLengthWords, restEnd } from './nightLength.ts';
@@ -22,8 +24,10 @@ const condition = (duration: unknown) => readCondition('marsh-sight', { id: 'mar
 describe('the next dawn', () => {
   // Purpose: the app works out the same second as the database for every case of the shared list, so bonus hit points
   // "until dawn" and a status "until dawn" end together.
-  it.each(NEXT_DAWN_CASES)('$name', ({ at, ends, dayHours }) => {
-    expect(nextDawn(at * HOUR, timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: dayHours ?? 24 })) / HOUR).toBe(ends);
+  it.each(NEXT_DAWN_CASES)('$name', (c) => {
+    const settings = nextDawnSettings(c);
+    const units = timeUnits(settings.time);
+    expect(nextDawn(c.at * HOUR, dawnAndDusk(settings, readBetweenAdventures([]).time, units), units) / HOUR).toBe(c.ends);
   });
 });
 

@@ -7,7 +7,7 @@ import { updateCampaign } from '../../core/campaignCommands.ts';
 import { castSpell, setSpells } from '../../modules/characters/magicState.ts';
 import { tempHpAtLevel } from '../../modules/characters/countsLine.ts';
 import { bonusHpNow, grantBonusHp } from '../../modules/characters/hp.ts';
-import { nextDawn } from '../../modules/expedition/clock.ts';
+import { nextDawn, plainHours } from '../../modules/expedition/dawns.ts';
 import type { NightResult } from '../../modules/expedition/groupNights.ts';
 import { nightEffects, type NightEffect } from '../../modules/expedition/nightEffects.ts';
 import { nightEndOf } from '../../modules/expedition/nightLength.ts';
@@ -19,7 +19,7 @@ import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { readEntries } from '../../modules/library/entryRead.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson } from '../../modules/library/packFile.ts';
-import { NEXT_DAWN_CASES } from '../nextDawnCases.ts';
+import { NEXT_DAWN_CASES, nextDawnSettings } from '../nextDawnCases.ts';
 import { castPack } from './castPack.ts';
 import { atTheTable, HOUR, lieDown, morning, readClock, refOf, targetOf, undoFromLog } from './groupNights.scenario.ts';
 import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -75,7 +75,7 @@ async function putOn(ctx: ScenarioContext, c: CharacterHandle, data: { id: strin
 /** The trait's own way (BonusHpTake.tsx). */
 async function take(ctx: ScenarioContext, t: Table, c: CharacterHandle, length: Length) {
   const at = tempHpAtLevel({ formula: 'level', duration: LENGTHS[length] }, 3)!;
-  const ends = at.marks?.untilDawn ? { atClock: nextDawn(await now(ctx, t), units) } : at.duration === 'until rest' ? ('rest' as const) : null;
+  const ends = at.marks?.untilDawn ? { atClock: nextDawn(await now(ctx, t), plainHours(units), units) } : at.duration === 'until rest' ? ('rest' as const) : null;
   await ctx.as('gm', grantBonusHp, { character: refOf(c), amount: 3, source: { id: `gift-${length}`, name: `Gift ${length}`, ...at.marks }, ends });
 }
 
@@ -158,7 +158,7 @@ export const scenarios: Scenario[] = [
       for (const c of NEXT_DAWN_CASES) {
         const where = `${c.name} (${ctx.side})`;
         const t = await atTheMarsh(ctx);
-        if (c.dayHours) await ctx.as('gm', updateCampaign, { campaignId: t.campaign.id, settings: { time: { roundSeconds: 6, turnMinutes: 10, dayHours: c.dayHours } } });
+        if (c.dayHours || c.dawn) await ctx.as('gm', updateCampaign, { campaignId: t.campaign.id, settings: nextDawnSettings(c) });
         if (c.at > 0) await goTo(ctx, t, c.at * HOUR);
         const status = await putOn(ctx, t.ash, conditionData('dawn'));
         expect([status.endsAt! / HOUR, status.totalSeconds! / HOUR, status.unit], where).toEqual([c.ends, c.ends - c.at, 'dawn']);

@@ -80,6 +80,7 @@ import { marksOn, modifiersHidden, modifiersMoved, thingMarks, withModifiers, wr
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { endAtDawn } from './fakeDb/untilDawn.ts';
+import { weatherStepsIn } from './fakeDb/weatherSteps.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 import { mayReadPackFile } from './fakeDb/packFiles.ts';
@@ -6003,27 +6004,43 @@ export function createFakeDb(): FakeWorld {
     }
     return `No row of the weather table has ${said}. Check the roll.`;
   };
+  const weatherSteps = weatherStepsIn(tables, {
+    me,
+    isGm: isGmOf,
+    rulesSets: (campaign) => rulesSetsOf(campaign),
+    units: campaignUnits,
+    clock: (campaign) => clockNow(campaign),
+    ways: (campaign) => (groupRpcs.group_exploration!({ campaign }, null).data ?? []) as Row[],
+  });
   const weatherRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     enter_weather: (args, tag) => {
       const made = madeBy('weather_rolls', tag);
       if (made) return copy(tables.weather_rolls.find((w) => w.id === made.target_id));
       if (!isMemberOf(args.campaign)) return refused("You don't have permission to do that.");
-      if (!tables.expeditions.some((x) => x.id === args.expedition && x.campaign_id === args.campaign && x.ended_at === null && !x.undone)) {
-        return plain('The weather is entered while an expedition is under way.');
-      }
+      // In a town (#2421): the GM, or a player with a character of their own in one.
+      const trip = args.expedition ?? null;
+      const mayHere = trip === null
+        ? isGmOf(args.campaign) || tables.actors.some((a) => a.campaign_id === args.campaign && a.owner_user_id === me() && inTowns.isInTown(args.campaign, a.id))
+        : tables.expeditions.some((x) => x.id === trip && x.campaign_id === args.campaign && x.ended_at === null && !x.undone);
+      if (!mayHere) return plain('The weather is entered while an expedition is under way.');
       const settings = (tables.campaigns.find((c) => c.id === args.campaign)?.settings ?? {}) as Row;
       if (!isGmOf(args.campaign) && settings.weatherRolledBy === 'gm') return refused("You don't have permission to do that.");
+      const step = weatherSteps.due(args.campaign, trip);
+      const why = weatherSteps.refusal(args.campaign, trip, Number(args.period), step);
+      if (why) return plain(why);
+      const onTime = step?.period === Number(args.period);
       const reading = weatherRead(args.campaign, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
-      if (tables.weather_rolls.some((w) => w.expedition_id === args.expedition && w.period === args.period && !w.undone)) {
+      const period = weatherSteps.number(args.campaign, trip, Number(args.period), onTime);
+      if (tables.weather_rolls.some((w) => w.campaign_id === args.campaign && (w.expedition_id ?? null) === trip && w.period === period && !w.undone)) {
         return plain("Someone entered the weather first. It's on the card now.");
       }
       const row: Row = {
         id: newId('weather'),
         campaign_id: args.campaign,
-        expedition_id: args.expedition,
-        period: Number(args.period),
-        starts_at: Number(args.starts_at),
+        expedition_id: trip,
+        period,
+        starts_at: onTime ? step.startsAt : Number(args.starts_at),
         table_id: String(args.table_id).trim(),
         roll: String(args.roll).replace(/\s+/g, ''),
         result: reading.result,
@@ -9168,7 +9185,7 @@ export function createFakeDb(): FakeWorld {
         parts.camp_entries = camps.length ? await read(db.from('camp_entries').select('*').in('camp_id', camps.map((c) => String(c.id))).eq('undone', false).order('created_at')) : [];
         parts.travel_groups = await read(db.from('travel_groups').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false));
         parts.group_lost = await read(db.from('group_lost').select('*').eq('campaign_id', id).eq('expedition_id', trip).eq('undone', false).is('found_day', null));
-        parts.weather_rolls = await read(db.from('weather_rolls').select('*').eq('expedition_id', trip).eq('undone', false));
+        parts.weather_rolls = weatherSteps.inScene((await read(db.from('weather_rolls').select('*').eq('campaign_id', id).eq('undone', false))) as Row[], tables.expeditions.find((x) => x.id === trip) ?? null);
         parts.carrier_loads = await read(db.from('carrier_loads').select('actor_id, tier').eq('campaign_id', id));
         parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
         parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
@@ -10220,8 +10237,8 @@ class Query implements PromiseLike<Result> {
     return this;
   }
 
-  gte(column: string, value: string) {
-    this.filters.push((row) => String(row[column]) >= value);
+  gte(column: string, value: string | number) {
+    this.filters.push((row) => (typeof value === 'number' ? Number(row[column]) >= value : String(row[column]) >= value));
     return this;
   }
 
