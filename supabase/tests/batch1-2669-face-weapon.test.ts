@@ -14,8 +14,9 @@
 //   W4 The entry deleted: the GM's read still names the true category, and a player's shows `weapon`.
 //   R  The rewrite of the stored rows, replayed: a hidden line from before, in play and thrown away, shows `weapon`, its log
 //      lines too, and its name the word of `weapon` where it was the old word; a look the GM typed that is the old word
-//      stays; a line told is left as it is, and an Undo of its tell shows `weapon`, never the old word; a plain line and
-//      its log are left as they are; the GM's read of the true category is unchanged; run again, nothing changes.
+//      stays; a line told is left as it is, but for a name that is the old word, and an Undo of its tell, or a hide,
+//      shows `weapon` and its word, never the old one; a line whose name is told and magic hidden again shows `weapon` and
+//      keeps its true name; a plain line and its log are left as they are; the GM's read of the true category is unchanged; run again, nothing changes.
 //   H1 A homebrew item saved without `startsUnidentified` and with nothing else changed: a player reads it unmasked, and no
 //      player reads the log line of that save. Its Undo is refused with a reason; a save with the mark masks it again.
 //   H2 The same for a `gmOnly` list that names a part the item has not, and for an Update of a pack.
@@ -61,6 +62,8 @@ const ITEMS = [
   { id: 'pike-1', name: 'Pike of the ninth heron', category: 'magic-misc', appearsAs: 'Reed pike', weapon: ATTACK },
   { id: 'pike-2', name: 'Pike of the tenth heron', category: 'magic-misc', weapon: ATTACK, stack: 5 },
   { id: 'pike-3', name: 'Pike of the last heron', category: 'magic-misc', appearsAs: 'Long pike', weapon: ATTACK },
+  { id: 'pike-4', name: 'Pike of the drowned heron', category: 'magic-misc', weapon: ATTACK },
+  { id: 'pike-5', name: 'Misc', category: 'magic-misc', weapon: ATTACK },
   { id: 'blade-1', name: 'Blade of the still weir', category: 'magic-weapon', weapon: ATTACK },
   { id: 'odd-1', name: 'Oddity of the drowned bell', category: 'magic', appearsAs: 'Oddity', weapon: ATTACK },
   { id: 'arrow-1', name: 'Arrows of the grey eel', category: 'magic-arrows', weapon: { magicBonus: 1 } },
@@ -187,12 +190,22 @@ describe('the rewrite of the stored rows (#2669)', () => {
   it('R changes the hidden lines alone, and a second run changes nothing', async () => {
     expect(REWRITE).toMatch(/^-- The rewrite \(#2669\)\r?\ndo \$rewrite\$/);
     const [looked, thrown, told, plain] = [await pack('pike-1'), await pack('pike-1'), await pack('pike-3'), await pack('flask')];
-    const worded = must(await world.gm.db.from('inventory_lines').select('id').eq('source_entry_id', 'pike-2').eq('campaign_id', world.campaignId))[0]!.id as string;
+    const worded = (await pack('pike-2')).id;
+    // Told with no look of its own: a tell of its magic leaves its name the old word.
+    const bare = await pack('pike-4');
+    // Its true name told and its magic hidden again, then thrown away; its true name is the old word itself.
+    const named = await pack('pike-5');
+    await tell(named.id, 'name');
+    await ok(as(world.gm, untellItem, { line: refOf(await lineRow(world.gm, named.id)), fact: 'magic' }));
+    asBefore(named.id);
+    await ok(as(world.playerA, removeItem, { line: refOf(await lineRow(world.gm, named.id)), qty: 1, of: 1 }));
     const typed = await pack('pike-1');
     await ok(as(world.gm, editItemLook, { line: refOf(await lineRow(world.gm, typed.id)), appearsAs: 'Misc', noticed: '' }));
-    for (const id of [looked.id, thrown.id, told.id, worded, typed.id]) asBefore(id);
+    for (const id of [looked.id, thrown.id, told.id, worded, typed.id, bare.id]) asBefore(id);
     expect((await lineRow(world.playerA, worded)).name).toBe('Misc');
     await tell(told.id, 'magic');
+    await tell(bare.id, 'magic');
+    expect(await lineRow(world.playerA, bare.id)).toMatchObject({ category: 'magic-misc', name: 'Misc' });
     await ok(as(world.playerA, removeItem, { line: refOf(await lineRow(world.gm, thrown.id)), qty: 1, of: 1 }));
     // The old word reads as hidden to the player and as the true category to the GM, before the rewrite too.
     expect(await drawnAsWeapon(world.playerA, looked.id)).toBe(false);
@@ -224,11 +237,21 @@ describe('the rewrite of the stored rows (#2669)', () => {
     runSql(sqlTarget(), REWRITE);
     expect(await all()).toBe(once);
 
+    const removal = (await eventsOn(world.gm, named.id)).at(-1);
+    expect(removal).toMatchObject({ after: null, before: { identified: true, category: 'weapon', name: 'Misc', item_data: { category: 'weapon' } } });
+
     // An Undo of the tell from before the rewrite.
-    const tellLine = (await eventsOn(world.gm, told.id)).find((e) => e.type === 'inventory.tell');
-    await ok(as(world.gm, undoChange, { eventId: tellLine!.id as string, campaignId: world.campaignId, authorUserId: world.gm.id }));
-    expect(await categoryOf(world.playerA, told.id)).toEqual(['weapon', 'weapon']);
-    expect(await sees(world.playerA, told.id)).not.toMatch(/"misc"|magic-misc/);
+    expect(await lineRow(world.playerA, bare.id)).toMatchObject({ category: 'magic-misc', name: 'Weapon' });
+    for (const id of [told.id, bare.id]) {
+      const tellLine = (await eventsOn(world.gm, id)).find((e) => e.type === 'inventory.tell');
+      await ok(as(world.gm, undoChange, { eventId: tellLine!.id as string, campaignId: world.campaignId, authorUserId: world.gm.id }));
+      expect(await categoryOf(world.playerA, id)).toEqual(['weapon', 'weapon']);
+      expect(await sees(world.playerA, id)).not.toMatch(/"misc"|"Misc"|magic-misc/);
+    }
+    // Told and hidden again.
+    await tell(bare.id, 'magic');
+    await ok(as(world.gm, untellItem, { line: refOf(await lineRow(world.gm, bare.id)), fact: 'magic' }));
+    expect(await lineRow(world.playerA, bare.id)).toMatchObject({ category: 'weapon', name: 'Weapon' });
   });
 });
 

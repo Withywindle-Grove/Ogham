@@ -16,8 +16,8 @@
 --      public.edit_item_look: it names a line by the category the line has.)
 --   2. The stored rows, once, quietly (no new log line, no version moved): each line, in play or thrown away, that still
 --      hides such an item from players gets `weapon` in its category and in its copy's, and its name where that is the old
---      category's word; so do its log lines. A line whose magic is told is left as it is; only its log lines from when it
---      was hidden change, since an Undo of the tell brings those back. One bump of the seen stamp of each campaign changed
+--      category's word; so do its log lines. A line whose magic is told changes in its name alone, where the name is still
+--      the old category's word; and so do its log lines from when it was hidden, since an Undo of the tell brings those back. One bump of the seen stamp of each campaign changed
 --      or using such an item.
 --   3. #1636. private.split_hidden_fields: a save of an entry that takes off everything the pack hid is a change, also
 --      when the part players read stays the same; so an item saved without `startsUnidentified` is no longer masked. The
@@ -215,7 +215,7 @@ begin
 end;
 $$;
 
--- As in 20261226021541_fix_2157_link_marks_on_lines.sql, but for the face's category; the name keeps the word it had.
+-- As in 20261226021541_fix_2157_link_marks_on_lines.sql, but for the face's category.
 create or replace function public.untell_item(line uuid, facts text[], seen_version integer default null) returns integer
 language plpgsql security invoker set search_path = '' as $$
 declare
@@ -667,25 +667,27 @@ declare
   logged uuid[];
 begin
   -- A snapshot of a line (a whole row, or what one change changed) with the old category put as `weapon`, and a name that is
-  -- the old category's word as the new one's; left as it is where it shows "magic" told, or the item identified. `look`:
-  -- the line's "appears as", for a snapshot that does not hold it.
+  -- the old category's word as the new one's. Where it shows "magic" told, the name alone; an identified item only where its
+  -- true name is what was told ("magic" hidden again). `look`: the line's "appears as", for a snapshot that does not hold it.
   create or replace function pg_temp.batch1_face(s jsonb, old_face text, old_word text, new_word text, look text) returns jsonb
   language sql immutable as $face$
     select case
       when jsonb_typeof(s) is distinct from 'object' then s
-      when jsonb_typeof(s -> 'revealed_fields') = 'array' and (s -> 'revealed_fields') ? 'magic' then s
-      when s ->> 'identified' = 'true' then s
+      when s ->> 'identified' = 'true' and not coalesce((s -> 'revealed_fields') ? 'name', false) then s
+      when jsonb_typeof(s -> 'revealed_fields') = 'array' and (s -> 'revealed_fields') ? 'magic' then
+        s || case when s ->> 'name' = old_word and s ->> 'identified' = 'false' and coalesce(s ->> 'appears_as', look) = ''
+                  then jsonb_build_object('name', new_word) else '{}'::jsonb end
       else s
         || case when s ->> 'category' = old_face then '{"category": "weapon"}'::jsonb else '{}'::jsonb end
         || case when jsonb_typeof(s -> 'item_data') = 'object' and s #>> '{item_data,category}' = old_face
                 then jsonb_build_object('item_data', (s -> 'item_data') || '{"category": "weapon"}'::jsonb) else '{}'::jsonb end
-        || case when s ->> 'name' = old_word and coalesce(s ->> 'appears_as', look) = ''
+        || case when s ->> 'name' = old_word and s ->> 'identified' is distinct from 'true' and coalesce(s ->> 'appears_as', look) = ''
                 then jsonb_build_object('name', new_word) else '{}'::jsonb end
     end
   $face$;
 
   -- The lines: in play, or thrown away (their last removal's snapshot, the whole row). `covered`: its magic is hidden from
-  -- players now, under the old word. Else its magic is told, and only its old log lines may hold the old word.
+  -- players now, under the old word. Else its magic is told, and only its name and its old log lines may hold the old word.
   create temporary table batch1_lines (id uuid primary key, covered boolean, old_face text, old_word text, new_word text, look text);
   insert into batch1_lines
   select h.id, v.covered, t.old_face, private.face_name(h.campaign_id, '', t.old_face), private.face_name(h.campaign_id, '', 'weapon'), coalesce(h.appears_as, '')
@@ -719,6 +721,15 @@ begin
     returning l.campaign_id
   )
   select coalesce(array_agg(distinct c.campaign_id), '{}') into touched from changed c;
+  -- A line told, still without its true name: a tell of its magic does not name it anew, and an Undo of that tell would
+  -- show the old word beside `weapon`.
+  with changed as (
+    update public.inventory_lines l set name = b.new_word
+    from batch1_lines b
+    where l.id = b.id and not b.covered and not l.identified and l.appears_as = '' and l.name = b.old_word and b.old_word <> b.new_word
+    returning l.campaign_id
+  )
+  select touched || coalesce(array_agg(distinct c.campaign_id), '{}') into touched from changed c;
   -- realtime-ok: few rows (only the log lines of hidden magic weapons filed under another kind, a handful per campaign at most); a listening device reads the face in them, which is what it should hold.
   with fixed as (
     select e.id, pg_temp.batch1_face(e.before, b.old_face, b.old_word, b.new_word, b.look) as before,
