@@ -9517,6 +9517,28 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      ask_town_service: {
+        Args: { actor: string; campaign: string; entry_key: string; ref?: string; words?: string }
+        Returns: string
+      }
+      answer_service_ask: {
+        Args: { ask: string; price: Json; seen_version?: number }
+        Returns: string
+      }
+      buy_service_ask: {
+        Args: { ask: string; container?: string; equipped?: boolean; seen_price: Json }
+        Returns: string
+      }
+      drop_service_ask: {
+        Args: { ask: string; seen_version: number }
+        Returns: string
+      }
+      leave_for_service_ask: {
+        Args: { ask: string; line: string; seen_price: Json; seen_version?: number }
+        Returns: string
+      }
+      pay_service_ask: { Args: { ask: string; seen_price: Json }; Returns: string }
+      service_asks_for_gm: { Args: { campaign: string }; Returns: Json }
       answer_shop_sale: {
         Args: { ask: string; price: Json; seen_version?: number }
         Returns: string

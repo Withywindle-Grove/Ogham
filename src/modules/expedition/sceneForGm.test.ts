@@ -78,7 +78,10 @@ describe("the GM's card from his Scene's one read (ST3b, #1202)", () => {
     const selling = gmCardOf({ requests: [inWords, { ...asked, kind: 'shopSell', id: 'sale-1', status: 'waiting' }] });
     expect([selling.requests, selling.shopAsks.map((a) => a.id), selling.saleAsks]).toEqual([[], ['ask-3'], [{ id: 'sale-1', actorId: 'wren', name: 'Gutting knife', count: 2, shop: 'The Reed Smithy' }]]);
     const empty = gmCardOf({ requests: 'not a list' });
-    expect([empty.shopAsks, empty.saleAsks]).toEqual([[], []]);
+    // And a service that a player asks for (#2680), by its name or in their own words.
+    const serving = gmCardOf({ requests: [{ ...asked, kind: 'serviceAsk', id: 'service-2', status: 'waiting', prompt: { count: 1 }, text: 'A song' }, { ...asked, kind: 'serviceAsk', id: 'service-1', status: 'waiting', text: '' }] });
+    expect([serving.requests, serving.shopAsks, serving.saleAsks, serving.serviceAsks]).toEqual([[], [], [], [{ id: 'service-1', actorId: 'wren', name: 'Gutting knife', words: null }, { id: 'service-2', actorId: 'wren', name: '', words: 'A song' }]]);
+    expect([empty.shopAsks, empty.saleAsks, empty.serviceAsks]).toEqual([[], [], []]);
     expect([empty.ruleSwitches, empty.requests,empty.tablePins, empty.checkReveals, empty.undoneDismissals, empty.waiting, empty.met]).toEqual([[], [], [], [], [], [], []]);
   });
 });

@@ -14,6 +14,7 @@ import { SHOP_ASK_COMMANDS } from './townOrders.ts';
 import { WAKING_COMMANDS } from './townHeal.ts';
 import { REST_COMMANDS, REST_NIGHT, restSentence } from './townRest.ts';
 import { SHOP_SELL_COMMANDS } from './townSell.ts';
+import { SERVICE_ASK_COMMANDS } from './townServiceAsks.ts';
 import { TOWN_SERVICE_COMMANDS } from './townServices.ts';
 import { buyInShop } from './townShopBuy.ts';
 import { TOWN_SHOP_COMMANDS } from './townShops.ts';
@@ -39,6 +40,7 @@ export function registerRequests(registry: CommandRegistry): void {
   registry.registerKind(REST_NIGHT, { describe: restSentence });
   registry.registerKind(LEFT_TOWN, { describe: leftSentence });
   for (const command of TOWN_SERVICE_COMMANDS) registry.register(command);
+  for (const command of SERVICE_ASK_COMMANDS) registry.register(command);
   for (const command of STORED_COIN_COMMANDS) registry.register(command);
   for (const command of TOWN_LEFT_ITEM_COMMANDS) registry.register(command);
 }

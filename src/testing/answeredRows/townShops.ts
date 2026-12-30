@@ -12,6 +12,7 @@ import { healInTown, prepareInTown } from '../../modules/requests/townHeal.ts';
 import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { answerSale, askSale, dropSale, sellInShop, type Sale } from '../../modules/requests/townSell.ts';
+import { answerServiceAsk, askForService, dropServiceAsk, type ServiceAsking } from '../../modules/requests/townServiceAsks.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
 import { addShopItem, commonShop, setShopBuying, setShopPrice, setShopStock, showShopMake, merchantShop, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -171,6 +172,22 @@ function askedCup(w: RowWorld, answered: boolean): ShopAskRef {
   });
   return { id: 'ask-cup', campaignId: w.campaignId, ownerUserId: w.player.id, version: 1 };
 }
+/** The party stands in that town, whose setting has a common service of no one price (#2680). */
+function tellerToAsk(w: RowWorld): ServiceAsking {
+  const { buyer } = inTown(w);
+  Object.assign(w.fake.tables.library_entries.find((e) => e.id === 'entry-rules')!.data as object, { settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify' }] } });
+  return { buyer, key: 'service:teller', ref: 'service:teller' };
+}
+/** That service, asked for by Wren's player, and the GM named a price when it is `answered`. */
+function askedTeller(w: RowWorld, answered: boolean): ShopAskRef {
+  const { key } = tellerToAsk(w);
+  w.fake.tables.requests.push({
+    id: 'ask-teller', campaign_id: w.campaignId, group_number: 1, requester_id: w.player.id, actor_id: w.wrenId, kind: 'serviceAsk', direction: 'playerAsks', text: '', prompt: { name: 'Bone teller', count: 1 }, status: answered ? 'answered' : 'waiting',
+    answer: answered ? { kind: 'serviceAsk', price: { heron: 0 } } : null, reply: null, ready_seconds: null, closed: null, undone: false, version: 1, created_at: '2026-12-30T12:00:00Z',
+    service_ask: { town_id: 'place-market', entry_key: key, place_name: 'Bone teller', ref: key, item: null, on_item: false },
+  });
+  return { id: 'ask-teller', campaignId: w.campaignId, ownerUserId: w.player.id, version: 1 };
+}
 const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
 
 export const TOWN_SHOP_ROW_CASES: RowCase[] = [
@@ -231,4 +248,8 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player asks a shop to buy a thing', askSale, 'player', (w) => cupToSell(w, false), { table: 'requests' }),
   rowCase('the GM names a price for a thing', answerSale, 'gm', (w) => ({ ask: askedCup(w, false), price: { heron: 5 } }), { table: 'requests' }),
   rowCase('a player keeps a thing that a shop would buy', dropSale, 'player', (w) => ({ ask: askedCup(w, true) }), { table: 'requests' }),
+  rowCase('a player asks for a service', askForService, 'player', tellerToAsk, { table: 'requests' }),
+  rowCase('the GM names a price for a service', answerServiceAsk, 'gm', (w) => ({ ask: askedTeller(w, false), price: { heron: 5 } }), { table: 'requests' }),
+  rowCase('a player leaves the answer for a service', dropServiceAsk, 'player', (w) => ({ ask: askedTeller(w, true) }), { table: 'requests' }),
+  rowCase('a player pays for a service that they asked for, which is free', payForService, 'player', (w) => ({ ask: askedTeller(w, true).id, buyer: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, price: { heron: 0 } }), { table: 'requests' }),
 ];

@@ -52,6 +52,11 @@ export interface AskPurchase extends Pick<PurchaseBase, 'buyer' | 'price' | 'con
   ask: string;
 }
 
+/** The same for a line of a merchant's services that sells a thing (#2680, townServiceAsks.ts). */
+export interface ServiceAskPurchase extends Omit<AskPurchase, 'ask'> {
+  serviceAsk: string;
+}
+
 export type PurchaseOutcome = { bought: true; lineId: string } | NotBought;
 export type NotBought =
   /** `price`: the price of one now; null: the GM names it now. */
@@ -137,7 +142,7 @@ export const buyInShop = defineCommand({
   // Its Undo gives the coins back and takes the thing out, in one step, while the thing is as it came.
   undo: ['making'],
   log: 'simple',
-  target: ({ buyer }: Purchase | ServicePurchase | AskPurchase) => buyer,
+  target: ({ buyer }: Purchase | ServicePurchase | AskPurchase | ServiceAskPurchase) => buyer,
   allowed: (user: CurrentUser, buyer: Buyer) => isGm(user, buyer.campaignId) || (isMember(user, buyer.campaignId) && buyer.ownerUserId === user.id),
   wrote: (_input, done: PurchaseOutcome) => (done.bought ? { table: 'inventory_lines' as const, id: done.lineId } : null),
   run: async (db, _user, asked): Promise<CommandResult<PurchaseOutcome>> => {
@@ -147,9 +152,11 @@ export const buyInShop = defineCommand({
     const { data, error } =
       'ask' in asked
         ? await db.rpc('buy_shop_ask', { ...paid, ask: asked.ask })
-        : 'service' in asked
-          ? await db.rpc('buy_service_thing', { ...at, entry_key: asked.key, how_many: asked.count, ref: asked.service })
-          : await db.rpc('buy_in_town_shop', { ...at, entry_key: asked.key, how_many: asked.count, trade: asked.trade, make: asked.make, ref: asked.ref });
+        : 'serviceAsk' in asked
+          ? await db.rpc('buy_service_ask', { ...paid, ask: asked.serviceAsk })
+          : 'service' in asked
+            ? await db.rpc('buy_service_thing', { ...at, entry_key: asked.key, how_many: asked.count, ref: asked.service })
+            : await db.rpc('buy_in_town_shop', { ...at, entry_key: asked.key, how_many: asked.count, trade: asked.trade, make: asked.make, ref: asked.ref });
     if (!error) return ok({ bought: true, lineId: data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);

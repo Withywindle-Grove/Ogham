@@ -111,6 +111,10 @@ export interface LeaveAsk {
   /** `version`: the line as the player saw it; left out, any. */
   line: { id: string; version?: number };
 }
+/** The same for a service that was asked for (#2680, townServiceAsks.ts): `ask` is its id, and the price is the agreed one. */
+export interface LeaveForAsk extends Pick<LeaveAsk, 'buyer' | 'price' | 'line'> {
+  ask: string;
+}
 export type LeaveOutcome = { bought: true; leftId: string } | NotBought;
 
 const own = (user: CurrentUser, { campaignId, ownerUserId }: { campaignId: string; ownerUserId: string | null }) => isGm(user, campaignId) || (isMember(user, campaignId) && ownerUserId === user.id);
@@ -127,11 +131,16 @@ export const leaveItem = defineCommand({
   // Its Undo gives the coins and the item back, in one step.
   undo: ['making'],
   log: 'simple',
-  target: ({ buyer }: LeaveAsk) => buyer,
+  target: ({ buyer }: LeaveAsk | LeaveForAsk) => buyer,
   allowed: own,
   wrote: (_input, done: LeaveOutcome) => (done.bought ? { table: 'town_left_items' as const, id: done.leftId } : null),
-  run: async (db, _user, { buyer, key, ref, price, line }): Promise<CommandResult<LeaveOutcome>> => {
-    const { data, error } = await db.rpc('leave_at_town_service', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, ref, line: line.id, seen_price: price, ...(line.version === undefined ? {} : { seen_version: line.version }) });
+  run: async (db, _user, asked): Promise<CommandResult<LeaveOutcome>> => {
+    const { buyer, price, line } = asked;
+    const item = { line: line.id, seen_price: price, ...(line.version === undefined ? {} : { seen_version: line.version }) };
+    const { data, error } =
+      'ask' in asked
+        ? await db.rpc('leave_for_service_ask', { ...item, ask: asked.ask })
+        : await db.rpc('leave_at_town_service', { ...item, campaign: buyer.campaignId, actor: buyer.id, entry_key: asked.key, ref: asked.ref });
     if (!error) return ok({ bought: true, leftId: data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);

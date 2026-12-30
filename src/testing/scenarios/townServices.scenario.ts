@@ -29,6 +29,7 @@ export const scenarios: Scenario[] = [
       const line = (id: string) => `service:scribe:${id}`;
       expect(read, ctx.side).toEqual({
         name: QUILL.name,
+        asks: [],
         rows: [
           { ...plain, ref: line('letter'), name: 'A letter written', note: 'In a fair hand.', per: 'page', price: { heron: 2 } },
           { ...plain, ref: line('reading'), name: 'A letter read', price: null, ask: 'Ask the scribe' },
@@ -73,7 +74,7 @@ export const scenarios: Scenario[] = [
       const m = await atTheScribe(ctx);
       const { ash } = m.h;
       const plain = { item: null, note: '', per: '', ask: '', onItem: false, thing: false };
-      const teller = { name: TELLER.name, rows: [{ ...plain, ref: TELLER.key, name: TELLER.name, note: 'She throws the bones.', per: 'item', price: { heron: 3 } }] };
+      const teller = { name: TELLER.name, rows: [{ ...plain, ref: TELLER.key, name: TELLER.name, note: 'She throws the bones.', per: 'item', price: { heron: 3 } }], asks: [] };
       // Ash stands on the town's own page, Wren in a house.
       expect(await servicesFor(ctx, m, { at: TELLER }), ctx.side).toEqual(teller);
       expect(await servicesFor(ctx, m, { who: 'playerB', character: ash, at: TELLER }), ctx.side).toEqual(teller);

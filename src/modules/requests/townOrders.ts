@@ -16,7 +16,7 @@ import type { LogEvent, LogNames, LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { ItemCopy } from '../inventory/inventory.ts';
 import { inBrackets, isRecord, sentIn, type Buyer } from './townShopBuy.ts';
-import { isShopAsk, SHOP_ASK_WORDS } from './requests.ts';
+import { isShopAsk, SHOP_ASK_WORDS } from './townRequestKinds.ts';
 import { undone } from './townInn.ts';
 import type { Coins } from './townShops.ts';
 
@@ -102,8 +102,8 @@ const readBase = (row: Sent): AskBase => ({
 });
 const readAt = (row: Sent): AskedAt => ({ key: text(row.key), shop: text(row.shop), trade: text(row.trade), ref: text(row.ref) });
 
-/** The asks as private.shop_asks_read sends them, in the Scene's town (beside the asks to sell, which townSell.ts reads) and with a shop. Pure. */
-export const readShopAsks = (sent: unknown): ShopAsk[] => records(sent).filter((row) => row.sale !== true).map((row) => ({ ...readBase(row), at: typeof row.key === 'string' ? readAt(row) : null, here: row.here === true }));
+/** The asks as private.shop_asks_read sends them, in the Scene's town (beside the asks to sell and for a service, which townSell.ts and townServiceAsks.ts read) and with a shop. Pure. */
+export const readShopAsks = (sent: unknown): ShopAsk[] => records(sent).filter((row) => row.sale !== true && row.service !== true).map((row) => ({ ...readBase(row), at: typeof row.key === 'string' ? readAt(row) : null, here: row.here === true }));
 /** The asks as public.shop_asks_for_gm sends them. Pure. */
 export const readGmShopAsks = (sent: unknown): GmShopAsk[] =>
   records(sent).map((row) => ({ ...readBase(row), at: readAt(row), townId: text(row.town_id), itemId: text(row.item), trueName: typeof row.true_name === 'string' ? row.true_name : null, specialWork: text(row.special_work), usualPrice: coins(row.usual), made: isRecord(row.made) ? readCopy(row.made, { weight: row.made.weightCoin, details: row.made.details }) : null }));
@@ -138,13 +138,13 @@ export const waitingShopAsks = (requests: readonly Sent[]): ShopAskNotice[] =>
 
 const own = (user: CurrentUser, { campaignId, ownerUserId }: { campaignId: string; ownerUserId: string | null }) => isGm(user, campaignId) || (isMember(user, campaignId) && ownerUserId === user.id);
 
-/** What the database wrote of the ask on its lines. */
-export const askedIn = (events: readonly LogEvent[]): { who: unknown; name: string; count: number; sum: Coins | null; days: number; step: string } => {
+/** What the database wrote of the ask on its lines. `nameless`: what stands for a thing with no name. */
+export const askedIn = (events: readonly LogEvent[], nameless = 'an item'): { who: unknown; name: string; count: number; sum: Coins | null; days: number; step: string } => {
   for (const { reason } of events) {
     const said = sentIn(reason).asked;
-    if (isRecord(said)) return { who: said.who, name: text(said.name) || 'an item', count: Number(said.count), sum: coins(said.sum), days: Number(said.days), step: text(said.step) };
+    if (isRecord(said)) return { who: said.who, name: text(said.name) || nameless, count: Number(said.count), sum: coins(said.sum), days: Number(said.days), step: text(said.step) };
   }
-  return { who: undefined, name: 'an item', count: 1, sum: null, days: 0, step: '' };
+  return { who: undefined, name: nameless, count: 1, sum: null, days: 0, step: '' };
 };
 const whose = (names: LogNames, named: Parameters<LogSentence>[1]['named'], who: unknown) => named(names.characters, who, 'a character');
 const readyIn = (days: number) => (days === 0 ? 'ready now' : `ready in ${days} ${days === 1 ? 'day' : 'days'}`);

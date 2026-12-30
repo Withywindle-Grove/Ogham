@@ -5,6 +5,7 @@
 // and may withdraw it while it waits; the GM asks (Leave the dungeon's escape rolls: one per character,
 // or one for the party) and answers from Waiting for you, with Undo. Only the GM and the requester read a request
 // (everyone, when it's the party's). The answer kinds are a closed set; in M5 only Yes / No has buttons.
+import { SERVICE_ASK, SHOP_ASK, SHOP_ASK_WORDS, SHOP_SELL } from './townRequestKinds.ts';
 import { requestAnswerSentence, requestAskSentence, requestEnterSentence, requestSendSentence, requestWithdrawSentence } from './requestLog.ts';
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -13,12 +14,6 @@ import { depthModifier, depthWords, type DungeonExit, type RolledExit } from '..
 
 // `training` (the level-up loop, LU10, #832; lu-17): a player asks the GM to train for a level (training.ask makes it).
 export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'moveOn', 'training'] as const;
-/** An ask at a shop of a town, for a thing of the shop (#2261) or in the player's own words (#2262): both have their own reads and commands (townOrders.ts), and the lists here leave them out. */
-export const [SHOP_ASK, SHOP_ASK_WORDS] = ['shopAsk', 'shopAskWords'] as const;
-export const isShopAsk = (kind: unknown): boolean => kind === SHOP_ASK || kind === SHOP_ASK_WORDS;
-export const SHOP_SELL = 'shopSell';
-/** A request of a town (private.is_town_request): an ask, or a thing offered to a shop (#2263), whose reads and commands are in townSell.ts. */
-export const isTownRequest = (kind: unknown): boolean => isShopAsk(kind) || kind === SHOP_SELL;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type Direction = 'playerAsks' | 'gmAsks';
 export type RequestStatus = 'waiting' | 'answered' | 'withdrawn';
@@ -164,7 +159,7 @@ const COLUMNS = 'id, campaign_id, expedition_id, group_number, requester_id, act
  * first; `waiting` only those still waiting. Null if they couldn't be loaded.
  */
 export async function loadRequests(db: Db, campaignId: string, options: { waiting?: boolean; limit?: number } = {}): Promise<Request[] | null> {
-  let query = db.from('requests').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false).neq('kind', SHOP_ASK).neq('kind', SHOP_ASK_WORDS).neq('kind', SHOP_SELL);
+  let query = db.from('requests').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false).neq('kind', SHOP_ASK).neq('kind', SHOP_ASK_WORDS).neq('kind', SHOP_SELL).neq('kind', SERVICE_ASK);
   if (options.waiting) query = query.eq('status', 'waiting');
   const { data, error } = await query.order('created_at', { ascending: false }).limit(options.limit ?? 50);
   if (error) return null;

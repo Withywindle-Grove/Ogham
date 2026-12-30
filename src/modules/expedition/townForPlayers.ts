@@ -4,6 +4,7 @@
 // sent: a place with nothing open to the reader has no id here, and nothing says that more exists. The open words of both
 // parts are among the Scene's own (`PlayersScene.bookRows`), by the same place's id.
 import { readShopAsks, type ShopAsk } from '../requests/townOrders.ts';
+import { serviceAsksIn, type ServiceAsk } from '../requests/townServiceAsks.ts';
 import { saleAsksIn, type SaleAsk } from '../requests/townSell.ts';
 import { readPlayersRules, type PlayersRule } from './placeRules.ts';
 import { readPlayersArrivals, type PlayersArrival } from './townArrival.ts';
@@ -31,6 +32,8 @@ export interface PlayersTown {
   orders: ShopAsk[];
   /** What they asked the shops of that town to buy, and were offered for it (#2263), the first asked first. */
   sales: SaleAsk[];
+  /** The services that they asked for in that town, and were offered (#2680), the first asked first. */
+  services: ServiceAsk[];
   /** The arrivals that wait for the GM's answer, of the groups that the reader's own characters are in (#2252). */
   arrivals: PlayersArrival[];
 }
@@ -58,6 +61,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
     ),
     orders: readShopAsks(rowsOf(part, 'orders')),
     sales: saleAsksIn(rowsOf(part, 'orders')),
+    services: serviceAsksIn(rowsOf(part, 'orders')),
     arrivals: readPlayersArrivals(rowsOf(part, 'arrival')),
   };
 }

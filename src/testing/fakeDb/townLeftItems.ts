@@ -3,7 +3,8 @@
 // townLeftUndo.scenario.ts (src/testing/scenarios/). The database keeps a line at a service in its table, and
 // private.guard_left_line lets nobody touch it; here such a line is out of the table (`away`), so every command finds it
 // gone too. The copies, checked by the function-lineage check:
-// mirrors: public.leave_at_town_service from 20270102000600_town_2265_left_items.sql
+// mirrors: public.leave_at_town_service from 20270102009990_town_2680_service_asks.sql
+// mirrors: private.leave_for_service from 20270102009990_town_2680_service_asks.sql
 // mirrors: public.set_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: public.refuse_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: public.collect_left_item from 20270102000600_town_2265_left_items.sql
@@ -12,7 +13,7 @@
 // mirrors: public.left_items_for_players from 20270102001260_town_middle_repairs.sql
 // mirrors: public.left_items_for_gm from 20270102000600_town_2265_left_items.sql
 // mirrors: public.left_item_answers from 20270102000600_town_2265_left_items.sql
-// mirrors: private.undo_left_item from 20270102000600_town_2265_left_items.sql
+// mirrors: private.undo_left_item from 20270102009990_town_2680_service_asks.sql
 import { isObject } from './inventory.ts';
 import type { townInn } from './townInn.ts';
 
@@ -53,7 +54,7 @@ export interface LeftParts<Tag> {
   partOf(line: Row, part: Row): void;
   joinedBack(line: Row, part: Row): void;
   /** private.log_change, under this command (`type`) and its words; for an Undo, of the change it takes back. */
-  log(table: 'town_left_items' | 'town_left_answers' | 'inventory_lines' | 'purses', before: Row | null, after: Row | null, tag: Tag, as: { type: string; reason?: string; request?: string; reverting?: Row }): void;
+  log(table: 'town_left_items' | 'town_left_answers' | 'inventory_lines' | 'purses' | 'requests', before: Row | null, after: Row | null, tag: Tag, as: { type: string; reason?: string; request?: string; reverting?: Row }): void;
   /** What this request already did, in another call. */
   madeBefore(table: 'town_left_items' | 'town_left_answers', tag: Tag): unknown[];
   allOrNothing(run: () => Result): Result;
@@ -89,10 +90,10 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
     return key.startsWith('service:') || where!.spot === key || !parts.namesTo(where!.town, ownerOf(item)?.owner_user_id ?? null).some((n) => n.entry_key === key && n.listed);
   };
 
-  const change = (table: 'town_left_items' | 'town_left_answers' | 'purses', row: Row, patch: Row, tag: Tag, as: Parameters<LeftParts<Tag>['log']>[4]) => {
+  const change = (table: 'town_left_items' | 'town_left_answers' | 'purses' | 'requests', row: Row, patch: Row, tag: Tag, as: Parameters<LeftParts<Tag>['log']>[4]) => {
     const was = structuredClone(row);
     Object.assign(row, patch);
-    if (table === 'purses') row.version = Number(row.version ?? 1) + 1;
+    if (table === 'purses' || table === 'requests') row.version = Number(was.version ?? 1) + 1;
     parts.log(table, was, structuredClone(row), tag, as);
   };
   /** A line moves between a pack, the stash and a service. */
@@ -117,19 +118,25 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
     const picked = parts.serviceFor(campaign, guest, String(entry_key), ref, false);
     if ('refusal' in picked) return picked.refusal;
     if (picked.row.on_item !== true) return no('This service takes no item. You paid nothing.');
+    const { data, error } = leaveFor(guest, { town: parts.whereOf(campaign, actor)!.town.id, key: String(entry_key), ref }, picked.row, { line: lineId, seen_price, seen_version }, tag);
+    return { data, error } as Result;
+  };
+  /** private.leave_for_service; with the words and the command of the log, for the ask that closes with it (./townServiceAsks.ts). */
+  const leaveFor = (guest: Row, { town, key, ref }: { town: unknown; key: string; ref: unknown }, row: Row, { line: lineId, seen_price, seen_version }: Row, tag: Tag): Result & { reason?: string; type?: string } => {
+    const { campaign_id: campaign, id: actor } = guest;
     const line = tables.inventory_lines!.find((l) => l.id === lineId && l.campaign_id === campaign && l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1);
     if (!line) return no("That item isn't there any more. You paid nothing.");
     if (seen_version !== null && seen_version !== line.version) return no("That's changed since. Here's the latest.", 'GR409');
     if (tables.inventory_lines!.some((l) => l.container_line_id === line.id)) return no('There are things in it. Take them out first. You paid nothing.');
     if (tables.character_lights!.some((c) => c.line_id === line.id && (c.lit_at ?? null) !== null)) return no("It's lit. Put it out first. You paid nothing.");
     const type = 'service.leaveItem';
-    const service = String(picked.row.name).slice(0, 200);
-    const paid = parts.inns.payFor(guest, type, picked.row, seen_price, 1, { name: service.slice(0, 120), ...saidOf({ actor_id: actor, service }, line.name) }, tag);
+    const service = String(row.name).slice(0, 200);
+    const paid = parts.inns.payFor(guest, type, row, seen_price, 1, { name: service.slice(0, 120), ...saidOf({ actor_id: actor, service }, line.name) }, tag);
     if ('refusal' in paid) return paid.refusal;
     const as = { type, reason: paid.reason };
     const item: Row = {
-      id: parts.newId('left-item'), campaign_id: campaign, actor_id: actor, town_id: parts.whereOf(campaign, actor)!.town.id, place_key: entry_key, service_ref: ref, service,
-      price: Object.fromEntries(Object.entries(picked.row.price as Coins).filter(([, n]) => n > 0)), left_seconds: parts.clock(campaign), ready_days: null, ended_by: null, ended_seconds: null,
+      id: parts.newId('left-item'), campaign_id: campaign, actor_id: actor, town_id: town, place_key: key, service_ref: ref, service,
+      price: Object.fromEntries(Object.entries(row.price as Coins).filter(([, n]) => n > 0)), left_seconds: parts.clock(campaign), ready_days: null, ended_by: null, ended_seconds: null,
       line_id: null, undone: false, created_by: parts.me(), created_at: now(), updated_at: now(),
     };
     items().push(item);
@@ -148,7 +155,7 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
       parts.partOf(line, part);
       parts.log('inventory_lines', null, structuredClone(part), tag, as);
     } else moveLine(line, there, tag, as);
-    return { data: item.id, error: null };
+    return { data: item.id, error: null, ...as };
   };
 
   /** private.left_item_for: an item of a campaign of the person asking, for the GM, or also for its owner's player. */
@@ -257,7 +264,7 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
         if (stack) parts.joinedBack(rowOf(stack)!, row);
       } else if (e.target_table === 'inventory_lines') moveLine(row, was!, tag, as);
       else if (!was) change('town_left_items', row, { undone: true, updated_at: now() }, tag, as);
-      else change(e.target_table as 'town_left_items' | 'town_left_answers' | 'purses', row, { ...was, updated_at: now() }, tag, as);
+      else change(e.target_table as 'town_left_items' | 'town_left_answers' | 'purses' | 'requests', row, { ...was, updated_at: now() }, tag, as);
     }
     return { data: null, error: null };
   };
@@ -316,5 +323,5 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
   const cameBack = (line: Row) => items().some((t) => t.line_id === line.id && !t.undone);
   /** Whose a line at a service is (private.log_audience_inventory_lines). */
   const ownerIdOf = (line: Row) => items().find((t) => t.id === line.left_item_id)?.actor_id;
-  return { rpcs, undo, cameBack, ownerIdOf, standsAt: isHere };
+  return { rpcs, undo, cameBack, ownerIdOf, standsAt: isHere, leaveFor };
 }
