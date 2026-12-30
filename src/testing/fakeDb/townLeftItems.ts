@@ -9,7 +9,7 @@
 // mirrors: public.collect_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.at_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.left_ready_at from 20270102000600_town_2265_left_items.sql
-// mirrors: public.left_items_for_players from 20270102001220_town_middle_repairs.sql
+// mirrors: public.left_items_for_players from 20270102001260_town_middle_repairs.sql
 // mirrors: public.left_items_for_gm from 20270102000600_town_2265_left_items.sql
 // mirrors: public.left_item_answers from 20270102000600_town_2265_left_items.sql
 // mirrors: private.undo_left_item from 20270102000600_town_2265_left_items.sql

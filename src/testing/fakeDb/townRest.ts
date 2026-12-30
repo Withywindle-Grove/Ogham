@@ -2,8 +2,8 @@
 // what each night and each full day gave, the way back, and the reads. ./townNights.ts calls it as the clock moves. Held to the
 // database by townRest.scenario.ts, townRestUndo.scenario.ts and townRestHidden.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
-// mirrors: private.dawn_rest from 20270102001220_town_middle_repairs.sql
-// mirrors: private.write_town_rest from 20270102001220_town_middle_repairs.sql
+// mirrors: private.dawn_rest from 20270102001260_town_middle_repairs.sql
+// mirrors: private.write_town_rest from 20270102001260_town_middle_repairs.sql
 // mirrors: private.take_back_town_rests from 20270102001120_town_2273_rest.sql
 // mirrors: private.town_rest_rules from 20270102001120_town_2273_rest.sql
 // mirrors: private.town_rest_heals from 20270102001120_town_2273_rest.sql

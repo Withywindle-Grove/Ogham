@@ -2,7 +2,7 @@
 // places, the key of its map, and the setting's common shops and services. Held to the database by
 // src/testing/scenarios/townNames.scenario.ts and townNamesRules.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.town_of_group from 20270102000090_town_2243_names.sql
-// mirrors: private.town_services from 20270102001220_town_middle_repairs.sql
+// mirrors: private.town_services from 20270102001260_town_middle_repairs.sql
 // mirrors: private.town_common_rows from 20270102000530_town_2266_money_changer.sql
 // mirrors: private.coin_changing from 20270102000530_town_2266_money_changer.sql
 // mirrors: private.has_stored_place from 20270102000530_town_2266_money_changer.sql

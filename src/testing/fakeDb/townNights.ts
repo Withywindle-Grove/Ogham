@@ -8,11 +8,11 @@
 // mirrors: private.dawn_and_dusk_set from 20270102000570_town_2271_dawn.sql
 // mirrors: private.town_night_rules from 20270102000570_town_2271_dawn.sql
 // mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
-// mirrors: private.write_town_night from 20270102001220_town_middle_repairs.sql
-// mirrors: private.take_back_town_nights from 20270102001220_town_middle_repairs.sql
+// mirrors: private.write_town_night from 20270102001260_town_middle_repairs.sql
+// mirrors: private.take_back_town_nights from 20270102001260_town_middle_repairs.sql
 // mirrors: private.dawn_lodging from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.write_lifestyle_day from 20270102001220_town_middle_repairs.sql
+// mirrors: private.write_lifestyle_day from 20270102001260_town_middle_repairs.sql
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql

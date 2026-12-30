@@ -79,7 +79,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
   };
 
   /** public.visited_place_names. The places above are named by what the group knows: never for one who stays. */
-  // mirrors: private.visited_places from 20270102001220_town_middle_repairs.sql
+  // mirrors: private.visited_places from 20270102001260_town_middle_repairs.sql
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown): Row[] => {
     const known = parts.inTowns(campaign, asPlayer);
     const reads = (group: number) => parts.readsGroup(campaign, group, asPlayer);

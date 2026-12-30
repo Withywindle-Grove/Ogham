@@ -1297,7 +1297,7 @@ export function createFakeDb(): FakeWorld {
     // Like private.undo_body and private.undo_check_garb (LU12a, deletion exception 5): a level's garb lines come out
     // while untouched (version 1, no later change from another request, nothing inside); once touched, nothing is undone.
     // So does the line that a purchase made (#2259).
-    // mirrors: private.undo_body from 20270102001220_town_middle_repairs.sql
+    // mirrors: private.undo_body from 20270102001260_town_middle_repairs.sql
     const garbMade = picked.type === 'level.confirm' || picked.type === 'shop.buy' ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines') : [];
     const garbIds = new Set(garbMade.map((e) => e.target_id));
     for (const change of garbMade) {
@@ -2545,7 +2545,7 @@ export function createFakeDb(): FakeWorld {
   const gridKnown = (grid: Row, group: unknown) => !grid.replaced && !grid.undone && isMemberOf(grid.campaign_id) && (liveReveals(grid.id).length > 0 || gridVisited(grid, group));
   // mirrors: private.group_readers from 20270102000180_town_2245_who_is_where.sql
   // Like private.group_readers (fm-1): the players with an approved, active character of their own in the group now.
-  // mirrors: private.party_split from 20270102001220_town_middle_repairs.sql
+  // mirrors: private.party_split from 20270102001260_town_middle_repairs.sql
   const partySplit = (campaign: unknown): boolean => {
     withGroupRows();
     const inPlay = tables.actors.filter((a) => a.campaign_id === campaign && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' && tables.party_group_members.some((m) => m.actor_id === a.id));
@@ -4686,7 +4686,7 @@ export function createFakeDb(): FakeWorld {
   // TC12's review fix (private.shop_offered_to): a shop offered where the asker's group is: its town's list has it
   // (`service:<id>`, or a pack shop's own `place:<entry id>` key) shown and open, and a pack shop's place is live, one
   // level under that town. Never to one who stays in another town.
-  // mirrors: private.shop_offered_to from 20270102001220_town_middle_repairs.sql
+  // mirrors: private.shop_offered_to from 20270102001260_town_middle_repairs.sql
   function shopOfferedTo(campaign: unknown, actor: unknown, service: string): boolean {
     if (service.length < 1 || service.length > 200 || staysBehind(tables, actor)) return false;
     const town = townPlaceOf(campaign, groupNumberOf(actor));
@@ -5237,7 +5237,7 @@ export function createFakeDb(): FakeWorld {
       return { data: touched.map((r) => ({ ...r })), error: null };
     },
     // The group's one answer (M6 of the Scene build, #1662): the caller's player, or the GM, for everyone in play in it.
-    // mirrors: public.answer_group_rest from 20270102001220_town_middle_repairs.sql
+    // mirrors: public.answer_group_rest from 20270102001260_town_middle_repairs.sql
     answer_group_rest: ({ campaign, group_no, answer }, tag) => {
       withRestRows();
       const done = requestTargets('character_rests', tag);
@@ -5253,7 +5253,7 @@ export function createFakeDb(): FakeWorld {
       for (const r of changed) changeRow('character_rests', r, { chosen_at: answer === 'rest' ? now : null, pushing_at: answer === 'push' ? now : null }, tag);
       return { data: changed.map((r) => ({ ...r })), error: null };
     },
-    // mirrors: public.call_rest from 20270102001220_town_middle_repairs.sql
+    // mirrors: public.call_rest from 20270102001260_town_middle_repairs.sql
     call_rest: (args, tag) => {
       withRestRows();
       const done = requestTargets('character_rests', tag);
@@ -6372,7 +6372,7 @@ export function createFakeDb(): FakeWorld {
       if (!id || id.length > 200 || !name || name.length > 200) return raised('Pick an action first.');
       if (id === 'other' && !said) return raised('Say what they do first.');
       // And private.turn_action_rules: one who stays in a town has no turn of the party.
-      // mirrors: private.turn_action_rules from 20270102001220_town_middle_repairs.sql
+      // mirrors: private.turn_action_rules from 20270102001260_town_middle_repairs.sql
       if (staysBehind(tables, who.id)) return raised("There's no expedition under way.");
       const group = groupNumberOf(who.id);
       const visit = tables.group_places.find((v) => v.campaign_id === who.campaign_id && Number(v.group_number) === group && !v.undone && !v.moved_on && tables.expeditions.some((x) => x.id === v.expedition_id && x.ended_at === null && !x.undone));
@@ -6936,7 +6936,7 @@ export function createFakeDb(): FakeWorld {
         });
       return { data: rows.reverse(), error: null };
     },
-    // mirrors: public.advance_clock from 20270102001220_town_middle_repairs.sql
+    // mirrors: public.advance_clock from 20270102001260_town_middle_repairs.sql
     advance_clock: ({ campaign, by_seconds, seen_version, rest: sent, days }, tag) => {
       // private.leave_out_stayers.
       const going = (sent as Row | null | undefined)?.actors;
@@ -7211,7 +7211,7 @@ export function createFakeDb(): FakeWorld {
   const stamp = () => new Date(Date.now() + nextId).toISOString();
   const clip = (value: unknown, most: number): string | null => (typeof value === 'string' && value.trim() ? value.trim().slice(0, most) : null);
   const forbidden = () => refused("You don't have permission to do that.");
-  // mirrors: private.actor_in_group from 20270102001220_town_middle_repairs.sql
+  // mirrors: private.actor_in_group from 20270102001260_town_middle_repairs.sql
   const groupMemberOf = (campaign: unknown, group: number, actor: unknown) => {
     withGroupRows();
     const who = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);

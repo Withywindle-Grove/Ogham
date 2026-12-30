@@ -174,7 +174,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
   };
 
   /** private.together: both travel, or both are in one town; a hireling is where its player's characters are. */
-  // mirrors: private.together from 20270102001220_town_middle_repairs.sql
+  // mirrors: private.together from 20270102001260_town_middle_repairs.sql
   const together = (campaign: unknown, one: unknown, other: unknown): boolean => {
     if (!staysBehind(tables, one) && !staysBehind(tables, other)) return true;
     const townAt = (id: unknown): unknown => {

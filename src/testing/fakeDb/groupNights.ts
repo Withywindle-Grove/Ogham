@@ -11,8 +11,8 @@
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_result_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: private.night_members from 20270102001220_town_middle_repairs.sql
-// mirrors: public.end_group_night from 20270102001220_town_middle_repairs.sql
+// mirrors: private.night_members from 20270102001260_town_middle_repairs.sql
+// mirrors: public.end_group_night from 20270102001260_town_middle_repairs.sql
 // mirrors: public.end_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.undo_check_night from 20261226021555_m13_1804_group_nights.sql

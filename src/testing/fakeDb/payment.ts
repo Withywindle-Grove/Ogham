@@ -3,7 +3,7 @@
 // townBuyUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // mirrors: private.pay_price from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.is_payment from 20270102000080_town_2258_pay_any_coins.sql
-// mirrors: private.undo_payment from 20270102001220_town_middle_repairs.sql
+// mirrors: private.undo_payment from 20270102001260_town_middle_repairs.sql
 // mirrors: private.undo_own_payment from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
 // mirrors: public.buy_in_town_shop from 20270102001100_town_2261_orders.sql
