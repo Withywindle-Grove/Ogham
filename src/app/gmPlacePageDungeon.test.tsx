@@ -104,7 +104,7 @@ function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTur
 
 /** A band that offers its mover, with a Next turn of its own to count. */
 function Band({ next }: { next: () => boolean }) {
-  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null, loadResolved: async () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, weather: () => undefined, beginSession: () => undefined, rest: () => undefined };
+  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null, loadResolved: async () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, depart: () => undefined, weather: () => undefined, beginSession: () => undefined, rest: () => undefined };
   useSceneMoverListener(mover, null);
   return null;
 }
@@ -118,7 +118,7 @@ function WithStep({ children }: { children: ReactNode }) {
     </GmScenePageProvider>
   );
 }
-const STEP_NOW: GmSceneNow = { weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { tables: [], missing: [], column: null, ground: null, check: null }, nights: [], town: null };
+const STEP_NOW: GmSceneNow = { weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { tables: [], missing: [], column: null, ground: null, check: null }, nights: [], depart: false, town: null };
 
 const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The card and what stands under it: the page's card area. */

@@ -2017,6 +2017,13 @@ export function SceneTime({
   const moveRollTable = moveCheckFirst && moveCheckFirst.kind === 'check' && moveCheckFirst.always ? moveCheckFirst.hit.tables[0] : undefined;
   const moveRoll = moveRollTable ? (tables.get(moveRollTable)?.name ?? null) : null;
   const moveCheck: MoveCheck | null = moveCheckFirst && moveCheckFirst.kind === 'check' ? { name: moveCheckFirst.name, chance: moveCheckFirst.chance, ...(moveRoll ? { roll: moveRoll } : {}) } : null;
+  const canDepart = sessionNow === 'running' && (inTown || inDowntime) && !ended;
+  /** Start expedition's sheet, from the ⋯ menu and from a town's page. */
+  function departTap() {
+    if (heldBySave()) return;
+    setSuggestedPlace(null);
+    setAsking('depart');
+  }
   const mover: SceneMover = {
     move: async (request, shown) => {
       if (busy.current || heldByNight()) return false;
@@ -2091,6 +2098,7 @@ export function SceneTime({
     beginSession: () => {
       if (!heldBySave(true)) void beginSession();
     },
+    depart: departTap,
     weather: () => setWeatherOpen(true),
     rest: (group, length) => {
       if (heldByNight()) return;
@@ -2684,7 +2692,7 @@ export function SceneTime({
   const menuRows: GmSceneMenuRows = [
     !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', unavailable: nightHoldsEnd, onTap: () => !endHeldByNight() && !heldBySave(true) && void endExpeditionTap() },
     // Only while a session runs (p2p-4), and not over the end's own card.
-    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && (setSuggestedPlace(null), setAsking('depart')) },
+    canDepart && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: departTap },
     session
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
         { id: 'session', icon: 'power-button', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
@@ -3279,6 +3287,7 @@ export function SceneTime({
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
           encounter: encounterNow(),
           nights: expedition ? [...nights.keys()] : [],
+          depart: canDepart,
           town: townNow(),
         }}
       />

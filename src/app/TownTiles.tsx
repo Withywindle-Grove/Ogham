@@ -39,6 +39,17 @@ export function TownListTiles({ offers, player = false, explain, onOpen }: { off
   );
 }
 
+export const TOWN_UNREAD = 'Couldn’t read this place. Check your connection and try again.';
+/** A place whose words got no answer (M117). */
+export const TownUnread = ({ onRetry }: { onRetry: () => void }) => (
+  <div className="town-page__unread" role="alert">
+    <p>{TOWN_UNREAD}</p>
+    <button type="button" className="button-secondary" onClick={onRetry}>
+      Try again
+    </button>
+  </div>
+);
+
 /** Two grey blocks in the room of two tiles, or one across (`wide`), while the page is read (M115). The card's own grey lines say it aloud. */
 export const GreyTiles = ({ wide = false }: { wide?: boolean }) => (
   <div className="town-page__waiting" aria-hidden="true">

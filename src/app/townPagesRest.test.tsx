@@ -19,6 +19,7 @@ import { healed, hpOf, hurt, woken } from '../testing/scenarios/wakings.ts';
 import { standInWorld, type StandInWorld } from '../testing/standInWorld.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -70,6 +71,22 @@ describe('a rest on a player’s page of a town', () => {
     expect(within(tile).queryByRole('button')).toBeNull();
     await act(async () => void (await endIt(s.ctx, 'gm', m, id)));
     await waitFor(() => expect(screen.queryByText(/You rest until/)).toBeNull());
+  });
+
+  // Purpose (L9): the page is open while the GM moves the clock past the dawn. The tile of the rest gives way to what the night gave.
+  it('wakes the character on the open page when the dawn comes', async () => {
+    const m = await atBed(s.ctx);
+    await hurt(s.ctx, m, 2);
+    await rests(s.ctx, m, 'sleep');
+    await open('playerA');
+    await within(page()!).findByRole('group', { name: 'You rest until dawn, day 4' });
+    await act(async () => {
+      await clockTo(s.ctx, m, dawn(1));
+      // The page on this device is the player's again before it reads.
+      await s.signIn('playerA');
+    });
+    await within(page()!).findByRole('region', { name: WAKES });
+    expect(screen.queryByText(/You rest until/)).toBeNull();
   });
 
   // Purpose (M128): after the dawn the page says what the night gave; Heal gives it, the tile goes, and Undo brings it back.
@@ -126,6 +143,18 @@ describe('a rest on a player’s page of a town', () => {
 });
 
 describe('the GM’s notice of an ask for a service', () => {
+  // Purpose: the GM's Scene opens with this read in every campaign, so with no ask it is one request, and the party is not read (the request count of `perf:count`).
+  it('reads nothing more than the asks while there is none', async () => {
+    const { db, user } = await s.signIn('gm');
+    const rpc = vi.fn(() => Promise.resolve({ data: [], error: null }));
+    const from = vi.spyOn(db, 'from');
+    render(<GmServiceAskNotices db={Object.assign(db, { rpc })} user={user} campaignId="any" active setting={null} />);
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(rpc).toHaveBeenCalledWith('service_asks_for_gm', { campaign: 'any' });
+    expect(from).not.toHaveBeenCalled();
+  });
+
   // Purpose (TWN9): one tile for each ask that waits; the tap opens the answer, and the answered ask's tile goes.
   it('says who asks, where and for what, and opens the answer', async () => {
     const m = await toAsk(s.ctx);

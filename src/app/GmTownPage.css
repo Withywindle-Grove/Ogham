@@ -34,6 +34,16 @@
   visibility: hidden;
 }
 
+/* An action tile alone in its row: its icon at the left of its word, as M63 and M126 draw it. */
+.town-page__area[data-area='actions'] .raised-tile--wide:only-child {
+  flex-direction: row;
+  gap: var(--space-4);
+}
+
+.town-page__area[data-area='actions'] .raised-tile--wide:only-child .raised-tile__word {
+  align-self: auto;
+}
+
 /* A map not added yet is words and a button, not a tile: a line of its own, across the row. */
 .town-page__map:not(:has(.map-tile)) {
   grid-column: 1 / -1;

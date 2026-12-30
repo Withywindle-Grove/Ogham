@@ -20,7 +20,9 @@ const asRead = <T,>(read: T) => read;
 /** `active`: the GM's Scene shows. */
 export function GmServiceAskNotices({ db, user, campaignId, active, setting }: { db: Db; user: CurrentUser; campaignId: string; active: boolean; setting: CampaignSetting | null }) {
   const load = useCallback(async () => {
-    const [asks, party] = await Promise.all([loadGmServiceAsks(db, campaignId), loadParty(db, campaignId)]);
+    const asks = await loadGmServiceAsks(db, campaignId);
+    // The party's names only for an ask that waits: the GM's Scene opens with this read in every campaign (perf:count).
+    const party = asks?.some((ask) => ask.state === 'waiting') ? await loadParty(db, campaignId) : [];
     return asks && party ? { asks, party } : null;
   }, [db, campaignId]);
   const { value } = useLiveRead({ load, hold: asRead, active, version: useVersionOf('shopAsks') });

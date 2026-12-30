@@ -123,6 +123,12 @@
   white-space: nowrap;
 }
 
+/* White, as M126 and M128 draw them. */
+.notice-tile.resting,
+.notice-tile.waking {
+  background: var(--tile-fill);
+}
+
 .notice-tile.waking {
   padding-block-end: var(--space-5);
 }

@@ -42,6 +42,8 @@ export interface TownName {
   service: boolean;
   /** It has rooms and food (#2256). Sent only for a place named by its own eye, in the Scene's read. */
   lodging?: true;
+  /** The pack marks it a way out of the town (#2254). Sent as `lodging` is. */
+  wayOut?: true;
   /** A common shop or service of the setting, not a place of this town. */
   common: boolean;
 }
@@ -55,6 +57,7 @@ export function readTownNames(rows: readonly Record<string, unknown>[]): Map<num
     names.push({
       key: String(row.entry_key), name: String(row.name ?? ''), mapNumber: row.map_number ? String(row.map_number) : null,
       inKey: row.in_key === true, listed: row.listed === true, shop: row.shop === true, service: row.service === true, common: row.common === true, ...(row.lodging === true ? { lodging: true as const } : {}),
+      ...(row.way_out === true ? { wayOut: true as const } : {}),
     });
     out.set(group, names);
   }
