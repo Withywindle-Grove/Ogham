@@ -22,9 +22,9 @@ export function StandardPartsSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <Switch label="Knife" on={knife} onChange={setKnife} />
         <Switch label="The ferryman's lantern on the long pole, lit at the drowned bell's landing" on={long} onChange={setLong} />
       </Specimen>
-      <Specimen name="Boxed toggle: the row in a box, its name bold, for toggles side by side">
-        <Switch boxed label="Reed spear" on={spear} onChange={setSpear} />
-        <Switch boxed label="Knife" on={knife} onChange={setKnife} />
+      <Specimen name="Strong toggle: its name bold at the reading size, for toggles side by side">
+        <Switch strong label="Reed spear" on={spear} onChange={setSpear} />
+        <Switch strong label="Knife" on={knife} onChange={setKnife} />
       </Specimen>
       <Specimen name="Eye: shown to the players (open), hidden from them (closed, with lashes)">
         <div className="gallery__row">

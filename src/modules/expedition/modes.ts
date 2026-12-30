@@ -9,6 +9,8 @@ import { optionSpecOn, specText } from '../library/optionGate.ts';
 import type { Choices } from '../library/options.ts';
 import { isPartOfDay, type Amount } from './clock.ts';
 import { NO_WILD, readCooking, readSleep, readTriggers, readWild, readYields, type Cooking, type SleepRules, type Trigger, type WildRules, type Yields } from './wildPack.ts';
+import { joinedRules } from './joinedRules.ts';
+import { nightEndOf, type NightEnd } from './nightLength.ts';
 import { onlyWhenOf, type OnlyWhen } from './townSwitches.ts';
 import { readPartyCondition, readPartyModifier, type PartyCondition, type PartyModifier } from './partyModifiers.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
@@ -25,6 +27,10 @@ export interface Chance {
   die: string | null;
   on: number[];
 }
+
+/** Why a character's spells may fail until its next good night (#2426). */
+export type SpellRisk = 'badRest' | 'watch';
+const SPELL_RISKS: readonly SpellRisk[] = ['badRest', 'watch'];
 
 export interface Step {
   id: string;
@@ -45,6 +51,8 @@ export interface Step {
   onBadRest: { condition: string }[];
   /** A bad night still gives new spells (07 `newSpellsOnBadRest`, G-317; SB26 of spec scene-build). Absent: it gives none. */
   newSpellsOnBadRest?: true;
+  /** After what sort of night a spell may fail, and the book's words for the chance (07 `spellRisk`, #2426). */
+  spellRisk?: { after: SpellRisk[]; text: string };
   /** Only while this optional rule is on (07 `option`, WA1: any camp step may carry it); missing or null: always. */
   onlyWithOption?: string | null;
   /** The book's page for the step (07 `source`, G-07); absent when the pack gives none. */
@@ -177,6 +185,8 @@ export interface Rest {
   length: Amount | null;
   condition: string | null;
   note: string | null;
+  /** What a night does to the condition of pressing on, and the book's words for it (07 `night`, `text`; #2462). */
+  end?: NightEnd;
   /** The book's page for the rest rule (07 `source`, G-07); absent when the pack gives none. */
   source?: string;
 }
@@ -204,8 +214,11 @@ export interface Camp {
  * (`note`; a provisional `effect` is read as an alias), the change to today's travel budget, and the GM's movement
  * warning. Players read all of it; the app shows players the name, the text and the number.
  */
-/** The weather icons a tag may name (DT2, dungeon-turn spec: Francis, comment on 82-13 C); none: the built cloud. */
-export const WEATHER_ICONS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind'] as const;
+/**
+ * The weather icons a row of a weather table or a tag may name (DT2; std-29, #2459). `private.weather_reading` holds the
+ * same words: a new one needs a migration.
+ */
+export const WEATHER_ICONS = ['clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'wind', 'cold', 'heat'] as const;
 export type WeatherIcon = (typeof WEATHER_ICONS)[number];
 
 export interface WeatherTag {
@@ -297,6 +310,9 @@ export interface SpecialSeason {
   weatherFrom: string | null;
   encounterSwap: { chance: Chance; tableId: string } | null;
   effects: string | null;
+  /** The GM's alone (#2432): when one starts and how long it lasts, as the pack says it; absent on a player's device. */
+  start?: string | null;
+  lasts?: string | null;
 }
 
 /** What a rules set adds around its modes: seasons, weather, special seasons and the wild encounter tables. */
@@ -374,8 +390,18 @@ function readStep(data: Record<string, unknown>, i: number): Step | null {
     onGoodRest: records(data.onGoodRest),
     onBadRest: records(data.onBadRest).flatMap((r) => (text(r.condition) ? [{ condition: r.condition as string }] : [])),
     ...(data.newSpellsOnBadRest === true ? { newSpellsOnBadRest: true as const } : {}),
+    ...spellRiskOf(data.spellRisk),
     onlyWithOption: optionSpecOf(data),
   };
+}
+
+/** Both parts or nothing: words with no night, or a night with no words, say nothing at the table. */
+function spellRiskOf(value: unknown): { spellRisk?: { after: SpellRisk[]; text: string } } {
+  if (!isRecord(value) || !Array.isArray(value.after)) return {};
+  const named: unknown[] = value.after;
+  const after = SPELL_RISKS.filter((risk) => named.includes(risk));
+  const words = text(value.text);
+  return words && after.length > 0 ? { spellRisk: { after, text: words } } : {};
 }
 
 const stepsOf = (value: unknown) => records(value).flatMap((s, i) => readStep(s, i) ?? []);
@@ -536,7 +562,8 @@ function readActivity(data: Record<string, unknown>): Activity | null {
   };
 }
 
-const weatherIconWord = (value: unknown): WeatherIcon | null =>
+/** A pack's or a roll's word for a weather icon; any other word reads as none. */
+export const weatherIconWord = (value: unknown): WeatherIcon | null =>
   typeof value === 'string' && (WEATHER_ICONS as readonly string[]).includes(value) ? (value as WeatherIcon) : null;
 
 export function readWeather(value: unknown): Weather | null {
@@ -552,11 +579,16 @@ export function readWeather(value: unknown): Weather | null {
   return { tables, rollEvery: amountOf(value.rollEvery) ?? { value: 1, unit: 'day' }, onlyWithOption: optionSpecOf(value), tags };
 }
 
+const endOf = (value: Record<string, unknown>): { end?: NightEnd } => {
+  const end = nightEndOf(value);
+  return end.night || end.words ? { end } : {};
+};
+
 /** A mode's rest. Its note keeps its links: `RestRule` draws them as taps. */
 function readRest(value: unknown): Rest | null {
   if (!isRecord(value)) return null;
   const every = amountOf(value.every);
-  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: text(value.note) ?? text(value.notes), ...sourceOf(value) } : null;
+  return every && every.value > 0 ? { every, length: amountOf(value.length), condition: text(value.condition), note: text(value.note) ?? text(value.notes), ...endOf(value), ...sourceOf(value) } : null;
 }
 
 function readCamp(value: unknown): Camp | null {
@@ -642,6 +674,21 @@ const fallback = (id: string, name: string, unit: string, pace: Mode['pace']): M
 /** The plain fallbacks (05): the clock, lights and reminders, no checks, no rules of the app's own. */
 export const FALLBACK_MODES: readonly Mode[] = [fallback('dungeon', 'Dungeon', 'turn', 'turn'), fallback('wilderness', 'Wilderness', 'day', 'day')];
 
+/** How long a special season lasts: a number or a roll of the pack's, then its unit ("3 days", "1d6 days"). */
+function lastsWords(length: unknown): string | null {
+  if (!isRecord(length)) return null;
+  const amount = text(length.roll) ?? (typeof length.value === 'number' ? String(length.value) : null);
+  const unit = text(length.unit);
+  return amount && unit ? `${amount} ${amount === '1' || unit.endsWith('s') ? unit : `${unit}s`}` : null;
+}
+
+/** When one starts: the pack's words, else its chance alone ("On a roll of 1 on d20"). */
+function startWords(start: Record<string, unknown>): string | null {
+  const said = text(start.text);
+  const chance = said ? null : chanceOf(start.chance);
+  return said ?? (chance ? `On a roll of ${chance.on.join(' or ')} on ${chance.die}` : null);
+}
+
 function readSpecialSeason(data: Record<string, unknown>): SpecialSeason | null {
   const id = text(data.id);
   if (!id) return null;
@@ -654,6 +701,7 @@ function readSpecialSeason(data: Record<string, unknown>): SpecialSeason | null 
     weatherFrom: text(data.weatherFrom),
     encounterSwap: swap && chance && text(swap.tableId) ? { chance, tableId: swap.tableId as string } : null,
     effects: text(data.effects),
+    ...(isRecord(data.start) ? { start: startWords(data.start), lasts: lastsWords(data.start.length) } : {}),
   };
 }
 
@@ -669,13 +717,15 @@ export function readExploration(rulesSets: readonly Record<string, unknown>[], p
   const exploration = chosen && isRecord(chosen.r.exploration) ? chosen.r.exploration : {};
   const modes = records(exploration.modes).flatMap((m) => readMode(m) ?? []);
   const wild = isRecord(rules.wildEncounters) ? rules.wildEncounters : null;
+  // The seasons and the weather may come from any rules set in force, not only the one with the modes (#2416).
+  const joined = joinedRules(rulesSets);
   return {
     modes: modes.length ? modes : [...FALLBACK_MODES],
     fallback: modes.length === 0,
     playerReadable: exploration.playerReadable === true,
-    seasons: records(rules.seasons).flatMap((s) => (text(s.id) ? [{ id: s.id as string, name: text(s.name) ?? (s.id as string) }] : [])),
-    specialSeasons: records(rules.specialSeasons).flatMap((s) => readSpecialSeason(s) ?? []),
-    weather: readWeather(rules.weather),
+    seasons: records(joined.seasons).flatMap((s) => (text(s.id) ? [{ id: s.id as string, name: text(s.name) ?? (s.id as string) }] : [])),
+    specialSeasons: records(joined.specialSeasons).flatMap((s) => readSpecialSeason(s) ?? []),
+    weather: readWeather(joined.weather),
     wildEncounters: wild ? { typeTableId: text(wild.typeTableId), regionalTables: stringMap(wild.regionalTables), aquaticTableId: text(wild.aquaticTableId) } : null,
     note: noteOf(exploration),
   };

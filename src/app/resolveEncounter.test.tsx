@@ -74,7 +74,7 @@ describe('the XP tab (97-G20)', () => {
     expect((dialog().getByRole('textbox', { name: 'Defeated Bog lurker' }) as HTMLInputElement).value).toBe('2');
     expect((dialog().getByRole('textbox', { name: 'Additional XP' }) as HTMLInputElement).value).toBe('0');
     expect(dialog().getByText('35 each')).toBeTruthy();
-    expect(dialog().getByText(NOTE).className).toContain('foes-xp__rule');
+    expect(dialog().getByText(NOTE).closest('.foes-xp__rule')?.querySelector('.info-button')).toBeTruthy();
     expect(dialog().getByRole('button', { name: 'Beaten or got past? Their XP goes to party XP, given out back in safety.' }).className).toBe('info-button');
     expect(dialog().getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
     const add = dialog().getByRole('button', { name: 'Add 70 XP' });

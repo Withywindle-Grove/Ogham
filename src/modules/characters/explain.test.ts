@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abilityLines, acCaption, explainAttack, explainFigure, explainHp, explainLevel, plainName, signed, type Explaining } from './explain.ts';
+import { skillsOf } from './play.ts';
 
 // Invented content only (hard rule 2).
 const warden: Explaining = {
@@ -184,6 +185,17 @@ describe('every worked-out figure has its breakdown (ct3-9, 2026-11-03)', () => 
     const own = { ...input, race: {}, filled: { 'skills.creep': 2, 'skills.climb': 35 }, klass };
     expect(explainFigure('skills.creep', own, { ...ctx, rulesSets: [], label: () => 'Creep' })).toEqual(['Succeeds on 1–2, roll 1d6']);
     expect(explainFigure('skills.climb', own, { ...ctx, rulesSets: [], label: () => 'Climb' })).toEqual(['Succeeds on 35 or less on d100, 35 in 100']);
+  });
+
+  // Purpose: the pop-up of an everyone's skill with no die of its own reads the class's die, as its row in the Skills
+  // list does, and not the die `skills.dice` gives the class's own skill of that id (#2567).
+  it("an everyone's skill with no die is explained on the die its row in the Skills list shows", () => {
+    const klass = { id: 'reed-stalker', skills: { die: '%', dice: { creep: 'd6' } } };
+    const rulesSets = [{ skills: [{ id: 'creep', name: 'Creep' }] }];
+    const filled = { 'skills.creep': 35 };
+    const [row] = skillsOf(filled, klass, {}, rulesSets);
+    expect(row!.odds).toBe('Succeeds on 35 or less on d100, 35 in 100');
+    expect(explainFigure('skills.creep', { ...input, race: {}, filled, klass }, { ...ctx, rulesSets, label: () => 'Creep' })).toEqual([row!.odds]);
   });
 
   it('no figure is left without a line: an unknown fill says the rules give it', () => {

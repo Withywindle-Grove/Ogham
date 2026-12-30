@@ -7,6 +7,7 @@ import { useId, useState } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import './RevealToPlayers.css';
 
@@ -44,9 +45,10 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
     <SheetScope.Provider value>
       <Dialog label="Reveal to players" over="An encounter" wide onClose={onClose}>
         <div className="reveal-words">
-          <label className="reveal-words__label" htmlFor={id}>
-            What players will see
-          </label>
+          {/* What goes opens from the ⓘ after the label (#1133 C-51; #2456). */}
+          <WithInfo className="reveal-words__label" info={<InfoWords title="What players will see" words={REVEAL_GOES} />}>
+            <label htmlFor={id}>What players will see</label>
+          </WithInfo>
           <textarea
             id={id}
             className="field__input field__textarea reveal-words__box"
@@ -63,8 +65,6 @@ export function RevealToPlayers({ start, onShow, onClose }: { start: string; onS
               <WarningLine>Write what the players will see.</WarningLine>
             </p>
           )}
-          {/* What goes opens from the ⓘ under the box, at its right (#1133 C-51). */}
-          <InfoWords title="What players will see" words={REVEAL_GOES} end />
         </div>
         <div className="dialog__actions">
           <button type="button" className="button-primary" onClick={show}>

@@ -45,6 +45,7 @@
   --track-edge: var(--tint);
   --track-chosen: var(--popup);
   --track-chosen-text: var(--accent);
+  --sky-amber: #a5640f; /* the mark of time (std-24): the moon of a night's notice (#2462) */
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
@@ -197,6 +198,15 @@
   --coin-silver: #8a8886;
   --coin-copper: #a85a2c;
   --coin-pale: #5b6b85;
+  /* A weather icon's own colour (std-29, #2459): an icon only, never words; at least 3:1 on a tile, open or not. */
+  --sky-sun: #b07614; /* clear */
+  --sky-cloud: var(--muted); /* cloudy, and a weather with no icon named */
+  --sky-fog: #7f786d; /* fog */
+  --sky-rain: #2b6a9f; /* rain */
+  --sky-storm: #5b4a9c; /* storm */
+  --sky-frost: #2a839e; /* snow and cold */
+  --sky-wind: #47786c; /* wind */
+  --sky-coral: #c2562f; /* heat */
   --sky-plum: #6e3b5e; /* people (std-23, #2455): an icon or a person's letter only, never words */
   /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
   --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
@@ -224,7 +234,7 @@
   --radius-sheet: 20px;
   --radius-pill: 999px;
   --divider: var(--line-strong) double var(--rule);
-  --row-rule: var(--line-hair) dotted var(--rule);
+  --row-rule: var(--line-hair) solid var(--rule);
 
   /* Fonts */
   /* The app's own faces, by name, so a scope in the book's type can take one back (the Pack tab's list, 85-A1). */
@@ -254,9 +264,9 @@
   --text-30: calc(30px * var(--text-scale, 1));
   --text-36: calc(36px * var(--text-scale, 1));
   --text-48: calc(48px * var(--text-scale, 1));
-  /* The one named exception under 14 (Francis, 2026-11-25; pp-24): the at-times line of a Save tile and of the Armour
-     class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
-     test holds it there). A role token, not a step of the scale: there is no --text-12. */
+  /* The one named exception under 14 (Francis, 2026-11-25; pp-24): the at-times line of the Armour class tile
+     ("16 in the dark"; a Save tile has none since #2568), used by one rule only (`.stat-tile__at-times`, parts.css; a
+     guard test holds it there). A role token, not a step of the scale: there is no --text-12. */
   --text-save-line: calc(12px * var(--text-scale, 1));
   /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
      the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
@@ -386,11 +396,12 @@
   /* the glow round Load's alert past the limit (#1885; 100-P25) */
   --alert-glow: 0 0 14px color-mix(in srgb, var(--danger) 55%, transparent);
   --tile-glow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
-  --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));
   --tile-height-phone: calc(92px * var(--text-scale, 1));
   --map-tile-height: calc(256px * var(--text-scale, 1)); /* the players' map in two columns (97-P1; #1952) */
   --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
+  --weather-circle: calc(96px * var(--text-scale, 1)); /* the weather's icon in its circle, as wide as the light's ring (std-32) */
+  --weather-circle-phone: calc(72px * var(--text-scale, 1));
   --tile-icon: calc(56px * var(--text-scale, 1));
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
   /* the Magic tab's row of a portrait and its tiles (#2141; 104-A1, 104-Q1) */
@@ -414,7 +425,8 @@
     --sheet: #1e1a16;
     --ink: #f1eadc;
     --muted: #b5aa96;
-    --rule: #3a342b; /* passive dividers only */
+    --rule: #474036; /* passive dividers only */
+    --chosen-face: #3a342b; /* the chosen one's raised face on a track */
     --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
     --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
     --outline: #e4dccb; /* focus ring */
@@ -444,8 +456,9 @@
        accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
     --track: var(--popup);
     --track-edge: var(--rule);
-    --track-chosen: var(--rule);
+    --track-chosen: var(--chosen-face);
     --track-chosen-text: var(--accent-4);
+    --sky-amber: #f2a65a;
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
@@ -527,6 +540,14 @@
     --coin-silver: #827d74;
     --coin-copper: #d08a5c;
     --coin-pale: #dfe5ef;
+    --sky-sun: #e6ba66;
+    --sky-cloud: var(--muted);
+    --sky-fog: #958a78;
+    --sky-rain: #7ab3e6;
+    --sky-storm: #b3a2ee;
+    --sky-frost: #bfe0f0;
+    --sky-wind: #8fc0b1;
+    --sky-coral: #e9845f;
     --sky-plum: #cf9cc0;
     --star-line-light: rgb(255 255 255 / 22%);
     --star-line-dark: rgb(0 0 0 / 90%);
@@ -542,7 +563,8 @@
   --sheet: #1e1a16;
   --ink: #f1eadc;
   --muted: #b5aa96;
-  --rule: #3a342b; /* passive dividers only */
+  --rule: #474036; /* passive dividers only */
+  --chosen-face: #3a342b; /* the chosen one's raised face on a track */
   --control: #807564; /* the edge of anything tappable (≥3:1 on page, sheet, pop-up and Selected wash; sp-22) */
   --pill-line: #958a78; /* a joined pill's edge and lines, stronger than the control edge: 3:1 on the button fill (prt-8) */
   --outline: #e4dccb; /* focus ring */
@@ -572,8 +594,9 @@
      accent (the accent is 4.17:1 there, under 4.5 for 16 px words) */
   --track: var(--popup);
   --track-edge: var(--rule);
-  --track-chosen: var(--rule);
+  --track-chosen: var(--chosen-face);
   --track-chosen-text: var(--accent-4);
+  --sky-amber: #f2a65a;
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
@@ -655,6 +678,14 @@
   --coin-silver: #827d74;
   --coin-copper: #d08a5c;
   --coin-pale: #dfe5ef;
+  --sky-sun: #e6ba66;
+  --sky-cloud: var(--muted);
+  --sky-fog: #958a78;
+  --sky-rain: #7ab3e6;
+  --sky-storm: #b3a2ee;
+  --sky-frost: #bfe0f0;
+  --sky-wind: #8fc0b1;
+  --sky-coral: #e9845f;
   --sky-plum: #cf9cc0;
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);

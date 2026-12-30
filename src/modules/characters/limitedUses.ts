@@ -24,6 +24,12 @@ export interface LimitedAbility {
   roll?: AbilityRoll;
 }
 
+/**
+ * A turning allowed once a turn: the app counts no such use, so it is no limited power anywhere (#2536; `countedUses` in
+ * `turning.ts` says why).
+ */
+const isTurningEachTurn = (ability: Record<string, unknown>, refill: string) => (isRecord(ability.turning) || text(ability.turningTableId) !== '') && refill.toLowerCase() === 'turn';
+
 export function limited(entries: unknown, level: number, from: 'class' | 'race' | 'item', ownerPage = ''): LimitedAbility[] {
   return (Array.isArray(entries) ? entries.filter(isRecord) : []).flatMap((a) => {
     const name = text(a.name);
@@ -34,6 +40,7 @@ export function limited(entries: unknown, level: number, from: 'class' | 'race' 
     const uses = typeof usesField === 'number' ? usesField : isRecord(usesField) && typeof usesField.count === 'number' ? usesField.count : typeof row?.count === 'number' ? row.count : 0;
     if (!Number.isInteger(uses) || uses < 1) return [];
     const refill = isRecord(usesField) ? text(usesField.per) || text(usesField.refill) : text(a.refill);
+    if (isTurningEachTurn(a, refill)) return [];
     // A note in pf-18's blocks reads as its words on the trait's row (tfb-5); its pop-up sets the blocks out (72-B2).
     const note = readTraitNote(a.note);
     const roll = abilityRollOf(a.roll);

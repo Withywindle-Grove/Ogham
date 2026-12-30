@@ -11,7 +11,7 @@ import type { CharacterRef } from '../characters/commands.ts';
 import { pathAskOf, readPathAsk, type PathAsk } from '../requests/moveOnAsk.ts';
 import { isPlayerOf, playersOwnLine } from './playerMarks.ts';
 
-/** The rest that is due (one turn), or until morning. */
+/** The rest that is due (one turn), or a sleep. */
 export type RestLength = 'due' | 'morning';
 export type WaitFor = 'turn' | 'hour' | 'dusk' | 'dawn';
 
@@ -57,7 +57,7 @@ export interface SceneSuggestion {
 
 export type SceneSuggestionRef = Pick<SceneSuggestion, 'id' | 'campaignId' | 'mine'>;
 
-const REST_WORDS: Record<RestLength, string> = { due: 'a rest', morning: 'resting until morning' };
+const REST_WORDS: Record<RestLength, string> = { due: 'a rest', morning: 'sleeping' };
 const WAIT_WORDS: Record<WaitFor, string> = { turn: 'waiting a turn', hour: 'waiting an hour', dusk: 'waiting until dusk', dawn: 'waiting until dawn' };
 
 /** The send's line. A new suggestion ends the player's last in the same request, so the one made is looked for. */

@@ -125,7 +125,7 @@ describe("the save's sheet beside the counted tile (pp-30)", () => {
     expect(sheet.queryByRole('heading', { name: 'Only at times' })).toBeNull();
   });
 
-  it('writes two sources on one condition as one row naming both, with one number, the tile\'s', async () => {
+  it('writes two sources on one condition as one row naming both, with one number', async () => {
     const sheet = await openSheet(save('F', 'Fever', '13'), {
       race: { saveBonus: { bonus: 2, vs: 'venom', saves: ['F'] } },
       klass: { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'venom', saves: ['F'] } },

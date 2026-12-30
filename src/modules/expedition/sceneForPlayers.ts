@@ -15,8 +15,7 @@
 // reads only the log and stays outside (pa-9).
 //
 // Perf P3c (#733) adds the other readers on a player's tabs: the requests and the marching orders (in `shared`), the
-// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14) and What we know's places (`shown`, from the
-// known places already in the answer; the revealed maps' files stay outside).
+// town's shown pieces (`townPieces`; its pictures stay outside, ⚑ 14).
 //
 // Perf P3d (#738) adds the Player screen's host (`host`, in `shared`: the reader's own characters as their rows, their
 // alignments, the active character, the campaign's character fields and companies; src/app turns the rows into
@@ -42,9 +41,9 @@ import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, type ScenePlace } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
-import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
+import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -74,8 +73,6 @@ export interface PlayersScene {
   townPieces: SceneTownPiece[];
   /** The town as the reader's own characters know it (#2247): who is where, the names, and the place each of theirs is at. */
   town: PlayersTown;
-  /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
-  shown: ShownPlaces;
   /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
   visited: VisitedPlace[];
   /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3), and those of a town (#2247). */
@@ -173,6 +170,8 @@ export interface PlayersTime {
   checks: PlayersCheck[];
   /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
   exploring?: GroupWays;
+  /** loadGroupSkies: the same, as the weather goes by it (#2438). */
+  skies?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
@@ -217,6 +216,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
     exploring: readGroupWays(rows('group_exploration')),
+    skies: readGroupSkies(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
@@ -271,7 +271,6 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     town: playersTownOf(parts.town, parts.town_known),
-    shown: readShownPlaces(rows('known_places_campaign')),
     visited: readVisitedPlaces(rows('visited_place_names')),
     // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves. The
     // town's own parts hold the rows of the places where the reader's characters are or were on their own (#2247).

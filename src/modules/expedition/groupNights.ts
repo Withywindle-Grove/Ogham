@@ -6,7 +6,7 @@
 //     already), everyone's rest, and what each character got, all of it or none. One Undo opens the night again. It is a
 //     move of the clock (`CLOCK_MOVES`, play.ts), so Roll back takes a night as one move.
 //   * WHICH NIGHT STANDS is the database's one reading, at each read (private.standing_night): nothing here ends one.
-//   * Its lines (hard rule 5): players read that the party rested until morning. What a character got is a line for its
+//   * Its lines (hard rule 5): players read that the party slept. What a character got is a line for its
 //     player and the GM, so the sentence below says only what its reader's own events hold.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
@@ -14,6 +14,7 @@ import { statusRowName, type LogEntry, type LogSentence, type LogWords } from '.
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { SpellsBack } from '../characters/nightRest.ts';
+import type { SpellRisk } from './modes.ts';
 import { afterMove, readyDays, toClock, type Clock, type StepExtras } from './play.ts';
 import { ranOutWords } from './ranOutLog.ts';
 import type { NextDue, RestApply } from './restFlow.ts';
@@ -42,7 +43,22 @@ export interface NightResult {
   heal?: number;
   /** What it has now, with its words, put on after the rest: this rest does not end it. */
   conditions?: readonly NonNullable<RestApply['condition']>[];
+  /** A bad sleeper's statuses "until rest" that stay on, by id (#2425). Any other ends with the night. */
+  stays?: readonly string[];
+  /** A bad sleeper's bonus hit points "until rest" stay. */
+  bonusStays?: true;
+  /** Why this caster's spells may fail until the next good night (#2426). Left out: they may not, after a good night. */
+  spellRisk?: SpellRisk;
 }
+
+/**
+ * The database's own sentences where another device began the group's night a moment ago: at a camp, and at a second
+ * night. They say "until morning", which a night need not last to (#2424), so the Scene says its own words in their place.
+ */
+export const NIGHT_REFUSALS = {
+  camp: 'The party rests until morning. End the night, or put it away.',
+  again: 'The party rests until morning already.',
+} as const;
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 const target = (input: { campaignId: string }) => ({ campaignId: input.campaignId });
@@ -113,6 +129,10 @@ export const putNightAway = defineCommand({
   run: (db, _user, input) => nightOf(db.rpc('put_night_away', { campaign: input.campaignId, night: input.nightId })),
 });
 
+/** A good night took a bad night's marks off a status that the GM's own mark keeps on (#2425): no news to the table. */
+const stillOn = ({ before, after }: LogEntry['events'][number]): boolean =>
+  !!before && !!after && ['stacks', 'level'].some((key) => key in after && Number(after[key]) < Number(before[key]));
+
 /** What each character got, as this reader's own events of the entry hold it: "Wren: spells ready, 1 HP back, Weary". */
 const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
   const got = new Map<string, string[]>();
@@ -126,10 +146,11 @@ const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
       if (back.length > 0) add(nameOf(e.targetId), `${back.join(', ')} back`);
     } else if (e.targetTable === 'actors') {
       add(nameOf(e.targetId), `${Number(e.after?.hp_current ?? 0) - Number(e.before?.hp_current ?? 0)} HP back`);
-    } else if (e.targetTable === 'character_statuses') {
+    } else if (e.targetTable === 'character_statuses' && !stillOn(e)) {
       const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
       const made = e.before === null && e.after ? e.after : null;
-      add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), (made ? statusRowName(made) : '') || known?.name || 'a status');
+      const name = (made ? statusRowName(made) : '') || known?.name || 'a status';
+      add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), e.after?.ended_at != null ? `${name} ended` : name);
     }
   }
   // By name: the lines come in the order of the characters' ids, which says nothing to a reader.
@@ -142,7 +163,7 @@ const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
  */
 export const morningSentence: LogSentence = (entry, words) => {
   const results = resultWords(entry, words);
-  return `The party rested until morning.${ranOutWords(entry, words)}${results.length > 0 ? ` ${results.join('. ')}.` : ''}`;
+  return `The party slept.${ranOutWords(entry, words)}${results.length > 0 ? ` ${results.join('. ')}.` : ''}`;
 };
 
 /** `days`, `resetTown`: as every step that reaches a new day takes them (`StepExtras`, play.ts). */
@@ -159,13 +180,16 @@ export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
 
 /** What each character got, as public.end_group_night reads it: a key left out here is left out there. Pure. */
 export const nightResultsSent = (results: readonly NightResult[]): Json =>
-  results.map(({ characterId, well, spells, uses, heal, conditions }) => ({
+  results.map(({ characterId, well, spells, uses, heal, conditions, stays, bonusStays, spellRisk }) => ({
     actor: characterId,
     well,
     ...(spells ? { spells: { ready: spells.ready, ...(spells.chosen ? { chosen: spells.chosen } : {}) } } : {}),
     ...(uses?.length ? { uses } : {}),
     ...(heal ? { heal } : {}),
     ...(conditions?.length ? { conditions } : {}),
+    ...(stays?.length ? { stays } : {}),
+    ...(bonusStays ? { bonusStays } : {}),
+    ...(spellRisk ? { spellRisk } : {}),
   })) as unknown as Json;
 
 /** night.end: the morning (the header). Answers the clock, moved or not. */
@@ -201,4 +225,14 @@ export async function loadGroupNights(db: Db, campaignId: string): Promise<Map<n
   const { data, error } = await db.rpc('group_nights_now', { campaign: campaignId });
   if (error) return null;
   return new Map(((data ?? []) as Record<string, unknown>[]).map(toGroupNight).map((night) => [night.group, night]));
+}
+
+/**
+ * Why a character's spells may fail now (#2426): null when they may not, and for a reader who is neither its player nor
+ * the GM. 'error': not read.
+ */
+export async function loadSpellRisk(db: Db, characterId: string): Promise<SpellRisk | null | 'error'> {
+  const { data, error } = await db.from('spell_risks').select('reason').eq('actor_id', characterId).maybeSingle();
+  if (error) return 'error';
+  return data?.reason === 'badRest' || data?.reason === 'watch' ? data.reason : null;
 }

@@ -250,6 +250,7 @@ const world: CaseWorld = {
     roll: '2',
     result: 'Drizzle',
     tags: ['wet'],
+    icon: null,
     enteredBy: users.playerA.id,
     enteredAt: '2026-10-30T19:00:00Z',
     correctedBy: null,

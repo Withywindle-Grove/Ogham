@@ -40,7 +40,10 @@ export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
       userId,
       signIn: (who) => person(who).db as unknown as Db,
       async stored(table, match) {
-        return must(await world.admin.from(table).select('*').match(match)) as Row[];
+        const rows = must(await world.admin.from(table).select('*').match(match)) as Row[];
+        // A read stops at 1,000 rows without a word, so a scenario's own rows can be missing from it (#2552).
+        if (rows.length >= 1000) throw new Error(`stored('${table}') came back full: match on the scenario's own campaign or pack`);
+        return rows;
       },
       build: sceneBuilder(realWriter(), userId),
     });

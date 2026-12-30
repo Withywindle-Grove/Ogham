@@ -6,6 +6,8 @@
 //
 // The words beyond the lead are the voice guide's (◈); a percentage is written "+10%", as the Experience bonus's
 // Breakdown writes it (C1, sitting C; docs/09-new/pp-626-bonuses-counted.md).
+import { isUntilDawn, restEnd, UNTIL_DAWN } from '../expedition/nightLength.ts';
+import type { BonusHpMarks } from './hp.ts';
 import { acBonusCounts, bonusOf, isOtherwise, saveBonusesOf, type SaveBonus } from './bonuses.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -41,6 +43,18 @@ export interface TempHpAtLevel {
   duration: string;
   /** Whether the grant is by level (`byLevel`): the line then says "at your level (5)". */
   byLevel: boolean;
+  /** What a night does to them, and the book's words (#2462); absent for a length in words, whose end the app never reads out of them. */
+  marks?: BonusHpMarks;
+}
+
+/** A grant's length as words and marks: `{ value: 1, unit: "rest", night?, text? }`, `{ value: 1, unit: "dawn" }`, or words. */
+function lengthOf(duration: unknown): Pick<TempHpAtLevel, 'duration' | 'marks'> {
+  if (isUntilDawn(duration)) return { duration: UNTIL_DAWN, marks: { untilDawn: true } };
+  const end = restEnd(duration);
+  if (!end) return { duration: text(duration) };
+  // No rest ends them: no end to say.
+  if (end.night === 'stays') return { duration: '' };
+  return { duration: 'until rest', marks: { ...(end.night === 'ends' ? { restEnds: true as const } : {}), ...(end.words ? { words: end.words } : {}) } };
 }
 
 /** A `dice` or a `formula` as an amount: dice as written; the formula "level" worked out for the character. */
@@ -60,17 +74,17 @@ function amountOf(row: Record<string, unknown>, level: number): string {
  */
 export function tempHpAtLevel(grant: unknown, level: number): TempHpAtLevel | null {
   if (!isRecord(grant)) return null;
-  const duration = text(grant.duration);
+  const length = lengthOf(grant.duration);
   if (Array.isArray(grant.byLevel)) {
     const row = grant.byLevel
       .filter(isRecord)
       .filter((r) => whole(r.level) !== null && (r.level as number) <= level)
       .sort((a, b) => (b.level as number) - (a.level as number))[0];
     const amount = row ? amountOf(row, level) : '';
-    return amount ? { amount, duration, byLevel: true } : null;
+    return amount ? { amount, ...length, byLevel: true } : null;
   }
   const amount = amountOf(grant, level);
-  return amount ? { amount, duration, byLevel: false } : null;
+  return amount ? { amount, ...length, byLevel: false } : null;
 }
 
 /** "until you rest" for a rest's length; "until …" as written; "for 6 turns" otherwise; '' without one. */
@@ -84,7 +98,7 @@ export function durationWords(duration: string): string {
 /** "A, B and C". */
 const listed = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** One save bonus's sentence: "+1 to every save.", "+2 to your Doom save, vs rot only (shown on your Doom tile)." */
+/** One save bonus's sentence: "+1 to every save.", "+2 to your Doom save, vs rot only (tap your Doom tile to see it)." */
 function saveSentence(b: SaveBonus, saveName: (key: string) => string, saveTile: (key: string) => string): string {
   const keys = b.saves ?? [];
   const names = keys.map(saveName);
@@ -92,8 +106,8 @@ function saveSentence(b: SaveBonus, saveName: (key: string) => string, saveTile:
   if (!b.against) return `${signed(b.bonus)} to ${target}.`;
   if (isOtherwise(b.against)) return `${signed(b.bonus)} to ${target} otherwise.`;
   // The tile by the word it shows, not the save's whole name (#718).
-  const where = keys.length === 1 ? `your ${saveTile(keys[0]!)} tile` : 'your save tiles';
-  return `${signed(b.bonus)} to ${target}, vs ${b.against.replace(/^vs\.? /i, '')} only (shown on ${where}).`;
+  const where = keys.length === 0 ? 'a save tile' : keys.length === 1 ? `your ${saveTile(keys[0]!)} tile` : 'one of those tiles';
+  return `${signed(b.bonus)} to ${target}, vs ${b.against.replace(/^vs\.? /i, '')} only (tap ${where} to see it).`;
 }
 
 /**

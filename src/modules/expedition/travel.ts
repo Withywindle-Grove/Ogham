@@ -170,10 +170,20 @@ export function withTotal(day: TravelDay, budget: Pick<DayBudget, 'total'>): Tra
   return { ...day, total: budget.total };
 }
 
-/** The budget card's top line: "<name> 3 of 8" (S3), and the shortfall line when there is one (S4). */
+/**
+ * What is left of the day, in the pack's own word: "3 of 8 strides left" (Francis, 2026-12-29). One only where the day
+ * holds one ("1 of 1 stride left"). "Travel", the name of a budget that the pack gives none, can't be counted: its
+ * points are.
+ */
+export function budgetLeftWords(left: number, total: number, name: string): string {
+  const word = name.toLowerCase();
+  return `${left} of ${total} ${unitFor(total, word === 'travel' ? 'travel points' : word)} left`;
+}
+
+/** The budget card's top line: "3 of 8 <name> left" (S3), and the shortfall line when there is one (S4). */
 export function budgetText(day: TravelDay, budget: Pick<DayBudget, 'name'>): { line: string; shortfall: string | null } {
   // A player's row names the place only once it has been shown to their group (fm-1): blank reads "the next place".
-  return { line: `${budget.name} ${remaining(day)} of ${day.total}`, shortfall: day.pending ? TRAVEL_PLACE_WORDS.card(day.pending.owed, day.pending.placeName || null) : null };
+  return { line: budgetLeftWords(remaining(day), day.total, budget.name), shortfall: day.pending ? TRAVEL_PLACE_WORDS.card(day.pending.owed, day.pending.placeName || null) : null };
 }
 
 /**

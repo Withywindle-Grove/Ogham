@@ -68,7 +68,7 @@ export function ShopThing({ row, setting, more = [], places, foot, onClose }: {
   return (
     <ThingPopUp
       name={row.name}
-      icon={itemKindIcon({ category: typeof data.category === 'string' ? data.category : '', details: data, stack: 1, qty: 1, equipped: false })}
+      icon={itemKindIcon({ name: row.name, category: typeof data.category === 'string' ? data.category : '', details: data, stack: 1, qty: 1, equipped: false })}
       look="item"
       source={fields?.source}
       places={places}

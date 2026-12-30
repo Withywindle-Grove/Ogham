@@ -26,7 +26,7 @@ for (const size of [
       await openTab(page, 'Scene');
       const card = page.getByRole('region', { name: /^Where you are: / });
       const rules = card.locator('.headed-piece');
-      await expect(rules.locator('.headed-piece__heading')).toHaveText(['Falling into the harbour', 'Rowing and swimming']);
+      await expect(rules.locator('.section-heading')).toHaveText(['Falling into the harbour', 'Rowing and swimming']);
       const [falling, rowing] = [rules.nth(0), rules.nth(1)];
       for (const words of ['in danger within the turn.', 'Each turn in the water', 'becomes Exhausted.', 'A boat alongside', 'The Reed Marches, p. 40.']) await expect(falling).toContainText(words);
       await expect(rowing).toContainText('A boat crosses between two spots in a turn; a swimmer takes three.');

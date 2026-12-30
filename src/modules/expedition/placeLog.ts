@@ -256,6 +256,13 @@ export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
 };
 
+/** exploration.outdoors (#2432). */
+export const markOutdoorsSentence: LogSentence = (entry, { by, names, named }) => {
+  const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
+  return by(typeof row.outdoors === 'boolean' ? `marked ${place} as ${row.outdoors ? 'outdoors' : 'indoors'}` : `took the mark outdoors or indoors off ${place}`);
+};
+
 // A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone; the section's heading and the
 // place by the pack's words (kept on the share's row).
 const knowledgeWords = (entry: Parameters<LogSentence>[0], whom: (row: Record<string, unknown>) => string): string => {

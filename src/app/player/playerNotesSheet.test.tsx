@@ -5,7 +5,7 @@
 //   2. The sheet shut before the pause: the page is saved all the same, and is there when it opens again.
 //   3. A save that got no answer keeps the words, through a shut sheet too, and Try again saves them.
 //   4. The page written on another device since: nothing is lost before the player says which one stays.
-//   5. ⓘ says "Your GM can read this."; the sheet has no title to see.
+//   5. The sheet has its title, and the ⓘ after it says "Your GM can read this."
 //   6. The GM reads that player's page and cannot write on it; another player's page never reaches a player.
 //   7. A page that can't be read says so, with Try again.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -175,12 +175,15 @@ describe("a player's own Notes", () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  // Purpose 5 (scn-3; Francis, 22 Dec: no header that repeats what was just tapped).
-  it('says on ⓘ that the GM can read it, and has no title to see', async () => {
+  // Purpose 5 (scn-3; #2456, Francis, 29 Dec 2026): the title "Notes" stands, so that the ⓘ has words to stand after
+  // (std-34); it is the page's one name, and the ⓘ is beside the title, not in it.
+  it('has the title Notes, and says on the ⓘ after it that the GM can read it', async () => {
     show(sam);
     await page();
     expect(screen.getByRole('dialog', { name: 'Notes' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Notes' })).toBeNull();
+    const title = screen.getByRole('heading', { name: 'Notes' });
+    expect(title.closest('.with-info')?.contains(screen.getByRole('button', { name: 'About Notes' }))).toBe(true);
+    expect(title.contains(screen.getByRole('button', { name: 'About Notes' }))).toBe(false);
     expect(screen.queryByText('Your GM can read this.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'About Notes' }));
     expect(await screen.findByText('Your GM can read this.')).toBeTruthy();

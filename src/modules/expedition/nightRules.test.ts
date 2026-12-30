@@ -5,7 +5,7 @@ import type { RestCharacter } from '../characters/magicView.ts';
 import { castKey } from '../characters/magicState.ts';
 import { timeUnits } from './clock.ts';
 import { modeById, readExploration, type Mode } from './modes.ts';
-import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, type NightRule } from './nightRules.ts';
+import { nightCheckWords, nightEnd, nightLines, nightPeople, nightResults, nightRuleOf, restOffers, riskLine, spellRiskWords, untilWords, wakingHour, watchPeople, type NightRule } from './nightRules.ts';
 import type { Condition } from './statusPlay.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
@@ -27,33 +27,47 @@ const caster = (id: string): RestCharacter => ({
 const plain = (id: string, powers: RestCharacter['powers'] = []): RestCharacter => ({ id, slots: [], powers, play: { prepared: [], chosen: null, spellsCast: {}, usesSpent: {} } });
 const [wren, ash] = [caster('wren'), plain('ash')];
 const pike = plain('pike', [{ name: 'Bird friend', uses: 1, refill: 'rest' }, { name: 'Tide call', uses: 1, refill: 'day' }]);
+/** Ash's effect "until rest". */
+const luck = { id: 'luck', characterId: 'ash', name: 'Marsh luck', bonus: false, words: null };
 
-const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, rolls: false, ...over });
+const rule = (over: Partial<NightRule> = {}): NightRule => ({ modeId: 'creep', text: null, source: null, heal: null, conditions: [], spellsAfterBad: false, spellRisk: null, rolls: false, ...over });
 
 describe("the night's length (nrs-4)", () => {
-  // Purpose: eight hours of sleep end the night only where dawn has come by then; one that starts earlier runs on to
-  // the next dawn, whatever the hour it starts at.
-  it('is eight hours, and never ends before dawn', () => {
-    expect(nightEnd(at(21), units, 0)).toBe(at(6, 1));
-    expect(nightEnd(at(22), units, 0)).toBe(at(6, 1));
-    expect(nightEnd(at(23), units, 0)).toBe(at(7, 1));
+  // Purpose (tsr-28): eight hours of sleep, whatever the hour they start at: a sleep at noon ends in the evening, and
+  // one at nine in the evening before dawn.
+  it('is eight hours from any hour', () => {
+    expect(nightEnd(at(12), units, 0)).toBe(at(20));
+    expect(nightEnd(at(21), units, 0)).toBe(at(5, 1));
     expect(nightEnd(at(2, 3), units, 0)).toBe(at(10, 3));
-    expect(nightEnd(at(14), units, 0)).toBe(at(6, 1));
-    // At dawn itself the next one is a day away.
-    expect(nightEnd(at(6), units, 0)).toBe(at(6, 1));
   });
 
-  // Purpose: the time to make spells ready comes after the sleep, so it makes only a night that starts late longer.
+  // Purpose (tsr-30): the time to make spells ready comes after the sleep, at any hour.
   it('adds the time to make spells ready after the sleep', () => {
-    expect(nightEnd(at(21), units, 60)).toBe(at(6, 1));
+    expect(nightEnd(at(12), units, 60)).toBe(at(21));
     expect(nightEnd(at(23), units, 60)).toBe(at(8, 1));
   });
 
-  // Purpose: a clock with days and no hours has no length to say; the night goes to the next day's morning.
+  // Purpose (#2424): the GM's hour moves an hour at a time from the one filled in, with the rest's whole length beside
+  // it, from an hour of rest to a whole day; midnight is 00:00; an odd time to make spells ready keeps its minutes.
+  it('takes the hour the GM sets, from an hour of rest to a day', () => {
+    const set = (more: number, studyMinutes = 60) => wakingHour({ now: at(12), units, studyMinutes, more })!;
+    expect(set(0)).toEqual({ endsAt: at(21), at: '21:00', words: '9 hours', least: -8, most: 15, dayHours: 24 });
+    expect(set(3)).toMatchObject({ endsAt: at(0, 1), at: '00:00', words: '12 hours' });
+    expect(set(set(0).least)).toMatchObject({ endsAt: at(13), at: '13:00', words: '1 hour' });
+    expect(set(set(0).most)).toMatchObject({ endsAt: at(12, 1), at: '12:00', words: '1 day' });
+    const odd = set(0, 30);
+    expect(odd).toMatchObject({ at: '20:30', words: '8 hours 30 minutes' });
+    expect([set(odd.least, 30).at, set(odd.most, 30).endsAt <= at(12, 1)]).toEqual(['13:30', true]);
+  });
+
+  // Purpose: a clock with days and no hours has no length to say and no hour to set; the night goes to the next day's
+  // morning, and is said so.
   it('goes to the next day on a clock without hours', () => {
     const days = { day: DAY };
     expect(nightEnd(2 * DAY, days, 60)).toBe(3 * DAY + DAY / 4);
-    expect(restOffers({ mode: null, units: days, now: 2 * DAY, studyMinutes: 0 })).toEqual([{ length: 'morning', name: 'Until morning', words: '' }]);
+    expect(restOffers({ mode: null, units: days, now: 2 * DAY, studyMinutes: 0 })).toEqual([{ length: 'morning', name: 'Sleep', words: '' }]);
+    expect(wakingHour({ now: 2 * DAY, units: days, studyMinutes: 0, more: 0 })).toBeNull();
+    expect(untilWords(3 * DAY + DAY / 4, days)).toBe('morning');
   });
 });
 
@@ -65,7 +79,7 @@ describe("the Rest sheet's choices (97-P45)", () => {
   it('names the rest by its own length, and the night by its hours', () => {
     expect(offers({ every: { value: 5, unit: 'turn' }, length: { value: 1, unit: 'turn' } })).toEqual([
       { length: 'due', name: 'One turn', words: '10 minutes' },
-      { length: 'morning', name: 'Until morning', words: '9 hours' },
+      { length: 'morning', name: 'Sleep', words: '8 hours' },
     ]);
     expect(offers({ every: { value: 5, unit: 'turn' }, length: { value: 2, unit: 'turn' } })[0]).toMatchObject({ name: 'Two turns', words: '20 minutes' });
   });
@@ -136,10 +150,24 @@ describe('who has a circle, and what the morning gives', () => {
     expect(nightPeople([ash], rule())).toEqual([]);
     expect(nightPeople([wren, ash], rule({ heal: 1 }))).toEqual(['wren', 'ash']);
     expect(nightPeople([wren, ash], rule({ conditions: [weary] }))).toEqual(['wren', 'ash']);
+    // Purpose (#2425): so does an effect "until rest", in a setting that says nothing of a night.
+    expect(nightPeople([ash, dayOnly], null, [luck])).toEqual(['ash']);
+  });
+
+  // Purpose (#2425): what the GM said stays on goes with a bad sleeper alone, a status by its id and bonus hit points by
+  // their own mark; a good sleeper's answer, given before the GM tapped the circle on, is not sent.
+  it('sends what stays on for a bad sleeper alone', () => {
+    const effects = [luck, { id: 'sight', characterId: 'ash', name: 'Heron sight', bonus: false, words: null }, { id: 'bonus:ash', characterId: 'ash', name: 'Lamp blessing', bonus: true, words: null }];
+    const sent = (well: string[], stays: string[]) => nightResults([ash], new Set(well), null, effects, new Set(stays));
+    expect(sent([], ['sight'])).toEqual([{ characterId: 'ash', well: false, stays: ['sight'] }]);
+    expect(sent([], ['luck', 'bonus:ash'])).toEqual([{ characterId: 'ash', well: false, stays: ['luck'], bonusStays: true }]);
+    expect(sent([], [])).toEqual([]);
+    expect(sent(['ash'], ['sight', 'bonus:ash'])).toEqual([{ characterId: 'ash', well: true }]);
   });
 
   // Purpose: who slept well gets spells, uses and healing; who slept badly gets the setting's harm and no spells; uses
-  // "a day" come back to both; one with no circle slept well; one who gets nothing is not sent.
+  // "a day" come back to both; one with no circle slept well, and is sent with nothing more, for the end of a bad night's
+  // condition (#2425); a bad sleeper who gets nothing is not sent.
   it('sends each one what the night gave', () => {
     const own = rule({ heal: 1, conditions: [weary] });
     const [good, bad] = [nightResults([wren, pike], new Set(['wren']), own), nightResults([wren, pike], new Set(['pike']), own)];
@@ -149,7 +177,8 @@ describe('who has a circle, and what the morning gives', () => {
     ]);
     expect(bad[0]).not.toHaveProperty('spells');
     expect(bad[1]).toEqual({ characterId: 'pike', well: true, uses: ['Bird friend', 'Tide call'], heal: 1 });
-    expect(nightResults([ash], new Set(), null)).toEqual([]);
+    expect(nightResults([ash], new Set(), null)).toEqual([{ characterId: 'ash', well: true }]);
+    expect(nightResults([wren], new Set(), null)).toEqual([]);
     const dayOnly = plain('moss', [{ name: 'Tide call', uses: 1, refill: 'day' }]);
     expect(nightResults([dayOnly], new Set(), null)).toEqual([{ characterId: 'moss', well: true, uses: ['Tide call'] }]);
   });
@@ -171,8 +200,68 @@ describe('who has a circle, and what the morning gives', () => {
     expect(night('rest', true)).toEqual([{ ...back, well: true }]);
     expect(night('rest', false, rule({ spellsAfterBad: true }))).toEqual([]);
     expect(night('day', false)).toEqual([{ ...back, well: true }]);
-    expect(night('week', true)).toEqual([]);
+    expect(night('week', true)).toEqual([{ characterId: 'sedge', well: true }]);
     expect(['rest', 'day', 'week'].map((refill) => nightPeople([used(refill)], null))).toEqual([['sedge'], [], []]);
+  });
+});
+
+describe('a spell that may fail after a bad night or a watch (#2426)', () => {
+  const WORDS = 'Roll 1d8 for each spell you cast. On a 1 it fizzles.';
+  const risk = (...after: ('badRest' | 'watch')[]) => rule({ conditions: [weary], spellRisk: { after, text: `${WORDS} ` } });
+  const riskOf = (own: NightRule | null, well: string[], watched: string[]) =>
+    Object.fromEntries(nightResults([wren, ash], new Set(well), own, [], new Set(), new Set(watched)).map((r) => [r.characterId, r.spellRisk ?? null]));
+
+  // Purpose: the watch is asked of the casters alone, and only where the setting gives a risk after one.
+  it('asks the casters alone about a watch, where the setting has the rule', () => {
+    expect(watchPeople([wren, ash], risk('watch'))).toEqual(['wren']);
+    expect(watchPeople([ash], risk('watch'))).toEqual([]);
+    expect(watchPeople([wren, ash], risk('badRest'))).toEqual([]);
+    expect(watchPeople([wren, ash], rule())).toEqual([]);
+    expect(watchPeople([wren], null)).toEqual([]);
+  });
+
+  // Purpose: a caster who slept badly, or stood watch, wakes with the risk the setting gives for it; both at once is the
+  // bad night where the setting names it, else the watch; a watch by one who casts nothing gives none.
+  it('gives each caster the risk that the setting names', () => {
+    const both = risk('badRest', 'watch');
+    expect(riskOf(both, ['wren', 'ash'], ['wren', 'ash'])).toEqual({ wren: 'watch', ash: null });
+    expect(riskOf(both, [], ['wren'])).toEqual({ wren: 'badRest', ash: null });
+    expect(riskOf(both, [], [])).toEqual({ wren: 'badRest', ash: null });
+    expect(riskOf(both, ['wren'], [])).toEqual({ wren: null, ash: null });
+    expect(riskOf(risk('watch'), [], [])).toEqual({ wren: null, ash: null });
+    expect(riskOf(risk('watch'), [], ['wren'])).toEqual({ wren: 'watch', ash: null });
+    expect(riskOf(risk('badRest'), ['wren'], ['wren'])).toEqual({ wren: null, ash: null });
+    expect(riskOf(rule({ conditions: [weary] }), [], ['wren'])).toEqual({ wren: null, ash: null });
+  });
+
+  // Purpose: a bad night that brings a caster nothing but the risk is still sent.
+  it('sends a bad sleeper who gets the risk alone', () => {
+    expect(nightResults([wren], new Set(), rule({ spellRisk: { after: ['badRest'], text: WORDS } }))).toEqual([{ characterId: 'wren', well: false, spellRisk: 'badRest' }]);
+  });
+
+  // Purpose: the setting's words stand once under the night's lines, named by when they hold; a risk after a bad night
+  // alone is a part of "Slept badly."; a group with no caster, and a setting without the rule, read nothing of it.
+  it('says the rule once, by when it holds, to a group with a caster', () => {
+    expect(riskLine([wren, ash], risk('badRest', 'watch'))).toEqual({ name: 'Slept badly or stood watch.', words: WORDS });
+    expect(riskLine([wren], risk('watch'))).toEqual({ name: 'Stood watch.', words: WORDS });
+    expect(nightLines([wren], risk('badRest', 'watch')).badly).not.toContain(WORDS);
+    expect(riskLine([wren], risk('badRest'))).toBeNull();
+    expect(nightLines([wren], risk('badRest')).badly).toBe(`No new spells. Weary, slow and sore. ${WORDS}`);
+    expect(nightLines([ash], risk('badRest')).badly).toBe('Weary, slow and sore.');
+    expect([riskLine([ash], risk('watch')), riskLine([wren], rule()), riskLine([wren], null)]).toEqual([null, null, null]);
+  });
+
+  // Purpose: a pack may have a sleep step, with its bad night, on more than one way of exploring. The words at the cast
+  // are those of the first way whose step gives this risk; a step whose optional rule is off gives none.
+  it('finds the words at the cast in the first way of exploring that gives the risk', () => {
+    const bad = { onBadRest: [{ condition: 'weary' }] };
+    const words = (over: Record<string, unknown>) => {
+      const modes = modesOf(way('creep', sleep(bad)), way('roam', sleep({ ...bad, spellRisk: { after: ['watch'], text: 'Roll 1d8.' }, ...over })), way('sail', sleep({ ...bad, spellRisk: { after: ['badRest', 'watch'], text: 'Roll 1d10.' } })));
+      return (['watch', 'badRest'] as const).map((reason) => spellRiskWords(modes, {}, reason));
+    };
+    expect(words({})).toEqual(['Roll 1d8.', 'Roll 1d10.']);
+    expect(words({ onlyWithOption: 'hard-nights:on' })).toEqual(['Roll 1d10.', 'Roll 1d10.']);
+    expect(spellRiskWords(modesOf(way('creep', sleep(bad))), {}, 'watch')).toBeNull();
   });
 });
 
@@ -191,6 +280,14 @@ describe('the two result lines (97-G97, 97-G99)', () => {
   it("runs a condition's effect on after its name", () => {
     const badly = (note: string | null) => nightLines([ash], rule({ conditions: [{ ...weary, note }] })).badly;
     expect(['Slow and sore.', 'HP halved', null].map(badly)).toEqual(['Weary, slow and sore.', 'Weary, HP halved.', 'Weary.']);
+  });
+
+  // Purpose (#2425): the end is said only for the condition whose pack says it, after the effect or after the name alone.
+  it('says "until a good night’s rest" only where the pack does', () => {
+    const lasting = { ...weary, untilGoodRest: true as const };
+    const badly = (...conditions: Condition[]) => nightLines([ash], rule({ conditions })).badly;
+    expect(badly({ ...lasting, note: 'Slow and sore.' })).toBe('Weary, slow and sore, until a good night’s rest.');
+    expect(badly({ ...lasting, note: null }, { ...weary, name: 'Soaked', note: 'Cold hands.' })).toBe('Weary, until a good night’s rest. Soaked, cold hands.');
   });
 
   // Purpose (nrs-3): the check is the place's own, said for the whole night; one with no odds to roll has no line.

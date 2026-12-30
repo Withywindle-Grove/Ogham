@@ -254,6 +254,9 @@ describe('Leaving a dungeon', () => {
 
     const user = await open(t.sam, false);
     const roll = within(await screen.findByRole('article', { name: 'Leave the dungeon: your escape roll' }));
+    // On the page it glows until the roll is in (#2452; std-28).
+    const glows = () => screen.getByRole('article', { name: 'Leave the dungeon: your escape roll' }).classList.contains('raised-tile--glowing');
+    expect(glows()).toBe(true);
     expect(roll.getByText('1 level below the first: −1')).toBeTruthy();
     await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
     await user.type(roll.getByLabelText('What did you roll?'), '14');
@@ -262,6 +265,7 @@ describe('Leaving a dungeon', () => {
     iconFirst(roll.getByRole('button', { name: 'Enter roll' }));
     await user.click(roll.getByRole('button', { name: 'Enter roll' }));
     expect(await screen.findByText(/Sent to the GM, rolled 14/)).toBeTruthy();
+    expect(glows()).toBe(false);
     iconFirst(roll.getByRole('button', { name: 'Change roll' }));
 
     const gm2 = await switchTo(t.gm, true, 'Players');

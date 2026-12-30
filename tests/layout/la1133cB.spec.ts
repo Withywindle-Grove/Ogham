@@ -1,7 +1,7 @@
 // #1133 rules 3 and 4 on the GM's fields, entries, rules and tables (group b; Francis's pick of 2026-12-19, built
 // without a drawing under #1133's waiver, approved from these pictures). Measured in a real browser on a phone (375 px)
 // and a landscape tablet (1180 px), light. Purposes, in plain words:
-//   1. Rules for this campaign with Character fields open and one field: the heading's ⓘ, each row's Edit, Hide and
+//   1. Rules for this campaign with Character fields open and one field: the ⓘ after the fold's words, each row's Edit, Hide and
 //      Delete with their icons left of the words, Reset at the foot with its arrow; nothing runs off the screen.
 //   2. The field form (a number): Add field and Cancel with their icons, the ⓘ beside Type, and no line under it.
 //   3. The entry editor (a new item): Save and Cancel with their icons, the ⓘ beside Save and beside each hinted label,
@@ -10,8 +10,8 @@
 //   check's Hit opens none.)
 //   (Review of PR 1446, finding 1: each state the change touches, pictured.)
 //   5. The form of a made field: Save and Cancel, Type's ⓘ (R3-18, R4-23); Edit, Hide and Delete one height.
-//   6. Every field hidden: + Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ beside the fold,
-//      outside its summary; Show and Delete with their icons, one height (R3-17, R4-22).
+//   6. Every field hidden: + Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ after the fold's words,
+//      outside the fold's button; Show and Delete with their icons, one height (R3-17, R4-22).
 //   7. The rules' pop-ups: "Change …?" with Change to and Not now (R3-20), "Reset to the books' defaults?" with Reset
 //      and Not now (R3-21), and an optional rule's ask with Change it and Keep (R3-22).
 //   8. The entry editor with words it can't show: a label and its ⓘ with no box, a duration different for each class,
@@ -132,20 +132,21 @@ for (const size of SIZES) {
       const hide = page.getByRole('list', { name: 'Character fields' }).getByRole('button', { name: /^Hide / });
       while ((await hide.count()) > 0) await hide.first().click();
       await expect(page.getByRole('button', { name: 'About adding a field' })).toBeVisible();
-      await page.getByText(/^Hidden fields \(6\)$/).click();
+      const fold = page.getByRole('button', { name: 'Hidden fields (6)' });
+      await fold.click();
       const show = page.getByRole('button', { name: 'Show Grit of the Long Causeway Wardens' });
       const remove = page.getByRole('button', { name: 'Delete Grit of the Long Causeway Wardens' });
       await iconLeft(show, `Show, ${size.name}`);
       await iconLeft(remove, `Delete, ${size.name}`);
       expect((await show.boundingBox())!.height).toBe((await remove.boundingBox())!.height);
       const about = page.getByRole('button', { name: 'About hidden fields' });
-      expect(await about.evaluate((b) => b.closest('summary') === null)).toBe(true);
+      await expect(fold.locator('.info-button')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'rules-fields-hidden', size.name);
       // A tap on the ⓘ opens its words and leaves the fold as it is.
       await about.click();
       await expect(page.locator('.button-tip')).toBeVisible();
-      expect(await page.locator('details.archived').evaluate((d) => (d as HTMLDetailsElement).open)).toBe(true);
+      await expect(fold).toHaveAttribute('aria-expanded', 'true');
     });
 
     test('7: the rules’ pop-ups', async ({ page }) => {

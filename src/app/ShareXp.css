@@ -102,6 +102,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  /* With the foot's own space: as much over the button as under it (#2456). */
+  padding-block-end: var(--space-2);
 }
 
 .share-xp__missing {
@@ -116,11 +118,14 @@
   position: relative;
 }
 
-.share-xp__row-open {
+/* The name, then what the cap or the training took, one under the other. */
+.share-xp__who-cell {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
+}
+
+.share-xp__row-open {
   min-block-size: var(--tap);
   inline-size: 100%;
   padding: 0;
@@ -130,6 +135,15 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+/* The line under the name stands in the empty foot of the name's 44 px; a name of more lines keeps the same foot. */
+.share-xp__row-open:has(+ .share-xp__capped) {
+  padding-block-end: var(--space-2);
+}
+
+.share-xp__row-open + .share-xp__capped {
+  margin-block-start: calc(var(--space-2) * -1);
 }
 
 .share-xp__row-open::after {
@@ -165,23 +179,12 @@
 .share-xp__gets {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--space-1);
 }
 
-/* A capped row's ⓘ and Keep are two targets, one above the other: 8 px between them (06, Accessibility and calm). */
-.share-xp__gets:has(.share-xp__gets-line) {
-  gap: var(--space-2);
-}
-
-/* A capped figure with its ⓘ before it, on one line (#1133 rule 4, R4-43). */
-.share-xp__gets-line {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* Lifted over the row's stretched tap, as Keep is, so a tap on the ⓘ opens "Why it is capped", not where-from. */
-.share-xp__gets-line .info-button {
+.share-xp__capped .info-button {
   position: relative;
   z-index: 1;
 }

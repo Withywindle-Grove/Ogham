@@ -1258,7 +1258,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByLabel('Roll d6 for the weather')).toBeVisible();
+      await expect(page.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
     },
   },
   {
@@ -1271,7 +1271,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
       const item = page.getByRole('dialog', { name: 'Urgent' }).getByRole('region', { name: 'The GM asks' });
-      await expect(item.getByLabel('Weather due: roll d6')).toBeVisible();
+      await expect(item.getByLabel(/^Roll 1d6 for the weather/)).toBeVisible();
       await expect(item.getByRole('button', { name: 'Enter roll' })).toBeVisible();
     },
   },
@@ -1293,14 +1293,14 @@ const SCENES: Scene[] = [
   ...(['light', 'dark'] as const).flatMap((theme): Scene[] => [
     {
       // The players' wilderness screen: the budget card's points, Around you, the button group (Cut reeds, Scout
-      // ahead · 3 points, Force march), What we know; a long character name.
+      // ahead · 3 points, Force march), with no What we know under them (#2452); a long character name.
       name: `player-wilderness${theme === 'dark' ? '-dark' : ''}`,
       open: async (page) => {
         if (theme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
         await openFenTrek(page, 'player', /The Long Fen Road/);
         await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Cut reeds/ })).toBeVisible();
-        await expect(page.getByRole('button', { name: /^What we know/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /^What we know/ })).toHaveCount(0);
       },
     },
   ]),
@@ -1311,15 +1311,6 @@ const SCENES: Scene[] = [
       await larger(page);
       await openFenTrek(page, 'player', /The Long Fen Road/);
       await expect(page.getByRole('button', { name: 'Force march' })).toBeVisible();
-    },
-  },
-  {
-    // What we know, popped out: the place shown with its description.
-    name: 'player-what-we-know',
-    open: async (page) => {
-      await openFenTrek(page, 'player', /The Long Fen Road/);
-      await page.getByRole('button', { name: /^What we know/ }).click();
-      await expect(page.getByRole('dialog', { name: 'What we know' }).getByText('Heron Rise')).toBeVisible();
     },
   },
   {

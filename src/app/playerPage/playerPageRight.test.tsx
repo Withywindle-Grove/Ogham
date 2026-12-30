@@ -75,7 +75,14 @@ describe('what is pinned at the right (99-P4)', () => {
     await open({ head: 'skills', pinned: '1' });
     const line = await screen.findByRole('heading', { name: 'Pinned' });
     const tiles = line.nextElementSibling!;
-    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 6 or more on d6, 4+ when wading', 'Oath of light', 'Languages, Reedish, Common', PAGE_RULE]);
+    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 6 or more on d6, 4+ when wading', 'Oath of light', PAGE_RULE]);
+    // The detail stands at the foot of the left, under the level and the load (Francis, 29 Dec 2026).
+    const details = screen.getByRole('region', { name: 'Pinned details' });
+    expect(within(details).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Languages, Reedish, Common']);
+    const [leftColumn, rightColumn] = document.querySelectorAll('.player-page__columns > .player-page__column');
+    expect(leftColumn!.contains(details)).toBe(true);
+    expect(details.previousElementSibling ?? details.parentElement!.previousElementSibling).toBe(leftColumn!.querySelector('.player-page__foot'));
+    expect(rightColumn!.contains(line)).toBe(true);
     expect(document.body.textContent).not.toContain(PAGE_GM_RULE);
   });
 
@@ -316,6 +323,38 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(book.getByText('Who comes')).toBeTruthy();
     await user.click(book.getByRole('button', { name: 'Water sense' }));
     expect(chance()).toBe('3+ on 1d6');
+  });
+
+  // Purpose: an ability's roll that holds in one situation says so wherever the Player tab shows its number: the row
+  // with Use, that row's pop-up and the ability's page (#2555); a pinned tile shows no number, so no situation.
+  it('says the situation an ability’s roll holds in on its row, its pop-up and its page', async () => {
+    const user = await open({
+      change: () => {
+        const kindred = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-folk')!;
+        kindred.data = {
+          ...(kindred.data as Record<string, unknown>),
+          abilities: [
+            { name: 'Still as stone', note: 'Hard to see.', roll: { die: 'd6', target: 5, rollMode: 'equal-or-over', when: 'in tall reeds' } },
+            { name: 'Soft step', note: 'Moves without a sound.', uses: { count: 2, per: 'day' }, roll: { die: '%', target: 35, when: 'underground' } },
+          ],
+        };
+        world.tables.character_play.find((p) => p.actor_id === brannoch)!.pins = ['Still as stone', 'Soft step'].map((key) => ({ kind: 'trait', key }));
+      },
+    });
+    // A pinned ability with no Use keeps its name alone (Francis, 30 Dec 2026).
+    expect((await screen.findByRole('button', { name: 'Still as stone' })).textContent).toBe('Still as stone');
+    const row = document.querySelector<HTMLElement>('.hand-row__line')!;
+    expect(row.textContent).toBe('35% when underground, Back each day');
+    await user.click(row);
+    expect((await screen.findByRole('dialog', { name: 'Soft step' })).querySelector('.ability-roll')!.textContent).toBe('35% when undergroundRoll d100: 35 or lower succeeds.');
+    await user.keyboard('{Escape}');
+    const book = await openBook(user, 'Abilities');
+    await user.click(book.getByRole('button', { name: 'Still as stone' }));
+    expect(chance()).toBe('5+ on 1d6 when in tall reeds');
+    await user.click(book.getByRole('button', { name: 'Soft step' }));
+    expect(chance()).toBe('35% or lower when underground');
+    // A percent has its two dice there, as on its Roll line (Francis, 30 Dec 2026: the die beside each roll).
+    expect(document.querySelector('.book-page__chance .die-glyph--d100')).not.toBeNull();
   });
 
   // Purpose: a class's and a kindred's ability with the same name each have their own place in the book, and each opens

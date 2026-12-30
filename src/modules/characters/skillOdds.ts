@@ -91,11 +91,17 @@ export function abilityRollFigure(roll: AbilityRoll): ChanceFigure {
   return { words: shown, sides, markAt: 0, said: shown };
 }
 
+/** The words for the one situation an ability's roll holds in, after its number (#2555): "when wading"; '' when it always holds. */
+export const rollWhen = (roll: AbilityRoll): string => (roll.when ? `when ${roll.when}` : '');
+
+/** What is heard of an ability's roll: its figure and the situation it holds in, "5 or more on d6 when wading". */
+export const rollSaid = (roll: AbilityRoll): string => [abilityRollFigure(roll).said, rollWhen(roll)].filter(Boolean).join(' ');
+
 /**
  * What a row for an ability says to a screen reader (plf-8; pfb-3): its name, then its roll's chance when it has one
  * ("5 or more on d6"), then the rest of what the row says; the one order for every such row. Where the roll takes the
  * figure's place, the figure is still heard among the rest.
  */
 export function saidWithRoll(name: string, roll: AbilityRoll | undefined, rest: readonly string[] = []): string {
-  return [name, roll ? abilityRollFigure(roll).said : '', ...rest].filter(Boolean).join(', ');
+  return [name, roll ? rollSaid(roll) : '', ...rest].filter(Boolean).join(', ');
 }

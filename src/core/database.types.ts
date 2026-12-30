@@ -2676,6 +2676,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          outdoors: boolean | null
           over_mark: boolean
           place_id: string
           undone: boolean
@@ -2687,6 +2688,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          outdoors?: boolean | null
           over_mark?: boolean
           place_id: string
           undone?: boolean
@@ -2698,6 +2700,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          outdoors?: boolean | null
           over_mark?: boolean
           place_id?: string
           undone?: boolean
@@ -5774,6 +5777,58 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spell_risks: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          expedition_id: string | null
+          id: string
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          expedition_id?: string | null
+          id?: string
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          expedition_id?: string | null
+          id?: string
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spell_risks_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: true
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spell_risks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spell_risks_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
             referencedColumns: ["id"]
           },
         ]
@@ -9191,6 +9246,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -9209,6 +9265,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id: string
+          icon?: string | null
           id?: string
           period: number
           result: string
@@ -9227,6 +9284,7 @@ export type Database = {
           entered_at?: string
           entered_by?: string | null
           expedition_id?: string
+          icon?: string | null
           id?: string
           period?: number
           result?: string
@@ -10151,6 +10209,28 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          outdoors: boolean | null
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exploration_choices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      mark_outdoors: {
+        Args: { outdoors: boolean; place: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          outdoors: boolean | null
           over_mark: boolean
           place_id: string
           undone: boolean
@@ -10168,6 +10248,7 @@ export type Database = {
         Args: { as_player?: string; campaign: string }
         Returns: {
           group_number: number
+          outdoors: boolean
           way: string
         }[]
       }
@@ -11847,6 +11928,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string
@@ -12362,6 +12444,7 @@ export type Database = {
           entered_at: string
           entered_by: string | null
           expedition_id: string
+          icon: string | null
           id: string
           period: number
           result: string

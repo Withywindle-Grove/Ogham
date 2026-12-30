@@ -384,7 +384,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
       )}
       {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : blocked.explain('Still reading the pack…', ''))} onRest={(length) => sceneMover()?.rest(group, length)} />}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
-      <ExploringOffer now={coming ? null : { placeId: place?.id ?? null, way: between ? null : 'wilderness', groupLabel, expeditionId, settlement: true }} />
+      {/* A town lies under the open sky, so its sheet has no Outdoors switch (`outdoors: null`; #2432). */}
+      <ExploringOffer now={coming ? null : { placeId: place?.id ?? null, way: between ? null : 'wilderness', outdoors: null, groupLabel, expeditionId, settlement: true }} />
       {hoards.sheets}
       {person.sheets}
       {taps.sheets}
