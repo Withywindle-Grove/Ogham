@@ -1,0 +1,1 @@
+- 2026-12-29 — [perm] A repeated request gets the same access check as the first, in every database function that gives back an earlier answer; only who calls is asked again, never the state (#2487, technical, Claude's) — a late repeat still gets its answer, and `scripts/repeat-answer-check.mjs` refuses a new function without the check.
