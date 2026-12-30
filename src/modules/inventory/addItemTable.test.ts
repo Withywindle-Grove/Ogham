@@ -248,6 +248,17 @@ describe('the places an added thing can go', () => {
     expect(goes(shield, [backpack, held('Reed spear'), lantern])).toBe('Backpack');
   });
 
+  // Purpose (#2686): one shield at most: an added shield goes in the bag while a shield is in hand, though a hand is free,
+  // and so do two at once; one that is only carried, or worn on the back, stops nothing, and a weapon still goes in hand.
+  it('never starts a second shield In hand', () => {
+    const own = (equipped: boolean, slot = 'shield') => line('Reed shield', { category: 'armour', equipped, details: { slot } });
+    expect(goes(shield, [backpack, own(true)])).toBe('Backpack');
+    expect(goes({ ...shield, qty: 2 }, [backpack])).toBe('Backpack');
+    expect(goes(shield, [backpack, own(false)])).toBe('inHand');
+    expect(goes(shield, [backpack, own(true, 'worn')])).toBe('inHand');
+    expect(goes(knife, [backpack, own(true)])).toBe('inHand');
+  });
+
   // Purpose: a weapon worn on the body, and one carried but not in hand, take no hand.
   it('counts only what is in hand against the hands', () => {
     const worn = line('Thorn gauntlets', { category: 'weapon', equipped: true, details: { slot: 'worn', weapon: { damage: '1d3' } } });

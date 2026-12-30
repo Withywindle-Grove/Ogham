@@ -241,8 +241,9 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
   | In hand now | The new thing | What happens |
   |---|---|---|
-  | Hands to spare for it | any | It goes in hand |
   | Anything | needs both hands | All that is in hand goes to Loose |
+  | A shield | a shield | The shield in hand goes to Loose, whatever else is in hand; the app does not ask (#2686) |
+  | Hands to spare for it | any | It goes in hand |
   | One thing that fills both hands | needs one hand | That thing goes to Loose |
   | Two things | needs one hand | "Both hands full. Which do you replace?", with a button for each |
 
@@ -304,7 +305,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
   |---|---|
   | A container made for it has room (a quiver for arrows) | There, as built |
   | Armour, and no armour is worn | Worn |
-  | A weapon, and the hands it needs are free | In hand |
+  | A weapon or a shield, and the hands it needs are free (a shield: none is in hand, #2686) | In hand |
   | Any other, and a container has room | The first container with room |
   | None of these | Carried loose |
 

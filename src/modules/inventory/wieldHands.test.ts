@@ -13,6 +13,9 @@
 //      hand (#1021, #1098), and it is not put away again.
 //   7. A pack already past two hands stays as it is until a thing goes in hand; then only the one picked goes.
 //   8. A pick that is no longer in hand asks again.
+//   9. One shield at most (#2686): a new shield takes the place of the shield in hand, whether or not a hand is free, and
+//      never asks; the weapon beside it stays, and the toast names the shield put away. One that needs both hands puts all
+//      away. Only a shield in hand is replaced, and two shields already held stay until the hands change.
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
 import { equipPlan, handsOf, inHandWords } from './wieldHands.ts';
@@ -141,6 +144,44 @@ describe('the equip plan and two hands (PKT5, LR-12)', () => {
   it('asks again when the one picked is no longer in hand', () => {
     const [hook, spear, gone, knife] = [weapon('Boat hook', 1, true), weapon('Reed spear', 1, true), weapon('Fen axe', 1, false), weapon('Eel knife', 1, false)];
     expect(outcome(equipPlan(knife, [hook, spear, gone, knife], [], gone.id))).toEqual({ away: [], ask: ['Boat hook', 'Reed spear'] });
+  });
+
+  // Purpose 9: the cases where the shield's line and the hands' lines give different answers.
+  it.each([
+    { what: 'a hand is free', beside: [] },
+    { what: 'a weapon is in the other hand', beside: [weapon('Boat hook', 1, true)] },
+    { what: 'the hands are already over-full', beside: [weapon('Boat hook', 1, true), torch(true)] },
+  ])('puts a new shield in the place of the one in hand, and asks nothing, when $what', ({ beside }) => {
+    const round = line('Round shield', { category: 'armour', details: { slot: 'shield' } });
+    const plan = equipPlan(round, [...beside, shield(true), round]);
+    expect(outcome(plan)).toEqual({ away: ['Reed shield'], ask: [] });
+    expect(plan.words).toBe('Round shield in hand; Reed shield put away');
+  });
+
+  // Purpose 9.
+  it('puts all away for a shield that needs both hands', () => {
+    const wall = line('Wall shield', { category: 'armour', details: { slot: 'shield', hands: 2 } });
+    expect(outcome(equipPlan(wall, [weapon('Boat hook', 1, true), shield(true), wall]))).toEqual({ away: ['Boat hook', 'Reed shield'], ask: [] });
+  });
+
+  // Purpose 9: one carried, one strapped to the back and one the offer took off first are not in hand.
+  it('replaces only a shield that is in hand', () => {
+    const round = line('Round shield', { category: 'armour', details: { slot: 'shield' } });
+    const strapped = line('Back shield', { category: 'armour', equipped: true, details: { slot: 'worn' } });
+    const off = shield(true);
+    expect(outcome(equipPlan(round, [shield(false), strapped, weapon('Boat hook', 1, true), round]))).toEqual({ away: [], ask: [] });
+    expect(outcome(equipPlan(round, [off, weapon('Boat hook', 1, true), round], [off.id]))).toEqual({ away: [], ask: [] });
+  });
+
+  // Purpose 9: a pack from before the rule.
+  it('leaves two shields already held until the hands change', () => {
+    const [reed, round, knife] = [shield(true), line('Round shield', { category: 'armour', equipped: true, details: { slot: 'shield' } }), weapon('Eel knife', 1, false)];
+    const coat = line('Waxed coat', { category: 'armour', details: { slot: 'armour' } });
+    expect(outcome(equipPlan(coat, [reed, round, coat]))).toEqual({ away: [], ask: [] });
+    expect(outcome(equipPlan(knife, [reed, round, knife]))).toEqual({ away: [], ask: ['Reed shield', 'Round shield'] });
+    expect(outcome(equipPlan(knife, [reed, round, knife], [], round.id))).toEqual({ away: ['Round shield'], ask: [] });
+    const third = line('Oak shield', { category: 'armour', details: { slot: 'shield' } });
+    expect(outcome(equipPlan(third, [reed, round, third]))).toEqual({ away: ['Reed shield', 'Round shield'], ask: [] });
   });
 
   // Purpose 3.

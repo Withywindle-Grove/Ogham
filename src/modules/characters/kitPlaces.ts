@@ -1,5 +1,5 @@
 // Where a starting kit's items land (ruled 2026-10-26): by the same rules as Add item, with no pack field. Armour
-// the class can wear is worn; a weapon or shield goes in hand while hands are free; containers come first and
+// the class can wear is worn; a weapon or shield goes in hand while hands are free, one shield at most (#2686); containers come first and
 // everything else goes into the first one (the backpack), or is carried when the kit and pack have none. Anything
 // the class can't use goes into the backpack instead, and the card says why. Pure: the class check is passed in.
 
@@ -28,12 +28,12 @@ const handsOf = (data: Record<string, unknown>) => (data.hands === 2 ? 2 : 1);
 
 /**
  * Places each piece. `check` says why the character can't put one on (given what's already on), or null when it
- * can; `worn` is what the character already wears or holds (slots and hands used).
+ * can; `worn` is what the character already wears or holds (slots, a shield in hand, hands used).
  */
 export function placeKit<T>(
   pieces: readonly KitPiece<T>[],
   check: (piece: KitPiece<T>, on: readonly KitPiece<T>[]) => string | null,
-  already: { armour: boolean; hands: number; container: boolean } = { armour: false, hands: 0, container: false },
+  already: { armour: boolean; shield: boolean; hands: number; container: boolean } = { armour: false, shield: false, hands: 0, container: false },
 ): PlacedPiece<T>[] {
   const containers = pieces.filter((p) => isKitContainer(p.data));
   const rest = pieces.filter((p) => !isKitContainer(p.data));
@@ -41,13 +41,14 @@ export function placeKit<T>(
   const stowed = hasContainer ? ('container' as const) : ('carried' as const);
   const on: KitPiece<T>[] = [];
   let armour = already.armour;
+  let shield = already.shield;
   let hands = already.hands;
   const placed: PlacedPiece<T>[] = containers.map((p) => ({ ...p, place: 'carried' }));
   for (const piece of rest) {
     const slot = slotOf(piece.data);
     // Armour one at a time; `worn` items (mb-5: gloves, rings) any number, taking no hand.
     const wearable = (slot === 'armour' && !armour) || slot === 'worn';
-    const holdable = (slot === 'hand' || slot === 'shield') && piece.qty === 1 && hands + handsOf(piece.data) <= 2;
+    const holdable = (slot === 'hand' || (slot === 'shield' && !shield)) && piece.qty === 1 && hands + handsOf(piece.data) <= 2;
     if (!wearable && !holdable) {
       placed.push({ ...piece, place: stowed });
       continue;
@@ -59,6 +60,7 @@ export function placeKit<T>(
     }
     on.push(piece);
     if (slot === 'armour') armour = true;
+    if (slot === 'shield') shield = true;
     else if (!wearable) hands += handsOf(piece.data);
     placed.push({ ...piece, place: wearable ? 'worn' : 'hand' });
   }
