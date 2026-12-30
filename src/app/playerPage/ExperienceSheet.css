@@ -1,8 +1,8 @@
-/* The Experience pop-up (#1842; page 99, 99-P34, 99-Q20). Tokens only (hard rule 7). */
+/* The Experience pop-up (#1842; page 99, 99-P34, 99-Q20; the standard look, #2515). Tokens only (hard rule 7). */
 .experience {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .experience p {
@@ -14,9 +14,33 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-.experience__heading {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-20);
+/* Its rows stand on a raised tile (`tile-surface`): a thin line between them, none over the first or under the last. */
+.experience__tile {
+  padding: var(--space-1) var(--space-4);
+}
+
+.experience__tile .row-list {
+  border-block-start: 0;
+}
+
+.experience__tile .list-row {
+  padding-block: var(--space-2);
+}
+
+.experience__tile .list-row:last-child {
+  border-block-end: 0;
+}
+
+.experience__tile .list-row__title {
+  line-height: var(--line-heading);
+  font-size: var(--text-weather-line);
   font-weight: var(--weight-book-name);
-  color: var(--book-label);
+}
+
+.experience__tile .list-row__value {
+  font-size: var(--text-weather-line);
+}
+
+.experience :is(.list-row__sub, .source-line) {
+  font-size: var(--text-16);
 }

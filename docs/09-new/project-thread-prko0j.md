@@ -1,0 +1,4 @@
+- 2026-12-29 — [ui] Grant XP, Share party XP, where a share comes from, XP from the GM and Experience take the standard look: red section headings, tables on raised tiles with the last column at the right, labels in bold ink, To a tile, Give out filling the right half of the foot (#2515; the drawing approved by Francis 17:20 UTC) — one look for the whole app.
+- 2026-12-29 — [ui] A table's names stay in regular weight and only its last row, All, is bold (#2515, Claude's, from the approved picture; the ticket's words say that a row's name is bold) — two bold rows would hide the sum.
+- 2026-12-29 — [ui] The book table has a variant "tile" for a table under its page's own heading (#2515, technical, Claude's) — Level up and Party XP need the same table next.
+- 2026-12-30 — [ui] On a phone, a row of The split puts the name over its three figures (#2515, Claude's: a phone layout) — in one line, a capped share pushed Gets and Keep out of the tile.

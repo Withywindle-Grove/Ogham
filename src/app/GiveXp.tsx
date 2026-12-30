@@ -10,6 +10,7 @@
 //   A level (LU9, #831; 75-G3; lu-28 to lu-30): no amount; each character picked gets their next level at once, with no
 //     gate, the XP below the level's start raised to it (`giveLevelInputs`); one level.give a character, each logged
 //     with the reason; one toast whose Undo takes each back.
+// The standard look (#2515, approved 2026-12-29): the labels in Bitter, To a raised tile.
 // Give to takes the pop-up's place while it is open, so a phone shows one sheet at a time (75-P5). The pop-ups opened
 // from inside keep their own form (SheetScope.Provider value={false}).
 import { useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
@@ -171,7 +173,7 @@ export function GiveXp({
         <div className="field">
           {/* What happens, behind the ⓘ after To (page 75's redraw, 75-G1, G3, D6; #1330; std-21, #2456). */}
           <WithInfo
-            className="label"
+            className="give-xp__label"
             info={
               <InfoWords
                 title="What happens"
@@ -187,7 +189,7 @@ export function GiveXp({
           >
             <span id="give-xp-to">To</span>
           </WithInfo>
-          <button type="button" className="give-xp__to" aria-labelledby="give-xp-to give-xp-to-words" onClick={() => setPicking(true)}>
+          <button type="button" className="give-xp__to tile-surface" aria-labelledby="give-xp-to give-xp-to-words" onClick={() => setPicking(true)}>
             {to === 'party' ? (
               <span className="give-xp__faces" aria-hidden="true">
                 <span className="portrait portrait--small give-xp__sack">
@@ -211,7 +213,7 @@ export function GiveXp({
         </div>
         {kind === 'xp' && (
         <div className="field">
-          <label className="label" htmlFor="give-xp-amount">
+          <label className="give-xp__label" htmlFor="give-xp-amount">
             How much each
           </label>
           <input
@@ -227,16 +229,12 @@ export function GiveXp({
         </div>
         )}
         <div className="field">
-          <label className="label" htmlFor="give-xp-why">
+          <label className="give-xp__label" htmlFor="give-xp-why">
             Why
           </label>
           <input id="give-xp-why" className="field__input" type="text" autoComplete="off" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        {missing && (
-          <p className="reading give-xp__missing" role="alert">
-            {missing}
-          </p>
-        )}
+        {missing && <ErrorLine>{missing}</ErrorLine>}
       </div>
       <div className="dialog__actions">
         <button type="button" className="button-primary" onClick={() => void give()}>
@@ -279,8 +277,8 @@ function GiveTo({
       {folk === null ? (
         <SkeletonRows rows={2} label="Reading the party" />
       ) : folk === 'failed' ? (
-        <div className="give-xp__failed" role="alert">
-          <p className="reading">Couldn’t read the party. Check your connection and try again.</p>
+        <div className="give-xp__failed">
+          <ErrorLine>Couldn’t read the party. Check your connection and try again.</ErrorLine>
           <button type="button" className="button-secondary button-secondary--small" onClick={onTryAgain}>
             Try again
           </button>

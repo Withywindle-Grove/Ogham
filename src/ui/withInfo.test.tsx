@@ -85,7 +85,7 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'app/RequestCard.tsx': 3,
   'app/SettingRules.tsx': 1,
   'app/SettingRulesAdd.tsx': 1,
-  'app/SharePartyXp.tsx': 2,
+  'app/SharePartyXp.tsx': 1,
   'app/SheetSection.tsx': 1,
   'app/SignedIn.tsx': 1,
   'app/SpellSheet.tsx': 1,

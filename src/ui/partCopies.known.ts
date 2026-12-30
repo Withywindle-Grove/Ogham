@@ -114,7 +114,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/packPage/PackPage.css', kind: 'small name', selector: '.pack-place__name' },
   { file: '/src/app/player/PlayerNotices.css', kind: 'heading', selector: '.notice__title' },
   { file: '/src/app/player/PlayerUrgent.css', kind: 'heading', selector: '.player-urgent__title' },
-  { file: '/src/app/playerPage/ExperienceSheet.css', kind: 'heading', selector: '.experience__heading' },
   { file: '/src/app/playerPage/PlayerPageLevel.css', kind: 'small name', selector: '.level-tile__name' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'small name', selector: '.page-tile__label, .player .player-page .vitals .vitals__tiles .stat-tile__label, .player .player-page .vitals__hp .hp-box > .stat-tile__label, .player .player-page .page-figures :is(.score-row, .save-tiles) .stat-tile__label' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'heading', selector: '.page-figures__title' },

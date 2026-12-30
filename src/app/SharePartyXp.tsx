@@ -10,7 +10,9 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -74,7 +76,10 @@ export function SharePartyXp({
           Nothing waiting. <InfoWords title="Where party XP comes from" words={WHERE_PARTY_XP_GATHERS} />
         </p>
       ) : (
-        <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...sources, ['All', '', figure(view.total)]]} marked={sources.length} wordsColumn={1} titleStart />
+        <>
+          <SectionHeading level={3}>Party XP by source</SectionHeading>
+          <BookTable title="Party XP by source" head={['Source', 'What', 'XP']} rows={[...sources, ['All', '', figure(view.total)]]} marked={sources.length} wordsColumn={[0, 1]} tile />
+        </>
       )}
       <button type="button" className="button-quiet share-xp__add" onClick={onAdd}>
         XP from the GM
@@ -82,23 +87,26 @@ export function SharePartyXp({
       {!nothing && (
         <section className="share-xp__who" aria-labelledby="share-xp-who">
           {/* The how-to and the rules behind ⓘ (page 75's redraw, 75-B2, D6; #1330). */}
-          <div className="share-xp__head">
-            <h3 id="share-xp-who" className="share-xp__heading">
-              Who shares
-            </h3>
-            <InfoWords title="How party XP is shared" words={WHO_SHARES_HOW}>
-              {shareRuleLines(split).map((line) => (
-                <p key={line} className="reading">
-                  {line}
-                </p>
-              ))}
-            </InfoWords>
-          </div>
+          <SectionHeading level={3}>
+            <WithInfo
+              info={
+                <InfoWords title="How party XP is shared" words={WHO_SHARES_HOW}>
+                  {shareRuleLines(split).map((line) => (
+                    <p key={line} className="reading">
+                      {line}
+                    </p>
+                  ))}
+                </InfoWords>
+              }
+            >
+              <span id="share-xp-who">Who shares</span>
+            </WithInfo>
+          </SectionHeading>
           {folk === null ? (
             <SkeletonRows rows={2} label="Loading who shares" />
           ) : folk === 'failed' ? (
-            <div className="share-xp__failed" role="alert">
-              <p className="reading">Couldn’t read who shares. Check your connection and try again.</p>
+            <div className="share-xp__failed">
+              <ErrorLine>Couldn’t read who shares. Check your connection and try again.</ErrorLine>
               <button type="button" className="button-secondary button-secondary--small" onClick={onTryAgain}>
                 Try again
               </button>
@@ -130,22 +138,26 @@ export function SharePartyXp({
   const right = !nothing && (
     <div className="share-xp__right">
       {split.rows.length > 0 && (
-        <BookTable
-          title="The split"
-          titleInfo={<InfoWords title="How the split is worked out" words={split.sumLine} />}
-          head={['Who', 'Share', 'Bonus', 'Gets']}
-          rows={[
-            ...split.rows.map((r) => [<SplitWho key="who" row={r} onOpen={() => setFromId(r.id)} />, figure(r.share), signed(r.bonus), <SplitGets key="gets" row={r} onKeep={() => onKeep(r.id)} onKeepTraining={() => onKeepTraining(r.id)} />]),
-            ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)],
-          ]}
-          marked={split.rows.length}
-          wordsColumn={0}
-          titleStart
-          className="share-xp__split"
-        />
+        <>
+          <SectionHeading level={3}>
+            <WithInfo info={<InfoWords title="How the split is worked out" words={split.sumLine} />}>The split</WithInfo>
+          </SectionHeading>
+          <BookTable
+            title="The split"
+            head={['Who', 'Share', 'Bonus', 'Gets']}
+            rows={[
+              ...split.rows.map((r) => [<SplitWho key="who" row={r} onOpen={() => setFromId(r.id)} />, figure(r.share), signed(r.bonus), <SplitGets key="gets" row={r} onKeep={() => onKeep(r.id)} onKeepTraining={() => onKeepTraining(r.id)} />]),
+              ['All', figure(split.all.share), signed(split.all.bonus), figure(split.all.gets)],
+            ]}
+            marked={split.rows.length}
+            wordsColumn={0}
+            tile
+            className="share-xp__split"
+          />
+        </>
       )}
-      {/* How the split is worked out stands behind the ⓘ after the table's title (75-B2; std-21, #2456); "Nobody shares yet" stays a line. */}
-      {split.rows.length === 0 && <p className="reading share-xp__sum">{split.sumLine}</p>}
+      {/* How the split is worked out stands behind the ⓘ after its heading (75-B2; std-21, #2456); "Nobody shares yet" stays a line, once who may share is read. */}
+      {split.rows.length === 0 && Array.isArray(folk) && <p className="reading share-xp__sum">{split.sumLine}</p>}
     </div>
   );
   return (
@@ -263,7 +275,10 @@ export function WhereFromPopUp({ name, given, read, onClose, preview = false }: 
   return (
     <BreakdownSheet title={`${possessive(name)} ${figure(given)} XP`} onClose={onClose} preview={preview}>
       <div className="share-xp__from">
-        <BookTable title={`${possessive(name)} share`} head={['From', 'XP']} rows={[...read.rows, [`${name} gets`, read.total]]} marked={read.rows.length} wordsColumn={0} titleStart />
+        <div>
+          <SectionHeading level={3}>{`${possessive(name)} share`}</SectionHeading>
+          <BookTable title={`${possessive(name)} share`} head={['From', 'XP']} rows={[...read.rows, [`${name} gets`, read.total]]} marked={read.rows.length} wordsColumn={0} tile />
+        </div>
         {read.notes.map((note) => (
           <p key={note} className="reading">
             {note}
@@ -313,22 +328,18 @@ export function XpFromGm({ onClose, onAdd }: { onClose: () => void; onAdd: (amou
     <Dialog label="XP from the GM" titleInfo={<InfoWords title="Where this XP goes" words={XP_FROM_GM_GOES} />} onClose={onClose}>
       <div className="share-xp__from-gm">
         <div className="field">
-          <label className="label" htmlFor="xp-from-gm-amount">
+          <label className="share-xp__label" htmlFor="xp-from-gm-amount">
             How much
           </label>
           <input id="xp-from-gm-amount" className="field__input field__input--short" type="text" inputMode="numeric" autoComplete="off" maxLength={8} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
         <div className="field">
-          <label className="label" htmlFor="xp-from-gm-why">
+          <label className="share-xp__label" htmlFor="xp-from-gm-why">
             Why
           </label>
           <input id="xp-from-gm-why" className="field__input" type="text" maxLength={200} value={why} onChange={(e) => setWhy(e.target.value)} />
         </div>
-        {missing && (
-          <p className="reading share-xp__missing" role="alert">
-            {missing}
-          </p>
-        )}
+        {missing && <ErrorLine>{missing}</ErrorLine>}
       </div>
       <div className="dialog__actions">
         <button

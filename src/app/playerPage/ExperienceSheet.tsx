@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import { Dialog, SheetScope } from '../../ui/Dialog.tsx';
 import { ListRow, RowList, SourceLine } from '../../ui/parts.tsx';
+import { SectionHeading } from '../../ui/SectionHeading.tsx';
 import { PartyXpSheet } from '../player/PlayerLevel.tsx';
 import { WhereFromPopUp } from '../SharePartyXp.tsx';
 import type { LastShare } from '../useLastShare.ts';
@@ -31,19 +32,23 @@ export function ExperienceSheet({ xp, nextXp, partyXp, lastShare, onClose }: { x
           </p>
         )}
         {lastShare && (
-          <RowList>
-            <ListRow title={when ? `Your share, ${dayInWords(when)}` : 'Your last share'} value={`+${figure(lastShare.given)}`} onOpen={() => setOpen('share')} />
-          </RowList>
+          <div className="tile-surface experience__tile">
+            <RowList>
+              <ListRow title={when ? `Your share, ${dayInWords(when)}` : 'Your last share'} value={`+${figure(lastShare.given)}`} onOpen={() => setOpen('share')} />
+            </RowList>
+          </div>
         )}
         {(partyXp || when) && (
           <section aria-labelledby="experience-party">
-            <h3 id="experience-party" className="experience__heading">
+            <SectionHeading level={3} id="experience-party">
               The party
-            </h3>
-            <RowList>
-              {partyXp && <ListRow title="Not shared out yet" value={figure(waiting)} {...(hasSources ? { onOpen: () => setOpen('party') } : {})} />}
-              {when && <ListRow title="Last share-out" sub={when} />}
-            </RowList>
+            </SectionHeading>
+            <div className="tile-surface experience__tile">
+              <RowList>
+                {partyXp && <ListRow title="Not shared out yet" value={figure(waiting)} {...(hasSources ? { onOpen: () => setOpen('party') } : {})} />}
+                {when && <ListRow title="Last share-out" sub={when} />}
+              </RowList>
+            </div>
           </section>
         )}
         {partyXp?.source && <SourceLine>{partyXp.source}</SourceLine>}
