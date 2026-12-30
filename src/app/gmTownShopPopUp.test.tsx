@@ -32,8 +32,9 @@ let ids: { campaign: string; gm: string; sam: string; jo: string; wren: string }
 let town: TownShopWorld;
 const user = userEvent.setup();
 
-async function open(key = NETMAKER, options: TownShopOptions = {}) {
+async function open(key = NETMAKER, options: TownShopOptions = {}, before: () => void = () => undefined) {
   town = await addTownShops(world, ids, { forGm: true, ...options });
+  before();
   world.signInAs(ids.gm);
   const gm = { id: ids.gm, roles: { [ids.campaign]: 'gm' } } as CurrentUser;
   const onClose = vi.fn();
@@ -210,6 +211,28 @@ describe('what the GM changes', () => {
     const kept = () => (world.tables.places.find((p) => p.id === town.townId)!.town as Record<string, { shown: boolean }>)[NETMAKER]!.shown;
     await waitFor(() => expect(kept()).toBe(false));
     expect(screen.getByRole('switch', { name: 'Show players: 4. The Netmaker' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose (TWN2): players ask at a shop that is a place of the campaign, so opening its eye makes the place, once.
+  it('makes the place in the campaign when its eye opens', async () => {
+    const rows = () => world.tables.places.filter((p) => p.pack_entry_id === NETMAKER.slice('place:'.length) && !p.undone);
+    const made = () => rows().length;
+    // The test world has the place made: here it is taken back first.
+    await open(NETMAKER, {}, () => rows().forEach((p) => (p.undone = true)));
+    const eye = await screen.findByRole('switch', { name: 'Show players: 4. The Netmaker' });
+    expect(made()).toBe(0);
+    await user.click(eye);
+    await waitFor(() => expect(eye.getAttribute('aria-checked')).toBe('false'));
+    expect(made()).toBe(0);
+    await user.click(eye);
+    await waitFor(() => expect(made()).toBe(1));
+    const kept = () => (world.tables.places.find((p) => p.id === town.townId)!.town as Record<string, { shown: boolean }>)[NETMAKER]!.shown;
+    await waitFor(() => expect(kept()).toBe(true));
+    await user.click(eye);
+    await waitFor(() => expect(kept()).toBe(false));
+    await user.click(eye);
+    await waitFor(() => expect(kept()).toBe(true));
+    expect(made()).toBe(1);
   });
 
   // Purpose (#2264, Hidden lines): a line that names an item has an eye; one with none is the GM's alone.
