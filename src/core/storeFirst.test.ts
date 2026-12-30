@@ -114,6 +114,37 @@ async function atTheJetty() {
 }
 const MIDDLE = (WHOLE_WAIT.least + WHOLE_WAIT.most) / 2;
 
+describe('when the content was read (#2687)', () => {
+  // Purpose: what a screen says is "as last seen" goes by the whole answer, by when its read was sent. A small answer over
+  // it, and a whole read with no answer, leave the time as it was: the items under them are still the old ones.
+  it('is when the whole answer was asked for, and a small answer or no answer leaves it', async () => {
+    const { store, read } = await atTheJetty();
+    const first = store.readAt('scene');
+    expect(first).toBe(Date.now() - 5000);
+    changed(2);
+    await read.now('the cove', 2, { placeAt: 2, restAt: 2 });
+    expect(store.readAt('scene')).toBe(first);
+    await vi.advanceTimersByTimeAsync(MIDDLE);
+    await read.whole(null);
+    expect(store.readAt('scene')).toBe(first);
+    store.refresh('scene');
+    const asked = Date.now();
+    await vi.advanceTimersByTimeAsync(40);
+    await read.whole(page('the cove', 'to the jetty'), 2);
+    expect(store.readAt('scene')).toBe(asked);
+  });
+
+  // Purpose: when only the clock changed, the small answer makes the content whole again, so it is as new as that answer.
+  it('is when the small read was sent, where that one made the content whole', async () => {
+    const { store, read } = await atTheJetty();
+    changed(2);
+    const asked = Date.now();
+    await vi.advanceTimersByTimeAsync(40);
+    await read.now('the jetty', 2);
+    expect(store.readAt('scene')).toBe(asked);
+  });
+});
+
 describe('a change brings the small read first (#2318)', () => {
   // Purpose 1.
   it('shows the small answer before the whole read is sent, and sends that one after the random wait', async () => {
