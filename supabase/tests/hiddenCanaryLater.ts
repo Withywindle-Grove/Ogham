@@ -14,6 +14,8 @@
 // And 95 (#2259): an unidentified thing that Wren buys at that merchant's.
 // And 97 and 98 (#2266): a stored place and a money changer that the pack keeps for the GM, beside one that is open.
 // And 100 to 103 (#2269): a shut room there, a room of an inn the pack hides, and the room and the meal that Wren pays for.
+// And 105 to 108 (#2261): what Wren ordered by its face, an item asked for and taken out of the shop since, and the make and
+// the shop of two orders, shut since.
 // And 110 to 113 (#2264): two hidden lines there, one with an item and one with none, and what Wren bought from a line and
 // Ash paid for.
 // And 115 (#2270): the room that Wren pays for and shares with Ash, who is not at that inn; a night of it is due (#2271).
@@ -44,6 +46,7 @@ import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/module
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
 import { advanceTimeBy, endExpedition, endExpeditionAt, loadScene } from '../../src/modules/expedition/play.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
+import { readSceneForPlayers } from '../../src/modules/expedition/sceneForPlayers.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { moveInTown } from '../../src/modules/expedition/townWhere.ts';
@@ -56,6 +59,7 @@ import { collectLeftItem, leaveItem, loadLeftItems, setReady } from '../../src/m
 import { loadDaysDue, loadLifestyles } from '../../src/modules/requests/townLifestyle.ts';
 import { loadNightsDue } from '../../src/modules/requests/townNights.ts';
 import { buyAtInn, loadOpenInn, shareRoom, takeRoom } from '../../src/modules/requests/townInn.ts';
+import { answerShopAsk, askInShop, orderShopAsk } from '../../src/modules/requests/townOrders.ts';
 import { loadOpenServices, payForService } from '../../src/modules/requests/townServices.ts';
 import { buyInShop } from '../../src/modules/requests/townShopBuy.ts';
 import { addShopItem, loadOpenShop, merchantShop, showShopMake } from '../../src/modules/requests/townShops.ts';
@@ -156,6 +160,11 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   103: { what: 'what Wren ate there, paid with a coin (#2269)', told: ['A'], tells: 'table events, column reason', gm: 'table events, column reason' },
   // Ash shares it from a place that is no inn, so no read or line tells their player its name yet.
   115: { what: 'the room that Wren pays for and shares with Ash (#2270)', told: ['A'], tells: 'table town_rooms, column name', gm: 'table town_rooms, column name' },
+  // What Wren asked for at shops there, offered and ordered (#2261).
+  105: { what: 'what a thing is that Wren ordered by its face (#2261)', told: [], gm: 'table library_entries, column data' },
+  106: { what: "the GM's own item that Wren asked for, taken out of the shop since (#2261)", told: ['A'], tells: 'table requests, column prompt', gm: 'table requests, column prompt' },
+  107: { what: 'the make that Wren ordered it in, its eye shut since (#2261)', told: [], gm: 'function town_shop_for_gm' },
+  108: { what: 'the shop that Wren ordered at, closed to players since (#2261)', told: [], gm: 'table library_entries, column data' },
   // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
   // name of their own here, as after an Update of the pack.
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
@@ -333,7 +342,7 @@ function laterPack(updated: boolean) {
       format: 'tabletop-pack',
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
-      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }],
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-glass', name: `Glass of ${mark(95)}`, description: `It shows ${mark(95)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull glass' }, { id: 'cn-shell', name: `Shell of ${mark(105)}`, description: `It holds ${mark(105)}.`, category: 'gear', startsUnidentified: true, appearsAs: 'Dull shell' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
@@ -382,6 +391,8 @@ function laterPack(updated: boolean) {
               { id: `cn-${idMark(79)}`, name: `The ${mark(79)} cellar`, type: 'location', parentId: 'cn-market', key: `9${idMark(79)}`, hidden: true, offers: ['shop', 'lodging'] },
               { id: 'cn-jetty', name: `The ${mark(80)} jetty`, type: 'location', parentId: 'cn-market', key: '2' },
               { id: 'cn-stall', name: 'The tool stall', type: 'location', parentId: 'cn-market', offers: ['shop', 'lodging'] },
+              // Its id is plain: a character's own row keeps the id of a place where they stood.
+              { id: 'cn-shed', name: `The ${mark(108)} shed`, type: 'location', parentId: 'cn-market', offers: ['shop'] },
               {
                 id: `cn-${idMark(85)}`, name: `The ${mark(85)} loft`, type: 'location', parentId: 'cn-market',
                 gm: {
@@ -426,7 +437,7 @@ function laterPack(updated: boolean) {
           }
         : {}),
       // The merchant of a stall in the market (#2257).
-      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }] }], services: INN_LINES }, { id: 'cn-cellarer', name: 'The cellarer', locationId: `cn-${idMark(79)}`, services: [{ id: `cn-${idMark(101)}`, name: `Cot ${mark(101)}`, price: { heron: numberMark(101) }, innList: 'lodging' }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: CASK_LINES }] } : {}),
+      ...(updated ? { shops: [{ id: 'cn-forge', name: 'The forge', locationId: 'cn-stall', trades: [{ id: 'cn-tools', name: 'Tools', goods: [{ itemId: 'cn-horn' }, { itemId: 'cn-glass', inStock: true, price: { heron: 0 } }, { itemId: 'cn-shell' }], makes: [{ id: 'cn-plain', name: 'Plain' }, { id: 'cn-odd', name: `Cast ${mark(83)}` }, { id: 'cn-brass', name: `Brass ${mark(107)}` }] }], services: INN_LINES }, { id: 'cn-hoard', name: `The ${mark(108)} hoard`, locationId: 'cn-shed', trades: [{ id: 'cn-odds', name: 'Odds', goods: [{ itemId: 'cn-horn' }] }] },{ id: 'cn-cellarer', name: 'The cellarer', locationId: `cn-${idMark(79)}`, services: [{ id: `cn-${idMark(101)}`, name: `Cot ${mark(101)}`, price: { heron: numberMark(101) }, innList: 'lodging' }] }, { id: 'cn-cask', name: 'The cask', locationId: `cn-${idMark(85)}`, services: CASK_LINES }] } : {}),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -533,6 +544,33 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   if (!glass?.price) throw new Error('The stall has no Dull glass with a price.');
   const sale = await did(world.playerA, buyInShop, { buyer: { id: world.wrenId, campaignId, ownerUserId: world.playerA.id }, key: 'place:cn-stall', trade: 'cn-tools', make: glass.make, ref: glass.ref, count: 1, price: glass.price });
   expect(sale.bought, 'Dull glass is bought').toBe(true);
+  // Wren's player asks for what has no price there, the GM offers it, and it is ordered (#2261): a thing by its face, in a
+  // make shut since; an item of the GM's own, taken out since; and a thing at a second shop, closed since.
+  const orderAt = async (key: string, name: string, make = '') => {
+    const row = (await loadOpenShop(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.shop?.trades.flatMap((trade) => trade.rows.map((r) => ({ ...r, trade: trade.id }))).find((r) => r.name === name && r.make === make);
+    if (!row) throw new Error(`${key} has no ${name} for Wren.`);
+    const buyer = { id: world.wrenId, campaignId, ownerUserId: world.playerA.id };
+    const id = await did(world.playerA, askInShop, { buyer, key, trade: row.trade, make, ref: row.ref, count: 1 });
+    const ask = { id, campaignId, ownerUserId: world.playerA.id };
+    await gm(answerShopAsk, { ask: { ...ask, version: 1 }, answer: { price: { heron: 1 }, days: 9 } });
+    await did(world.playerA, orderShopAsk, { ask: { ...ask, version: 2 } });
+  };
+  await gm(showShopMake, { ...forge, make: 'cn-brass', shown: true });
+  await orderAt('place:cn-stall', 'Dull shell', 'cn-brass');
+  await gm(showShopMake, { ...forge, make: 'cn-brass', shown: false });
+  const whistle = `Whistle ${mark(106)}`;
+  const added = await gm(addShopItem, { ...forge, make: 'cn-plain', add: { made: { name: whistle } } });
+  await orderAt('place:cn-stall', whistle, 'cn-plain');
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'shop.addItem', world.gm.id, { table: 'town_shop_marks', id: String(added) })), authorUserId: world.gm.id });
+  const shed: TownPlaceRef = { key: 'place:cn-shed', name: 'The shed', group: 'shop' };
+  await eye(shed, true);
+  await gm(moveInTown, { campaignId, who: [{ id: world.wrenId, campaignId, ownerUserId: world.playerA.id }], to: shed.key });
+  await orderAt(shed.key, 'Tin horn');
+  await gm(moveInTown, { campaignId, who: [{ id: world.wrenId, campaignId, ownerUserId: world.playerA.id }], to: 'place:cn-stall' });
+  await eye(shed, false);
+  const read = await readSceneForPlayers(world.playerA.db as unknown as typeof db, campaignId);
+  if (!read || read === 'refused') throw new Error("Wren's player could not read the Scene.");
+  expect(read.value.town.orders.map((asked) => [asked.name, asked.state, asked.make, asked.at === null]).sort(), 'the three orders, without what is shut').toEqual([['Dull shell', 'order', null, false], ['Tin horn', 'order', null, true], [whistle, 'order', { id: 'cn-plain', name: 'Plain' }, false]]);
   // The open money changer answers that player, so the sweep asks beside a full answer; the kept one does not (#2266).
   const changer = async (key: string) => (await loadMoneyChanger(world.playerA.db as unknown as typeof db, { campaignId, who: world.wrenId, key }))?.changer?.name ?? null;
   expect([await changer('service:cn-scales'), await changer(KEPT_CHANGER)], 'the money changers').toEqual(['The scales', null]);

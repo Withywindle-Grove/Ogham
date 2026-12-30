@@ -8,7 +8,7 @@
 // mirrors: private.town_shop from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: public.town_shop_for_gm from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.town_seller from 20270102000480_town_2259_buy.sql
-// mirrors: public.town_shop_for_players from 20270102000480_town_2259_buy.sql
+// mirrors: public.town_shop_for_players from 20270102001100_town_2261_orders.sql
 // mirrors: public.set_in_town_shop from 20270102000530_town_2266_money_changer.sql
 // mirrors: public.add_to_town_shop from 20270102000100_town_2257_prices_and_stock.sql
 import { innRowOf, stackedList, townPricesOf } from '../../modules/expedition/townFields.ts';
@@ -53,6 +53,8 @@ export interface TownShopParts<Tag> {
   /** private.town_where, and private.town_names_to. */
   whereOf(campaign: unknown, actor: unknown): { town: Row; spot: string | null } | null;
   namesTo(town: Row, reader: unknown): Row[];
+  /** private.shop_asks_read (./townOrders.ts), of one character at one shop. */
+  ordersAt(campaign: unknown, reader: unknown, who: unknown, key: string): Row[];
   secretCondition(campaign: unknown, id: string): boolean;
   plainText(words: string): string;
   /** private.location_now and private.place_chain. */
@@ -249,7 +251,8 @@ export function townShops<Tag>(tables: Tables, parts: TownShopParts<Tag>): TownS
       const reader = parts.readerOf(campaign, who, as_player);
       const town = reader === undefined ? undefined : parts.whereOf(campaign, who)?.town;
       const open = town && parts.namesTo(town, reader).find((name) => name.entry_key === entry_key && name.listed && name.shop);
-      return { data: open ? readByPlayers(campaign, town, String(entry_key), String(open.name)) : null, error: null };
+      const shop = open ? readByPlayers(campaign, town, String(entry_key), String(open.name)) : null;
+      return { data: shop && { ...shop, orders: parts.ordersAt(campaign, reader, who, String(entry_key)) }, error: null };
     },
 
     set_in_town_shop: ({ campaign, town, shop, what, value, trade = '', make = '', item = '' }, tag) => {

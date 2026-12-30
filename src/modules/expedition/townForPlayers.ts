@@ -3,6 +3,7 @@
 // each change sends; and `town_known`, the lists of the town, which only the larger reads send. The database decides what is
 // sent: a place with nothing open to the reader has no id here, and nothing says that more exists. The open words of both
 // parts are among the Scene's own (`PlayersScene.bookRows`), by the same place's id.
+import { readShopAsks, type ShopAsk } from '../requests/townOrders.ts';
 import { readPlayersRules, type PlayersRule } from './placeRules.ts';
 import { readTownNames, type TownName } from './townNames.ts';
 import { readWhereabouts, type Whereabouts } from './townWhere.ts';
@@ -22,6 +23,8 @@ export interface PlayersTown {
   names: Map<string, TownName[]> | null;
   /** Where each of the reader's own characters in a town is, by character. */
   here: Map<string, PlaceInTown>;
+  /** What the reader's own characters asked for, were offered or ordered at the shops of the town they are in (#2261), the first asked first. */
+  orders: ShopAsk[];
 }
 
 type Row = Record<string, unknown>;
@@ -45,6 +48,7 @@ export function playersTownOf(part: unknown, known: unknown): PlayersTown {
         { placeId: row.place_id ? String(row.place_id) : null, rules: readPlayersRules(rowsOf(row, 'rules')).map(({ placeName, name, blocks, button }) => ({ placeName, name, blocks, button })) },
       ]),
     ),
+    orders: readShopAsks(rowsOf(part, 'orders')),
   };
 }
 

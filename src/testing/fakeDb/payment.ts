@@ -6,7 +6,8 @@
 // mirrors: private.undo_payment from 20270102000510_town_2266_own_trades.sql
 // mirrors: private.undo_own_payment from 20270102000080_town_2258_pay_any_coins.sql
 // mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
-// mirrors: public.buy_in_town_shop from 20270102000540_town_2264_services.sql
+// mirrors: public.buy_in_town_shop from 20270102001100_town_2261_orders.sql
+// mirrors: private.town_shop_row from 20270102001100_town_2261_orders.sql
 // mirrors: private.land_bought from 20270102000540_town_2264_services.sql
 import type { TownShops } from './townShops.ts';
 import { isObject } from './inventory.ts';
@@ -21,8 +22,8 @@ const CHANGED = "That's changed since. Undo the later change first.";
 
 /** private.payment_commands: the commands that pay. */
 export const PAYMENT_COMMANDS: readonly string[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay'];
-/** Those marked `own_trade` (#2266), and those of an item left at a service (#2265), which have an Undo of their own: their lines, and those of their Undo, are the character's player's and the GM's. */
-const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay', 'service.leaveItem', 'service.setReady', 'service.notAvailable', 'service.collect'];
+/** Those marked `own_trade` (#2266), those of an item left at a service (#2265), which have an Undo of their own, and the steps of an ask at a shop (#2261): their lines, and those of their Undo, are the character's player's and the GM's. */
+const OWN_TRADES: readonly unknown[] = ['shop.buy', 'shop.changeCoins', 'lodging.takeRoom', 'lodging.buy', 'lodging.night', 'lodging.payNight', 'lifestyle.pick', 'lifestyle.day', 'lifestyle.payDay', 'service.pay', 'service.leaveItem', 'service.setReady', 'service.notAvailable', 'service.collect', 'shop.ask', 'shop.answer', 'shop.order', 'shop.drop'];
 export const isOwnTrade = (type: unknown): boolean => OWN_TRADES.includes(type);
 
 /** private.pay_price: the coins that a purse is left with, or the refusal. `worths`: private.campaign_coin_worths. */
@@ -135,7 +136,7 @@ export interface BuyParts<Tag> {
 }
 
 export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
-  return { buy: (args: Row, tag: Tag): Result => parts.allOrNothing(() => buy(args, tag)), landBought };
+  return { buy: (args: Row, tag: Tag): Result => parts.allOrNothing(() => buy(args, tag)), landBought, rowFor };
 
   /** private.land_bought: `count` of an item, or of the one that the GM wrote, comes into the pack. */
   function landBought(campaign: unknown, actor: unknown, goods: { item?: unknown; written?: Row | null; conditionId?: unknown; count: number; container: unknown; equipped: unknown }, tag: Tag, reason: string): Result {
@@ -163,6 +164,22 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
     return 'refusal' in landed ? landed.refusal : { data: landed.id, error: null };
   }
 
+  /** private.town_shop_row: one row of the shop as it is now, its price as that person reads it (null: an Ask), and its shop's and make's names. */
+  function rowFor(campaign: unknown, who: Row, key: string, trade: unknown, make: unknown, ref: unknown): { goods: Row; price: Coins | null; called: string; conditionId: unknown; makeName: string } | { refusal: Result } {
+    const gm = parts.isGm(campaign);
+    const here = parts.whereOf(campaign, who.id);
+    const name = here && parts.namesTo(here.town, parts.me()).find((n) => n.entry_key === key && n.listed && n.shop);
+    const item = typeof ref === 'string' && ref.startsWith('entry:') ? tables.library_entries!.find((e) => e.id === ref.slice(6))?.pack_entry_id : ref;
+    const shop = here && (gm || name) ? parts.shops.shopIn(campaign, here.town.id, parts.shops.sellerOf(here.town, key), String(item ?? '')) : null;
+    const into = ((shop?.trades ?? []) as Row[]).find((t) => t.id === trade);
+    const madeIn = ((into?.makes ?? []) as Row[]).find((m) => m.id === make);
+    const goods = ((into?.rows ?? []) as Row[]).find((r) => r.make === (make ?? '') && r.ref === ref && (gm || r.make === '' || madeIn?.shown === true));
+    if (!here || !goods) return { refusal: no("That isn't for sale here.") };
+    if (!key.startsWith('service:') && here.spot !== key) return { refusal: no(`${String(who.name)} isn't at that shop.`) };
+    const price = !isObject(goods.made) || goods.face === null ? (goods.price as Coins | null) : null;
+    return { goods, price, called: String(name?.name ?? ''), conditionId: goods.make !== '' ? madeIn?.condition_id : null, makeName: String(madeIn?.name ?? '') };
+  }
+
   function buy({ campaign, actor, entry_key, trade, make, ref, how_many, seen_price, container = null, equipped = false }: Row, tag: Tag): Result {
     const gm = parts.isGm(campaign);
     const buyer = tables.actors!.find(
@@ -175,20 +192,10 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
     const count = Number(how_many);
     if (!Number.isInteger(how_many) || count < 1 || count > 99) return no('You can buy 1 to 99 at a time.');
 
-    const key = String(entry_key);
-    const here = parts.whereOf(campaign, actor);
-    const open = here && (gm || parts.namesTo(here.town, parts.me()).some((n) => n.entry_key === key && n.listed && n.shop));
-    const item = typeof ref === 'string' && ref.startsWith('entry:') ? tables.library_entries!.find((e) => e.id === ref.slice(6))?.pack_entry_id : ref;
-    const shop = open ? parts.shops.shopIn(campaign, here.town.id, parts.shops.sellerOf(here.town, key), String(item ?? '')) : null;
-    const into = ((shop?.trades ?? []) as Row[]).find((t) => t.id === trade);
-    const madeIn = ((into?.makes ?? []) as Row[]).find((m) => m.id === make);
-    const goods = ((into?.rows ?? []) as Row[]).find((r) => r.make === (make ?? '') && r.ref === ref && (gm || r.make === '' || madeIn?.shown === true));
-    if (!here || !goods) return no("That isn't for sale here.");
-    if (!key.startsWith('service:') && here.spot !== key) return no(`${String(buyer.name)} isn't at that shop.`);
-    const written = isObject(goods.made) ? goods.made : null;
-    const face = goods.face as string | null;
+    const found = rowFor(campaign, buyer, String(entry_key), trade, make, ref);
+    if ('refusal' in found) return found.refusal;
+    const { goods, price, conditionId } = found;
     if (goods.in_stock !== true) return no('This is out of stock now. You paid nothing.', 'GR427');
-    const price = written === null || face === null ? (goods.price as Coins | null) : null;
     if (!price) return no('Your GM names the price of this. You paid nothing.', 'GR426', '{"price": null}');
     const seen = isObject(seen_price) ? seen_price : {};
     if (Object.keys({ ...price, ...seen }).some((coin) => price[coin] !== seen[coin])) return no('The price is different now. You paid nothing.', 'GR426', JSON.stringify({ price }));
@@ -196,7 +203,7 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
 
     const untagged = parts.untagged(tag);
     if (untagged) return untagged;
-    const reason = JSON.stringify({ bought: { who: actor, count, name: parts.plainText(String(face ?? goods.name)).slice(0, 120), sum } });
+    const reason = JSON.stringify({ bought: { who: actor, count, name: parts.plainText(String(goods.face ?? goods.name)).slice(0, 120), sum } });
     const purse = parts.purseOf(campaign, actor);
     if (!purse) return no("You don't have permission to do that.", '42501');
     const held = (purse.coins ?? {}) as Coins;
@@ -204,6 +211,6 @@ export function buyRpc<Tag>(tables: Tables, parts: BuyParts<Tag>) {
     if ('refusal' in left) return left.refusal;
     if (Object.keys({ ...held, ...left.coins }).some((coin) => (held[coin] ?? 0) !== (left.coins[coin] ?? 0))) parts.writePurse(purse, left.coins, tag, reason);
 
-    return landBought(campaign, actor, { item: goods.item, written, conditionId: goods.make !== '' ? madeIn?.condition_id : null, count, container, equipped }, tag, reason);
+    return landBought(campaign, actor, { item: goods.item, written: isObject(goods.made) ? goods.made : null, conditionId, count, container, equipped }, tag, reason);
   }
 }

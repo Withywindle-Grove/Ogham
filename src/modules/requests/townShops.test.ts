@@ -49,7 +49,9 @@ describe('a shop as the database sends it', () => {
     expect(readOpenShop({ name: 'The Reed Smithy', rule: 'Tolls.', buys: true, trades: [trade] })).toEqual({
       name: 'The Reed Smithy', rule: 'Tolls.', buys: true,
       trades: [{ id: 'blades', name: 'Blades', icon: 'sword', specialWork: 'A week', makes: [{ id: 'plain', name: 'Plain', note: '', conditionId: 'dull' }], rows: [read, { ...read, ref: 'entry:1', price: null, inStock: false }] }],
+      orders: [],
     });
+    expect(readOpenShop({ orders: [{ id: 'ask-1', state: 'order' }] })?.orders).toMatchObject([{ id: 'ask-1', state: 'order' }]);
     expect(readOpenShop(null)).toBeNull();
   });
 });

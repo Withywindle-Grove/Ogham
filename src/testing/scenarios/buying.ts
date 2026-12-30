@@ -6,10 +6,11 @@ import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/e
 import type { TownPlaceRef } from '../../modules/expedition/town.ts';
 import { addCoin, type Coins } from '../../modules/inventory/purse.ts';
 import type { CarrierRef } from '../../modules/inventory/inventory.ts';
+import { updatePack } from '../../modules/library/library.ts';
 import { buyInShop, type Purchase, type PurchaseOutcome } from '../../modules/requests/townShopBuy.ts';
 import { commonShop, loadOpenShop, merchantShop, showShopMake, type OpenShopRow, type TownShopRef } from '../../modules/requests/townShops.ts';
 import { CURRENCY } from '../townPriceCases.ts';
-import { arrive, atTheHeron, heron } from './heron.ts';
+import { arrive, atTheHeron, heron, heronPack } from './heron.ts';
 import { endTrip, go } from './inTown.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 import { newestLine, type ScenarioContext, type Who } from './scenario.ts';
@@ -52,6 +53,18 @@ const SMITH: Row = {
   ],
 };
 
+const PLACES: Row[] = [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' } }, { id: 'reed-smithy', name: SMITHY.name, type: 'location', parentId: 'market', offers: 'shop' }];
+/** The pack's other parts; `gone`: the items of these ids are not in it. */
+const partsWithout = (gone: readonly string[] = []): Row => ({
+  items: ITEMS.filter((item) => !gone.includes(String(item.id))),
+  conditions: [{ id: 'bright', name: 'Bright', appliesTo: 'item', notes: 'It shines.' }, { id: 'rook-claimed', name: 'Rook-claimed', appliesTo: 'item', appearsAs: 'Uneasy', gmOnly: ['name'] }],
+  shops: [SMITH],
+  rulesSets: [{ id: 'fen-rules', name: 'Fen rules', currency: CURRENCY, settlement: { services: [{ id: 'general', name: STALL.name, kind: 'buy' }] } }],
+});
+/** An Update of the pack in which these items are gone. */
+export const updateWithout = (ctx: ScenarioContext, m: Market, gone: readonly string[]): Promise<unknown> =>
+  ctx.as('gm', updatePack, { packId: m.h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack(PLACES, partsWithout(gone)) });
+
 export interface Buying extends Market {
   smith: TownShopRef;
   stall: TownShopRef;
@@ -59,16 +72,7 @@ export interface Buying extends Market {
 
 /** Everyone in town, Wren at the smith's with these coins; every make but the odd one is open. */
 export async function buying(ctx: ScenarioContext, coins: Coins = { crown: 2, heron: 5 }): Promise<Buying> {
-  const h = await atTheHeron(
-    ctx,
-    [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' } }, { id: 'reed-smithy', name: SMITHY.name, type: 'location', parentId: 'market', offers: 'shop' }],
-    {
-      items: ITEMS,
-      conditions: [{ id: 'bright', name: 'Bright', appliesTo: 'item', notes: 'It shines.' }, { id: 'rook-claimed', name: 'Rook-claimed', appliesTo: 'item', appearsAs: 'Uneasy', gmOnly: ['name'] }],
-      shops: [SMITH],
-      rulesSets: [{ id: 'fen-rules', name: 'Fen rules', currency: CURRENCY, settlement: { services: [{ id: 'general', name: STALL.name, kind: 'buy' }] } }],
-    },
-  );
+  const h = await atTheHeron(ctx, PLACES, partsWithout());
   const market = await h.place('market', { settlement: { size: 'Village' } });
   const hut = await h.place('hut');
   await arrive(ctx, market);

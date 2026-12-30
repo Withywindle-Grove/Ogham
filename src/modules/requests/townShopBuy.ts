@@ -47,6 +47,11 @@ export interface ServicePurchase extends PurchaseBase {
   service: string;
 }
 
+/** A purchase of an offer or an order (#2261, townOrders.ts): `ask` is its id, and the price is the agreed one, for all of it. */
+export interface AskPurchase extends Pick<PurchaseBase, 'buyer' | 'price' | 'containerLineId' | 'equipped'> {
+  ask: string;
+}
+
 export type PurchaseOutcome = { bought: true; lineId: string } | NotBought;
 export type NotBought =
   /** `price`: the price of one now; null: the GM names it now. */
@@ -130,14 +135,19 @@ export const buyInShop = defineCommand({
   // Its Undo gives the coins back and takes the thing out, in one step, while the thing is as it came.
   undo: ['making'],
   log: 'simple',
-  target: ({ buyer }: Purchase | ServicePurchase) => buyer,
+  target: ({ buyer }: Purchase | ServicePurchase | AskPurchase) => buyer,
   allowed: (user: CurrentUser, buyer: Buyer) => isGm(user, buyer.campaignId) || (isMember(user, buyer.campaignId) && buyer.ownerUserId === user.id),
   wrote: (_input, done: PurchaseOutcome) => (done.bought ? { table: 'inventory_lines' as const, id: done.lineId } : null),
   run: async (db, _user, asked): Promise<CommandResult<PurchaseOutcome>> => {
-    const { buyer, key, count, price, containerLineId, equipped } = asked;
-    const all = { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, how_many: count, seen_price: price, ...(containerLineId ? { container: containerLineId } : {}), ...(equipped ? { equipped } : {}) };
+    const { buyer, price, containerLineId, equipped } = asked;
+    const paid = { seen_price: price, ...(containerLineId ? { container: containerLineId } : {}), ...(equipped ? { equipped } : {}) };
+    const at = { ...paid, campaign: buyer.campaignId, actor: buyer.id };
     const { data, error } =
-      'service' in asked ? await db.rpc('buy_service_thing', { ...all, ref: asked.service }) : await db.rpc('buy_in_town_shop', { ...all, trade: asked.trade, make: asked.make, ref: asked.ref });
+      'ask' in asked
+        ? await db.rpc('buy_shop_ask', { ...paid, ask: asked.ask })
+        : 'service' in asked
+          ? await db.rpc('buy_service_thing', { ...at, entry_key: asked.key, how_many: asked.count, ref: asked.service })
+          : await db.rpc('buy_in_town_shop', { ...at, entry_key: asked.key, how_many: asked.count, trade: asked.trade, make: asked.make, ref: asked.ref });
     if (!error) return ok({ bought: true, lineId: data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);

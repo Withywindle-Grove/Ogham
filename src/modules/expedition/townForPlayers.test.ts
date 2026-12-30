@@ -64,7 +64,7 @@ describe('a town on the page, under a newer small answer', () => {
 
   // Purpose: an answer kept on a device from before the town's parts, or one with no town, reads as no town and asks nothing.
   it('reads an answer without a town as none', () => {
-    expect(playersTownOf(undefined, undefined)).toEqual({ where: new Map(), names: new Map(), here: new Map() });
+    expect(playersTownOf(undefined, undefined)).toEqual({ where: new Map(), names: new Map(), here: new Map(), orders: [] });
     expect(townUnder({}, {}, true)).toBeNull();
   });
 });

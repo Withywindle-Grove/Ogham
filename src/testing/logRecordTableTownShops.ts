@@ -99,4 +99,21 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'service.collect', names: gmReads, sentence: 'You collected Torn map for Wren: A page mended.',
     events: [event('service.collect', 'town_left_items', 'left-1', { ended_by: null }, { ended_by: 'collected' }, { reason: JSON.stringify({ left: { who: 'actor-wren', item: 'Torn map', service: 'A page mended' } }) })],
   },
+  // #2261: a thing asked for at a shop, from the record on its lines.
+  {
+    label: 'shop.ask', names: gmReads, sentence: 'You asked a shop for Gutting knife ×2 for Wren.',
+    events: [event('shop.ask', 'requests', 'ask-1', null, { status: 'waiting' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: null, days: null, step: 'ask' } }) })],
+  },
+  {
+    label: 'shop.answer', names: gmReads, sentence: 'You offered Gutting knife ×2 to Wren, ready in 3 days (9 heron).',
+    events: [event('shop.answer', 'requests', 'ask-1', { status: 'waiting' }, { status: 'answered' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: 3, step: 'answer' } }) })],
+  },
+  {
+    label: 'shop.order', names: gmReads, sentence: 'You ordered Gutting knife ×2 for Wren, ready in 3 days (9 heron).',
+    events: [event('shop.order', 'requests', 'ask-1', { reply: null }, { reply: 'accept' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: 3, step: 'order' } }) })],
+  },
+  {
+    label: 'shop.drop', names: gmReads, sentence: 'You cancelled the order for Gutting knife ×2 for Wren.',
+    events: [event('shop.drop', 'requests', 'ask-1', { closed: null }, { closed: 'cancelled' }, { reason: JSON.stringify({ asked: { who: 'actor-wren', name: 'Gutting knife', count: 2, sum: { heron: 9 }, days: 3, step: 'cancel' } }) })],
+  },
 ];
