@@ -114,11 +114,11 @@ for (const width of [1180, 375] as const) {
         await shoot(page, 'refused');
       });
 
-      // Purpose: between expeditions no encounter can start yet, and the row says why.
+      // Purpose (#2278): between expeditions the encounter's own sheet opens on who is here (what follows: townWho.spec.ts).
       test('Start an encounter between expeditions', async ({ page }) => {
         const sheet = await openPopUp(page, '&checks=both&clock=10&between=1');
         await sheet.getByRole('button', { name: 'Start an encounter' }).click();
-        await expect(page.getByText(/Encounters run during an expedition/)).toBeVisible();
+        await expect(page.getByText('Nobody to meet here.')).toBeVisible();
         await shoot(page, 'start-between');
       });
 

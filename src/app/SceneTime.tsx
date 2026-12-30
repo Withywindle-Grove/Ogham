@@ -198,6 +198,7 @@ import { useGmSettings } from './gmSettings.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { groupOfEncounter, whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
+import { townOfCheckKey } from '../modules/expedition/townChecks.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -820,11 +821,13 @@ export function SceneTime({
   if (gm && !compact && gmCard && (cardSeen?.card !== gmCard || cardSeen.trip !== expeditionId)) {
     setCardSeen({ card: gmCard, trip: expeditionId });
     setPins(gmCard.tablePins);
+    // One with characters picked (a town's, #2278) waits until the GM ends it, between expeditions and on one.
+    const waitsNow = (c: WaitingCard) => !!c.encounter.who || (expeditionId !== null && c.encounter.expeditionId === expeditionId);
+    setWaiting(gmCard.waiting.filter(waitsNow));
+    setMetCards(gmCard.met.filter(waitsNow));
+    setReveals(gmCard.checkReveals);
     if (expeditionId) {
-      setWaiting(gmCard.waiting.filter((c) => c.encounter.expeditionId === expeditionId));
-      setMetCards(gmCard.met.filter((c) => c.encounter.expeditionId === expeditionId));
       setWaitingRead({ expedition: expeditionId, ok: true });
-      setReveals(gmCard.checkReveals);
     }
   }
   const revealOf = (card: EncounterCard): CheckReveal | null => reveals.find((r) => r.checkResultId === card.hit.id && !r.takenBack) ?? null;
@@ -1696,10 +1699,11 @@ export function SceneTime({
     return added !== null;
   }
 
-  /** Where an encounter's treasure is given: the place it was met at, else the one its group is at now. */
+  /** Where an encounter's treasure is given: the place it was met at, the town of its check, else the one its group is at now. */
   function encounterPlaceOf(card: WaitingCard): string | null {
     const visits = moveOnFrom?.visits ?? [];
     if (card.encounter.placeId) return card.encounter.placeId;
+    if (card.encounter.who) return card.hit && townOfCheckKey(card.hit.checkKey);
     const at = visits.find((v) => Number(v.group_number) === groupOfEncounter(card)) ?? (groupsInPlay.length > 1 ? undefined : visits[0]);
     return at ? String(at.place_id) : null;
   }
@@ -3497,7 +3501,7 @@ export function SceneTime({
           )}
           {/* The cards are a source of "Waiting for you" (S8a, sceneWaiting.tsx): in its panel on the GM's place page;
               else here. */}
-          {gm && expedition && (
+          {gm && (expedition || (waiting?.length ?? 0) + (metCards?.length ?? 0) > 0) && (
             <EncounterLoop
               db={db}
               user={user}
@@ -3506,7 +3510,7 @@ export function SceneTime({
               tables={tables}
               statBlock={statBlockRef}
               setting={setting}
-              mode={mode}
+              mode={mode ?? pickedMode}
               settings={settings}
               partyOf={(card) => whoIsInEncounter(groupsInPlay, card)}
               metPieces={(card) => metPartsOf(card).others}

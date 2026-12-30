@@ -47,6 +47,17 @@ describe('what is refused where the reader stands (#2303)', () => {
     expect([title(HERE), title(AHEAD), title(BETWEEN), title(AHEAD_BETWEEN)]).toEqual([null, ahead, between, both]);
   });
 
+  // Purpose (#2278): with `fightsAnywhere` a fight starts wherever the reader stands but while a move is saved, and every
+  // other deed is refused as before.
+  it('lets a town between expeditions start a fight, and refuses the same deeds as before', () => {
+    for (const standing of [HERE, AHEAD, BETWEEN, AHEAD_BETWEEN]) {
+      const town = { ...standing, fightsAnywhere: true };
+      expect(refusedAt(town, 'fight')).toBeNull();
+      expect(refusedAt({ ...town, coming: true }, 'fight')).not.toBeNull();
+      for (const deed of ['eye', 'section', 'region', 'hoard', 'hit', 'trap', 'use'] as const) expect(refusedAt(town, deed)).toEqual(refusedAt(standing, deed));
+    }
+  });
+
   // Purpose (#2246): with `eyesAnywhere` an eye works reading ahead and between expeditions; everything else is refused
   // as before, and reading ahead the words no longer say that nothing can be shown.
   it('lets a town ask for eyes that work anywhere, and refuses the same deeds as before', () => {

@@ -201,19 +201,15 @@ describe('the Encounter tile of a town', () => {
     await glows();
   });
 
-  // Purpose (twn-54): between expeditions the checks go on; a roll is kept, and no encounter can start until #2278.
-  it('glows and records after the expedition too; Start an encounter says why not', async () => {
+  // Purpose (twn-54): between expeditions the checks go on; "rolled, no encounter" is kept with nobody asked. A row rolled
+  // asks who is in it (townWho.test.tsx, #2278).
+  it('glows and records after the expedition too', async () => {
     const user = await openTown({ between: true });
     await glows();
-    let sheet = await openPopUp(user);
-    await user.click(sheet.getByRole('button', { name: 'Start an encounter' }));
-    expect(await screen.findByText(/Encounters run during an expedition/)).toBeTruthy();
-    await user.keyboard('{Escape}');
-    sheet = within(await screen.findByRole('dialog', { name: 'Encounter' }));
-    await user.click(sheet.getByRole('button', { name: 'Encounters, day' }));
-    await user.click(await screen.findByRole('radio', { name: /ferryman/ }));
+    const sheet = await openPopUp(user);
+    await user.click(sheet.getByRole('button', { name: 'Encounters, day: rolled, no encounter' }));
     await quiet();
-    await waitFor(() => expect(rolled()).toMatchObject([{ outcome: 'hit', roll: '1–2' }]));
+    await waitFor(() => expect(rolled()).toMatchObject([{ outcome: 'miss' }]));
     expect(world.tables.waiting_encounters).toEqual([]);
   });
 

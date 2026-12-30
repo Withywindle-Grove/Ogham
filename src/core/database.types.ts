@@ -9088,6 +9088,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         Insert: {
           campaign_id: string
@@ -9106,6 +9107,7 @@ export type Database = {
           updated_at?: string
           version?: number
           watch?: string | null
+          who?: string[] | null
         }
         Update: {
           campaign_id?: string
@@ -9124,6 +9126,7 @@ export type Database = {
           updated_at?: string
           version?: number
           watch?: string | null
+          who?: string[] | null
         }
         Relationships: [
           {
@@ -12084,6 +12087,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         SetofOptions: {
           from: "*"
@@ -12606,6 +12610,18 @@ export type Database = {
         Args: {
           campaign: string
           coins: Json
+          place: string
+          rows?: Json
+          things: Json
+          to_actor: string
+        }
+        Returns: string
+      }
+      give_find_in_encounter: {
+        Args: {
+          campaign: string
+          coins: Json
+          encounter: string
           place: string
           rows?: Json
           things: Json
@@ -13140,7 +13156,12 @@ export type Database = {
         }
       }
       meet_encounter: {
-        Args: { party_group?: number; pieces: Json; place: string }
+        Args: {
+          party_group?: number
+          pieces: Json
+          place: string
+          who?: string[]
+        }
         Returns: {
           campaign_id: string
           check_result_id: string | null
@@ -13158,6 +13179,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         SetofOptions: {
           from: "*"
@@ -13569,7 +13591,7 @@ export type Database = {
         }
       }
       queue_encounter: {
-        Args: { result: string }
+        Args: { result: string; who?: string[] }
         Returns: {
           campaign_id: string
           check_result_id: string | null
@@ -13587,6 +13609,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         SetofOptions: {
           from: "*"
@@ -14403,6 +14426,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         SetofOptions: {
           from: "*"
@@ -15155,6 +15179,7 @@ export type Database = {
           updated_at: string
           version: number
           watch: string | null
+          who: string[] | null
         }
         SetofOptions: {
           from: "*"
