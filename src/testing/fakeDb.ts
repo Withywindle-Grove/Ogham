@@ -5846,11 +5846,13 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.set_turn_action (DT-A, …_dt_a_944_dungeon_turn.sql): a character's action for the turn, by its player
     // or the GM, while its group stands at a place; a new choice closes the live line; the same choice writes nothing.
+    // mirrors: public.set_turn_action from 20270102001290_db_turn_action_repeat.sql
     set_turn_action: ({ actor, action_id, action_name, words }, tag) => {
       const made = madeBy('turn_actions', tag);
-      if (made) return copy(tables.turn_actions.find((t) => t.id === made.target_id));
+      const mayAct = (hero: Row | undefined) => !!hero && (isGmOf(hero.campaign_id) || (isMemberOf(hero.campaign_id) && hero.owner_type === 'user' && hero.owner_user_id === me()));
+      if (made) return givenAgain(tables.turn_actions.find((t) => t.id === made.target_id), (t) => mayAct(tables.actors.find((a) => a.id === t.actor_id)));
       const who = tables.actors.find((a) => a.id === actor);
-      if (!who || !(isGmOf(who.campaign_id) || (isMemberOf(who.campaign_id) && who.owner_type === 'user' && who.owner_user_id === me()))) return refused("You don't have permission to do that.");
+      if (!who || !mayAct(who)) return refused("You don't have permission to do that.");
       if (who.kind !== 'pc' || (who.approval ?? 'approved') !== 'approved' || (who.status ?? 'active') !== 'active') return raised('Only a character in play chooses an action.');
       const id = typeof action_id === 'string' ? action_id.trim() : '';
       const name = typeof action_name === 'string' ? action_name.trim() : '';
