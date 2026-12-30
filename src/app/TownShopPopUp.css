@@ -1,0 +1,41 @@
+/* A town's shop (#2259): its own few lines; the frame and the table are the counter's (TownCounter.css). */
+.town-shop__trade {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The makes are as wide as their words, not as the table. */
+.town-shop__trade > .button-row {
+  align-self: flex-start;
+  max-inline-size: 100%;
+}
+
+.town-shop__none {
+  color: var(--muted);
+}
+
+.town-shop__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* An item's foot (M42): the stock at the left, then the count and the button; on a phone the stock takes a line. */
+.shop-item__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.shop-item__foot > .counter-words {
+  flex: 1 1 auto;
+}
+
+.shop-item__foot > .price-button {
+  flex: 1 1 auto;
+  min-block-size: var(--tap-hp);
+}

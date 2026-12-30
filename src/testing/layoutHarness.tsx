@@ -5461,6 +5461,15 @@ if (playersMap) {
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('townShop')) {
+  // A town's shop as a player's pop-up (#2259; townShopScenes.tsx), alone: the player's town page opens it from #2256 on.
+  const { TownShopScene, townShopScene } = await import('./townShopScenes.tsx');
+  const shop = await townShopScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownShopScene db={harnessDb(world.db)} {...shop} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('powerSheet')) {
   // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
   const { PowerSheetScene } = await import('./powerSheetScenes.tsx');
