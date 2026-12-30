@@ -52,6 +52,8 @@ export const ANSWERS = {
   'public.pay_town_night': OWN_CHARACTER,
   'public.pay_town_service': OWN_CHARACTER,
   'public.pick_lifestyle': OWN_CHARACTER,
+  'public.heal_in_town': OWN_CHARACTER,
+  'public.prepare_in_town': OWN_CHARACTER,
   'public.rest_in_town': OWN_CHARACTER,
   'public.set_in_town_shop': OWN_CAMPAIGN,
   'public.share_town_room': OWN_CHARACTER,

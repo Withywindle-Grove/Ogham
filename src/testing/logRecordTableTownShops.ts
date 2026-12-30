@@ -103,6 +103,18 @@ export const LOG_RECORD: LogRecordRow[] = [
     label: 'town.restNight', names: gmReads, sentence: 'Wren slept a night in the town.',
     events: [event('town.restNight', 'town_rest_gains', 'gain-1', null, { what: 'night', heal: 1 }, { reason: JSON.stringify({ rest: { who: 'actor-wren', what: 'night' } }) })],
   },
+  // #2274: a healing at dawn and spells prepared there, from the record on their lines.
+  {
+    label: 'town.heal', names: gmReads, sentence: 'You healed Wren by 5 hit points after a rest in the town.',
+    events: [
+      event('town.heal', 'actors', 'actor-wren', { hp_current: 1 }, { hp_current: 6 }, { reason: JSON.stringify({ rest: { who: 'actor-wren', healed: 5 } }) }),
+      event('town.heal', 'town_rest_gains', 'gain-1', { used: false }, { used: true }, { reason: JSON.stringify({ rest: { who: 'actor-wren', healed: 5 } }) }),
+    ],
+  },
+  {
+    label: 'town.prepareSpells', names: gmReads, sentence: 'You prepared the spells of Wren after a night in the town.',
+    events: [event('town.prepareSpells', 'character_play', 'actor-wren', { spells_cast: { '1:mire-lamp': 1 } }, { spells_cast: {} }, { reason: JSON.stringify({ rest: { who: 'actor-wren' } }) })],
+  },
   // #2264: a service in a town, from the payment's own record.
   {
     label: 'service.pay', names: gmReads, sentence: 'You paid for A letter written ×2 for Wren (4 heron).',

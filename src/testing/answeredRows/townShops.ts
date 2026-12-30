@@ -7,6 +7,7 @@ import { collectLeftItem, leaveItem, refuseLeftItem, type LeaveAsk, type LeftRef
 import { payDay, pickLifestyle } from '../../modules/requests/townLifestyle.ts';
 import { payNight } from '../../modules/requests/townNights.ts';
 import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../../modules/requests/townOrders.ts';
+import { healInTown, prepareInTown } from '../../modules/requests/townHeal.ts';
 import { endRest, restHere, setRestEnd } from '../../modules/requests/townRest.ts';
 import { payForService, type ServicePayment } from '../../modules/requests/townServices.ts';
 import { buyInShop, type Purchase } from '../../modules/requests/townShopBuy.ts';
@@ -106,6 +107,13 @@ function resting(w: RowWorld) {
   w.fake.tables.town_rests.push({ id: 'rest-wren', campaign_id: payer.campaignId, actor_id: payer.id, town_id: 'place-market', kind: 'day', began_seconds: 0, ends_seconds: 5 * 86400, ended_by: null, ended_seconds: null, undone: false });
   return { campaignId: payer.campaignId, restId: 'rest-wren' };
 }
+/** Wren slept there, with a wound; the night heals 1 (#2274). */
+function slept(w: RowWorld) {
+  const { payer } = sharedBunk(w, false);
+  Object.assign(w.fake.tables.actors.find((a) => a.id === payer.id)!, { hp_current: 1, hp_max: 6 });
+  w.fake.tables.town_rest_gains.push({ id: 'gain-wren', campaign_id: payer.campaignId, rest_id: 'rest-wren', actor_id: payer.id, town_id: 'place-market', at_seconds: 0, what: 'night', heal: 1, used: false, prepared: false, undone: false });
+  return payer;
+}
 /** At that inn a page is mended too, and Wren has a torn map (#2265); `left`: it is there already. */
 function mapToLeave(w: RowWorld, left: string | null = null): LeaveAsk {
   const { buyer, key, price } = atInn(w, 'stew');
@@ -179,6 +187,8 @@ export const TOWN_SHOP_ROW_CASES: RowCase[] = [
   rowCase('a player puts a character to rest', restHere, 'player', (w) => ({ guest: sharedBunk(w, false).payer, kind: 'sleep' as const }), { table: 'town_rests' }),
   rowCase('the GM changes when a full day of rest ends', setRestEnd, 'gm', (w) => ({ ...resting(w), ends: 9 * 86400 }), { table: 'town_rests' }),
   rowCase('the GM ends a rest early', endRest, 'gm', resting, { table: 'town_rests' }),
+  rowCase('a player heals after a night', healInTown, 'player', (w) => ({ guest: slept(w), rolls: { 'gain-wren': null } }), { table: 'town_rest_gains' }),
+  rowCase('a player prepares spells after a night in a town', prepareInTown, 'player', (w) => ({ guest: slept(w), chosen: [{ spell: 'mire-lamp', level: 1 }], slots: [1] }), { table: 'town_rest_gains' }),
   rowCase('a player pays for a service in a town', payForService, 'player', atTeller, { table: 'purses' }),
   rowCase('a player leaves an item at a service', leaveItem, 'player', (w) => mapToLeave(w), { table: 'town_left_items' }),
   rowCase('the GM gives an item back from a service', refuseLeftItem, 'gm', (w) => ({ item: leftMap(w) }), { table: 'town_left_items' }),

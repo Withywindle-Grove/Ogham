@@ -4,7 +4,7 @@
 // copies, checked by the function-lineage check:
 // mirrors: private.dawn_rest from 20270102001120_town_2273_rest.sql
 // mirrors: private.write_town_rest from 20270102001120_town_2273_rest.sql
-// mirrors: private.take_back_town_rests from 20270102001120_town_2273_rest.sql
+// mirrors: private.take_back_town_rests from 20270102001180_town_2274_heal.sql
 // mirrors: private.town_rest_rules from 20270102001120_town_2273_rest.sql
 // mirrors: private.town_rest_heals from 20270102001120_town_2273_rest.sql
 // mirrors: private.full_day_rest from 20270102001120_town_2273_rest.sql
@@ -91,7 +91,7 @@ export function townRest<Tag>(tables: Tables, parts: RestParts<Tag>) {
       if (here && over && rest.kind === 'day') gave.push(['day', fullDay(campaign)?.heal ?? null]);
       if (here && !over && gave.length === 0) continue;
       const as: LineAs = { type: 'town.restNight', request: crypto.randomUUID(), reason: JSON.stringify({ rest: { who: rest.actor_id, what: gave.at(-1)?.[0] ?? 'left' } }) };
-      for (const [kind, heal] of gave) parts.write('town_rest_gains', made({ campaign_id: campaign, rest_id: rest.id, actor_id: rest.actor_id, town_id: rest.town_id, at_seconds: at, what: kind, heal, used: false }), null, tag, as);
+      for (const [kind, heal] of gave) parts.write('town_rest_gains', made({ campaign_id: campaign, rest_id: rest.id, actor_id: rest.actor_id, town_id: rest.town_id, at_seconds: at, what: kind, heal, used: false, prepared: false }), null, tag, as);
       if (!here || over) parts.write('town_rests', rest, { ended_by: here ? 'over' : 'left', ended_seconds: at }, tag, as);
     }
   };
@@ -109,7 +109,7 @@ export function townRest<Tag>(tables: Tables, parts: RestParts<Tag>) {
 
   /** Why an Undo that takes the clock back to `backTo` is refused, if it is: private.take_back_town_rests with `strict`. */
   const undoRefusal = (campaign: unknown, backTo: number): string | null => {
-    if (laterGains(campaign, backTo).some((g) => g.used === true)) return CHANGED;
+    if (laterGains(campaign, backTo).some((g) => g.used === true || g.prepared === true)) return CHANGED;
     const resting = new Set(live(campaign).map((r) => r.actor_id));
     for (const { rest } of endedSince(campaign, backTo)) {
       if (resting.has(rest.actor_id)) return CHANGED;

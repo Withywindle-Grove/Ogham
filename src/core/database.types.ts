@@ -4187,6 +4187,7 @@ export type Database = {
           created_by: string | null
           heal: Json | null
           id: string
+          prepared: boolean
           rest_id: string
           town_id: string
           undone: boolean
@@ -4202,6 +4203,7 @@ export type Database = {
           created_by?: string | null
           heal?: Json | null
           id?: string
+          prepared?: boolean
           rest_id: string
           town_id: string
           undone?: boolean
@@ -4217,6 +4219,7 @@ export type Database = {
           created_by?: string | null
           heal?: Json | null
           id?: string
+          prepared?: boolean
           rest_id?: string
           town_id?: string
           undone?: boolean
@@ -9466,6 +9469,14 @@ export type Database = {
         Args: { campaign: string; rest: string }
         Returns: string
       }
+      heal_in_town: {
+        Args: { actor: string; campaign: string; rolls: Json }
+        Returns: string
+      }
+      prepare_in_town: {
+        Args: { actor: string; campaign: string; kept?: Json; ready: Json }
+        Returns: string
+      }
       rest_in_town: {
         Args: { actor: string; campaign: string; how: string }
         Returns: string
@@ -9478,6 +9489,7 @@ export type Database = {
         Args: { as_player?: string; campaign: string; who: string }
         Returns: Json
       }
+      town_waking: { Args: { campaign: string; who: string }; Returns: Json }
       town_rests_for_gm: { Args: { campaign: string }; Returns: Json }
       pay_lifestyle_day: {
         Args: { actor: string; campaign: string; seen_price: Json }

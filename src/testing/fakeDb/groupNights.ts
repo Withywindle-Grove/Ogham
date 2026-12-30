@@ -68,7 +68,7 @@ const whole = (value: unknown, least: number, most: number): value is number => 
 const text = (value: unknown, least: number, most: number): value is string => typeof value === 'string' && value.length >= least && value.length <= most;
 const maybe = (value: unknown, is: (v: unknown) => boolean) => value === undefined || value === null || is(value);
 
-const spellsOk = (spells: unknown): boolean =>
+export const nightSpellsOk = (spells: unknown): boolean =>
   Array.isArray(spells) && spells.length <= 200 &&
   spells.every((s) => isRow(s) && only(s, ['spell', 'level', 'reversed']) && text(s.spell, 1, 200) && whole(s.level, 0, 99) && (!('reversed' in s) || s.reversed === true));
 
@@ -83,7 +83,7 @@ const resultOk = (part: unknown): part is Row => {
   if (!text(part.actor, 1, 200) || typeof part.well !== 'boolean') return false;
   if ('spells' in part) {
     const { spells } = part;
-    if (!isRow(spells) || !only(spells, ['ready', 'chosen']) || !spellsOk(spells.ready) || ('chosen' in spells && !spellsOk(spells.chosen))) return false;
+    if (!isRow(spells) || !only(spells, ['ready', 'chosen']) || !nightSpellsOk(spells.ready) || ('chosen' in spells && !nightSpellsOk(spells.chosen))) return false;
   }
   const list = (key: string, most: number, is: (v: unknown) => boolean) => !(key in part) || (Array.isArray(part[key]) && part[key].length >= 1 && part[key].length <= most && part[key].every(is));
   return list('uses', 200, (u) => text(u, 1, 200)) && (!('heal' in part) || (part.well && whole(part.heal, 1, 9999))) && list('conditions', 5, conditionOk);
