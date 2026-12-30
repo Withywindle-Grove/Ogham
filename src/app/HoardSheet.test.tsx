@@ -4,10 +4,21 @@
 import { describe, expect, it } from 'vitest';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import { sendOf } from '../modules/expedition/findSend.ts';
-import { hoardSettingOf, sentPieceWords } from './HoardSheet.tsx';
+import { hoardSettingOf, sentPieceWords, treasureIcon } from './HoardSheet.tsx';
 
 const names: Record<string, string> = { wren: 'Wren', ash: 'Ash' };
 const nameOf = (id: string) => names[id] ?? 'someone';
+
+describe('the icon before a treasure', () => {
+  // Purpose (#2579): a flask of oil filed under light, with attack numbers for a throw, is a flask and no sword; a lamp
+  // named after its oil is a light; a weapon, one with no category too, keeps the sword.
+  it('draws gear that can be thrown as gear', () => {
+    const icon = (name: string, data: Record<string, unknown>) => treasureIcon({ kind: 'thing' }, { packId: 'pack-reed', kind: 'item', packEntryId: 'it', name, data });
+    const weapon = { damage: '1d8' };
+    expect([icon('Oil flask', { category: 'light', weapon }), icon('Oil lamp', { category: 'light', lightTypeId: 'lamp' }), icon('Rushlight', { category: 'light' }), icon('Fen grenade', { category: 'gear', weapon })]).toEqual(['round-bottom-flask', 'torch', 'torch', 'knapsack']);
+    expect([icon('Reed spear', { category: 'weapon', weapon }), icon('Reed spear', { weapon }), icon('Bright pike', { category: 'magic-misc', weapon, baseId: 'pike' })]).toEqual(['broadsword', 'broadsword', 'broadsword']);
+  });
+});
 
 describe("the setting a hoard reads", () => {
   // Purpose: an item kept only because a character still holds it (marked removed, #316) is no longer the pack's, so a

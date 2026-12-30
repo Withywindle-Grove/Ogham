@@ -18,7 +18,7 @@ import { pinnedSpellsOf, usePinnedSpells, type PinnedSpellsInput, type PinnedSpe
 import { EntryPinStar, traitsWithUses } from '../player/PlayerTraits.tsx';
 import { PowerSheet } from '../SpellSheet.tsx';
 import { turningFor, TurnSheet, TurnTargets } from '../turnUndead.tsx';
-import { faceWords } from '../WeaponInHand.tsx';
+import { QuietLine } from '../WeaponInHand.tsx';
 import { useAbilityUses } from './abilityUses.tsx';
 import { usePinOrder } from './usePinOrder.tsx';
 
@@ -110,9 +110,19 @@ const usesMarks = (power: Pick<LimitedAbility, 'uses' | 'refill'>, spentNow: num
 
 function SpellRow({ view }: { view: PinnedSpellView }) {
   const { block, name, state, kind, faces, onOpen, onCast } = view;
-  const figures = faces.map((f) => (f.key === 'range' ? f.face.figure : faceWords(f.face))).join(', ');
+  const figures = faces.length > 0 && <QuietLine faces={faces.map((f) => (f.key === 'range' ? { ...f.face, label: '' } : f.face))} />;
   // At will has no count, so its line says so; one not ready today keeps one cold mark (99-P2).
-  const line = !block.ready ? state : block.atWill ? [state, figures].filter(Boolean).join(', ') : figures || 'Ready';
+  const line = !block.ready ? (
+    state
+  ) : block.atWill ? (
+    <>
+      {state}
+      {state && figures && ', '}
+      {figures}
+    </>
+  ) : (
+    figures || 'Ready'
+  );
   const marks = !block.ready ? <Embers left={0} spent={1} kind={kind} /> : block.atWill ? null : <Embers left={block.left} spent={block.times - block.left} kind={kind} />;
   return (
     <HandRow
@@ -121,7 +131,7 @@ function SpellRow({ view }: { view: PinnedSpellView }) {
       name={name}
       line={line}
       marks={marks}
-      said={line.startsWith(state) ? '' : state}
+      said={!block.ready || block.atWill || (!figures && state === 'Ready') ? '' : state}
       act={onCast && { icon: 'magic-palm', word: 'Cast', name: `Cast ${name}`, onAct: onCast }}
       onOpen={onOpen}
     />

@@ -20,10 +20,12 @@
 //               identified, with what the character notices, and a lantern to light. Best with &p1=unlit: no light burns
 //   &left=noteslong  the same with long names and long words
 //   &left=turning  a turning with no numbers by kind and one attempt a turn, its text in every shape (#2536), pinned
+//   &left=flask gear that can be used as a weapon (Francis, 30 Dec 2026): a flask of oil in hand and one pinned, a pinned
+//               vial that no fire makes work, a torch held
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning', 'flask'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -55,6 +57,10 @@ const ability = (name: string, count: number) => ({ name, note: 'Hold the lanter
 const trait = (key: string) => ({ kind: 'trait', key });
 const spell = (key: string) => ({ kind: 'spell', key });
 const torch = { category: 'light', item_data: { lightTypeId: 'reed-torch', slot: 'hand', weapon: { damage: '1d4' } } };
+const SPLASH = { slot: 'hand', hands: 1, weaponTags: ['Missile'], weapon: { damage: '1d8', qualities: ['Missile', 'Splash'], range: { unit: 'feet', bands: [{ name: 'Short', upTo: 10, toHit: 1 }, { name: 'Medium', upTo: 30, toHit: 0 }, { name: 'Long', upTo: 50, toHit: -1 }] } } };
+/** The oil the storm lantern burns, as a pack writes it: gear, with a `weapon` block for a throw. */
+export const OIL_FLASK = { category: 'light', source_pack_id: 'pack-p1-lantern', source_entry_id: 'lamp-oil', item_data: { ...SPLASH, description: 'It feeds a lantern through a long watch. Lit and thrown, it burns where it lands.', source: 'p. 42' } };
+export const BLESSED_VIAL = { category: 'holy', source_pack_id: 'pack-p1-fen', item_data: { ...SPLASH, description: 'It burns the restless dead and nothing else.', source: 'p. 42' } };
 const wand = { category: 'wand', item_data: { charges: { initial: '2d4' } } };
 
 const THING_CONDITIONS = {
@@ -128,6 +134,12 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
       data: { id: 'fen-calling', name: 'The ferry bell', gmOnly: false, die: '3d8', rows: [{ min: 3, max: 17, result: 'Stand' }, { min: 18, max: 24, result: 'Cross over' }] },
     });
     play.pins = [spell('marsh-light'), trait(TURNING), trait('Steady flame')];
+  }
+  if (flag === 'flask') {
+    line('oil', 'Oil flask', { ...OIL_FLASK });
+    line('oil-held', 'Oil flask', { ...OIL_FLASK, pinned: false, equipped: true });
+    line('vial', 'Blessed water (vial)', BLESSED_VIAL);
+    line('held', 'Reed torch', { ...torch, equipped: true, pinned: false });
   }
   if (flag === 'long') {
     abilities(ability(LONG_POWER, 999));

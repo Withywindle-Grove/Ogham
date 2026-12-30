@@ -49,6 +49,10 @@ export function readLightType(data: Record<string, unknown>, units: TimeUnits, l
   return { ...base, seconds: amount * unit, warnSeconds };
 }
 
+/** The items that the setting's lights burn, by id ("lamp-oil"): each light type's `fuel`, and a holder's own (07). */
+export const fuelIds = (entries: readonly { kind: string; data: Record<string, unknown> }[]): ReadonlySet<string> =>
+  new Set(entries.flatMap((e) => (e.kind === 'lightType' || (e.kind === 'item' && typeof e.data.lightTypeId === 'string') ? [e.data.fuel, e.data.fuelItemId].filter((id): id is string => typeof id === 'string' && id !== '') : [])));
+
 export interface Lit {
   id: string;
   /** When it was lit, or last relit, on the campaign clock; and how long it burns from then (null: permanent). */

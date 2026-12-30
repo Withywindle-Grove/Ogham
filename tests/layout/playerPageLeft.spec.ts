@@ -11,6 +11,8 @@
 //      in its line; with no light burning, a pinned light's button is Light, and its tap lights it.
 //   7. A turning with no numbers by kind is one short row (its die and its limit). Its pop-up has the die at the right of
 //      the limit's line and red labels, with nothing cut.
+//   8. Gear that can be thrown (a flask of oil) stands as gear, in hand and pinned; each roll has its die before it and
+//      keeps to one line where it has room.
 import { expect, type Page } from '@playwright/test';
 import { NOTED, TURNING } from '../../src/testing/layoutPlayerLeft.ts';
 import { test } from '../fails.ts';
@@ -87,6 +89,17 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.locator('.player-page .weapon-tile')).toHaveCount(2);
         await save(page, `player-left-uses-${at}`);
         expect(gaps(await rects(page, '.weapon-tile'))).toEqual([8]);
+        await clean(page);
+      });
+
+      // Purpose 7: no roll of a pinned thing is broken over two lines where it has room on one.
+      test('gear that can be thrown, with the die before each roll', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=flask');
+        const oil = page.locator('.player-page .hand-row').filter({ hasText: 'Oil flask' });
+        await expect(oil.locator('.die-glyph')).toHaveCount(2);
+        const knife = page.locator('.player-page .hand-row').filter({ hasText: 'Eel knife' });
+        for (const roll of await allOf(knife.locator('.quiet-roll'), { atLeast: 2 })) expect((await roll.boundingBox())!.height).toBeLessThanOrEqual(24);
+        await save(page, `player-left-flask-${at}`);
         await clean(page);
       });
 
