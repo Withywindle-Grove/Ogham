@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { loadCharacterSheet } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Value } from '../modules/library/expression.ts';
-import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
+import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, weaponRulesIn, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
@@ -17,7 +17,8 @@ import { effectsOnThing, thingConditionsOf } from '../modules/inventory/thingCon
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lineInPlay } from './lineInPlay.ts';
 import type { EquipSheet } from './storedPack.ts';
-import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { proficiencyFor } from '../modules/characters/weaponSkills.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { loadCharacterPlay, type CharacterPlay } from '../modules/characters/playState.ts';
@@ -80,12 +81,6 @@ export interface EquipContext {
   weaponRules?: Value;
 }
 
-/** The rules sets' weapon rules, the pack on top first (so its rule for a category is found first). */
-export function weaponRulesIn(setting: Pick<CampaignSetting, 'rulesSets'>): Value {
-  const rules = [...setting.rulesSets].reverse().flatMap((r) => (Array.isArray(r.weaponRules) ? (r.weaponRules as Value[]) : []));
-  return rules.length > 0 ? rules : null;
-}
-
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
 export async function loadEquipContext(db: Db, userId: string, campaignId: string, actorId: string, storedPlay?: CharacterPlay, storedSheet?: EquipSheet | null): Promise<EquipContext | null> {
   // `storedPlay`, `storedSheet`: the play row (perf P3b) and the sheet (the Player tab's, perf P4; on a player's other
@@ -104,7 +99,10 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   // The kindred as the class plays it (cs-4: a kindred-class replaces its weapon limits; cs-6 reads them beside the class's).
   const race = entry('race', sheet.raceRef);
   const played = race ? raceDataAsPlayed(race as Record<string, unknown>, idsOfRef(setting.all, 'race', sheet.raceRef), klass as Record<string, unknown> | null) : null;
+  // The option for restricted weapons opens what the class and the race forbid, at its penalty (#2666).
+  const proficiency = klass ? proficiencyFor(setting.rulesSets, klass as Record<string, unknown>, settledChoices(setting)) : null;
   const character: Value = {
+    restrictedOpen: proficiency?.restricted != null,
     name: sheet.name,
     level: sheet.level,
     ...scoresOf(setting, sheet.fields, sheet.creation),

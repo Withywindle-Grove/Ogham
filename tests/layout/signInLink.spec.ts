@@ -49,7 +49,7 @@ test.describe('sign-in from the email link, in a fresh browser', () => {
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
     await expect(page.locator('.auth__email')).toHaveText(EMAIL);
     await expect(page.getByLabel('Sign-in code')).toHaveValue(wrong);
-    await expect(page.getByRole('alert')).toContainText('The code from your email is still below');
+    await expect(page.getByRole('alert')).toHaveText("That code didn't work. It may be mistyped or more than 15 minutes old. Check it, or send a new one.");
     await page.context().close();
   });
 });

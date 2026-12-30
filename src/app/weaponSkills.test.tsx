@@ -9,7 +9,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { Root } from './App.tsx';
-import { weaponSkillsWhy } from './WeaponSkillsStep.tsx';
+import { weaponSkillsWhy, WeaponSkillsStep } from './WeaponSkillsStep.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
@@ -50,9 +50,11 @@ interface Options {
   proficiencyField?: boolean;
   /** A weapon gated on an option that's off (optionOff). */
   offWeapon?: boolean;
+  /** A race (Stone kin) that may not use one of the class's weapons, the Reed cleaver, nor the Marsh bow, which the class refuses too. */
+  race?: boolean;
 }
 
-function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted = false, skillsOn = true, category = 'martial', require, proficiencyField = false, offWeapon = false }: Options = {}) {
+function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted = false, skillsOn = true, category = 'martial', require, proficiencyField = false, offWeapon = false, race = false }: Options = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('wren@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -89,6 +91,11 @@ function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted 
     entry('option', 'thunder-arms', 'Thunder arms', { default: 'off', changeLater: 'allow', choices });
     entry('item', 'thunder-tube', 'Thunder tube', { category: 'polearms', weapon: { damage: 'd8' }, weaponTags: ['Melee'], hands: 2, option: 'thunder-arms' });
   }
+  if (race) {
+    entry('race', 'stone-kin', 'Stone kin', { weaponsAllowed: { mode: 'any', exclude: ['reed-cleaver', 'marsh-bow'], note: 'Too short for a cleaver.' } });
+    entry('item', 'marsh-bow', 'Marsh bow', { category: 'weapon', weapon: { damage: 'd6' }, weaponTags: ['Missile'], hands: 2 });
+    entry('item', 'reed-cleaver', 'Reed cleaver', { category: 'weapon', weapon: { damage: 'd10' }, weaponTags: ['Melee'], hands: 2 });
+  }
   entry('item', 'reed-spear', 'Reed spear', { category: 'polearms', weapon: { damage: 'd6' }, weaponTags: ['Melee'], hands: 2 });
   entry('item', 'eel-knife', 'Eel knife', { category: 'blades', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
   entry('item', 'marsh-club', 'Marsh club', { category: 'blades', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
@@ -103,19 +110,21 @@ function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted 
 
 type User = ReturnType<typeof userEvent.setup>;
 
-async function toWho(user: User) {
+async function toWho(user: User, race?: string) {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await user.click(await screen.findByRole('button', { name: 'Create your character' }));
   await user.click(await screen.findByRole('button', { name: /^Guided/ }));
   await user.type(await screen.findByRole('textbox', { name: 'Strength' }), '12');
   await user.click(screen.getByRole('button', { name: 'Next' }));
+  // The pick goes on to Class by itself.
+  if (race) await user.click(await screen.findByRole('checkbox', { name: `Pick ${race}` }));
   await user.click(await screen.findByRole('checkbox', { name: 'Pick Lantern Warden' }));
   await user.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('heading', { name: 'Who they are' });
 }
 
-async function toWeaponStep(user: User) {
-  await toWho(user);
+async function toWeaponStep(user: User, race?: string) {
+  await toWho(user, race);
   await user.type(screen.getByLabelText('Name'), 'Reed');
   await user.click(screen.getByRole('button', { name: 'Next' }));
   await screen.findByRole('heading', { name: 'Weapon skills' });
@@ -329,6 +338,66 @@ describe('the weapon skills step in creation', () => {
     expect(screen.queryByText('Bog sling', { exact: false })).toBeNull();
   });
 
+  // Purpose (#2638): the picks follow the race's weapon limits as well as the class's, as wielding does, so a player can't
+  // spend a pick on a weapon the character may not hold. It stays there to read, under the race's name and the pack's words.
+  it('a weapon the race may not use can’t be picked, though the class may use it; a fold names the race', async () => {
+    weaponWorld({ race: true });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toWeaponStep(user, 'Stone kin');
+    expect(row('Reed spear')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Pick Reed cleaver' })).toBeNull();
+    const label = screen.getByText("Stone kin can't use: 2");
+    const fold = within(label.closest('details')!);
+    expect(fold.getByText('Too short for a cleaver.')).toBeTruthy();
+    // Its entry opens to read and says why it has no Pick at its foot.
+    await user.click(label);
+    await user.click(fold.getByRole('button', { name: /Reed cleaver/ }));
+    const entry = within(await screen.findByRole('dialog', { name: 'Reed cleaver' }));
+    expect(entry.getByText("Stone kin can't use Reed cleaver")).toBeTruthy();
+    expect(entry.queryByRole('button', { name: /Pick/ })).toBeNull();
+    expect(entry.queryByRole('checkbox')).toBeNull();
+  });
+
+  // Purpose (#2666; Francis, 30 Dec 2026, "Class and race"): the option for restricted weapons opens the race's weapons as
+  // it does the class's: in a fold of their own (one that both refuse, the Marsh bow, listed once, there), with the pack's
+  // words, the penalty's rule and the sign; a pick goes to the GM as an exception.
+  it('with restricted weapons on, a weapon of the race’s can be picked with the sign and is flagged for the GM', async () => {
+    weaponWorld({ race: true, restricted: true });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toWeaponStep(user, 'Stone kin');
+    expect(screen.getByText("Not your class's weapons: 1")).toBeTruthy();
+    expect(screen.queryByText(/Stone kin can't use/)).toBeNull();
+    const label = screen.getByText('Not weapons for Stone kin: 2');
+    const fold = within(label.closest('details')!);
+    expect(label.closest('details')!.open).toBe(false);
+    expect(fold.getByText('Too short for a cleaver.')).toBeTruthy();
+    expect(fold.getByText('Any other weapon is used at -2 to hit.')).toBeTruthy();
+    expect(fold.getAllByText("Needs the GM's special approval")).toHaveLength(2);
+    expect(screen.getAllByRole('checkbox', { name: 'Pick Marsh bow' })).toHaveLength(1);
+    await user.click(label);
+    await user.click(row('Reed cleaver'));
+    await user.click(row('Reed spear'));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() =>
+      expect((reedRecord().creation as { specialApprovals?: unknown[] }).specialApprovals).toEqual([{ step: 'weaponSkills', entryId: 'reed-cleaver', name: 'Reed cleaver', requirement: 'Any other weapon is used at -2 to hit.' }]),
+    );
+  });
+
+  // Purpose (#2638): Other… is no way round the race's limit: the weapon's name typed there says why it can't be picked.
+  it('a weapon the race may not use, typed under Other…, is refused with the reason', async () => {
+    weaponWorld({ race: true });
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await toWeaponStep(user, 'Stone kin');
+    await user.click(screen.getByRole('button', { name: /Other/ }));
+    await user.type(screen.getByRole('textbox'), 'reed cleaver');
+    await user.click(screen.getByRole('button', { name: /^Add/ }));
+    expect(await tipSays("Stone kin can't use Reed cleaver.")).toBeTruthy();
+    expect(hint()).toContain('0 of 2 picked');
+  });
+
   it('Decide later puts exactly one To finish line on the character', async () => {
     weaponWorld();
     const user = userEvent.setup();
@@ -425,6 +494,79 @@ describe('weapon skills on the sheet', () => {
     await openSheet(user);
     const line = await screen.findByRole('region', { name: 'Weapon skills' });
     expect(line.textContent).toContain('Weapon skills: Reed spear, Bog sling, specialised (not your class’s weapon, usable at −2 to hit)');
+  });
+
+  // Purpose (#2638): a pick made before the race's limit was read stays, under the weapon's own name and with the reason,
+  // on the sheet's line and in the step.
+  it('a saved pick of a weapon the race may not use stays, by its name and with the race as the reason', async () => {
+    const { me, campaign } = weaponWorld({ start: 3, gainEvery: 6, race: true });
+    approvedReed(campaign, me, [{ itemId: 'reed-spear' }, { itemId: 'reed-cleaver' }]);
+    world.tables.actors.find((a) => a.name === 'Reed')!.race_ref = 'stone-kin';
+    const user = userEvent.setup();
+    await openSheet(user);
+    const line = await screen.findByRole('region', { name: 'Weapon skills' });
+    expect(line.textContent).toContain('Weapon skills: Reed spear, Reed cleaver (Stone kin can’t use it)');
+    await user.click(await screen.findByRole('button', { name: /Weapon skills: 1 to pick/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Weapon skills' }));
+    expect(dialog.getByText("Stone kin can't use Reed cleaver")).toBeTruthy();
+    expect(dialog.queryByText('Typed in by you')).toBeNull();
+    expect(dialog.getByRole('checkbox', { name: 'Pick Reed cleaver' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(dialog.getByRole('checkbox', { name: 'Pick Eel knife' }));
+    await user.click(dialog.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Reed')!.weapon_skills).toEqual([{ itemId: 'reed-spear' }, { itemId: 'reed-cleaver' }, { itemId: 'eel-knife' }]));
+  });
+
+  // Purpose (#2638, as-8): a pick that the class and the race both refuse keeps the class's words and cost, which the
+  // attack counts; the race's words alone would lose it.
+  it('the sheet’s weapon skills row keeps the class’s penalty for a pick that the race refuses too', async () => {
+    const { me, campaign } = weaponWorld({ start: 2, gainEvery: 6, race: true });
+    approvedReed(campaign, me, [{ itemId: 'reed-spear' }, { itemId: 'marsh-bow' }]);
+    world.tables.actors.find((a) => a.name === 'Reed')!.race_ref = 'stone-kin';
+    const user = userEvent.setup();
+    await openSheet(user);
+    const line = await screen.findByRole('region', { name: 'Weapon skills' });
+    expect(line.textContent).toContain('Marsh bow (not your class’s weapon, usable at −2 to hit)');
+  });
+
+  // Purpose (#2666, as-8): the sheet's line says what a pick that only the race forbids costs, as it does for the class.
+  it('with restricted weapons on, the sheet’s line says the penalty beside a pick the race forbids', async () => {
+    const { me, campaign } = weaponWorld({ start: 2, gainEvery: 6, race: true, restricted: true });
+    approvedReed(campaign, me, [{ itemId: 'reed-spear' }, { itemId: 'reed-cleaver' }]);
+    world.tables.actors.find((a) => a.name === 'Reed')!.race_ref = 'stone-kin';
+    const user = userEvent.setup();
+    await openSheet(user);
+    const line = await screen.findByRole('region', { name: 'Weapon skills' });
+    expect(line.textContent).toContain('Reed cleaver (not a weapon for Stone kin, usable at −2 to hit)');
+  });
+
+  // Purpose (#2638): before approval, a saved pick that the race refuses only comes off: a tap never spends a second pick
+  // to specialise in it.
+  it('a saved pick the race may not use comes off at a tap, never specialised', async () => {
+    const weapon = (id: string, name: string) => ({ packEntryId: id, name, data: { category: 'weapon', weapon: { damage: 'd8' } } });
+    const proficiency = { note: '', start: 3, gainEvery: null, penalty: -2, specialisation: { cost: 2, attack: 1, damage: 1, note: '' }, restricted: null };
+    const user = userEvent.setup();
+    render(
+      <WeaponSkillsStep
+        groups={[{ name: 'Weapons', items: [weapon('reed-spear', 'Reed spear')] }]}
+        restricted={[]}
+        raceRefused={{ name: 'Stone kin', note: '', openNote: '', weapons: [weapon('reed-cleaver', 'Reed cleaver')] }}
+        exceptions={[]}
+        proficiency={proficiency}
+        allowed={3}
+        chosen={[{ itemId: 'reed-cleaver' }]}
+        carried={[]}
+        why=""
+        help={null}
+        onSave={() => Promise.resolve(true)}
+        onBack={() => undefined}
+      />,
+    );
+    expect(hint()).toBe('1 of 3 picked');
+    await user.click(row('Reed cleaver'));
+    expect(hint()).toBe('0 of 3 picked');
+    // Off the picks, it stands in the race's fold, to read only.
+    expect(screen.queryByRole('checkbox', { name: 'Pick Reed cleaver' })).toBeNull();
+    expect(screen.getByText("Stone kin can't use: 1")).toBeTruthy();
   });
 
   // Purpose (as-8, ruled 2026-11-10): the GM's exception card for a weapon outside the class says what allowing it costs,

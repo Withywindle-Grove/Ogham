@@ -480,7 +480,9 @@ export function createFakeDb(): FakeWorld {
 
   // Like the storage rules: the GM, or whoever uploaded a portrait, may write or remove its file;
   // members may read files they can see (portraits are visible to all members).
-  const assetAt = (path: string) => tables.assets.find((a) => `${String(a.campaign_id)}/${String(a.id)}` === path);
+  // A portrait's larger copy ("…-large") is its asset's own file (private.can_read_file, private.can_write_file); no other kind has one.
+  const assetAt = (path: string) =>
+    tables.assets.find((a) => `${String(a.campaign_id)}/${String(a.id)}` === path.replace(/-large$/, '') && (a.kind === 'portrait' || !path.endsWith('-large')));
   const isGmOf = (campaignId: unknown) =>
     tables.members.some((m) => m.campaign_id === campaignId && m.user_id === me() && m.base_role === 'gm');
   // Like private.score_keys: the top attached rules set's abilities (one an option switches off left out, #1994), each as

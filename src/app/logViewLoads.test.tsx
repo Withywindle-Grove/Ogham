@@ -9,6 +9,8 @@
 //   3. A name the player may not read stays out of the player's line (the dropped salt's name, whose copy only the GM's
 //      log shows) and is in the GM's.
 //   4. The log offers the party in its note's About chips.
+//   5. Verbose turns by the keyboard, and a screen reader hears whether it is on (#2506).
+//   6. With two note forms open, only the one opened last has the main-color button (#2506; std-26).
 import { StrictMode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -116,5 +118,39 @@ describe('what the log names and offers', () => {
     await user.click(await screen.findByRole('button', { name: 'About' }));
     expect(await screen.findByRole('button', { name: 'Wren' })).toBeTruthy();
     expect(t.tables).toContain('actors');
+  });
+
+  // Purpose 5.
+  it('turns Verbose on and off by the keyboard, and says its state', async () => {
+    const t = table();
+    await saltDropped(t);
+    const user = userEvent.setup();
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    await lineWords();
+    const verbose = screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' });
+    expect(verbose.getAttribute('aria-checked')).toBe('false');
+    verbose.focus();
+    await user.keyboard(' ');
+    expect(verbose.getAttribute('aria-checked')).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(verbose.getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose 6.
+  it('has one main button: the Save of the note form opened last', async () => {
+    const t = table();
+    await saltDropped(t);
+    const user = userEvent.setup();
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    await lineWords();
+    const main = () => [...document.querySelectorAll('.button-primary')].map((b) => b.textContent);
+    expect(main()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Write a note' }));
+    expect(main()).toEqual(['Save note']);
+    await user.click(document.querySelector<HTMLElement>('.log__line-button')!);
+    await user.click(screen.getByRole('button', { name: /^Add a note to/ }));
+    expect(main()).toEqual(['Add note']);
+    await user.click(screen.getAllByRole('button', { name: 'Cancel' })[1]!);
+    expect(main()).toEqual(['Save note']);
   });
 });

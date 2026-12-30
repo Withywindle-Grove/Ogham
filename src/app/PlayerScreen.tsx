@@ -791,7 +791,7 @@ export function PlayerScreen({
 
   if (companyOpen) {
     return (
-      <section className="player">
+      <section className="player book-faces">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
         <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>

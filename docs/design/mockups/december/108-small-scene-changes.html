@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 108, three small Scene changes. Drawn and approved by Francis 2026-12-30.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 107. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-book-text:"Bitter", Georgia, serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-book-text); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+</style>
+</head>
+<body>
+<h1>Page 108: three small Scene changes</h1>
+<div class="note"><p><b>Approved 2026-12-30.</b> Francis approved the three on a card, 13:19 UTC, "Yes to all three". Claude approved the phone. Rulings: <code>docs/design/rulings/small-scene-changes-2026-12-30.md</code> (ssc-1 to ssc-9).</p>
+<p><b>How it was drawn.</b> The app's layout page on the branch <code>scene-2455-color</code> e93ecddb0, which has the icon colors that <code>main</code> does not have yet, with only the listed changes laid over it. All names are invented.</p></div>
+
+<h2>108-1 · The watcher: a vote is open (#2685)</h2>
+<div class="note"><ul><li>The page of a player whose only character died. It stays until the player has a character in play again.</li><li><b>Stays:</b> the place, the map, the marching order, Caller, Light (it opens the group's lights to read), Quest, Adventure, and the vote with its time.</li><li><b>Goes:</b> Yay, Nay and Abstain; the vote's red edge and glow, because a watcher has nothing to answer; Move on; the three dots, which hold only Edit marching order; the player's own circle.</li><li>The "!" is grey here because nothing is urgent for this player. A vote does not light it up for a watcher.</li><li>The GM's view of this player is the same page. The GM's own Scene does not change.</li></ul></div>
+<div class="row" data-frame="108-1"><div class="frame half"><p class="cap">108-1 · tablet 1180 · light</p><img src="png/108-1-1180-light.png" alt="The watcher: a vote is open (#2685), tablet, light"></div><div class="frame half"><p class="cap">108-1 · tablet 1180 · dark</p><img src="png/108-1-1180-dark.png" alt="The watcher: a vote is open (#2685), tablet, dark"></div><div class="frame phone"><p class="cap">108-1 · phone 375 · light</p><img src="png/108-1-375-light.png" alt="The watcher: a vote is open (#2685), phone, light"></div><div class="frame phone"><p class="cap">108-1 · phone 375 · dark</p><img src="png/108-1-375-dark.png" alt="The watcher: a vote is open (#2685), phone, dark"></div></div>
+
+<h2>108-1b · State: Caller open (#2685)</h2>
+<div class="note"><ul><li><b>Goes:</b> the Vote tile. Notes takes the whole row.</li></ul></div>
+<div class="row" data-frame="108-1b"><div class="frame half"><p class="cap">108-1b · tablet 1180 · light</p><img src="png/108-1b-1180-light.png" alt="State: Caller open (#2685), tablet, light"></div><div class="frame half"><p class="cap">108-1b · tablet 1180 · dark</p><img src="png/108-1b-1180-dark.png" alt="State: Caller open (#2685), tablet, dark"></div><div class="frame phone"><p class="cap">108-1b · phone 375 · light</p><img src="png/108-1b-375-light.png" alt="State: Caller open (#2685), phone, light"></div><div class="frame phone"><p class="cap">108-1b · phone 375 · dark</p><img src="png/108-1b-375-dark.png" alt="State: Caller open (#2685), phone, dark"></div></div>
+
+<h2>108-2 · The Party Stash, offline: a player (#2687)</h2>
+<div class="note"><ul><li>"As last seen" stands in the row of the ✕, at its left, muted, 16 px. Nothing moves when it comes or goes.</li><li>It shows while the device is offline, and until the stash is read again.</li><li>Not part of the ticket: the tiles' icon colors on the page behind (#2455).</li></ul></div>
+<div class="row" data-frame="108-2"><div class="frame half"><p class="cap">108-2 · tablet 1180 · light</p><img src="png/108-2-1180-light.png" alt="The Party Stash, offline: a player (#2687), tablet, light"></div><div class="frame half"><p class="cap">108-2 · tablet 1180 · dark</p><img src="png/108-2-1180-dark.png" alt="The Party Stash, offline: a player (#2687), tablet, dark"></div><div class="frame phone"><p class="cap">108-2 · phone 375 · light</p><img src="png/108-2-375-light.png" alt="The Party Stash, offline: a player (#2687), phone, light"></div><div class="frame phone"><p class="cap">108-2 · phone 375 · dark</p><img src="png/108-2-375-dark.png" alt="The Party Stash, offline: a player (#2687), phone, dark"></div></div>
+
+<h2>108-2b · The Party Stash, offline: the GM (#2687)</h2>
+<div class="note"><ul><li>The same. The GM's stash has no plus.</li></ul></div>
+<div class="row" data-frame="108-2b"><div class="frame half"><p class="cap">108-2b · tablet 1180 · light</p><img src="png/108-2b-1180-light.png" alt="The Party Stash, offline: the GM (#2687), tablet, light"></div><div class="frame half"><p class="cap">108-2b · tablet 1180 · dark</p><img src="png/108-2b-1180-dark.png" alt="The Party Stash, offline: the GM (#2687), tablet, dark"></div><div class="frame phone"><p class="cap">108-2b · phone 375 · light</p><img src="png/108-2b-375-light.png" alt="The Party Stash, offline: the GM (#2687), phone, light"></div><div class="frame phone"><p class="cap">108-2b · phone 375 · dark</p><img src="png/108-2b-375-dark.png" alt="The Party Stash, offline: the GM (#2687), phone, dark"></div></div>
+
+<h2>108-3 · Two groups of one creature in Location (#2693)</h2>
+<div class="note"><ul><li>The GM alone sees it. The note stands after the name, in the look of "Old Harl – a ferryman" today, and only where two rows would read the same.</li><li>Example data: one eel became two groups, and the night group is picked.</li><li>Built only when a real pack has such words.</li></ul></div>
+<div class="row" data-frame="108-3"><div class="frame half"><p class="cap">108-3 · tablet 1180 · light</p><img src="png/108-3-1180-light.png" alt="Two groups of one creature in Location (#2693), tablet, light"></div><div class="frame half"><p class="cap">108-3 · tablet 1180 · dark</p><img src="png/108-3-1180-dark.png" alt="Two groups of one creature in Location (#2693), tablet, dark"></div><div class="frame phone"><p class="cap">108-3 · phone 375 · light</p><img src="png/108-3-375-light.png" alt="Two groups of one creature in Location (#2693), phone, light"></div><div class="frame phone"><p class="cap">108-3 · phone 375 · dark</p><img src="png/108-3-375-dark.png" alt="Two groups of one creature in Location (#2693), phone, dark"></div></div>
+
+<h2>108-3b · State: a long note (#2693)</h2>
+<div class="note"><ul><li>It goes to a second line on a phone.</li></ul></div>
+<div class="row" data-frame="108-3b"><div class="frame half"><p class="cap">108-3b · tablet 1180 · light</p><img src="png/108-3b-1180-light.png" alt="State: a long note (#2693), tablet, light"></div><div class="frame half"><p class="cap">108-3b · tablet 1180 · dark</p><img src="png/108-3b-1180-dark.png" alt="State: a long note (#2693), tablet, dark"></div><div class="frame phone"><p class="cap">108-3b · phone 375 · light</p><img src="png/108-3b-375-light.png" alt="State: a long note (#2693), phone, light"></div><div class="frame phone"><p class="cap">108-3b · phone 375 · dark</p><img src="png/108-3b-375-dark.png" alt="State: a long note (#2693), phone, dark"></div></div>
+</body>
+</html>

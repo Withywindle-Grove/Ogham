@@ -217,7 +217,8 @@ import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
 import { STEP_TITLES } from "../modules/characters/creationSteps.ts";
-import { useWornGear, weaponRulesIn } from "./EquipWarning.tsx";
+import { useWornGear } from "./EquipWarning.tsx";
+import { weaponRulesIn } from "../modules/inventory/equipWarnings.ts";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
@@ -577,7 +578,7 @@ export function CharacterSheet({
       )
     : null;
   const weaponsApply =
-    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.level);
+    !!sheetOf && !!weaponSetup(setting, sheetOf.classRef, sheetOf.raceRef, sheetOf.level);
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOff).filter(
     (f) => !ownedByWeaponSkills(f.key, weaponsApply),
   );
@@ -1136,6 +1137,7 @@ export function CharacterSheet({
             <WeaponSkillsLine
               setting={setting}
               classRef={character.classRef}
+              raceRef={character.raceRef}
               level={character.level}
               weaponSkills={character.weaponSkills}
             />

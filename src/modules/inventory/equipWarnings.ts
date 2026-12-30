@@ -6,6 +6,7 @@
 import { listWords, withThe, withTheStart } from '../../core/nameWords.ts';
 import { namesIn, parseExpression, testHolds, type Value } from '../library/expression.ts';
 import { isAmmunition } from '../../core/useWords.ts';
+import { limitsInPlay } from './classForms.ts';
 import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -98,54 +99,10 @@ function armourTypesOf(item: Record<string, unknown>): string[] {
   return [...(typeof item.armourType === 'string' && item.armourType !== 'chosen' ? [item.armourType] : []), ...tier];
 }
 
-/** One of a class's forms (07 `classes[].forms`, eq-8): its own weapon and armour limits, or the class's where it has none. */
-export interface ClassForm {
-  id: string;
-  name: string;
-  weaponsAllowed: Value | null;
-  armourAllowed: Value | null;
-  note: string;
-}
-
 const noteOf = (value: unknown) => plainTrimmed(value);
 
-/** A class's forms as the app reads them: each with an id and a name; anything else is left out. */
-export function formsOf(cls: Value): ClassForm[] {
-  if (!isRecord(cls) || !Array.isArray(cls.forms)) return [];
-  return cls.forms.flatMap((f) => {
-    if (!isRecord(f) || typeof f.id !== 'string' || !f.id.trim()) return [];
-    return [
-      {
-        id: f.id.trim(),
-        name: noteOf(f.name) || f.id.trim(),
-        weaponsAllowed: isRecord(f.weaponsAllowed) ? (f.weaponsAllowed as Value) : null,
-        armourAllowed: isRecord(f.armourAllowed) ? (f.armourAllowed as Value) : null,
-        note: noteOf(f.note),
-      },
-    ];
-  });
-}
-
-/**
- * The form a character is in (eq-8): the one kept with the character when the class still has it, else the first the
- * class lists (a character who never switched is in the first form); null for a class without forms.
- */
-export function currentForm(cls: Value, formId: Value): ClassForm | null {
-  const forms = formsOf(cls);
-  if (forms.length === 0) return null;
-  return forms.find((f) => f.id === formId) ?? forms[0]!;
-}
-
-/** The limits the equip check reads: the current form's own, or the class's where the form has none. */
-export function limitsInPlay(cls: Value, formId: Value): { weaponsAllowed: Value; armourAllowed: Value; form: ClassForm | null } {
-  const form = currentForm(cls, formId);
-  const own = isRecord(cls) ? cls : {};
-  return {
-    weaponsAllowed: form?.weaponsAllowed ?? (own.weaponsAllowed as Value) ?? null,
-    armourAllowed: form?.armourAllowed ?? (own.armourAllowed as Value) ?? null,
-    form,
-  };
-}
+// A class's forms and the limits in play live in classForms.ts; read from here as before.
+export { currentForm, formsOf, limitsInPlay, type ClassForm } from './classForms.ts';
 
 /** A rules set's weapon rule (07 `weaponRules`, eq-7) as the app reads it. */
 export interface WeaponRule {
@@ -169,6 +126,12 @@ export function weaponRulesOf(rules: Value): WeaponRule[] {
     if (!isRecord(r) || typeof r.category !== 'string' || !r.category.trim() || !Array.isArray(r.classCategories)) return [];
     return [{ category: r.category.trim(), classCategories: strings(r.classCategories), exceptClasses: strings(r.exceptClasses), note: noteOf(r.note), bars: barsOf(r.bars) }];
   });
+}
+
+/** The rules sets' weapon rules, the pack on top first (so its rule for a category is found first). */
+export function weaponRulesIn(setting: { rulesSets: readonly Record<string, unknown>[] }): Value {
+  const rules = [...setting.rulesSets].reverse().flatMap((r) => (Array.isArray(r.weaponRules) ? (r.weaponRules as Value[]) : []));
+  return rules.length > 0 ? rules : null;
 }
 
 /**
@@ -302,20 +265,43 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   if (!isListedWeapon(item)) return [];
   // A weapon rule's bar is read before any allow (pp-11); one naming the kindred is titled by the kindred.
   const bar = weaponBar(weaponRules, cls, character.race ?? null, item);
-  if (bar) {
-    const who = bar.byKindred ? (isRecord(character.race) && noteOf(character.race.name)) || 'Your kindred' : `${className}`;
-    return [{ rule: `${who} can't use ${itemName}${bar.byKindred ? '' : inForm}`, note: barWords(bar), why: '' }];
-  }
+  if (bar && !bar.byKindred) return [{ rule: `${className} can't use ${itemName}${inForm}`, note: barWords(bar), why: '' }];
+  const byKindred = kindredBlock(character, item, weaponRules);
+  if (bar && byKindred) return [byKindred];
   const rule = limits.weaponsAllowed;
   const { classOk, verdict } = classWeaponCheck(cls, limits.weaponsAllowed, item, weaponRules);
-  if (!classOk) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
-  // The kindred's weapon limit, read beside the class's (cs-6, G-88: a Small kindred can't wield Large weapons). The
-  // character's race is the kindred as the class plays it (a kindred-class replaces its limits, cs-4).
-  const race = isRecord(character.race) ? character.race : null;
-  const raceRule = race?.weaponsAllowed;
-  if (!race || !isRecord(raceRule) || allows(raceRule, item)) return [];
-  const raceName = typeof race.name === 'string' && race.name ? race.name : 'Your kindred';
-  return [{ rule: `${raceName} can't use ${itemName}`, note: noteOf(raceRule.note), why: '' }];
+  // The option for restricted weapons opens what the class and the kindred forbid, at a penalty (#2666); never a bar, nor
+  // a limit of the form's own (a heron holds nothing).
+  const opened = character.restrictedOpen === true && !limits.form?.weaponsAllowed;
+  if (!classOk && !opened) return [because(rule as Record<string, unknown>, verdict?.why ?? '')];
+  return byKindred ? [byKindred] : [];
+}
+
+/**
+ * The kindred's side of the weapon check, read beside the class's (cs-6, G-88: a Small kindred can't wield Large
+ * weapons): a weapon rule's bar that names the kindred (pp-11), else the kindred's own `weaponsAllowed`; null when it may
+ * use the weapon, and for gear (pp-5). `character.race` is the kindred as the class plays it (a kindred-class replaces
+ * its limits, cs-4). Shared by the equip check and the weapon skills step (#2638): one test of a race's limit. While the
+ * option for restricted weapons is on (`character.restrictedOpen`, #2666) only a bar refuses.
+ */
+export function kindredBlock(character: Value, item: Value, weaponRules: Value = null): EquipBlock | null {
+  if (!isRecord(character) || !isRecord(character.race) || !isRecord(item) || !isListedWeapon(item)) return null;
+  const race = character.race;
+  const rule = `${noteOf(race.name) || 'Your kindred'} can't use ${typeof item.name === 'string' && item.name ? item.name : 'this'}`;
+  const bar = weaponBar(weaponRules, character.class ?? null, race, item);
+  if (bar?.byKindred) return { rule, note: barWords(bar), why: '' };
+  if (character.restrictedOpen === true) return null;
+  const limit = race.weaponsAllowed;
+  return isRecord(limit) && !allows(limit, item) ? { rule, note: noteOf(limit.note), why: '' } : null;
+}
+
+/**
+ * The kindred whose own limit forbids a weapon that the option for restricted weapons opens (#2666), by name, for the
+ * attack's penalty; null when the kindred may use it, and while the option is off.
+ */
+export function openedForKindred(character: Value, item: Value, weaponRules: Value = null): string | null {
+  if (!isRecord(character) || character.restrictedOpen !== true || kindredBlock(character, item, weaponRules)) return null;
+  return kindredBlock({ ...character, restrictedOpen: false }, item, weaponRules) ? noteOf(isRecord(character.race) ? character.race.name : null) || 'your kindred' : null;
 }
 
 /**

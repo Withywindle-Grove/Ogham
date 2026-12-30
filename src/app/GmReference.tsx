@@ -4,29 +4,37 @@
 //   * GmReferenceProvider: put around the GM's campaign screens; without it (a player's) there's no icon at all.
 //   * ReferenceButton: the top row's open-book icon (TopRow places it beside Log).
 //   * GmReference: the screen. A search that never takes focus by itself (A4) and searches every panel of every
-//     pack; a pack switcher only with two or more packs; the panel list (fixed order) and the panel's entries, side
+//     pack; a pack switcher only with two or more packs (PackSwitch); the panel list (fixed order) and the panel's entries, side
 //     by side on a wide screen, one after the other on a phone; it reopens on the panel last used.
 // What fills the panels is src/modules/library/gmReference.ts. Read only: nothing here changes the pack.
-// Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages"; the pack
-// switcher wraps, its pack in the Selected wash.
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+// Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages".
+// The standard look (#2516, approved by Francis 2026-12-29): the packs are the shared row of choices, which stands as a
+// list where its names do not fit one or two rows; the lists and the open panel's entries stand on raised tiles.
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { linkedTables, readTable, rowLeadsTo, tableLookup, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { buildReference, searchReference, type RefEntry, type RefPack, type RefPanel } from '../modules/library/gmReference.ts';
 import { Icon } from '../ui/icons.tsx';
+import { BackButton, BookFacesScope, Dialog } from '../ui/Dialog.tsx';
+import { ButtonRow } from '../ui/ButtonRow.tsx';
+import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
-import { LogPanel, useLogUserId } from './campaignLog.tsx';
+import { useLogUserId } from './campaignLog.tsx';
+import { LogPanel, PanelFirstRow } from './LogPanel.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
+import { AskTile } from './StartExpedition.tsx';
 import { LinkedNote } from './LinkedNote.tsx';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { useWide } from './useWide.ts';
 import { searchDone } from '../ui/searchDone.ts';
+import '../ui/bookFaces.css';
 import './GmReference.css';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { bookView } from '../modules/library/settingInPlay.ts';
@@ -110,6 +118,7 @@ function keepPlace(campaignId: string, packId: string, panelId: string) {
 export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }) {
   const [loaded, setLoaded] = useState<{ entries: CampaignEntry[]; packs: CampaignPack[]; asOf?: string } | null | 'error'>(null);
   const userId = useLogUserId();
+  const wide = useWide();
   useEffect(() => {
     let current = true;
     // The kept copy of the setting rules when there is one (perf fix 2a), through the device's store (2b).
@@ -124,24 +133,37 @@ export function GmReference({ db, campaign }: { db: Db; campaign: OpenCampaign }
   }, [db, userId, campaign.id]);
 
   return (
-    <section className="gm-reference" aria-labelledby="gm-reference-title">
-      <h2 id="gm-reference-title" className="gm-reference__title">
-        Reference
-      </h2>
-      {loaded === null && <p role="status">Opening…</p>}
-      {loaded === 'error' && (
-        <p className="form-error" role="alert">
-          Couldn't load the setting rules. Check your connection and try again.
-        </p>
-      )}
-      {loaded && loaded !== 'error' && loaded.asOf && (
-        // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
-        <p className="auth__meta" role="status">
-          {asOfWords(loaded.asOf)}
-        </p>
-      )}
-      {loaded && loaded !== 'error' && <ReferenceBook campaignId={campaign.id} entries={loaded.entries} packs={loaded.packs} />}
-    </section>
+    <BookFacesScope.Provider value>
+      <section className="gm-reference book-faces" aria-label="Reference">
+        {wide ? <Title /> : (loaded === null || loaded === 'error') && <TitleRow />}
+        {loaded === null && <p role="status">Opening…</p>}
+        {loaded === 'error' && (
+          <p className="form-error" role="alert">
+            Couldn't load the setting rules. Check your connection and try again.
+          </p>
+        )}
+        {loaded && loaded !== 'error' && loaded.asOf && (
+          // Offline on the device's stored copy (ruled 2026-11-07, ⚑ 4 B): one quiet line, gone when online.
+          <p className="auth__meta" role="status">
+            {asOfWords(loaded.asOf)}
+          </p>
+        )}
+        {loaded && loaded !== 'error' && <ReferenceBook campaignId={campaign.id} entries={loaded.entries} packs={loaded.packs} />}
+      </section>
+    </BookFacesScope.Provider>
+  );
+}
+
+function Title() {
+  return <h2 className="gm-reference__title">Reference</h2>;
+}
+
+/** On a phone the title stands in the first row, on one line with the ✕; over an open panel or table Back takes its place. */
+function TitleRow() {
+  return (
+    <PanelFirstRow>
+      <Title />
+    </PanelFirstRow>
   );
 }
 
@@ -195,7 +217,14 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
   const trail = tablePath.map((id) => tables.get(id)?.name ?? id);
   const known = tableLookup(tables.keys());
 
-  if (!pack || !panel) return <p className="auth__meta">No reference in this setting.</p>;
+  if (!pack || !panel) {
+    return (
+      <>
+        {!wide && <TitleRow />}
+        <p className="auth__meta">No reference in this setting.</p>
+      </>
+    );
+  }
 
   const go = (packId: string, panelId: string) => {
     setPlace({ packId, panelId });
@@ -216,15 +245,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     </div>
   );
 
-  const switcher = many && (
-    <div className="gm-reference__packs" role="group" aria-label="Packs">
-      {book.map((p) => (
-        <button key={p.packId} type="button" className="button-secondary gm-reference__pack" aria-pressed={p.packId === pack.packId} onClick={() => go(p.packId, p.panels[0]!.id)}>
-          {p.name}
-        </button>
-      ))}
-    </div>
-  );
+  const switcher = many && <PackSwitch packs={book} picked={pack} onPick={(p) => go(p.packId, p.panels[0]!.id)} />;
 
   // Two quiet headings (tf-10): the panels the app builds, then the pack's own GM pages.
   const panelButton = (p: RefPanel) => (
@@ -251,49 +272,57 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     <nav className="gm-reference__panels" aria-label="Panels">
       {fromRules.length > 0 && (
         <>
-          <h3 className="gm-reference__list-heading">From the rules</h3>
-          {fromRules.map(panelButton)}
+          <SectionHeading level={3}>From the rules</SectionHeading>
+          <div className="gm-reference__rows tile-surface">{fromRules.map(panelButton)}</div>
         </>
       )}
       {fromBook.length > 0 && (
         <>
-          <h3 className="gm-reference__list-heading">The book's GM pages</h3>
-          {fromBook.map(panelButton)}
+          <SectionHeading level={3}>The book's GM pages</SectionHeading>
+          <div className="gm-reference__rows tile-surface">{fromBook.map(panelButton)}</div>
         </>
       )}
     </nav>
   );
 
+  // Back from an open table: to the table before it, the search or the panel.
+  const beforeTable = tablePath.length > 1 ? trail[trail.length - 2]! : searching ? 'Search' : panel.title;
+  const leaveTable = () => setTablePath((p) => p.slice(0, -1));
+
   const content = tableId ? (
     <div className="gm-reference__content">
-      <button type="button" className="button-quiet gm-reference__back" onClick={() => setTablePath((p) => p.slice(0, -1))}>
-        ‹ {tablePath.length > 1 ? trail[trail.length - 2] : searching ? 'Search' : panel.title}
-      </button>
+      {wide && (
+        <button type="button" className="button-quiet gm-reference__back" onClick={leaveTable}>
+          ‹ {beforeTable}
+        </button>
+      )}
       {table ? (
         // For reading, as from Table library ›: nothing is recorded; a row leading to another table offers it below.
         <div key={tablePath.join('/')}>
-          <h3 className="gm-reference__table-name">
+          <SectionHeading level={3}>
             {trail.join(' › ')}
             {table.die && <span className="auth__meta">{`, Roll ${table.die}`}</span>}
-          </h3>
-          <TableRows
-            table={table}
-            trail={trail}
-            column={null}
-            lit={null}
-            describe={describeRow}
-            links={links}
-            leadsTo={(row, col) => {
-              const id = rowLeadsTo(table, row, col, known);
-              return id ? (tables.get(id)?.name ?? id) : null;
-            }}
-          />
-          <div className="table-list">
-            {linkedTables(table, known)
-              .filter((id) => !tablePath.includes(id))
-              .map((id) => (
-                <TableListItem key={id} table={tables.get(id)!} tag={tables.get(id)!.die ?? ''} onOpen={() => setTablePath((p) => [...p, id])} />
-              ))}
+          </SectionHeading>
+          <div className="gm-reference__tile tile-surface">
+            <TableRows
+              table={table}
+              trail={trail}
+              column={null}
+              lit={null}
+              describe={describeRow}
+              links={links}
+              leadsTo={(row, col) => {
+                const id = rowLeadsTo(table, row, col, known);
+                return id ? (tables.get(id)?.name ?? id) : null;
+              }}
+            />
+            <div className="table-list">
+              {linkedTables(table, known)
+                .filter((id) => !tablePath.includes(id))
+                .map((id) => (
+                  <TableListItem key={id} table={tables.get(id)!} tag={tables.get(id)!.die ?? ''} onOpen={() => setTablePath((p) => [...p, id])} />
+                ))}
+            </div>
           </div>
         </div>
       ) : (
@@ -305,21 +334,23 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       {hits.length === 0 ? (
         <p className="auth__meta">Nothing in the reference says “{query.trim()}”.</p>
       ) : (
-        hits.map((hit) => (
-          <EntryView
-            key={`${hit.pack.packId}:${hit.panel.id}:${hit.entry.key}`}
-            entry={hit.entry}
-            shortName={hit.pack.shortName}
-            where={many ? `${hit.panel.title}, ${hit.pack.name}` : hit.panel.title}
-            onTable={setTableId}
-            links={links}
-            packId={hit.pack.packId}
-          />
-        ))
+        <div className="gm-reference__tile tile-surface">
+          {hits.map((hit) => (
+            <EntryView
+              key={`${hit.pack.packId}:${hit.panel.id}:${hit.entry.key}`}
+              entry={hit.entry}
+              shortName={hit.pack.shortName}
+              where={many ? `${hit.panel.title}, ${hit.pack.name}` : hit.panel.title}
+              onTable={setTableId}
+              links={links}
+              packId={hit.pack.packId}
+            />
+          ))}
+        </div>
       )}
     </div>
   ) : (
-    <PanelView pack={pack} panel={panel} onTable={setTableId} links={links} onBack={wide ? undefined : () => setInPanel(false)} />
+    <PanelView pack={pack} panel={panel} onTable={setTableId} links={links} takeFocus={!wide} />
   );
 
   if (wide) {
@@ -334,10 +365,18 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
       </div>
     );
   }
-  // Phone: the list first; a panel, a table or the search's results full screen.
-  if (inPanel || tableId) return <div className="gm-reference__book">{content}</div>;
+  // Phone: the list first; a panel or a table full screen, with Back in the first row in place of the title.
+  if (inPanel || tableId) {
+    return (
+      <div className="gm-reference__book">
+        <PanelFirstRow>{tableId ? <BackButton to={beforeTable} onBack={leaveTable} /> : <BackButton to="Reference" onBack={() => setInPanel(false)} />}</PanelFirstRow>
+        {content}
+      </div>
+    );
+  }
   return (
     <div className="gm-reference__book">
+      <TitleRow />
       {search}
       {searching ? (
         content
@@ -351,11 +390,56 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
   );
 }
 
-function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; links: LinkDetails; onBack?: () => void }) {
+/**
+ * Which pack is read (approved 2026-12-29, project files 2516-pack-list): the row of choices while its names fit one row,
+ * else one tile with the open pack, whose tap opens the packs in a pop-up. Both are drawn: the row finds its own shape as
+ * the page's width, its words or the text size change, and GmReference.css shows the one that the shape asks for.
+ */
+function PackSwitch({ packs, picked, onPick }: { packs: RefPack[]; picked: RefPack; onPick: (pack: RefPack) => void }) {
+  const [open, setOpen] = useState(false);
+  const count = `${packs.length} packs`;
+  // Escape closes the list alone: the full screen round it (LogPanel) closes on every Escape it hears.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!open || event.key !== 'Escape') return;
+    event.stopPropagation();
+    setOpen(false);
+  };
+  return (
+    <div className="gm-reference__packs" onKeyDown={onKeyDown}>
+      <div className="gm-reference__pack-row">
+        <ButtonRow label="Packs" options={packs.map((p) => ({ value: p.packId, label: p.name }))} value={picked.packId} onChange={(id) => onPick(packs.find((p) => p.packId === id)!)} />
+      </div>
+      <div className="gm-reference__pack">
+        <AskTile mark={null} said={`Pack: ${picked.name}, ${count}`} name={picked.name} under={count} onOpen={() => setOpen(true)} />
+      </div>
+      {open && (
+        <Dialog label="Packs" onClose={() => setOpen(false)}>
+          <div className="gm-reference__pick">
+            <PersonRows label="Packs">
+              {packs.map((p) => (
+                <PersonRow
+                  key={p.packId}
+                  name={p.name}
+                  checked={p.packId === picked.packId}
+                  onPick={() => {
+                    setOpen(false);
+                    onPick(p);
+                  }}
+                />
+              ))}
+            </PersonRows>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+function PanelView({ pack, panel, onTable, links, takeFocus }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; links: LinkDetails; takeFocus: boolean }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (onBack) heading.current?.focus({ preventScroll: true });
-  }, [onBack, panel.id]);
+    if (takeFocus) heading.current?.focus({ preventScroll: true });
+  }, [takeFocus, panel.id]);
   // Entries under the pack's own subheadings (the player actions' groups, the items' categories), in order.
   const groups: { name: string | null; entries: RefEntry[] }[] = [];
   for (const entry of panel.entries) {
@@ -365,35 +449,34 @@ function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; pan
   }
   return (
     <div className="gm-reference__content">
-      {onBack && (
-        <button type="button" className="button-quiet gm-reference__back" onClick={onBack}>
-          ‹ Reference
-        </button>
-      )}
-      <h3 ref={heading} tabIndex={-1} className="gm-reference__panel-title">
-        {panel.title}
-      </h3>
-      {panel.id === 'tables' ? (
-        <ul className="rules-browser__entries">
-          {panel.entries.map((entry) => (
-            <li key={entry.key}>
-              <button type="button" className="rules-browser__entry" onClick={() => onTable(entry.tableId ?? entry.key)}>
-                <span>{entry.heading} ›</span>
-                {entry.paragraphs[0] && <span className="auth__meta">{plainLinks(entry.paragraphs[0])}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        groups.map((group, i) => (
-          <div key={`${group.name ?? ''}-${i}`} className="gm-reference__group">
-            {group.name && <h4 className="gm-reference__group-name">{group.name}</h4>}
-            {group.entries.map((entry) => (
-              <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} links={links} packId={pack.packId} />
+      <div>
+        <SectionHeading level={3} focusRef={heading}>
+          {panel.title}
+        </SectionHeading>
+        {panel.id === 'tables' ? (
+          <ul className="rules-browser__entries gm-reference__rows tile-surface">
+            {panel.entries.map((entry) => (
+              <li key={entry.key}>
+                <button type="button" className="rules-browser__entry" onClick={() => onTable(entry.tableId ?? entry.key)}>
+                  <span>{entry.heading} ›</span>
+                  {entry.paragraphs[0] && <span className="auth__meta">{plainLinks(entry.paragraphs[0])}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="gm-reference__tile tile-surface">
+            {groups.map((group, i) => (
+              <div key={`${group.name ?? ''}-${i}`} className="gm-reference__group">
+                {group.name && <h4 className="gm-reference__group-name">{group.name}</h4>}
+                {group.entries.map((entry) => (
+                  <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} links={links} packId={pack.packId} />
+                ))}
+              </div>
             ))}
           </div>
-        ))
-      )}
+        )}
+      </div>
     </div>
   );
 }

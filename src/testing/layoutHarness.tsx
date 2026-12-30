@@ -1941,6 +1941,9 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
   });
   world.addMember(ledger, sam, 'player', tamsin);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
+  // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
+  const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
+  if (cards || ownParty) (await import('./layoutPartyPage.ts')).addPartyPage(world, { campaign: ledger, gm, player: sam, character: tamsin, cards: cards ?? null, party: ownParty ?? null });
 }
 
 // Creation's Gear step on the invented fixture pack (d5-19: the burden's levels as a pop-up there too), only with
@@ -3855,7 +3858,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // &sky=due|in|session|messy|none with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
   const sky = new URLSearchParams(window.location.search).get('sky');
   if (started.data && (outdoors || openCourt) && daylightRules && sky && sky !== 'none') (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky, new URLSearchParams(window.location.search).get('special') === '1');
-  if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
+  const gmNotesFlag = new URLSearchParams(window.location.search).get('gmNotes');
+  if (gmNotesFlag) (await import('./gmTopScene.ts')).harbourNotes(world, campaign, gmNotesFlag);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
     // B15's pictures (page 30): the party at the wreck; &b15=sent or shown, the hoard sent to Wren, then the lantern named.
@@ -4385,8 +4389,20 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
 
+// &log=blank|one|unread|many (#2506; layoutLog.ts).
+const logFlag = new URLSearchParams(window.location.search).get('log');
+if (logFlag) (await import('./layoutLog.ts')).addLog(world, logFlag, { campaign, gm, wren });
+
+// &messages=thread|picture|many|failed|two (#2507; layoutMessages.ts).
+const messagesFlag = new URLSearchParams(window.location.search).get('messages');
+if (messagesFlag) (await import('./layoutMessages.ts')).addMessages(world, messagesFlag, { campaign, gm, sam, wren });
+
 // &removes=1 (#2453; layoutRemovePlayer.ts).
 if (new URLSearchParams(window.location.search).get('removes') === '1') (await import('./layoutRemovePlayer.ts')).addRemovals(world, { gm, people: { Sam: sam, Jo: jo } });
+
+// &reference=one|five|levels (#2516; layoutReferenceBooks.ts), on the GM's and the player's campaign, not the Player tab's page.
+const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+if (referenceFlag === 'one' || referenceFlag === 'five' || referenceFlag === 'levels') (await import('./layoutReferenceBooks.ts')).addReferenceBooks(world, referenceFlag, { campaign, gm });
 
 // &stillShown=1|many (#2083; layoutStillShown.ts).
 const stillShownFlag = new URLSearchParams(window.location.search).get('stillShown');
@@ -4946,6 +4962,8 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
+//   &unread=<name>  every read of that table, or call of that rpc, fails ("Failed to fetch"), from the first (#2524):
+//                  `profiles` for the account that can't be loaded, `peek_invite` for an invite that can't be checked.
 // With none of them, the database itself, untouched.
 const STORE_READS = new Set(['scene_for_players', 'scene_now_for_players', 'scene_ways_for_players', 'player_tab_for_players', 'pack_for_players']);
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
@@ -5040,6 +5058,20 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/** `&unread=<name>` (above): every read of that one table, or call of that one rpc, fails. */
+function firstReadFails(db: typeof world.db, name: string) {
+  const failed = { data: null, error: { message: 'Failed to fetch' } };
+  const rpc = db.rpc.bind(db) as (called: string, args: unknown) => unknown;
+  (db as unknown as { rpc: unknown }).rpc = (called: string, args: unknown) => (called === name ? Promise.resolve(failed) : rpc(called, args));
+  type Query = { then: (done?: (v: unknown) => unknown, fail?: (r: unknown) => unknown) => PromiseLike<unknown> };
+  const from = db.from.bind(db) as unknown as (table: string) => Query;
+  (db as unknown as { from: unknown }).from = (table: string) => {
+    const query = from(table);
+    if (table === name) query.then = (done, fail) => Promise.resolve(failed).then(done, fail);
+    return query;
+  };
+}
+
 /**
  * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
  * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
@@ -5098,6 +5130,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
     (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
       name === 'shown_mentors' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
   }
+  if (params.get('unread')) firstReadFails(db, params.get('unread')!);
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
