@@ -46,8 +46,8 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage: true });
   await unstick.evaluate((el) => (el as HTMLElement).remove());
 }
-/** The visible accent buttons on the page (one accent a screen), less the encounter panel's own (F-059's tiers). */
-const accents = (page: Page) => page.locator('.button-primary:visible:not(.encounter-panel .button-primary), .raised-tile--accent:visible');
+/** The visible accent buttons on the page: one on a screen, the encounter panel's own counted (std-26). */
+const accents = (page: Page) => page.locator('.button-primary:visible, .raised-tile--accent:visible');
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -60,7 +60,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (#1334; 92-1; SB7, #1679): with four waiting the place page draws no "Waiting for you" but one encounter
-      // panel and three bars, and Move on is its one accent outside the panel's own; the "!" reads "Urgent, 4 waiting"
+      // panel and three bars, and the panel's end button is its one accent, so Move on is quiet (std-26, #2457); the "!" reads "Urgent, 4 waiting"
       // and its pop-up holds the four encounters whole (no panel and no bar on the page meanwhile), "4 waiting" in its
       // head, and no accent, as none has a run to start.
       test('four waiting', async ({ page }) => {
@@ -68,8 +68,9 @@ for (const size of [
         await expect(panel(page)).toHaveCount(0);
         await expect(page.locator('.encounter-stage__panel')).toHaveCount(1);
         await expect(page.locator('.encounter-stage__bar')).toHaveCount(3);
-        await expect(moveOn(page)).toHaveClass(/raised-tile--accent/);
+        await expect(moveOn(page)).toHaveClass(/raised-tile--quiet/);
         await expect(accents(page)).toHaveCount(1);
+        await expect(page.locator('.encounter-stage__panel .button-primary:visible')).toHaveCount(1);
         await shoot(page, `waiting-four-page-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         const pop = await openUrgent(page, 4);

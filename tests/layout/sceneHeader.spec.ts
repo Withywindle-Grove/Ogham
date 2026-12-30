@@ -221,9 +221,8 @@ for (const width of [1180, 375] as const) {
       });
       expect(between.drawn).toEqual([]);
       expect(between.gap).toBeLessThanOrEqual(48);
-      // The page's own accent is Move on alone; the encounter panel over the place's card keeps its Done (97-G13, #1679).
-      await expect(page.locator('.button-primary:visible:not(.encounter-panel .button-primary), .raised-tile--accent:visible')).toHaveText(['Move on']);
-      await expect(page.locator('.encounter-panel .button-primary:visible')).toHaveText(['Done']);
+      // The one main color is the Done of the encounter panel over the place's card; Move on is quiet (std-26, #2457).
+      await expect(accents(page)).toHaveText(['Done']);
       expect(await layoutProblems(page)).toEqual([]);
     });
   });
