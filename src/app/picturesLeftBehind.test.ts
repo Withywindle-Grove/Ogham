@@ -3,7 +3,8 @@
 //   * the count is of the maps the pack names whose picture is not kept once the import ends: four maps and none kept
 //     is 4; one is 1; no map is 0; two handouts and a crop beside one map is 1; an Update with three of four kept is 1;
 //     a .zip never shows the row;
-//   * the words: "1 picture did not come with this file." and "4 pictures did not come with this file.";
+//   * the words: "1 picture did not come with this file." and "4 pictures did not come with this file."; and those for
+//     pages of the printed sheet that a .zip lacks (101-11);
 //   * "Import the .zip…" reads the picked file as a bundle of the same pack (told by its meta id), refuses another
 //     pack's in the app's words, says a pack file is not a .zip and names the pack's .zip (fxl-11), and gives the
 //     built message for any other file that is not a .zip (⚑ C-2);
@@ -15,7 +16,7 @@ import type { ReadPack } from '../modules/library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { onlyPictures } from './importPictures.ts';
-import { leftBehindWords, LEFT_BEHIND_WHERE, picturesLeftBehind, readPackZip } from './packImport.ts';
+import { leftBehindWords, LEFT_BEHIND_WHERE, missingPagesWhere, missingPagesWords, picturesLeftBehind, readPackZip } from './packImport.ts';
 
 const map = (id: string, type = 'map') => ({ id, file: `images/${id}.png`, type, title: `The ${id}`, alt: `A drawing of ${id}.`, locationIds: ['sluice'] });
 
@@ -69,7 +70,7 @@ describe('the maps whose pictures did not come with the file (SB-1, SB-2)', () =
   // Purpose: the .zip is asked only for the maps left behind: the pack keeps its other entries and drops the other maps.
   it('narrows a pack to the maps left behind, its other entries kept', () => {
     const pack = read(millFile(FOUR.map((id) => map(id))));
-    const narrowed = onlyPictures(pack,[{ id: 'cellar' }]);
+    const narrowed = onlyPictures(pack, [{ kind: 'map', id: 'cellar' }]);
     expect(narrowed.entries.filter((e) => e.kind === 'map').map((e) => e.packEntryId)).toEqual(['cellar']);
     expect(narrowed.entries.filter((e) => e.kind === 'location').map((e) => e.packEntryId)).toEqual(['sluice']);
   });
@@ -81,6 +82,19 @@ describe("the notice's words", () => {
     expect(leftBehindWords(1)).toBe('1 picture did not come with this file.');
     expect(leftBehindWords(4)).toBe('4 pictures did not come with this file.');
     expect(LEFT_BEHIND_WHERE).toBe("A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.");
+  });
+
+  // Purpose: the words for pages of the printed sheet that a .zip lacks (page 101, frame 101-11), as ruled, for one and
+  // for several.
+  it('says which pages of the printed sheet a .zip lacks, for one and for two', () => {
+    expect([missingPagesWords(1), missingPagesWhere(1)]).toEqual([
+      '1 page of the printed sheet is not in this .zip.',
+      'Characters can be printed when it is there. Add the page to the .zip, then import it again.',
+    ]);
+    expect([missingPagesWords(2), missingPagesWhere(2)]).toEqual([
+      '2 pages of the printed sheet are not in this .zip.',
+      'Characters can be printed when they are there. Add the pages to the .zip, then import it again.',
+    ]);
   });
 });
 

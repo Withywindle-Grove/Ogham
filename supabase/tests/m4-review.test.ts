@@ -241,6 +241,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'learn_item', timing: 'after' },
       { name: 'log_change', timing: 'after' },
       { name: 'mark_spent', timing: 'after' },
+      // #1592: a hide reaches the other rows that hold the name; after log_change, whose line of the hide it reads.
+      { name: 'names_follow', timing: 'after' },
       // M5 step 4: the tier line, worked out once at the end of the change (deferred).
       { name: 'settle_load_tier', timing: 'after' },
       // Perf P1 (#723): the campaign's content-free tick, once per transaction (deferred; it writes only campaign_ticks).
