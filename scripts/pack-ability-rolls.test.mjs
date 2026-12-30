@@ -49,9 +49,20 @@ describe("pack:check on an ability's roll (plf-6)", () => {
       'classes: "lantern-warden": abilities "Ward of light": roll: die "d8" should be "d6" or "%".',
       'races: "marsh-born": abilities "Water sense": roll: target 0 should be a whole number from 1 to 6.',
       'races: "marsh-born": abilities "Bog footing": roll: rollMode "over" should be "x-in-6" or "equal-or-over".',
-      'races: "marsh-born": abilities "Marsh sight": roll: should be { "die": "d6" | "%", "target": <a whole number>, "rollMode"?: "x-in-6" | "equal-or-over" }.',
+      'races: "marsh-born": abilities "Marsh sight": roll: should be { "die": "d6" | "%", "target": <a whole number>, "rollMode"?: "x-in-6" | "equal-or-over", "when"?: "<the situation>" }.',
       'traitLists: "heron-signs", "grey-heron": abilities "Still water": roll: target 1.5 should be a whole number from 1 to 6.',
     ]);
+  });
+
+  // Purpose: a roll that holds in one situation (#2555) passes with nothing said; one whose situation has no words is an
+  // error, so a chance is never shown as always true by mistake.
+  it('takes a situation in words, and refuses one with no words', () => {
+    const pack = fixture();
+    pack.races[0].abilities[0].roll.when = 'in a flooded cellar';
+    expect(abilityRollCheck(pack)).toEqual({ errors: [], notes: [] });
+    pack.races[0].abilities[0].roll.when = ' ';
+    expect(abilityRollCheck(pack).errors).toEqual(['races: "marsh-born": abilities "Water sense": roll: when " " should be the situation in words ("wading"); leave it out for a chance that always holds.']);
+    expect(run(pack).code).toBe(1);
   });
 
   // Purpose: from the command line, each malformed roll alone makes the check fail (exit 1) and is printed.

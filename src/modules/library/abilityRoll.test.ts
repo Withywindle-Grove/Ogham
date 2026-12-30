@@ -1,5 +1,5 @@
-// The pack's roll on an ability (plf-5, G-236; ticket #251): `roll: { die, target, rollMode? }`, one fixed chance in a
-// skill's shape. Every name is invented.
+// The pack's roll on an ability (plf-5, G-236; ticket #251): `roll: { die, target, rollMode?, when? }`, one fixed chance
+// in a skill's shape. Every name is invented.
 import { describe, expect, it } from 'vitest';
 import { abilityRollChance, abilityRollOf, abilityRollProblems } from './abilityRoll.ts';
 
@@ -44,7 +44,18 @@ describe("an ability's roll (plf-5)", () => {
     expect(abilityRollProblems({ die: 'd6', target: 7 })).toEqual(['target 7 should be a whole number from 1 to 6']);
     expect(abilityRollProblems({ die: '%', target: 0 })).toEqual(['target 0 should be a whole number from 1 to 100']);
     expect(abilityRollProblems({ die: 'd6' })).toEqual(['target (none) should be a whole number from 1 to 6']);
-    expect(abilityRollProblems('2-in-6')).toEqual(['should be { "die": "d6" | "%", "target": <a whole number>, "rollMode"?: "x-in-6" | "equal-or-over" }']);
+    expect(abilityRollProblems('2-in-6')).toEqual(['should be { "die": "d6" | "%", "target": <a whole number>, "rollMode"?: "x-in-6" | "equal-or-over", "when"?: "<the situation>" }']);
+  });
+
+  // Purpose: a roll that holds in one situation keeps its words, tidied (#2555); one whose `when` has no words is
+  // passed over whole, so its number is never shown as always true, and the checker names it.
+  it('keeps the situation a roll holds in, and refuses one with no words', () => {
+    expect(abilityRollOf({ die: 'd6', target: 3, when: ' wading ' })).toEqual({ die: 'd6', target: 3, when: 'wading' });
+    expect(abilityRollProblems({ die: 'd6', target: 3, when: 'wading' })).toEqual([]);
+    for (const when of ['', '  ', 4, null, ['wading']]) {
+      expect(abilityRollOf({ die: 'd6', target: 3, when })).toBeNull();
+      expect(abilityRollProblems({ die: 'd6', target: 3, when })).toEqual([`when ${JSON.stringify(when)} should be the situation in words ("wading"); leave it out for a chance that always holds`]);
+    }
   });
 
   // Purpose: a roll's chance of success as whole faces of whole sides, as a skill's would be ("5+ on d6" is 2 of 6).

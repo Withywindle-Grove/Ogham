@@ -8,6 +8,8 @@
 //   7. On the Player tab (page 99, 99-P1, P10, approved 2026-12-22) a pinned ability with uses shows its figure in its
 //      row at the left; its pop-up carries the Roll line, and so does the open book of Abilities, but for a target, whose
 //      whole roll stands there as its check (#2532).
+//   8. A roll that holds in one situation says it after the number, in the row and in the book; a pinned ability to read
+//      keeps its name alone on its tile at the right (#2555; Francis, 30 Dec 2026).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf, layoutProblems, waitForSettled } from './checks.ts';
@@ -73,6 +75,11 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(f.height).toBeLessThanOrEqual(40);
         expect(f.x + f.width).toBeLessThanOrEqual(words.x + words.width + 1);
         expect(await layoutProblems(page)).toEqual([]);
+        await expect(row.locator('.hand-row__line')).toHaveText('35% when underground, Back each day');
+
+        // 8. A pinned ability to read keeps its name alone.
+        await expect(page.locator('.pinned-tile').filter({ hasText: LONG })).toHaveText(LONG);
+        await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-row-${size.name}-${scheme}.png` });
         const rollOf = (part: Locator) => part.locator('.book-line', { has: page.locator('.book-label', { hasText: /^Roll$/ }) });
 
         await row.locator('.hand-row__open').click();
@@ -90,7 +97,7 @@ for (const scheme of ['light', 'dark'] as const) {
         for (const [name, check, line] of [
           ['Water sense', '2-in-6', 'Roll d6: 2 or lower succeeds.'],
           // A target's check is its whole roll, so no line says it again (#2532).
-          [LONG, '5+ on 1d6', null],
+          [LONG, '5+ on 1d6 when in tall reeds or thick undergrowth', null],
         ] as const) {
           await book.getByRole('button', { name, exact: true }).click();
           await expect(book.getByRole('heading', { name })).toBeVisible();
