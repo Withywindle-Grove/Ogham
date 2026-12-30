@@ -15,6 +15,10 @@
 //      keeps its name for the GM, in any pack with that meta.id; and as "an item" when no campaign plays that pack beside
 //      this one.
 //   8. A row that a new group started with stays covered, as it is carried and as the GM shows it again there.
+//   9. The first, quick look for the names of every pack finds each name the full search finds: with another apostrophe,
+//      other spaces and capitals, a letter whose capital is another letter's, quotation marks, a link in the name, and a
+//      mark in the words.
+//  10. A name that two other packs have goes by the plain name in the pack with the higher priority.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
@@ -185,6 +189,42 @@ describe("a magic item's real name stays covered in every shown row, in the data
       read.push(((await sentOf(line)) as { text: string }[] | undefined)?.[0]?.text);
     }
     expect(read).toEqual(['The Tin horn wakes at dusk.', 'The A plain band wakes at dusk.', 'The an item wakes at dusk.', 'The A dull bell wakes at dusk.']);
+  });
+
+  it('finds a name of another pack however the words write it', async () => {
+    const other = await newPack('The Far Stair');
+    await entry(
+      'npc',
+      'nr-far',
+      {
+        name: 'Una',
+        holds: [
+          magic('A small bell', '\u00a0Keeper’s "Low"  Bell ', [BEND]),
+          magic('A dented horn', '[[item:nr-horn|Horn]] of the Far Mist', [BEND]),
+          magic('A flat stone', '“Stone of Ash”', [BEND]),
+          magic('A blue rod', 'Rod of the Blue Eel', [BEND]),
+          magic('A cap', '!!', [BEND]),
+          magic('A red sword', 'Kızıl Asa', [BEND]),        ],
+      },
+      other,
+    );
+    const said = ['The KEEPER\'S\u00a0"low"\nbell rings.', 'The horn of the far mist.', 'A “Stone of Ash” lies here.', 'The [[mark:b|Rod]] of the Blue [[mark:i|Eel]] is wet.', 'No Rod of the Blue Eels.', 'The KIZIL ASA waits.'];
+    const { place } = await placeOf('stair-yard', [], said.map((p, at) => ({ id: `yard-${at}`, p })));
+    for (const at of said.keys()) await ok(world.gm, showBookRow, { campaignId: world.campaignId, placeId: place, group: 1, rowId: `yard-${at}` });
+    const read = (await bookOf(place)).map((w) => (w.blocks as { p: string }[])[0]!.p);
+    expect(read).toEqual(['The A small bell rings.', 'The A dented horn.', 'A A flat stone lies here.', 'The A blue rod is wet.', 'No Rod of the Blue Eels.', 'The A red sword waits.']);
+  });
+
+  it('gives a name that two other packs have the plain name of the pack with the higher priority, whatever their ids', async () => {
+    // The higher priority has the higher id, so an order by id alone gives the other one.
+    for (const [at, id] of ['00000000-0000-4000-8000-000000001520', '00000000-0000-4000-8000-000000001521'].entries()) {
+      must(await world.admin.from('packs').insert({ id, owner_user_id: world.gm.id, name: `The Twin Stair ${at + 1}`, kind: 'adventure' }).select('id'));
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: id, option_choices: {}, priority: 60 + at }).select('id'));
+      await entry('npc', 'nr-twin', { name: 'Una', holds: [magic(`Bell ${at + 1}`, 'Chime of the Twins', [BEND])] }, id);
+    }
+    const { place } = await placeOf('stair-gate', [], [{ id: 'twin', p: 'It is the Chime of the Twins.' }]);
+    await ok(world.gm, showBookRow, { campaignId: world.campaignId, placeId: place, group: 1, rowId: 'twin' });
+    expect(await bookOf(place)).toEqual([{ blocks: [{ p: 'It is the Bell 2.' }] }]);
   });
 
   it('covers a row that a new group started with, and covers it again when the GM shows it to that group again', async () => {
