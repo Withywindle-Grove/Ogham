@@ -168,14 +168,12 @@ export function acBonusCounts(bonus: AcBonus, state: ArmourState | null): 'count
 }
 
 /**
- * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all), and the
- * pack's short word for what it is against (`short`, pp-15: shown nowhere since #2568; null for none).
+ * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all).
  */
 export interface SaveBonus {
   bonus: number;
   against: string | null;
   saves: string[] | null;
-  short: string | null;
 }
 
 export function saveBonusesOf(field: unknown): SaveBonus[] {
@@ -185,8 +183,7 @@ export function saveBonusesOf(field: unknown): SaveBonus[] {
     if (bonus === null || bonus === 0) return [];
     const against = isRecord(entry) ? plainTrimmed(entry.vs) || plainTrimmed(entry.against) || plainTrimmed(entry.when) : '';
     const saves = isRecord(entry) && Array.isArray(entry.saves) ? entry.saves.filter((s): s is string => typeof s === 'string' && s.trim() !== '').map((s) => s.trim()) : null;
-    const short = isRecord(entry) ? text(entry.short) : '';
-    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null, short: short || null }];
+    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null }];
   });
 }
 
@@ -218,12 +215,12 @@ export function saveBonusNotes(entry: Record<string, unknown> | null, saveKeys: 
 /**
  * An entry's `saveBonus` that reaches one save, as numbers (cs-7; the save's "Modifiers", plan dec-player-figure-sheet,
  * the lead's ruling on ⚑ 1): each non-zero bonus that names this save, or names none (then every save), with what it
- * is against, and the pack's short word for it (`short`, pp-15; null for none). The same reading as `saveBonusNotes`.
+ * is against. The same reading as `saveBonusNotes`.
  */
-export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null; short: string | null }[] {
+export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null }[] {
   return saveBonusesOf(entry?.saveBonus)
     .filter((b) => !b.saves || b.saves.includes(saveKey))
-    .map((b) => ({ bonus: b.bonus, against: b.against, short: b.short }));
+    .map((b) => ({ bonus: b.bonus, against: b.against }));
 }
 
 /** What a save bonus is against, as a Modifiers line's lead: "Vs poison", "Otherwise", "To the roll" (none named). */

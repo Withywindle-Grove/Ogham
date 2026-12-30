@@ -120,7 +120,7 @@ export async function swapPatronGarb(
         const check = equipCheckWith(context, asLine(piece, -1), [...mine, ...on.map(asLine)]);
         return check.blocked.length > 0 || check.warnings.length > 0 || check.stopsCasting ? 'warned' : null;
       },
-      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), hands, container: false },
+      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), shield: mine.some((l) => l.equipped && l.details.slot === 'shield'), hands, container: false },
     );
     for (const piece of placed) {
       const put = await runCommand(registry, db, user, addItem, { carrier, item: copyOf(piece.item), qty: piece.qty, howGot: 'found', containerLineId: null, equipped: piece.place === 'worn' || piece.place === 'hand' });

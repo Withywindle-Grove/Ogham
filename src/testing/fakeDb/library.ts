@@ -4,7 +4,7 @@
 // src/testing/scenarios/secretPatch.scenario.ts: the stand-in let every player read a patch that named a secret
 // condition, by its id or an old id, and changed no hidden part of it (a symbol), where the real read keeps it the GM's
 // whatever it changes (review of #1062, Important 3). The copies, checked by the function-lineage check (#1546):
-// mirrors: private.patch_hides_target_field from 20261226021528_rules_read_lists_once.sql
+// mirrors: private.patch_hides_target_field from 20270102001240_fix_1267_patch_trim.sql
 // mirrors: private.replaces_of from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_open_to_me from 20261222121000_fix_1584_log_follows_mask.sql
@@ -111,7 +111,9 @@ function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaig
         if (!match.category) return true;
         const whole = { ...((e.data ?? {}) as Row), ...hiddenOf(e) };
         const byOption = (whole.byOption ?? {}) as Record<string, unknown>;
-        return whole.category === match.category || Object.values(byOption).some((o) => (o as Row | null)?.category === match.category);
+        // Trimmed as the app reads an entry's category (…_fix_1267_patch_trim.sql).
+        const isIt = (category: unknown) => typeof category === 'string' && trimBlanks(category) === match.category;
+        return isIt(whole.category) || Object.values(byOption).some((o) => isIt((o as Row | null)?.category));
       });
   return {
     itemReadable: (id) => counted.length > 0 && counted.every((campaignId) => hasItem(campaignId, id)),

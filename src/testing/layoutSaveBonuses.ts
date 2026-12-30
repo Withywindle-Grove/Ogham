@@ -6,9 +6,9 @@
 //     Armour class tile's "in the dark" line (+1 from the class).
 //   `savesmessy`: two conditions on Mire; one condition from two sources on Fever (ruling 6: one row, both counted);
 //     a long condition that wraps on Wisps' sheet; a very long word on Barrow's; no tile says any of it; Drowning 10 counted; two armour class lines, one long.
-//   `savesshort` (pp-15, ticket #628; frames 64-B1 and 64-B3): the pack's short words, "rot" for "marsh-rot
-//     fever" on Fever 13 (the kindred's) and "smoke" for "choking marsh smoke" on Barrow 15 (the class's); shown
-//     nowhere since #2568 (#2574 takes them out).
+//   `savesshort` (pp-15, ticket #628; frames 64-B1 and 64-B3): an older pack's short words, "rot" for "marsh-rot
+//     fever" on Fever 13 (the kindred's) and "smoke" for "choking marsh smoke" on Barrow 15 (the class's),
+//     ignored since #2574, as no tile has a line for them (#2568).
 //   `savesstop` (pp-30, ticket #635; frames 42-25 and 42-26's fifth sheet, 42-20's Mire): where the number stops. Mire
 //     11, +6 from the kindred and +6 from the class, both always: 5, then held at 1 ("no lower than 1"); Fever 13 with
 //     +14 against venom from the kindred and +1 from the class (one row naming both), held at 1; Barrow 15 with −6
