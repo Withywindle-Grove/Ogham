@@ -63,6 +63,7 @@ import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
@@ -280,6 +281,11 @@ export function GmCampaign({
   // (the Conductor's ruling, 2026-11-13: Approve never skips a check).
   const [fieldsLoaded, setFieldsLoaded] = useState(false);
   const reload = () => setVersion((v) => v + 1);
+  // The fields a new or updated pack brings, taken with no step for the GM (#2572).
+  useFieldsFromPacks(db, user, campaign, { setting, fields: fieldsLoaded ? fieldDefs : null, settings }, () => {
+    reload();
+    setFieldsVersion((v) => v + 1);
+  });
   // The GM's flag (#329; sp-15, 56-4): the switched-off pieces the characters use, read with a supplement attached.
   const flags = useSwitchedOffFlags(db, campaign.id, setting, version + flagsVersion);
   const flagged = () => setFlagsVersion((n) => n + 1);

@@ -341,7 +341,7 @@ A field `from` a table may carry **`alsoFills: "<field key>"`** (cw-12, `design/
 
 A field may carry **`fill`** (ruled 2026-10-25): the filled value it shows, named like hook targets: `abilityModifiers.<KEY>`, `saves.<key>`, `attack`, `hitDice`, `spellSlots`, `skills.<code>`, `title` (invented: `{ "key": "saveR", "label": "Save vs river", "type": "number", "fill": "saves.R" }`). The field shows the filled value; a hand edit follows the keep-or-use rule. Filled values no field claims show in a read-only "From your setting" block.
 
-*What the app does with it* (fieldTemplates): players read sheet layouts. Creation asks every field marked `required` (never one marked `atCreation: false`), lists a field `from` a table and fills its `alsoFills` field with the pick; the sheet shows each field's `fill` as the worked-out figure, with its breakdown. `abilityModifierColumns` and `alignmentBlurbs` are read from the rules set on the scores' lines and the Name step.
+*What the app does with it* (fieldTemplates): players read sheet layouts. A campaign takes the fields by itself when the pack is added or updated (05, Characters; cpf-1). Creation asks every field marked `required` (never one marked `atCreation: false`), lists a field `from` a table and fills its `alsoFills` field with the pick; the sheet shows each field's `fill` as the worked-out figure, with its breakdown. `abilityModifierColumns` and `alignmentBlurbs` are read from the rules set on the scores' lines and the Name step.
 
 ### calendars (basic calendar in M5; the rest R3)
 ```json
