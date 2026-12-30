@@ -18,7 +18,7 @@
 // them (mc-32); the key is the way there by the keyboard and for a screen reader.
 // The caller's rings (#2390; mbm-6; frames C1 and C2, approved 2026-12-28): over a player's map, a ring on each place
 // the caller may suggest, each a button; a tap opens a small pop-up beside it. The one thing drawn over a picture.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
 import {
   clampView,
   fitView,
@@ -49,6 +49,7 @@ import { InfoButton, TypedStepper, WarningLine } from './parts.tsx';
 import { InfoWords } from './InfoWords.tsx';
 import { tappedButton } from './onScreen.ts';
 import { tokenPx } from './useAnchored.ts';
+import { whenMoved } from './useBeside.ts';
 import { PlaceRow, PlaceRows } from './PlaceRows.tsx';
 import './MapParts.css';
 
@@ -172,6 +173,8 @@ function MapPicture({
   // The touches on the frame: where each started and is now; whether this one has become a drag.
   const touches = useRef(new Map<number, Point>());
   const gesture = useRef<{ start: Point; dragged: boolean; from: View; pinch: { distance: number; mid: Point } | null } | null>(null);
+  /** The touch that ends now was a tap, and `onTap` has it. */
+  const tapped = useRef(false);
   // The latest view and sizes, for the handlers that outlive a render (a drag's moves, the wheel, the keys).
   const latest = useRef(map);
   useLayoutEffect(() => {
@@ -185,6 +188,7 @@ function MapPicture({
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (load !== 'ready' || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    tapped.current = false;
     const at = local(event);
     touches.current.set(event.pointerId, at);
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -232,7 +236,15 @@ function MapPicture({
     }
     gesture.current = null;
     // A touch the system took over (pointercancel) is no tap.
-    if (event.type === 'pointerup' && !g.dragged) onTap?.(local(event));
+    if (event.type !== 'pointerup' || g.dragged || !onTap) return;
+    tapped.current = true;
+    onTap(local(event));
+  };
+  // The browser's click comes after the finger is lifted, to what is under it by then: a sheet that the tap has opened
+  // must not take it for a press of its button (#2390). The tap is taken already, so that click is not wanted.
+  const onTouchEnd = (event: ReactTouchEvent<HTMLElement>) => {
+    if (tapped.current && event.cancelable) event.preventDefault();
+    tapped.current = false;
   };
 
   // The wheel zooms about the pointer. Not passive, so the
@@ -275,7 +287,7 @@ function MapPicture({
     );
 
   return (
-    <div className="map-picture" style={shape} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} ref={frameRef}>
+    <div className="map-picture" style={shape} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onTouchEnd={onTouchEnd} ref={frameRef}>
       {body}
       {over}
     </div>
@@ -455,11 +467,10 @@ export interface MapRing extends Point {
   said: string;
 }
 
-/** A ring's size on the fitted picture, in px; it grows with the picture, as the number inside it does. */
-const RING = 28;
+/** A ring's size: its token on the fitted picture; it grows with the picture, as the number inside it does. */
 const ringSizeAt = (map: MapViewState) => {
   const fitted = fitView(map.picture, map.frame, {}).scale;
-  return RING * (fitted > 0 ? Math.max(1, map.view.scale / fitted) : 1);
+  return tokenPx('--map-ring-size', 28) * (fitted > 0 ? Math.max(1, map.view.scale / fitted) : 1);
 };
 
 /**
@@ -492,14 +503,14 @@ function MapRings({ rings, map, size, lift, openId, onOpen }: { rings: readonly 
  */
 function RingPopUp({ ring, stage, onLift, onClose, children }: { ring: MapRing; stage: RefObject<HTMLElement | null>; onLift: (px: number) => void; onClose: () => void; children: ReactNode }) {
   // The ring is on the page before its pop-up opens.
-  const [spot] = useState(() => [...(stage.current?.querySelectorAll('.map-ring') ?? [])].find((el) => (el as HTMLElement).dataset.ring === ring.id));
+  const [spot] = useState(() => [...(stage.current?.querySelectorAll('.map-ring') ?? [])].find((el) => (el as HTMLElement).dataset.ring === ring.id)); // `.map-ring` is a button of MapRings
   const inside = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const card = inside.current?.closest('[role="dialog"]');
-    if (!card || !spot) return;
+    if (!(card instanceof HTMLElement) || !spot) return;
     let lifted = 0;
     const measure = () => {
-      const under = spot.getBoundingClientRect().bottom + lifted + tokenPx('--space-2', 8) - (window.innerHeight - (card as HTMLElement).offsetHeight);
+      const under = spot.getBoundingClientRect().bottom + lifted + tokenPx('--space-2', 8) - (window.innerHeight - card.offsetHeight);
       const next = window.innerWidth < SHEET_PHONE ? Math.max(0, Math.ceil(under)) : 0;
       if (next === lifted) return;
       lifted = next;
@@ -508,8 +519,10 @@ function RingPopUp({ ring, stage, onLift, onClose, children }: { ring: MapRing; 
     measure();
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     size?.observe(card);
+    const moved = whenMoved(spot, measure);
     return () => {
       size?.disconnect();
+      moved();
       onLift(0);
     };
   }, [spot, onLift]);

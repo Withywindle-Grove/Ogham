@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+// When the rings of the caller's open map change (#2390; the review of 2026-12-30): the map stays open while the party
+// moves, so spots read for one list must never be drawn for the next. Invented places.
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { MapWay } from '../modules/expedition/placeMap.ts';
+import { useMapRings } from './PlayersMapRings.tsx';
+import { PlayersSuggestionsContext, type MapSuggestView, type PlayersSuggestionsView } from './playersSuggestions.ts';
+
+afterEach(cleanup);
+
+/** The caller's map whose one way, the same way at both its ends, leads to `place`; each ask for the spots waits for `answer`. */
+function openAt(first: string) {
+  const asks: ((spots: MapWay[] | null) => void)[] = [];
+  const loadSpots = () => new Promise<readonly MapWay[] | null>((done) => void asks.push(done));
+  let place = first;
+  const wrapper = ({ children }: { children: ReactNode }) => {
+    const map: MapSuggestView = { ways: [{ way: { routeId: 'causeway', by: 'walk' }, place, words: '1 turn' }], loadSpots, send: () => true };
+    return <PlayersSuggestionsContext.Provider value={{ map } as PlayersSuggestionsView}>{children}</PlayersSuggestionsContext.Provider>; // the hook reads `map` alone
+  };
+  const { result, rerender } = renderHook(() => useMapRings(), { wrapper });
+  return {
+    rings: () => result.current.rings.map((ring) => [ring.name, ring.x]),
+    answer: (spots: MapWay[] | null) => act(async () => asks.shift()!(spots)),
+    asked: () => asks.length,
+    moveTo: (next: string) => {
+      place = next;
+      rerender();
+    },
+  };
+}
+const at = (x: number): MapWay[] => [{ groupNumber: 1, routeId: 'causeway', x, y: 50 }];
+
+describe("the rings of the caller's open map after a move", () => {
+  // Purpose: the way back is the same way with another end, so the old spot is never drawn under the new name.
+  it('has no ring until the new list has its own spots', async () => {
+    const map = openAt('The mill');
+    await map.answer(at(20));
+    expect(map.rings()).toEqual([['The mill', 20]]);
+    map.moveTo('The landing');
+    expect(map.rings()).toEqual([]);
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer(at(80));
+    expect(map.rings()).toEqual([['The landing', 80]]);
+  });
+
+  // Purpose: a read that fails after a move leaves no ring, not the last place's.
+  it('has no ring when the spots can’t be read again', async () => {
+    const map = openAt('The mill');
+    await map.answer(at(20));
+    map.moveTo('The landing');
+    await waitFor(() => expect(map.asked()).toBe(1));
+    await map.answer(null);
+    expect(map.rings()).toEqual([]);
+  });
+
+  // Purpose: an answer that comes after the party has moved on is dropped.
+  it('drops an answer that comes late', async () => {
+    const map = openAt('The mill');
+    map.moveTo('The landing');
+    await waitFor(() => expect(map.asked()).toBe(2));
+    await map.answer(at(20));
+    expect(map.rings()).toEqual([]);
+    await map.answer(at(80));
+    expect(map.rings()).toEqual([['The landing', 80]]);
+  });
+});

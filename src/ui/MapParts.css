@@ -6,7 +6,7 @@
 .map-picture {
   position: relative;
   display: block;
-  overflow: hidden;
+  overflow: clip; /* not hidden: the focus on a ring outside the frame would scroll the picture under its taps */
   padding: 0;
   border: var(--line-control) solid var(--control);
   border-radius: 0;

@@ -33,18 +33,19 @@ export function ringsOf(ways: readonly SuggestWayRow[], spots: readonly MapWay[]
 /** The rings of the open map and what a tapped one's pop-up holds; none for anyone but the caller. */
 export function useMapRings(): { rings: readonly MapRing[]; ringPopUp: (ring: MapRing, shut: () => void) => ReactNode } {
   const map = useContext(PlayersSuggestionsContext)?.map ?? null;
-  const [spots, setSpots] = useState<readonly MapWay[]>([]);
-  const listed = map ? map.ways.map(keyOf).join(' ') : '';
+  // With the list they were read for: a way back leads to another place after a move, so an older list's spots are nobody's.
+  const [read, setRead] = useState<{ listed: string; spots: readonly MapWay[] } | null>(null);
+  const listed = map ? map.ways.map((row) => `${keyOf(row)}|${row.place}`).join('\n') : '';
   const load = map?.loadSpots;
   useEffect(() => {
     if (!load || !listed) return;
     let live = true;
-    void load().then((read) => live && read && setSpots(read));
+    void load().then((spots) => live && setRead(spots && { listed, spots }));
     return () => {
       live = false;
     };
   }, [load, listed]);
-  const rings = map ? ringsOf(map.ways, spots) : [];
+  const rings = map && read?.listed === listed ? ringsOf(map.ways, read.spots) : [];
   return {
     rings: rings.map(({ ring }) => ring),
     ringPopUp: (ring, shut) => {

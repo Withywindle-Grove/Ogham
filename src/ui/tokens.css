@@ -63,6 +63,7 @@
   --map-dim: rgb(0 0 0 / 28%); /* what players don't see */
   --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */
   --map-plan-rest: #6b655c; /* the part that waits for the turn after */
+  --map-ring-size: 28px; /* a ring on the caller's map, the picture fitted (#2390) */
   --map-guide: #8f5600; /* a player's line, a secret door */
   --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
   --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));

@@ -22,6 +22,8 @@ const PLACES: Entry[] = [
   { id: 'rm-well', name: 'Sunken well', type: 'site', parentId: 'rm', key: '4' },
   { id: 'rm-shrine', name: 'Mud shrine', type: 'site', parentId: 'rm', key: '5' },
   { id: 'rm-later', name: 'Low bank', type: 'site', parentId: 'rm', key: '6' },
+  // The pack keeps what it lies in for the GM.
+  { id: 'rm-den', name: 'Otter den', type: 'site', parentId: 'rm', key: '8', gmOnly: ['parentId'] },
   { id: 'rf', name: 'The Rush Fen', type: 'area' },
   { id: 'rf-isle', name: 'Rush isle', type: 'site', parentId: 'rf', key: '7' },
 ];
@@ -36,6 +38,7 @@ const ROUTES: Entry[] = [
   way('to-later', 'rm-camp', 'rm-later', { opensAfter: 'rm-shrine' }),
   // Its far end is in an Area the party does not know: the list says only that it leads elsewhere.
   way('to-isle', 'rm-camp', 'rf-isle'),
+  way('to-den', 'rm-camp', 'rm-den'),
   way('ford-to-shrine', 'rm-ford', 'rm-shrine'),
   // A way in that nobody can go back along.
   way('one-way-in', 'rm-shrine', 'rm-camp', { oneWay: true }),
@@ -49,6 +52,7 @@ const SPOT: Record<string, [number, number]> = {
   'rm-shrine': [51.25, 52.5],
   'rm-later': [61.25, 62.5],
   'rf-isle': [71.25, 72.5],
+  'rm-den': [81.25, 82.5],
 };
 const PINS = Object.entries(SPOT).map(([locationId, [x, y]]) => ({ locationId, x, y }));
 const MAP = { id: 'rm-map', file: 'maps/reed-march.webp', type: 'map', title: 'The Reed March', alt: 'Reeds and planks', locationIds: ['rm'] };
@@ -91,7 +95,7 @@ const HUT_AND_FORD = { 'to-ford': SPOT['rm-ford']!, 'to-hut': SPOT['rm-hut']!, '
 
 export const scenarios: Scenario[] = [
   {
-    says: "a player's map tells the spot of a place only when a way to it stands in that player's own list, and never of a hidden way, a way not open yet, a way that leads elsewhere, a place no way reaches or the place they are at",
+    says: "a player's map tells the spot of a place only when a way to it stands in that player's own list, and never of a hidden way, a way not open yet, a way that leads elsewhere, a place whose whereabouts the pack keeps, a place no way reaches or the place they are at",
     mirrors,
     async run(ctx) {
       const m = await atTheCamp(ctx);
@@ -109,7 +113,7 @@ export const scenarios: Scenario[] = [
       const listed = (await ctx.read('playerA', (db) => loadWaysOn(db, m.campaign.id)))!.map((w) => w.routeId);
       expect(rows.filter((r) => !listed.includes(String(r.route_id))), `in the list (${ctx.side})`).toEqual([]);
       for (const row of rows) expect(Object.keys(row).sort(), ctx.side).toEqual(['group_number', 'route_id', 'x', 'y']);
-      const others = ['rm-camp', 'rm-well', 'rm-shrine', 'rm-later', 'rf-isle'].flatMap((id) => SPOT[id]!.map(String));
+      const others = ['rm-camp', 'rm-well', 'rm-shrine', 'rm-later', 'rf-isle', 'rm-den'].flatMap((id) => SPOT[id]!.map(String));
       expect(others.filter((n) => readText(rows).includes(n)), `another place's spot (${ctx.side})`).toEqual([]);
       expect(await ctx.read('playerA', (db) => loadMapWays(db, m.campaign.id)), `as the app reads it (${ctx.side})`).toHaveLength(3);
 
@@ -159,7 +163,7 @@ export const scenarios: Scenario[] = [
     says: 'a pin with no spot on the picture gives nothing and the first pin of a place counts, and a copy that does not say which map of the pack it is has no spots',
     mirrors,
     async run(ctx) {
-      const odd = [null, 'rm-ford', { locationId: 'rm-ford', x: '31', y: 32 }, { locationId: 'rm-ford', x: 131, y: 32 }, { locationId: ' rm-hut ', x: 0, y: 100 }, { locationId: 'rm-hut', x: 21, y: 22 }];
+      const odd = [null, 'rm-ford', { locationId: 5, x: 31, y: 32 },{ locationId: 'rm-ford', x: '31', y: 32 }, { locationId: 'rm-ford', x: 131, y: 32 }, { locationId: ' rm-hut ', x: 0, y: 100 }, { locationId: 'rm-hut', x: 21, y: 22 }];
       const m = await atTheCamp(ctx, { pins: odd });
       await eye(ctx, m, true);
       await showHere(ctx, m);

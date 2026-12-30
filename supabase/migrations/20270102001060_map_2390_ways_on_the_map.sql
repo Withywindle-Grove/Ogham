@@ -6,7 +6,6 @@
 -- repeated here. A way that "leads elsewhere" in the list gets no row: its spot would tell where. A pack's pins are the
 -- GM's (hidden fields of the map's entry), and no other pin, and no count of them, is ever sent.
 -- It replaces no function, adds no table and changes no row.
--- no-canary: it sends a listed route's id and two numbers; the scenario mapWays reads both on the real database for each kind of way and place kept from players.
 
 create function public.map_ways_for_players(campaign uuid, as_player uuid default null)
 returns table (group_number integer, route_id uuid, x double precision, y double precision)
@@ -40,7 +39,8 @@ language sql stable security definer set search_path = '' as $$
       select case when jsonb_typeof(pin.said -> 'x') = 'number' then (pin.said ->> 'x')::double precision end as x,
         case when jsonb_typeof(pin.said -> 'y') = 'number' then (pin.said ->> 'y')::double precision end as y
     ) p
-    where private.stock_trim(pin.said ->> 'locationId') in (far.named, (select n.pack_entry_id from private.location_now(s.pack_id, far.named) n))
+    where jsonb_typeof(pin.said -> 'locationId') = 'string'
+      and private.stock_trim(pin.said ->> 'locationId') in (far.named, (select n.pack_entry_id from private.location_now(s.pack_id, far.named) n))
       and p.x between 0 and 100 and p.y between 0 and 100
     order by pin.at
     limit 1

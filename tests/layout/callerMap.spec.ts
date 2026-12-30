@@ -162,6 +162,19 @@ for (const size of [
         await expect(known).toBeVisible();
       });
 
+      // Purpose: the tablet or the phone is turned with the pop-up open: the ring moves with the picture, and the pop-up
+      // stands beside it again.
+      test('after a turn the pop-up stands beside its ring again', async ({ page }) => {
+        await openMap(page);
+        await page.mouse.click(...(await pointOf(page, 820, 660)));
+        const cave = page.getByRole('dialog', { name: 'Unexplored', exact: true });
+        await expect(cave).toBeVisible();
+        await page.setViewportSize({ width: size.height, height: size.width === 375 ? 700 : size.width });
+        await clearOfItsRing(page, cave);
+        await page.setViewportSize(size);
+        await clearOfItsRing(page, cave);
+      });
+
       // Purpose: a player who is not the caller has the same map with no ring.
       test('another player has no ring', async ({ page }) => {
         await openMap(page, '');

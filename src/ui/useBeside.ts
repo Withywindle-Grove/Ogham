@@ -25,6 +25,13 @@ export function besidePlace({ spot, card, view, margin, gap }: { spot: Box; card
   return { top: under + card.height <= view.height - margin ? under : spot.top - gap - card.height, left: inside((spot.left + spot.right - card.width) / 2, card.width, view.width) };
 }
 
+/** Runs `then` each time the spot itself is moved by its style, as a map moves its rings when the tablet is turned. Returns the stop. */
+export function whenMoved(spot: Element, then: () => void): () => void {
+  const watch = new MutationObserver(then);
+  watch.observe(spot, { attributes: true, attributeFilter: ['style'] });
+  return () => watch.disconnect();
+}
+
 /** Keeps `card` beside `spot` while it is open; no style under `sheetUnder` px, a phone, where the sheet's own rules place it, nor with no spot. */
 export function useBeside(card: RefObject<HTMLElement | null>, spot: Element | undefined, sheetUnder: number): CSSProperties | undefined {
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
@@ -42,9 +49,11 @@ export function useBeside(card: RefObject<HTMLElement | null>, spot: Element | u
     window.addEventListener('resize', place);
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
     if (card.current) size?.observe(card.current);
+    const moved = whenMoved(spot, place);
     return () => {
       window.removeEventListener('resize', place);
       size?.disconnect();
+      moved();
     };
   }, [card, spot, sheetUnder]);
   return at ? { top: `${at.top}px`, left: `${at.left}px` } : undefined;
