@@ -140,6 +140,12 @@ describe('Choices', () => {
     expect(p.choices).toEqual([{ kind: 'trait', key: 'trait:fen-knack', listId: 'fen-knack', name: 'Fen knack', count: 1, sub: 'Pick 1 of 2. You pick at levels 1, 4 and 8' }]);
   });
 
+  // Purpose (#2569, the picture check): a list picked from at one level only says "level 4", not "levels 4".
+  it('names the one level of a list in the singular', () => {
+    const once = { ...knacks, data: { ...knacks.data, atLevels: [4] } };
+    expect(levelUpPreviewOf(base({ traitLists: [once] })).choices[0]?.sub).toBe('Pick 1 of 2. You pick at level 4');
+  });
+
   // Purpose (lu-24, story 64): a caster with learnByLevel learns a spell; a book-only caster gets no row.
   it('asks to learn a spell from learnByLevel, and not for a book-only caster', () => {
     const caster = { ...warden, spellcasting: { learnByLevel: [{ level: 4, count: 2 }] } };

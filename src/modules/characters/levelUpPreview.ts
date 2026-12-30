@@ -284,7 +284,7 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
     const option = text(list.data.option);
     if (option && !optionSpecOn(option, input.choices)) continue;
     const size = records(list.data.entries).length;
-    out.push({ kind: 'trait', key: `trait:${list.packEntryId}`, listId: list.packEntryId, name: list.name, count: 1, sub: `Pick 1 of ${size}. You pick at levels ${andList(at.atLevels.map(String))}` });
+    out.push({ kind: 'trait', key: `trait:${list.packEntryId}`, listId: list.packEntryId, name: list.name, count: 1, sub: `Pick 1 of ${size}. You pick at ${levelsInWords(at.atLevels)}` });
   }
   // One more language at the class's levels (#2569).
   const tongues = languageLevelsOf(klass);
