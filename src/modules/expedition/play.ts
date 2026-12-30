@@ -510,14 +510,15 @@ export function shownAgainWords(count: number): string {
  * expedition"; the g2b follow-up ruled 2026-11-02): place.backAt for each group placed there, each its own request
  * (its own Verbose line and Undo), as Where now? does. A place never visited: nothing shown, no line. `exploration`: the
  * GM's way of exploring for that place (scn-9), kept in this same request, so one Undo takes both back; also for a place
- * made at Start.
+ * made at Start. `who`: the characters who go (#2254; TWN14); without it everybody goes. Those in play who are not in it
+ * stay, each at their place in their town; one who is in no town can't stay.
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
   describe: startExpeditionSentence,
   // Undo marks the expedition it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
   undo: ['making'],
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
@@ -526,11 +527,12 @@ export const startExpedition = defineCommand({
     const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
     if (made && !made.ok) return made;
     const placeId = made ? made.value.id : input.placeId;
+    const who = input.who ? { who: [...input.who] } : {};
     // With a place id (M8b slice 0: a place picked from a pack, which may share its name with another), that place.
     const started = await rpcRow(
       placeId
-        ? db.rpc('start_expedition_at', { campaign: input.campaignId, mode_id: input.mode, place: placeId })
-        : db.rpc('start_expedition', { campaign: input.campaignId, mode_id: input.mode, ...(place ? { place_name: place } : {}) }),
+        ? db.rpc('start_expedition_at', { campaign: input.campaignId, mode_id: input.mode, place: placeId, ...who })
+        : db.rpc('start_expedition', { campaign: input.campaignId, mode_id: input.mode, ...(place ? { place_name: place } : {}), ...who }),
       toExpedition,
     );
     if (!started.ok) return started;

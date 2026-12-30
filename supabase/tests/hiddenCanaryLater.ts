@@ -20,6 +20,7 @@
 // And 118 to 120 (#2275): a way of living that the pack keeps for the GM, Wren's pick, and the day of it that is due.
 // And 122 to 125 (#2265): the GM's words on an item that Wren left at a service there, before its day and after it came back,
 // the service, and words that the GM changed before anyone could read them.
+// And 132 and 133 (#2254): the place that Wren leaves for while Ash stays in that town, and what is shown there.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -42,7 +43,7 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
-import { advanceTimeBy, endExpedition, endExpeditionAt, loadScene } from '../../src/modules/expedition/play.ts';
+import { advanceTimeBy, endExpedition, endExpeditionAt, loadScene, startExpedition } from '../../src/modules/expedition/play.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownKey } from '../../src/modules/expedition/townNames.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
@@ -171,6 +172,9 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   123: { what: 'the words that came back with an item that Wren collected (#2265)', told: ['A'], tells: 'function left_item_answers', by: ['function left_item_answers'], gm: 'function left_item_answers' },
   124: { what: 'the service that Wren left an item at (#2265)', told: ['A'], tells: 'function left_items_for_players', gm: 'function left_items_for_gm' },
   125: { what: 'words on that collected item that the GM wrote first and changed before it came back (#2265)', told: [], gm: 'table events, column after' },
+  // Ash stays in the market while Wren goes (#2254).
+  132: { what: 'the name of the place where the party went without Ash (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table places, column name' },
+  133: { what: 'an open paragraph of that place (#2254)', told: ['A'], tells: 'function scene_place_rows', gm: 'table place_row_shows, column words' },
 };
 
 /**
@@ -401,6 +405,7 @@ function laterPack(updated: boolean) {
             ]
           : []),
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
+        ...(updated ? [{ id: 'cn-weir', name: `The ${mark(132)} weir`, type: 'location', gm: { text: { blocks: [{ id: 'cn-foam', p: `Foam of ${mark(133)} drifts by.` }] } } }] : []),
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
         { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
         { id: 'cn-store', name: 'Lower store', type: 'room', parentId: 'cn-floor' },
@@ -586,6 +591,15 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect((await loadDaysDue(world.playerA.db as unknown as typeof db, campaignId))?.map((day) => day.name), 'the latest day is due').toEqual([`Day ${mark(120)}`]);
   await sweepHere('the market, after a dawn');
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'time.advanceBy', world.gm.id, { table: 'campaign_clocks', id: clock.id })), authorUserId: world.gm.id });
+
+  // The next expedition leaves with Wren alone (#2254): Ash's player reads neither where to nor what is shown there. Then
+  // the show and the start are undone.
+  const weir = await placeRow(`The ${mark(132)} weir`, 'cn-weir');
+  const without = await gm(startExpedition, { campaignId, mode: 'wilderness', placeId: weir, who: [world.wrenId] });
+  const foam = await gm(showBookRow, { campaignId, placeId: weir, group: 1, rowId: 'cn-foam' });
+  await sweepHere('the weir, without Ash');
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'place.showRow', world.gm.id, { table: 'place_row_shows', id: foam! })), authorUserId: world.gm.id });
+  await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.start', world.gm.id, { table: 'expeditions', id: without.id })), authorUserId: world.gm.id });
   await gm(undoChange, { campaignId, eventId: String(await latestChange(db, campaignId, 'expedition.end', world.gm.id, { table: 'expeditions', id: expedition })), authorUserId: world.gm.id });
 
   // The expedition ends at a place a day away whose name the GM keeps (#2251), and is taken back too.

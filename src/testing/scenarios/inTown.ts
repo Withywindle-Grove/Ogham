@@ -48,17 +48,11 @@ export const everyTownRead = async (ctx: ScenarioContext, who: Who, m: Market): 
     readText([(await db.rpc('town_whereabouts', { campaign: m.h.campaign.id })).data, (await db.from('character_settlements').select('*').eq('campaign_id', m.h.campaign.id)).data]),
   ));
 
-const status = (ctx: ScenarioContext, c: CharacterHandle, to: 'active' | 'archived') =>
-  ctx.read('gm', async (db) => {
-    const { error } = await db.from('actors').update({ status: to }).eq('id', c.id).select('id');
-    if (error) throw new Error(error.message);
-  });
-/**
- * The party leaves for a place, and one stays in the town. Start expedition has no choice of who goes yet (#2254), so
- * the one who stays is out of play while it starts.
- */
+/** The party leaves for a place with these characters alone; everybody else stays in their town. */
+export const leaveWith = (ctx: ScenarioContext, m: Market, goes: Pick<CharacterHandle, 'id'>[], to: PlaceHandle) =>
+  ctx.as('gm', startExpedition, { campaignId: m.h.campaign.id, mode: 'wilderness', placeId: to.id, who: goes.map((c) => c.id) });
+/** The party leaves for a place, and one stays in the town. */
 export async function leaveWithout(ctx: ScenarioContext, m: Market, stays: CharacterHandle, to: PlaceHandle): Promise<void> {
-  await status(ctx, stays, 'archived');
-  await ctx.as('gm', startExpedition, { campaignId: m.h.campaign.id, mode: 'wilderness', placeId: to.id });
-  await status(ctx, stays, 'active');
+  const party = await ctx.stored('actors', { campaign_id: m.h.campaign.id, kind: 'pc', approval: 'approved', status: 'active' });
+  await leaveWith(ctx, m, party.flatMap((a) => (a.id === stays.id ? [] : [{ id: String(a.id) }])), to);
 }

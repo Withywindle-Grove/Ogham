@@ -1456,7 +1456,7 @@ export function createFakeDb(): FakeWorld {
     }
     // Like private.expedition_rules and private.refuse_downtime_under_way (#1589): no Undo leaves an expedition under way
     // in Downtime. An expedition this Undo marks undone is not under way.
-    // mirrors: private.expedition_rules from 20261225030000_fix_1589_downtime_undo_checks.sql
+    // mirrors: private.expedition_rules from 20270102001090_town_2254_start_with_who_goes.sql
     // mirrors: private.refuse_downtime_under_way from 20261225030000_fix_1589_downtime_undo_checks.sql
     const modeChange = changes.find((e) => e.target_table === 'campaigns' && 'mode' in ((e.before ?? {}) as Row));
     const modeThen = modeChange ? (modeChange.before as Row).mode : (tables.campaigns.find((c) => c.id === picked.campaign_id)?.mode ?? 'downtime');
@@ -2196,7 +2196,7 @@ export function createFakeDb(): FakeWorld {
     tables.actors.filter((a) => a.campaign_id === campaign && ['pc', 'hireling'].includes(String(a.kind ?? 'pc')) && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active');
   // The groups a players' read answers for, lowest first: those of the reader's characters in play, less one who stays in a
   // town while the party is away (#2245).
-  // mirrors: private.group_read_as from 20270102000180_town_2245_who_is_where.sql
+  // mirrors: private.group_read_as from 20270102001090_town_2254_start_with_who_goes.sql
   const groupsRead = (campaign: unknown, asPlayer: unknown): number[] =>
     [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, asPlayer) && !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
   // The groups that hear a send (M7 of the Scene build, private.keep_send_place): its character's, or each one in play.
@@ -2494,7 +2494,7 @@ export function createFakeDb(): FakeWorld {
   };
   // Travel (M5b step 1), like supabase/migrations/…_m5b_1_travel.sql: a travel row per group, paid in points; the
   // shortfall owed is paid first and the group arrives (its place moves on) when it's paid in full.
-  // mirrors: private.in_my_group from 20270102000180_town_2245_who_is_where.sql
+  // mirrors: private.in_my_group from 20270102001090_town_2254_start_with_who_goes.sql
   const inMyGroup = (campaign: unknown, group: number) =>
     tables.actors.some((a) => a.campaign_id === campaign && a.owner_user_id === me() && groupNumberOf(a.id) === group && !staysBehind(tables, a.id)) && isMemberOf(campaign);
   // Like the DM-C helpers (…_dm_c_955_dungeon_maps.sql): the reader's groups (the GM: group 1, or the one named), a
@@ -6853,23 +6853,29 @@ export function createFakeDb(): FakeWorld {
       changeRow('sessions', row, { ended_at: new Date().toISOString(), ended_by: me() }, tag);
       return copy(row);
     },
-    start_expedition: ({ campaign, mode_id, place_name }, tag) => beginExpedition(campaign, mode_id, place_name, null, tag),
+    start_expedition: ({ campaign, mode_id, place_name, who }, tag) => beginExpedition(campaign, mode_id, place_name, null, who, tag),
     // Start at a place picked by id (M8b slice 0).
-    start_expedition_at: ({ campaign, mode_id, place }, tag) => {
+    start_expedition_at: ({ campaign, mode_id, place, who }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       if (!place) return plain("That place isn't in this campaign.");
-      return beginExpedition(campaign, mode_id, null, place, tag);
+      return beginExpedition(campaign, mode_id, null, place, who, tag);
     },
   };
   /** The newest session by its start (the last made, on a tie), as the database orders them. */
   function latestSession(rows: Row[]): Row | undefined {
     return rows.reduce<Row | undefined>((best, r) => (!best || String(r.started_at) >= String(best.started_at) ? r : best), undefined);
   }
-  function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, tag: Tag): Result {
+  // mirrors: private.begin_expedition from 20270102001090_town_2254_start_with_who_goes.sql
+  function beginExpedition(campaign: unknown, mode_id: unknown, place_name: unknown, placeId: unknown, who: unknown, tag: Tag): Result {
     {
-      const made = madeBy('expeditions', tag);
-      if (made) return copy(tables.expeditions.find((x) => x.id === made.target_id));
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const made = madeBy('expeditions', tag);
+      if (made) {
+        const first = tables.expeditions.find((x) => x.id === made.target_id && x.campaign_id === campaign);
+        return first ? copy(first) : refused("You don't have permission to do that.");
+      }
+      const going = Array.isArray(who) ? who : null;
+      if (going?.length === 0) return raised('Pick who goes first.');
       if (tables.expeditions.some((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone)) return plain('An expedition is already under way. End it first.');
       const picked = placeId ? placeInCampaign(campaign, placeId) : undefined;
       if (placeId && !picked) return plain("That place isn't in this campaign.");
@@ -6883,7 +6889,7 @@ export function createFakeDb(): FakeWorld {
         ended_at: null,
         created_at: new Date().toISOString(),
         who_went: tables.actors
-          .filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && (a.status ?? 'active') === 'active')
+          .filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && (a.status ?? 'active') === 'active' && (!going || going.includes(a.id)))
           .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
           .map((a) => a.id),
         summary: null,
@@ -6894,6 +6900,8 @@ export function createFakeDb(): FakeWorld {
         version: 1,
       };
       if (typeof place_name === 'string' && place_name.trim().length > 200) return plain("A place's name is at most 200 characters.");
+      const cannotStay = going && inTowns.stayInTowns(campaign, going, tag);
+      if (cannotStay) return cannotStay;
       tables.expeditions.push(row);
       log('expeditions', null, structuredClone(row), tag);
       // No answer, and no called rest, outlives its expedition (#1517, #1662).
@@ -6908,9 +6916,12 @@ export function createFakeDb(): FakeWorld {
         const place: Row = { id: newId('place'), campaign_id: campaign, expedition_id: row.id, name: place_name.trim(), mode: row.mode, undone: false, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString() };
         tables.expedition_places.push(place);
         log('expedition_places', null, structuredClone(place), tag);
-        // Like the database (M5 step 11): the place is named for the campaign, and group 1 is there, hidden.
+        // Like the database (M5 step 11): the place is named for the campaign, and each group is there, hidden; with a
+        // list of who goes, each group that one of them is in.
         const known = picked ?? namePlace(campaign, String(place.name), tag);
-        putGroupAt(campaign, row.id, 1, known.id, tag);
+        const party = activeIn(campaign).filter((a) => (a.kind ?? 'pc') === 'pc');
+        const groups = going ? party.filter((a) => !staysBehind(tables, a.id)).map((a) => groupNumberOf(a.id)) : [1, ...tables.party_group_members.filter((m) => m.campaign_id === campaign).map((m) => Number(m.group_number))];
+        for (const group of [...new Set(groups)].sort((a, b) => a - b)) putGroupAt(campaign, row.id, group, known.id, tag);
       }
       setCampaignMode(campaign, 'adventure', tag);
       return copy(row);
