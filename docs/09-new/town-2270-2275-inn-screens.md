@@ -1,0 +1,2 @@
+- 2026-12-30 — [data] A room with a night not paid can be given up before dusk (`lodging.giveUpRoom`), by the character's own player or the GM; it takes and gives back no coins, and its Undo opens the room again until that day's dusk — Why: the approved picture M96 has the button, and no command did it — Claude — #2271
+- 2026-12-30 — [data] Who shares a room that is given up loses the share with the room, without a line or a reason, as with every room that ends — Why: one path for the end of a room, and a line would tell that somebody did not pay — Claude — #2270, #2271

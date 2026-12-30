@@ -8,7 +8,7 @@ import { TOWN_INN_COMMANDS } from './townInn.ts';
 import { LIFESTYLE_COMMANDS, LIVING_DAY, daySentence } from './townLifestyle.ts';
 import { STORED_COIN_COMMANDS } from './storedCoins.ts';
 import { TOWN_LEFT_ITEM_COMMANDS } from './townLeftItems.ts';
-import { NIGHT, nightSentence, payNight } from './townNights.ts';
+import { giveUpRoom, NIGHT, nightSentence, payNight } from './townNights.ts';
 import { answerLeaving, LEFT_TOWN, leftSentence } from './townLeaving.ts';
 import { SHOP_ASK_COMMANDS } from './townOrders.ts';
 import { WAKING_COMMANDS } from './townHeal.ts';
@@ -30,6 +30,7 @@ export function registerRequests(registry: CommandRegistry): void {
   for (const command of MONEY_CHANGER_COMMANDS) registry.register(command);
   for (const command of TOWN_INN_COMMANDS) registry.register(command);
   registry.register(payNight);
+  registry.register(giveUpRoom);
   for (const command of LIFESTYLE_COMMANDS) registry.register(command);
   for (const command of REST_COMMANDS) registry.register(command);
   for (const command of WAKING_COMMANDS) registry.register(command);

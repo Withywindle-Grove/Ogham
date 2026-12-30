@@ -18,6 +18,8 @@
 // mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.town_dawn from 20270102001120_town_2273_rest.sql
 // mirrors: public.pay_town_night from 20270102000570_town_2271_dawn.sql
+// mirrors: public.give_up_town_room from 20270102001440_town_2271_give_up_room.sql
+// mirrors: private.town_room_given_up_undone from 20270102001440_town_2271_give_up_room.sql
 // mirrors: private.town_night_sum from 20270102000570_town_2271_dawn.sql
 // mirrors: public.town_nights_due from 20270102000570_town_2271_dawn.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
@@ -62,6 +64,9 @@ export interface NightParts<Tag> {
   /** private.pay_service. */
   payFor(guest: Row, command: string, row: Row, seen: unknown, times: number, said: Row, tag: Tag): { reason: string } | { refusal: Result };
   paidBefore(tag: Tag): unknown;
+  givenUpBefore(tag: Tag): unknown;
+  /** private.begin_coin_action's own refusal: a request with no id. */
+  untagged(tag: Tag, command: string): Result | null;
   /** Writes a change of a row, or a new row (`patch` null), and its line of the log. */
   write(table: 'town_nights' | 'lifestyle_days' | 'town_rooms' | 'purses' | 'campaigns', row: Row, patch: Row | null, tag: Tag, as: LineAs): void;
   allOrNothing(run: () => Result): Result;
@@ -234,6 +239,9 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
   /** Why the Undo of a payment does not open a night or a day again, if it does not (private.town_night_rules, private.lifestyle_day_rules). */
   const payUndoRefusal = (changes: readonly Row[]): string | null => {
     const shut = changes.some((e) => {
+      // private.town_room_given_up_undone, and private.town_room_rules: another room was taken since.
+      const given = e.type === 'lodging.giveUpRoom' ? tables.town_rooms!.find((r) => r.id === e.target_id) : undefined;
+      if (given) return liveRooms(given.campaign_id).some((r) => r.actor_id === given.actor_id && r !== given) || next(given.campaign_id, Number(given.ended_seconds), 'dusk') <= parts.clock(given.campaign_id);
       const day = e.target_table === 'lifestyle_days' && (e.before as Row | null)?.what === 'due' ? days().find((d) => d.id === e.target_id) : undefined;
       if (day) return day.undone === true || next(day.campaign_id, Number(day.at_seconds), 'dusk') <= parts.clock(day.campaign_id);
       const night = e.target_table === 'town_nights' && (e.before as Row | null)?.what === 'due' ? nights().find((n) => n.id === e.target_id) : undefined;
@@ -260,7 +268,24 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
     return { data: done.map((n) => String(n.id)).sort()[0], error: null };
   };
 
+  const giveUp = ({ campaign, actor, room: id }: Row, tag: Tag): Result => {
+    const guest = parts.guestOf(campaign, actor);
+    if (!guest) return denied;
+    const before = parts.givenUpBefore(tag);
+    if (before) return { data: before, error: null };
+    const untagged = parts.untagged(tag, 'lodging.giveUpRoom');
+    if (untagged) return untagged;
+    const room = liveRooms(campaign).find((r) => r.id === id && r.actor_id === actor);
+    if (!room || !sumOf(room.id)) return no('No night is due for that room now. Nothing changed.', 'GR427');
+    if (!inTown(room)) return no(`${String(guest.name)} isn't in that town.`);
+    parts.write('town_rooms', room, { ended_by: 'left', ended_seconds: parts.clock(campaign), updated_at: new Date().toISOString() }, tag, {
+      type: 'lodging.giveUpRoom', reason: JSON.stringify({ gaveUp: { who: actor, name: String(room.name).slice(0, 120) } }),
+    });
+    return { data: room.id, error: null };
+  };
+
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
+    give_up_town_room: (args, tag) => parts.allOrNothing(() => giveUp(args, tag)),
     set_dawn_and_dusk: ({ campaign, dawn, dusk }, tag) => {
       if (!parts.isGm(campaign)) return denied;
       const row = tables.campaigns!.find((c) => c.id === campaign)!;

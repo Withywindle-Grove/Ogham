@@ -85,6 +85,12 @@ describe('the log of a night', () => {
     expect(line('lodging.payNight', { what: 'due' }, { what: 'paidLate' }, told)).toBe('You paid the night due for Wren: Reed bed (3 heron).');
     expect(line('event.undo', { what: 'paidLate' }, { what: 'due' }, null, { revertsEventId: 'late' })).toBe('You undid paying the night due.');
   });
+  // Purpose: the log says whose room was given up and why it matters: a night in it was not paid.
+  it('says a room given up, and little when its record can not be read', () => {
+    const told = { gaveUp: { who: 'wren', name: 'Reed bed' } };
+    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'left' }, told, { targetTable: 'town_rooms' })).toBe('You gave up a room for Wren, with a night not paid: Reed bed.');
+    expect(line('lodging.giveUpRoom', { ended_by: null }, { ended_by: 'left' }, null, { targetTable: 'town_rooms' })).toBe('You gave up a room for a character, with a night not paid: a room.');
+  });
   it("says the GM's hours, and that they were taken away", () => {
     const hours = { settings: { dawnAndDusk: { dawn: 18000, dusk: 72000 } } };
     const said = (before: object, after: object) => line('time.setDawnAndDusk', before as never, after as never, null, { targetTable: 'campaigns' });

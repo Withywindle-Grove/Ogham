@@ -1098,7 +1098,7 @@ beforeAll(async () => {
       // #2271: a night of that bunk, not paid at dawn.
       const { payer, roomId } = await this.freshSharedRoom(who, false);
       must(await world.admin.from('town_nights').insert({ campaign_id: payer.campaignId, room_id: roomId, actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
-      return { buyer: payer, price: { heron: 0 } };
+      return { buyer: payer, price: { heron: 0 }, roomId };
     },
     async freshDueDay(who) {
       // #2275: a day of living in that town, not paid at dawn.

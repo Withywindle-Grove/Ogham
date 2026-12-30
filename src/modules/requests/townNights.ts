@@ -1,5 +1,5 @@
-// The nights of a room in a town (#2271; docs/specs/town.md, TWN11; L9; the migration …_town_2271_dawn.sql). Data and logic
-// only: the notice (M96) comes in a thread of its own.
+// The nights of a room in a town (#2271; docs/specs/town.md, TWN11; L9; the migrations …_town_2271_dawn.sql and
+// …_town_2271_give_up_room.sql). Data and logic only: the notice (M96) is a screen of its own.
 //   * The database counts and takes a night's price at each dawn that the clock passes, however the clock moves.
 //   * A room by the day whose price the purse can't pay keeps the night due: paid before dusk, or the room is lost.
 //   * What is due is the character's player's and the GM's to read. One who shares the room reads only that it is over.
@@ -71,5 +71,24 @@ export const payNight = defineCommand({
     if (!error) return ok({ bought: true, nightId: data });
     const why = notBought(error);
     return why ? ok(why) : fromError(error);
+  },
+});
+
+/** Gives up the room whose night is due, before dusk. No coin moves; who shares it is out of it too. */
+export const giveUpRoom = defineCommand({
+  name: 'lodging.giveUpRoom',
+  describe: ({ events }, { by, names, named }) => {
+    const told = events.map(({ reason }) => sentIn(reason).gaveUp).find(isRecord) ?? {};
+    return by(`gave up a room for ${named(names.characters, told.who, 'a character')}, with a night not paid: ${typeof told.name === 'string' ? told.name : 'a room'}`);
+  },
+  describeUndo: undone('lodging.giveUpRoom', 'undid giving up a room'),
+  undo: [],
+  log: 'simple',
+  target: ({ guest }: { guest: Buyer; roomId: string }) => guest,
+  allowed: (user, guest) => isGm(user, guest.campaignId) || (isMember(user, guest.campaignId) && guest.ownerUserId === user.id),
+  wrote: (_input, row: string) => ({ table: 'town_rooms' as const, id: row }),
+  run: async (db, _user, { guest, roomId }): Promise<CommandResult<string>> => {
+    const { data, error } = await db.rpc('give_up_town_room', { campaign: guest.campaignId, actor: guest.id, room: roomId });
+    return error ? fromError(error) : ok(data);
   },
 });

@@ -412,12 +412,12 @@ describe('the stand-in mirrors check', () => {
   // #1827, the seven of #1825 and the three of #1826; the Pack tab's: the two of #1871, the three of #1872, the nine of
   // #1869, the nine of #1870, #1828's one among them, and the two of #2229; the two of #2318 and #2336; the two of #2367;
   // #2429's one; the two of #2505; the fifteen of #2487; #1862's one; #2425's one; #2426's one; #2438's one; #2432's one;
-  // #2462's two; and the town's: the four of #2243, the two of #2244, the nine of #2257, the thirteen of #2245, the six of #2247, the ten of #2259, the two of #2251, the seven of #2266, the eleven of #2269, the eight of #2264, the eight of #2270, the thirteen of #2271, the seventeen of #2275, the eleven of #2265, the three of #2254, the sixteen of #2268, the thirteen of #2261, the seventeen of #2273, the four of #2262, the four of #2246, the two of #2255, the six of #2274, the nine of #2272, the fifteen of #2263, the twelve of #2252, #2248's one, the nine of the middle repairs, #2250's one, the three of #2277 and the eleven of #2680), so the real-stand-in test above is not passing on fewer; a marker
+  // #2462's two; and the town's: the four of #2243, the two of #2244, the nine of #2257, the thirteen of #2245, the six of #2247, the ten of #2259, the two of #2251, the seven of #2266, the eleven of #2269, the eight of #2264, the eight of #2270, the thirteen of #2271, the seventeen of #2275, the eleven of #2265, the three of #2254, the sixteen of #2268, the thirteen of #2261, the seventeen of #2273, the four of #2262, the four of #2246, the two of #2255, the six of #2274, the nine of #2272, the fifteen of #2263, the twelve of #2252, #2248's one, the nine of the middle repairs, #2250's one, the three of #2277, the eleven of #2680 and the two of giving up a room (#2271)), so the real-stand-in test above is not passing on fewer; a marker
   // added or taken away changes this count on purpose.
-  it('finds all 601 of the real stand-in\'s markers', () => {
+  it('finds all 603 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(601);
+    expect(found).toHaveLength(603);
   });
 });

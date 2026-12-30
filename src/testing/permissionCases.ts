@@ -64,7 +64,7 @@ import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
 import { healInTown, prepareInTown } from '../modules/requests/townHeal.ts';
 import { endRest, restHere, setRestEnd } from '../modules/requests/townRest.ts';
 import { answerLeaving, type LeavingAnswer } from '../modules/requests/townLeaving.ts';
-import { payNight } from '../modules/requests/townNights.ts';
+import { giveUpRoom, payNight } from '../modules/requests/townNights.ts';
 import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
 import { payForService } from '../modules/requests/townServices.ts';
 import { collectLeftItem, leaveItem, refuseLeftItem, setReady, type LeaveAsk, type LeftRef } from '../modules/requests/townLeftItems.ts';
@@ -330,7 +330,7 @@ export interface CaseWorld {
   /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
   freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
   /** That bunk again, with a night of it due (#2271), which costs nothing. */
-  freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
+  freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'> & { roomId: string }>;
   /** A character in a town whose setting has the way of living 'modest', with a day of it due (#2275). */
   freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
   /** A character in the middle of a full day of rest in that town (#2273). */
@@ -2189,6 +2189,17 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pay the night due for another player's character", 'playerA', payNight, (w) => w.freshDueNight('ash'), false),
   rule("an outsider can't pay the night due for a character", 'outsider', payNight, (w) => w.freshDueNight('wren'), false),
   rule("the GM can pay the night due for a player's character", 'gm', payNight, (w) => w.freshDueNight('ash'), true),
+  ...([
+    ["a player can give up their own character's room with a night not paid", 'playerA', 'wren', true],
+    ["a player can't give up the room of another player's character", 'playerA', 'ash', false],
+    ["an outsider can't give up a character's room", 'outsider', 'wren', false],
+    ["the GM can give up the room of a player's character", 'gm', 'ash', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, giveUpRoom, async (w) => {
+      const { buyer: guest, roomId } = await w.freshDueNight(of);
+      return { guest, roomId };
+    }, may),
+  ),
   // How a character lives, and a day of it that is due (#2275): their player's, and the GM's.
   ...([
     ['a player can', 'playerA', 'wren', 'their own character', true],
