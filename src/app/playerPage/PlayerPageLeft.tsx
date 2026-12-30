@@ -116,9 +116,11 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
             {pinned.length > 0 && items(pinned, {})}
           </section>
         )}
+        {/* With nothing to light the tile needs the pack read: a refused read is no empty pack. */}
         {lightPlace &&
           answered &&
           light.light !== undefined &&
+          (block || pack) &&
           createPortal(
             <>
               {lightAlone && items([lightAlone], { sheetOnly: lightAlone.id, sheetAlone: true })}
