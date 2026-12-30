@@ -5,8 +5,8 @@
 //   2. With a long character's name and a long player's name (?view=long), at 375 px, ⋯ never sits alone on a line: it
 //      shares its line with the last door, Scene; and the name and the player's line wrap beside the portrait, never
 //      under it (M3b).
-//   3. ⋯ opens Edit, Give to a player and Remove; Remove opens its panel under the long-named row; Give to a
-//      player… opens its sheet, which keeps its own form.
+//   3. ⋯ opens Edit, Give to a player, Remove character and Remove player (#2453); Remove character opens its panel under
+//      the long-named row; Give to a player… opens its sheet, which keeps its own form.
 //   4. The page has no sideways scrolling, no text under 14 px, no small targets and no serious accessibility problem,
 //      closed, with ⋯ open, and with the Remove panel open.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -67,17 +67,17 @@ for (const size of [
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
 
-      // ⋯ open: Edit, Give to a player, Remove.
+      // ⋯ open: Edit, Give to a player, Remove character, Remove player.
       await rowOf(page, LONG).getByRole('button', { name: `More for ${LONG}` }).click();
       const menu = page.locator('.more-menu__panel');
       await expect(menu).toBeVisible();
-      expect(await menu.getByRole('button').allTextContents()).toEqual(['Edit', 'Give to a player', 'Remove']);
+      expect(await menu.getByRole('button').allTextContents()).toEqual(['Edit', 'Give to a player', 'Remove character', 'Remove player']);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-row-menu-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
 
-      // Remove from ⋯: today's panel under the long-named row.
-      await menu.getByRole('button', { name: 'Remove' }).click();
+      // Remove character from ⋯: today's panel under the long-named row.
+      await menu.getByRole('button', { name: 'Remove character' }).click();
       const panel = rowOf(page, LONG).getByRole('group', { name: `Remove ${LONG}` });
       await expect(panel).toBeVisible();
       await page.screenshot({ path: `test-results/layout-screens/gm-view-row-remove-${size.width}-${scheme}.png`, fullPage: true });

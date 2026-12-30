@@ -104,7 +104,7 @@ const QUAY_STEPS = {
  * seasonal weather the players roll) and an invented harbour whose own check stands in on every move. A session runs
  * and the expedition is under way. `hideExploration` marks the rules set's exploration GM-only.
  */
-async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wade'; rules?: boolean; rushlights?: boolean; reedLamps?: boolean; oilLamps?: boolean } = {}) {
+async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wade'; rules?: boolean; rushlights?: boolean; reedLamps?: boolean; oilLamps?: boolean; noWeather?: boolean } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -194,10 +194,15 @@ async function table(options: { hideExploration?: boolean; mode?: 'creep' | 'wad
   };
   entry('pack-fen', 'rulesSet', 'fen-rules', 'Fen rules', {
     seasons: [{ id: 'spring', name: 'Spring' }],
-    weather: {
-      tables: { spring: 'spring-sky' },
-      tags: { wet: { name: 'Wet', note: 'Lighting a campfire is hard' } },
-    },
+    // `noWeather` (#2357): a setting with no weather rules.
+    ...(options.noWeather
+      ? {}
+      : {
+          weather: {
+            tables: { spring: 'spring-sky' },
+            tags: { wet: { name: 'Wet', note: 'Lighting a campfire is hard' } },
+          },
+        }),
     ...(options.hideExploration ? {} : { exploration }),
   });
   // A section the pack marks GM-only is kept apart on import, where players can't read it (07, GM-only sections).
@@ -555,6 +560,26 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
   const LIGHT_TILE = '.scene-fact--light';
   const lightTile = () => screen.getByRole('group', { name: 'Scene facts' }).querySelector<HTMLElement>(LIGHT_TILE)!;
   const logged = (type: string) => world.tables.events.some((e) => e.type === type);
+
+  // Purpose (#2357, F58): with a light lit, outside by day the top row has the weather and the Light; in a dungeon it
+  // has the Light and no weather. In a campaign with no weather rules it has the Light alone in both.
+  it.each([
+    ['wade', 'with weather rules', ['To roll', 'Light']],
+    ['creep', 'with weather rules', ['Light']],
+    ['wade', 'with no weather rules', ['Light']],
+    ['creep', 'with no weather rules', ['Light']],
+  ] as const)('with a light lit, the %s mode’s top row %s says %j', async (mode, rules, words) => {
+    const { sam, wren, tag } = await table({ mode, rules: true, rushlights: true, noWeather: rules === 'with no weather rules' });
+    world.signInAs(sam);
+    await world.db
+      .rpc('light_light' as never, { actor: wren, line: 'line-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never)
+      .setHeader('x-grimoire-command', tag('light.light'));
+    await openScene(sam);
+    await pageFactsIn();
+    await waitFor(() => expect(document.querySelector('.marching .party-circle svg')).not.toBeNull());
+    const top = document.querySelector('.players-page__area[data-area="top"]')!;
+    await waitFor(() => expect([...top.querySelectorAll('.raised-tile__word')].map((w) => w.textContent)).toEqual(['No caller', ...words]));
+  });
 
   // Purpose (SB17): a player with no light in the pack is told so, and no row is offered.
   it('says there is nothing to light', async () => {

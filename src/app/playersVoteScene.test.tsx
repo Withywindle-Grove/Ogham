@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // The vote on the players' Scene (scene-build SB15; #1686; page 97, 97-P5, 97-P8, 97-P24, 97-P28, 97-P29), on the whole
 // player's screen against the stand-in database. Invented names only. What it checks, in plain words:
-//   1. the caller's player calls a vote from the Caller tile: their tile says what to do, Yay is theirs and the other two
-//      say why not; Undo, from the toast or from another device, takes the vote away;
-//   2. anyone else's tap on Vote says who can, and sends nothing; so does a second vote while one is open;
+//   1. a player calls a vote from the Caller tile: their tile says what to do, Yay is theirs and the other two say why
+//      not; Undo, from the toast or from another device, takes the vote away;
+//   2. any player may, the party's caller or not, with a caller or without, for the group of their page (#2495); a
+//      second vote while one is open is refused in words;
 //   3. another player reads who asks, is told under "!", votes by one tap and changes it, on this device and in the
 //      database;
 //   4. secret (hard rule 5): no count, and no other player's name or ballot, is on the page or in what is sent to it;
-//   5. the last ballot ends it: the result is a notice, put away like the others, and its row opens nothing;
+//   5. the last ballot ends it: the result is a notice, put away like the others, from its tile or its row in the menu;
 //   6. at 0:00 the buttons stay and say that the vote has ended;
 //   7. in the GM's view of a player nothing says whether they voted, and a tap says whose it is; the GM's own Scene has none;
 //   8. the GM's pause and go on show here, and the runes share out the length that the GM set (#1666).
@@ -175,25 +176,74 @@ describe('the caller calls (1; 97-P5, 97-P28)', () => {
 });
 
 describe('who may call (2)', () => {
-  // Purpose (acceptance): another player's tap says who can, and nothing goes to the database.
-  it('another player’s tap says that only the caller can', async () => {
+  // Purpose (#2495): a player who is not the caller calls a vote by the same tap: it is theirs, with Yay given.
+  it('a player who is not the caller calls one', async () => {
     callerIs(moss);
     const user = await openScene();
-    const sent = vi.spyOn(world.db, 'rpc');
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByText('Only the caller can call a vote.')).toBeTruthy();
-    expect(sent.mock.calls.map(([name]) => String(name))).not.toContain('call_scene_vote');
+    expect(pressed(await tile(MINE))).toEqual(['Yay']);
+    expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, state: 'open' }]);
+    expect(ballotOf(tess)).toBeNull();
+  });
+
+  // Purpose (#2495): the party needs no caller for a vote.
+  it('a player calls one while the party has no caller', async () => {
+    callerIs(null);
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    await tile(MINE);
+    expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, state: 'open' }]);
+  });
+
+  // Purpose (#2495): in a split party a player calls it for the group of their own character, not of the party's caller.
+  it('is for the player’s own group, not the caller’s', async () => {
+    callerIs(moss);
+    world.tables.party_group_members.push(...[brannoch, moss].map((actor_id, i) => ({ campaign_id: campaign, actor_id, group_number: i === 0 ? 2 : 1 })));
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    await waitFor(() => expect(world.tables.scene_votes).toMatchObject([{ called_by: sam, group_number: 2 }]));
+    expect(world.tables.scene_ballots.map((b) => b.player_user_id)).toEqual([sam]);
+  });
+
+  // Purpose (#2495; hard rule 5): Tess has characters in both groups, and group 2 votes. Sam, in group 1 alone, may not
+  // know of that vote: his own call goes through.
+  it('another group’s open vote, which he may not read, does not stop him', async () => {
+    callerIs(moss);
+    const heron = world.addCharacter(campaign, 'Heron', { ownerId: tess, approval: 'approved' });
+    const reed = world.tables.actors.find((a) => a.name === 'Reed')!.id;
+    world.tables.party_group_members.push(...[brannoch, moss, heron, reed].map((actor_id, i) => ({ campaign_id: campaign, actor_id, group_number: i < 2 ? 1 : 2 })));
+    const theirs = await meanwhile(ana, sam, () => runCommand(registry, world.db, as(ana), callSceneVote, { campaignId: campaign, caller: { id: String(reed), campaignId: campaign, ownerType: 'user', ownerUserId: ana, approval: 'approved', archived: false } }));
+    expect(theirs).toMatchObject({ ok: true, value: { group: 2, result: null } });
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    await tile(MINE);
+    expect(world.tables.scene_votes).toMatchObject([{ group_number: 2, state: 'open' }, { called_by: sam, group_number: 1, state: 'open' }]);
+  });
+
+  // Purpose (#2495): one vote at a time for a group, also for a player who joined it after the call and has no ballot in it.
+  it('his own group’s open vote refuses a second, though he joined after the call', async () => {
+    world.tables.party_group_members.push({ campaign_id: campaign, actor_id: brannoch, group_number: 2 });
+    await tessCalls();
+    world.tables.party_group_members.pop();
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    expect(await screen.findByText('A vote is open already.')).toBeTruthy();
+    expect(world.tables.scene_votes).toHaveLength(1);
+    expect(ballotOf(sam)).toBeUndefined();
+  });
+
+  // Purpose (#2495; hard rule 10): a player whose character waits for the GM's approval has no group to call it for, and
+  // the tap says what they need.
+  it('a player with no character in play reads why not', async () => {
+    callerIs(moss);
+    world.tables.actors.find((a) => a.id === brannoch)!.approval = 'pending';
+    const user = await openScene();
+    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
+    expect(await screen.findByText('You can call a vote once you have a character in play.')).toBeTruthy();
     expect(world.tables.scene_votes).toEqual([]);
   });
 
-  it('with no caller it says that the GM chooses one', async () => {
-    const user = await openScene();
-    await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByText('Only the caller can call a vote.')).toBeTruthy();
-    expect(screen.getByText('The GM chooses a caller.')).toBeTruthy();
-  });
-
-  it('one vote at a time: the caller’s second tap says that one is open', async () => {
+  it('one vote at a time: a second tap says that one is open', async () => {
     callerIs(brannoch);
     const user = await openScene();
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
@@ -257,8 +307,8 @@ describe('another player answers (3, 4; 97-P24)', () => {
 
 describe('the result (5; 97-P8)', () => {
   // Purpose: the last ballot, this device's own, ends the vote at once; its result is one line with ✕, which puts it
-  // away under Notices, where its row opens nothing.
-  it('takes the tile’s place, is put away, and stands in the menu', async () => {
+  // away for good (#2372).
+  it('takes the tile’s place, and is put away for good', async () => {
     await tessCalls();
     await votes(ana, 'nay');
     const user = await openScene();
@@ -271,10 +321,23 @@ describe('the result (5; 97-P8)', () => {
     await user.click(result.getByRole('button', { name: 'Put away: Proposition fails! Do better.' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Proposition fails! Do better.' })).toBeNull());
     expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, kind: 'vote', about: world.tables.scene_votes[0]!.id }]);
-    await user.click(await screen.findByRole('button', { name: 'Notices, 1 waiting' }));
+    await openTab(user, 'Player');
+    expect(await screen.findByRole('button', { name: 'Notices' })).toBeTruthy();
+  });
+
+  // Purpose (#2372): in the Player tab's menu the result is all in its row, so the row's tap puts it away.
+  it('is put away by its row in the menu', async () => {
+    await tessCalls();
+    await votes(ana, 'nay');
+    const user = await openScene();
+    await user.click((await tile(THEIRS)).getByRole('button', { name: 'Nay' }));
+    await screen.findByRole('group', { name: 'Proposition fails! Do better.' });
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Notices, 1 new' }));
     const menu = within(await screen.findByRole('dialog', { name: 'Notifications' }));
-    expect(menu.getByText('Proposition fails! Do better.')).toBeTruthy();
-    expect(menu.queryByRole('button', { name: /Proposition/ })).toBeNull();
+    await user.click(menu.getByRole('button', { name: 'Put away: Proposition fails! Do better.' }));
+    expect(await menu.findByText('Nothing new.')).toBeTruthy();
+    await waitFor(() => expect(world.tables.player_marks).toMatchObject([{ player_user_id: sam, kind: 'vote', undone: false }]));
   });
 
   // Purpose: ended by another player's ballot, the result comes here live.
@@ -354,7 +417,7 @@ describe('the GM (7)', () => {
     expect(await screen.findByRole('dialog', { name: 'Only Sam can vote here' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByRole('dialog', { name: 'Only the caller can call a vote' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Only Sam can call a vote here' })).toBeTruthy();
     expect(ballotOf(sam)).toBe('nay');
     expect(world.tables.scene_votes).toHaveLength(1);
   });

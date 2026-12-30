@@ -136,14 +136,11 @@ export function languagesPlan(input: {
 /** A language row's name (cs-6): the range first when it's rolled ("2–3 · Reedspeak"), as kit rolls read. */
 export const languageRowName = (language: LanguageChoice): string => (language.range ? `${language.range}: ${language.name}` : language.name);
 
-/** A range in words for a numbered row (final drafts D): "2 to 3", "4". */
-export const rangeInWords = (range: string): string => range.replace('–', ' to ');
-
 /**
- * A rolled language's line (final drafts D, mockup creation/final/04): the die's number first, then its blurb ("2 to 3.
+ * A rolled language's line (final drafts D, mockup creation/final/04): the die's number first, then its blurb ("2–3.
  * The common speech of the folk"); a chosen-only one is its blurb alone.
  */
-export const numberedBlurb = (range: string, blurb: string): string => (range ? `${rangeInWords(range)}.${blurb ? ` ${blurb}` : ''}` : blurb);
+export const numberedBlurb = (range: string, blurb: string): string => (range ? `${range}.${blurb ? ` ${blurb}` : ''}` : blurb);
 
 /**
  * The picks the GM approves specially (cs-6, rc-5: a soft `learnableBy`, "with the GM's leave"): one per such language

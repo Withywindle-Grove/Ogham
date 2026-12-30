@@ -26,15 +26,15 @@ const rules = new Map([['fen:years', 'Growing older']]);
 const at = (...pins: Pin[]) => pinnedAtRight(pins, parts, pages, [{ name: 'Steady flame', uses: 1 }, { name: 'Turn the drowned', ownAct: true }], rules);
 
 describe('the tiles pinned at the right (#1837)', () => {
-  // Purpose: each kind's words: a skill its percent alone, an ability and a rule the name, a detail its words; in the
+  // Purpose: each kind's words: a skill its check (#2532), an ability and a rule the name, a detail its words; in the
   // player's order.
   it('says each kind’s words, in the player’s order', () => {
     const tiles = at({ kind: 'reference', key: 'fen:years' }, { kind: 'detail', key: 'languages' }, { kind: 'trait', key: 'Oath of light' }, { kind: 'skill', key: 'hark' });
-    expect(tiles.map(({ name, percent, words }) => ({ name, percent, words }))).toEqual([
-      { name: 'Growing older', percent: undefined, words: undefined },
-      { name: 'Tongues', percent: undefined, words: 'Marsh, Old Reed' },
-      { name: 'Oath of light', percent: undefined, words: undefined },
-      { name: 'Hark', percent: '33%', words: undefined },
+    expect(tiles.map(({ name, check, words }) => ({ name, check: check?.shown, words }))).toEqual([
+      { name: 'Growing older', check: undefined, words: undefined },
+      { name: 'Tongues', check: undefined, words: 'Marsh, Old Reed' },
+      { name: 'Oath of light', check: undefined, words: undefined },
+      { name: 'Hark', check: '2-in-6', words: undefined },
     ]);
   });
 

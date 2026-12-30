@@ -1517,7 +1517,7 @@ function SheetView({
   const skills = skillsOf(
     figures.filled,
     figures.klass,
-    figures.notes,
+    figures.skillTargets,
     rulesSets,
     { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
   );
@@ -2231,10 +2231,10 @@ function SheetView({
       {skillsNote && <p className="reading auth__meta">{skillsNote}</p>}
       <RowList dotted>
         {skills.map((s) => {
-          const tag = s.byRace ? raceWord : s.raceNote || undefined;
+          const tag = s.byRace ? raceWord : s.atTimes?.map((t) => `${t.shown} when ${t.when}`).join("; ");
           // ch-1 (frame P1 of december/14): the chevron, as the row opens the skill's sheet, and the die's glyph
           // beside the odds when the odds say which die (2-in-6 on a d6; a percentage on d100). A skill rolled the
-          // target or higher on one die reads "5+ on", the glyph, "d6", the glyph inside the figure (tfs-3; row C14).
+          // target or higher on one die reads "5+ on", the glyph, "1d6", the glyph inside the figure (tfs-3; row C14).
           const sides = s.chance?.sides;
           const target = targetFigure(s.shown, sides);
           return (
@@ -2840,7 +2840,6 @@ function SheetView({
         skill={skill}
         roll={skillRoll(skill.code)}
         classAt={classAt}
-        raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
         expertise={expertiseOf(skill)}
         source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
       />

@@ -122,7 +122,7 @@ function SpellRow({ view }: { view: PinnedSpellView }) {
       line={line}
       marks={marks}
       said={line.startsWith(state) ? '' : state}
-      act={{ icon: 'magic-palm', word: 'Cast', name: `Cast ${name}`, onAct: onCast }}
+      act={onCast && { icon: 'magic-palm', word: 'Cast', name: `Cast ${name}`, onAct: onCast }}
       onOpen={onOpen}
     />
   );

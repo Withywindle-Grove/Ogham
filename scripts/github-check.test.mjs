@@ -42,7 +42,7 @@ describe('where the trial applies', () => {
   // with its numbered ticket branches and no other loop's (scene-advance, scene-pack) nor the old branch
   // town-settlement. Another loop needs an edit here.
   it('names the Player tab, the Scene, its speed, the Magic tab and the town at most', () => {
-    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', town: 'town-2241-pack-fields' };
+    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles', 'scene-speed': 'scene-2301-page', 'magic-tab': 'magic-tab-1002-cast-statuses', town: 'town-2241-pack-fields', 'scene-repairs': 'scene-2355-links-open', 'text-marks': 'scene-2365-text-marks' };
     for (const loop of Object.keys(TRIAL_LOOPS)) {
       expect(Object.keys(tickets)).toContain(loop);
       expect(branchRole(loop)).toBe('loop');

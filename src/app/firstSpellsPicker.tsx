@@ -14,7 +14,9 @@ import {
   firstSpellsProblem,
   fromWords,
   groupCount,
+  knownAlreadyYours,
   knownGroupTitle,
+  knownOnTable,
   knownShortWhat,
   learnedAllYours,
   learnedOptions,
@@ -31,12 +33,11 @@ import {
   type FirstSpellsPicks,
   type FirstSpellsPlan,
   type LearnKey,
-  type RollGroup,
   type RollRow,
   type SpellChoice,
 } from '../modules/characters/firstSpells.ts';
-import { BookTapTable, EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
-import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
+import { EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
+import { LaterTable, RolledTable } from './SpellRollTables.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -112,11 +113,15 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
   const readable = plan.rolls.filter((g) => !g.unreadable && g.rows.length > 0);
   const oneOfMany = !!onReturn && readable.length === 1 && !plan.choose && !plan.cantrips && plan.learned.length === 0;
 
+  // The known group on the class's own roll table (#2379); with one to roll, the latest tap wins, as on the first roll.
+  const knownTable = knownOnTable(plan);
+
   function tap(group: Group, key: string) {
-    const problem = tapProblem(plan, picks, group, key);
+    const from = group === 'cantrips' && knownTable && plan.cantrips?.count === 1 && !isPicked(group, key) ? { ...picks, cantrips: [] } : picks;
+    const problem = tapProblem(plan, from, group, key);
     if (problem) return refuse(problem);
     if (group === 'given') return;
-    const next = tapped(picks, group, key);
+    const next = tapped(from, group, key);
     onPicks(next);
     // Pick → Next (ct-1): the book is written and the walk goes on, with "<row> picked · Undo".
     if (oneOfMany && group === 'roll' && next.rolled[readable[0]!.tableId] === key && !firstSpellsProblem(plan, next) && !busy) {
@@ -255,6 +260,18 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     };
   };
 
+  // The known group's rows on the class's own roll table (#2379): a tap marks the power for the later level.
+  const knownRow = (r: RollRow): BookTapRow => {
+    const spell = r.spells[0]!;
+    return {
+      ...tableRow(r.tableId, r),
+      line: knownAlreadyYours(plan, picks, spell.id) ? 'Already yours: roll again' : spell.blurb,
+      picked: isPicked('cantrips', spell.id),
+      onPick: () => tap('cantrips', spell.id),
+      onOpen: () => setOpened({ group: 'cantrips', key: spell.id }),
+    };
+  };
+
   // A group's rows, filtered by its search field when it has one.
   const searched = (group: PickKey, options: SpellChoice[]): ReactNode => {
     const q = (query[group] ?? '').trim().toLowerCase();
@@ -331,7 +348,8 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
             g.rows.length > 0 && <RolledTable key={`roll:${g.tableId}`} heading={plan.fromKindred ? `From your ${g.from}` : null} group={g} rows={g.rows.map((r) => tableRow(g.tableId, r))} />
           ),
         )}
-        {plan.cantrips && (
+        {plan.cantrips && knownTable && <LaterTable heading={fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
+        {plan.cantrips && !knownTable && (
           <PickGroup title={fromWords(plan, 'class', knownGroupTitle(plan, title))} meta={emptyLevel(plan.cantrips) ? undefined : groupCount(picks.cantrips.length, plan.cantrips.count)}>
             {emptyLevel(plan.cantrips) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.cantrips, knownWord) && <p className="creation-group__line">{shortLevelWords(plan.cantrips, knownWord)}</p>}{searched('cantrips', plan.cantrips.options)}</>}
           </PickGroup>
@@ -375,17 +393,3 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
 
 /** "1–2 · Glimmer": the range first (cr-13). */
 const rowName = (r: RollRow) => [r.range, r.result || r.spells.map((s) => s.name).join(', ')].filter(Boolean).join(': ');
-
-/**
- * A rolled group (dec-10 E; pictures 20-E1, 20-E2): whose it is when a kindred grants magic ("From your kindred"; the
- * table's own name is on its bar, so it is not said twice), the Roll row, then the table in the book's style.
- */
-function RolledTable({ heading, group, rows }: { heading: string | null; group: RollGroup & { unreadable?: false; die: string; name: string; column: string }; rows: BookTapRow[] }) {
-  const body = (
-    <>
-      <DieRoll die={dieOf(group.die)}>{`Roll ${group.die || 'the dice'}, then tap the row.`}</DieRoll>
-      <BookTapTable title={group.name} die={group.die} column={group.column} label={group.name} rows={rows} />
-    </>
-  );
-  return heading ? <PickGroup title={heading}>{body}</PickGroup> : <div className="pick-group">{body}</div>;
-}

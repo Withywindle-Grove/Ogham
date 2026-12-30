@@ -166,7 +166,7 @@ try {
       await gm.getByRole('button', { name: 'Start session' }).click();
       await openDepart(gm);
       await departStart(gm, PLACE);
-      const nextTurn = await openStep(gm); // Move on's own tap is not timed
+      const nextTurn = await openStep(gm);
       await quiet('the expedition starting');
 
       // 7. Next turn: the GM's own result, and each other device catching up (shown: "turn 2" on a players' Scene).

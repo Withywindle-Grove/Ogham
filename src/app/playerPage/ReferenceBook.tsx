@@ -13,7 +13,8 @@ import { packAndPage } from '../../modules/library/sourceTitles.ts';
 import { OpenBook, type OpenBookGroup } from '../../ui/OpenBook.tsx';
 import { BookDetailPopUp, type BookDetail } from '../BookDetail.tsx';
 import { useLinkDetails } from '../LinkedNote.tsx';
-import { sectionWords, sourcesOf } from '../RuleChapter.tsx';
+import { sourcesOf } from '../RuleChapter.tsx';
+import { sectionWords } from '../sectionWords.ts';
 import { useCreationSplit } from '../useWide.ts';
 import { BookEntry } from './BookEntry.tsx';
 

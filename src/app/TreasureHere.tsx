@@ -198,7 +198,8 @@ export function TreasureItemSheet({
       {fields && <ItemFieldLines fields={fields} />}
       {worth && (
         <p className="book-line item-fields__line">
-          <span className="book-label">Worth</span> {worth}
+          {/* A sentence of its own ("3 of them were worth 100 herons", "Worth about 12 herons") has no label before it. */}
+          {!/\bworth\b/i.test(worth) && <span className="book-label">Worth</span>} {worth}
         </p>
       )}
     </div>

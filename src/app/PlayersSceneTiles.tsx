@@ -1,6 +1,6 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
 // approved 2026-12-21; phone frames by Claude). A tile stands only where it can open something; Adventure always:
-//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
+//   PlayersTopTiles: Caller, Weather, Light (which of the two stand: playersTopFacts, #2357); under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
 //   PlayersBottomTiles: Quest, Adventure (SB17; #1691), Move on; under them, Move on open, Rest, Wait and Travel to
 //   suggest (SB16; #1690; 97-P13, 97-Q5).
 // The tiles left in a row share its width: with one missing the last takes its place.
@@ -10,7 +10,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { SUGGEST_ICONS } from '../modules/expedition/suggestionRows.ts';
-import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
+import { callSceneVote } from '../modules/expedition/sceneVotes.ts';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
@@ -56,7 +56,7 @@ export function PlayersTopTiles({
   campaignId,
   people,
   caller,
-  callerRow,
+  own,
   gm,
   view,
   ownLight = null,
@@ -68,8 +68,8 @@ export function PlayersTopTiles({
   campaignId: string;
   people: readonly CallerChoice[];
   caller: string | null;
-  /** The caller with their player, who alone calls a vote; null for no caller. */
-  callerRow: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
+  /** The player's own character in this page's group, for whose group they call a vote (#2495); null for none. */
+  own: Pick<SuggestPerson, 'id' | 'ownerUserId'> | null;
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
@@ -108,16 +108,15 @@ export function PlayersTopTiles({
     tapOwnLight(ownLight);
   }
 
-  // The tap on Vote (SB15): the caller's player calls one of their group; anyone else hears why not.
+  // The tap on Vote (SB15; #2495): any player calls one of their group, with a caller or without.
   async function callVote() {
     if (playerOnly.blocked('callVote')) return;
-    if (!callerRow) return refusal.refuse(ONLY_THE_CALLER, 'The GM chooses a caller.');
-    if (callerRow.ownerUserId !== user.id) return refusal.refuse(ONLY_THE_CALLER);
+    if (!own) return refusal.refuse(PLAYERS_VOTE_WORDS.noCharacter);
     if (votes?.vote) return refusal.refuse(PLAYERS_VOTE_WORDS.openAlready);
     if (calling.current) return;
     calling.current = true;
-    // The party's row of the caller: marching with it, so approved and not archived. The database decides.
-    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: callerRow.id, campaignId, ownerType: 'user', ownerUserId: callerRow.ownerUserId, approval: 'approved', archived: false } });
+    // The party's row of their character: marching with it, so approved and not archived. The database decides.
+    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: own.id, campaignId, ownerType: 'user', ownerUserId: own.ownerUserId, approval: 'approved', archived: false } });
     calling.current = false;
     if (!result.ok) return refusal.failed(result.message);
     votes?.refresh();

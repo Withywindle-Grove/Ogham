@@ -10,7 +10,7 @@
 import { replacedBy } from '../library/replaces.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import { readablePart } from '../library/entryRead.ts';
-import { composePackPlace, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
+import { composePackPlace, packPlaceParts, type PackPiece, type PackPlaceEntry, type PackPlaceParts } from './placeFromPack.ts';
 import { NOTE_HEADINGS, type Piece, type PlaceNotes } from './placePlay.ts';
 
 /** A piece of a made place as stored, with whether any group has been shown it. */
@@ -50,6 +50,8 @@ export type PlaceRefresh =
       pieces: RefreshedPiece[];
       /** Pieces already shown to players whose book words changed, kept as they were (D-1 A). */
       keptShown: number;
+      /** Its words are the GM's own, kept from the book's new ones: only the notes an old import wrote are emptied. */
+      keptEdited: boolean;
     };
 
 const asPackPiece = (p: StoredPackPiece): PackPiece => ({
@@ -69,9 +71,9 @@ const composedWords = (entry: PackPlaceEntry, parts: PackPlaceParts): string =>
 
 /**
  * Whether the place's notes are the lines an import wrote from the old entry, before imports stopped (PF8). They are
- * not the GM's edit, so the place still follows its pack, and its notes follow with it: nothing stored is erased here
- * (the clean-up of old notes is the pack updates loop's). Notes nobody has written since the place was made are an
- * import's too, even where they are behind the old entry (#2423). Empty notes are nobody's lines.
+ * not the GM's edit, so the place still follows its pack, and the Update leaves its notes empty (#2363); its Undo puts
+ * them back. Notes nobody has written since the place was made are an import's too, even where they are behind the old
+ * entry (#2423). Notes with any word of the GM's are not these. Empty notes are nobody's lines.
  */
 function hasPackNotes(place: StoredPackPlace, oldEntry: PackPlaceEntry): boolean {
   if (NOTE_HEADINGS.every((h) => !place.notes[h])) return false;
@@ -200,26 +202,34 @@ function slotsOf(place: StoredPackPlace, book: readonly PackPiece[]): Slot[] | n
 
 /**
  * One place against the old version's entry and the new one's: unchanged (the book's words did not change), kept-edited
- * (the GM changed its name, its notes or an unshown piece, or added one; or the new words can't be composed), or refresh
+ * (the GM changed its name, its notes or an unshown piece, or added one), or refresh
  * with the new words. The new pieces pair with the old entry's (`pairPieces`), and so with the stored piece each stands
- * for: a shown one keeps its words, one the place never got is stored unshown, one taken off since stays off.
+ * for: a shown one keeps its words, one the place never got is stored unshown, one taken off since stays off. Notes that
+ * hold only an old import's lines (`hasPackNotes`) are left empty, in a place whose book words did not change too, and in
+ * one the GM edited elsewhere (`keptEdited`): both keep every other word and piece as stored.
  */
 export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, newEntry: PackPlaceEntry): PlaceRefresh {
   const packNotes = hasPackNotes(place, oldEntry);
-  const before = composePackPlace(oldEntry, undefined, { packNotes });
-  const after = composePackPlace(newEntry, undefined, { packNotes });
-  if (before.ok && after.ok && composedWords(oldEntry, before.parts) === composedWords(newEntry, after.parts)) return { outcome: 'unchanged' };
-  if (!before.ok || !after.ok) return { outcome: 'kept-edited' };
-  if (place.name.trim() !== oldEntry.name.trim() || place.playersName.trim() !== before.parts.details.players_name.trim()) return { outcome: 'kept-edited' };
-  // `packNotes`: the notes are an import's lines, behind the old entry or not.
-  if (!packNotes && notesWords(place.notes) !== notesWords(before.parts.notes)) return { outcome: 'kept-edited' };
-  const slots = slotsOf(place, before.parts.pieces);
-  if (!slots) return { outcome: 'kept-edited' };
+  const before = packPlaceParts(oldEntry);
+  const after = packPlaceParts(newEntry);
+  const sameBook = composedWords(oldEntry, before) === composedWords(newEntry, after);
+  if (sameBook && !packNotes) return { outcome: 'unchanged' };
+  const asBook =
+    place.name.trim() === oldEntry.name.trim() &&
+    place.playersName.trim() === before.details.players_name.trim() &&
+    // `packNotes`: the notes are an import's lines, behind the old entry or not.
+    (packNotes || notesWords(place.notes) === notesWords(before.notes));
+  const slots = asBook ? slotsOf(place, before.pieces) : null;
+  if (!slots && !packNotes) return { outcome: 'kept-edited' };
+  if (!slots || sameBook) {
+    const own = place.pieces.map((was) => ({ id: was.id, shown: was.shown, piece: asPackPiece(was) }));
+    return { outcome: 'refresh', name: place.name, playersName: place.playersName, notes: after.notes, pieces: own, keptShown: 0, keptEdited: !sameBook };
+  }
 
-  const pairs = pairPieces(slots, after.parts.pieces);
+  const pairs = pairPieces(slots, after.pieces);
   const used = new Set(pairs.map((slot) => slot?.was));
   let keptShown = 0;
-  const pieces: RefreshedPiece[] = after.parts.pieces.flatMap((piece, at): RefreshedPiece[] => {
+  const pieces: RefreshedPiece[] = after.pieces.flatMap((piece, at): RefreshedPiece[] => {
     const slot = pairs[at];
     if (slot?.state === 'removed') return [];
     const was = slot?.was;
@@ -234,7 +244,7 @@ export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, n
     keptShown += 1;
     pieces.push({ id: was.id, shown: true, piece: asPackPiece(was) });
   }
-  return { outcome: 'refresh', name: newEntry.name, playersName: after.parts.details.players_name, notes: after.parts.notes, pieces, keptShown };
+  return { outcome: 'refresh', name: newEntry.name, playersName: after.details.players_name, notes: after.notes, pieces, keptShown, keptEdited: false };
 }
 
 /** A place an Update keeps the GM's words in, for the preview's list (each with Compare ›): by name. */
@@ -305,7 +315,7 @@ export function placesRefreshed(places: readonly StoredPackPlace[], before: read
     if (result.outcome === 'kept-edited') summary.kept.push({ placeId: place.id, name: place.name, shownKept: 0, entry: book });
     if (result.outcome !== 'refresh') continue;
     summary.refreshes.push({ placeId: place.id, refresh: result });
-    if (result.keptShown > 0) summary.kept.push({ placeId: place.id, name: place.name, shownKept: result.keptShown, entry: book });
+    if (result.keptShown > 0 || result.keptEdited) summary.kept.push({ placeId: place.id, name: place.name, shownKept: result.keptShown, entry: book });
     else summary.refreshed += 1;
   }
   return summary;

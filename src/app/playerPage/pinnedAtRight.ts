@@ -3,7 +3,6 @@
 import { placePins, type PinnableAbility } from '../../modules/characters/pinPlaces.ts';
 import { everySkill, type Skill } from '../../modules/characters/play.ts';
 import type { Pin } from '../../modules/characters/playState.ts';
-import { skillPercent } from '../../modules/characters/skillPercent.ts';
 import type { DetailPages } from '../../modules/characters/detailPages.ts';
 
 /** The sheet's parts this reads; `SheetParts` (CharacterSheet.tsx) has them. */
@@ -16,11 +15,11 @@ export interface PinnableParts {
 /** Skills or Abilities, open at a page; null: at its first. */
 export type BookPlace = { book: 'skills' | 'abilities'; at: string | null };
 
-/** One pinned tile: its name; a skill's percent at its right, or a detail's words under it. */
+/** One pinned tile: its name; a skill's check at its right, or a detail's words under it. */
 export interface PinnedTile {
   key: string;
   name: string;
-  percent?: string;
+  check?: Pick<Skill, 'shown' | 'chance' | 'atTimes'>;
   words?: string;
   /** What its tap opens; null: Details. */
   open: (() => void) | { rule: string } | BookPlace | { detail: string } | null;
@@ -47,7 +46,7 @@ export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, pages:
   const tiles = right.map(({ kind, key }): PinnedTile => {
     if (kind === 'skill') {
       const skill = skills.find((s) => s.code === key) ?? skills.find((s) => s.hides?.some((h) => h.code === key))!;
-      return { key: `skill:${skill.code}`, name: skill.name, percent: skillPercent(skill), open: { book: 'skills', at: skill.code } };
+      return { key: `skill:${skill.code}`, name: skill.name, check: skill, open: { book: 'skills', at: skill.code } };
     }
     if (kind === 'detail') {
       const { label, words } = details.get(key)!;

@@ -65,6 +65,15 @@
   width: var(--tap);
 }
 
+/* A linked name (#2355; 55-8 A) too long for a line breaks with it; it is wide enough without the Link in text's box. */
+.book-rows__long-link {
+  white-space: normal;
+}
+
+.book-rows__long-link::after {
+  content: none;
+}
+
 /* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
 .book-rows__tap {
   position: absolute;
@@ -311,12 +320,18 @@ ul.book-rows__list > li::before {
   font-style: italic;
 }
 
+/* The book's stat line, with no box of its own (#2486; Francis, 2026-12-29): its labels and dice tell it (StatWords.css). */
 .book-rows__stat {
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
   color: var(--ink);
+}
+
+/* The size of a creature's name on the encounter card (97-G13). */
+.book-rows__stat-name {
+  font-size: var(--text-16);
 }
 
 .book-rows__stat--tap {

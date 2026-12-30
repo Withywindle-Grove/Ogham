@@ -22,6 +22,22 @@
   overflow-wrap: anywhere;
 }
 
+/* A light that a spell lit (#2371): the spell symbol before the name. It has the name's own type and a line box, so its
+   middle is on the name's first line; a long name wraps beside it. */
+.light-block__spell {
+  display: flex;
+  align-items: baseline;
+}
+
+.light-block--at-hand .light-block__spell > .spark {
+  flex: none;
+  align-items: center;
+}
+
+.light-block__spell > .spark::before {
+  content: '\200b';
+}
+
 .light-block__body .light-block__words {
   color: var(--muted);
   font-size: var(--text-14);

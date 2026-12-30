@@ -94,11 +94,11 @@ const PLAIN: BookPlace = {
           { list: ['Wants: a dry bed and no questions.', 'Fears: the harbour watch.', 'If woken: offers passage to the island for 10 herons.'] },
           {
             title: 'Danger',
-            box: [{ p: 'Each turn, on a 1 in 6, two [[statBlock:tide-crab|tide crabs]] scuttle up from the shallows.' }, { statLine: 'Tide crab: armour 4, 1 hit die (5 hp), pincer 1d4, speed 60 ft, morale 6, 10 XP.', statBlockId: 'tide-crab' }],
+            box: [{ p: 'Each turn, on a 1 in 6, two [[statBlock:tide-crab|tide crabs]] scuttle up from the shallows.' }, { statLine: 'Tide crab: AC 4, HD 1 (5 hp), Att 1 × pincer (1d4), MV 60′ (20′), ML 6, XP 10.', statBlockId: 'tide-crab' }],
             tap: { fight: ['tide-crab'] },
           },
           { title: 'Slick planks', box: [{ p: 'Anyone who runs on the jetty saves or slides into the water.' }], tap: { rule: 'slick-planks' } },
-          { title: 'Odo Marsh', box: [{ p: 'A tired smuggler.' }, { statLine: 'Armour 7, 1 hit die (4 hp), club 1d4, speed 90 ft, morale 7, 10 XP.', statBlockId: 'odo-stats' }, { list:['Boatman: never capsizes in calm water.'] }], tap: { npc: 'odo-marsh' } },
+          { title: 'Odo Marsh', box: [{ p: 'A tired smuggler.' }, { statLine: 'AC 7, HD 1 (4 hp), Att 1 × club (1d4), MV 90′ (30′), ML 7, XP 10.', statBlockId: 'odo-stats' }, { list:['Boatman: never capsizes in calm water.'] }], tap: { npc: 'odo-marsh' } },
           { title: 'Drowned lantern', box: [{ p: 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.' }], tap: { item: 'drowned-lantern' } },
           { id: 'rises', tableRef: 'what-rises' },
         ],
@@ -171,7 +171,7 @@ const LONG: BookPlace = {
             title: 'Danger',
             box: [
               { p: `999 [[statBlock:long-crab|${LONG_NAME}]] rise at once. ${TIDES}` },
-              { statLine: `${LONG_NAME} (999): armour 0, 999 hit dice (999 hp), pincer 1d4 or 1d6 or 1d8, speed 999 ft (333 ft in deep water), morale 12, 0 XP.`, statBlockId: 'long-crab' },
+              { statLine: `${LONG_NAME} (999): AC 0, HD 999 (999 hp), Att 1 × pincer (1d4 + 1d6 cold) or 1 × claw (1d6) or 999 × sting (1d8, save versus poison or sleep for 999 turns), MV 999′ (333′ in deep water), ML 12, XP 0, hit only by silver or magic.`, statBlockId: 'long-crab' },
               { statLine: 'A second crab no pack has: armour 9.' },
             ],
             tap: { fight: ['long-crab'] },

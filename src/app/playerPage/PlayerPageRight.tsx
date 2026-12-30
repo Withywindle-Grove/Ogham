@@ -16,6 +16,7 @@ import { denominationsOf } from '../../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
+import { checkSaid } from '../../ui/CheckFigure.tsx';
 import { DieGlyph } from '../../ui/dice.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
@@ -27,6 +28,7 @@ import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
 import { PursePopUp } from '../PursePopUp.tsx';
 import { DetailsBook } from './DetailsBook.tsx';
 import { PinnableBook } from './PinnableBook.tsx';
+import { atTimesWords, PinnedCheck } from './PinnedCheck.tsx';
 import { pinnedAtRight, type BookPlace } from './pinnedAtRight.ts';
 import { ReferenceBook, referenceOf, sectionPin } from './ReferenceBook.tsx';
 import './PlayerPageRight.css';
@@ -99,18 +101,21 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
               <button
                 key={p.key}
                 type="button"
-                className="tile-surface pinned-tile"
-                aria-label={[p.name, p.percent ?? p.words].filter(Boolean).join(', ')}
+                className={`tile-surface pinned-tile${p.check ? ' pinned-tile--check' : ''}`}
+                aria-label={[p.name, ...(p.check ? [checkSaid(p.check.shown, p.check.chance), ...atTimesWords(p.check)] : [p.words])].filter(Boolean).join(', ')}
                 onClick={() => {
                   if (typeof p.open === 'function') p.open();
                   else setSheet(p.open ?? { detail: null });
                 }}
               >
-                <span>
-                  {p.name}
-                  {p.words && <span className="pinned-tile__words">{p.words}</span>}
-                </span>
-                {p.percent && <span className="pinned-tile__percent">{p.percent}</span>}
+                {p.check ? (
+                  <PinnedCheck name={p.name} check={p.check} />
+                ) : (
+                  <span>
+                    {p.name}
+                    {p.words && <span className="pinned-tile__words">{p.words}</span>}
+                  </span>
+                )}
               </button>
             ))}
           </div>

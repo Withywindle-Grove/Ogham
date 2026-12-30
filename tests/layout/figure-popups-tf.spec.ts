@@ -2,8 +2,9 @@
 // approved 2026-11-19 with fixes, frames M2c, M2d, M2e), on the shared P1-like character (layout.html?as=player&p1=1,
 // Brannoch Fenward, a level 3 Lantern Warden; src/testing/layoutP1Character.ts), in a real browser on a phone (375 px)
 // and a tablet held sideways (1180 px), in light and dark. Purposes, in plain words:
-//   1. A skill's page (Hark) in the new Player tab's Skills book (99-P8; #1838) has one line on the roll: "Succeeds on a
-//      6+," in bold, then the d6's glyph and "roll 1d6" in the regular weight, the glyph on the same line as the bold
+//   1. A skill's page in the new Player tab's Skills book (99-P8; #1838) says a target's whole roll once, "6+ on 1d6"
+//      with the die's glyph (Hark; #2532). One on the low faces (Forage) has one line on the roll: "Succeeds on 1–2,"
+//      in bold, then the d6's glyph and "roll 1d6" in the regular weight, the glyph on the same line as the bold
 //      lead (a wrap comes after the die, M2d case 5) and no taller than the line; nothing in the book runs past the
 //      screen and nothing is under 14 px (tfs-1).
 //   (2 was of the old page's Level pop-up, gone with #1850: the level tile opens Experience, ptb-26.)
@@ -41,7 +42,7 @@ for (const size of [
   for (const scheme of ['light', 'dark'] as const) {
     test(`a "2-in-6" skill's page names the low faces, in the same line (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openSkill(page, size.width, size.height, scheme, 'skills', 'Forage');
-      await expect(dialog.locator('.book-page__chance')).toHaveText('33% or lower');
+      await expect(dialog.locator('.book-page__chance')).toHaveText('2-in-6');
       const top = dialog.locator('.skill-roll');
       await expect(top).toHaveText('Succeeds on 1–2, roll 1d6');
       await expect(top.locator('strong')).toHaveText('Succeeds on 1–2,');
@@ -68,10 +69,18 @@ for (const size of [
       await dialog.screenshot({ path: `test-results/layout-screens/low-faces-activity-${size.width}-${scheme}.png` });
     });
 
-    test(`a skill's page has one line on the roll, bold lead and the glyph with "roll 1d6" (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`a target's page says the whole roll once, with the glyph (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openSkill(page, size.width, size.height, scheme, '1', 'Hark');
+      await expect(dialog.locator('.book-page__chance')).toHaveText('6+ on 1d6');
+      await expect(dialog.locator('.book-page__chance .die-glyph')).toHaveAttribute('data-die', '6');
+      await expect(dialog.locator('.skill-roll')).toHaveCount(0);
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
+    test(`a skill's page has one line on the roll, bold lead and the glyph with "roll 1d6" (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openSkill(page, size.width, size.height, scheme, 'skills', 'Forage');
       const top = dialog.locator('.skill-roll');
-      await expect(top).toHaveText('Succeeds on a 6+, roll 1d6');
+      await expect(top).toHaveText('Succeeds on 1–2, roll 1d6');
       await expect(dialog.getByText(/Base chance for everyone|is better|counts:/)).toHaveCount(0);
       const parts = await top.evaluate((el) => {
         const strong = el.querySelector('strong')!;

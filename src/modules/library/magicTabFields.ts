@@ -4,6 +4,7 @@
 // with the artist's name read here.
 import { isSetIconName, type SetIconName } from '../../ui/iconSet.ts';
 import { pictureOf, type EntryPicture } from './packArt.ts';
+import { plainTrimmed } from './linkMarks.ts';
 import type { PackEntry } from './packFile.ts';
 import { entryByRef } from './stack.ts';
 
@@ -156,6 +157,12 @@ export function powerLimitOf(spell: Record<string, unknown>, known: unknown, lev
   const perDay = isRecord(known) ? known.usesPerDay : undefined;
   return usageAt(spell.usage, level) ?? (whole(perDay) ? { per: 'day', times: perDay } : null);
 }
+
+/**
+ * A power's limit in the book's words (07 `spells[].usage.text`, #2520), as they stand in its line: whole, without the
+ * full stop at their end; '' where the pack writes none. The app counts nothing from them.
+ */
+export const limitWordsOf = (usage: unknown): string => (isRecord(usage) ? plainTrimmed(usage.text).replace(/\.$/, '') : '');
 
 /** A downtime activity as Arcana or Divinity shows it; `data` is the activity as written. */
 export interface MagicActivity {

@@ -1,4 +1,4 @@
-// A locked way's step on the GM's Travel (EB8, ticket #805; page 69 of december, frames 69-10, 69-11 C and F and
+// A locked way's step on the GM's Move on (EB8, ticket #805; page 69 of december, frames 69-10, 69-11 C and F and
 // 69-15 A, approved 2026-12-07), in a real browser on the layout page (`?moveOn=locked`, `locked-none`, `locked-messy`;
 // src/gallery/TravelSpecimens.tsx). The list's rows, a locked way's and a way's not open, are travelSheet.spec.ts's
 // (#1681). What it checks, in plain words:
@@ -37,7 +37,7 @@ for (const size of SIZES) {
       for (const [state, carriers] of [['locked', 'Wren carries it.'], ['locked-none', 'No one in the party carries it.']] as const) {
         test(`the locked step (${state})`, async ({ page }) => {
           await page.goto(`/layout.html?moveOn=${state}`);
-          const step = page.getByRole('dialog', { name: 'Travel: Move to 7. The strongroom' });
+          const step = page.getByRole('dialog', { name: 'Move on: Move to 7. The strongroom' });
           await step.getByRole('button', { name: 'Yes' }).waitFor();
           await settled(step);
           await page.evaluate(() => document.fonts.ready);
@@ -64,7 +64,7 @@ for (const size of SIZES) {
       // Purpose 2 (69-11 F): a lock that names no key; a long name wraps inside the pop-up; 999 turns.
       test('the locked step, messy', async ({ page }) => {
         await page.goto('/layout.html?moveOn=locked-messy');
-        const step = page.getByRole('dialog', { name: /^Travel: Row to 10\. The Sea Gate/ });
+        const step = page.getByRole('dialog', { name: /^Move on: Row to 10\. The Sea Gate/ });
         await step.getByRole('button', { name: 'Yes' }).waitFor();
         await settled(step);
         await page.evaluate(() => document.fonts.ready);

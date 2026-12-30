@@ -215,12 +215,12 @@ describe('rolled, limited and overlay languages (cs-6)', () => {
   });
 
   // Purpose (final drafts D, P30): a number of the die is never silently missing; the left-out language keeps its
-  // place, with why, and a rolled row's line starts with its number in words.
+  // place, with why, and a rolled row's line starts with its number.
   it('a language the kind cannot learn keeps its number and its reason; a rolled line starts with its number', () => {
     const fae = plan({ rulesSets: [rolledRules()], race: { name: 'Moth kin', data: {} }, klass: plain, creatureType: 'fae' });
     expect(fae.closedRows).toEqual([{ id: 'deep-croak', name: 'Deep croak', range: '2–3', min: 2, reason: 'Not open to Moth kin' }]);
     expect(plan({ rulesSets: [rolledRules()], race: null, klass: plain, creatureType: 'fae' }).closedRows[0]?.reason).toBe('Not open to your kind');
-    expect(numberedBlurb('2–3', 'The common speech')).toBe('2 to 3. The common speech');
+    expect(numberedBlurb('2–3', 'The common speech')).toBe('2–3. The common speech');
     expect(numberedBlurb('4', '')).toBe('4.');
     expect(numberedBlurb('', 'Coded talk')).toBe('Coded talk');
   });

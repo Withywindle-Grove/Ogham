@@ -148,20 +148,20 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(edit.getByRole('button', { name: 'Less points on Climb a mast' }));
     expect(edit.getByText(/point left/).textContent).toBe('1 point left');
     await user.click(edit.getByRole('button', { name: 'More points on Move unheard' }));
-    expect(figure('points on Climb a mast')).toBe('was 67% 50%');
-    expect(figure('points on Move unheard')).toBe('was 33% 50%');
-    expect(figure('points on Hark')).toBe('33%');
+    expect(figure('points on Climb a mast')).toBe('was 4-in-6 3-in-6');
+    expect(figure('points on Move unheard')).toBe('was 2-in-6 3-in-6');
+    expect(figure('points on Hark')).toBe('2-in-6');
     expect(actor().expertise).toEqual({ HK: 1, MU: 1, CM: 3, RW: 1 });
     await user.click(edit.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull());
     expect(actor().expertise).toEqual({ HK: 1, MU: 2, CM: 2, RW: 1 });
     expect(lines('character.movePoints')).toHaveLength(1);
-    const toast = (await screen.findByText('Expertise: Move unheard 50%, Climb a mast 50%.')).closest('.toast') as HTMLElement;
+    const toast = (await screen.findByText('Expertise: Move unheard 3-in-6, Climb a mast 3-in-6.')).closest('.toast') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(actor().expertise).toEqual({ HK: 1, MU: 1, CM: 3, RW: 1 }));
     // Opened again, it starts from the points as they are now.
     await openEdit(user);
-    await waitFor(() => expect(figure('points on Climb a mast')).toBe('67%'));
+    await waitFor(() => expect(figure('points on Climb a mast')).toBe('4-in-6'));
   });
 
   // Purpose: a step that can't be taken says why and changes nothing, whatever stops it: no point left, none to take
@@ -181,8 +181,8 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(heading);
     await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
     await user.click(edit.getByRole('button', { name: 'More points on Climb a mast' }));
-    expect(await screen.findByText('Climb a mast is at its best: 83%.')).toBeTruthy();
-    expect(figure('points on Climb a mast')).toBe('83%');
+    expect(await screen.findByText('Climb a mast is at its best: 5-in-6.')).toBeTruthy();
+    expect(figure('points on Climb a mast')).toBe('5-in-6');
   });
 
   // Purpose: ✕ saves nothing, and Done with nothing changed writes nothing.
@@ -193,7 +193,7 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
     await user.click(edit.getByRole('button', { name: 'Close' }));
     edit = await openEdit(user);
-    expect(figure('points on Hark')).toBe('33%');
+    expect(figure('points on Hark')).toBe('2-in-6');
     await user.click(edit.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull();
     expect(lines('character.movePoints')).toHaveLength(0);
@@ -208,7 +208,7 @@ describe('Edit, Skills (99-P28)', () => {
     actor().expertise = { MU: 2, CM: 3, RW: 1 };
     await user.click(edit.getByRole('button', { name: 'Done' }));
     expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
-    await waitFor(() => expect(figure('points on Move unheard')).toBe('50%'));
+    await waitFor(() => expect(figure('points on Move unheard')).toBe('3-in-6'));
     expect(actor().expertise).toEqual({ MU: 2, CM: 3, RW: 1 });
   });
 
@@ -388,19 +388,18 @@ describe('Edit, the parts saved at once (#1845)', () => {
     expect(Object.hasOwn(fields(), 'saveMire')).toBe(false);
   });
 
-  // Purpose: a skill's figure reads as a percent, as the rest of the tab says it (99-P4), before and after a step, and
-  // the pack's own number is what is kept.
-  it('steps a skill as a percent, and keeps the pack’s number', async () => {
+  // Purpose: a skill's figure reads as its target, "5+", before and after a step (#2532), and the pack's own number is
+  // what is kept.
+  it('steps a skill by its target, and keeps the pack’s number', async () => {
     await setUp();
     const user = await asSam();
     const edit = await openEdit(user);
     await user.click(edit.getByRole('button', { name: 'Figures' }));
     const before = figure('Hark')!;
-    const percentAt = (target: number) => `${Math.round(((7 - target) * 100) / 6)}%`;
-    const from = [2, 3, 4, 5, 6].find((target) => percentAt(target) === before)!;
+    const from = [2, 3, 4, 5, 6].find((target) => `${target}+` === before)!;
     expect(from).toBeDefined();
     await user.click(edit.getByRole('button', { name: 'Less Hark' }));
-    expect(figure('Hark')).toBe(`was ${before} ${percentAt(from - 1)}`);
+    expect(figure('Hark')).toBe(`was ${before} ${from - 1}+`);
     await done(user);
     expect(fields().hark).toBe(from - 1);
   });
