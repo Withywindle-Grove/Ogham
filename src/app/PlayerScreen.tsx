@@ -721,6 +721,8 @@ export function PlayerScreen({
       <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
     );
     const scene = companyOpen ? undefined : tab === 'scene' ? sceneHeader : onPage ? (tab === 'pack' ? packHeader : pageHeader) : undefined;
+    // The Scene, Player, Pack and Magic tabs have the standard look; the Log and the Company page not yet (#2479).
+    const newLook = !companyOpen && (onPage || tab === 'scene' || tab === 'magic');
     const title = tab === 'scene' ? (phone && !sceneRow ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
@@ -739,15 +741,15 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} scene={scene} alerts={alerts} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} scene={scene} newLook={newLook} alerts={alerts} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
-    if (view) return <TopRow back={view.back ?? 'Players'} named onBack={onBack} menuLabel="Character options" title={scene ? character.name : (title ?? '')} logTab standard scene={scene} />;
+    if (view) return <TopRow back={view.back ?? 'Players'} named onBack={onBack} menuLabel="Character options" title={scene ? character.name : (title ?? '')} logTab standard scene={scene} newLook={newLook} />;
     // Creation's standard (plan m5b-players-screens-standard A1): the title centred, ⋯ a sheet; the same bar on every tab
     // so it never jumps between them.
     // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} {...(scene ? { scene, phoneRow: { notices, urgent } } : { actions: urgent })} alerts={alerts} />;
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} {...(scene ? { scene, phoneRow: { notices, urgent } } : { actions: urgent })} newLook={newLook} alerts={alerts} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).

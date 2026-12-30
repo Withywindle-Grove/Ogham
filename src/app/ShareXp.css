@@ -54,6 +54,7 @@
   font-family: var(--font-heading);
   font-size: var(--text-24);
   font-weight: var(--weight-heading);
+  color: var(--book-label);
 }
 
 /* The circles four a row on a tablet, wrapping; their names and shares never cut. */

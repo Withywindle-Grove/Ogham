@@ -95,6 +95,16 @@ export function coinLine(denominations: readonly Denomination[], purse: unknown)
   return coinParts(denominations, purse).join(', ') || NO_COIN;
 }
 
+/** The metal of the largest coin held, for the coin icon; none for no coin, and for a coin whose metal the setting does not name. */
+export function metalHeld(denominations: readonly Denomination[], purse: unknown): CoinMetal | undefined {
+  if (!isRecord(purse)) return undefined;
+  const held = denominations.filter((coin) => {
+    const amount = purse[coin.key];
+    return whole(amount) && amount > 0;
+  });
+  return held.sort((a, b) => (b.valueInBase ?? 0) - (a.valueInBase ?? 0))[0]?.metal;
+}
+
 /** The coin line's parts, one a coin held, in the order of `denominations`: none for a purse that holds nothing. */
 export function coinParts(denominations: readonly Denomination[], purse: unknown): string[] {
   if (!isRecord(purse)) return [];

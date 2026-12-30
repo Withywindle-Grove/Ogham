@@ -18,4 +18,5 @@
   margin: 0 0 var(--space-1);
   font-size: var(--text-20);
   font-weight: var(--weight-book-name);
+  color: var(--book-label);
 }

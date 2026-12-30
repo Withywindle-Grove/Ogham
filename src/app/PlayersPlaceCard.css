@@ -59,7 +59,8 @@
   flex-direction: column;
   gap: var(--space-3);
   min-inline-size: 0;
-  padding-block-start: var(--space-3);
+  /* 24 px under the line, as over the card's headings (std-13). */
+  padding-block-start: var(--space-5);
   border-block-start: var(--line-hair) solid var(--rule);
 }
 

@@ -10,7 +10,23 @@
 .divide-stash__coin-icon {
   display: inline-flex;
   flex: none;
-  color: var(--group-gold);
+  color: var(--muted);
+}
+
+.divide-stash__coin-icon--gold {
+  color: var(--coin-gold);
+}
+
+.divide-stash__coin-icon--silver {
+  color: var(--coin-silver);
+}
+
+.divide-stash__coin-icon--copper {
+  color: var(--coin-copper);
+}
+
+.divide-stash__coin-icon--pale {
+  color: var(--coin-pale);
 }
 
 .divide-stash__stays {

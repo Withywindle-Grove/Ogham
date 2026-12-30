@@ -61,13 +61,11 @@ describe("the entry's name (cef-2)", () => {
 });
 
 describe('the sub-headings and the labelled lines (finding 1, finding 2, cef-10)', () => {
-  it('a sub-heading is Bitter 700 at 20 px in the sub-heading colour, which is ink in light and muted in dark', () => {
-    // Purpose: the red name is the only red heading: sub-headings sit under it in ink (muted in dark), at its weight.
+  it('a sub-heading is Bitter 700 at 20 px in the sub-heading colour, which is the red of the name in light and in dark', () => {
+    // Purpose (std-23, #2455): every heading is red, a sub-heading under a red name too, at the name's weight.
     const look = rule('src/ui/bookFaces.css', '.book-subhead');
     for (const line of ['font-family: var(--font-book-text);', 'font-weight: var(--weight-book-name);', 'font-size: var(--text-20);', 'color: var(--book-subhead);']) expect(look).toContain(line);
-    expect(tokens('light')).toContain('--book-subhead: var(--ink);');
-    expect(tokens('dark-media')).toContain('--book-subhead: var(--muted);');
-    expect(tokens('dark-theme')).toContain('--book-subhead: var(--muted);');
+    for (const theme of ['light', 'dark-media', 'dark-theme'] as const) expect(tokens(theme)).toContain('--book-subhead: var(--book-label);');
   });
 
   it("creation's step headings take the sub-heading's look too", () => {

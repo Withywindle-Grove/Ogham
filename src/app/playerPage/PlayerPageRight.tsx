@@ -14,7 +14,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { PinnableAbility } from '../../modules/characters/pinPlaces.ts';
 import type { Pin, PinKind } from '../../modules/characters/playState.ts';
 import { living, loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
-import { denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
@@ -23,7 +23,7 @@ import { DieGlyph } from '../../ui/dice.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { OpenTiles } from '../../ui/OpenTiles.tsx';
-import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
+import { RaisedTile, RaisedTiles, type TileMeaning } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
 import type { SheetParts } from '../CharacterSheet.tsx';
 import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
@@ -80,14 +80,26 @@ export function PlayerPageRight({ place, details: detailsPlace, data, parts, ful
   const pinned = pinnedAtRight(data.pins, parts, data.acts, rules);
   const atLeft = pinnedDetails(data.pins, details);
   const close = () => setSheet(null);
+  // The Purse tile has the metal of the largest coin held (std-27). Not on the campaign store (the GM's view): read as Domain opens.
+  const [readPurse, setReadPurse] = useState<Coins | null>(null);
+  const toRead = parts.purse === undefined && group === 'domain' && sheet === null;
+  useEffect(() => {
+    if (!toRead) return;
+    let live = true;
+    void loadPurse(db, campaignId, character.id).then((coins) => live && setReadPurse(coins), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [toRead, db, campaignId, character.id]);
+  const metal = metalHeld(denominationsOf(setting?.rulesSets ?? []), parts.purse ?? readPurse);
 
-  const parent = (which: Group, word: string, icon: ReactNode, tone: 'group-gold' | 'group-red' | 'group-blue') => (
+  const parent = (which: Group, word: string, icon: ReactNode, tone: TileMeaning) => (
     <RaisedTile icon={icon} tone={tone} word={word} open={group === which} onClick={() => setGroup(group === which ? null : which)} />
   );
-  const tile = (word: string, icon: TileIcon, open: () => void, why?: string) => (
-    <RaisedTile icon={<Icon name={icon} />} word={word} unavailable={why !== undefined} onClick={why === undefined ? open : () => blocked.explain(word, why)} />
+  const tile = (tone: TileMeaning | 'muted', word: string, icon: TileIcon, open: () => void, why?: string) => (
+    <RaisedTile icon={<Icon name={icon} />} tone={why === undefined ? tone : 'muted'} word={word} unavailable={why !== undefined} onClick={why === undefined ? open : () => blocked.explain(word, why)} />
   );
-  const soon = (word: string, icon: TileIcon) => tile(word, icon, () => undefined, 'Not built yet.');
+  const soon = (word: string, icon: TileIcon) => tile('land', word, icon, () => undefined, 'Not built yet.');
 
   function openNotes() {
     if (data.asPlayer && !character.ownerUserId) blocked.explain('Notes', `No player has ${character.name}.`);
@@ -127,29 +139,29 @@ export function PlayerPageRight({ place, details: detailsPlace, data, parts, ful
       )}
       <div className="page-groups">
         <RaisedTiles>
-          {parent('character', 'Character', <Icon name="queen-crown" />, 'group-gold')}
-          {parent('domain', 'Domain', <Icon name="tower-flag" />, 'group-red')}
-          {parent('rules', 'Rules', <DieGlyph die={20} />, 'group-blue')}
+          {parent('character', 'Character', <Icon name="queen-crown" />, 'people')}
+          {parent('domain', 'Domain', <Icon name="tower-flag" />, 'land')}
+          {parent('rules', 'Rules', <DieGlyph die={20} />, 'rules')}
         </RaisedTiles>
         {group === 'character' && (
           <OpenTiles key={group} label="Character">
-            {tile('Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
-            {tile('Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
-            {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
+            {tile('people', 'Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
+            {tile('people', 'Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
+            {tile('people', 'Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
           </OpenTiles>
         )}
         {group === 'domain' && (
           <OpenTiles key={group} label="Domain">
-            {tile('Purse', 'two-coins', () => setSheet('purse'))}
+            {tile(metal ? `coin-${metal}` : 'muted', 'Purse', 'two-coins', () => setSheet('purse'))}
             {soon('Retinue', 'rally-the-troops')}
             {soon('Strongholds', 'medieval-gate')}
           </OpenTiles>
         )}
         {group === 'rules' && (
           <OpenTiles key={group} label="Rules">
-            {tile('Notes', 'quill-ink', openNotes)}
-            {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
-            {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
+            {tile('rules', 'Notes', 'quill-ink', openNotes)}
+            {tile('rules', 'Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
+            {tile('rules', 'Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
           </OpenTiles>
         )}
       </div>

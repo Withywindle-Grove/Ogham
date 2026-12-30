@@ -205,10 +205,12 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
         ['accent icon and edge on the fill', c.accent!, fill, 3],
         ['a waiting level (blue edge and bar, #1842) on the fill', c['level-waits']!, fill, 3],
         ['a level to take (gold edge and bar, #1842) on the fill', c['level-ready']!, fill, 3],
-        ['the gold group’s icon (#1837) on the fill', c['group-gold']!, fill, 3],
-        ['the red group’s icon (#1837) on the fill', c['group-red']!, fill, 3],
-        ['the blue group’s icon (#1837) on the fill', c['group-blue']!, fill, 3],
-        ...['gold', 'silver', 'copper', 'pale'].map((metal): [string, string, string, number] => [`the ${metal} coin’s icon (#1880) on the fill`, c[`coin-${metal}`]!, fill, 3]),
+        // One colour for each meaning (std-24, std-27; #2455), on a tile and on an opened one.
+        ...['sky-plum', 'sky-rose', 'sky-amber', 'sky-coral', 'sky-green', 'info', 'coin-gold', 'coin-silver', 'coin-copper', 'coin-pale'].flatMap((tone): [string, string, string, number][] => [
+          [`${tone} on the fill`, c[tone]!, fill, 3],
+          [`${tone} on an opened tile`, c[tone]!, c.selected!, 3],
+        ]),
+        ['a heading on the fill (std-23)', c['book-label']!, fill, 4.5],
         ['sun on the page', c['light-glow']!, c.page!, 3],
         ['moon on the page', c.moon!, c.page!, 3],
       ];

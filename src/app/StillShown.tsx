@@ -130,7 +130,7 @@ export function StillShownItem({ db, user, campaignId, onOpen }: { db: Db; user:
   const shows = useRead(() => loadStillShown(db, campaignId, bookOf(db, user, campaignId)), campaignId);
   if (shows.length === 0) return null;
   return (
-    <MenuItem icon="eye" onClick={() => onOpen(shows)}>
+    <MenuItem icon="eye" tone="rules" onClick={() => onOpen(shows)}>
       {stillSeeWords(shows.length, 'the pack')}
     </MenuItem>
   );

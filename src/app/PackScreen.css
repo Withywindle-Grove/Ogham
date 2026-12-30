@@ -621,17 +621,15 @@
   min-inline-size: 0;
 }
 
-/* The pack's name in the folio's heading face, bold, over its count in the folio's body face, muted (85-G3's
-   `.pickrow .w b` and `.sub2`). The book's faces repoint `--font-body`, so the folio's own faces are named
-   (final review of PR 1053, Important 1; delta review at dc4eac59, finding 1). */
+/* The pack's name, bold, over its count, muted (85-G3's `.pickrow .w b` and `.sub2`), in the page's own typeface (#2455). */
 .packs-sheet__name {
-  font-family: var(--font-folio-heading);
+  font-family: var(--font-heading);
   font-size: var(--text-20);
   font-weight: var(--weight-bold);
 }
 
 .packs-sheet__count {
-  font-family: var(--font-folio-body);
+  font-family: var(--font-body);
   font-size: var(--text-14);
   color: var(--muted);
 }

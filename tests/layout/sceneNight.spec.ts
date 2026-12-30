@@ -224,7 +224,15 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.getByRole('button', { name: 'Time options' }).click();
         const panel = page.locator('.more-menu__panel');
         const rows = await allOf(panel.getByRole('button'), { atLeast: 8 });
-        const [muted, ink, accent] = [await colour(page, '--muted'), await colour(page, '--ink'), await colour(page, '--accent')];
+        const [muted, ink] = [await colour(page, '--muted'), await colour(page, '--ink')];
+        // The colours of meaning (std-37, #2455): people plum, time amber, the land coral, End session muted.
+        const [people, time, land] = [await colour(page, '--sky-plum'), await colour(page, '--sky-amber'), await colour(page, '--sky-coral')];
+        const meant: [RegExp, string][] = [
+          [/^End session/, muted],
+          [/^(Grant XP|Hooks and rumours)/, people],
+          [/^(Advance time|Timers)/, time],
+          [/^Exploration/, land],
+        ];
         const held: string[] = [];
         for (const row of rows) {
           const off = (await row.getAttribute('aria-disabled')) === 'true';
@@ -235,7 +243,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
             await expect(row).toHaveCSS('border-top-width', '0px');
           }
           await expect(row).toHaveCSS('color', off ? muted : ink);
-          await expect(row.locator('.more-menu__symbol')).toHaveCSS('color', off ? muted : accent);
+          const words = (await row.innerText()).trim();
+          await expect(row.locator('.more-menu__symbol'), words).toHaveCSS('color', off ? muted : (meant.find(([row]) => row.test(words))?.[1] ?? `no colour named for ${words}`));
           await expect(row.locator('.more-menu__symbol')).toHaveCSS('opacity', off ? '0.45' : '1');
           expect((await box(row)).height).toBeGreaterThanOrEqual(44);
         }
