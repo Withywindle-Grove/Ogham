@@ -115,6 +115,16 @@ describe('expeditions, downtime and the town: the sentences no test read', () =>
     expect(say(event('expedition.start', 'expeditions', 'expedition-2', null, { who_went: [] }))).toBe('You started an expedition.');
   });
 
+  // Purpose: Fast travel is one line, with the place and the time on the road, and no time when there was none (#2255).
+  it('a fast travel, with its time on the road and with none', () => {
+    const start = [
+      event('expedition.fastTravel', 'expeditions', 'expedition-1', null, { who_went: ['actor-wren'] }),
+      event('expedition.fastTravel', 'expedition_places', 'expedition-place-1', null, { name: 'Old mill' }),
+    ];
+    expect(say(...start, event('expedition.fastTravel', 'campaign_clocks', 'clock-1', { seconds: 0 }, { seconds: 86_400 }))).toBe('You started an expedition at Old mill (1 character went), after 1 day on the road.');
+    expect(say(...start)).toBe('You started an expedition at Old mill (1 character went).');
+  });
+
   // Purpose: Start downtime counts more than one character getting abilities back.
   it('downtime started with two characters getting abilities back', () => {
     expect(

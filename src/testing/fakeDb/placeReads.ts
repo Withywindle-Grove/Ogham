@@ -8,6 +8,7 @@
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: public.visited_place_names from 20270102000270_town_2247_players_read.sql
+// mirrors: public.places_to_suggest from 20270102001150_town_2255_known_road.sql
 // mirrors: private.told_piece_kind from 20261226021616_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
@@ -78,9 +79,9 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
     return (depth, rule) => winner >= 0 && depth > winner && (rule.encounter === true || levels[depth]!.marks.has(String(rule.id).trim()));
   };
 
-  /** public.visited_place_names. */
-  const visitedPlaceNames = (campaign: unknown, asPlayer: unknown): Row[] => {
-    const known = parts.inTowns(campaign, asPlayer);
+  /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town. */
+  const visitedPlaceNames = (campaign: unknown, asPlayer: unknown, alone = true): Row[] => {
+    const known = alone ? parts.inTowns(campaign, asPlayer) : [];
     const reads = (group: number) => parts.readsGroup(campaign, group, asPlayer);
     return [...new Set([...tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)).filter(reads), ...known.map((k) => k.group)])]
       .sort((a, b) => a - b)
