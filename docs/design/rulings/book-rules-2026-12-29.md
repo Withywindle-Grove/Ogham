@@ -30,6 +30,7 @@ A sitting on the ten gaps G-360 to G-369 of `docs/11-modelling-gaps.md`. One of 
 | The chapters' counts | stay, less the rules that moved | brl-2; seen in the picture |
 | The words of Help me choose | stay, but for the sentence that every switch starts at the book's default: it is wrong for the three | Claude; Francis sees the new words with the built pictures |
 | "The app cannot play it yet. Run by hand ›" | stays | |
-| App, the book's chapters and all their other rules, the sheet layout offer | stays | |
+| App, the book's chapters and all their other rules | stays | |
+| The sheet layout offer | goes: the campaign takes its packs' fields by itself | Francis, 30 Dec 2026, 03:06 UTC (#2572) |
 
 The typeface, the red headings and the white tiles are the standard look, as #2525 builds it.
