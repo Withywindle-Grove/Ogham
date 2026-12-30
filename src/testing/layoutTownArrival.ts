@@ -9,7 +9,8 @@
 //   &calendar=none     the setting has no calendar: "Day 14" alone;
 //   &wait=1           the party comes when `window.__arrive()` is called;
 //   &late=1            the GM's picture comes when `window.__pictureComes()` is called;
-//   &refuse=1          Not now is refused.
+//   &refuse=1          Not now is refused;
+//   &split=1           the party is split: Group 2 stays on the road.
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
@@ -53,9 +54,9 @@ export async function addTownArrival(world: FakeWorld, { campaign, gm }: { campa
   }
 
   const was = (await world.db.auth.getUser()).data.user?.id;
-  const goTo = async (data: { id: string; name: string }) => {
+  const goTo = async (data: { id: string; name: string }, group = 1) => {
     world.signInAs(gm);
-    const moved = await runCommand(registry, world.db, signed, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
+    const moved = await runCommand(registry, world.db, signed, setPlace, { campaignId: campaign, group, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
     if (was) world.signInAs(was);
     if (!moved.ok) throw new Error(moved.message);
   };
@@ -64,6 +65,14 @@ export async function addTownArrival(world: FakeWorld, { campaign, gm }: { campa
   Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { mode: 'adventure' });
   if (!world.tables.expeditions.some((e) => e.campaign_id === campaign && e.ended_at === null && !e.undone)) await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
   await goTo(road);
+  if (query.get('split') === '1') {
+    const last = world.tables.actors.filter((a) => a.campaign_id === campaign && a.kind === 'pc' && a.approval === 'approved' && a.status === 'active').at(-1)!;
+    world.tables.party_groups.push({ id: 'group-shore-2', campaign_id: campaign, number: 2 });
+    const member = world.tables.party_group_members.find((m) => m.actor_id === last.id);
+    if (member) member.group_number = 2;
+    else world.tables.party_group_members.push({ id: last.id, actor_id: last.id, campaign_id: campaign, group_number: 2, version: 1 });
+    await goTo(road, 2);
+  }
   // The group was shown something on the road, so its players know the region by name.
   const onRoad = world.tables.places.find((p) => p.campaign_id === campaign && p.pack_entry_id === road.id)!;
   const then = '2026-10-18T12:00:00Z';

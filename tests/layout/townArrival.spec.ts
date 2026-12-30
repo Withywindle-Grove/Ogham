@@ -6,6 +6,7 @@
 //   * with no picture the drawn skyline stands there; a picture that comes late moves no word;
 //   * the words hold 4.5:1 on a white, a black and a black and white picture, measured on the screen's own dots;
 //   * with reduced motion nothing moves;
+//   * with a split party End expedition asks first, in a pop-up over the arrival;
 //   * a refused Not now says why at its button; it stands over an open pop-up, which is there after it;
 //   * from the GM's move to the arrival on the screen is under 1 second on the stand-in;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -166,6 +167,30 @@ for (const width of [1180, 1440, PHONE] as const) {
         await page.evaluate(() => window.__pictureComes!());
         await expect(page.locator('.arrival__picture--shown')).toBeVisible();
         expect(await places()).toEqual(before);
+      });
+
+      // Purpose (twn-87): with a split party End expedition asks first, in a pop-up over the arrival that takes the taps and
+      // the keys; Cancel leaves the arrival. Also with a name of 72 characters.
+      test('End expedition asks with a split party', async ({ page }) => {
+        const ask = page.getByRole('dialog', { name: 'End expedition?' });
+        for (const [name, query] of [['gm-asks', 'art'], ['gm-asks-long', 'skyline&name=long']] as const) {
+          await openArrival(page, `as=gm&split=1&arrival=${query}`);
+          await page.getByRole('button', { name: 'End expedition' }).click();
+          await expect(ask.getByText(/^The party is split\. Group 2 also comes to Sallowmere.*\.$/)).toBeVisible();
+          await expect.poll(() => ask.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+          const [cancel, end] = await Promise.all(['Cancel', 'End expedition'].map(async (words) => (await ask.getByRole('button', { name: words }).boundingBox())!));
+          expect([cancel!.height, end!.height]).toEqual([56, 56]);
+          expect(Math.abs(cancel!.width - end!.width)).toBeLessThan(1);
+          // Side by side, the main one at the right; on a phone the foot stacks, as every pop-up's does, the main one last.
+          if (width === PHONE) expect(end!.y).toBeGreaterThan(cancel!.y);
+          else expect([end!.y, end!.x > cancel!.x]).toEqual([cancel!.y, true]);
+          await shot(page, name);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+          await ask.getByRole('button', { name: 'Cancel' }).click();
+          await expect(ask).toHaveCount(0);
+          await expect(arrival(page)).toBeVisible();
+        }
       });
 
       // Purpose: a refused Not now says why from its button, over the arrival, which stays.

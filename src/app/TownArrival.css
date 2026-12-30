@@ -14,6 +14,11 @@
   outline: none;
 }
 
+/* What it asks stands over it (twn-87): no other pop-up does. */
+.dialog__backdrop:has(.arrival-ask) {
+  z-index: 46;
+}
+
 .arrival__art {
   position: fixed;
   inset: 0;

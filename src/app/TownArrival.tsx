@@ -4,6 +4,7 @@
 //     late shows no arrival that the GM has answered.
 //   * The GM's End expedition or Not now ends it for all. A player's tap closes it on that device alone, kept by the
 //     arrival's id (closedHere.ts), so nothing of the town is kept there.
+//   * With a split party, End expedition brings the other groups to the town too, so it asks first (twn-87).
 //   * It lies over the page and any open pop-up and takes none away: what a person typed is still there after it. The keys
 //     go to it, and it answers none of them but Escape (a player's), so a word half typed can't close it.
 //   * With no picture, or until it comes, the drawn skyline stands there; the words stand first and never move.
@@ -13,13 +14,16 @@ import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { campaignStore } from '../core/campaignStore.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
+import { groupName, groupsOf } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
+import { andList } from '../modules/characters/kindredTables.ts';
 import { addPictureCopy } from '../modules/expedition/pictureShows.ts';
 import { loadPackPicture } from '../modules/expedition/placeMap.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { campaignDay } from '../modules/expedition/sceneReading.ts';
+import type { GmScene } from '../modules/expedition/sceneForGm.ts';
 import { addArrivalPicture, arrivalNotNow, type GmArrival, type PlayersArrival } from '../modules/expedition/townArrival.ts';
-import { giveFocusBack, useStackedFeet } from '../ui/Dialog.tsx';
+import { BookFacesScope, Dialog, giveFocusBack, useStackedFeet } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { CloseButton } from '../ui/parts.tsx';
@@ -65,10 +69,17 @@ function GmTownArrival(reader: Reader) {
   const store = campaignStore(reader.db, reader.user.id, reader.campaignId);
   const [done, setDone] = useState<{ id: string; reads: number } | null>(null);
   if (!found || (found.id === done?.id && store.answeredSeq(GM_SCENE_SLICE) <= done.reads)) return null;
-  return <GmArrivalScreen key={found.id} {...reader} arrival={found} now={value!.scene.clock?.seconds ?? null} onAnswered={() => setDone({ id: found.id, reads: store.readsSent() })} />;
+  return <GmArrivalScreen key={found.id} {...reader} arrival={found} others={groupsElsewhere(value!, found)} now={value!.scene.clock?.seconds ?? null} onAnswered={() => setDone({ id: found.id, reads: store.readsSent() })} />;
 }
 
-function GmArrivalScreen({ arrival, now, onAnswered, ...reader }: Reader & { arrival: GmArrival; now: number | null; onAnswered: () => void }) {
+/** The groups that an end at this arrival brings to its town from elsewhere. One who stays behind in a town is moved by no end. */
+function groupsElsewhere({ place, town }: GmScene, { townId, groups }: GmArrival): number[] {
+  if (!place.time || !town) return [];
+  const going = place.time.marchers.filter((m) => m.kind === 'pc' && !town.where.has(m.id)).map((m) => m.id);
+  return groupsOf(place.time.members, going).flatMap(({ number, ids }) => (ids.length > 0 && !groups.includes(number) && town.here.get(number) !== townId ? [number] : []));
+}
+
+function GmArrivalScreen({ arrival, others, now, onAnswered, ...reader }: Reader & { arrival: GmArrival; others: readonly number[]; now: number | null; onAnswered: () => void }) {
   const { db, user, campaignId } = reader;
   const { ask, forget } = useArrivalEnd();
   const { tip, failed } = useRefusal();
@@ -76,6 +87,15 @@ function GmArrivalScreen({ arrival, now, onAnswered, ...reader }: Reader & { arr
   // An end that waits for the Scene goes with its arrival.
   useEffect(() => forget, [forget]);
   const picture = useGmPicture(reader, arrival);
+  /** The End expedition that asks first, tapped with a split party. */
+  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  // The other group came, or joined up, on another device: there is nothing to ask any more.
+  if (asking && others.length === 0) setAsking(null);
+  // The keys go back to its button first, also with a pop-up under the arrival.
+  function closeAsk() {
+    asking?.focus({ preventScroll: true });
+    setAsking(null);
+  }
 
   async function end(button: Element) {
     if (busy) return;
@@ -93,21 +113,50 @@ function GmArrivalScreen({ arrival, now, onAnswered, ...reader }: Reader & { arr
     setBusy(null);
     failed(saved.message, button);
   }
+  const date = useArrivalDate(reader, now);
   return (
-    <ArrivalScreen name={arrival.name} region={arrival.region} size={arrival.size} picture={picture} date={useArrivalDate(reader, now)}>
-      <div className="arrival__buttons">
-        <div className="dialog__actions dialog__actions--near">
-          <button type="button" className="button-secondary" aria-busy={busy === 'notNow'} onClick={(event) => void notNow(event.currentTarget)}>
-            Not now
-          </button>
-          <button type="button" className="button-primary" aria-busy={busy === 'end'} onClick={(event) => void end(event.currentTarget)}>
-            <Icon name="campfire" size={24} />
-            End expedition
-          </button>
+    <>
+      <ArrivalScreen name={arrival.name} region={arrival.region} size={arrival.size} picture={picture} date={date}>
+        <div className="arrival__buttons">
+          <div className="dialog__actions dialog__actions--near">
+            <button type="button" className="button-secondary" aria-busy={busy === 'notNow'} onClick={(event) => void notNow(event.currentTarget)}>
+              Not now
+            </button>
+            <button type="button" className="button-primary" aria-busy={busy === 'end'} onClick={(event) => (others.length > 0 && !busy ? setAsking(event.currentTarget) : void end(event.currentTarget))}>
+              <Icon name="campfire" size={24} />
+              End expedition
+            </button>
+          </div>
         </div>
-      </div>
-      {tip}
-    </ArrivalScreen>
+        {tip}
+      </ArrivalScreen>
+      {asking && (
+        <BookFacesScope.Provider value>
+          <Dialog label="End expedition?" onClose={closeAsk}>
+            <p className="arrival-ask">
+              The party is split. {andList(others.map(groupName))} also {others.length === 1 ? 'comes' : 'come'} to {arrival.name}.
+            </p>
+            <div className="dialog__actions">
+              <button type="button" className="button-secondary" onClick={closeAsk}>
+                <Icon name="cancel" size={24} />
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  closeAsk();
+                  void end(asking);
+                }}
+              >
+                <Icon name="campfire" size={24} />
+                End expedition
+              </button>
+            </div>
+          </Dialog>
+        </BookFacesScope.Provider>
+      )}
+    </>
   );
 }
 
@@ -125,6 +174,9 @@ function PlayersArrivalScreen({ arrival, now, onClose, ...reader }: Reader & { a
   return <ArrivalScreen name={arrival.name} region={arrival.region} size={arrival.size} picture={picture} date={useArrivalDate(reader, now)} onClose={onClose} />;
 }
 
+/** On the arrival, or on the pop-up that asks over it. */
+const ofArrival = (el: Element) => !!el.closest('.arrival') || !!el.closest('.dialog')?.querySelector('.arrival-ask');
+
 /** Where the focus was before the arrivals that stand now, the newest first: the second of two gives it back for both. */
 let cameFrom: HTMLElement[] = [];
 
@@ -135,14 +187,14 @@ function ArrivalScreen({ name, region, size, picture, date, onClose, children }:
   useStackedFeet(screen);
   // The keys come here while it stands, then go back to where they were: a field half typed in, the button just tapped.
   // A pop-up that opens under it by itself gets them after it, not before: nobody sees its buttons.
-  const [was] = useState(() => ({ focus: [document.activeElement, ...cameFrom].filter((el) => el instanceof HTMLElement && !el.closest('.arrival')) as HTMLElement[] }));
+  const [was] = useState(() => ({ focus: [document.activeElement, ...cameFrom].filter((el) => el instanceof HTMLElement && !ofArrival(el)) as HTMLElement[] }));
   useLayoutEffect(() => {
     const own = screen.current!;
     own.focus({ preventScroll: true });
     const taken = ({ target }: FocusEvent) => {
-      if (!(target instanceof HTMLElement) || target.closest('.arrival')) return;
+      if (!(target instanceof HTMLElement) || ofArrival(target)) return;
       was.focus = [target, ...was.focus];
-      own.focus({ preventScroll: true });
+      (document.querySelector('.arrival-ask')?.closest<HTMLElement>('.dialog') ?? own).focus({ preventScroll: true });
     };
     document.addEventListener('focusin', taken);
     cameFrom = was.focus;

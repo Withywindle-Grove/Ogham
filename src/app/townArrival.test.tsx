@@ -6,6 +6,7 @@
 //   * a player's tap closes it on that device alone, and it stays closed there; the GM's answer ends it for all;
 //   * a device that opens later, or has an old answer kept, shows no arrival that was answered;
 //   * End expedition ends the expedition at the town, from any tab, and its Undo brings the arrival back;
+//   * with a split party it asks first, for the other group comes to the town too (twn-87);
 //   * a refused Not now says why, and the arrival stays;
 //   * the GM's device makes the players' copy of the picture, once; with none, the skyline stands;
 //   * two groups in two towns: the oldest arrival first;
@@ -358,17 +359,125 @@ describe('End expedition, in the whole app', () => {
     await shows('Smugglers Reach');
   });
 
-  // Purpose: a group that sleeps through the night holds the end, as on the Scene, or it gets no morning; also from another
-  // tab, where the time strip has read no night yet. The arrival stays and says why.
-  it('waits for the night of another group, from another tab too', async () => {
+  /** Jo's character goes with Group 2, which stands at the hut. */
+  async function split() {
     world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
     world.tables.party_group_members.push({ id: people.jo.actor, actor_id: people.jo.actor, campaign_id: campaign, group_number: 2, version: 1 });
     await goTo(HUT, 2);
+  }
+  /** End expedition on the arrival, tapped; the pop-up that asks. */
+  async function endAsks(user: ReturnType<typeof userEvent.setup>) {
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    return within(await screen.findByRole('dialog', { name: 'End expedition?' }));
+  }
+  const asks = () => screen.queryByRole('dialog', { name: 'End expedition?' });
+
+  // Purpose (twn-87): with a split party it says that the other group comes too, and ends nothing before the answer; Cancel
+  // and Escape leave the arrival as it was, with the keys on its button.
+  it('asks first when the party is split, and Cancel changes nothing', async () => {
+    await split();
+    const user = await openApp();
+    await act(() => goTo(TOWN));
+    const ask = await endAsks(user);
+    expect(ask.getByText('The party is split. Group 2 also comes to Smugglers Reach.')).toBeTruthy();
+    expect(underWay()).toBe(true);
+    await user.click(ask.getByRole('button', { name: 'Cancel' }));
+    expect(asks()).toBeNull();
+    await endAsks(user);
+    await user.keyboard('{Escape}');
+    expect(asks()).toBeNull();
+    expect(arrival()).toBeTruthy();
+    expect(underWay()).toBe(true);
+    expect(answers()).toEqual([false]);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('End expedition'));
+  });
+
+  // Purpose (twn-87): the answer ends it at the town for both groups, from another tab too, and the Undo puts the other
+  // group back where it was.
+  it('brings the other group there on the answer, with its Undo', async () => {
+    await split();
+    const user = await openApp();
+    await openTab(user, 'Rules');
+    await act(() => goTo(TOWN));
+    const standsAt = (group: number) => {
+      const newest = world.tables.group_places.filter((v) => v.campaign_id === campaign && v.group_number === group && !v.undone).at(-1)!;
+      return world.tables.places.find((p) => p.id === newest.place_id)!.name;
+    };
+    expect(standsAt(2)).toBe('Heron Hut');
+    await user.click((await endAsks(user)).getByRole('button', { name: 'End expedition' }));
+    await gone();
+    expect(asks()).toBeNull();
+    expect(underWay()).toBe(false);
+    expect(standsAt(2)).toBe('Smugglers Reach');
+    const toast = (await screen.findByText(/^Expedition ended\./)).closest<HTMLElement>('.toast')!;
+    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(underWay()).toBe(true));
+    expect(standsAt(2)).toBe('Heron Hut');
+  });
+
+  // Purpose (twn-87): what opens under the arrival by itself takes no keys while it asks, nor after Cancel; and the question
+  // goes when the groups join up on another device, and does not come back untapped.
+  it('keeps the keys while it asks, and stops asking when the groups join up', async () => {
+    await split();
+    await goTo(TOWN);
+    open(gm);
+    const user = userEvent.setup();
+    const ask = await endAsks(user);
+    act(() => screen.getByLabelText('Notes').focus());
+    expect(asks()!.contains(document.activeElement)).toBe(true);
+    await user.click(ask.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement?.textContent).toBe('End expedition');
+    await endAsks(user);
+    const member = world.tables.party_group_members.find((m) => m.actor_id === people.jo.actor)!;
+    member.group_number = 1;
+    await act(() => goTo(HUT, 2));
+    await waitFor(() => expect(asks()).toBeNull());
+    member.group_number = 2;
+    await act(() => goTo(HUT, 2));
+    await settle();
+    expect(asks()).toBeNull();
+    expect(arrival()).toBeTruthy();
+  });
+
+  // Purpose (twn-87): it asks only when the end moves a group: not when the other group stands in that town already.
+  it('asks nothing when the other group is in the town already', async () => {
+    await split();
+    await goTo(TOWN, 2);
+    const user = await openApp();
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'Not now' }));
+    await gone();
+    await act(() => goTo(TOWN));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(underWay()).toBe(false));
+    expect(asks()).toBeNull();
+  });
+
+  // Purpose (twn-87): one who stayed behind in a town keeps a group's number, but the end moves them nowhere, so it asks
+  // nothing for them.
+  it('asks nothing for one who stayed behind', async () => {
+    await split();
+    const hut = world.tables.group_places.find((v) => v.campaign_id === campaign)!.place_id;
+    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign)!;
+    const then = '2026-10-18T12:00:00Z';
+    world.tables.character_settlements.push({ id: 'stay-jo', campaign_id: campaign, actor_id: people.jo.actor, place_id: hut, spot: null, expedition_id: null, left_by: null, undone: false, created_at: then, updated_at: then, version: 1 });
+    trip.who_went = [people.sam.actor];
+    const user = await openApp();
+    await act(() => goTo(TOWN));
+    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await waitFor(() => expect(underWay()).toBe(false));
+    expect(asks()).toBeNull();
+    expect(world.tables.group_places.filter((v) => v.group_number === 2 && !v.undone).at(-1)!.place_id).toBe(hut);
+  });
+
+  // Purpose: a group that sleeps through the night holds the end, as on the Scene, or it gets no morning; also from another
+  // tab, where the time strip has read no night yet. The arrival stays and says why.
+  it('waits for the night of another group, from another tab too', async () => {
+    await split();
     await asGm(startNight, { campaignId: campaign, group: 2, endsAt: 30_000 });
     const user = await openApp();
     await openTab(user, 'Rules');
     await act(() => goTo(TOWN));
-    await user.click((await shows('Smugglers Reach')).getByRole('button', { name: 'End expedition' }));
+    await user.click((await endAsks(user)).getByRole('button', { name: 'End expedition' }));
     expect(await screen.findByText(/until morning\. End the night there first, or put it away\./)).toBeTruthy();
     expect(underWay()).toBe(true);
     expect(arrival()).toBeTruthy();
