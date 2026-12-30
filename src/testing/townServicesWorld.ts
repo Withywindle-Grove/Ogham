@@ -31,7 +31,7 @@ export const ANSWER = 'It is a ferry pass from the old crossing.\nThe name on it
 /** What the tarnished ring really is (#2682): the GM alone reads it. */
 export const TRUTH = 'Ring of the Drowned Bell';
 export const LONG_TRUTH = `${TRUTH}, Which Rang Once for Every Soul That the Old Ferry Lost Between the Weir and the Seven Stairs`;
-const LONG_LOOK ='Item, looked over by the light of three lamps and written down in the great book of the house';
+const LONG_LOOK = 'Item, looked over by the light of three lamps and written down in the great book of the house';
 const HIDDEN: Line[] = [
   { id: 'pass', name: 'Ferry pass, forged', itemId: 'chalk', price: { gp: 551 }, special: true },
   { id: 'name', name: 'A name for the drowned', price: { gp: 662 }, special: true },
