@@ -85,7 +85,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The coin's stepper, its coin's name beside it, and the sum under both. */
+/* The coin's stepper, its coin's name beside it in ink and bold (std-20), and the sum under both. */
 .gear-coin {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -105,8 +105,7 @@
 .gear-coin__unit {
   grid-row: 1;
   grid-column: 2;
-  color: var(--muted);
-  font-size: var(--text-14);
+  font-weight: 700;
 }
 
 /* Over the coin (cs-44): the sum takes the warning's colour, as the foot's line does; its words say it, and the sign

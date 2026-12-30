@@ -122,6 +122,13 @@ for (const { width, height, scheme } of VIEWS) {
     await expect(kit).toHaveText('18 gp');
     await expect(page.getByText(/Average/)).toHaveCount(0);
     await nextTo(coinTile(page), loadTile(page), wide);
+    // The coin's name beside the − and + pill: ink and bold (std-20, #2501), as the number is.
+    const word = await page.locator('.gear-coin__unit').evaluate((el) => {
+      const css = getComputedStyle(el);
+      const ink = getComputedStyle(document.querySelector('.gear-coin input')!).color;
+      return { ink: css.color === ink, bold: Number(css.fontWeight) >= 700, size: css.fontSize };
+    });
+    expect(word).toEqual({ ink: true, bold: true, size: '16px' });
     await checked(page, `106-4a-gear-untouched-${width}-${scheme}`);
     await kit.click();
     await expect(page.locator('.gear-coin .average-stepper__line')).toHaveText('18 gp spent: 82 gp left');
