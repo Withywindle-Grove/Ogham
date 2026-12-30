@@ -95,7 +95,8 @@ test.describe('a style and the taps', () => {
     const rows = await openGmCard(page);
     const danger = rows.locator('.book-rows__box').filter({ hasText: 'Danger.' });
     const crabs = danger.getByRole('link', { name: 'tide crabs' });
-    await crabs.scrollIntoViewIfNeeded();
+    // To the middle: WebKit may otherwise leave it under the tabs at the phone's foot.
+    await crabs.evaluate((link) => link.scrollIntoView({ block: 'center' }));
     const under = async (one: Locator) => {
       const at = (await one.boundingBox())!;
       return page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.className ?? '', [at.x + at.width / 2, at.y + at.height / 2]);

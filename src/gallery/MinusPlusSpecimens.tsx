@@ -52,7 +52,7 @@ export function MinusPlusSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             <Row name="Wide"><Typed label="Silver" start="12500" wide /></Row>
           </div>
           <div className="gallery__pill-rows">
-            <Row name="Quiet"><Typed label="Weight" start="24" quiet /></Row>
+            <Row name="Quiet"><Typed label="Depth" start="24" quiet /></Row>
           </div>
         </div>
       </Specimen>
