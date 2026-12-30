@@ -117,9 +117,17 @@ export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
 export const leaksIn = (read: string, secrets: readonly string[]) =>
   secrets.filter((word) => (/^\d+$/.test(word) ? new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i').test(read) : read.includes(word)));
 
-/** A read as one text, its Maps and Sets spelled out (JSON.stringify would write them as `{}`). */
+/** Orders two keys by code unit: the same on every machine. */
+const byKey = (a: unknown, b: unknown) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+
+/**
+ * A read as one text, its Maps and Sets spelled out (JSON.stringify would write them as `{}`) and sorted by key: the
+ * database fills them in no fixed order (`public.log_names`, #2624). Arrays keep their order.
+ */
 export const readText = (read: unknown): string =>
-  JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
+  JSON.stringify(read, (_key, value: unknown) =>
+    value instanceof Map ? [...value.entries()].sort(([a], [b]) => byKey(a, b)) : value instanceof Set ? [...value].sort(byKey) : value,
+  );
 
 /** The person's log (every level) and the log's names, as their device reads them. */
 export async function logRead(ctx: ScenarioContext, who: Who, campaignId: string): Promise<{ events: LogEvent[]; all: string }> {
