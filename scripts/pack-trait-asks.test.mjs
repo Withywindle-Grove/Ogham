@@ -13,7 +13,7 @@ const pack = (id, file, requires) => ({ name: `The ${id} pack`, entries: [], fil
 const neverAsked = (list = 'mire-knacks') =>
   `fieldTemplates: "fen-sheet": field "Knacks" has atCreation: false, and its trait list "${list}" has atLevels: creation never asks the list, not even for a character made at a later level. Take atCreation out: the levels already hide the step below the first one.`;
 const notKept = (where) =>
-  `traitLists: "mire-knacks" has atLevels, and no sheet field of this ${where} takes it: creation doesn't ask it, and a pick at level-up doesn't reach the sheet. Add a field with from: "mire-knacks" to the sheet layout (fieldTemplates).`;
+  `traitLists: "mire-knacks" has atLevels, and no sheet field of this ${where} takes it: creation doesn't ask it, and a pick at level-up doesn't reach the sheet. Add a list field with from: "mire-knacks" to the sheet layout (fieldTemplates).`;
 
 describe('a choice at set levels, in one file (#2610)', () => {
   // Purpose: a list with atLevels and a plain field that takes it is right, and so is atCreation: false on a list
@@ -45,6 +45,23 @@ describe('a choice at set levels, in one file (#2610)', () => {
     expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ from: 'omens-{race}' })) })).toEqual([notKept('pack')]);
   });
 
+  // Purpose: the app reads a plain `from` on a list field only, and a {race} one on a list or text field: a field of
+  // another type takes nothing.
+  it('does not count a field of a type the app takes no list on', () => {
+    const omens = { ...KNACKS, id: 'omens-reedfolk' };
+    expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ type: 'text' })) })).toEqual([notKept('pack')]);
+    expect(traitAskNotes({ traitLists: [omens], fieldTemplates: layout(field({ type: 'text', from: 'omens-{race}' })) })).toEqual([]);
+    expect(traitAskNotes({ traitLists: [omens], fieldTemplates: layout(field({ type: 'number', from: 'omens-{race}' })) })).toHaveLength(1);
+    // The type is read in any case, and a missing one as text.
+    expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ type: 'List' })) })).toEqual([]);
+    expect(traitAskNotes({ traitLists: [omens], fieldTemplates: layout(field({ type: undefined, from: 'omens-{race}' })) })).toEqual([]);
+  });
+
+  // Purpose: creation asks the list through a second field without the flag, so the note would be false.
+  it('says nothing of atCreation: false while another field asks the list', () => {
+    expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ atCreation: false }), field({ key: 'more', label: 'More' })) })).toEqual([]);
+  });
+
   // Purpose: a field may name the list by an id the list replaces, as the app finds it.
   it('counts a field that names the list by its old id', () => {
     expect(traitAskNotes({ traitLists: [{ ...KNACKS, replaces: ['bog-knacks'] }], fieldTemplates: layout(field({ from: 'bog-knacks' })) })).toEqual([]);
@@ -65,6 +82,13 @@ describe('a choice at set levels, across a stack (#2610)', () => {
   it('names a field of another pack with atCreation: false', () => {
     const above = pack('mire', { traitLists: [KNACKS] }, 'fen');
     expect(traitAskStackNotes([pack('fen', { fieldTemplates: layout(field({ atCreation: false })) }), above])).toEqual([`The fen pack, ${neverAsked()}`]);
+  });
+
+  // Purpose: an old id that a list of the stack still has is that list's: the field below is not the new list's.
+  it('gives a field to the list that has the id now, not to one that replaces it', () => {
+    const above = pack('mire', { traitLists: [{ ...KNACKS, replaces: ['bog-knacks'] }] }, 'fen');
+    const below = pack('fen', { traitLists: [{ id: 'bog-knacks' }], fieldTemplates: layout(field({ from: 'bog-knacks', atCreation: false })) });
+    expect(traitAskStackNotes([below, above])).toEqual([`The mire pack, ${notKept('stack')}`]);
   });
 
   // Purpose: what the file's own check has said is not said again.
