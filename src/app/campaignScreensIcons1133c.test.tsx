@@ -16,7 +16,7 @@ import { SignedIn } from './SignedIn.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { Stepper, Toast, TypedStepper } from '../ui/parts.tsx';
-import { START_WORDS, StartTimeForm, WhichSeason } from './CalendarStart.tsx';
+import { START_WORDS, StartTimeForm, StartTimeHeading, WhichSeason } from './CalendarStart.tsx';
 import { InviteCodeBox } from './Campaigns.tsx';
 import { PatronFirstDialog } from './GuidedCreation.tsx';
 
@@ -181,15 +181,23 @@ describe('#1133 group c: how-to lines behind an ⓘ (rule 4)', () => {
     expect(screen.getByText(START_WORDS.season)).toBeTruthy();
   });
 
-  // Purpose: the start time's how-to, before and after the clock moved, opens from its ⓘ (R4-7, R4-8).
-  it('the start time: its how-to opens from the ⓘ, moved or not', async () => {
+  // Purpose: the start time's how-to, before and after the clock moved, opens from the ⓘ after its heading (R4-7, R4-8;
+  // std-21, #2456); the form under it has no ⓘ of its own, and with no clock read yet the heading stands alone.
+  it('the start time: its how-to opens from the ⓘ after the heading, moved or not', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved={false} hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    const form = render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved={false} hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
+    form.unmount();
+    const unread = render(<StartTimeHeading moved={null} />);
+    expect(screen.getByRole('heading', { name: 'Start time' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
+    unread.unmount();
+    const { unmount } = render(<StartTimeHeading moved={false} />);
     expect(screen.queryByText(START_WORDS.notMoved)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
     expect(within(screen.getByRole('dialog', { name: 'Start time' })).getByText(START_WORDS.notMoved)).toBeTruthy();
     unmount();
-    render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved hoursInDay={24} minutesInHour={60} onSave={noop} />);
+    render(<StartTimeHeading moved />);
     expect(screen.queryByText(START_WORDS.moved)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
     expect(within(screen.getByRole('dialog', { name: 'Start time' })).getByText(START_WORDS.moved)).toBeTruthy();

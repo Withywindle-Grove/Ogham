@@ -99,6 +99,15 @@ export const isPartOfDay = (unit: string): boolean => /^parts?ofday$/i.test(unit
  */
 export const morningStarts = (units: TimeUnits): number => units.day! / 4;
 
+/** The last dawn at or before a moment (`morningStarts`); below 0 before the clock's first dawn. The database's: private.day_dawn. */
+export const lastDawn = (seconds: number, units: TimeUnits): number => {
+  const dawn = morningStarts(units);
+  return dawn + Math.floor((seconds - dawn) / units.day!) * units.day!;
+};
+
+/** The first dawn after a moment. The database's: private.next_dawn. */
+export const nextDawn = (seconds: number, units: TimeUnits): number => lastDawn(seconds, units) + units.day!;
+
 /** The part of the day the clock is in. */
 export function partOfDay(seconds: number, units: TimeUnits): PartOfDay {
   const day = units.day!;

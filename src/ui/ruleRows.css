@@ -548,3 +548,8 @@
 .rule-card__head > .info-button {
   flex: none;
 }
+
+/* Variant "Group" (std-21, #2456): a group's own ⓘ, 7 px from the last letter to the ring, back over the row's gap. */
+.rule-card__head--group > .info-button {
+  margin-inline-start: calc(var(--space-2) * -1 - var(--space-3) / 2);
+}

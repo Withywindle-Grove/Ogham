@@ -4,7 +4,7 @@
 //   - No title: the two tabs, Knowledge and Rules, stand on the ✕'s line. It opens on
 //     Knowledge.
 //   - A level with nothing of its own is left out; of several encounter rules only the narrowest shows.
-//   - A level's short facts stand first under its name on Knowledge, with no heading and no eye (rgs-1).
+//   - A level's short facts stand first on Knowledge, with no heading and no eye (rgs-1).
 //   - The eye at the right end of each heading, on both tabs, shows that piece to the players (rgs-2, `useRegionEyes`): no
 //     count and no line. While what the players see is not read, no eye is drawn (never a shut one by mistake).
 //   - The Encounters and Resting switches stand first on Rules (97-G24; #1680), also where the book has no rule.
@@ -16,6 +16,7 @@ import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { HeadedPiece } from '../ui/HeadedPiece.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { ButtonRow, EyeToggle, Switch } from '../ui/parts.tsx';
 import { PlaceFactLines, SectionWords, type FactLinks } from './PlaceFacts.tsx';
 import type { PieceEye, RegionEyes } from './regionEyes.tsx';
@@ -72,10 +73,10 @@ export function RegionSheet({
 function Knowledge({ levels, eyes, links }: { levels: readonly Level[]; eyes: RegionEyes; links: FactLinks | undefined }) {
   if (levels.length === 0) return <Nothing>The book has no knowledge for this region.</Nothing>;
   return levels.map((level, i) => (
-    <LevelPart key={i} name={level.name}>
+    <LevelPart key={i} name={level.name} named={levels.length > 1}>
       <PlaceFactLines facts={level} links={links} />
       {level.sections.map((section, at) => (
-        <Piece key={at} heading={section.heading} eye={level.owner && eyes.section(level.owner, section)}>
+        <Piece key={at} level={levels.length > 1 ? 4 : 3} heading={section.heading} eye={level.owner && eyes.section(level.owner, section)}>
           <SectionWords section={section} />
         </Piece>
       ))}
@@ -111,7 +112,7 @@ function RegionSwitches({ eyes }: { eyes: RegionEyes }) {
       <div className="region-sheet__switches region-sheet__switches--coming" aria-hidden="true">
         {SWITCHES.map(({ which, name }) => (
           <div key={which} className="region-sheet__switch">
-            <Switch boxed label={name} on={false} onChange={() => undefined} />
+            <Switch strong label={name} on={false} onChange={() => undefined} />
           </div>
         ))}
       </div>
@@ -121,7 +122,7 @@ function RegionSwitches({ eyes }: { eyes: RegionEyes }) {
     <div className="region-sheet__switches">
       {drawn.map(({ which, name, toggle }) => (
         <div key={which} role="group" aria-label={toggle.placeName} className={toggle.glowClass('region-sheet__switch')}>
-          <Switch boxed label={name} on={toggle.on} onChange={toggle.onTap} />
+          <Switch strong label={name} on={toggle.on} onChange={toggle.onTap} />
         </div>
       ))}
     </div>
@@ -130,9 +131,9 @@ function RegionSwitches({ eyes }: { eyes: RegionEyes }) {
 
 function RuleLevels({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEyes }) {
   return levels.map((level, i) => (
-    <LevelPart key={i} name={level.name}>
+    <LevelPart key={i} name={level.name} named={levels.length > 1}>
       {level.rules.map(({ rule }) => (
-        <Piece key={rule.id} heading={rule.name} eye={level.owner && eyes.rule(level.owner, rule)}>
+        <Piece key={rule.id} level={levels.length > 1 ? 4 : 3} heading={rule.name} eye={level.owner && eyes.rule(level.owner, rule)}>
           {rule.blocks.length > 0 ? <RuleText blocks={blocksUnderName(rule.name, rule.blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
         </Piece>
       ))}
@@ -142,17 +143,17 @@ function RuleLevels({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEy
 
 const Nothing = ({ children }: { children: string }) => <p className="region-sheet__none">{children}</p>;
 
-/** One level: the place's name in ink, then its pieces; a rule line stands between two levels. */
-const LevelPart = ({ name, children }: { name: string; children: ReactNode }) => (
+/** One level's pieces. Its name stands over them only beside another level's (Francis, 29 Dec 2026), a line between the two. */
+const LevelPart = ({ name, named, children }: { name: string; named: boolean; children: ReactNode }) => (
   <section className="region-sheet__level" aria-label={name}>
-    <h3 className="region-sheet__name">{name}</h3>
+    {named && <SectionHeading level={3}>{name}</SectionHeading>}
     {children}
   </section>
 );
 
-/** One headed piece, its heading in the accent, its eye at the right; a piece the book gives no heading is its words. */
-const Piece = ({ heading, eye, children }: { heading: string; eye: PieceEye | null; children: ReactNode }) => (
-  <HeadedPiece heading={heading} end={eye && <Eye eye={eye} />}>
+/** One headed piece, its eye at the right; a piece the book gives no heading is its words. */
+const Piece = ({ level, heading, eye, children }: { level: 3 | 4; heading: string; eye: PieceEye | null; children: ReactNode }) => (
+  <HeadedPiece level={level} heading={heading} end={eye && <Eye eye={eye} />}>
     {children}
   </HeadedPiece>
 );
@@ -162,7 +163,7 @@ const Eye = ({ eye }: { eye: PieceEye }) => (
   <span className={eye.glowClass('region-sheet__eye')}>
     {eye.gmOnly ? (
       <button type="button" className="eye-toggle" aria-label={eye.label} onClick={(e) => eye.onTap(e.currentTarget)}>
-        <Icon name="eye-off" size={28} />
+        <Icon name="eye-off" size={24} />
       </button>
     ) : (
       <EyeToggle label={eye.label} shown={eye.shown} onChange={() => eye.onTap(null)} />

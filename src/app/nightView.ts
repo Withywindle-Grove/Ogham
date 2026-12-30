@@ -3,7 +3,7 @@
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { readExploration, type Mode } from '../modules/expedition/modes.ts';
-import { nightRuleOf, restOffers, type NightRule, type RestOffer } from '../modules/expedition/nightRules.ts';
+import { nightRuleOf, restOffers, wakingHour, type NightRule, type RestOffer, type WakingHour } from '../modules/expedition/nightRules.ts';
 import { offeredConditions, restRuleWords } from '../modules/expedition/statusPlay.ts';
 import { recoverMinutesOf } from '../modules/characters/magicTabView.ts';
 import { slotsOf } from '../modules/characters/playState.ts';
@@ -72,6 +72,10 @@ export const nightRuleFor = ({ setting, mode, modes, choices }: Pick<RestSheetFa
   const withheld = new Set(entries.flatMap((e) => (e.kind === 'condition' && !offered.has(e.packEntryId) ? [e.packEntryId] : [])));
   return nightRuleOf({ mode, modes, choices, conditions, withheld });
 };
+
+/** The hour the GM wakes this group, `more` hours from the one filled in (#2424); null on a clock without hours. */
+export const wakingHourOf = ({ setting, units, now, group }: Pick<RestSheetFacts, 'setting' | 'units' | 'now' | 'group'>, more: number): WakingHour | null =>
+  wakingHour({ now, units, studyMinutes: studyMinutes(setting, group), more });
 
 /** The sheet's choices for a group: this way of exploring's own rest, and the night. */
 export function restSheetChoices(facts: RestSheetFacts): RestSheetChoice[] {

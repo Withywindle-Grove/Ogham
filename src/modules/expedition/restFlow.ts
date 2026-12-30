@@ -204,7 +204,7 @@ export const pushedOn = (rest: CharacterRest | undefined, startedAt: number): bo
 /** What the GM's Next turn sends: everyone in an open flow, and the pack's condition for those who didn't rest. */
 export interface RestApply {
   actors: string[];
-  condition: { name: string; conditionId: string | null; icon: string | null; stacks: boolean; levels: Condition['levels']; note: string | null } | null;
+  condition: { name: string; conditionId: string | null; icon: string | null; stacks: boolean; levels: Condition['levels']; note: string | null; /** No rest ends it (07 `rest.night`, #2462). */ outlastsRest?: true } | null;
   /** When the next rest falls due (SC-g6-3, ruled B 2026-11-03): for the log line's "next rest due turn 20". */
   nextDue?: NextDue | null;
 }
@@ -233,12 +233,12 @@ export function nextRestDue(due: StepCount & { at: number; crossing: StepCount |
   return { at: due.at, unit: count.unit, number: dueStep(due.at, count.from, count.seconds) };
 }
 
-export function restToApply(flows: readonly RestFlow[], condition: Condition | null, nextDue: NextDue | null = null): RestApply | null {
+export function restToApply(flows: readonly RestFlow[], condition: Condition | null, nextDue: NextDue | null = null, outlastsRest = false): RestApply | null {
   const actors = flows.filter((f) => f.open).flatMap((f) => f.members);
   if (actors.length === 0) return null;
   return {
     actors,
-    condition: condition ? { name: condition.name, conditionId: condition.id, icon: condition.icon, stacks: condition.stacks, levels: condition.levels, note: condition.note } : null,
+    condition: condition ? { name: condition.name, conditionId: condition.id, icon: condition.icon, stacks: condition.stacks, levels: condition.levels, note: condition.note, ...(outlastsRest ? { outlastsRest: true as const } : {}) } : null,
     nextDue,
   };
 }

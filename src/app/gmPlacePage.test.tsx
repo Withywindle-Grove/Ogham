@@ -305,7 +305,8 @@ describe('the GM’s place page', () => {
   });
 
   // Purpose (#1742; 97-G68): Region opens on Knowledge, the book's words whole and unfolded, with no title; Rules is a tab
-  // away. The short facts stand first under the place's name, before the first heading, with no eye (rgs-1).
+  // away. The short facts stand first, before the first heading, with no eye (rgs-1); the one region's name is not drawn
+  // over them (#2452).
   it('Region opens on the place’s Knowledge, its short facts first, its Rules a tab away', async () => {
     withHarbourRules();
     const user = userEvent.setup();
@@ -316,16 +317,14 @@ describe('the GM’s place page', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Region' }));
     const headings = () => sheet.getAllByRole('heading').map((h) => h.textContent);
     expect(sheet.getByRole('button', { name: 'Knowledge' }).getAttribute('aria-pressed')).toBe('true');
-    expect(headings()).toEqual(['The Drowned Harbour', 'What everyone knows']);
+    expect(headings()).toEqual(['What everyone knows']);
     expect(sheet.getByText('Nobody crosses at slack water.')).toBeTruthy();
     const facts = sheet.getByRole('group', { name: 'Facts' });
     expect(facts.textContent).toBe('Tides. Two a day; the bar dries at low water.');
     expect(within(facts).queryByRole('switch')).toBeNull();
-    const [name, first] = sheet.getAllByRole('heading');
-    expect(name!.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(facts.compareDocumentPosition(first!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(facts.compareDocumentPosition(sheet.getByRole('heading')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: 'Rules' }));
-    expect(headings()).toEqual(['The Drowned Harbour', 'Slack water', 'What the ferryman hides']);
+    expect(headings()).toEqual(['Slack water', 'What the ferryman hides']);
     expect(sheet.getByText('A boat drifts one spot a turn.')).toBeTruthy();
     expect(sheet.queryByRole('group', { name: 'Facts' })).toBeNull();
   });
@@ -1092,7 +1091,7 @@ describe('the trail and reading ahead (SB5)', () => {
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
     let sheet = await openRegion();
-    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['The Drowned Cove', 'What the cove knows']);
+    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['What the cove knows']);
     sheet = await openRegion('Rules');
     expect(within(sheet).queryAllByRole('heading')).toHaveLength(0);
     expect(within(sheet).getByText('The book has no rules of its own for this region.')).toBeTruthy();
@@ -1153,7 +1152,7 @@ describe('the trail and reading ahead (SB5)', () => {
     await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     const sheet = await openRegion('Rules');
-    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['The Breakwater', 'Cold water']);
+    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Cold water']);
     expect(within(sheet).getByText('A character in the water is cold at once.')).toBeTruthy();
   });
 

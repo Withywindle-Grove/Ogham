@@ -5,7 +5,7 @@
 //  - a hazard's `on` other than the words the app knows ("first");
 //  - a hazard's `kind` other than the words the app knows ("room", "treasure"; #1795, SB24 of docs/specs/scene-build.md);
 //  - a `perStep` movement without a `formula`, and a `familiarFormula` that isn't words;
-//  - a weather tag's `icon` outside the fixed set (clear, cloudy, rain, storm, snow, fog, wind).
+//  - a weather tag's `icon` outside the fixed set (WEATHER_ICONS); a row's of a weather table is noted in pack-format.mjs.
 // Notes only: nothing blocks an import, and the exit code stays. The fixed words come from the app's own readers.
 //
 // Used by scripts/pack-format.mjs (formatNotes); tested in scripts/pack-dungeon-turn.test.mjs with invented packs.
@@ -42,12 +42,16 @@ function perStepNotes(where, movement) {
   return notes;
 }
 
+/** The note on a weather icon's word outside the fixed set; `instead` is what the app shows. None for no icon. */
+export function weatherIconNote(where, icon, instead) {
+  if (icon === undefined || WEATHER_ICONS.includes(icon)) return [];
+  return [`${where}: icon ${JSON.stringify(icon)} isn't one of ${WEATHER_ICONS.join(', ')}; ${instead}.`];
+}
+
 function weatherIconNotes(where, weather) {
   if (!isObject(weather) || !isObject(weather.tags)) return [];
   return Object.entries(weather.tags).flatMap(([id, tag]) =>
-    isObject(tag) && tag.icon !== undefined && !WEATHER_ICONS.includes(tag.icon)
-      ? [`${where}, tag "${id}": icon ${JSON.stringify(tag.icon)} isn't one of ${WEATHER_ICONS.join(', ')}; the tile shows the cloud.`]
-      : [],
+    isObject(tag) ? weatherIconNote(`${where}, tag "${id}"`, tag.icon, 'the tile shows the cloud') : [],
   );
 }
 

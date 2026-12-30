@@ -2819,7 +2819,7 @@ describe('character fields', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Hide Might' }));
-    expect(await screen.findByText('Hidden fields (1)')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Hidden fields (1)' }));
     // A save says itself in the quiet "Saved" beside the heading, never a toast (review Important 4; ⚑ 11).
     await user.click(screen.getByRole('button', { name: 'Delete Might' }));
     await vi.waitFor(() => expect(world.tables.field_definitions.map((f) => f.label)).toEqual(['Path']));
