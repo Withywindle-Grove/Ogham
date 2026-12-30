@@ -15,9 +15,9 @@ export const powersFrom = (setting: CampaignSetting, figures: { klass: PowersFro
 /** Whether the character holds a rune of its class's second list (#2521), for `hasSpells`. */
 export const runesHeld = (setting: CampaignSetting, figures: { klass: PowersFrom['klass'] }, character: Holder): boolean => holdsRunes(powersFrom(setting, figures, character), spellsKnown(character.spellBook));
 
-/** What the character's kindred gives it (`kindredMagicOf`); `shown`: the spells its class shows already. */
-export const kindredMagic = (setting: CampaignSetting, figures: { klass: PowersFrom['klass']; race: PowersFrom['klass'] }, character: Holder, shown?: ReadonlySet<string>): KindredMagic =>
-  kindredMagicOf({ ...powersFrom(setting, figures, character), race: figures.race }, spellsKnown(character.spellBook), shown);
+/** What the character's kindred gives it (`kindredMagicOf`). */
+export const kindredMagic = (setting: CampaignSetting, figures: { klass: PowersFrom['klass']; race: PowersFrom['klass'] }, character: Holder): KindredMagic =>
+  kindredMagicOf({ ...powersFrom(setting, figures, character), race: figures.race }, spellsKnown(character.spellBook));
 
 /** Whether the kindred gives the character any power, held or owed, for `hasSpells`. */
 export const kindredGives = (...of: Parameters<typeof kindredMagic>): boolean => {

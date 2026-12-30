@@ -18,7 +18,6 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
-import { isPowersClass } from '../modules/library/minorCaster.ts';
 import { cantripsOf, fullGroup, kindredMagic, nothingInBook, powersFrom } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
@@ -101,9 +100,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
   const known = spellsKnown(character.spellBook);
   const powers = powersOf(powersFrom(setting, figures, character), known);
   const cantrips = powers ?? cantripsOf(casting, swapped.list, known, character.level, settledChoices(setting));
-  // What the class shows already: its powers and runes, or a caster's own list.
-  const shown = new Set([...(cantrips?.book ?? []), ...(cantrips?.runes ?? []).flatMap((r) => r.book), ...(isPowersClass(figures.klass) ? [] : [...swapped.list.values()].flat())]);
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, kindred: kindredMagic(setting, figures, character, shown) };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips, kindred: kindredMagic(setting, figures, character) };
 }
 
 /**

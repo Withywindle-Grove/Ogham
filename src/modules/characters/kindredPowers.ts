@@ -2,6 +2,7 @@
 // kept in the same book. The Magic tab lists them after everything of the class, to read. Pure.
 import { plainTrimmed } from '../library/linkMarks.ts';
 import { limitWordsOf } from '../library/magicTabFields.ts';
+import { entriesInPlay } from '../library/optionGate.ts';
 import { entryByRef } from '../library/stack.ts';
 import { classSpellList, firstSpellsPlan, forClass, rollRows, type FirstSpellsPlan } from './firstSpells.ts';
 import { levelNameOf } from './levelNames.ts';
@@ -27,17 +28,17 @@ const NONE: KindredMagic = { held: [], owed: null };
 
 /**
  * The kindred's powers in the character's `book`, in its order. `race` is the race as the character plays it
- * (`raceDataAsPlayed`: a kindred-class's own kindred gives nothing). `shown`: the spells that the class shows already,
- * never listed twice.
+ * (`raceDataAsPlayed`: a kindred-class's own kindred gives nothing).
  */
-export function kindredMagicOf(from: PowersFrom & { race: Record<string, unknown> | null }, book: readonly string[], shown: ReadonlySet<string> = new Set()): KindredMagic {
+export function kindredMagicOf(from: PowersFrom & { race: Record<string, unknown> | null }, book: readonly string[]): KindredMagic {
   const { race, all, level, choices } = from;
   if (!race || !race.firstSpells) return NONE;
-  const of = (kind: string) => all.filter((e) => e.kind === kind);
-  const lists = of('spellList');
-  const spells = of('spell');
+  // As creation reads them: a list or a table that an option switches off is not there.
+  const inPlay = entriesInPlay(all);
+  const lists = inPlay.filter((e) => e.kind === 'spellList');
+  const spells = all.filter((e) => e.kind === 'spell');
   // The creation step's own reader, for a class with nothing of its own: the kindred's groups alone.
-  const plan = firstSpellsPlan({ packEntryId: '', name: '', data: {} }, level, { spells, lists, tables: of('table'), choices }, { packEntryId: '', name: '', data: race });
+  const plan = firstSpellsPlan({ packEntryId: '', name: '', data: {} }, level, { spells, lists, tables: inPlay.filter((e) => e.kind === 'table'), choices }, { packEntryId: '', name: '', data: race });
   if (!plan) return NONE;
   const idNow = (id: string) => entryByRef(all, 'spell', id)?.packEntryId ?? id;
   const rows = rollRows(plan);
@@ -47,13 +48,11 @@ export function kindredMagicOf(from: PowersFrom & { race: Record<string, unknown
     for (const list of lists) for (const [at, ids] of classSpellList('', list.packEntryId, lists, spells)) if (ids.includes(idNow(id))) return { list, at };
     return null;
   };
-  const held = mine
-    .filter((id) => !shown.has(idNow(id)))
-    .map((id): KindredPower => {
-      const on = listOf(id);
-      const list = on?.list.packEntryId ?? '';
-      return { spell: id, level: on?.at ?? 1, list, words: limitWordsOf(forClass(entryByRef(all, 'spell', id)?.data.usage, [list])) };
-    });
+  const held = mine.map((id): KindredPower => {
+    const on = listOf(id);
+    const list = on?.list.packEntryId ?? '';
+    return { spell: id, level: on?.at ?? 1, list, words: limitWordsOf(forClass(entryByRef(all, 'spell', id)?.data.usage, [list])) };
+  });
   // Owed only where the pick can be made here, and where each row gives a power: a row that gives none would ask for ever.
   const canPick = given.size > 0 && plan.rolls.every((g) => !g.unreadable) && rows.every((r) => r.spells.length > 0);
   if (mine.length > 0 || !canPick) return { held, owed: null };
@@ -61,10 +60,19 @@ export function kindredMagicOf(from: PowersFrom & { race: Record<string, unknown
   return { held, owed: { plan, one: (on && levelNameOf(on.list, on.at)?.one) || plainTrimmed(on?.list.name) || 'power' } };
 }
 
-/** The kindred's powers as the Magic tab's levels, each on its own, after everything of the class: to read, with nothing to count and no Use. */
-export const kindredLevels = (held: readonly KindredPower[] = [], packSpells?: ReadonlySet<string>): MagicTabLevel[] => held.map(({ spell, level, list, words }) => ({
-  level,
-  slots: 0,
-  group: 'always',
-  rows: [{ spell, level, inPack: packSpells?.has(spell) ?? true, times: 1, cast: 0, left: 1, dots: [], offersCast: false, spent: false, power: { per: null, ...(words ? { words } : {}), rune: true, list } }],
-}));
+/**
+ * The class's levels, then each power of the kindred on its own: to read, with nothing to count and no Use. One that the
+ * class's rows show already (a power of its own, a rune, a spell prepared today) is not listed twice.
+ */
+export function withKindred(levels: readonly MagicTabLevel[], held: readonly KindredPower[] = [], packSpells?: ReadonlySet<string>): MagicTabLevel[] {
+  const shown = new Set(levels.flatMap((l) => l.rows.map((r) => r.spell)));
+  const own = held.filter((k) => !shown.has(k.spell)).map(
+    ({ spell, level, list, words }): MagicTabLevel => ({
+      level,
+      slots: 0,
+      group: 'always',
+      rows: [{ spell, level, inPack: packSpells?.has(spell) ?? true, times: 1, cast: 0, left: 1, dots: [], offersCast: false, spent: false, power: { per: null, ...(words ? { words } : {}), rune: true, list } }],
+    }),
+  );
+  return [...levels, ...own];
+}

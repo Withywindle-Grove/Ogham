@@ -36,6 +36,7 @@ import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
+import { spellsDone } from './spellsLeft.ts';
 import { saveToFinish } from './toFinish.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { unreadCastWords, withheldBy, withheldCastWords } from './withheldWords.ts';
@@ -221,17 +222,19 @@ export function MagicTab({
   // The power the kindred still owes: picked by who may write the book, as at creation (`setSpellBook`).
   const { owed } = source.kindred;
   const holder = { ...character, toFinish: toFinishOf(character.creation) };
-  const mayPick = isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder);
+  const mayPick = !character.archived && (isGm(user, character.campaignId) || ownerMayWriteSpellBook(holder));
   function pickKindred() {
     if (mayPick) setPicking(true);
+    else if (character.archived) blocked.explain(`${character.name} is archived`, 'Restore the character to change it.', tappedButton());
     else blocked.explain('Ask your GM', `${character.name} is approved, so only your GM can pick the ${owed?.one ?? 'power'} now.`, tappedButton());
   }
   async function savePick(picked: readonly string[]) {
     setPicking(false);
     if (picked.length === 0) return;
-    const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: [...spellsKnown(character.spellBook), ...picked] });
-    // With no magic of its class, this pick was the whole step put off at creation.
-    const done = result.ok && !figures.klass?.spellcasting && holder.toFinish.includes('spells') ? await saveToFinish(db, user, character, 'spells', false) : result;
+    const book = [...spellsKnown(character.spellBook), ...picked];
+    const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: book });
+    // The step put off at creation is done when this was the last pick it asked for.
+    const done = result.ok && holder.toFinish.includes('spells') && spellsDone(setting, { ...character, spellBook: book }) ? await saveToFinish(db, user, character, 'spells', false) : result;
     if (!done.ok) toast({ text: done.message, error: true });
     // The book is on the character, not on its play row.
     onCopied();
@@ -276,13 +279,14 @@ export function MagicTab({
             <h2 id="magic-spells" className="visually-hidden">
               Spells
             </h2>
-            {rows.length === 0 && !owed ? (
+            {rows.length === 0 && (caster || !owed) && (
               <RowList>
                 {/* Frame 04's sentence, only while nothing is chosen, so its first half holds (a choice waiting for
                     the rest says "Nothing ready" alone). */}
                 <ListRow title="Nothing ready" {...(caster && atOnce ? { sub: chooseAtOnce(kind) } : caster && !(play.chosen?.length) ? { sub: nothingChosen(kind) } : {})} />
               </RowList>
-            ) : (
+            )}
+            {(rows.length > 0 || owed) && (
               <PreparedSpells
                 spells={rows.map(listed)}
                 owed={owed && { title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }}

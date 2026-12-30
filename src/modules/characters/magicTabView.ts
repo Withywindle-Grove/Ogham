@@ -6,7 +6,7 @@ import type { Filled } from '../library/fills.ts';
 import type { RuleText } from '../library/ruleText.ts';
 import { forClass, ruleTextFor } from './firstSpells.ts';
 import { nextReady } from './magicState.ts';
-import { kindredLevels, type KindredPower } from './kindredPowers.ts';
+import { withKindred, type KindredPower } from './kindredPowers.ts';
 import { countSpells, magicTabLevels, type MagicTabRow, type SpellCount, type TabCantrips } from './magicView.ts';
 import { patronOf, type Patron, type PatronEntry } from './patrons.ts';
 import type { PatronStanding } from './patronStanding.ts';
@@ -197,7 +197,7 @@ export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const served = servedPatronOf(input.klass, input.creation, input.patrons);
   const withheld = withheldLevels(served, standing);
 
-  const rows = [...magicTabLevels(input.play, slots, input.packSpells, input.cantrips), ...kindredLevels(input.kindred, input.packSpells)].flatMap((l) =>
+  const rows = withKindred(magicTabLevels(input.play, slots, input.packSpells, input.cantrips), input.kindred, input.packSpells).flatMap((l) =>
     l.rows.map((r): MagicTabViewRow => {
       const always = l.group === 'always';
       const held = heldBack(r, withheld);

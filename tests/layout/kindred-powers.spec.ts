@@ -6,6 +6,7 @@
 //   2. With none held the row has its words, then Pick, a 44 px target at the right; for a player who may not pick, Pick
 //      says why.
 //   3. Where it may be picked, Pick opens creation's table in a pop-up in the tab's own typeface.
+//   4. A pinned power stands on the Player tab with its limit and no Cast.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -70,6 +71,17 @@ for (const size of SIZES) {
         await save(page, 'owed', scheme);
         await pick.click();
         await expect(page.getByText('Ask your GM')).toBeVisible();
+        await save(page, 'ask', scheme);
+      });
+
+      test('4. a pinned power on the Player tab', async ({ page }) => {
+        await openMagic(page, scheme, 'messy');
+        await openTab(page, 'Player');
+        await expect(page.getByText('The slow patience of moss', { exact: false }).first()).toBeVisible();
+        await expect(page.getByRole('button', { name: /^Cast/ })).toHaveCount(0);
+        await waitForSettled(page, 'the Player tab');
+        await sound(page);
+        await save(page, 'pinned', scheme);
       });
 
       test('3. none held, and the player may pick', async ({ page }) => {

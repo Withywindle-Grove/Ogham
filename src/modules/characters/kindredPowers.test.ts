@@ -1,6 +1,7 @@
 // The powers a kindred gives (#2577; 07 `races[].firstSpells`). Invented names only: Bog folk and their bog knacks.
 import { describe, expect, it } from 'vitest';
-import { kindredMagicOf } from './kindredPowers.ts';
+import { kindredMagicOf, withKindred } from './kindredPowers.ts';
+import { magicTabLevels } from './magicView.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown> };
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}): Entry => ({ kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -13,8 +14,8 @@ const BASE = [
   entry('spellList', 'bog-knacks', 'Bog knacks', { levels: [{ level: 2, spells: ['frog-friend', 'warm-stones'] }], levelNames: { '2': { one: 'bog knack', many: 'bog knacks' } } }),
 ];
 const ROLLS = { firstSpells: { rollTable: 'bog-roll' } };
-const magic = (book: string[], { race = ROLLS as Record<string, unknown> | null, all = [...BASE, table()], shown = [] as string[] } = {}) =>
-  kindredMagicOf({ klass: null, classRef: null, level: 1, choices: {}, all, race }, book, new Set(shown));
+const magic = (book: string[], { race = ROLLS as Record<string, unknown> | null, all = [...BASE, table()] } = {}) =>
+  kindredMagicOf({ klass: null, classRef: null, level: 1, choices: {}, all, race }, book);
 
 describe('the powers a kindred gives (kindredMagicOf)', () => {
   // Purpose: a power of the kindred's roll is held with its own list, that list's level and the book's limit; a spell of
@@ -34,9 +35,13 @@ describe('the powers a kindred gives (kindredMagicOf)', () => {
     expect(magic(['frog-friend'], { all })).toMatchObject({ held: [{ spell: 'frog-friend', list: 'bog-knacks' }], owed: null });
   });
 
-  // Purpose: a power that the class shows already is not listed twice, and nothing is owed for it.
-  it('leaves out what the class shows', () => {
-    expect(magic(['frog-friend'], { shown: ['frog-friend'] })).toEqual({ held: [], owed: null });
+  // Purpose: a power that the class's rows show already (a spell prepared today) is not listed twice; it is listed as the
+  // kindred's while they do not.
+  it('is not listed twice', () => {
+    const { held } = magic(['frog-friend']);
+    const rows = (prepared: { spell: string; level: number }[]) => withKindred(magicTabLevels({ prepared, spellsCast: {} }, [1]), held).flatMap((l) => l.rows.map((r) => [r.spell, !!r.power]));
+    expect(rows([{ spell: 'marsh-light', level: 1 }])).toEqual([['marsh-light', false], ['frog-friend', true]]);
+    expect(rows([{ spell: 'frog-friend', level: 2 }])).toEqual([['frog-friend', false]]);
   });
 
   // Purpose: with none in the book the pick is owed, named by the list's word, and its plan has the kindred's part alone.
@@ -52,6 +57,7 @@ describe('the powers a kindred gives (kindredMagicOf)', () => {
   // and a kindred that gives none.
   it.each([
     ['a table this person can’t read', { all: BASE }],
+    ['a table whose option is off', { all: [...BASE, { ...table(), optionOff: 'Off' }] }],
     ['a row that gives nothing', { all: [...BASE, table({ rows: [row(1, ['frog-friend']), row(2, [])] })] }],
     ['a kindred that gives none', { race: {} }],
     ['no kindred', { race: null }],

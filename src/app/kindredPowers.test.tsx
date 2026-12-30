@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The powers a kindred gives, on the Magic tab and from To finish (#2577; pictures approved by Francis 2026-12-30).
+// The powers a kindred gives, on the Magic tab (#2577; pictures approved by Francis 2026-12-30).
 // Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): Sedge, a Marsh keeper with
 // no magic of the class, of the Bog folk, who have a bog knack each. Purposes stand over each test.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -41,11 +41,13 @@ interface Table {
   /** The class has powers of its own, the moss knacks. */
   powers?: boolean;
   pins?: string[];
+  /** The class casts from a spell book, two first spells of three, and has the kindred's own power on its list too. */
+  caster?: boolean;
   /** The class stands in for its kindred's traits (cs-4). */
   replaces?: boolean;
 }
 
-async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false }: Table = {}) {
+async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -55,9 +57,13 @@ async function sedge({ book = ['frog-friend'], as = 'player', later = false, pow
   entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }] });
   entry('class', 'marsh-keeper', 'Marsh keeper', {
     ...(powers ? { spellcasting: { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 1 }] } } } : {}),
+    ...(caster ? { spellcasting: { listId: 'lamp-lore', type: 'book', firstSpells: { choose: 2 } } } : {}),
     ...(replaces ? { race: 'bog-folk', replacesRaceTraits: true } : {}),
-    progression: [{ level: 1, hitDice: '1d8', thac0: 19, spellSlots: [] }],
+    progression: [{ level: 1, hitDice: '1d8', thac0: 19, spellSlots: caster ? [1] : [] }],
   });
+  entry('hook', 'fill-level', 'fill-level', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['hitDice', 'attack', 'spellSlots'] });
+  entry('spellList', 'lamp-lore', 'Lamp lore', { levels: [{ level: 1, spells: ['dim-lamp', 'fog-bell', 'marsh-light', 'warm-stones'] }] });
+  for (const [id, name] of [['dim-lamp', 'Dim lamp'], ['fog-bell', 'Fog bell'], ['marsh-light', 'Marsh light']] as const) entry('spell', id, name, { notes: 'The lamp answers.' });
   entry('race', 'bog-folk', 'Bog folk', { firstSpells: { rollTable: 'bog-roll' } });
   entry('table', 'bog-roll', 'Random bog knack', { gmOnly: false, die: 'd2', columns: ['d2', 'Bog knack'], rows: [{ min: 1, max: 1, result: 'Friend of frogs', spells: ['frog-friend'] }, { min: 2, max: 2, result: 'Warm stones', spells: ['warm-stones'] }] });
   entry('spellList', 'bog-knacks', 'Bog knacks', { levels: [{ level: 1, spells: ['frog-friend', 'warm-stones'] }], levelNames: { '1': { one: 'bog knack', many: 'bog knacks' } } });
@@ -161,6 +167,24 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
     await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
   });
 
+  // Purpose: a caster whose class list holds the kindred's power too reads it as the kindred's, though not prepared.
+  it('is there for a caster with the same spell on its list', async () => {
+    await magicTab({ caster: true, book: ['dim-lamp', 'warm-stones'] });
+    expect(rowNames()).toEqual(['Warm stones, Bog knack, Once a day']);
+  });
+
+  // Purpose: a caster with nothing ready and a power still to pick is told both; the pick leaves the step on To finish
+  // while its class's first spells are still to choose.
+  it('a caster keeps "Nothing ready", and the class’s part stays to finish', async () => {
+    const user = await magicTab({ caster: true, book: [], later: true });
+    expect(list().getByText('Nothing ready')).toBeTruthy();
+    await user.click(list().getByRole('button', { name: 'Pick bog knack' }));
+    await pickRow(user, /Friend of frogs/);
+    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['frog-friend']));
+    await waitFor(() => expect(rowNames()).toEqual(['Friend of frogs, Bog knack']));
+    expect(sedgeRow().creation).toEqual({ toFinish: ['spells'] });
+  });
+
   // Purpose: a pinned power of the kindred stands on the Player tab with its limit and no Cast.
   it('can be pinned', async () => {
     await sedge({ book: ['warm-stones'], pins: ['warm-stones'] });
@@ -170,16 +194,3 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
   });
 });
 
-describe('First spells put off, from To finish (#2577)', () => {
-  // Purpose: the card's line opens creation's groups, Done writes the book, keeps a spell the step does not offer, and
-  // takes the line off.
-  it('opens and finishes', async () => {
-    const user = await sedge({ book: ['read-the-mud'], later: true });
-    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
-    await user.click(await screen.findByRole('button', { name: /First spells/ }));
-    await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['frog-friend', 'read-the-mud']));
-    await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
-  });
-});

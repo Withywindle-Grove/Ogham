@@ -10,7 +10,6 @@ import type { FieldDefinition, FieldValues } from '../modules/characters/fields.
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { FinishSpells, spellsLeftPlan } from './FinishSpells.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
@@ -108,7 +107,6 @@ export function FinishCreation({
   gm,
   weaponSkills,
   expertise,
-  spellBook,
   onSaved,
   notice = false,
 }: {
@@ -128,8 +126,6 @@ export function FinishCreation({
   weaponSkills: unknown;
   /** The expertise points as saved (actors.expertise, G-208). */
   expertise?: unknown;
-  /** The spell book as saved. */
-  spellBook?: unknown;
   onSaved: () => void;
   /** In the Player tab's notices sheet (row C1; frame M1e): the card's notice variant, plain rows with chevrons. */
   notice?: boolean;
@@ -221,8 +217,6 @@ export function FinishCreation({
     return done.ok;
   }
 
-  const spellsLeft = { classRef, raceRef, level, creation, spellBook };
-  const spells = setting && steps.some((s) => s.id === 'spells') ? spellsLeftPlan(setting, spellsLeft) : null;
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.
   const scores = Object.fromEntries(Object.entries(values).flatMap(([k, v]) => (typeof v === 'number' ? [[k, v]] : [])));
@@ -251,7 +245,6 @@ export function FinishCreation({
           if (id === 'weaponSkills' && weapons) return setOpen(id);
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
-          if (id === 'spells' && spells) return setOpen(id);
           if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
           setOpen(id);
         }}
@@ -298,7 +291,6 @@ export function FinishCreation({
           />
         </Dialog>
       )}
-      {open === 'spells' && spells && setting && <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />}
       {open === 'weaponSkills' && weapons && setting && (
         <Dialog label="Weapon skills" onClose={() => setOpen(null)}>
           <WeaponSkillsStep
