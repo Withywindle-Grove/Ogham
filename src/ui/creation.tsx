@@ -987,17 +987,41 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-export function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
+export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links }: { /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
   const lists = headings.filter((h) => !(h.warn && h.text) && isList(h));
+  const facts = lines.map((h) => (
+    <Fragment key={h.label}>
+      {(h.text || h.lines) && !h.content && (
+        <p className="book-line">
+          <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
+        </p>
+      )}
+      {h.content && (
+        <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
+          <span className="book-label">{h.label}</span>
+          {h.text && <StyledWords>{h.text}</StyledWords>}
+          {h.content}
+        </div>
+      )}
+      {h.lines &&
+        h.bullets?.map((b, n) => (
+          <p key={n} className="book-line book-line--sub">
+            <span className="book-label">{b.name}</span> <StyledWords>{b.effect}</StyledWords>
+          </p>
+        ))}
+      {h.after && <div className="entry-panel__after">{h.after}</div>}
+    </Fragment>
+  ));
   return (
     <>
       {tagline && <p className="book-tagline">{tagline}</p>}
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
+      {factsFirst && facts}
       {typeof lead === 'string' ? (
         lead && (
           <p className="book-paragraph">
@@ -1012,29 +1036,7 @@ export function BookBody({ tagline, lead, description, headings, onChip, tableOf
           {typeof paragraph === 'string' ? <StyledWords>{paragraph}</StyledWords> : paragraph}
         </p>
       ))}
-      {lines.map((h) => (
-        <Fragment key={h.label}>
-          {(h.text || h.lines) && !h.content && (
-            <p className="book-line">
-              <span className="book-label">{h.label}</span> {h.text && <WholeOdds text={h.text} />}
-            </p>
-          )}
-          {h.content && (
-            <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
-              <span className="book-label">{h.label}</span>
-              {h.text && <StyledWords>{h.text}</StyledWords>}
-              {h.content}
-            </div>
-          )}
-          {h.lines &&
-            h.bullets?.map((b, n) => (
-              <p key={n} className="book-line book-line--sub">
-                <span className="book-label">{b.name}</span> <StyledWords>{b.effect}</StyledWords>
-              </p>
-            ))}
-          {h.after && <div className="entry-panel__after">{h.after}</div>}
-        </Fragment>
-      ))}
+      {!factsFirst && facts}
       {lists.map((h) => (
         <Fragment key={h.label}>
           <h3 className="book-subhead">{h.label}</h3>
@@ -1130,7 +1132,10 @@ export function EntryPanel({
   tableOf,
   spread,
   links,
+  factsFirst = false,
 }: {
+  /** In the book format: the labelled lines stand over the words (`BookBody`; a spell on First spells, #2501). */
+  factsFirst?: boolean;
   /**
    * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
    * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
@@ -1236,7 +1241,7 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} links={links} />
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} factsFirst={factsFirst} onChip={onChip} tableOf={tableOf} links={links} />
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}

@@ -119,7 +119,8 @@ for (const size of SIZES) {
         await expect(rows(page).first()).toBeVisible();
         const columns = await columnsOf(page);
         // A list of one row has no second column to show.
-        if (columns > 0) expect(columns, step).toBe(size.columns);
+        // Spells are tiles with a name alone, three across where there is room (#2501).
+        if (columns > 0) expect(columns, step).toBe(step === 'first-spells' && size.width === 1180 ? 3 : size.columns);
         const back = await box(page.locator('.creation-step__bar--app').getByRole('button', { name: 'Back', exact: true }));
         expect(Math.min(back.width, back.height), step).toBeGreaterThanOrEqual(44);
         await checked(page, `106-${step}-${size.width}-${scheme}`);

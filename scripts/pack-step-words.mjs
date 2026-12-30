@@ -1,6 +1,6 @@
 // The pack checker's notes on the words of a creation step (#2492; 07, "The words of a creation step"): the marks `step`,
-// `choice` and `optionalRule` on an entry of a GM reference panel (on a rules set or at the top level), or on one `lead`
-// block inside such an entry's text. What the app can't use is noted: a `step` that is no creation step, an
+// `choice` and `optionalRule` on an entry of a GM reference panel (on a rules set or at the top level), on an ability of a
+// class or a kindred (the step "spells" alone, #2501), or on one `lead` block inside such an entry's text. What the app can't use is noted: a `step` that is no creation step, an
 // `optionalRule` that names nothing, a `choice` with no `step` or that is no method of the option, a mark in a panel that
 // is the GM's alone, and a page on the methods, or on the alignments (`who`, #2500), that leaves one of them out. Notes only: the exit code stays as it was.
 //
@@ -29,6 +29,17 @@ function panelsOf(file) {
     ...listOf(file.rulesSets).flatMap((rules) => listOf(rules.gmReference).map(named(`rulesSets: "${isText(rules.id) ? rules.id : '(no id)'}": gmReference`, false))),
     ...listOf(file.gmReference).map(named('gmReference', true)),
   ];
+}
+
+/** Every ability of the file's classes and kindreds with its owner's name, and whether the owner has first spells. */
+function abilitiesOf(file) {
+  const named = (list) => (owner) => {
+    const more = [owner.optionalAbilities, ...(isObject(owner.byOption) ? Object.values(owner.byOption) : [])].filter(isObject);
+    const magic = [owner, ...more].flatMap((o) => (list === 'races' ? [o] : [o.spellcasting].filter(isObject)));
+    const spells = magic.some((m) => m.firstSpells !== undefined || m.known !== undefined);
+    return [owner, ...more].flatMap((o) => listOf(o.abilities)).map((ability, i) => ({ ability, spells, at: `${list}: "${isText(owner.id) ? owner.id : '(no id)'}", ability ${isText(ability.name) ? `"${ability.name.trim()}"` : `#${i + 1}`}` }));
+  };
+  return [...listOf(file.classes).flatMap(named('classes')), ...listOf(file.races).flatMap(named('races'))];
 }
 
 /** `steps`: the creation steps' names (pack-format.mjs, CREATION_STEPS). Never throws on odd input. */
@@ -83,18 +94,32 @@ export function stepWordNotes(file, steps) {
     if (piece.choice !== undefined) told.add(piece.choice);
   };
 
+  /** The marks of one piece (a panel's entry, an ability), on it or on a lead block of its text. */
+  const pieceNotes = (at, piece, text, read) => {
+    if (marked(piece)) read(at, piece);
+    const blocks = isObject(text) ? listOf(text.blocks) : [];
+    blocks.filter(marked).forEach((block) => {
+      if (!isText(block.lead)) return notes.push(`${at}: a mark for a creation step stands on a block that isn't a lead; it is read on a whole entry or on a lead block alone.`);
+      if (piece.step !== undefined) return notes.push(`${at}, "${block.lead.trim()}": the whole entry has a step, so the mark inside it isn't read.`);
+      read(`${at}, "${block.lead.trim()}"`, block);
+    });
+  };
+
   for (const { panel, where, top } of panelsOf(file)) {
     // At the top level a list hides only the fields it names (gearRules.ts, panelClosed).
     const open = panelOpenToPlayers(panel) || (top && Array.isArray(panel.gmOnly) && !panel.gmOnly.includes('entries'));
     listOf(panel.entries).forEach((entry, i) => {
       const at = `${where}, entry ${isText(entry.heading) ? `"${entry.heading.trim()}"` : `#${i + 1}`}`;
-      if (marked(entry)) markNotes(at, entry, open);
-      const blocks = isObject(entry.text) ? listOf(entry.text.blocks) : [];
-      blocks.filter(marked).forEach((block) => {
-        if (!isText(block.lead)) return notes.push(`${at}: a mark for a creation step stands on a block that isn't a lead; it is read on a whole entry or on a lead block alone.`);
-        if (entry.step !== undefined) return notes.push(`${at}, "${block.lead.trim()}": the whole entry has a step, so the mark inside it isn't read.`);
-        markNotes(`${at}, "${block.lead.trim()}"`, block, open);
-      });
+      pieceNotes(at, entry, entry.text, (where, piece) => markNotes(where, piece, open));
+    });
+  }
+  for (const { ability, at, spells } of abilitiesOf(file)) {
+    pieceNotes(at, ability, ability.note, (where, piece) => {
+      if (piece.step === undefined || !steps.includes(piece.step)) return markNotes(where, piece, true);
+      if (piece.optionalRule !== undefined) ruleNotes(where, piece.optionalRule);
+      if (piece.step !== 'spells') notes.push(`${where}: step "${piece.step}" isn't read on an ability; only "spells" is, so the words show on no step.`);
+      else if (piece.choice !== undefined) notes.push(`${where}: choice isn't read on an ability; the words show whatever is picked.`);
+      else if (!spells && alone) notes.push(`${where}: is marked for the step "spells", but its class or kindred has no first spells, so it never shows there.`);
     });
   }
   if (page && alone) for (const method of methods.filter((m) => !told.has(m))) notes.push(`step "method": the page says nothing of the method "${method}"; its tile shows the app's own lines alone.`);

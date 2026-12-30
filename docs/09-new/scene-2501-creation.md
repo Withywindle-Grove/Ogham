@@ -1,0 +1,5 @@
+- 2026-12-29 — [ui] First spells holds the class's own rule on casting behind a rules tile, and each spell is a tile to pick (Francis: "approved", on the drawings; #2501) — std-40; the pop-up's facts stand over the text, as the book's "see below" asks.
+- 2026-12-29 — [packs] The mark `step: "spells"` stands on a class's ability or a kindred's trait, whole or one `lead` block (#2501, Claude's) — the app never finds the paragraph by its name, and the pack writes no words twice.
+- 2026-12-29 — [ui] The level-up picker, the full sheet and the Magic tab keep their order of a spell's facts and text (#2501) — Francis has not seen those screens changed.
+- 2026-12-29 — [ui] A pack that carries no spell's text keeps the rows with their short lines on First spells (#2501, Claude's) — a tile with a name alone would hide the little the pack says.
+- 2026-12-29 — [words] With only rolls left, First spells' foot is empty (#2501) — the line over each table says it, and with two tables the foot named one die.

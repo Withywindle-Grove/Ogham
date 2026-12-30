@@ -86,6 +86,38 @@ describe('the words of a creation step', () => {
     ]);
   });
 
+  // Purpose (#2501): the mark on a class's ability or a kindred's trait is read for first spells alone: on a class or
+  // kindred with none it is noted, as are another step's name, a choice and a rule that names nothing.
+  it('reads the mark on an ability of a class and a kindred, and notes one that shows nowhere', () => {
+    const casting = { name: 'Humming', step: 'spells', note: 'It hums.' };
+    const inside = { name: 'Reed craft', note: { blocks: [{ lead: 'Whispers.', text: 'Two.', step: 'spells' }] } };
+    const firstSpells = { choose: 1 };
+    const right = {
+      options,
+      classes: [{ id: 'witch', spellcasting: { firstSpells }, abilities: [casting, inside] }, { id: 'warden', byOption: { 'omens=on': { spellcasting: { known: {} }, abilities: [casting] } } }],
+      races: [{ id: 'kin', firstSpells, abilities: [casting], optionalAbilities: { abilities: [inside] } }],
+    };
+    expect(stepWordNotes(right, STEPS)).toEqual([]);
+    const wrong = {
+      options,
+      classes: [
+        { id: 'warden', abilities: [casting, inside] },
+        { id: 'witch', spellcasting: { firstSpells }, abilities: [{ ...casting, step: 'scores' }, { ...casting, choice: 'long' }, { ...casting, optionalRule: 'omen' }, { ...casting, step: 'spell' }] },
+      ],
+      races: [{ id: 'kin', abilities: [casting] }],
+    };
+    const none = 'is marked for the step "spells", but its class or kindred has no first spells, so it never shows there.';
+    expect(stepWordNotes(wrong, STEPS)).toEqual([
+      `classes: "warden", ability "Humming": ${none}`,
+      `classes: "warden", ability "Reed craft", "Whispers.": ${none}`,
+      'classes: "witch", ability "Humming": step "scores" isn\'t read on an ability; only "spells" is, so the words show on no step.',
+      'classes: "witch", ability "Humming": choice isn\'t read on an ability; the words show whatever is picked.',
+      'classes: "witch", ability "Humming": optionalRule names "omen", which isn\'t an option in this pack; a step never shows these words.',
+      'classes: "witch", ability "Humming": step "spell" isn\'t a creation step (method, scores, spells); the words show on none.',
+      `races: "kin", ability "Humming": ${none}`,
+    ]);
+  });
+
   // Purpose: a pack that needs another may name that pack's options and methods: nothing is said of what can't be looked up.
   it('looks up no option and no method for a pack that requires another', () => {
     const overlay = { meta: { requires: ['fen'] }, gmReference: [{ id: 'more', title: 'More', entries: [{ heading: 'G', text: 'x', step: 'method', choice: 'other', optionalRule: 'theirs' }] }] };

@@ -66,6 +66,13 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
 }
 
+/* A given tile among them is as high as one with a Pick, its name on the same line (a given spell, #2501). */
+.creation-step .pick-rows--three .pick-row--given .pick-row__body {
+  align-self: stretch;
+  justify-content: center;
+  min-block-size: var(--tap-step);
+}
+
 /* The hit points: the roll typed beside what it gives. */
 .hp-roll {
   display: flex;

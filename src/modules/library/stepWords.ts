@@ -63,6 +63,13 @@ export function markedWords(piece: Record<string, unknown>, step: string, choice
   );
 }
 
+/** The marked words of a class's or a kindred's own abilities, in the pack's order (First spells, #2501). */
+export function abilityWords(entry: { packEntryId: string; packId?: string; name: string; data: Record<string, unknown> }, step: string, choices: Choices): StepSection[] {
+  const packId = entry.packId ?? '';
+  const abilities = Array.isArray(entry.data.abilities) ? entry.data.abilities.filter(isRecord) : [];
+  return abilities.flatMap((ability, i) => markedWords(ability, step, choices, { key: `${packId}:${entry.packEntryId}:${i}`, packId, title: entry.name }));
+}
+
 /** Every word of the packs' panels that stands on a step, in the packs' order: the first pack's panels, then the next's. */
 export function stepWords(setting: Pick<CampaignSetting, 'all' | 'choices'>, step: string): StepSection[] {
   const packs = [...new Set(setting.all.map((e) => e.packId))];

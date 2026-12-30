@@ -93,6 +93,7 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
+import { firstSpellsPack } from './firstSpellsPack.ts';
 import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from './stepWordsPack.ts';
 
 const world = createFakeDb();
@@ -2114,7 +2115,10 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     if (!bareTongue || !languages?.list) return rules;
     return { ...rules, languages: { ...languages, list: languages.list.map((l) => (l.id === 'deep-croak' ? { id: l.id, name: l.name } : l)) } };
   };
-  for (const source of [fenPack, extras])
+  // With &spells=<states, by commas> (#2501): the pack holds a book's words on casting and its spells' whole texts, and the
+  // other kinds of first spells (the states: firstSpellsPack.ts; `words` for the marks and texts alone).
+  const spellStates = new URLSearchParams(window.location.search).get('spells');
+  for (const source of [spellStates ? firstSpellsPack(fenPack, spellStates.split(',')) : fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
         const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
