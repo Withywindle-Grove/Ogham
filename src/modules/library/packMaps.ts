@@ -15,6 +15,10 @@
 // rule 5) files the map's `keys` with its hidden fields (its gmOnly list), so the database's split as built keeps them
 // apart (A-3 A, no migration of its own); the whole list goes, as one field, so a file exported from the library
 // writes it back as written.
+//
+// A map's pins (#2389; mbm-1): `pins: [{ locationId, x, y }]`, where each place's number stands on the picture. Always
+// with the map's hidden fields: a pin names a place, so players are sent none (what the caller's own map gets is the
+// database's to say, a way at a time).
 import { ID } from './entryId.ts';
 import { keptPictures } from './packArt.ts';
 import { samePath } from './packBundle.ts';
@@ -38,6 +42,16 @@ export interface PackMap {
   locationIds: string[];
   /** Where it is in the book ("p. 29"); empty without one. */
   source: string;
+  /** Where its places' numbers stand on the picture, the GM's (#2389); absent with none. */
+  pins?: MapPin[];
+}
+
+/** Where a place's number stands on a map's picture: percentages, 0 to 100, from the left and the top. */
+export interface MapPin {
+  /** The place's id in the pack. */
+  locationId: string;
+  x: number;
+  y: number;
 }
 
 /** One key on a map (F15): the number on the picture, where it sits, its words, and whether players may see it. */
@@ -137,6 +151,31 @@ function readKeys(value: unknown, where: string): { keys: MapKey[]; notes: strin
   return { keys, notes };
 }
 
+const onPicture = (n: number) => n >= 0 && n <= 100;
+
+/**
+ * A map's pins as read, and what was off in them. The first pin of a place is kept, and one off the picture is left out:
+ * no tap reaches it. `places`: the pack's own; left out, a place isn't looked for (a stored map). Never throws.
+ */
+function readPins(value: unknown, where: string, places?: ReadonlySet<string>): { pins: MapPin[]; notes: string[] } {
+  const pins: MapPin[] = [];
+  const notes: string[] = [];
+  if (value === undefined) return { pins, notes };
+  if (!Array.isArray(value)) return { pins, notes: [`${where}: pins should be a list, each { locationId, x, y }; none was read.`] };
+  value.forEach((raw: unknown, index: number) => {
+    const at = `${where}, pin ${index + 1}`;
+    const locationId = isObject(raw) ? words(raw.locationId) : '';
+    if (!isObject(raw) || !locationId) return notes.push(`${at} isn't a pin { locationId, x, y }; skipped.`);
+    const { x, y } = raw;
+    if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return notes.push(`${at} ("${locationId}") has an x or y that isn't a number; skipped.`);
+    if (places && !places.has(locationId)) return notes.push(`${at} names place "${locationId}", which isn't one of this pack's places; skipped.`);
+    if (!onPicture(x) || !onPicture(y)) return notes.push(`${at} ("${locationId}") has x ${x} and y ${y}; each is a percentage of the picture, 0 to 100, so it sits off the picture; skipped.`);
+    if (pins.some((pin) => pin.locationId === locationId)) return notes.push(`${at} names place "${locationId}" again; skipped (the first is kept).`);
+    pins.push({ locationId, x, y });
+  });
+  return { pins, notes };
+}
+
 /** Whether a map's keys are all for players as written; otherwise they are filed with its hidden fields. */
 const keysAllForPlayers = (value: unknown): boolean => Array.isArray(value) && value.every((key) => isObject(key) && key.players === true);
 
@@ -185,7 +224,9 @@ export function readPackMaps(file: unknown): PackMapsRead {
       for (const place of locationIds.filter((p) => !places.has(p))) notes.push(`${where} names place "${place}", which isn't one of this pack's places.`);
     }
     notes.push(...readKeys(raw.keys, where).notes);
-    maps.push({ id, file: fileName, title: title || id, alt, locationIds, source: sourceWords(raw.source) });
+    const { pins, notes: pinNotes } = readPins(raw.pins, where, places);
+    notes.push(...pinNotes);
+    maps.push({ id, file: fileName, title: title || id, alt, locationIds, source: sourceWords(raw.source), ...(pins.length > 0 ? { pins } : {}) });
   });
   const left = Object.entries(notMaps);
   if (left.length > 0) {
@@ -200,7 +241,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
  * The importer's entries for a pack's maps: one `map` entry each, named by its title, its data the picture as read
  * (file, title, alt, locationIds, source) plus what else the pack said of it (visibility, playerVersionId, keys…), kept
  * as written for the pieces that read it later. The reader's notes are the import's warnings. When a key is kept from
- * players, `keys` joins the map's gmOnly list (F15; the database's split files it with the hidden fields).
+ * players, `keys` joins the map's gmOnly list (F15; the database's split files it with the hidden fields); `pins` always do.
  */
 export function mapEntries(file: unknown): { entries: PackEntry[]; notes: string[] } {
   const { maps, notes } = readPackMaps(file);
@@ -209,18 +250,20 @@ export function mapEntries(file: unknown): { entries: PackEntry[]; notes: string
     const raw = raws.find((r) => words(r.id) === map.id) ?? {};
     const rest: Record<string, unknown> = { ...raw };
     delete rest.id;
-    if (rest.keys !== undefined && !keysAllForPlayers(rest.keys)) {
-      const gmOnly = Array.isArray(rest.gmOnly) ? rest.gmOnly : [];
-      rest.gmOnly = gmOnly.includes('keys') ? gmOnly : [...gmOnly, 'keys'];
+    const hide = [...(rest.keys !== undefined && !keysAllForPlayers(rest.keys) ? ['keys'] : []), ...(rest.pins !== undefined ? ['pins'] : [])];
+    if (hide.length > 0) {
+      const gmOnly: unknown[] = Array.isArray(rest.gmOnly) ? rest.gmOnly : [];
+      rest.gmOnly = [...gmOnly, ...hide.filter((field) => !gmOnly.includes(field))];
     }
     return { kind: 'map', packEntryId: map.id, name: map.title, data: { ...rest, file: map.file, title: map.title, alt: map.alt, locationIds: map.locationIds, source: map.source } };
   });
   return { entries, notes };
 }
 
-/** A stored map entry read back on the GM's device. Never throws on odd data. */
+/** A stored map entry read back on the GM's device, its hidden part laid over it for the pins. Never throws on odd data. */
 export function readStoredMap(entry: { packEntryId: string; name: string; data: unknown }): PackMap {
   const data = isObject(entry.data) ? entry.data : {};
+  const { pins } = readPins(data.pins, '');
   return {
     id: entry.packEntryId,
     file: words(data.file),
@@ -228,6 +271,7 @@ export function readStoredMap(entry: { packEntryId: string; name: string; data: 
     alt: plainTrimmed(data.alt),
     locationIds: Array.isArray(data.locationIds) ? data.locationIds.map(words).filter(Boolean) : [],
     source: sourceWords(data.source),
+    ...(pins.length > 0 ? { pins } : {}),
   };
 }
 

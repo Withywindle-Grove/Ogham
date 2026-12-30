@@ -213,6 +213,43 @@ for (const size of SIZES) {
         await expect.poll(() => back.evaluate((el) => { const b = el.getBoundingClientRect(); return el.closest('.place-page__card')!.contains(document.elementFromPoint(b.x + b.width / 2, b.y - 12)); })).toBe(true);
         await page.screenshot({ path: shot('2387-from-the-key') });
       });
+
+      // Purpose (#2389; mbm-1): a tap on a number of the picture opens its place read ahead, fitted and one step in; a drag
+      // that ends on the number, and a tap on open water, open nothing. The numbers stand where the drawing prints them.
+      test('a tap on a number of the map reads its place ahead', async ({ page }) => {
+        const picture = page.locator('img.map-picture__img[data-ready]');
+        const open = async () => {
+          await page.getByRole('button', { name: /show the map whole/ }).click();
+          await expect(picture).toBeVisible();
+        };
+        /** Where a point of the drawing (1200 by 800) stands on the screen now. */
+        const pointOf = async (x: number, y: number) => {
+          const box = (await picture.boundingBox())!;
+          return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+        };
+        const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: The map' });
+        const ahead = page.getByRole('region', { name: /^Reading ahead: 3\. The breakwater/ });
+        await openScene(page);
+        await open();
+        await page.mouse.click(...(await pointOf(560, 200)));
+        const [toX, toY] = await pointOf(640, 450);
+        await page.mouse.move(toX - 60, toY);
+        await page.mouse.down();
+        await page.mouse.move(toX, toY, { steps: 5 });
+        await page.mouse.up();
+        await expect(sheet).toBeVisible();
+        // 20 px beside the number's middle is still its tap area.
+        const [fitX, fitY] = await pointOf(640, 450);
+        await page.mouse.click(fitX + 20, fitY);
+        await expect(sheet).toHaveCount(0);
+        await expect(ahead).toBeVisible();
+        await page.getByRole('button', { name: 'Back to the Scene' }).click();
+        await open();
+        await page.getByRole('button', { name: 'Zoom in' }).click();
+        await page.mouse.click(...(await pointOf(640, 450)));
+        await expect(sheet).toHaveCount(0);
+        await expect(ahead).toBeVisible();
+      });
     });
   }
 }

@@ -11308,6 +11308,15 @@ export type Database = {
               title: string
             }[]
           }
+      map_ways_for_players: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          route_id: string
+          x: number
+          y: number
+        }[]
+      }
       mark_call_seen: { Args: { send: string }; Returns: string }
       mark_finds_seen: { Args: { character: string }; Returns: string }
       mark_mentor: {

@@ -230,6 +230,8 @@ const CANARIES = {
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   Y: { of: 'place', what: 'words of a place not shown', told: 'never' },
+  // Two letters again: a pin of a map (#2389), read from its spot's figures.
+  PN: { of: 'place', what: "a pin of a map: where a place stands that no way of the players' list leads to", told: 'never' },
   J: { of: 'place', what: "a place's picture not shown, a diagram, or whose a shown picture is", told: 'never' },
   E: { of: 'way', what: "a way on from the party's place, marked only as secret", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
@@ -255,9 +257,17 @@ const CHARGES = 1_907_640_137;
 const OLD_BONUS = 902_208;
 /** A secret condition's length (#1682): with any time of this world's clock added, it still begins with these figures. */
 const SECRET_LENGTH = 1_807_600_000;
+/** A map's pins (#2389, #2390): the vault's, where a listed way leads, is plain; each other's `x` is a canary. */
+const PINS = [
+  { locationId: 'fen-vault', x: 12.5, y: 40 },
+  { locationId: 'fen-cellar', x: 61.390001, y: 41 },
+  { locationId: 'fen-ledge', x: 61.390002, y: 42 },
+  { locationId: 'fen-well', x: 61.390003, y: 43 },
+  { locationId: 'fen-stall', x: 61.390004, y: 44 },
+];
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<![.\\w-])(${OLD_BONUS})(?![\\w-])|(?<![.\\w-])61\\.39000([1-9])(?!\\d)|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -920,8 +930,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : 'X')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : match[8] !== undefined ? 'B' : match[9] !== undefined ? 'OB' : match[10] !== undefined ? 'PN' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? match[10] ?? (kind === 'B' ? OWN.clock : kind === 'OB' ? OWN.update : OWN.garb));
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -1052,6 +1062,7 @@ async function planOnTheMap() {
         { id: 'fen-art-lamps', file: 'art/lamps.webp', type: 'art', title: 'Q7J0002 lamps', alt: PICTURE_ALT, visibility: 'revealable' },
         { id: 'fen-art-door', file: 'art/door.webp', type: 'art', title: '', alt: 'Q7J0003 burnt into a door.', visibility: 'revealable' },
         { id: 'fen-crop-bins', file: 'art/bins.webp', type: 'crop', title: 'Q7J0004 bins', alt: 'Q7J0005 from above.', visibility: 'gm' },
+        { id: 'fen-chart', file: 'maps/chart.webp', type: 'map', title: 'The fen, a chart', alt: 'Reeds and black water.', locationIds: ['fen-deep'], pins: PINS },
       ],
       routes: [
         { id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } },
@@ -1084,7 +1095,9 @@ async function planOnTheMap() {
   fen.cellar = place;
   // The ledge's map is shown, under a title that is the GM's name of a place players call something else (#2037).
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Q7Y0011 Sump', players_name: 'The low room' }).select('id'));
-  const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all' }).select('id').single()).id as string;
+  // It is a copy of the pack's chart, so the pins behind it are there to leak (#2389, #2390).
+  const chart = must(await world.admin.from('library_entries').select('id').eq('pack_id', stairPackId).eq('kind', 'map').eq('pack_entry_id', 'fen-chart').single()).id as string;
+  const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all', map_entry_id: chart }).select('id').single()).id as string;
   must(await world.admin.from('places').update({ map_asset_id: shown }).eq('id', fen.ledge).select('id'));
   // The cellar has a players' town list with one place on it, made by the GM; the list is read once a piece is shown (#2042).
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Stall', pack_id: stairPackId, pack_entry_id: 'fen-stall', pack_parent_id: 'fen-cellar', pack_key: 'Q7Y0010' }).select('id'));
@@ -1409,6 +1422,7 @@ describe('the hidden-values canary (#1496)', () => {
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
+    for (const index of [1, 2, 3, 4]) expect(gm.hits.some((h) => h.kind === 'PN' && h.index === index), `the GM reads pin ${index}`).toBe(true);
     // They read the answer of the cellar's trap by the trap's name alone (#2070).
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).

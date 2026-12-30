@@ -154,6 +154,82 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(img.style.transform).not.toBe(before);
   });
 
+  // Purpose (#2389; mbm-1, mc-32): a tap on a number means its place, fitted and zoomed; a drag that ends on it, a pinch, a
+  // touch the system took over and a tap elsewhere mean nothing; nothing is drawn for a pin. The picture is fitted at a
+  // third of its size, 16.7 px down: the pin at 25%, 50% is at (100, 150).
+  it('a tap on a number says its place; a drag, a pinch or a tap elsewhere says nothing', () => {
+    const onKey = vi.fn();
+    render(<MapPopup source={HARBOUR} place="The Drowned Harbour" onKey={onKey} pins={[{ locationId: 'wreck', x: 25, y: 50 }]} onClose={() => undefined} />);
+    const frame = () => document.querySelector('.map-popup__body .map-picture')!;
+    const finger = (kind: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel', x: number, y: number, pointerId = 1) => fireEvent[kind](frame(), { pointerId, clientX: x, clientY: y, button: 0 });
+    const tap = (x: number, y: number) => {
+      finger('pointerDown', x, y);
+      finger('pointerUp', x, y);
+    };
+    // Before the picture has come, a tap means nothing.
+    tap(100, 150);
+    loaded();
+    tap(140, 150);
+    finger('pointerDown', 160, 150);
+    finger('pointerMove', 100, 150);
+    finger('pointerUp', 100, 150);
+    finger('pointerDown', 100, 150);
+    finger('pointerDown', 200, 150, 2);
+    finger('pointerUp', 200, 150, 2);
+    finger('pointerUp', 100, 150);
+    finger('pointerDown', 100, 150);
+    finger('pointerCancel', 100, 150);
+    expect(onKey).not.toHaveBeenCalled();
+    fireEvent.click(fit());
+    tap(108, 155);
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    // One step in about the middle (200, 150): the pin moves out to 50.
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    tap(100, 150);
+    expect(onKey).toHaveBeenCalledTimes(1);
+    tap(50, 150);
+    expect(onKey).toHaveBeenCalledTimes(2);
+    expect(frame().children).toHaveLength(1);
+  });
+
+  // Purpose (#2390; mbm-6): a ring stands on its spot, fitted and zoomed (the picture as in the test above); a tap within
+  // 22 px of its middle opens its pop-up and one a pixel further does not, nor does a drag; the keyboard opens it too;
+  // its ✕ closes it alone, the map stays, and so it goes with its ring.
+  it('a tap on a ring opens its own pop-up over the map, by a finger and by the keyboard', () => {
+    const shown = (rings = [{ id: 'wreck', x: 25, y: 50, name: 'The wreck', said: 'Suggest The wreck: rowing, 1 turn' }]) => (
+      <MapPopup source={HARBOUR} place="The Drowned Harbour" rings={rings} ringPopUp={(ring) => <p>{ring.id} is here</p>} onClose={() => undefined} />
+    );
+    const { rerender } = render(shown());
+    expect(document.querySelector('.map-ring')).toBeNull();
+    loaded();
+    const frame = document.querySelector('.map-popup__body .map-picture')!;
+    const ring = () => screen.getByRole('button', { name: 'Suggest The wreck: rowing, 1 turn' });
+    const tap = (x: number, from = x) => {
+      fireEvent.pointerDown(frame, { pointerId: 1, clientX: from, clientY: 150, button: 0 });
+      fireEvent.pointerMove(frame, { pointerId: 1, clientX: x, clientY: 150 });
+      fireEvent.pointerUp(frame, { pointerId: 1, clientX: x, clientY: 150 });
+    };
+    const popUp = () => screen.queryByRole('dialog', { name: 'The wreck' });
+    expect([ring().style.insetInlineStart, ring().style.insetBlockStart]).toEqual(['100px', '150px']);
+    tap(123);
+    tap(100, 160);
+    expect(popUp()).toBeNull();
+    tap(121);
+    expect(within(popUp()!).getByText('wreck is here')).toBeTruthy();
+    expect(ring().hasAttribute('data-open')).toBe(true);
+    fireEvent.click(within(popUp()!).getByRole('button', { name: 'Close' }));
+    expect(popUp()).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'The Drowned Harbour: The map' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(ring().style.insetInlineStart).toBe('50px');
+    fireEvent.click(ring(), { detail: 1 });
+    expect(popUp()).toBeNull();
+    fireEvent.click(ring(), { detail: 0 });
+    expect(popUp()).toBeTruthy();
+    rerender(shown([]));
+    expect(popUp()).toBeNull();
+  });
+
   // Purpose: zoomed out as far as it goes, the map is fitted again and Fit is marked (never smaller than whole).
   it('stops at the whole picture when zoomed out', async () => {
     render(<MapPopup source={HARBOUR} place="The Drowned Harbour" onClose={() => undefined} />);
