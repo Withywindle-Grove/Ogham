@@ -4533,6 +4533,8 @@ if (shareFlag === '1') {
 // &townStart=gm|player: Start expedition from that town (#2254, #2255; townStartScenes.tsx).
 if (new URLSearchParams(window.location.search).has('townStart')) (await import('./townStartScenes.tsx')).addTownStart(world, { campaign, gm }, new URLSearchParams(window.location.search));
 if (new URLSearchParams(window.location.search).has('townPage')) await (await import('./layoutTownPage.ts')).addTownPage(world, { campaign, gm }, new URLSearchParams(window.location.search));
+// &sky=…, &wait=…, &living=…: that town's weather, what waits at its inn, its ways of living (#2246; layoutTownDays.tsx).
+if (new URLSearchParams(window.location.search).has('townPage')) (await import('./layoutTownDays.tsx')).addTownDays(world, { campaign, sam, wren }, new URLSearchParams(window.location.search));
 // ?changer=player|gm: a town with a money changer, and its pop-up over the page (#2266, #2268; layoutMoneyChanger.tsx).
 const changerScene = new URLSearchParams(window.location.search).has('changer') ? await import('./layoutMoneyChanger.tsx') : null;
 await changerScene?.addMoneyChanger(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));

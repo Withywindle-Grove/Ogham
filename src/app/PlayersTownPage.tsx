@@ -3,16 +3,17 @@
 // or a place in it. It stands in the frame of the GM's page (GmTownPage.tsx) and shares its parts:
 //   Over the card: until when the character rests, or what their nights gave (PlayersTownRest.tsx; M126, M128, M146).
 //   The card (PlayersPlaceCard.tsx): the name, and the words the GM opened, whole. A person's name is plain words.
-//   The top row: the group's shared map. With none, Places where the player knows a place here, else a grey Map (M110).
+//   The top row: Weather, where the setting has it (M57; WeatherTile.tsx), and the group's shared map. With none, Places
+//   where the player knows a place here, else a grey Map (M110).
 //   Behind both, #2250's: pick a place, then Move on (PlayersTownMap.tsx).
 //   The action tiles (TownTrade.tsx, #2256): Shops and Services on the town's own page; at a place that sells something, a
 //   tile for it.
 //   The full tiles: the boxes and the rules open to this player, all of one look.
-// Nothing of the marching order, the caller, light, Rules, Next turn or Move on (twn-2). Weather waits for #2421.
+// Nothing of the marching order, the caller, light, Rules, Next turn or Move on (twn-2).
 //
 // Hidden means hidden: everything here is what the player was sent (`PlayersScene.town`, its open words, the group's map).
 // A list with nothing in it says "You know of no shops here.", whether the town has none or the GM hides them (L5).
-import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlayersScene } from '../modules/expedition/sceneForPlayers.ts';
@@ -33,6 +34,7 @@ import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
+import { PlayersSceneFactsContext } from './PlayersScenePage.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersTownMap } from './PlayersTownMap.tsx';
 import { usePlayersTownRest } from './PlayersTownRest.tsx';
@@ -43,6 +45,7 @@ import { GreyTiles, TownUnread } from './TownTiles.tsx';
 import { SUGGEST_A_PLACE, WayOutTile } from './TownWayOut.tsx';
 import { PlayersTownTrade, type PlayersTownTradeProps } from './TownTrade.tsx';
 import { useWide } from './useWide.ts';
+import { WeatherTile } from './WeatherTile.tsx';
 import './GmTownPage.css';
 import './PlayersTownPage.css';
 
@@ -179,7 +182,7 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
   moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
   /** For the action tiles (#2256): the setting's towns, the character whose page this is, and a new read of names that got no answer. */
-  trade: Pick<PlayersTownTradeProps, 'rules' | 'character' | 'unread'>;
+  trade: Pick<PlayersTownTradeProps, 'rules' | 'lifestyle' | 'character' | 'unread'>;
   /** Under the card: today's parts of a day's travel. */
   foot?: ReactNode;
 }
@@ -207,8 +210,20 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   const townMap = { db, campaignId, group, explain: blocked.explain, onSuggest, ...ofTown };
   const explain = (words: string) => (event: { currentTarget: Element }) => blocked.explain(words, '', event.currentTarget);
   const mapIcon = <Icon name="treasure-map" size={TILE_ICON} />;
+  // The Weather tile, where the setting has weather (twn-5): the map's then has twice its width (M57).
+  const facts = useContext(PlayersSceneFactsContext);
+  const claimTown = facts?.claimTown;
+  const enters = moves.townId !== null || 'reads';
+  useLayoutEffect(() => {
+    if (!claimTown) return;
+    claimTown(enters);
+    return () => claimTown(false);
+  }, [claimTown, enters]);
+  const weather = facts?.townWeather && <WeatherTile weather={facts.townWeather} onTap={() => facts.onOpen('weather')} />;
+  const columns = weather ? 3 : 2;
   const top = map ? (
-    <RaisedTiles columns={2} label="The town now">
+    <RaisedTiles columns={columns} label="The town now">
+      {weather}
       <div className="town-page__map">
         <PlayersMapCard db={db} campaignId={campaignId} map={map} label="The map" town={(given) => <PlayersTownMap {...townMap} given={given} onClose={given.onClose} />} />
       </div>
@@ -216,7 +231,8 @@ export function PlayersTownPage({ db, userId, campaignId, group, place, map, kno
   ) : !known ? (
     <GreyTiles wide />
   ) : (
-    <RaisedTiles columns={2} label="The town now">
+    <RaisedTiles columns={columns} label="The town now">
+      {weather}
       {known.places ? (
         <RaisedTile wide icon={mapIcon} word="Places" onClick={() => setListOpen(true)} />
       ) : (

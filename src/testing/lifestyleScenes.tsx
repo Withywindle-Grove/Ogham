@@ -43,14 +43,20 @@ export interface LifestyleSceneProps {
   wren: string;
 }
 
+/** The lake town's ways of living and the option that they stand behind: on the town's own pages too (layoutTownDays.tsx). `state`: off, long, or as they are. */
+export function addWaysOfLiving(world: FakeWorld, state: string | null): void {
+  const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
+  entry('rulesSet', { id: 'lake-living-rules', name: 'Lake rules', currency: [{ key: 'crown', label: 'crown', valueInBase: 100 }, { key: 'heron', label: 'heron', valueInBase: 10 }, { key: 'bit', label: 'bit', valueInBase: 1 }], downtime: { lifestyles: state === 'long' ? LONG : WAYS } });
+  entry('option', { id: 'lake-living', name: 'Living costs', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }], default: 'off' });
+  world.tables.campaign_packs.find((link) => link.pack_id === PACK)!.option_choices = { 'lake-living': state === 'off' ? 'off' : 'on' };
+}
+
 export async function lifestyleScene(world: FakeWorld, { campaign, gm, sam, jo, wren }: Record<'campaign' | 'gm' | 'sam' | 'jo' | 'wren', string>, query: URLSearchParams): Promise<Omit<LifestyleSceneProps, 'db'>> {
   await addTownPage(world, { campaign, gm }, new URLSearchParams('townPage=inn&between=1'));
   const [asGm, state, read] = [query.get('lifestyle') === 'gm', query.get('state'), query.get('read')];
   const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
-  entry('rulesSet', { id: 'lake-living-rules', name: 'Lake rules', currency: [{ key: 'crown', label: 'crown', valueInBase: 100 }, { key: 'heron', label: 'heron', valueInBase: 10 }, { key: 'bit', label: 'bit', valueInBase: 1 }], downtime: { lifestyles: state === 'long' ? LONG : WAYS } });
-  entry('option', { id: 'lake-living', name: 'Living costs', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }], default: 'off' });
+  addWaysOfLiving(world, state);
   if (query.has('rules')) entry('gmReferencePanel', { id: 'lake-lifestyle', name: 'Lifestyle', title: 'Lifestyle', rulesFor: 'adventuring', entries: [{ heading: 'By the day', text: 'Whoever stays in a town pays for each day of it.' }] });
-  world.tables.campaign_packs.find((link) => link.pack_id === PACK)!.option_choices = { 'lake-living': state === 'off' ? 'off' : 'on' };
   world.tables.purses = [
     ...world.tables.purses.filter((purse) => purse.actor_id !== wren),
     { id: 'purse-living', campaign_id: campaign, actor_id: wren, location_id: null, coins: state === 'long' ? { crown: 99999, heron: 999, bit: 999 } : { crown: 6, heron: 4, bit: 9 }, version: 1 },

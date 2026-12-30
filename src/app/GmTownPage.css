@@ -49,10 +49,26 @@
   grid-column: 1 / -1;
 }
 
-/* The map is one tile of the row, on a phone too. */
+/* The map is one tile of the row, on a phone too: as high as its neighbors, also beside a weather of many words. */
+.town-page__map > .map-tile {
+  display: flex;
+  flex: 1;
+}
+
+.town-page__map .map-tile__open {
+  position: relative;
+  block-size: auto;
+  min-block-size: var(--tile-height);
+}
+
+.town-page__map .map-tile__picture {
+  position: absolute;
+  inset: 0;
+}
+
 @media (max-width: 599px) {
   .town-page__map .map-tile__open {
-    block-size: var(--tile-height-phone);
+    min-block-size: var(--tile-height-phone);
   }
 }
 

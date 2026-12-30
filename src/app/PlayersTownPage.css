@@ -6,9 +6,20 @@
   background: none;
 }
 
-/* The map has the top row to itself until the weather's tile is built (#2421). */
+/* The map has the top row to itself, or two thirds of it beside Weather (M57). */
 .town-page--player .town-page__map {
-  grid-column: 1 / -1;
+  grid-column: span 2;
+}
+
+/* On a phone the two share the row half and half (M57's phone). */
+@media (max-width: 599px) {
+  .town-page--player .town-page__area[data-area='top'] > .raised-tiles--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .town-page--player .town-page__area[data-area='top'] > .raised-tiles--3 > :last-child {
+    grid-column: auto;
+  }
 }
 
 .town-page--player .town-page__waiting > :only-child {

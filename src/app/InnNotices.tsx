@@ -1,17 +1,20 @@
 // The notices of a room or a day of living that waits (#2271, #2272, #2275; docs/specs/town.md, TWN11, TWN12, L9; pictures
 // M94 to M96 and M144): a tile for each, whose tap opens its pop-up. None has a ✕: it goes when it is answered, paid or
-// lost. Parts only: the player's page and the GM's page of a town, and of an expedition, mount them; each reads for itself.
-import { useCallback, useState } from 'react';
+// lost. The player's stand among their notices on every page of the Scene (`PlayersInnContext`, given by PartyGroups.tsx),
+// the GM's among the GM's (GmCampaign.tsx). Each makes its three small reads only in a campaign with towns (`townsAreUsed`).
+import { createContext, useCallback, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { Icon } from '../ui/icons.tsx';
 import '../ui/RaisedTile.css';
 import { useVersionOf } from './campaignLog.tsx';
 import { GmNoticeSource, type GmNotice } from './gmNotices.tsx';
 import { InnWaitPopUp } from './InnWaitPopUp.tsx';
-import { loadInnWaits, waitWords, type InnWait, type InnWaits } from './innWaits.ts';
+import { loadInnWaits, townsAreUsed, waitWords, type InnWait, type InnWaits } from './innWaits.ts';
 import { useLiveRead } from './liveRead.ts';
+import { useGmScene } from './useCampaignStore.ts';
 import './PlayersNotices.css';
 
 interface NoticesProps {
@@ -59,6 +62,15 @@ export function PlayersInnNotices(props: NoticesProps & { asPlayer?: string | un
       {popUp}
     </>
   );
+}
+
+/** The player's notices of an inn, which `PlayersNotices` draws among the others; null where there are none to read. */
+export const PlayersInnContext = createContext<ReactNode>(null);
+
+/** The GM's on the Scene, whatever group it shows. `active`: the GM's Scene shows. */
+export function GmSceneInnNotices({ setting, ...props }: NoticesProps & { setting: CampaignSetting | null }) {
+  const town = useGmScene(props.db, props.active ? props.user.id : null, props.campaignId).value?.town;
+  return <GmInnNotices {...props} active={props.active && townsAreUsed(setting, (town?.where.size ?? 0) > 0)} />;
 }
 
 /** The GM's, for every character: in the GM's notices. */

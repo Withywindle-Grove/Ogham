@@ -11,9 +11,9 @@ import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { ROLL_FOR_WEATHER, type Fact } from '../modules/expedition/sceneTop.ts';
+import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
-import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { ElectCaller, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
@@ -26,11 +26,10 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
-import { factName } from './SceneBand.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
-import { WeatherDice } from './WeatherCard.tsx';
+import { WeatherTile } from './WeatherTile.tsx';
 import './GmScenePage.css';
 
 const TILE_ICON = 56;
@@ -107,12 +106,9 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
-  // One glow at a time: the notice's (97-G39).
-  const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
   const sky = dungeon ? null : weather;
-  const rollDue = sky?.state === 'due';
   const tap = (which: 'elect' | 'notes') => {
     setOpen(false);
     setSheet(which);
@@ -130,11 +126,7 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
     <div className="scene-page__tiles" onClickCapture={refusal.heard}>
       <RaisedTiles columns={sky ? 3 : 2} label="The party now">
         <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
-        {rollDue ? (
-          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<WeatherDice die={sky.die} size={TILE_ICON} />} word={ROLL_FOR_WEATHER} name={ROLL_FOR_WEATHER} onClick={onWeather} />
-        ) : sky ? (
-          <RaisedTile icon={<WeatherSymbol name={sky.icon} size={TILE_ICON} />} word={sky.value} name={factName(sky)} onClick={onWeather} />
-        ) : null}
+        {sky && <GmWeatherTile weather={sky} onTap={onWeather} />}
         <EncounterTile checkDue={checkDue} onTap={onEncounter} />
       </RaisedTiles>
       {open && (
@@ -148,6 +140,11 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
       {refusal.sheet}
     </div>
   );
+}
+
+/** The GM's Weather tile, here and on a town's page (#2246). One glow at a time: the notice's (97-G39). */
+export function GmWeatherTile({ weather, onTap }: { weather: Fact; onTap: () => void }) {
+  return <WeatherTile weather={weather} asks={useGmNoticeShows() ? 'quiet' : 'glowing'} onTap={onTap} />;
 }
 
 /** The Encounter tile, here and on a town's page (#2246). It glows while a check is due, unless a waiting encounter's panel or a notice does. */

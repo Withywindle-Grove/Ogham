@@ -1,5 +1,5 @@
 // What waits about a room or a day of living in a town, drawn alone for the layout checks (#2271, #2272, #2275;
-// tests/layout/innWait.spec.ts) until the pages of a town mount the notices. What the database would send is made here,
+// tests/layout/innWait.spec.ts); the pages of a town have them by layoutTownDays.tsx. What the database would send is made here,
 // so each state is one address; the rules behind it are tested on the stand-in (src/app/innNotices.test.tsx).
 //   ?innWait=player | gm
 //   &wait=night | day | dayroom | left | after | all | none   a night not paid; a day of living not paid, without and with
@@ -34,6 +34,12 @@ export async function innWaitScene(world: FakeWorld, { campaign, gm, sam, wren }
   const asGm = query.get('innWait') === 'gm';
   const reader = asGm ? gm : sam;
   world.signInAs(reader);
+  answerInnWaits(world, wren, query);
+  return { campaignId: campaign, reader, asGm };
+}
+
+/** The three reads of what waits, answered by the page's address: on the town's own pages too (layoutTownDays.tsx). */
+export function answerInnWaits(world: FakeWorld, wren: string, query: URLSearchParams): void {
   const [wait, many, refuse] = [query.get('wait') ?? 'night', query.has('many'), query.get('refuse')];
   const name = many ? LONG : 'The attic';
   const price = many ? { crown: 999, heron: 11 } : { heron: 8 };
@@ -57,7 +63,6 @@ export async function innWaitScene(world: FakeWorld, { campaign, gm, sam, wren }
       return Promise.resolve({ data: 'answer-1', error: null });
     },
   });
-  return { campaignId: campaign, reader, asGm };
 }
 
 export function InnWaitScene({ db, campaignId, reader, asGm }: InnWaitSceneProps) {

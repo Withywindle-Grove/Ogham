@@ -10,8 +10,8 @@ import type { TownName } from './townNames.ts';
 
 export type TownListKind = 'shops' | 'services';
 export const TOWN_LISTS: readonly TownListKind[] = ['shops', 'services'];
-/** What a pop-up of a town is for: a place's offer, or the exchange of coins. */
-export type CounterKind = PlaceOffer | 'change';
+/** What a pop-up of a town is for: a place's offer, the exchange of coins, or how a character lives there. */
+export type CounterKind = PlaceOffer | 'change' | 'lifestyle';
 
 /** What a common one of each kind is; one of kind `other` is a thing to do and stands in no list. */
 const COUNTERS: Record<ServiceKind, CounterKind | null> = { buy: 'shop', sell: 'shop', identify: 'service', store: 'service', loan: 'service', change: 'change', other: null };
@@ -20,7 +20,7 @@ const COUNTERS: Record<ServiceKind, CounterKind | null> = { buy: 'shop', sell: '
 export interface CommonOne {
   key: string;
   name: string;
-  kind: ServiceKind;
+  kind: ServiceKind | 'lifestyle';
   counter: CounterKind;
 }
 
@@ -33,6 +33,10 @@ export interface TownListRow {
   common: CommonOne | null;
 }
 export type TownLists = Record<TownListKind, readonly TownListRow[]>;
+
+/** Lifestyle, the last row of Services (#2275; M98, M102): the setting's own, in every town, and no place's. It has no eye. */
+export const LIFESTYLE_ROW: TownListRow = { key: 'lifestyle', number: null, name: 'Lifestyle', common: { key: 'lifestyle', name: 'Lifestyle', kind: 'lifestyle', counter: 'lifestyle' } };
+export const withLifestyle = (lists: TownLists, has: boolean): TownLists => (has ? { ...lists, services: [...lists.services, LIFESTYLE_ROW] } : lists);
 
 const listOf = (counter: CounterKind): TownListKind => (counter === 'shop' ? 'shops' : 'services');
 const commonsOf = (rules: TownRules | null): CommonOne[] =>

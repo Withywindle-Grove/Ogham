@@ -18,6 +18,7 @@ import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { FactTile } from './SceneBand.tsx';
+import type { WeatherInTown } from './WeatherCard.tsx';
 import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
 
@@ -109,6 +110,10 @@ export interface PlayersSceneFactsView {
    * plain (one accent a screen; review of PR 1056, finding 2).
    */
   slotAccent?: boolean;
+  /** The Weather tile of a town's page (#2246); null in a campaign with no weather rules. */
+  townWeather?: Fact | null;
+  /** Said by a town's page while it shows, for the GM's view as a player: whether that player enters its weather. */
+  claimTown?: (inTown: WeatherInTown) => void;
 }
 
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
