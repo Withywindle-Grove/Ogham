@@ -75,7 +75,14 @@ describe('what is pinned at the right (99-P4)', () => {
     await open({ head: 'skills', pinned: '1' });
     const line = await screen.findByRole('heading', { name: 'Pinned' });
     const tiles = line.nextElementSibling!;
-    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 6 or more on d6, 4+ when wading', 'Oath of light', 'Languages, Reedish, Common', PAGE_RULE]);
+    expect(within(tiles as HTMLElement).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Climb, 35%', 'Hark, 6 or more on d6, 4+ when wading', 'Oath of light', PAGE_RULE]);
+    // The detail stands at the foot of the left, under the level and the load (Francis, 29 Dec 2026).
+    const details = screen.getByRole('region', { name: 'Pinned details' });
+    expect(within(details).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Languages, Reedish, Common']);
+    const [leftColumn, rightColumn] = document.querySelectorAll('.player-page__columns > .player-page__column');
+    expect(leftColumn!.contains(details)).toBe(true);
+    expect(details.previousElementSibling ?? details.parentElement!.previousElementSibling).toBe(leftColumn!.querySelector('.player-page__foot'));
+    expect(rightColumn!.contains(line)).toBe(true);
     expect(document.body.textContent).not.toContain(PAGE_GM_RULE);
   });
 
