@@ -9039,6 +9039,7 @@ function characterDefaults(): Row {
     creation: {},
     weapon_skills: [],
     backstory: '',
+    notes: '',
     created_at: new Date(Date.UTC(2026, 9, 19) + createdOrder++).toISOString(),
   };
 }

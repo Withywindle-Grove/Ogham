@@ -20,6 +20,8 @@ import { prepareSpells } from '../../modules/characters/playState.ts';
 import { addStatus } from '../../modules/expedition/statusPlay.ts';
 import { lightLight, loadLight } from '../../modules/expedition/lightPlay.ts';
 import { addItem, equipItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
+import { showMagicRow } from '../../modules/expedition/magicItemRows.ts';
+import { markCondition } from '../../modules/inventory/markCondition.ts';
 import { addCoin, loadPurse } from '../../modules/inventory/purse.ts';
 import { attachPack, loadCampaignEntries, loadKnownItems } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
@@ -28,6 +30,7 @@ import { entriesAsPlayersRead } from '../../modules/library/playersEntries.ts';
 import { memoryPackStore } from '../memoryPackStore.ts';
 import { memoryStoreCopy } from '../memoryStoreCopy.ts';
 import { behind, keepOnDevice } from '../printSheet/device.ts';
+import { atTheLoft, COLD, FACE, GLOW, hand, KEEN, SLIVER } from './magicLoft.ts';
 import { HERON_FEVER, MAGIC_RING, SECRETS, STILLED_HERON_RING } from './inventedPack.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -59,6 +62,9 @@ const COAT = { id: 'coat-07', name: 'Coat of the stilled heron', category: 'magi
 const BLADE = { id: 'blade-13', name: 'Weeping hook', category: 'weapon', slot: 'hand', weightCoin: 60, weapon: { damage: '1d6' }, cursed: true, appearsAs: 'Bright hook', description: 'It turns in the hand.' };
 const GEM = { id: 'bog-opal', name: 'Bog opal', category: 'gem', weightCoin: 1, forSale: true };
 
+/** A condition for things: the coat has it, and each figure of its armour class counts it. */
+const HOLED = { id: 'holed', name: 'Holed', appliesTo: 'item', effects: { ac: -1 } };
+
 /** The fen setting with a sheet, a caster's slots, a treasure and a magic category, and four things that players are not sent. */
 function printedPack(): ReadPack {
   const [rules] = fen.rulesSets;
@@ -88,7 +94,7 @@ function printedPack(): ReadPack {
       images: [{ id: 'fen-front', name: 'Fen sheet, front', type: 'sheet', file: 'images/fen-front.png' }],
       fieldTemplates: [{ ...layout!, printed }],
       items: [...fen.items, STILLED_HERON_RING, COAT, BLADE, CROWN, GEM],
-      conditions: [HERON_FEVER],
+      conditions: [HERON_FEVER, HOLED],
       patches: [
         // It reaches a hidden part: players are not sent it.
         { id: 'bargain-mark', name: 'The bargain', match: { kind: 'race', ids: ['stone-kin'] }, change: { abilities: [{ name: HIDDEN_TRAIT, note: 'Twice the price for the heron king.' }] } },
@@ -144,7 +150,9 @@ async function witchWithEverything(ctx: ScenarioContext): Promise<Printed> {
   };
   const spear = await add('reed-spear');
   await ctx.as('playerA', equipItem, { line: { id: spear, carrier }, equipped: true });
-  await ctx.as('playerA', equipItem, { line: { id: await add(COAT.id), carrier }, equipped: true });
+  const coat = await add(COAT.id);
+  await ctx.as('playerA', equipItem, { line: { id: coat, carrier }, equipped: true });
+  await ctx.as('playerA', markCondition, { line: { id: coat, carrier }, qty: 1, condition: { id: HOLED.id } });
   const lantern = await add('storm-lantern');
   for (const [id, qty] of [['reed-whistle', 1], ['dry-rations', 3], [GEM.id, 2], [STILLED_HERON_RING.id, 1], [BLADE.id, 1]] as const) await add(id, qty);
   // A bag with a thing in it: the paper lists the bag after the loose things, and what is in it after the bag.
@@ -182,6 +190,34 @@ async function print(ctx: ScenarioContext, who: Who, { characterId }: Printed) {
 
 const wordsOf = (pages: readonly FilledPage[]) => pages.flatMap((page) => page.words.map(({ text }) => text)).join('\n');
 
+/**
+ * What a person's device keeps of the character once the campaign's tabs were open and one print was made (its notes are
+ * kept then), read with no connection; `look` sees what is stored before it goes.
+ */
+async function withNoConnection(ctx: ScenarioContext, who: Who, { campaignId, characterId }: Printed, look: (copy: ReturnType<typeof memoryStoreCopy>) => void = () => {}) {
+  const copy = memoryStoreCopy();
+  setPackStore(memoryPackStore());
+  setCopyStore(copy);
+  forgetCampaignSetting();
+  try {
+    const kept = await ctx.read(who, async (db, { id }) => {
+      await keepOnDevice(db, id, campaignId);
+      keepPrintedNotes(id, (await loadPrintReads(db, id, characterId))!);
+      await storeSettled();
+      const { db: silent, net } = behind(db);
+      net('offline');
+      forgetCampaignSetting();
+      return { unreached: [await campaignUnreached(db, campaignId), await campaignUnreached(silent, campaignId)], reads: await printReadsFromDevice(silent, id, campaignId, characterId) };
+    });
+    look(copy);
+    return kept;
+  } finally {
+    setPackStore(null);
+    setCopyStore(null);
+    forgetCampaignSetting();
+  }
+}
+
 export const scenarios: Scenario[] = [
   {
     says: "a character's printed sheet is the same word for word when the GM prints it and when its player does, and it holds nothing that the player isn't told",
@@ -203,36 +239,47 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const made = await witchWithEverything(ctx);
       const online = await print(ctx, 'playerA', made);
-      const copy = memoryStoreCopy();
-      setPackStore(memoryPackStore());
-      setCopyStore(copy);
-      forgetCampaignSetting();
-      try {
-        // As with the campaign's tabs open, then one print, whose notes the device keeps.
-        const fromDevice = (who: Who) =>
-          ctx.read(who, async (db, { id }) => {
-            await keepOnDevice(db, id, made.campaignId);
-            keepPrintedNotes(id, (await loadPrintReads(db, id, made.characterId))!);
-            await storeSettled();
-            const { db: silent, net } = behind(db);
-            net('offline');
-            forgetCampaignSetting();
-            return { unreached: [await campaignUnreached(db, made.campaignId), await campaignUnreached(silent, made.campaignId)], reads: await printReadsFromDevice(silent, id, made.campaignId, made.characterId) };
-          });
-        const player = await fromDevice('playerA');
-        expect(player.unreached, `which database gives no answer (${ctx.side})`).toEqual([false, true]);
-        if (!player.reads) throw new Error(`The player's device could not print (${ctx.side})`);
-        expect(printedCharacter(asItsPlayerReads(player.reads)), `the same words (${ctx.side})`).toEqual(online.character);
-        // A field that the GM hides leaves the forms and the paper; its value still reaches its owner's device (09a, 2026-10-20, "Hidden fields aren't secret").
-        const secrets = ALL_SECRETS.filter((words) => !HIDDEN_FIELD.includes(words));
+      // A field that the GM hides leaves the forms and the paper; its value still reaches its owner's device (09a, 2026-10-20, "Hidden fields aren't secret").
+      const secrets = ALL_SECRETS.filter((words) => !HIDDEN_FIELD.includes(words));
+      const player = await withNoConnection(ctx, 'playerA', made, (copy) => {
         expect(leaksIn(readText([...copy.records.values()]), secrets), `nothing else that is hidden is on the device (${ctx.side})`).toEqual([]);
-        expect((await fromDevice('gm')).reads, `the GM's device has no copy (${ctx.side})`).toBeNull();
-        expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `nor the notes of a print (${ctx.side})`).toEqual([]);
-      } finally {
-        setPackStore(null);
-        setCopyStore(null);
-        forgetCampaignSetting();
-      }
+        expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `the notes of the print are (${ctx.side})`).toHaveLength(1);
+      });
+      expect(player.unreached, `which database gives no answer (${ctx.side})`).toEqual([false, true]);
+      if (!player.reads) throw new Error(`The player's device could not print (${ctx.side})`);
+      expect(printedCharacter(asItsPlayerReads(player.reads)), `the same words (${ctx.side})`).toEqual(online.character);
+      const gm = await withNoConnection(ctx, 'gm', made, (copy) => {
+        expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `no notes of a print on the GM's device (${ctx.side})`).toEqual([]);
+      });
+      expect(gm.reads, `the GM's device has no copy (${ctx.side})`).toBeNull();
+    },
+  },
+  {
+    // Purpose: the paper follows the rows that the GM shows of a magic item, as the Pack tab does: the plain name until
+    // the name row is shown, then the real one, among the magic things once anything is shown; the same for the GM, for
+    // the player, and for the player's device with no connection. A property is never on the paper.
+    says: 'a magic item is on the paper as its player knows it: by its plain name until the GM shows the real one, the same for the GM, the player, and a device with no connection',
+    mirrors: { rule: 'public.magic_rows_shown', test: 'supabase/tests/scenarios.test.ts, this file' },
+    async run(ctx) {
+      const m = await atTheLoft(ctx);
+      const packId = await ctx.as('gm', importPack, { pack: printedPack() });
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+      await hand(ctx, m, m.wren, 0);
+      const made = { campaignId: m.campaign.id, characterId: m.wren.id };
+      const papers = async () => {
+        const { character: gm } = await print(ctx, 'gm', made);
+        const { character: player } = await print(ctx, 'playerA', made);
+        const { reads } = await withNoConnection(ctx, 'playerA', made);
+        expect(gm, `the GM's paper is the player's (${ctx.side})`).toEqual(player);
+        expect(reads && printedCharacter(asItsPlayerReads(reads)), `and the one with no connection (${ctx.side})`).toEqual(player);
+        expect(leaksIn(readText(gm), [KEEN.text, GLOW.text, COLD.text]), `no property is on it (${ctx.side})`).toEqual([]);
+        return player.things.map(({ name, kinds }) => ({ name, magic: kinds.includes('magicItems') }));
+      };
+      expect(await papers(), `nothing shown (${ctx.side})`).toEqual([{ name: FACE, magic: false }]);
+      await ctx.as('gm', showMagicRow, { ...m.dagger, rowId: GLOW.id });
+      expect(await papers(), `a property shown (${ctx.side})`).toEqual([{ name: FACE, magic: true }]);
+      await ctx.as('gm', showMagicRow, { ...m.dagger, rowId: '' });
+      expect(await papers(), `the name shown (${ctx.side})`).toEqual([{ name: SLIVER, magic: true }]);
     },
   },
   {
@@ -241,8 +288,9 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const { character, pages } = await print(ctx, 'gm', await witchWithEverything(ctx));
       expect(SHOWN.filter((show) => !character.figures[show]), `boxes with no words (${ctx.side})`).toEqual([]);
+      // Armour class: the coat gives 7 and nimbleness betters it to 6; the coat is holed, one worse. Its magic is not told.
       expect(character).toMatchObject({
-        figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '6', acUnarmoured: '9', motto: 'The reeds remember.' },
+        figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '7', acUnarmoured: '9', motto: 'The reeds remember.' },
         // Each row of the table that players read, and a line where the GM's own stands.
         traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true }))] }],
         languages: ['Fen common', 'Reedspeak'],

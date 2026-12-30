@@ -241,6 +241,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       creation: {},
       weapon_skills: [],
       backstory: '',
+      notes: '',
       created_at: at,
     }),
   },

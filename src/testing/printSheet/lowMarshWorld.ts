@@ -26,6 +26,8 @@ const FEN_KEYS: Record<string, string> = {
   'scores.CHA': 'scores.CHARM',
   'abilityModifiers.CHA': 'abilityModifiers.CHARM',
 };
+/** A trait of the bog folk that the pack keeps for the GM: it must be on nobody's paper (hard rule 5). */
+export const GM_TRAIT = 'Heron blood';
 const FIELDS = [...fen.fieldTemplates[0]!.fields, { key: 'outlook', label: 'Outlook', type: 'text' }];
 
 /** The fen setting with the Low Marsh sheet, its coins and saves, and a Lantern Warden who has this character's traits. */
@@ -49,7 +51,7 @@ function lowMarshPack(traits: PrintedCharacter['traits']): ReadPack {
         },
       ],
       items: fen.items.map((item) => ({ ...item, value: { silver: 1 } })),
-      races: fen.races.map((race) => ({ ...race, abilities: [] })),
+      races: fen.races.map((race) => (race.id === 'bog-folk' ? { ...race, abilities: [{ name: GM_TRAIT, note: 'The herons know this one.' }], gmOnly: ['abilities'] } : { ...race, abilities: [] })),
       classes: fen.classes.map((klass) =>
         klass.id === 'lantern-warden'
           ? { ...klass, progression: [{ level: 1, hitDice: '1d8', attack: 1, saves: { mire: 11, drowning: 12, fever: 13, wisps: 14, barrow: 15 } }], abilities: traits.map(({ name, text }) => ({ name, note: text })) }
@@ -78,6 +80,8 @@ export async function lowMarshWorld(who: PrintedCharacter, pages: Record<string,
   const world = createFakeDb();
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
+  // The campaign's other player, with no character.
+  const jo = world.addPerson('jo@lantern.example', 'Jo');
   const { db } = world;
   const registry = createAppRegistry();
   const run = async <I, T, O>(command: Command<I, T, O>, input: I): Promise<O> => {
@@ -85,7 +89,7 @@ export async function lowMarshWorld(who: PrintedCharacter, pages: Record<string,
     if (!done.ok) throw new Error(`${command.name}: ${done.message}`);
     return done.value;
   };
-  const build = sceneBuilder(standInWriter(world), (person) => (person === 'gm' ? gm : sam));
+  const build = sceneBuilder(standInWriter(world), (person) => ({ gm, playerB: jo })[person as string] ?? sam);
   const figure = (key: string) => Number(who.figures[key]!.replace(',', ''));
 
   world.signInAs(gm);
@@ -110,6 +114,8 @@ export async function lowMarshWorld(who: PrintedCharacter, pages: Record<string,
     fields: { mus: 15, nim: 12, grt: 13, wit: 10, lore: 9, charm: 11, outlook: 'Neutral', languages: who.languages.join(', ') },
     notes: who.notes.join(' '),
   });
+  // Sam plays Brannoch: the campaign opens on this character.
+  world.tables.members.find((m) => m.user_id === sam)!.active_actor_id = id;
   for (const { name, weight, place } of who.things) {
     const [, plain, times] = /^(.*?)(?:, in hand|, lit)?(?: × (\d+))?$/.exec(name)!;
     const qty = Number(times ?? 1);

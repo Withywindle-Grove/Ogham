@@ -31,11 +31,12 @@ import { classAsCast } from '../modules/characters/spellListPick.ts';
 import { traitGroups } from '../modules/characters/traitChips.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { type CharacterLight, lightState, loadClockNow, loadLight } from '../modules/expedition/lightPlay.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { isTreasure, loadSpeed } from '../modules/inventory/encumbrance.ts';
 import { isWeaponCategory } from '../modules/inventory/equipWarnings.ts';
-import { type InventoryLine, loadInventory, loadInventorySettings } from '../modules/inventory/inventory.ts';
+import { type InventoryLine, loadInventorySettings } from '../modules/inventory/inventory.ts';
 import { carrierLines, isContainer, isTiny, rowWeight, shownName, sparkShown, wornText } from '../modules/inventory/packView.ts';
 import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { type Coins, readPurse } from '../modules/inventory/purse.ts';
@@ -86,7 +87,7 @@ export async function loadPrintReads(db: Db, userId: string, characterId: string
     loadKnownItems(db, campaignId),
     loadCampaignSettings(db, campaignId),
     loadCharacterPlay(db, characterId),
-    loadInventory(db, campaignId),
+    loadInventoryAsShown(db, campaignId),
     loadInventorySettings(db, campaignId),
     readTreasureSwitch(db, characterId),
     readPurse(db, campaignId, characterId),

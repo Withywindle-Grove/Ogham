@@ -1,9 +1,10 @@
 // The Print pop-up for the layout checks (`?print=…`, tests/layout/printSheet.spec.ts; #1979, frames 101-5 to 101-10 and
 // 101-P2 to 101-P7). The app's own PrintSheet over an empty page, on a stand-in database of its own
-// (printSheet/lowMarshWorld.ts). The Print row that opens it in the app is #1980's. Every name and picture is invented.
+// (printSheet/lowMarshWorld.ts). Every name and picture is invented.
 //   two      Brannoch: a sheet of two pages
 //   many     the laden Brannoch (a long name, more things than the lines hold): a third page
 //   nopages  the setting has the sheet's boxes, and no picture of its pages (101-9)
+//   app      the whole app on that database, for the Print rows that open the pop-up (#1980, #2578; tests/layout/printRow.spec.ts)
 //   &as=gm   the GM prints Sam's character (101-8); without it, Sam does
 // `window.__printNet(net)` sets how the stand-in database answers (`Net`, printSheet/device.ts); `&net=…` does from the start.
 // `window.__signOut()` lets go of what the device keeps, as a sign-out does.

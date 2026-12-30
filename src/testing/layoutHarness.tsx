@@ -34,6 +34,7 @@
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
 //   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
 //               player or `&as=gm` (src/testing/printLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
@@ -5186,7 +5187,7 @@ if (print) {
   const scene = await printScene(print, as === 'gm', new URLSearchParams(window.location.search).get('net'));
   createRoot(root).render(
     <StrictMode>
-      <PrintLayoutPage scene={scene} />
+      {print === 'app' ? <Root db={scene.db} /> : <PrintLayoutPage scene={scene} />}
     </StrictMode>,
   );
 } else if (playersMap) {

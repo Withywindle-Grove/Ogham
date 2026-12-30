@@ -45,6 +45,8 @@ export type IconName =
   // A pack's ⋯ in the Rules library (lr-3): Edit pack, Export as a pack file, Delete from your library….
   | 'edit'
   | 'export'
+  // Print a character's sheet (#1980; page 101, 101-3): a printer with a page out of it.
+  | 'print'
   | 'delete'
   // Creation's rework (cw-11, mockup creation/12): ⓘ on Help me choose and before a name that opens its entry; a plus
   // or a minus on the square button of a row that unfolds (FoldedGroup).
@@ -385,6 +387,8 @@ const PATHS: Record<IconName, ReactNode> = {
   edit: <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
   // Export as a pack file (lr-3): an arrow up out of a tray.
   export: <path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6" />,
+  // Print (#1980): a printer, its paper above and below.
+  print: <path d="M7 9V3.5h10V9M7 17.5H5A1.5 1.5 0 0 1 3.5 16v-5.5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5h-2M7 14h10v6.5H7z" />,
   // Delete from your library… (lr-3): a bin.
   delete: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6" />,
   // ⓘ (cw-11): a ring with the i inside.

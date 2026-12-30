@@ -1,6 +1,6 @@
 // The Print pop-up (PRS5 of docs/specs/print-sheets.md; mockup december/101, 101-5 to 101-10 and 101-P2 to 101-P7,
 // approved 2026-12-23): small pictures of a character's finished pages and one button, "Print or save", which hands the
-// PDF to the device. It takes a character and stands on no tab; the Print row opens it (#1980). It opens at once with
+// PDF to the device. It takes a character and stands on no tab; a Print row opens it (#1980, #2578). It opens at once with
 // empty pages, and what it made does not change while it is open. The words on the pages are its player's, also when the
 // GM prints (makePrint.ts).
 import { useEffect, useState } from 'react';
