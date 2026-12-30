@@ -19,6 +19,12 @@
   line-height: var(--line-heading);
 }
 
+/* In a phone's first row the title is as high as the ✕, its words at the middle. */
+.log-panel__first > .gm-reference__title {
+  display: flex;
+  align-items: center;
+}
+
 .gm-reference__book {
   display: flex;
   flex-direction: column;
@@ -34,10 +40,44 @@
   gap: var(--space-6);
 }
 
-/* The row of packs is as wide as its names, not as the page. */
 .gm-reference__packs {
+  position: relative;
+}
+
+/* The row of packs is as wide as its names, not as the page. */
+.gm-reference__pack-row {
   display: flex;
   min-inline-size: 0;
+}
+
+/* The tile with the open pack, only where the names do not fit one row. */
+.gm-reference__pack {
+  display: none;
+  inline-size: min(var(--popup-width-min), 100%);
+  line-height: var(--line-heading);
+}
+
+.gm-reference__pack-row:has(> :is([data-shape='two'], [data-shape='list'])) + .gm-reference__pack {
+  display: block;
+}
+
+/* The row then takes no room and is not seen, spoken or focused, but keeps the page's width, so it still finds its shape. */
+.gm-reference__pack-row:has(> :is([data-shape='two'], [data-shape='list'])) {
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  block-size: 0;
+  visibility: hidden;
+}
+
+/* The arrow's own box has room at its sides: its point stands over the arrows of the list below. */
+.gm-reference__pack .start-expedition__where > svg {
+  margin-inline-end: calc(var(--space-2) * -0.75);
+}
+
+/* One pack under another: their names are long. */
+.gm-reference__pick > .person-rows {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The rows of a list, edge to edge in their tile. */
