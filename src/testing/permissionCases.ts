@@ -1559,6 +1559,13 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can remove any character's status", 'gm', removeStatus, async (w) => ({ character: w.ash, status: await w.freshStatus('ash') }), true),
   rule("a player can step their own character's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), true),
   rule("a player can't step someone else's status", 'playerB', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true), step: 1 as const }), false),
+  // A secret condition's status is the GM's alone to end (kpgc-2, #1273), until every part of it is shown.
+  rule("a player can't remove a secret condition's status from their own character", 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), false),
+  rule("the GM can remove a secret condition's status", 'gm', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'hidden') }), true),
+  rule("a player can't end a secret condition's status by its last step down", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), false),
+  rule("a player can step a secret condition's status up a level", 'playerA', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: 1 as const }), true),
+  rule("the GM can end a secret condition's status by its last step down", 'gm', stepStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', true, false, 'hidden'), step: -1 as const }), true),
+  rule('a player can remove a status whose secret condition is wholly shown', 'playerA', removeStatus, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, false, 'shown') }), true),
   // The time left (the GM's stepper, follow-up to the status rings): the GM's only, not even the character's player.
   rule("the GM can change a status's time left", 'gm', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), true),
   rule("a player can't change the time left of their own character's status", 'playerA', setStatusTime, async (w) => ({ character: w.wren, status: await w.freshStatus('wren', false, true), secondsLeft: 1200 }), false),
