@@ -1,0 +1,16 @@
+/* The book's bold and underlined words (BookMarks.tsx; #2366). Tokens only. Its italic is the face's own. */
+.book-mark-b {
+  font-weight: var(--weight-book-name);
+}
+
+/* In the ink, solid: a link's line is dotted and in the accent. */
+.book-mark-u {
+  text-decoration: underline solid currentcolor;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: 0.15em;
+}
+
+/* A link in underlined words shows both lines, its own under the book's. */
+.book-mark-u .link-in-text {
+  text-underline-offset: calc(0.15em + 3 * var(--line-control));
+}

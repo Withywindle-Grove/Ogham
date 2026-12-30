@@ -1,0 +1,1 @@
+- 2026-12-28 — [expedition] The Scene's read sends the party's lights in the order of their ids (#2414, `private.scene_part_lights`) — a light that changes is stored anew, so the stored order moved: two reads of the same state differed, and the check of the skip (#2336) failed now and then

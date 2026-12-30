@@ -39,6 +39,19 @@ describe("an ability's text in its pop-up (#2536)", () => {
     expect([...container.querySelectorAll('li')].map((el) => el.textContent)).toEqual(['8 or lower: Nothing.', '9–17: They stop: all.', '18+: Gone.','Reeds: They bend.', '3 eels']);
   });
 
+  // Purpose: the book's own bold and italics print in an ability's label paragraph and list, also after a bold roll
+  // result; no mark ever shows as raw signs.
+  it("prints the book's bold and italics, never their marks", () => {
+    const marked: RuleBlock[] = [
+      { kind: 'p', lead: 'Range:', text: 'Within [[mark:b|sight]].' },
+      { kind: 'list', items: ['8 or lower: [[mark:i|Nothing]].', 'Reeds [[mark:b|bend]].'] },
+    ];
+    const { container } = render(<RuleText marked="ability" blocks={marked} />);
+    expect(container.textContent).toBe('Range: Within sight.8 or lower: Nothing.Reeds bend.');
+    expect([...container.querySelectorAll('b, i')].map((el) => el.textContent)).toEqual(['sight', 'Nothing', 'bend']);
+    expect(container.querySelector('li strong')!.textContent).toBe('8 or lower:');
+  });
+
   // Purpose: a spell's text stays as it was: every lead-in has the pointer, and a list has bullets with nothing in bold.
   it("leaves a spell's text as it was", () => {
     const { container } = render(<RuleText marked blocks={blocks} />);

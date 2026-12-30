@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { StyledWords } from './BookMarks.tsx';
 import './RuleText.css';
 
 /**
@@ -15,6 +16,7 @@ import './RuleText.css';
  * `marked`: a lead-in paragraph is a special case, with the book's red pointer before it (a spell's and a power's pop-up;
  * page 104). `marked="ability"` (#2536; an ability's pop-up): as the open book sets it out, so a lead-in that ends with a
  * colon is a red label with no pointer, and a list has the pointer, with a roll result that starts an item in bold.
+ * The book's bold, italic and underlined words print as the book has them (#2366).
  * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
 export function RuleText(props: { blocks: readonly RuleBlock[]; marked?: boolean | 'ability'; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
@@ -31,10 +33,10 @@ function rollResultFirst(item: string): ReactNode {
   return result ? (
     <>
       <strong>{result}</strong>
-      {item.slice(result.length)}
+      <StyledWords>{item.slice(result.length)}</StyledWords>
     </>
   ) : (
-    item
+    <StyledWords>{item}</StyledWords>
   );
 }
 
@@ -74,7 +76,7 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
     return (
       <Items key={i} className={ability && !block.numbered ? 'rule-text__list rule-text__list--pointers' : 'rule-text__list'}>
         {block.items.map((item, j) => (
-          <li key={j}>{ability ? rollResultFirst(item) : item}</li>
+          <li key={j}>{ability ? rollResultFirst(item) : <StyledWords>{item}</StyledWords>}</li>
         ))}
       </Items>
     );
@@ -107,7 +109,9 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
             {block.rows.map((row, j) => (
               <tr key={j}>
                 {row.map((cell, k) => (
-                  <td key={k}>{cell}</td>
+                  <td key={k}>
+                    <StyledWords>{cell}</StyledWords>
+                  </td>
                 ))}
               </tr>
             ))}
@@ -118,13 +122,13 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
   if (ability && block.lead.endsWith(':'))
     return (
       <p key={i} className="rule-text__p">
-        <span className="book-label">{block.lead}</span> {block.text}
+        <span className="book-label">{block.lead}</span> <StyledWords>{block.text}</StyledWords>
       </p>
     );
   return (
     <p key={i} className={block.lead ? 'rule-text__p rule-text__p--lead' : 'rule-text__p'}>
       {block.lead && <strong>{`${block.lead}${/[.:!?]$/.test(block.lead) ? '' : '.'} `}</strong>}
-      {block.text}
+      <StyledWords>{block.text}</StyledWords>
     </p>
   );
 }

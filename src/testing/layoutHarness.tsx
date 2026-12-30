@@ -1190,7 +1190,7 @@ if (new URLSearchParams(window.location.search).get('links') === '1') {
   if (play && Array.isArray(play.prepared)) (play.prepared as unknown[]).push({ spell: 'mire-grip', level: 1 });
   fen('item', 'fen-candle', 'Fen candle', { category: 'gear', weightCoin: 1, description: 'A stub of rush and tallow that burns green.' });
   fen('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A thing of reeds and mud.' });
-  const lanternNotes = 'Burns a [[item:fen-candle|fen candle]] a night; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
+  const lanternNotes = 'Burns [[mark:bu|a [[item:fen-candle|fen candle]] a night]]; a [[statBlock:bog-lurker|bog lurker]] shuns its light.';
   line('line-reed-lantern', wren, 'Reed lantern', { weight_coin: 10, item_data: { notes: lanternNotes }, source_pack_id: 'pack-fen' });
 }
 // Take from the stash (K12, PK4b), only with ?stash=1: a stack of 999 with a long name (the "Take" sheet), and a heavy
@@ -3003,6 +3003,8 @@ if (p1Page && p1Head) {
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
 //   &check=table  the harbour's own check, 1 in 6 on every move, on its own table (#1678)
+//   &check=resolved  the same check on a table of 20 rows with its own line, a creature in bold, rows 4 and 11–12 resolved
+//               and row 7's end undone (#2368)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &explored=dungeon  the harbour marked as a dungeon by its pack (SB1), so a group with no light has "No light".
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
@@ -3122,7 +3124,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
         : new URLSearchParams(window.location.search).get('check') === 'roll'
           ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, onHit: { tableId: 'on-the-water' }, note: 'Roll d8 for an encounter each time the party rows to a new Location.' } }
-          : new URLSearchParams(window.location.search).get('check') === 'table'
+          : ['table', 'resolved'].includes(new URLSearchParams(window.location.search).get('check') ?? '')
             ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'harbour-encounters' } } }
           : { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, note: 'Roll d6 for an encounter each time the party rows to a new Location.' } }),
     rules: [{ id: 'falling-in', name: 'Falling into the harbour', button: { icon: 'water-splash', words: 'Someone fell in' }, text: 'A character in the harbour’s water is cold at once.' }],
@@ -3520,6 +3522,25 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
               { min: 4, max: 4, result: 'A flock of shrieking gulls' },
               { min: 5, max: 5, result: 'Bog lurkers' },
               { min: 6, max: 6, result: 'Something on the water', tableId: 'on-the-water' },
+            ],
+          },
+        ]
+      : []),
+    ...(new URLSearchParams(window.location.search).get('check') === 'resolved'
+      ? [
+          {
+            id: 'harbour-encounters',
+            name: 'Harbour encounters',
+            die: 'd20',
+            description: 'Roll 1d20 for an encounter each time the party rows to a new [[mark:i|Location]].',
+            rows: [
+              ...['A cold mist', '[[mark:b|Two tide crabs]], hungry', 'A flock of shrieking gulls', 'A harbour watch patrol of 1d6, who ask for [[mark:u|a pass]]', 'An empty skiff', 'A bell under the water'].map((result, i) => ({ min: i + 1, max: i + 1, result })),
+              { min: 7, max: 7, result: '1d4 smugglers with a hooded lantern, who say they are looking for a lost boat and are not' },
+              ...['A drowned lantern', 'Oars in the dark', 'A raft of weed'].map((result, i) => ({ min: i + 8, max: i + 8, result })),
+              { min: 11, max: 12, result: '[[mark:b|Bog lurkers]] under the jetty, with a net', note: 'They let go of anyone who sings.' },
+              ...['A seal', 'Rain', 'A ship’s cat', 'The Harbourmaster’s launch', 'Lamp oil on the water', 'A chain across the gap'].map((result, i) => ({ min: i + 13, max: i + 13, result })),
+              { min: 19, max: 19, result: 'Something on the water', tableId: 'on-the-water' },
+              { min: 20, max: 20, result: 'Nothing at all' },
             ],
           },
         ]
@@ -4166,6 +4187,16 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       table_id: 'on-the-water', roll: '1–8', row_text: 'Bog lurkers', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T11:00:00Z',
     });
     world.tables.check_reveals.push({ id: 'reveal-reed', campaign_id: campaign, check_result_id: 'check-reed-revealed', words, shown_at: '2026-11-14T11:01:00Z', taken_back: false, created_at: '2026-11-14T11:01:00Z', updated_at: '2026-11-14T11:01:00Z' });
+  }
+  // &check=resolved (#2368): rows 4 and 11–12 played and ended, and row 7's end undone, so its encounter waits again.
+  if (started.data && new URLSearchParams(window.location.search).get('check') === 'resolved') {
+    for (const [i, [roll, state]] of ([['4', 'started'], ['11–12', 'started'], ['7', 'waiting']] as const).entries()) {
+      world.tables.check_results.push({
+        id: `check-reed-played-${i}`, campaign_id: campaign, expedition_id: started.data.id, check_key: `place:drowned-harbour:played-${i}`, name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+        table_id: 'entry-reed-harbour-encounters', roll, row_text: 'Harbour encounters', secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: `2026-11-14T10:0${i}:00Z`,
+      });
+      world.tables.waiting_encounters.push({ id: `waiting-reed-played-${i}`, campaign_id: campaign, expedition_id: started.data.id, check_result_id: `check-reed-played-${i}`, watch: null, state, started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: `2026-11-14T10:0${i}:00Z` });
+    }
   }
   // &revealed=arrive (ST5, spd-4; page 90): the same hit, not yet shown; `window.__revealArrives()` is the GM's "Show
   // players" while the player's Scene is open, so the card lands with the reveal glow.
@@ -5308,6 +5339,28 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cScene scene={la1133c} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (mapParts === 'levelFileRefuses') {
+  // The tile's own "Feet in one square" (#2429) on a level of 1 ft that this database does not hold: the least size, a
+  // size that is none, and a save that is refused. As the GM's Scene page holds it: the book's faces, the Scene's pop-ups.
+  const [{ LevelSquareFeet }, { LevelFileTile }, { BookFaces }, { ScenePopUpScope }, { ToastHost: Toasts, BookToasts: InBook }] = await Promise.all([import('../app/PlaceMap.tsx'), import('../ui/MapParts.tsx'), import('../ui/BookFaces.tsx'), import('../ui/Dialog.tsx'), import('../ui/ToastHost.tsx')]);
+  await import('../gallery/Gallery.css');
+  const grid = { id: 'no-such-grid', feet: 1 };
+  createRoot(root).render(
+    <StrictMode>
+      <Toasts>
+        <InBook>
+          <main className="gallery__map-page">
+            <h1>Ground floor</h1>
+            <ScenePopUpScope.Provider value>
+              <BookFaces>
+                <LevelFileTile file="gull-ground.uvtt" sending={false} feet={<LevelSquareFeet db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} campaignId={campaign} grid={grid} onChanged={() => undefined} />} onAdd={() => undefined} />
+              </BookFaces>
+            </ScenePopUpScope.Provider>
+          </main>
+        </InBook>
+      </Toasts>
     </StrictMode>,
   );
 } else if (mapParts) {

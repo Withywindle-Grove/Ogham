@@ -16,6 +16,13 @@ describe('A step’s words', () => {
     expect(stepWordsOf({ blocks: [{ kind: 'lead', lead: 'Reaction roll', text: 'Roll 2d8.' }] })).toEqual({ roll: 'Reaction roll. Roll 2d8.', rest: [], named: null });
   });
 
+  // Purpose (#2366): the roll is a line of plain words, so a mark of the book's shows no signs in it; the rest keeps its marks.
+  it('gives the roll as plain words and keeps the marks of the rest', () => {
+    const words = stepWordsOf({ blocks: [{ kind: 'p', text: 'Each side rolls [[mark:b|2d6]].' }, { kind: 'lead', lead: 'A tie.', text: '[[mark:i|Both]] act.' }] });
+    expect(words.roll).toBe('Each side rolls 2d6.');
+    expect(words.named).toEqual([{ name: 'A tie.', text: '[[mark:i|Both]] act.' }]);
+  });
+
   // Purpose: named pieces only where every other piece has a name; one without keeps them all as plain words.
   it('gives named pieces only when each has a name', () => {
     const named = [{ kind: 'lead' as const, lead: 'A tie.', text: 'Both act.' }, { kind: 'lead' as const, lead: 'Each round.', text: 'Roll again.' }];
