@@ -61,4 +61,18 @@ describe('a pinned skill’s tile (#2532)', () => {
     });
     expect(seen({ shown: '6+', chance })).toEqual(['Hark', '6+']);
   });
+
+  // Purpose: a percent has its two dice before it, and stands alone where the tile has no room for them (#2555).
+  it('shows a percent with its dice, and alone where the tile is narrow', () => {
+    const dice = () => document.querySelectorAll('.pinned-check__figure:not(.pinned-check__ruler *) .die-glyph--d100').length;
+    const check = { shown: '35%', chance: { hits: 35, sides: 100 } };
+    seen(check);
+    expect(dice()).toBe(1);
+    cleanup();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { width: this.classList.contains('pinned-check__ruler') ? 150 : 90 } as DOMRect;
+    });
+    expect(seen(check)).toEqual(['Hark', '35%']);
+    expect(dice()).toBe(0);
+  });
 });
