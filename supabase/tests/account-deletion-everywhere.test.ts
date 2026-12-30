@@ -85,6 +85,10 @@ beforeAll(async () => {
   const insert = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: c, ...row }).select('id').single()) as { id: string }).id;
   const plan = await insert('assets', { kind: 'map', name: 'The Drowned Stair, a plan', visibility: 'gm' });
   const grid = await insert('level_grids', { place_id: place, asset_id: plan, width: 5, height: 5, feet: 5, pixels: 70, walls: [], doors: [] });
+  // A level's grid with no map file (#1862): made by the GM, through its function (the table writes its maker itself).
+  const loft = await insert('places', { name: 'The Drowned Loft' });
+  const drawn = must(await gm.rpc('draw_level_grid', { place: loft, width: 5, height: 5, feet: 5 })) as unknown as { id: string };
+  gmRows.level_grids = { id: drawn.id, link: 'created_by' };
   const marker = await insert('grid_moves', { group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]] });
   gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
   // The party's open night (#1804): made through its function alone too.
