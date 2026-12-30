@@ -44,7 +44,7 @@ function TreasureWords({ name, about }: { name: string; about: ReactNode }) {
 /** A treasure as a row (97-G28; the encounter panel and Resolve too, 97-G81, 97-G21): its words open it, its hand gives it. */
 export function TreasureRow({ stack, info: { icon, about }, onOpen, onGive }: { stack: TreasureStack; info: TreasureInfo; onOpen: () => void; onGive: (button: Element) => void }) {
   return (
-    <li className="treasure-row">
+    <li className="tile-surface treasure-row">
       <button type="button" className="treasure-row__body" onClick={onOpen}>
         <Icon name={icon} size={24} />
         <TreasureWords name={capital(stackWords(stack))} about={about} />

@@ -262,7 +262,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
                     <li className="town-sheet__part town-sheet__part--eye">
                       <span className="town-sheet__words">{plainLinks(gmLine)}</span>
                       <span className="town-sheet__gm-eye" role="img" aria-label={GM_ONLY_LABEL}>
-                        <Icon name="eye-off" size={28} />
+                        <Icon name="eye-off" size={24} />
                       </span>
                     </li>
                   )}

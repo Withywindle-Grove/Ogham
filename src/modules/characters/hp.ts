@@ -90,10 +90,26 @@ export const setHp = defineCommand({
 // first by damage, never refilled by healing, ended by a rest (until rest), by the clock (an end), or at 0.
 
 /** What granted them: a trait's id and name (later a spell's, an item's, or "by hand"). */
-export interface BonusHpSource {
+export interface BonusHpSource extends BonusHpMarks {
   id?: string;
   name: string;
 }
+
+/** What the pack says of their end (#2462), kept with what gave them, since they are no status. */
+export interface BonusHpMarks {
+  /** They end at a dawn, so the band says that and no count. */
+  untilDawn?: true;
+  /** The book says that a night ends them: the morning does not ask. */
+  restEnds?: true;
+  /** The book's words, for the morning's question. */
+  words?: string;
+}
+
+const marksOf = ({ untilDawn, restEnds, words }: Record<string, unknown>): BonusHpMarks => ({
+  ...(untilDawn === true ? { untilDawn } : {}),
+  ...(restEnds === true ? { restEnds } : {}),
+  ...(typeof words === 'string' && words ? { words } : {}),
+});
 
 /** How they end: at the character's next rest, at a time on the campaign clock (seconds), or neither. */
 export type BonusHpEnd = 'rest' | { atClock: number } | null;
@@ -126,7 +142,7 @@ export function bonusHpNow(row: BonusHpColumns, clockNow: number | null): BonusH
   const endsAt = row.bonus_hp_ends_at;
   if (endsAt !== null && clockNow !== null && clockNow >= endsAt) return null;
   const raw = row.bonus_hp_source && typeof row.bonus_hp_source === 'object' ? (row.bonus_hp_source as Record<string, unknown>) : {};
-  const source: BonusHpSource = { name: typeof raw.name === 'string' ? raw.name : '' };
+  const source: BonusHpSource = { name: typeof raw.name === 'string' ? raw.name : '', ...marksOf(raw) };
   if (typeof raw.id === 'string') source.id = raw.id;
   return { amount, source, untilRest: row.bonus_hp_until_rest, endsAt };
 }
@@ -162,7 +178,7 @@ function grantedBonus(input: GrantBonusInput): BonusHp | string {
   if (name === '') return 'Say what grants the bonus HP.';
   const endsAt = ends !== null && ends !== 'rest' ? ends.atClock : null;
   if (endsAt !== null && !(Number.isInteger(endsAt) && endsAt >= 0)) return 'The end must be a time on the campaign clock.';
-  return { amount, source: source.id === undefined ? { name } : { id: source.id, name }, untilRest: ends === 'rest', endsAt };
+  return { amount, source: { ...(source.id === undefined ? {} : { id: source.id }), name, ...marksOf({ ...source }) }, untilRest: ends === 'rest', endsAt };
 }
 
 /** The four columns of the character's row a grant writes. */
@@ -342,6 +358,8 @@ export function bandSourceWords(bonus: Pick<BonusHp, 'source' | 'untilRest'>, le
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} left`;
   const time = bonus.untilRest
     ? 'until you rest'
+    : bonus.source.untilDawn
+      ? 'until dawn'
     : left !== null && left > 0 && turn && hour
       ? left < hour
         ? count(Math.ceil(left / turn), 'turn')

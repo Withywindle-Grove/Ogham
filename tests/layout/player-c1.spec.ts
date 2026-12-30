@@ -111,7 +111,7 @@ for (const scheme of SCHEMES) {
         await page.getByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Urgent' });
         await expect(sheet.getByRole('region', { name: 'The GM asks' })).toBeVisible();
-        const roll = sheet.getByLabel('Weather due: roll d6');
+        const roll = sheet.getByLabel(/^Roll 1d6 for the weather/);
         await expect(roll).toBeVisible();
         await onScreen(page, size.width, size.height, 'Urgent');
         expect(await layoutProblems(page)).toEqual([]);
@@ -119,7 +119,7 @@ for (const scheme of SCHEMES) {
         await page.screenshot({ path: `test-results/c1/weather-${size.name}-${scheme}.png` });
         await roll.fill('3');
         await sheet.getByRole('button', { name: 'Enter roll' }).click();
-        await expect(page.getByLabel('Weather due: roll d6')).toHaveCount(0);
+        await expect(page.getByLabel(/^Roll 1d6 for the weather/)).toHaveCount(0);
       });
 
       test(`a waiting change and a long title: the head and the notices inside the screen (${size.name}, ${scheme})`, async ({ page }) => {
@@ -177,12 +177,12 @@ test('turning a tablet keeps the Urgent pop-up open and the typed weather roll',
   await page.setViewportSize({ width: 1180, height: 820 });
   await open(page, '/layout.html?as=player', /The Wet Road/);
   await page.getByRole('button', { name: /^Urgent, [1-9]\d* waiting$/ }).click();
-  await page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6').fill('4');
+  await page.getByRole('dialog', { name: 'Urgent' }).getByLabel(/^Roll 1d6 for the weather/).fill('4');
   // Upright: one column, the same bar.
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(page.locator('.top-row--menu-bar .notices-button')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
+  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel(/^Roll 1d6 for the weather/)).toHaveValue('4');
   // And back again.
   await page.setViewportSize({ width: 1180, height: 820 });
-  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel('Weather due: roll d6')).toHaveValue('4');
+  await expect(page.getByRole('dialog', { name: 'Urgent' }).getByLabel(/^Roll 1d6 for the weather/)).toHaveValue('4');
 });

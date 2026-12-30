@@ -127,20 +127,15 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
       });
 
-      // Purpose (SB6, "each session"): drizzle rolled before this session began: the tile asks again, and the table's foot
-      // says what stands until then.
-      test('Weather: the roll of a new session', async ({ page }) => {
+      // Purpose (#2416; tsr-11): drizzle rolled before this session began stands for the day: the tile says it, and asks
+      // for nothing.
+      test('Weather: a new session keeps the day’s weather', async ({ page }) => {
         await openScene(page, '&sky=session');
-        const due = tile(page, 'Roll for weather');
-        await expect(due).toHaveClass(/raised-tile--glowing/);
-        await due.click();
-        const popUp = sheet(page, 'Weather');
-        await expect(popUp.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeVisible();
-        await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(0);
+        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
+        await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
+        await expect(tile(page, 'Roll for weather')).toHaveCount(0);
         await shot(page, 'weather-session');
         await clean(page);
-        await popUp.getByRole('radio').nth(3).click();
-        await expect(tile(page, 'Weather: Drizzle')).toBeVisible();
       });
 
       // Purpose (97-G8, 97-H7): the weather that is in is its rule, how long it lasts and what was rolled; Change weather
@@ -158,6 +153,58 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(1);
         await noTitle(popUp);
         await clean(page);
+      });
+
+      // Purpose (#2432; the approved sheet of 28 Dec 2026): four special seasons, one of 11 letters, stand with Calendar as
+      // one row of whole words on a tablet, as the list on a phone, the open book beside it; a pick changes the row and the
+      // table under it together, and the pop-up doesn't jump sideways; the book has the pack's words.
+      test('Weather: a special season', async ({ page }) => {
+        await openScene(page, '&sky=due&special=1');
+        await tile(page, 'Roll for weather').click();
+        const popUp = sheet(page, 'Weather');
+        const row = popUp.getByRole('group', { name: 'Season' });
+        await expect(row.getByRole('button')).toHaveText(['Calendar', 'Cindermoult', 'Longdusk', 'Brume', 'Gloam']);
+        await expect(row.getByRole('button', { pressed: true })).toHaveText('Calendar');
+        const whole = async () => {
+          await expect(row).toHaveAttribute('data-shape', width === 375 ? 'list' : /^(row|tight|words)$/);
+          expect(await row.getByRole('button').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
+        };
+        await whole();
+        await noTitle(popUp);
+        await shot(page, 'weather-season-calendar');
+        const before = await box(row);
+        await row.getByRole('button', { name: 'Cindermoult' }).click();
+        await expect(popUp.getByRole('radio').first()).toContainText('Red haze');
+        await expect(row.getByRole('button', { pressed: true })).toHaveText('Cindermoult');
+        await whole();
+        const [after, book, table] = [await box(row), await box(popUp.getByRole('button', { name: 'Special seasons' })), await box(popUp.locator('.book-tap-table'))];
+        // Under a pixel: the picked name is bold, and the pop-up is as wide as the row asks.
+        for (const side of ['x', 'width'] as const) expect(Math.abs(after[side] - before[side])).toBeLessThan(1);
+        expect(book.x).toBeGreaterThanOrEqual(after.x + after.width);
+        expect(after.y + after.height).toBeLessThanOrEqual(table.y);
+        await shot(page, 'weather-season');
+        await clean(page);
+        await popUp.getByRole('button', { name: 'Special seasons' }).click();
+        const rule = sheet(page, 'Special seasons');
+        // Gloam's pack says nothing of it, so the book leaves it out.
+        await expect(rule.getByRole('heading', { level: 3 })).toHaveText(['Cindermoult', 'Longdusk', 'Brume']);
+        await expect(rule.getByText('Lasts. 1d6 days.')).toBeVisible();
+        // Each season's name is red, as the book's labels and the pop-up's title are.
+        const colour = (l: Locator) => l.first().evaluate((el) => getComputedStyle(el).color);
+        expect(await colour(rule.getByRole('heading', { level: 3 }))).toBe(await colour(rule.locator('.book-label')));
+        await shot(page, 'weather-season-book');
+        await clean(page);
+      });
+
+      // Purpose (#2432): Change weather stands at the pop-up's foot, the whole width of its words.
+      test('Weather: Change weather fills the foot', async ({ page }) => {
+        await openScene(page, '&sky=in');
+        await tile(page, 'Weather: Drizzle').click();
+        const popUp = sheet(page, 'Weather');
+        const [button, words] = [await box(popUp.getByRole('button', { name: 'Change weather' })), await box(popUp.locator('.weather-sheet__now'))];
+        expect(Math.abs(button.x - words.x)).toBeLessThan(1);
+        expect(Math.abs(button.width - words.width)).toBeLessThan(1);
+        expect(button.y).toBeGreaterThanOrEqual(words.y + words.height);
       });
 
       // Purpose (#2357): by day outside, in a setting with no weather rules, Caller and Encounter alone fill the row, though

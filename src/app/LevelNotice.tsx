@@ -28,6 +28,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { levelNoticeOf, waitingLevelOf, type LevelNotice, type NeedRow, type RunningTraining, type WaitingLevel } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
@@ -304,6 +305,9 @@ export function LevelPopUp({
   const needs = view.needs.length === 0 && experience && view.experience ? [view.experience] : view.needs;
   const blocked = useBlockedSheet();
   const source = view.rule ? sourceOf(view.rule.source) : null;
+  // The source line behind ⓘ (page 75's redraw, 75-C1 to C3, D6; #1330), after the rule's last word; after the title
+  // where the rule has no words (std-21, #2456).
+  const sourceInfo = source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} />;
   const accent =
     view.accent === 'level-up' ? (
       <button type="button" className="button-primary" onClick={onLevelUp}>
@@ -318,7 +322,7 @@ export function LevelPopUp({
   // Plan training (LU10): the sheet in the pop-up's place; its ✕ comes back here, its ask closes both.
   if (planning && trainingSheet) return <>{trainingSheet(() => setPlanning(false), onClose)}</>;
   return (
-    <Dialog label={view.popTitle} onClose={onClose} preview={preview} reading={accent === null}>
+    <Dialog label={view.popTitle} titleInfo={view.rule?.note ? null : sourceInfo} onClose={onClose} preview={preview} reading={accent === null}>
       <div className="level-notice">
         {view.quote && <p className="reading level-notice__quote">{view.quote}</p>}
         <p className="reading">{view.lead}</p>
@@ -341,9 +345,11 @@ export function LevelPopUp({
             )}
           </ul>
         )}
-        {view.rule && <p className="reading level-notice__quote">{view.rule.note}</p>}
-        {/* The source line behind ⓘ (page 75's redraw, 75-C1 to C3, D6; #1330). */}
-        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
+        {view.rule?.note && (
+          <p className="reading level-notice__quote">
+            <WithInfo info={sourceInfo}>{view.rule.note}</WithInfo>
+          </p>
+        )}
       </div>
       {accent && <div className="dialog__actions">{accent}</div>}
       {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
@@ -352,8 +358,9 @@ export function LevelPopUp({
         {experienceOpen && experience?.(() => setExperienceOpen(false))}
         {rules && (
           <Dialog label={rules.title} onClose={() => setRules(null)} reading>
-            <p className="reading level-notice__quote">{rules.note}</p>
-            {rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} end />}
+            <p className="reading level-notice__quote">
+              <WithInfo info={rulesSource && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${rulesSource}`} />}>{rules.note}</WithInfo>
+            </p>
           </Dialog>
         )}
       </SheetScope.Provider>

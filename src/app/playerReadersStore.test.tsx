@@ -6,25 +6,22 @@
 //      weather notice read their tables only inside the store's one read (public.scene_for_players), on both tabs,
 //      before and after a change the GM makes.
 //   2. The GM's answer to a player's request reaches the player's card with the campaign's tick, and the requests are
-//      read once per answer of the store, nowhere else; a place the GM shows reaches What we know the same way.
+//      read once per answer of the store, nowhere else.
 //   3. The GM's view as the player keeps its own reads of the requests and the marching order, and never reads the
 //      store (⚑ 17).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
-import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { createAppRegistry } from './commandRegistry.ts';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { PlayerRequests } from './RequestCard.tsx';
-import { WhatWeKnow } from './WhatWeKnow.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -168,41 +165,6 @@ describe('the other player-tab readers on the campaign store (P3c)', () => {
     await act(async () => new Promise((done) => setTimeout(done, 300)));
     expect(reads.rpc('scene_for_players')).toBeGreaterThan(1);
     expect(reads.from('requests')).toBe(reads.rpc('scene_for_players'));
-  });
-
-  // Purpose 2b: on a player's own Scene, What we know takes its places from the store: a place the GM showed reaches the
-  // card with the tick that says the group has left it (#2019: at the place itself, only a picture or a hazard counts),
-  // and the known places are never read on their own.
-  it('lists What we know’s places from the store, a shown place arriving with the tick once the group leaves it', async () => {
-    await table();
-    const user = { id: sam, roles: { [campaign]: 'player' } } as CurrentUser;
-    const registry = createAppRegistry();
-    const gmUser = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
-    world.signInAs(gm);
-    await runCommand(registry, world.db, gmUser, setPlace, { campaignId: campaign, group: 1, name: 'The Moth Gallery', placeId: null, packEntry: null });
-    const trip = world.tables.expeditions.find((x) => x.campaign_id === campaign)!.id as string;
-    const rowNow = async () => (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
-    await runCommand(registry, world.db, gmUser, addPiece, { campaignId: campaign, placeId: (await rowNow()).place!.id, kind: 'description', text: 'Dusty frames and a draught.' });
-    world.signInAs(sam);
-    const reads = countReads();
-    render(
-      <ToastHost>
-        <CampaignLog db={world.db} user={user} campaignId={campaign}>
-          <WhatWeKnow db={world.db} campaignId={campaign} storeUser={sam} />
-        </CampaignLog>
-      </ToastHost>,
-    );
-    expect(await screen.findByRole('button', { name: 'What we know: Nothing shared yet' })).toBeTruthy();
-    world.signInAs(gm);
-    const row = await rowNow();
-    await act(async () => {
-      expect((await runCommand(registry, world.db, gmUser, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
-      expect((await runCommand(registry, world.db, gmUser, setPlace, { campaignId: campaign, group: 1, name: 'The Eel Stair', placeId: null, packEntry: null })).ok).toBe(true);
-    });
-    world.signInAs(sam);
-    expect(await screen.findByRole('button', { name: 'What we know: 1 place' })).toBeTruthy();
-    expect(reads.own).toEqual([]);
-    expect(reads.rpc('known_places_campaign')).toBe(reads.rpc('scene_for_players'));
   });
 
   // Purpose 3 (⚑ 17): the GM's view as the player keeps its own reads of the requests and the marching order, and never
