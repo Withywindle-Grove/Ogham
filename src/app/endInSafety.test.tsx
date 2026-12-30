@@ -116,8 +116,10 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await goTo(user, 'The Old Mill');
     // An old mark stays in the database, unread by the strip.
     await world.db.from('places').update({ safety: 'safe', version: Number(place('Quay Gate').version) }).eq('id', String(place('Quay Gate').id));
-    await goTo(user, 'Quay Gate');
-    // Marked Safe, it is a town again: the town's own page, its card named by the place.
+    await moveToTyped(user, 'Quay Gate');
+    // Marked Safe, it is a town again: first its arrival (#2252), then the town's own page, its card named by the place.
+    await user.click(within(await screen.findByRole('dialog', { name: 'Quay Gate' })).getByRole('button', { name: 'Not now' }));
+    await screen.findByRole('heading', { name: 'Quay Gate' });
     await screen.findByRole('region', { name: 'Quay Gate' }, { timeout: 3000 });
     expect(screen.queryByRole('status', { name: 'Back in a safe place' })).toBeNull();
     expect(screen.queryByText(/back in a safe place/i)).toBeNull();

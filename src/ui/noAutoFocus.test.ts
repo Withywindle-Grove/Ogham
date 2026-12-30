@@ -145,6 +145,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
   // tap, never on open and never the search.
   '/src/app/SpellLevelsSheet.tsx': 1,
+  // The arrival in a town (#2252): itself (a dialog, tabindex -1) as it comes, and again when something under it takes the
+  // focus; Tab's step between its buttons; and its End button, as the pop-up that asks (twn-87) closes. It holds no field.
+  '/src/app/TownArrival.tsx': 4,
   // The tree of places (#2496): the level that a tapped name or row opened (a section, tabindex -1), as what was tapped
   // has gone; never on open.
   '/src/app/PlaceTree.tsx': 1,

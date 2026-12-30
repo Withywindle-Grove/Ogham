@@ -93,6 +93,7 @@ import { PlayerViewContext, type PlayerView, type WaitingTarget } from './player
 import { PartyGroups } from './PartyGroups.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
+import { useWayToScene } from './arrivalEnd.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
@@ -526,6 +527,15 @@ export function GmCampaign({
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
+  const toScene = () => {
+    setStashOpen(false);
+    setSheetFor(null);
+    setEditFor(null);
+    setViewing(null);
+    setSection('scene');
+  };
+  // End expedition on the arrival in a town, from any tab (#2252): the end is the Scene's.
+  useWayToScene(toScene);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
     <WithoutWaiting>
@@ -534,12 +544,7 @@ export function GmCampaign({
       user={user}
       campaign={campaign}
       compact
-      onOpenScene={() => {
-        setStashOpen(false);
-        setSheetFor(null);
-        setEditFor(null);
-        setSection('scene');
-      }}
+      onOpenScene={toScene}
     />
     </WithoutWaiting>
   );
