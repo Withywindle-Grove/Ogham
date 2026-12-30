@@ -166,3 +166,13 @@
   align-self: center;
   margin-block: var(--space-1);
 }
+
+/* A class's roll at a level (#2569): the roll, the table's own note and the table; a second table stands apart. */
+.level-roll {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.level-roll + .level-roll {
+  margin-block-start: var(--space-3);
+}

@@ -6044,6 +6044,9 @@ export function createFakeDb(): FakeWorld {
         );
       if (!garbEntries.every(isGarb)) return raised("That item isn't in this campaign's setting rules.");
       const learned = ['spells', 'cantrips'].flatMap((list) => (Array.isArray(chosen[list]) ? (chosen[list] as unknown[]).map(String) : []));
+      // As the database's guard on the spell book says (private.guard_spell_book; #2569).
+      const booked = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
+      if (learned.length > 0 && new Set(booked).size < booked.length) return raised('Each spell goes in the book once.');
       const trained = training ? tables.trainings.find((t) => t.id === training) : undefined;
       if (training && (!trained || trained.actor_id !== actor || trained.undone || trained.level !== to_level || trained.state !== 'allowed')) return raised("That training isn't for this level.");
       const before = structuredClone(hero);
@@ -6054,7 +6057,7 @@ export function createFakeDb(): FakeWorld {
       if (typeof hero.hp_max === 'number') hero.hp_max = hero.hp_max + hp_gain;
       if (typeof hero.hp_current === 'number') hero.hp_current = hero.hp_current + hp_gain;
       if (figures && typeof figures === 'object' && Object.keys(figures).length > 0) hero.fields = { ...((hero.fields ?? {}) as Row), ...(figures as Row) };
-      if (learned.length > 0) hero.spell_book = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
+      if (learned.length > 0) hero.spell_book = booked;
       if (chosen.expertise && typeof chosen.expertise === 'object') hero.expertise = chosen.expertise;
       log('actors', before, structuredClone(hero), tag);
       const row: Row = {

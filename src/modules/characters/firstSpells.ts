@@ -409,6 +409,9 @@ function rangeOf(row: Record<string, unknown>): string {
   return max === null || max === min ? String(min) : `${min}–${max}`;
 }
 
+/** A row's range as written ("7-8", "9+"), else by its numbers: a level's roll (#2569) reads both shapes. */
+export const rowRange = (row: Record<string, unknown>): string => (typeof row.roll === 'string' ? row.roll.trim().replace(/\s*-\s*/g, '–') : '') || rangeOf(row);
+
 /** The spells a roll row gives: its `spells` (a list of ids), the only field read (07 tables; fs-2, 2026-11-02). */
 const rowSpells = (row: Record<string, unknown>): string[] => (Array.isArray(row.spells) ? row.spells.map(String).filter((id) => id.trim()) : []);
 

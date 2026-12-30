@@ -264,6 +264,16 @@ export function traitListLevelsOf(list: Record<string, unknown>): { atLevels: nu
   return { atLevels: [...new Set(list.atLevels)].sort((a, b) => a - b), forClasses: ids(list.forClasses) };
 }
 
+/**
+ * The levels at which a class learns one more language (`languagesAtLevels`, #2569): `from` limits what it may pick to
+ * those ids, `also` opens ids that others can't learn. Null when it has none, or no whole levels.
+ */
+export function languageLevelsOf(klass: Record<string, unknown> | null): { levels: number[]; from: string[]; also: string[] } | null {
+  const raw = klass?.languagesAtLevels;
+  if (!isRecord(raw) || !Array.isArray(raw.levels) || raw.levels.length === 0 || !raw.levels.every(isLevel)) return null;
+  return { levels: [...new Set(raw.levels)].sort((a, b) => a - b), from: ids(raw.from), also: ids(raw.also) };
+}
+
 /** A progression row's set hit point gain (`hpGain`, E44, G-250); null when the row rolls. `addCon` absent: false. */
 export function hpGainOf(row: Record<string, unknown>): { fixed: number; addCon: boolean } | null {
   const raw = row.hpGain;

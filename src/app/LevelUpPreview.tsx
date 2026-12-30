@@ -22,6 +22,7 @@ import { undoLatest } from '../core/undo.ts';
 import { confirmLevel, type LevellingCharacter } from '../modules/characters/levelUpData.ts';
 import { diceRange } from '../modules/characters/creationRules.ts';
 import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+import { levelRolled } from '../modules/characters/levelRoll.ts';
 import { classEntry } from '../modules/characters/listEntries.ts';
 import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -40,12 +41,12 @@ import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { heldTraits, hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
+import { heldTraits, hpChangeWords, hpGainOf, languageField, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
-import { choiceAct, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
+import { choiceAct, languagePicked, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -245,6 +246,7 @@ export function LevelUpSheet({
             level={to}
             picks={picks}
             pickers={pickers}
+            rules={onRules && <RuleBookButton label="Your class’s level rules" onOpen={onRules} />}
             onPicks={(next) => {
               setPicks(next);
               setPicking(null);
@@ -331,9 +333,11 @@ export function LevelUpPreview({
     ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
         const preview = built.preview;
         const gains = levelGains(preview, made);
-        const figures = traitFields(steps, character.fields, picks.traits);
+        const tongues = (taking.fieldDefs ?? []).find((f) => f.key.toLowerCase() === 'languages' && !f.hidden)?.key;
+        const figures = { ...traitFields(steps, character.fields, picks.traits), ...languageField(tongues, character.fields, languagePicked(picks, built.pickers)) };
+        const rolled = built.pickers.roll ? levelRolled(built.pickers.roll, picks.roll ?? []).spells : [];
         const done = await sendWithGarb(preview, setting.items ?? [], (garb) =>
-          runCommand(registry, taking.db, taking.user, confirmLevel, levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } })),
+          runCommand(registry, taking.db, taking.user, confirmLevel, levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, rolled, book: character.spellBook, left: { ...foot, needsMet: taking.needsMet } })),
         );
         // Refused (lu-25): the sheet stays, and the reason is said from Confirm (92-8; #1406).
         if (!done.ok) return done.message;

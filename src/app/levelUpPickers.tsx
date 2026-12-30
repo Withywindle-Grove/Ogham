@@ -7,6 +7,7 @@ import { readExpertise, type Expertise } from '../modules/characters/expertise.t
 import { firstSpellsPlan, knownOnTable, NO_PICKS, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
+import { levelRollPlan, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -18,6 +19,8 @@ import { characterFigures } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import type { LevelUpPicks } from './levelUpConfirm.ts';
+import { levelLanguages } from './moreLanguages.ts';
+import { useLevelRollPicker } from './LevelRollPicker.tsx';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -35,11 +38,23 @@ export interface LevelUpPickers {
   /** The class's expertise, and the points already spent; null without. */
   expertise: { setup: ExpertiseSetup; saved: Expertise } | null;
   itemName: (itemId: string) => string | undefined;
+  /** The class's roll at each level (#2569); null without, or when this device can't read its table. */
+  roll?: LevelRollPlan | null;
+  /** The languages the class may pick one of (#2569), as a list to pick from; null without. */
+  languages?: TraitList | null;
 }
 
-
-/** A choice's picker (LU8's bodies), in a pop-up of its own with Done. */
-export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }: { choice: PreviewChoice; level: number; picks: LevelUpPicks; pickers: LevelUpPickers; onPicks: (picks: LevelUpPicks) => void; onClose: () => void }) {
+/** A choice's picker (LU8's bodies), in a pop-up of its own with Done. `rules`: the open book beside the ✕ of a roll or a language (#2569). */
+export function ChoicePicker({ choice, level, picks, pickers, rules, onPicks, onClose }: { choice: PreviewChoice; level: number; picks: LevelUpPicks; pickers: LevelUpPickers; rules?: ReactNode; onPicks: (picks: LevelUpPicks) => void; onClose: () => void }) {
+  const title = `${choice.name} at level ${level}`;
+  if (choice.kind === 'roll') {
+    if (!pickers.roll) return <Missing name={choice.name} onClose={onClose} />;
+    return <RollPicker title={title} plan={pickers.roll} start={picks.roll ?? []} level={level} rules={rules} onDone={(roll) => onPicks({ ...picks, roll })} onClose={onClose} />;
+  }
+  if (choice.kind === 'language') {
+    if (!pickers.languages) return <Missing name={choice.name} onClose={onClose} />;
+    return <TraitPicker title={title} rules={rules} list={pickers.languages} chosen={picks.language ?? []} itemName={pickers.itemName} onDone={(language) => onPicks({ ...picks, language })} onClose={onClose} />;
+  }
   if (choice.kind === 'trait') {
     const list = pickers.traitList(choice.listId);
     if (!list) return <Missing name={choice.name} onClose={onClose} />;
@@ -59,9 +74,9 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
 }
 
 /** The picker's pop-up: the body, the hint (null: none, Done alone), and Done (its own accent). */
-function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; onDone: () => void; onClose: () => void }) {
+function PickerPopUp({ title, body, hint, rules, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; rules?: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
-    <Dialog label={title} onClose={onClose}>
+    <Dialog label={title} headAction={rules} onClose={onClose}>
       {body}
       <div className="dialog__actions">
         {hint != null && <span className="level-up__foot-say">{hint}</span>}
@@ -73,7 +88,12 @@ function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; bo
   );
 }
 
-function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
+function RollPicker({ title, plan, start, level, rules, onDone, onClose }: { title: string; plan: LevelRollPlan; start: readonly LevelRollStep[]; level: number; rules?: ReactNode; onDone: (steps: LevelRollStep[]) => void; onClose: () => void }) {
+  const picker = useLevelRollPicker({ plan, start, level, onDone });
+  return <PickerPopUp title={title} body={picker.body} hint={null} rules={rules} onDone={picker.done} onClose={onClose} />;
+}
+
+function TraitPicker({ title, rules, list, chosen, held, itemName, onDone, onClose }: { title?: string; rules?: ReactNode; list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
   const picker = useTraitListPicker({
     list,
     chosen,
@@ -85,7 +105,7 @@ function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: 
       return true;
     },
   });
-  return <PickerPopUp title={list.name} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
+  return <PickerPopUp title={title ?? list.name} body={picker.body} hint={picker.hint} rules={rules} onDone={picker.done} onClose={onClose} />;
 }
 
 function SpellPicker({ title, plan, start, level, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; onDone: (book: string[]) => void; onClose: () => void }) {
@@ -212,7 +232,17 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const cantripPlan: FirstSpellsPlan | null =
     full?.cantrips && known ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : newPowers }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) } : null;
   // New level-0 spells take the pack's own word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
-  const preview: LevelUpPreview = full ? { ...read, choices: read.choices.map((c) => (c.kind === 'known' ? { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) } : c)) } : read;
+  // The class's roll at each level (#2569): the class's list names it, and its word for one says what the roll is for.
+  const inPlay = entriesInPlay(setting.all);
+  const roll = read.choices.some((c) => c.kind === 'roll')
+    ? levelRollPlan(now.klass, to, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: inPlay.filter((e) => e.kind === 'spellList'), tables: inPlay.filter((e) => e.kind === 'table') }, [...book])
+    : null;
+  const named = (c: PreviewChoice): PreviewChoice => {
+    if (c.kind === 'known' && full) return { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) };
+    if (c.kind === 'roll' && roll) return { ...c, name: roll.name, ...(roll.one ? { sub: `A roll for a new ${roll.one}` } : {}) };
+    return c;
+  };
+  const preview: LevelUpPreview = { ...read, choices: read.choices.map(named) };
   const setup = expertiseSetup(now.klass, setting.rulesSets);
   const pickers: LevelUpPickers = {
     traitList: (id) => traitLists.find((l) => l.id === id),
@@ -220,6 +250,8 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     cantripPlan,
     expertise: setup ? { setup, saved: readExpertise(character.expertise) } : null,
     itemName,
+    roll,
+    languages: read.choices.some((c) => c.kind === 'language') ? levelLanguages(setting, character, now.klass) : null,
   };
   const entryCtx: EntryContext = {
     all: setting.all,

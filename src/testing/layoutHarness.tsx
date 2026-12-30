@@ -2923,8 +2923,10 @@ if (p1Page && p1Head) {
   // serves the Heron Mother, whose tier 2 garb (a reed mantle) comes with the second-level spells the Warden casts from
   // level 4. `previewroll` (#2404; 106-7): in place of the knack, one more marsh rite, rolled on the class's table of six;
   // Wren has the first. `previewmany` (#2514): four choices, a chance that changes under a long name with no line and
-  // under a one-sentence line, and figures of 0 and 999. Invented names and figures.
-  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll') {
+  // under a one-sentence line, and figures of 0 and 999.
+  // `previewsigns` (#2569, part 1): beside the knack, a roll on the fen signs' table (2d4: a miss, or a
+  // row that opens a second table, where Wren has one of the four) and one more language. Invented names and figures.
+  if (levelUpFlag === 'preview' || levelUpFlag === 'previewmany' || levelUpFlag === 'previewset' || levelUpFlag === 'previewmessy' || levelUpFlag === 'previewgarb' || levelUpFlag === 'previewroll' || levelUpFlag === 'previewsigns') {
     const messy = levelUpFlag === 'previewmessy';
     const many = levelUpFlag === 'previewmany';
     const rolled = levelUpFlag === 'previewroll';
@@ -2996,6 +2998,29 @@ if (p1Page && p1Head) {
           id: `entry-pack-p1-fen-traitList-${id}`, pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: id, name,
           data: { id, name, atLevels: [4], forClasses: ['lantern-warden'], source: 'p. 23', entries: [{ id: `${id}-1`, name: 'The first', blurb: 'As the elders tell it.' }, { id: `${id}-2`, name: 'The second', blurb: 'As the young tell it.' }] },
         });
+    }
+    if (levelUpFlag === 'previewsigns') {
+      const add = (kind: string, found: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-pack-p1-fen-${kind}-${String(found.id)}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: String(found.id), name: String(found.name), data: found });
+      const bright = [['herons-eye', 'Heron’s Eye'], ['cold-wick', 'Cold Wick'], ['marsh-door', 'Marsh Door'], ['quiet-oar', 'Quiet Oar']] as const;
+      const others = [['small-sign', 'Damp Thumb'], ['deep-sign', 'The Drowned Bell']] as const;
+      warden.data = { ...(warden.data as Record<string, unknown>), languagesAtLevels: { levels: [4, 8, 12] }, spellcasting: { listId: 'fen-signs', runeRoll: 'new-sign' } };
+      for (const [id, name] of [...bright, ...others]) add('spell', { id, name, blurb: 'Drawn once a day in wet ash.', range: '30 feet' });
+      add('spellList', { id: 'fen-signs', name: 'Fen signs', levelNames: { 1: { one: 'sign', many: 'signs' } }, levels: [{ level: 1, spells: [...bright, ...others].map(([id]) => id) }] });
+      add('table', {
+        id: 'new-sign', name: 'A new sign', die: '2d4', gmOnly: false, columns: ['2d4', 'What comes'],
+        note: 'Wardens of levels 4 to 7 add 1 to the roll, and from level 8 they add 2.',
+        rows: [
+          { roll: '2-3', result: 'The lamps stay dark: no sign' },
+          { roll: '4-6', result: 'One small sign', tableId: 'small-signs' },
+          { roll: '7-8', result: 'One bright sign', tableId: 'bright-signs' },
+          { roll: '9+', result: 'One deep sign', tableId: 'deep-signs' },
+        ],
+      });
+      add('table', { id: 'bright-signs', name: 'Bright signs', die: 'd4', gmOnly: false, rows: bright.map(([id, result], i) => ({ min: i + 1, max: i + 1, result, spells: [id] })) });
+      add('table', { id: 'small-signs', name: 'Small signs', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 4, result: 'Damp Thumb', spells: ['small-sign'] }] });
+      add('table', { id: 'deep-signs', name: 'Deep signs', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 4, result: 'The Drowned Bell', spells: ['deep-sign'] }] });
+      rules.data = { ...(rules.data as Record<string, unknown>), languages: { common: ['Common'], list: [{ id: 'eelish', name: 'Eelish' }, { id: 'heronspeech', name: 'Heronspeech' }, { id: 'low-marsh', name: 'Low Marsh' }] } };
+      Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { spell_book: ['cold-wick'] });
     }
     if (!set && !rolled) world.tables.library_entries.push({
       id: 'entry-pack-p1-fen-traitList-fen-knack', pack_id: 'pack-p1-fen', kind: 'traitList', pack_entry_id: 'fen-knack', name: 'Fen knack',
