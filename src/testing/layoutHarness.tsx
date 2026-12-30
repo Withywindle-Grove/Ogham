@@ -36,6 +36,7 @@
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
+//   ?skyline=<a town's name>&size=<a pack's word>  the skyline of a town with no picture, alone (#2253; src/gallery/SkylineSpecimens.tsx)
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map tile and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
@@ -5221,6 +5222,7 @@ const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere')
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
 const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
+const skyline = new URLSearchParams(window.location.search).get('skyline');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
 if (playersMap) {
   // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
@@ -5367,6 +5369,15 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <CrosshatchLayoutPage scene={crosshatch} phone={new URLSearchParams(window.location.search).get('phone') === '1'} />
+    </StrictMode>,
+  );
+} else if (skyline !== null) {
+  // The skyline of a town with no picture, alone (#2253): no screen draws one until the arrival (#2252).
+  const { SkylineLayoutPage } = await import('../gallery/SkylineSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <SkylineLayoutPage name={skyline} word={new URLSearchParams(window.location.search).get('size') ?? ''} />
     </StrictMode>,
   );
 } else if (knowledge) {

@@ -79,6 +79,34 @@
   --map-wave: #4c6c77;
   --map-pit: #5b5348;
   --map-pit-edge: #e9e1cf;
+  /* the skyline of a town with no picture (#2253; M105, M109): a picture's own colours, so the same in light and dark, and
+     no icon takes one */
+  --skyline-sky-high: #2f5a55;
+  --skyline-sky-mid: #7f9a72;
+  --skyline-sky-low: #e3b566; /* and the flag */
+  --skyline-sun: #f6dfa0;
+  --skyline-cloud: rgb(243 226 180 / 38%);
+  --skyline-hill-far: #6d8a63;
+  --skyline-hill-near: #4d6c4d;
+  --skyline-ground: #2c2a1e;
+  --skyline-tree-far-1: #5a7a57;
+  --skyline-tree-far-2: #648259;
+  --skyline-tree-mid-1: #35553f;
+  --skyline-tree-mid-2: #8a4a2a;
+  --skyline-tree-mid-3: #3f6146;
+  --skyline-tree-mid-4: #b0722e;
+  --skyline-tree-near-1: #22382b;
+  --skyline-tree-near-2: #4a281a;
+  --skyline-tree-near-3: #2a4232;
+  --skyline-wall-far: #d9b36c;
+  --skyline-wall-mid: #b8824c;
+  --skyline-wall-near: #5b3423;
+  --skyline-wall-tower: #c98f63;
+  --skyline-roof-far: #a33a2e;
+  --skyline-roof-mid: #7c2b26;
+  --skyline-roof-near: #3a1a16;
+  --skyline-window-dark: #5e2a20; /* and the flag's pole */
+  --skyline-window-lit: #f3cf7a;
   --glow-favoured: #e6ba66; /* the favoured switch's track and its glow (84-N2b), the same in light and dark */
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #e9e1dd;

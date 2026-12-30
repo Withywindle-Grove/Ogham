@@ -1,0 +1,3 @@
+- 2026-12-30 — [ui] A town with no size gets the skyline of a village — Why: the approved script has no picture for it, and a village claims the least — Claude — #2253
+- 2026-12-30 — [ui] A pack's word for a town's size is read by its last word: hamlet, village, town or city; any other word is no size — Why: packs write "Small town" and "Market town", and a word that nobody knows must not guess a size — Claude — #2253
+- 2026-12-30 — [ui] The skyline has colour tokens of its own, the same in light and dark — Why: it is a picture, not an icon, and the approved dark picture (M105) has the light one's colours — Claude — #2253

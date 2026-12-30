@@ -100,6 +100,7 @@ import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { TimerSpecimens } from './TimerSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
+import { SkylineSpecimens } from './SkylineSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
@@ -1095,6 +1096,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (shared parts, #2324; 105-5, 105-5P); new pictures. */}
       <Section id="text-parts" title="The section heading, the small name, the error line and the toggle">
         <TextPartsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (town TWN6, #2253; M105, M109); new pictures. */}
+      <Section id="skyline" title="The skyline of a town with no picture">
+        <SkylineSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
