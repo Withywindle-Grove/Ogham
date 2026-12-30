@@ -6,7 +6,7 @@
 //   unanswered and No offer nothing, Yes offers Start downtime · Not yet and is kept (read back after a reload, and
 //   folded into End's Simple line); the other button changes it; Undo puts the expedition back and forgets the answer;
 //   Not yet keeps the party in Adventure with ⋯ Start downtime still offered; the summary's Start downtime is 6a's;
-//   players see nothing new.
+//   players see nothing new. In a town no downtime is offered at all (#2276): those tests end at an ordinary place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { moveToTyped, typePlace } from '../testing/pickPlace.ts';
@@ -17,7 +17,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
-import { endExpeditionAway, endFromMenu, openEndCard } from '../testing/endExpedition.ts';
+import { endExpeditionAway, endFromMenu, endsAtNoTown, openEndCard } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -148,7 +148,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
 
   // Purpose: Yes offers Start downtime · Not yet and is kept with the expedition's end (one Verbose line); No offers nothing; the other button changes it.
   it('Yes offers Start downtime, Not yet; No offers nothing; the answer can be changed', async () => {
-    const { gm } = table();
+    const { gm, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'The Old Mill');
     const summary = await endExpedition(user);
@@ -198,9 +199,25 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(offer()).toBeNull();
   });
 
-  // Purpose: Not yet keeps the party in town, in Adventure, and the strip's ⋯ still offers Start downtime (also after No).
+  // Purpose (#2276; r72): a party that stops in a town gets no offer of downtime, on the card or in ⋯.
+  it('in a town, Yes offers no downtime, and ⋯ has none', async () => {
+    const { gm } = table();
+    const user = await openAs(gm);
+    await setOut(user, 'The Old Mill');
+    const summary = await endExpedition(user);
+    await answer(user, summary, 'Yes');
+    expect(trip().ended_safe).toBe(true);
+    expect(offer()).toBeNull();
+    await user.click(within(summary).getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    expect(screen.getByRole('button', { name: 'Start expedition' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start downtime' })).toBeNull();
+  });
+
+  // Purpose: Not yet keeps the party where it is, in Adventure, and the strip's ⋯ still offers Start downtime (also after No).
   it('Not yet keeps the party in Adventure; ⋯ still offers Start downtime', async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     const summary = await endExpedition(user);
@@ -217,7 +234,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
 
   // Purpose: the summary's Start downtime is 6a's own (a full rest, then Downtime).
   it("Start downtime on the summary is 6a's: Downtime begins with its full rest", async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     const summary = await endExpedition(user);
@@ -231,7 +249,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
   // Purpose (S19 follow-up): End's toast (6 s, with Undo) is taken down when downtime starts, so its Undo can't un-end
   // the expedition during downtime.
   it("Start downtime takes down End's toast", async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await endExpeditionAway(user);

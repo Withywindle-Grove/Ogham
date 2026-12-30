@@ -62,6 +62,23 @@ export function dawnsAndDusks(from: number, to: number, hours: DawnAndDusk, unit
 export const nextDawnOrDusk = (after: number, what: 'dawn' | 'dusk', hours: DawnAndDusk, units: TimeUnits): number =>
   dawnsAndDusks(after, after + 2 * units.day!, hours, units).find((passed) => passed.what === what)!.at;
 
+/** The four times of day that Advance time goes to in a town (#2276). */
+export type TimeOfDay = 'midday' | 'dusk' | 'midnight' | 'dawn';
+
+/** When each of the four comes next after a time on the clock, the first to come first. */
+export function timesOfDayAfter(after: number, hours: DawnAndDusk, units: TimeUnits): { what: TimeOfDay; at: number }[] {
+  const day = units.day!;
+  const midnight = (Math.floor(after / day) + 1) * day;
+  const noon = midnight - day + Math.floor(day / 2);
+  const next: { what: TimeOfDay; at: number }[] = [
+    { what: 'midday', at: noon > after ? noon : noon + day },
+    { what: 'dusk', at: nextDawnOrDusk(after, 'dusk', hours, units) },
+    { what: 'midnight', at: midnight },
+    { what: 'dawn', at: nextDawnOrDusk(after, 'dawn', hours, units) },
+  ];
+  return next.sort((a, b) => a.at - b.at);
+}
+
 /**
  * What the settings keep once the GM sets these hours at `now`, or takes them away (`own` null); undefined: nothing. An
  * hour of today that is past, by the old hours or the new, stays as it was today. As private.dawn_and_dusk_set does it.

@@ -6,7 +6,8 @@
 //   End expedition leaves the campaign in Adventure, in town, with no expedition: on the town's page (#2246) ⋯ offers
 //   Advance time and Start expedition again; Undo on its summary brings the expedition back.
 //   Start downtime (⋯) gives every character in play a full rest once (who went and who stayed) and switches to
-//   Downtime; Undo reverses both. End downtime (⋯) returns to Adventure.
+//   Downtime; Undo reverses both. End downtime (⋯) returns to Adventure. On a town's page neither row stands (#2276,
+//   timeOfTown.test.tsx): the party stops at an ordinary place here.
 //   A town switch left on turns off at the next morning part, not at midnight.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,7 +17,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openTimeOptions, startExpedition } from '../testing/depart.ts';
-import { endAtSettlement, endFromMenu, openEndCard } from '../testing/endExpedition.ts';
+import { endAtSettlement, endFromMenu, endsAtNoTown, openEndCard } from '../testing/endExpedition.ts';
 import { advanceTimeAt } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -156,7 +157,8 @@ describe('time in town (M5b step 6a)', () => {
 
   // Purpose: Start downtime applies a full rest to every character once, and Undo reverses both.
   it('Start downtime gives every character a full rest once and switches to Downtime; Undo reverses both', async () => {
-    const { gm, wren, ash, row } = table();
+    const { gm, campaign, wren, ash, row } = table();
+    endsAtNoTown(world, campaign);
     const user = await openGm(gm);
     // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
     await startExpedition(user, undefined, 'Wilderness');
@@ -181,8 +183,8 @@ describe('time in town (M5b step 6a)', () => {
     expect(new Set(lines.map((e) => e.request_id)).size).toBe(1);
     expect(lines.filter((e) => e.target_table === 'character_play')).toHaveLength(2);
     expect(lines.every((e) => e.level === 'simple')).toBe(true);
-    // On the town's page no button steps the day (#2246): ⋯ Advance time does.
-    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
+    // Next day is the step (st-1), away from a town.
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
 
     await user.click(within(screen.getByText('Downtime began').closest('.time-strip__end') as HTMLElement).getByRole('button', { name: 'Undo' }));

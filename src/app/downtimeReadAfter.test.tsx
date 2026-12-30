@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
-import { endFromMenu } from '../testing/endExpedition.ts';
+import { endFromMenu, endsAtNoTown } from '../testing/endExpedition.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -94,6 +94,8 @@ describe('Start downtime reads a character the scene does not know yet', () => {
     });
     world.tables.campaign_packs.push({ id: 'link-quay', campaign_id: campaign, pack_id: 'pack-quay', pack_name: 'Quay Rules', option_choices: {}, overrides: {}, priority: 1 });
     lampFor(campaign, wren);
+    // A town offers no downtime (#2276).
+    endsAtNoTown(world, campaign);
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = MORNING;
 
     world.signInAs(gm);

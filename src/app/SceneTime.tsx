@@ -24,6 +24,8 @@ import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
 import { addHandModifier, allDone, addCheckNow, checkAgain, checkNowLines, groupOfCheckName, mergeCard, perGroup, takeOne, withoutLines, type CardLine } from '../modules/expedition/card.ts';
+import { dawnAndDusk, timesOfDayAfter, type TimeOfDay } from '../modules/expedition/dawnAndDusk.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
@@ -1041,6 +1043,10 @@ export function SceneTime({
   // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
   const inTown = showsTownTop({ expedition, campaignMode });
   const inDowntime = showsDowntimeTop({ expedition, campaignMode });
+  // The GM's page stands in a town, on an expedition too (#2276): no turn, no step of the clock and no downtime there. The
+  // page says it; while it is still being read, the GM's Scene's slice does.
+  const townsHere = gmValue?.town?.here;
+  const onTownPage = !!page && (page.exploring?.settlement ?? (page.stands && !!townsHere && (page.group === null ? townsHere.size > 0 : townsHere.has(page.group))));
   // B7's fold (M5 gate) is gone: st-2 (page 16, T3b, T9b) keeps a paused Scene as it was left, for the GM (S9) and
   // for players (S15).
   const sessionNow = sessionStateOf({ session, played });
@@ -1479,6 +1485,24 @@ export function SceneTime({
     const words = amountWords(value, unit);
     if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
     else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);
+    return true;
+  }
+
+  /** When Midday, Dusk, Midnight and Dawn come next after `at` (#2276), the first to come first. */
+  const timesAfter = (at: number) => timesOfDayAfter(at, dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), units);
+
+  /** Advance time in a town, to a time of day: the same advance, by the seconds up to it. */
+  function advanceTo(what: TimeOfDay): boolean {
+    if (heldByNight()) return false;
+    // The GM's own hours stand in the settings: not read yet, dusk could be the wrong one.
+    if (!settings) {
+      refusal.failed(SETTINGS_UNREAD_WORDS);
+      return false;
+    }
+    setAsking(null);
+    const seconds = timesAfter(now).find((t) => t.what === what)!.at - now;
+    if (expedition && mode) void withSeason((engine) => advanceSeconds(engine, seconds), `To ${what}`, 'advanceBy');
+    else void downtime(seconds, `to ${what}`, inDowntime ? passDowntime : advanceTimeBy);
     return true;
   }
 
@@ -2609,7 +2633,8 @@ export function SceneTime({
   const switchOffered = (which: keyof TownSwitches) => (expedition || inTown) && !page?.switches && (switches?.[which] || usesSwitch(which));
   // The ⋯ menu (scene-build SB2; #1670; 97-G2), in the spec's order; a row stands only while it works, and a later
   // ticket's row goes under the line that names it. Camp is the band's Make camp, kept until the wilderness is designed.
-  // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
+  // Last, downtime's own rows, until its loop: Start and End downtime, +1 week, To day, none of them in a town (#2276; the
+  // way out of Downtime there is Start expedition), and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
     !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endExpeditionTap() },
@@ -2633,11 +2658,11 @@ export function SceneTime({
     { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last of the spec's rows: always there (scn-12; 97-G46, #1680).
     { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: CHOICE_NAMES[choiceNow(page.exploring.way, page.exploring.groupLabel, expedition && { current: expedition.mode, modes: exploration.modes })] } : {}), onTap: () => page?.setExploringOpen(true) },
-    inTown && { id: 'downtime', icon: 'scene', words: 'Start downtime', onTap: () => void beginDowntime() },
-    inDowntime && { id: 'downtime', icon: 'flag-objective', words: 'End downtime', onTap: () => void finishDowntime() },
+    inTown && !onTownPage && { id: 'downtime', icon: 'scene', words: 'Start downtime', onTap: () => void beginDowntime() },
+    inDowntime && !onTownPage && { id: 'downtime', icon: 'flag-objective', words: 'End downtime', onTap: () => void finishDowntime() },
     // Downtime's other moves (page 16, T5). Downtime's top is provisional (dw-1).
-    inDowntime && { id: 'week', icon: 'fast-forward-button', words: '+1 week', onTap: () => void downtime(units.week!, '1 week') },
-    inDowntime && { id: 'day', icon: 'calendar', words: 'To day', onTap: () => setAsking('day') },
+    inDowntime && !onTownPage && { id: 'week', icon: 'fast-forward-button', words: '+1 week', onTap: () => void downtime(units.week!, '1 week') },
+    inDowntime && !onTownPage && { id: 'day', icon: 'calendar', words: 'To day', onTap: () => setAsking('day') },
     // The town switches (sw-2) where the page draws no Safety and encounters: one left on is never stuck.
     switchOffered('outDay') && { id: 'outDay', icon: 'scene', words: `${OUT_DAY}: ${switches?.outDay ? 'On' : 'Off'}`, onTap: () => void flipSwitch('outDay', !switches?.outDay) },
     switchOffered('activeNight') && { id: 'activeNight', icon: 'darkness', words: `${ACTIVE_NIGHT}: ${switches?.activeNight ? 'On' : 'Off'}`, onTap: () => void flipSwitch('activeNight', !switches?.activeNight) },
@@ -2997,7 +3022,7 @@ export function SceneTime({
                   if (done) setEnded(done);
                 }}
                 onDone={() => setEnded(null)}
-                staying={endShown.endedSafe === true && !notYet && inTown ? <StayingAWhile onStart={() => void beginDowntime()} onNotYet={() => setNotYet(true)} /> : null}
+                staying={endShown.endedSafe === true && !notYet && inTown && !onTownPage ? <StayingAWhile onStart={() => void beginDowntime()} onNotYet={() => setNotYet(true)} /> : null}
               />
             ),
           },
@@ -3117,7 +3142,7 @@ export function SceneTime({
     <SceneHeaderParts
       session={{
         session: sessionNow !== 'none' && shownNumber !== null ? `Session ${shownNumber}` : null,
-        turn: turnNow === headingTitle || mode?.step.unit === 'day' ? null : turnNow,
+        turn: onTownPage || turnNow === headingTitle || mode?.step.unit === 'day' ? null : turnNow,
         onNumber: gm ? () => setNumberOpen(true) : null,
         returnedAt: clockTap.returnedAt,
       }}
@@ -3128,11 +3153,13 @@ export function SceneTime({
   );
   // The Scene's name for a screen reader: what is played and its turn. The header shows it in three places.
   const pageHeading = <h2 className="visually-hidden">{bandTitleNow}</h2>;
-  // The folded header's parts (FB-6): the turn ("Turn 1" on a phone, ff-5) and the step.
+  // The folded header's parts (FB-6): the turn ("Turn 1" on a phone, ff-5) and the step. In a town, the session alone in
+  // the header's own face, and no step (#2276; twn-2, twn-8).
+  const foldedTurn = phoneNow ? shortTurn(turnNow, bandTitleNow) : bandTitleNow;
   const foldedHeader = folding && (
     <>
-      {folding.turnSlot && createPortal(phoneNow ? shortTurn(turnNow, bandTitleNow) : bandTitleNow, folding.turnSlot)}
-      {folding.nextSlot && createPortal(<BookFaces>{stepButton}</BookFaces>, folding.nextSlot)}
+      {folding.turnSlot && createPortal(onTownPage ? <span className="scene-bar__session">{sessionNow !== 'none' && shownNumber !== null ? `Session ${shownNumber}` : 'No session yet'}</span> : foldedTurn, folding.turnSlot)}
+      {folding.nextSlot && !onTownPage && createPortal(<BookFaces>{stepButton}</BookFaces>, folding.nextSlot)}
     </>
   );
   // Between expeditions the few facts stand centred (ap-8; T4, T5), then the strip (S7, mc-53). Weather is the page's tile.
@@ -3493,6 +3520,7 @@ export function SceneTime({
           {asking === 'by' && gm && clock && (
             <AdvanceTimeSheet
               units={durationChoices(units).filter((u): u is typeof u & { value: AdvanceUnit } => u.counted)}
+              {...(onTownPage && units.day ? { town: { times: timesAfter(headingNow).map((t) => t.what), onTo: advanceTo } } : {})}
               onForward={advanceFor}
               onBack={rollTimeBack}
               onClose={() => setAsking(null)}

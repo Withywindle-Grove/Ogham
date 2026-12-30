@@ -4,12 +4,21 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { timeOption } from './depart.ts';
+import type { FakeWorld } from './fakeDb.ts';
 import { openWaiting } from './openWaiting.ts';
 
 type Clicker = { click: (element: Element) => Promise<unknown>; type: (element: Element, text: string) => Promise<unknown> };
 
 /** The settlement a test's expedition ends at when the test gives none. */
 export const ANY_SETTLEMENT = 'Fenwick';
+
+/**
+ * The place that a test's expedition ends at, made before as an ordinary place: the name typed at the end finds it, so the
+ * party stops at no town, where the ⋯ menu and the end card still offer downtime (#2276).
+ */
+export function endsAtNoTown(world: Pick<FakeWorld, 'tables'>, campaignId: string, name: string = ANY_SETTLEMENT): void {
+  world.tables.places.push({ id: `place-${name}`, campaign_id: campaignId, name, description: '', settlement: null, safety: null, undone: false, version: 1 });
+}
 
 /** End expedition's pop-up, open. */
 export const endSheet = async () => within(await screen.findByRole('dialog', { name: 'Where does the party end up?' }));
@@ -32,9 +41,14 @@ export async function endAtSettlement(user: Clicker, where: string = ANY_SETTLEM
   await user.click(endButton(sheet));
 }
 
-/** The end card, open: the party is at a place now, so the card waits in Notices (#1334), as after an end in a town. */
+/** The end card, open: in a town it waits in Notices (#1334); at an ordinary place (`endsAtNoTown`) it stands on the page. */
 export async function openEndCard(user: UserEvent): Promise<HTMLElement> {
-  await waitFor(() => openWaiting(user, 'Expedition ended'), { timeout: 3000 });
+  await waitFor(
+    async () => {
+      if (!screen.queryByRole('region', { name: 'Expedition ended' })) await openWaiting(user, 'Expedition ended');
+    },
+    { timeout: 3000 },
+  );
   return screen.findByRole('region', { name: 'Expedition ended' });
 }
 

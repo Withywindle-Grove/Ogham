@@ -7,8 +7,10 @@
 //   &read=wait|fail   the pack's places never come (loading), or can't be read;
 //   &read=entry|watch only the town's own entry, or only the watch's stat block, can't be read;
 //   &refuse=1|undo    an eye is refused, or an Undo is;
-//   &name=long       the town's name of 72 characters;
-//   &between=1        after the expedition ended.
+//   &name=long        the town's name of 72 characters;
+//   &between=1        after the expedition ended;
+//   &clock=22         the hour of the day it is (#2276);
+//   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00.
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -145,6 +147,10 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
     Object.assign(world.db, { rpc: (name: string, args?: unknown) => (name === refused ? Promise.resolve({ data: null, error: { message: 'That row isn’t in this place any more.' } }) : rpc(name, args)) });
   }
+  if (query.has('clock')) world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = Number(query.get('clock')) * 3600;
+  const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+  if (query.get('hours') === 'own') row.settings = { ...(row.settings as object), dawnAndDusk: { dawn: 7 * 3600, dusk: 20 * 3600 } };
+
   const held = query.get('read');
   const lost = held === 'watch' ? WATCH_BLOCK : held === 'entry' ? 'lake-town' : null;
   if (lost) {
