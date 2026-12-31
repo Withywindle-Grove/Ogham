@@ -13,8 +13,8 @@ import { basename, dirname } from 'node:path';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes, tablesWithoutDescription } from './pack-descriptions.mjs';
-import { entrySizeErrors, entrySizeNotes } from './pack-entry-size.mjs';
-import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherErrors, rumourWeatherLibraryErrors } from './pack-format.mjs';
+import { entrySizeNotes } from './pack-entry-size.mjs';
+import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
 import { accepter, readAccepts } from './pack-accepts.mjs';
@@ -23,7 +23,7 @@ import { weaponBarAndArmourLibraryNotes } from './pack-weapon-bars.mjs';
 import { repeatedSentenceNotes } from './pack-repeated-sentence.mjs';
 import { itemClashNotes, sameNameOptionNotes, sameNamePairLines } from './pack-library.mjs';
 import { manualAppliedNotes, manualNotes, manualOptions } from './pack-manual.mjs';
-import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes, patchPathErrors } from './pack-option-gates.mjs';
+import { fieldGateNotes, optionGateNotes, patchLibraryErrors, patchLibraryNotes } from './pack-option-gates.mjs';
 import { homelessFields, isOverlay, layoutKeys, sheetFieldNotes, sheetFieldsOf, ungatedHomes } from './pack-sheet-fields.mjs';
 import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
 import { uncommonReferenceNotes } from './pack-uncommon-spells.mjs';
@@ -39,24 +39,18 @@ import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
 import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; import { hiddenWeaponNotes } from './pack-hidden-weapon.mjs'; // #1738, #2669; one line: the file is at its 400
-import { procedureErrors } from './pack-procedure.mjs';
-import { ruleTextErrors } from './pack-rule-text.mjs';
-import { rollsErrors } from './pack-rolls.mjs';
-import { abilityRollErrors } from './pack-ability-rolls.mjs';
-import { shopPlaceErrors } from './pack-town.mjs';
-import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
+import { packFormatErrors } from './pack-format-errors.mjs';
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
-import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
-import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors, outdoorsErrors } from './pack-areas.mjs';
+import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
-import { classMarkErrors, classMarkNotes, patchedMarkNotes } from './pack-class-marks.mjs';
+import { classMarkNotes, patchedMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
-import { listFormLines, listFormNotes, memberChangeErrors } from './pack-patch-lists.mjs';
+import { listFormLines, listFormNotes } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
 import { CHECKOUT } from './pack-paths.mjs';
 import { crossPart } from './pack-stack-names.mjs';
@@ -247,17 +241,8 @@ async function checkOne(path) {
     const lines = [...real.map((w) => `  - ${w}`), ...(expected.length > 0 ? [`  ${expectedNotesHead(expected.length)}:`, ...expected.map((w) => `    - ${w}`)] : [])];
     console.log(`\nGood to know (${warnings.length}):\n${lines.join('\n')}`);
   }
-  // Shapes the app can't read: a procedure on a place or the rules set (pf-14) and rule text (pf-18). Errors, so the
-  // exit code is 1.
-  // A patch path that can never be followed (pf-19: a forbidden or empty step) is an error too.
-  // So is a rules set's `rolls` with a die the app can't draw or a pass it doesn't know (pf-20).
-  // A weather table that is a table of rumours (dec-12 E follow-up): a player rolling the weather would read rumours.
-  // An ability's `roll` that isn't a skill's shape (plf-6): the app passes it over, so its row would show no chance.
-  // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
-  // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
-  // two entries claim. A group's `replaces` the same (07 groups[].replaces).
-  // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1) or `outdoors` (#2438).
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries, file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...outdoorsErrors(file), ...entrySizeErrors(entries)]);
+  // Shapes the app can't read (pack-format-errors.mjs): errors, so the exit code is 1.
+  const formatErrors = accepts.errors(packFormatErrors(meta.name, file, entries));
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);

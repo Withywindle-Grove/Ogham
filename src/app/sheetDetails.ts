@@ -130,7 +130,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
   const skillFor = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
-    const skills = setting ? skillsOf(filled, figures.klass, figures.skillTargets, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed }) : [];
+    const skills = setting ? skillsOf(filled, figures.klass, figures.skillTargets, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed, traits: figures.skillTraits }) : [];
     // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
     return everySkill(skills).find((s) => s.code === code);
   };

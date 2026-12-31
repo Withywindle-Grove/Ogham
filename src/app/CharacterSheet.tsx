@@ -1525,7 +1525,7 @@ function SheetView({
     figures.klass,
     figures.skillTargets,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits },
   );
   const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
   const classAt = classAtLevel(className, character.level);

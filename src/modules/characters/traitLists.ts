@@ -66,6 +66,10 @@ export interface TraitEntry {
   xpBonus?: number;
   /** What it adds to retainers' loyalty, a whole number (pp-23; said in the entry's Counts line, PP8b); absent without. */
   retainerLoyaltyBonus?: number;
+  /** Its bonuses, one entry a situation (07 Bonuses, #2597; read by bonusList.ts); absent without. */
+  bonuses?: unknown;
+  /** Its better chances at skills, in the race shape (07 `skillTargets`, #2662); absent without. */
+  skillTargets?: Record<string, unknown>;
   /**
    * The bonus hit points it grants (07 Temporary HP, ZS-T11's `byLevel` included): its Counts line names them for the
    * character's level (pp-14, #627); the grant is PPhp1's and PPhp2's. Absent without.
@@ -112,6 +116,9 @@ export interface TraitAbility {
   spellId?: string;
   /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
   roll?: AbilityRoll;
+  /** The level it starts at (07 `fromLevel`), and its bonuses from then on (07 Bonuses, #2597); absent without. */
+  fromLevel?: number;
+  bonuses?: unknown;
 }
 
 /** An entry's `abilities` as the pack gives them; ones without a name are left out. */
@@ -123,7 +130,8 @@ function traitAbilitiesOf(raw: unknown): TraitAbility[] {
     const count = uses ? whole(uses.count) : null;
     const spellId = text(a.spellId);
     const roll = abilityRollOf(a.roll);
-    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}), ...(roll ? { roll } : {}) }];
+    const fromLevel = whole(a.fromLevel);
+    return [{ name, note: text(a.note) || text(a.notes), ...(count !== null && count > 0 ? { uses: { count, per: text(uses!.per) } } : {}), ...(spellId ? { spellId } : {}), ...(roll ? { roll } : {}), ...(fromLevel !== null ? { fromLevel } : {}), ...(Array.isArray(a.bonuses) ? { bonuses: a.bonuses } : {}) }];
   });
 }
 
@@ -248,6 +256,8 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             ...(raw.saveBonus !== undefined && raw.saveBonus !== null ? { saveBonus: raw.saveBonus } : {}),
             ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
             ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
+            ...(Array.isArray(raw.bonuses) ? { bonuses: raw.bonuses } : {}),
+            ...(isRecord(raw.skillTargets) ? { skillTargets: raw.skillTargets } : {}),
             ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
             ...(choose ? { choose } : {}),
             ...(raw.repeats === true ? { repeats: true as const } : {}),

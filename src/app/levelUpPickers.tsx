@@ -7,6 +7,7 @@ import { readExpertise, type Expertise } from '../modules/characters/expertise.t
 import { firstSpellsPlan, knownOnTable, NO_PICKS, spellIdNow, type FirstSpellsPicks, type FirstSpellsPlan, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import { choiceFrom, levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { growthSteps, levelRolled, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
@@ -218,9 +219,11 @@ export function entryContextOf(setting: CampaignSetting, character: LevelUpChara
 }
 
 /** The preview's reader and the pickers' data, for one level of a character in the campaign's setting. */
-export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter, to: number): { preview: LevelUpPreview; pickers: LevelUpPickers; entryCtx: EntryContext } {
+export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter, to: number, fieldDefs: readonly FieldDefinition[] = []): { preview: LevelUpPreview; pickers: LevelUpPickers; entryCtx: EntryContext } {
   const from = to - 1;
-  const at = (level: number) => characterFigures(setting, { ...character, level }, []);
+  // The fields that keep a trait list's picks alone (#2662): a picked trait's chance counts at both levels, as on the sheet.
+  const picks = fieldDefs.filter((f) => f.from !== null);
+  const at = (level: number) => characterFigures(setting, { ...character, level }, picks);
   const was = at(from);
   const now = at(to);
   const choices = campaignChoices(setting);

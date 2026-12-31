@@ -1,0 +1,55 @@
+/* "Only at times" (#2597): the situation at the left with quiet words under it, what to roll then at the right in bold,
+   a line between two rows and none under the last. */
+.at-times {
+  display: flex;
+  flex-direction: column;
+}
+
+.at-times p {
+  margin: 0;
+}
+
+.at-times__label {
+  font-size: var(--text-14);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  color: var(--muted);
+}
+
+.at-times__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.at-times__row + .at-times__row {
+  border-block-start: 1px solid var(--rule);
+}
+
+.at-times__words {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.at-times__from {
+  display: block;
+  font-size: var(--text-14);
+  color: var(--muted);
+}
+
+/* The rolls keep their own width, so the words wrap; a roll too long for a phone wraps in its half of the row. */
+.at-times__then {
+  flex: none;
+  max-inline-size: 50%;
+  font-weight: 700;
+  text-align: end;
+}
+
+.at-times__then p {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
+}

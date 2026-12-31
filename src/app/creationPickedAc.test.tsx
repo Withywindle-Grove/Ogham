@@ -4,7 +4,7 @@
 // words: a background picked at creation whose entry carries "+1 to armour class" raises the AC creation shows in its
 // review's Derived values, as the sheet will once the character is made; one with no bonus leaves the AC as before.
 // Every name and number is invented (hard rule 2).
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -54,7 +54,7 @@ function fenWorld() {
   for (const k of pack.startingKits!) entry('startingKit', k);
   for (const h of pack.hooks!) entry('hook', h);
   for (const t of pack.traitLists!) {
-    const entries = (t.entries as Record<string, unknown>[]).map((e) => (e.id === 'eel-catcher' ? { ...e, acBonus: 1 } : e));
+    const entries = (t.entries as Record<string, unknown>[]).map((e) => (e.id === 'eel-catcher' ? { ...e, acBonus: 1, skillTargets: { hark: 3 } } : e));
     entry('traitList', { ...t, entries });
   }
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
@@ -71,6 +71,9 @@ const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 /** The review's Armour row, as read: its figure and its parts. */
 const armour = () => screen.getByRole('button', { name: /^Armour/ }).textContent;
+
+/** The review's Hark row, the chance at the skill (rolled the number or higher). */
+const hark = () => screen.getByRole('button', { name: /^Hark/ }).textContent;
 
 /** Guided creation as a Bog folk Lantern Warden named Wren, on to the review, picking `background` on its step. */
 async function toReview(user: User, background: string) {
@@ -97,13 +100,15 @@ async function toReview(user: User, background: string) {
 }
 
 describe('creation’s armour class with a picked trait (pp-14)', () => {
-  // Reed cutter carries no bonus: the AC is as before. Eel catcher carries +1: the AC rises, its part named.
-  it('counts a picked background’s acBonus into the AC creation shows', async () => {
+  // Reed cutter carries no bonus: the AC is as before. Eel catcher carries +1: the AC rises, its part named. It also has a
+  // better chance to hark (#2662), and the chance creation shows is then the trait's.
+  it('counts a picked background’s acBonus into the AC creation shows, and its better chance at a skill', async () => {
     fenWorld();
     let user = userEvent.setup();
     render(<Root db={world.db} />);
     await toReview(user, 'Reed cutter');
     expect(armour()).toBe('Armour10unarmoured, Nimbleness +0');
+    expect(hark()).toBe('Hark64+ when wading');
     cleanup();
     world = createFakeDb();
     forgetCampaignSetting();
@@ -113,5 +118,23 @@ describe('creation’s armour class with a picked trait (pp-14)', () => {
     render(<Root db={world.db} />);
     await toReview(user, 'Eel catcher');
     expect(armour()).toBe('Armour11unarmoured, Nimbleness +0, Eel catcher +1');
-  });
+    expect(hark()).toBe('Hark3');
+    // The field linked to the skill is saved with the trait's number, though the trait is picked after the class.
+    await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
+    await waitFor(() => expect(world.tables.actors.map((a) => String((a.fields as Record<string, unknown>).hark))).toEqual(['3']));
+
+    // Sent back and sent again: the trait's number still counts, also where the saved one was the class's.
+    const made = world.tables.actors[0]!;
+    Object.assign(made, { approval: 'rejected', review_note: 'Tell me more.', review_sections: [], fields: { ...(made.fields as object), hark: 6 } });
+    cleanup();
+    forgetCampaignSetting();
+    sessionStorage.clear();
+    user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: 'Open Wren Eelsby' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Send to the GM' })).at(-1)!);
+    await waitFor(() => expect(world.tables.actors[0]!.approval).toBe('pending'));
+    expect(String((world.tables.actors[0]!.fields as Record<string, unknown>).hark)).toBe('3');
+  }, 20_000);
 });

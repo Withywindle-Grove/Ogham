@@ -17,7 +17,7 @@ import type { LinkMark } from '../modules/library/linkMarks.ts';
 import type { SkillChance } from '../modules/library/skillChance.ts';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { Breakdown } from '../ui/parts.tsx';
-import { NO_SKILL_WORDS, SkillRollLine, typedSkill } from './FigureSheets.tsx';
+import { FROM_TRAITS, NO_SKILL_WORDS, SkillRollLine, traitChances, typedSkill } from './FigureSheets.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import './BookPages.css';
 
@@ -83,6 +83,7 @@ export function SkillPage({
         ]
       : []),
     ...(skill.fromClass ? [{ label: 'From your class', text: `${skill.fromClass.name}, ${skill.fromClass.shown}.` }] : []),
+    ...(skill.fromTraits ? [{ label: FROM_TRAITS, text: traitChances(skill.fromTraits) }] : []),
     ...(expertise ? [{ label: expertise.label, text: expertise.words }] : []),
   ];
   return (

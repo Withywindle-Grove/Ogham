@@ -307,7 +307,7 @@ export function LevelUpPreview({
   // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
   const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
   const toast = useToast();
-  const db = taking?.db;
+  const { db, fieldDefs } = taking ?? {};
   const actorId = taking?.who.id;
   useEffect(() => {
     if (!db || !actorId) return;
@@ -325,7 +325,7 @@ export function LevelUpPreview({
     if (moved) onClose();
   }, [moved, onClose]);
   const to = taking ? pinned : levels[step];
-  const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to)), [setting, character, to]);
+  const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to, fieldDefs)), [setting, character, to, fieldDefs]);
   if (!built || to === undefined || !read || moved) return null;
   const steps = traitSteps([...(taking?.fieldDefs ?? [])], traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
   const earlier = read.undoneFor(to);

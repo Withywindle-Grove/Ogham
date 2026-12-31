@@ -265,7 +265,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   for (const { key, value, unit } of [...movement.more, ...movement.rows]) say(key, unit ? value.slice(0, -unit.length) : value);
 
   // The skills: one list, and each skill's number for a box of its own ("2" of "2-in-6").
-  const skills = skillsOf(filled, klass, figures.skillTargets, rulesSets, { race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
+  const skills = skillsOf(filled, klass, figures.skillTargets, rulesSets, { race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits });
   for (const { code, shown } of everySkill(skills)) say(`skills.${code}`, /\d+%?/.exec(shown)?.[0] ?? shown);
 
   const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });

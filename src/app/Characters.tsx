@@ -44,7 +44,8 @@ import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, pickedBonuses, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { pickedBonuses } from './pickedBonuses.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
@@ -294,9 +295,10 @@ function languagesOf(choice: GuidedChoice, fieldDefs: readonly FieldDefinition[]
   return startingLanguages([choice.race?.data.languages, choice.klass.data.languages], fieldDefs, inputs, languageNamer(rulesSets));
 }
 
-/** What the setting fills in the fields for a guided choice at a level, by field key, as a field shows it. */
-function fieldFills(setting: CampaignSetting, choice: GuidedChoice, level: number, fieldDefs: FieldDefinition[]): Record<string, string> {
-  const { filled, links } = settingFills(setting, { level, scores: choice.scores, classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null }, fieldDefs);
+/** What the setting fills in the fields for a guided choice at a level, by field key, as a field shows it; `fields` hold the traits picked. */
+function fieldFills(setting: CampaignSetting, choice: GuidedChoice, level: number, fieldDefs: FieldDefinition[], fields: FieldInputs): Record<string, string> {
+  const raceRef = choice.race?.packEntryId ?? null;
+  const { filled, links } = settingFills(setting, { level, scores: choice.scores, classRef: choice.klass.packEntryId, raceRef, picked: pickedBonuses(setting, { fields, raceRef }, fieldDefs) }, fieldDefs);
   const fills: Record<string, string> = {};
   for (const def of fieldDefs) {
     const name = links.get(def.key);
@@ -313,7 +315,7 @@ function fieldFills(setting: CampaignSetting, choice: GuidedChoice, level: numbe
  */
 function savedFills(setting: CampaignSetting, choice: GuidedChoice, saved: MyCharacter, fieldDefs: FieldDefinition[]): Record<string, string> {
   const inputs = fieldInputsFrom(fieldDefs, saved.fields);
-  const fills = Object.entries(fieldFills(setting, choice, saved.level, fieldDefs));
+  const fills = Object.entries(fieldFills(setting, choice, saved.level, fieldDefs, inputs));
   return Object.fromEntries(fills.map(([key, value]) => [key, saved.editedFields.includes(key) ? value : String(inputs[key] ?? '')]));
 }
 
@@ -598,12 +600,29 @@ function CreateCharacterSteps({
    */
   function refill(choice: GuidedChoice, atLevel: number, base: FieldInputs, before = filledInputs) {
     if (!setting) return base;
-    const next = fieldFills(setting, choice, atLevel, fieldDefs);
+    const next = fieldFills(setting, choice, atLevel, fieldDefs, base);
     const updated = { ...base };
     for (const [key, value] of Object.entries(next)) if (base[key] === undefined || base[key] === '' || base[key] === before[key]) updated[key] = value;
     setFilledInputs(next);
     setFieldInputs(updated);
     return updated;
+  }
+  /**
+   * `next` holds other trait picks than the screen does (#2662): the fields whose fill they change follow, save one the
+   * player changed. A trait's step comes after the fills of `refill`. `keep` puts both on the screen, once saved.
+   */
+  function afterPicks(next: FieldInputs): { inputs: FieldInputs; keep: () => void } {
+    const changed: Record<string, string> = {};
+    if (chosen && setting) {
+      const was = fieldFills(setting, chosen, level, fieldDefs, fieldInputs);
+      for (const [key, value] of Object.entries(fieldFills(setting, chosen, level, fieldDefs, next))) if (value !== was[key] && String(next[key] ?? '') === (filledInputs[key] ?? '')) changed[key] = value;
+    }
+    const inputs = { ...next, ...changed };
+    const keep = () => {
+      setFieldInputs(inputs);
+      setFilledInputs((now) => ({ ...now, ...changed }));
+    };
+    return { inputs, keep };
   }
   /** The screen as the draft is saved (#2102): its level, its fields (the hidden ones' too, cs-3) and what the rules filled in them. */
   function showSaved(saved: MyCharacter, choice = chosen) {
@@ -626,7 +645,7 @@ function CreateCharacterSteps({
   const hitDice = chosen && setting ? hitDiceFor(setting, chosen, level, fieldDefs) : null;
   // What the setting fills for this choice at this level (A5): the HP line's modifier, the language hint.
   // The expertise points picked so far (G-208): the class skills' figures follow them.
-  const settingFilled = chosen && setting ? settingFills(setting, { level, scores: chosen.scores, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null, ...(stepPicks.expertise ? { expertise: stepPicks.expertise } : {}) }, fieldDefs) : null;
+  const settingFilled = chosen && setting ? settingFills(setting, { level, scores: chosen.scores, classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null, picked: pickedBonuses(setting, { fields: fieldInputs, raceRef: chosen.race?.packEntryId ?? null }, fieldDefs), ...(stepPicks.expertise ? { expertise: stepPicks.expertise } : {}) }, fieldDefs) : null;
   const baseFills = settingFilled?.filled ?? {};
   // The kindred's, class's and picked traits' AC bonuses (cs-7, pp-14): those that count unarmoured join creation's AC
   // and its parts, the traits picked so far included, so a new character's AC matches the sheet's (review of #651, #626).
@@ -860,11 +879,11 @@ function CreateCharacterSteps({
     return null;
   }
   /** The picks of these trait lists, off the draft now, come off the screen too, and a toast says so. */
-  function forgetTraitPicks(steps: readonly TraitStep[], inputs: FieldInputs) {
+  function forgetTraitPicks(steps: readonly TraitStep[], keep: () => void) {
     if (steps.length === 0) return;
     const gone = new Set(steps.map((s) => s.id));
     const without = <T,>(all: Record<string, T> | undefined) => Object.fromEntries(Object.entries(all ?? {}).filter(([id]) => !gone.has(id)));
-    setFieldInputs(inputs);
+    keep();
     setStepPicks((was) => ({ ...was, traits: without(was.traits), traitSpells: without(was.traitSpells) }));
     toast({ text: `Level changed: the ${steps.map((s) => s.list.name).join(' and ')} picks are cleared.` });
   }
@@ -906,7 +925,8 @@ function CreateCharacterSteps({
     // picked since stay (the given ones are only filled in when the draft is made).
     // A level lowered after its picks (#2102): a list with set levels that holds more than the level gives is picked again.
     const tooMany = whoChange && chosen && level !== draftLevel ? overPicked(everyTraitStep(), traits, fieldInputs) : [];
-    const inputs = whoChange ? { ...fieldInputs, ...Object.fromEntries(tooMany.map((t) => [t.field.key, ''])) } : withGivenLanguages(fieldInputs);
+    const cleared = afterPicks({ ...fieldInputs, ...Object.fromEntries(tooMany.map((t) => [t.field.key, ''])) });
+    const inputs = whoChange ? cleared.inputs : withGivenLanguages(fieldInputs);
     const fields = readFieldInputs(chosen || whoChange ? fieldDefs : typedFields(), inputs, { creating: true });
     if (!fields.ok) return setError(fields.message);
     setBusy(true);
@@ -934,7 +954,7 @@ function CreateCharacterSteps({
         // A new roll is kept (docs/05, Dice entry), labelled with the draft (ruled 2026-10-26).
         if (!kept && hpRolled && hitDice && hpMax) await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: hitDice, result: hpRule ? Number(hpText.trim()) : hpMax, purpose: 'hp', gmOnly: false, label: draftRollLabel(name) });
         hpSaved(hpMax);
-        forgetTraitPicks(tooMany, inputs);
+        forgetTraitPicks(tooMany, cleared.keep);
         // Those put off with no pick left to make at this level leave To finish, on the GM's card too (#2102).
         const putOff = picked.length > 0 ? toFinishOf((await loadCreationRecord(db, draftRef.id))?.creation) : [];
         for (const l of picked) if (putOff.includes(l.id)) await saveToFinish(db, user, draftRef, l.id, false);
@@ -1679,7 +1699,7 @@ function CreateCharacterSteps({
       // Saves the picks on the field and fills the gear they grant (cr-17), with Undo; an earlier pick's gear goes back
       // out. Next saves all N; Decide later saves the ones made so far (pf-16) and the step goes on To finish.
       const savePicks = async (picks: readonly TraitPick[], rolled: RolledSpell | null): Promise<boolean> => {
-        const next = { ...fieldInputs, [trait.field.key]: traitValues(trait, picks) };
+        const { inputs: next, keep } = afterPicks({ ...fieldInputs, [trait.field.key]: traitValues(trait, picks) });
         const fields = readFieldInputs(fieldDefs, next, { creating: true });
         if (!fields.ok) {
           stepFailed(fields.message);
@@ -1690,7 +1710,7 @@ function CreateCharacterSteps({
           stepFailed(saved.message);
           return false;
         }
-        setFieldInputs(next);
+        keep();
         if (traitGearStands(trait, traitPicksOf(trait, fieldInputs[trait.field.key]), picks, later.creation, rolled)) return true;
         const gear = await grantTraitGear(db, user, setting, later.character, trait.id, pickedGearEntry(trait.list, picks), rolled);
         if (!gear.ok) stepFailed(gear.message);
@@ -3117,7 +3137,7 @@ function CharacterReview({
   const refillAt = (found: CampaignSetting, atLevel: number, current: FieldInputs) => {
     // A Freeform character's numbers are the player's own (#2403), with a class or without.
     if (!character.classRef || madeFreeform(character.creation)) return;
-    const { filled, links } = settingFills(found, { level: atLevel, scores: scoresOf(found, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef }, fieldDefs);
+    const { filled, links } = settingFills(found, { level: atLevel, scores: scoresOf(found, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef, picked: pickedBonuses(found, { fields: current, raceRef: character.raceRef }, fieldDefs) }, fieldDefs);
     const gave: FieldInputs = {};
     for (const def of fieldDefs) {
       const name = links.get(def.key);

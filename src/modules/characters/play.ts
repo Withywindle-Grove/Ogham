@@ -2,7 +2,7 @@
 // attack figure, the hit-point bar's segments, the class's skills in the pack's own style with their odds both
 // ways (CS-5a), and the saves with the pack's short names. Pure; every name and number comes from the pack.
 import { conSaveBonus, saveKeyOf, type BestFill, type Filled } from '../library/fills.ts';
-import { situationScale, type TargetAtTimes } from '../library/skillTargets.ts';
+import { situationScale, targetAdds, type TargetAtTimes } from '../library/skillTargets.ts';
 import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
@@ -605,6 +605,11 @@ interface SkillRow {
   gmRolls: boolean;
   /** Targets that hold only in a situation (#2532; fills.ts skillTargetsAtTimes), in the skill's own style: "5+", "foraging". */
   atTimes?: readonly { shown: string; when: string }[];
+  /**
+   * The picked traits that give it a chance (#2662), each by its name with the chance in the skill's own style: the one
+   * its figure is, with no `when`, and those that hold only in a situation. Absent without.
+   */
+  fromTraits?: readonly { name: string; shown: string; when?: string }[];
   /** The race's number is the one that counts (sr-2: a kindred's change shows as a tag). */
   byRace?: boolean;
   /** Present when its figure is typed in Edit (#1846): the setting's own; null when it gives none. */
@@ -652,7 +657,8 @@ export { skillOdds };
  * A character's skills at this level in two groups (sr-2): **everyone's** (the rules set's `skills`, in its order and
  * by its names) and then **the class's own** (the rest, in the order the class names them). Each in the pack's
  * notation (skillOdds) and named as the pack names it, capitals and all, the Player screen too; `targets` those that
- * hold only in a situation (one equal to the skill's own figure says nothing); `byRace` when the race's number is the one that counts.
+ * hold only in a situation (one no better than the skill's own figure says nothing); `byRace` when the race's number is the one that counts.
+ * `refs.traits` names the picked trait whose number a skill has (fills.ts skillTraits, #2662).
  * One row for two skills that are one (plf-1 to plf-3): a class skill an everyone's skill names in `fill.best`
  * (`refs.bests`, fills.ts skillBests) has no row while its value is comparable; the everyone's row carries it in
  * `hides`, is a GM roll when either is, and says `fromClass` when the class's chance is the one used. Otherwise both
@@ -665,7 +671,7 @@ export function skillsOf(
   klass: Record<string, unknown> | null,
   targets: Readonly<Record<string, readonly TargetAtTimes[]>> = {},
   rulesSets: readonly Record<string, unknown>[] = [],
-  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures } = {},
+  refs: { race?: Record<string, unknown> | null; raceRef?: string | null; bests?: Readonly<Record<string, BestFill>>; typed?: TypedFigures; traits?: Readonly<Record<string, string>> } = {},
 ): Skill[] {
   const skills = klass && isRecord(klass.skills) ? klass.skills : {};
   const names = isRecord(skills.names) ? skills.names : {};
@@ -694,7 +700,9 @@ export function skillsOf(
     const scale = situationScale(rulesSets, klass)(code);
     const { shown, odds } = skillOdds(value, scale.die, scale.rollMode);
     const given = givenOf(code, scale, shown);
-    const atTimes = (Object.hasOwn(targets, code) ? targets[code]! : []).map((t) => ({ shown: skillOdds(t.value, scale.die, scale.rollMode).shown, when: t.when })).filter((t) => t.shown !== shown);
+    const atTimes = (Object.hasOwn(targets, code) ? targets[code]! : []).filter((t) => targetAdds(t, value, scale)).map((t) => ({ shown: skillOdds(t.value, scale.die, scale.rollMode).shown, when: t.when, trait: t.trait })).filter((t) => t.shown !== shown);
+    const trait = given === undefined && refs.traits && Object.hasOwn(refs.traits, code) ? refs.traits[code] : undefined;
+    const fromTraits = [...(trait !== undefined ? [{ name: trait, shown }] : []), ...atTimes.flatMap((t) => (t.trait !== undefined ? [{ name: t.trait, shown: t.shown, when: t.when }] : []))];
     const fill = def && isRecord(def.fill) ? def.fill : {};
     const raceValue = num(raceTargets[code]) ?? (isRecord(fill.races) && refs.raceRef ? num(fill.races[refs.raceRef]) : null);
     const byRace = def !== undefined && given === undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
@@ -709,7 +717,8 @@ export function skillsOf(
       gmRolls: gm.includes(code) || def?.gmRolls === true,
       group,
       ...(given === undefined ? {} : { given }),
-      ...(atTimes.length > 0 ? { atTimes } : {}),
+      ...(atTimes.length > 0 ? { atTimes: atTimes.map((t) => ({ shown: t.shown, when: t.when })) } : {}),
+      ...(fromTraits.length > 0 ? { fromTraits } : {}),
       ...(byRace ? { byRace } : {}),
       ...(words ? { text: words } : {}),
       ...(words && blocks ? { textBlocks: blocks } : {}),
