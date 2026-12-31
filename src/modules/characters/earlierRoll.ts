@@ -8,8 +8,8 @@ import { rollEarlierUndoWords, rollEarlierWords } from './levelLogWords.ts';
 import type { LevelRollStep } from './levelRoll.ts';
 import type { LevellingCharacter } from './levelUpData.ts';
 
-/** What came of the roll: a growth's words, or the rows tapped with the spells they gave (none on a miss). */
-export type EarlierPicks = { growth: [string]; words: string[] } | { roll: { steps: LevelRollStep[] }; spells: string[]; words: string[] };
+/** What came of the roll: a growth's words, or the rows tapped with the spells they gave (none on a miss), `added` those the character did not have yet. */
+export type EarlierPicks = { growth: [string]; words: string[] } | { roll: { steps: LevelRollStep[]; added: string[] }; spells: string[]; words: string[] };
 
 export interface EarlierRollMade {
   id: string;

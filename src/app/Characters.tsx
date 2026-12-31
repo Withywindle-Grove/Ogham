@@ -735,8 +735,9 @@ function CreateCharacterSteps({
       if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? `Your ${guideTitle(setting.rulesSets, 'race', STEP_TITLES.race).toLowerCase()} and ${guideTitle(setting.rulesSets, 'class', STEP_TITLES.class).toLowerCase()} languages are filled in; your scores add none.` };
     }
   }
+  const lists = setting ? traitListsOf(setting.all) : [];
   // The fields the sheet layout leaves to play (`atCreation: false`, ct3-3 ruled B 2026-11-03): no step asks them.
-  const notAsked = setting ? notAskedAtCreation(setting.all) : new Set<string>();
+  const notAsked = setting ? notAskedAtCreation(setting.all, lists) : new Set<string>();
   // What the setting decides is filled in and not asked (05: defence, saves, attack, movement, race, title); literacy
   // is filled too but stays, with its ⓘ, because 05 has it explained. The ability scores were set in the steps
   // before, so they're kept but not shown again: they appear on the character screen (ruled 2026-10-26).
@@ -763,7 +764,6 @@ function CreateCharacterSteps({
   const offeredLanguages = setting ? settingLanguages(setting.all.filter((e) => e.kind === 'race' || e.kind === 'class'), fieldDefs.map((f) => f.label), languageNamer(setting.rulesSets)) : [];
   // Trait lists (M5b step 0b): one step per list a sheet field points at, when the setting has the list.
   // On the shell (m5b-0c slice 6, cr-17): an option-gated list is absent when off; a per-race list follows the race.
-  const lists = setting ? traitListsOf(setting.all) : [];
   const layout = setting ? layoutHints(setting.all) : new Map<string, never>();
   /**
    * The steps after "Who are they?" for a choice at a level (the ones present, in the pack's order), with what each
@@ -1324,7 +1324,7 @@ function CreateCharacterSteps({
     if (exceptions) parts.unshift(exceptions);
     return {
       parts,
-      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
+      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'spells' && spellPlan ? spellsTitle(rs, spellPlan) : id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
       problem: firstProblem(checks),
     };
   };
@@ -3115,7 +3115,8 @@ function CharacterReview({
   // What the fill gave the fields as the screen opened: a speed typed over it is marked on Send (mv-2).
   const [filledNow, setFilledNow] = useState<FieldInputs>({});
   const refillAt = (found: CampaignSetting, atLevel: number, current: FieldInputs) => {
-    if (!character.classRef) return;
+    // A Freeform character's numbers are the player's own (#2403), with a class or without.
+    if (!character.classRef || madeFreeform(character.creation)) return;
     const { filled, links } = settingFills(found, { level: atLevel, scores: scoresOf(found, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef }, fieldDefs);
     const gave: FieldInputs = {};
     for (const def of fieldDefs) {

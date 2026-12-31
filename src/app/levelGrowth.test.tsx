@@ -179,13 +179,27 @@ describe('from earlier levels (#2569)', () => {
     await user.click(within(signs).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(rowsOf(w.sheet)).toEqual(['Moss growth1 roll, for level 2Roll']));
     expect(screen.queryByRole('dialog', { name: 'Fen signs at level 2' })).toBeNull();
-    expect(w.fake.tables.earlier_rolls).toMatchObject([{ kind: 'roll', level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '2–3' }] }, spells: [], words: ['Fen signs: The lamps stay dark: no sign'] } }]);
+    expect(w.fake.tables.earlier_rolls).toMatchObject([{ kind: 'roll', level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '2–3' }], added: [] }, spells: [], words: ['Fen signs: The lamps stay dark: no sign'] } }]);
     await user.click(within(w.sheet).getByRole('button', { name: /Moss growth/ }));
     const moss = screen.getByRole('dialog', { name: 'Moss growth at level 2' });
     await user.click(within(moss).getByRole('radio', { name: /Reeds/ }));
     await user.click(within(moss).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(within(w.sheet).queryByRole('region', { name: 'From earlier levels' })).toBeNull());
     expect(w.row.fields).toEqual({ [DETAILS_KEY]: { tables: { looks: 'Damp' }, growth: ['Duckweed under the nails', 'Reeds behind the ears'] } });
+  });
+
+  // Purpose: the record names the signs that the roll itself added, as a level's record does: First spells reads it, so a
+  // sign the character had before is not among them.
+  it.each([[[], ['marsh-door']], [['marsh-door'], []]])('keeps which signs the roll added, with %j in the book', async (spellBook, added) => {
+    const user = userEvent.setup();
+    const w = open({ classRef: 'lantern-warden', raceRef: 'stone-kin', level: 2 }, settingWith(), ({ row }) => Object.assign(row, { spell_book: spellBook }));
+    await waitFor(() => expect(rowsOf(w.sheet)).toEqual(['Fen signs1 roll, for level 2Roll']));
+    await user.click(within(w.sheet).getByRole('button', { name: /Fen signs/ }));
+    const signs = screen.getByRole('dialog', { name: 'Fen signs at level 2' });
+    await user.click(within(signs).getByRole('radio', { name: /Marsh Door/ }));
+    await user.click(within(signs).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(w.fake.tables.earlier_rolls).toMatchObject([{ picks: { roll: { added }, spells: ['marsh-door'] } }]));
+    expect(w.row.spell_book).toEqual(['marsh-door']);
   });
 
   // Purpose: several levels are rolled one after another, the lowest first, and the toast's Undo asks for the last again.

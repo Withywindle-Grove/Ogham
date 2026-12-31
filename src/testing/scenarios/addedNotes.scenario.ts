@@ -4,7 +4,7 @@
 import { expect } from 'vitest';
 import { deleteCharacter, reviewCharacter, type Approval, type CharacterRef } from '../../modules/characters/commands.ts';
 import { loadAddedNotes, putAddedAway, takeBackAdded, type AddedNote } from '../../modules/inventory/addedNotes.ts';
-import { addItem, approveItem, moveItem, type CarrierRef, type HowGot, type InventoryLine } from '../../modules/inventory/inventory.ts';
+import { addItem, approveItem, giveAway, moveItem, removeItem, takeBackItem, useItem, type CarrierRef, type HowGot, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { addCoin, giveCoin, spendCoin, type PurseRef } from '../../modules/inventory/purse.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
@@ -15,6 +15,8 @@ import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } fr
 const MIGRATION = 'supabase/migrations/20261229000060_plt10_1825_players_add_coin_and_items.sql';
 /** The fix round of the tab's review (PR 2201): what is made on a character not approved yet. */
 const FIXES = 'supabase/migrations/20261230000120_ptb_2201_review_fixes.sql';
+/** The note follows what is taken back (#2690). */
+export const TAKE_BACK = 'supabase/migrations/20270102001360_note_2690_take_back.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/plt10-1825-added-notes.test.ts' });
 
 interface Camp {
@@ -26,7 +28,7 @@ interface Camp {
 }
 
 /** A campaign that counts its coin in herons, with an arrow that stacks: Wren (Player A's) and Ash (Player B's). */
-async function atCamp(ctx: ScenarioContext): Promise<Camp> {
+export async function atCamp(ctx: ScenarioContext): Promise<Camp> {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'reed-rules', name: 'Reed rules', version: '1.0.0', kind: 'adventure' }, adventureHooks: [{ id: 'mill', name: 'The mill', text: 'The wheel turns.', pays: 'Nothing' }] }));
   if (!read.ok) throw new Error(read.message);
   read.pack.entries.push(
@@ -42,25 +44,27 @@ async function atCamp(ctx: ScenarioContext): Promise<Camp> {
   return { campaign, wren, ash, arrow: String(arrow!.id) };
 }
 
-const on = (c: CharacterHandle): CarrierRef => ({ campaignId: c.campaignId, actorId: c.id, locationId: null, ownerUserId: c.ownerId, archived: false });
+export const on = (c: CharacterHandle): CarrierRef => ({ campaignId: c.campaignId, actorId: c.id, locationId: null, ownerUserId: c.ownerId, archived: false });
 const purse = (c: CharacterHandle): PurseRef => ({ ...on(c), approval: 'approved' }) as PurseRef;
-const add = (ctx: ScenarioContext, who: Who, carrier: CarrierRef, name: string, { qty = 1, howGot = 'found', arrow = null, into = null }: { qty?: number; howGot?: HowGot; arrow?: string | null; into?: string | null } = {}) =>
+export const add = (ctx: ScenarioContext, who: Who, carrier: CarrierRef, name: string, { qty = 1, howGot = 'found', arrow = null, into = null }: { qty?: number; howGot?: HowGot; arrow?: string | null; into?: string | null } = {}) =>
   ctx.as(who, addItem, { carrier, item: { libraryEntryId: arrow, name, category: 'gear', weightCoin: 5, slots: null, stack: arrow ? 20 : 1 }, qty, howGot, containerLineId: into });
 const coin = (ctx: ScenarioContext, who: Who, to: CharacterHandle, heron: number) => ctx.as(who, addCoin, { to: purse(to), coins: { heron } });
 
-const notes = async (ctx: ScenarioContext, m: Camp, who: Who = 'gm') => (await ctx.read(who, (db) => loadAddedNotes(db, m.campaign.id)))!;
+export const notes = async (ctx: ScenarioContext, m: Camp, who: Who = 'gm') => (await ctx.read(who, (db) => loadAddedNotes(db, m.campaign.id)))!;
 /** The GM's note on Player A. */
 const note = async (ctx: ScenarioContext, m: Camp): Promise<AddedNote> => {
   const mine = (await notes(ctx, m)).find((n) => n.playerUserId === ctx.who('playerA').userId);
   if (!mine) throw new Error(`No note on Player A (${ctx.side})`);
   return mine;
 };
-const said = (list: readonly AddedNote[]) => list.map((n) => n.things.map((t) => [t.kind, t.what, t.qty]));
-const at = async (ctx: ScenarioContext, m: Camp) => ({ campaignId: m.campaign.id, playerUserId: ctx.who('playerA').userId, through: (await note(ctx, m)).through });
-const holds = async (ctx: ScenarioContext, c: CharacterHandle) => (await ctx.stored('inventory_lines', { actor_id: c.id })).map((l) => [l.name, l.qty]).sort();
+export const said = (list: readonly AddedNote[]) => list.map((n) => n.things.map((t) => [t.kind, t.what, t.qty]));
+export const at = async (ctx: ScenarioContext, m: Camp) => ({ campaignId: m.campaign.id, playerUserId: ctx.who('playerA').userId, through: (await note(ctx, m)).through });
+export const holds = async (ctx: ScenarioContext, c: CharacterHandle) => (await ctx.stored('inventory_lines', { actor_id: c.id })).map((l) => [l.name, l.qty]).sort();
 const herons = async (ctx: ScenarioContext, c: CharacterHandle) => ((await ctx.stored('purses', { actor_id: c.id }))[0]?.coins as Record<string, number> | undefined)?.heron ?? 0;
-const undoLine = async (ctx: ScenarioContext, m: Camp, who: Who, table: string, id: string, type: string) => ctx.undo(who, { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table, id }, type) });
+export const undoLine = async (ctx: ScenarioContext, m: Camp, who: Who, table: string, id: string, type: string) => ctx.undo(who, { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table, id }, type) });
 const moved = (line: InventoryLine, from: CarrierRef, to: CarrierRef, qty: number) => ({ line: { id: line.id, carrier: from }, to, qty, of: line.qty });
+/** The minus of Add item: `qty` of the line's `of`. */
+export const less = (ctx: ScenarioContext, who: Who, line: InventoryLine, carrier: CarrierRef, qty: number, of: number) => ctx.as(who, takeBackItem, { line: { id: line.id, carrier }, qty, of });
 /** Moss, another character of Player A's, that waits for the GM. */
 const newcomer = (ctx: ScenarioContext, m: Camp) => ctx.build.character(m.campaign, { owner: 'playerA', name: 'Moss of the Eel Weir', approval: 'pending' });
 const refOf = (c: CharacterHandle, approval: Approval): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval, archived: false });
@@ -187,6 +191,92 @@ export const scenarios: Scenario[] = [
       expect(await ctx.as('gm', takeBackAdded, await at(ctx, m)), `split (${ctx.side})`).toEqual([{ kind: 'item', what: 'Tallow candle', added: 10, back: 7 }]);
       expect([await holds(ctx, m.wren), await holds(ctx, m.ash)]).toEqual([[['Eelskin bag', 1], ['Reed arrow', 5]], [['Tallow candle', 3]]]);
       expect(stack.qty).toBe(5);
+    },
+  },
+  {
+    // Purpose: the note follows what its player takes back (#2690): three added and one taken back are two, all taken back
+    // is no note, and the take-back's Undo brings the count back. No player reads any of it, at any step.
+    says: "what a player takes back leaves the GM's note, its Undo puts it back, and no player reads the note at any step",
+    mirrors: { rule: `private.player_adds in ${TAKE_BACK}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const reads = async () => {
+        for (const who of ['playerA', 'playerB', 'outsider'] as const) expect(await notes(ctx, m, who), `${who} (${ctx.side})`).toEqual([]);
+        return said(await notes(ctx, m));
+      };
+      const candles = await add(ctx, 'playerA', on(m.wren), 'Tallow candle', { qty: 3 });
+      expect(await reads(), `(${ctx.side})`).toEqual([[['item', 'Tallow candle', 3]]]);
+      await less(ctx, 'playerA', candles, on(m.wren), 1, 3);
+      expect(await reads(), `one back (${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+      await less(ctx, 'playerA', candles, on(m.wren), 2, 2);
+      expect(await reads(), `all back (${ctx.side})`).toEqual([]);
+      await undoLine(ctx, m, 'playerA', 'inventory_lines', candles.id, 'inventory.takeBack');
+      expect(await reads(), `the last one undone (${ctx.side})`).toEqual([[['item', 'Tallow candle', 2]]]);
+      expect(await holds(ctx, m.wren)).toEqual([['Tallow candle', 2]]);
+    },
+  },
+  {
+    // Purpose: only the player's own take-back changes the count (#2690). A thing used, dropped or given away stays
+    // counted; so does what an app from before this change took back as a drop, and what the GM took off.
+    says: 'what is used, dropped, given away or taken off by the GM stays in the note',
+    mirrors: { rule: `private.player_adds in ${TAKE_BACK}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const candles = await add(ctx, 'playerA', on(m.wren), 'Tallow candle', { qty: 9 });
+      const line = { id: candles.id, carrier: on(m.wren) };
+      await ctx.as('playerA', useItem, { line, of: 9, verb: 'Use' });
+      await ctx.as('playerA', removeItem, { line, qty: 2, of: 8 });
+      await ctx.as('playerA', giveAway, { line, qty: 1, of: 6, to: 'The ferryman' });
+      await less(ctx, 'gm', candles, on(m.wren), 1, 5);
+      expect(said(await notes(ctx, m)), `(${ctx.side})`).toEqual([[['item', 'Tallow candle', 9]]]);
+      await less(ctx, 'playerA', candles, on(m.wren), 1, 4);
+      expect(said(await notes(ctx, m)), `then one back (${ctx.side})`).toEqual([[['item', 'Tallow candle', 8]]]);
+    },
+  },
+  {
+    // Purpose: a take-back is of the newest add before it (#2690), so a note put away is not counted again: two added after
+    // the ✕ and three taken back leave no note, and what is added next counts whole. An add undone from the log takes only
+    // its own rest with it.
+    says: 'a take-back counts against the newest adds, never against what is added later',
+    mirrors: { rule: `private.player_adds in ${TAKE_BACK}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const arrows = await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 3, arrow: m.arrow });
+      await ctx.as('gm', putAddedAway, await at(ctx, m));
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 2, arrow: m.arrow });
+      await less(ctx, 'playerA', arrows, on(m.wren), 3, 5);
+      expect(said(await notes(ctx, m)), `(${ctx.side})`).toEqual([]);
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 4, arrow: m.arrow });
+      expect(said(await notes(ctx, m)), `added next (${ctx.side})`).toEqual([[['item', 'Reed arrow', 4]]]);
+
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 2, arrow: m.arrow });
+      await less(ctx, 'playerA', arrows, on(m.wren), 1, 8);
+      await undoLine(ctx, m, 'playerA', 'inventory_lines', arrows.id, 'inventory.add');
+      expect([said(await notes(ctx, m)), await holds(ctx, m.wren)], `the add undone (${ctx.side})`).toEqual([[[['item', 'Reed arrow', 4]]], [['Reed arrow', 6]]]);
+    },
+  },
+  {
+    // Purpose: the note's Undo takes what is left after a take-back, and no more (#2690): of a stack that held five, what
+    // it held stays; also when the player took one back after the GM read the note, or added more since.
+    says: "after a take-back the note's Undo takes only what is left of the adds, and the stack keeps what it held",
+    mirrors: { rule: `private.player_adds in ${TAKE_BACK}; public.take_back_added`, test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atCamp(ctx);
+      const arrows = await add(ctx, 'gm', on(m.wren), 'Reed arrow', { qty: 5, arrow: m.arrow });
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 4, arrow: m.arrow });
+      await less(ctx, 'playerA', arrows, on(m.wren), 1, 9);
+      const read = await at(ctx, m);
+      await less(ctx, 'playerA', arrows, on(m.wren), 1, 8);
+      expect(await ctx.as('gm', takeBackAdded, read), `(${ctx.side})`).toEqual([{ kind: 'item', what: 'Reed arrow', added: 2, back: 2 }]);
+      expect(await holds(ctx, m.wren)).toEqual([['Reed arrow', 5]]);
+
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 2, arrow: m.arrow });
+      const older = await at(ctx, m);
+      await add(ctx, 'playerA', on(m.wren), 'Reed arrow', { qty: 3, arrow: m.arrow });
+      await less(ctx, 'playerA', arrows, on(m.wren), 1, 10);
+      expect(await ctx.as('gm', takeBackAdded, older), `added since (${ctx.side})`).toEqual([{ kind: 'item', what: 'Reed arrow', added: 2, back: 2 }]);
+      expect(said(await notes(ctx, m)), `the newer add stays (${ctx.side})`).toEqual([[['item', 'Reed arrow', 2]]]);
+      expect(await holds(ctx, m.wren)).toEqual([['Reed arrow', 7]]);
     },
   },
   {

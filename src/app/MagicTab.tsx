@@ -37,6 +37,7 @@ import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
 import { spellsDone } from './spellsLeft.ts';
+import { loadRolledSpells } from '../modules/characters/rolledSpells.ts';
 import { saveToFinish } from './toFinish.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { unreadCastWords, withheldBy, withheldCastWords } from './withheldWords.ts';
@@ -236,7 +237,8 @@ export function MagicTab({
     const book = [...spellsKnown(character.spellBook), ...picked];
     const result = await runCommand(registry, db, user, setSpellBook, { character: holder, spellIds: book });
     // The step put off at creation is done when this was the last pick it asked for.
-    const done = result.ok && holder.toFinish.includes('spells') && spellsDone(setting, { ...character, spellBook: book }) ? await saveToFinish(db, user, character, 'spells', false) : result;
+    const rolled = result.ok && holder.toFinish.includes('spells') ? await loadRolledSpells(db, character.id) : null;
+    const done = rolled && spellsDone(setting, { ...character, spellBook: book }, rolled) ? await saveToFinish(db, user, character, 'spells', false) : result;
     if (!done.ok) toast({ text: done.message, error: true });
     // The book is on the character, not on its play row.
     onCopied();

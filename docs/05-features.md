@@ -168,7 +168,7 @@ How each R1 feature works. Screens are in `06-screens-and-design.md`.
 - Abilities with limited uses show use dots; they come back as the setting says (day, rest, fight or week; see Abilities).
 - Abilities from later levels sit in a collapsed "Coming at later levels" row.
 - A **Backstory** popup (bio, relationships, history): one free-text block for now.
-- **To finish** (M7-4): when creation steps were left with **Decide later**, a card at the top of the sheet says "You can play now." with one line per open step; each opens that step. The card goes away when the last is done. After approval, only the GM can undo a finished step (#1586).
+- **To finish** (M7-4): when creation steps were left with **Decide later**, a card at the top of the sheet says "You can play now." with one line per open step; each opens that step. A pick that the character's level gives and nobody made stands there too, however the character came to its level. The card goes away when the last is done. After approval, only the GM can undo a finished step (#1586).
 - In M1 (before packs) the sheet shows Level and hit points, the GM's fields grouped by category, Backstory and Notes; **Edit** changes name, HP max, fields, backstory and notes (and the level: the player's only until approval, the GM's always). The GM opens it on its form from **Edit** in the Players row's ⋯ and also sees hidden fields there (pg32-1); **View sheet** opens the Player tab as its player sees it (tfg-1: above), and the full sheet only for a character with no Player tab yet (d5-22).
 
 ## XP and levels

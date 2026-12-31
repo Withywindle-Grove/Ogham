@@ -102,7 +102,7 @@ describe('the level-up notes', () => {
     expect(levelUpNotes(pack)).toEqual([
       'classes: "k", ability "Odd": byLevel should be a list of rows, each with a whole level of 1 or more ([{ "level": 1, … }, { "level": 5, … }]); a row without one isn\'t read at level-up.',
       'classes: "k", ability "Flat": byLevel\'s rows all share one level; level-up shows no change.',
-      'traitLists: "knacks": atLevels with no forClasses; no class picks from it at a later level (write forClasses: [class ids]).',
+      'traitLists: "knacks": atLevels with no forClasses; every class picks from it at those levels (if only some classes do, write forClasses: [class ids]).',
       'classes: "k": hpGain on 2 progression rows has no addCon; it is read as false (the CON modifier isn\'t added).',
     ]);
   });

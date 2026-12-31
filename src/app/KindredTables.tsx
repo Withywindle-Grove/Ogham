@@ -16,6 +16,7 @@ import {
   physicalOf,
   pickedNameLine,
   rolledName,
+  tapName,
   readUsual,
   usualBox,
   usualDiceLine,
@@ -235,8 +236,8 @@ export function filledWords(table: CreationTable, words: string): string {
 /**
  * One name table opened (R2-8; R3-1, mockup creation/final/10): its first line the pack's roll prompt (R3-2, else
  * "Roll d20, then tap the rows."), one tab per part of the name, then that part's rows (a long table of 24 rows or
- * more with the typed roll and the range bar, `LongRows`, as every table sheet; m5b-long-tables round 2). A tapped row only marks ✓ (tapped again, it's taken off) and moves to the next part's tab; the foot
- * says what's picked and what's still to roll; **Use this name** (the sheet's one accent) hands the name up. ← goes
+ * more with the typed roll and the range bar, `LongRows`, as every table sheet; m5b-long-tables round 2). A tapped row only marks ✓ (tapped again, it's taken off) and stays on its tab: the
+ * player opens any part at any time, and one pick is enough (#2741). The foot says what's picked; **Use this name** (the sheet's one accent) hands the name up. ← goes
  * back to the list of tables when there are several. A sheet on a phone; beside the step on a tablet (`asSheet` false).
  */
 export function NameTableSheet({
@@ -264,7 +265,7 @@ export function NameTableSheet({
   const [said, setSaid] = useState<string | null>(null);
   const at = Math.min(tab, parts.length - 1);
   const part = parts[at]!;
-  // Each of this part's cells as a table row: its roll, its words, ✓ when tapped; a tap marks it and moves on a part.
+  // Each of this part's cells as a table row: its roll, its words, ✓ when tapped; a tap marks it.
   const cellRow = (cell: { row: number; text: string }): TableSheetRow => ({
     key: `${at}-${cell.row}`,
     range: rangeOf(table.rows[cell.row]!),
@@ -273,7 +274,6 @@ export function NameTableSheet({
     onPick: () => {
       setSaid(null);
       onTap(at, cell.text);
-      if (tapped[at] !== cell.text && at < parts.length - 1) setTab(at + 1);
     },
   });
   const drawRow = (row: TableSheetRow) => <OptionRow key={row.key} compact range={row.range} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />;
@@ -354,16 +354,12 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
   const [came, setCame] = useState<{ name: string; line: string } | null>(null);
   const open = tables.find((t) => t.id === openId) ?? null;
   const several = tables.length > 1;
-  const tap = (t: CreationTable, c: number, cell: string) => {
-    const own = nameColumns(t).map((_, i) => parts[t.id]?.[i]);
-    own[c] = own[c] === cell ? undefined : cell;
-    setParts({ ...parts, [t.id]: own });
-  };
+  const tap = (t: CreationTable, c: number, cell: string) => setParts({ ...parts, [t.id]: tapName(t, parts[t.id] ?? [], c, cell) });
   const use = (t: CreationTable) => {
     const made = rolledName(t, parts[t.id] ?? []);
     if (!made.name) return;
     onName(made.name);
-    setCame({ name: made.name, line: nameFromLine(t.name, made.rolled, made.left) });
+    setCame({ name: made.name, line: nameFromLine(t.name, made.rolled) });
     setOpenId(null);
   };
   const first = tables[0];

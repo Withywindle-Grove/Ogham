@@ -105,7 +105,7 @@ export function CreationWhoSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <HpField id="hp-floor" rule={GRIT(-2, 5)} start="1" />
         <HpField id="hp-big" rule={{ dice: '3d8', modifier: { value: 1, ability: 'Grit', score: 13 }, minimum: null }} start="999" heading={false} />
       </Specimen>
-      <Specimen name="A name table opened (R3-1, R3-2): the pack's roll prompt first, one tab per part, the rows as the tap; a first name marked, what's still to roll, Use this name. A d100 of 25 rows with What you rolled and the range bar, no folds (m5b-long-tables)">
+      <Specimen name="A name table opened (R3-1, R3-2): the pack's roll prompt first, one tab per part, the rows as the tap; a first name marked, Use this name. A d100 of 25 rows with What you rolled and the range bar, no folds (m5b-long-tables)">
         <div className="gallery__row">
           <NameTableSheet table={PARTS} tapped={['Alder3']} onTap={() => {}} onUse={() => {}} onClose={() => {}} asSheet={false} />
           <NameTableSheet table={LONG} tapped={[]} onTap={() => {}} onUse={() => {}} onClose={() => {}} asSheet={false} />

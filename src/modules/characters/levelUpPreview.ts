@@ -35,6 +35,8 @@ export interface LevelUpPreviewInput {
   to: number;
   /** The class and the kindred as the character plays them (`characterFigures`' `klass` and `race`). */
   klass: Record<string, unknown> | null;
+  /** Every id the class goes by (`idsOfRef`): a list may name one from before a rename. Left out, the entry's own. */
+  classIds?: readonly string[];
   race: Record<string, unknown> | null;
   /** The maximum hit points now; null when the sheet has none. */
   hpMax: number | null;
@@ -264,7 +266,7 @@ export function choiceFrom(choice: PreviewChoice, left: number): PreviewChoice |
 
 function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   const { klass, from, to } = input;
-  const classId = text(klass?.id);
+  const classIds = input.classIds ?? [text(klass?.id)];
   const out: PreviewChoice[] = [];
   const casting = isRecord(klass?.spellcasting) ? klass.spellcasting : null;
   // Learn a spell (E43): the class's `learnByLevel` row at this level; none for a book-only caster (lu-24).
@@ -295,7 +297,7 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   for (const list of input.traitLists) {
     const at = traitListLevelsOf(list.data);
     if (!at || !at.atLevels.includes(to)) continue;
-    if (at.forClasses.length > 0 && !at.forClasses.includes(classId)) continue;
+    if (at.forClasses.length > 0 && !at.forClasses.some((id) => classIds.includes(id))) continue;
     const option = text(list.data.option);
     if (option && !optionSpecOn(option, input.choices)) continue;
     const size = records(list.data.entries).length;

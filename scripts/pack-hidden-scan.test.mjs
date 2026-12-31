@@ -172,6 +172,30 @@ describe('the scan of every field a player gets (A-D14)', () => {
   });
 });
 
+describe('a face that is the true name (#2094, point 4)', () => {
+  // Purpose: players read `appearsAs` before a reveal, so a face with the true name in it warns, in any case and among
+  // other words, when that name says what the thing is ("Ring of the Reedwife", "Ring -1"); it is the only line.
+  it('warns when the face gives the name away', () => {
+    for (const [name, face] of [['Ring -1', 'Ring -1'], ['Ring −1', 'Ring −1'], ['Ring of reeds', 'ring of  reeds'], ['Ring of reeds', 'A dull Ring of reeds']]) {
+      expect(texts(pack([{ id: 'ring-07', name, category: 'ring', appearsAs: face }]))).toEqual([
+        `items: "ring-07" starts unidentified or cursed, and its appearsAs has its true name, "${name}"; players read it before a reveal, so say only what the senses tell (07 noticed).`,
+      ]);
+    }
+  });
+
+  // Purpose: a face with the name's "+1" is said by the older scan alone, not a second time.
+  it('says a "+1" on the face once', () => {
+    expect(texts(pack([{ id: 'ring-07', name: 'Ring +1', category: 'ring', appearsAs: 'Ring +1' }]))).toHaveLength(1);
+  });
+
+  // Purpose: a plain name that only says what one sees may be the face, and another face is quiet.
+  it('is quiet for a plain name and for another face', () => {
+    for (const [name, face] of [['Black iron ring', 'Black iron ring'], ['Ring of reeds', 'A green band']]) {
+      expect(texts(pack([{ id: 'ring-07', name, category: 'ring', appearsAs: face }])).filter((t) => t.includes('true name'))).toEqual([]);
+    }
+  });
+});
+
 describe('said once, and never an error', () => {
   // Purpose: through `npm run pack:check`, each scan warning is printed once (the old id-only warning and the additions'
   // leak note are gone), and warnings alone leave the exit code at 0.

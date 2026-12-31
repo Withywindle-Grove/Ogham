@@ -89,7 +89,7 @@ export function EarlierRolls({ db, user, setting, character, version }: EarlierR
     const button = tappedButton();
     const rolled = levelRolled(picked.plan, steps);
     const words = [`${picked.plan.name}: ${rolled.words}`];
-    const picks: EarlierPicks = picked.kind === 'growth' ? { growth: [rolled.words], words } : { roll: { steps }, spells: rolled.spells, words };
+    const picks: EarlierPicks = picked.kind === 'growth' ? { growth: [rolled.words], words } : { roll: { steps, added: rolled.spells.filter((id) => !read.spellBook.includes(id)) }, spells: rolled.spells, words };
     const { id, campaignId, ownerUserId } = character;
     const done = await runCommand(registry, db, user, rollEarlier, { character: { id, campaignId, ownerUserId }, level: picked.level, picks });
     sending.current = false;

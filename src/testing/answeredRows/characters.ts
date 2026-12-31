@@ -250,11 +250,11 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   // A roll for a level taken before (#2569): its own row, where the toast's Undo looks; with a sign, and with a miss.
   rowCase('the player rolls a sign for Wren’s level 2', rollEarlier, 'player', (w) => {
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 3, classes: [{ classRef: 'lantern-warden', level: 3, xp: 2000 }] });
-    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '7–8' }] }, spells: ['marsh-door'], words: ['Fen signs: Marsh Door'] } };
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '7–8' }], added: ['marsh-door'] }, spells: ['marsh-door'], words: ['Fen signs: Marsh Door'] } };
   }),
   rowCase('the player’s roll for Wren’s level 2 misses', rollEarlier, 'player', (w) => {
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 3, classes: [{ classRef: 'lantern-warden', level: 3, xp: 2000 }] });
-    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '2–3' }] }, spells: [], words: ['Fen signs: The lamps stay dark'] } };
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '2–3' }], added: [] }, spells: [], words: ['Fen signs: The lamps stay dark'] } };
   }),
 ];
 

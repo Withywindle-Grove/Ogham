@@ -366,14 +366,15 @@ export function LevelUpPreview({
   const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
   const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
   const entry = rules === 'class' ? classEntry(built.entryCtx, character.classRef) : rules ? raceEntry(built.entryCtx, character.raceRef) : null;
+  const pickers = { ...built.pickers, traitHeld: heldTraits(steps, character.fields) };
   return (
     <>
       <LevelUpSheet
         key={to}
         name={character.name}
         preview={built.preview}
-        pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
-        {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(built.pickers)) } : {})}
+        pickers={pickers}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(pickers)) } : {})}
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules('class') } : {})}
         {...(character.raceRef ? { onKindred: () => setRules('kindred') } : {})}

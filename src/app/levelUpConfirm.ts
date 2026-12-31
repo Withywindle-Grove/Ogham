@@ -13,7 +13,7 @@ import type { LevelRollStep } from '../modules/characters/levelRoll.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { LevelLeft } from '../modules/characters/levelConfirm.ts';
 import type { LevelConfirm, LevellingCharacter, LevelUpRecord } from '../modules/characters/levelUpData.ts';
-import { addTraitOther, traitPicksOf as fieldPicksOf, traitValues, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { addTraitOther, tapTraitPick, traitPicksOf as fieldPicksOf, traitValues, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { hpFromRoll } from '../modules/characters/whoTheyAre.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 
@@ -218,12 +218,16 @@ export interface OfferedSpells {
   cantrips: readonly string[];
   /** The languages to pick from; none: the level asks for none. */
   languages?: TraitList | null;
+  /** The trait lists of the level's choices by id, and what the character holds of each (`heldTraits`). */
+  traitList?: (listId: string) => TraitList | undefined;
+  traitHeld?: (listId: string) => readonly TraitPick[];
 }
 
 /**
  * The picks an undone level's record kept, as the preview opens with them again (lu-31). A spell or known power comes
  * back only while the level still offers it, and no more than its choice asks for (#2607): one the character has since
- * got another way, or whose choice is gone, would go into the book unseen. So would a language the sheet has since got.
+ * got another way, or whose choice is gone, would go into the book unseen. So would a language the sheet has since got,
+ * and a trait whose list the level no longer asks for, or that an earlier level's pick has since taken.
  */
 export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview, offered: OfferedSpells): LevelUpPicks {
   const still = (kind: 'spell' | 'known', kept: unknown, ids: readonly string[]) =>
@@ -231,7 +235,19 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
       .filter((id) => ids.includes(id))
       .slice(0, preview.choices.find((c) => c.kind === kind)?.count ?? 0);
   const picks = record.picks;
-  const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
+  const traits: Record<string, TraitPick[]> = {};
+  for (const { listId } of preview.choices.flatMap((c) => (c.kind === 'trait' ? [c] : []))) {
+    const list = offered.traitList?.(listId);
+    const held = offered.traitHeld?.(listId) ?? [];
+    // Each pick against what is held, not against the others: they stood together when the level was taken.
+    const free = (p: TraitPick) => {
+      if (!list) return false;
+      if ('other' in p) return !('problem' in addTraitOther(list, [], p.other, p.note, held));
+      return list.entries.some((e) => e.id === p.entryId) && !('problem' in tapTraitPick(list, [], p.entryId, held));
+    };
+    const back = isRecord(picks.traits) ? traitPicksOf(picks.traits[listId]).filter(free) : [];
+    if (back.length > 0) traits[listId] = back;
+  }
   const roll = rollOf(picks.roll);
   const tongues = offered.languages;
   const language = traitPicksOf(picks.language).filter((p) => !!tongues && ('other' in p ? !('problem' in addTraitOther(tongues, [], p.other, p.note)) : tongues.entries.some((e) => e.id === p.entryId)));

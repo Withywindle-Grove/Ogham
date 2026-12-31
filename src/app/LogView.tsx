@@ -31,6 +31,9 @@ import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { reversedForm } from '../modules/characters/magicTabView.ts';
+import { loadCreationsOf, patronLineActors } from '../modules/characters/patronStanding.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { patronWordsIn } from './patronGarb.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { PanelFirstRow } from './LogPanel.tsx';
@@ -134,6 +137,9 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
   const [names, setNames] = useState<LogNames | null>(null);
   // Next turn's Player Actions on the page, by the line's id (#948): its log line names each character's action.
   const [turnLines, setTurnLines] = useState<LogNames['turnLines']>(undefined);
+  // A line of a patron's favour names the patron by its pack's word (#2190): from the setting, and these characters' patrons.
+  const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  const [creations, setCreations] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [verbose, setVerbose] = useState(false);
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -168,6 +174,7 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
           // The exploration methods by id (EB7): a change of method's line names the method ("Now exploring by Wilderness.").
           const modeNames = new Map(methodsOf(readExploration(setting?.rulesSets ?? []).modes).map((m) => [m.id, m.name]));
           setNames({ ...found, coinAmount: coinAmountIn(denominationsOf(setting?.rulesSets ?? [])), spells: byKind('spell'), reversedSpells, heldPeople: byKind('npc'), modeNames });
+          setSetting(setting);
           setNotes(foundNotes ?? []);
           setParty(foundParty ?? []);
           if (!page) return setEvents('error');
@@ -235,12 +242,23 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
     };
   }, [db, lineIds]);
 
+  const patronActors = Array.isArray(events) ? patronLineActors(events).join(',') : '';
+  useEffect(() => {
+    if (!patronActors) return;
+    let current = true;
+    void loadCreationsOf(db, patronActors.split(',')).then((found) => current && found && setCreations(found));
+    return () => {
+      current = false;
+    };
+  }, [db, patronActors]);
+  const patronWords = useMemo(() => new Map([...creations].map(([id, creation]) => [id, patronWordsIn(setting, creation).said])), [creations, setting]);
+
   const gm = isGm(user, campaignId);
   const loaded = Array.isArray(events) ? events : [];
   const eventIds = new Set(loaded.map((e) => e.id));
   const eventTypes = new Map(loaded.map((e) => [e.id, e.type]));
   // What each undo undid, for its line ("You undid a drop: …").
-  const named = names && { ...names, eventTypes, turnLines };
+  const named = names && { ...names, eventTypes, turnLines, patronWords };
   const undone = new Set(loaded.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const noteById = new Map(notes.map((n) => [n.id, n]));
   const mayEdit = (note: Note) => gm || note.authorUserId === user.id;

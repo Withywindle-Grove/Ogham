@@ -22,7 +22,7 @@
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope, useStackedFeet } from './Dialog.tsx';
-import { onFonts } from './wordWidths.ts';
+import { onFonts, wordWidths } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
 import { Icon, type IconName } from './icons.tsx';
 import { MenuItem } from './MoreMenu.tsx';
@@ -170,6 +170,7 @@ function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
     if (!el || !words) return;
     let open = true;
     let width = -1;
+    let drawn = '';
     const measure = () => {
       if (!open) return;
       width = el.clientWidth;
@@ -180,6 +181,7 @@ function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
       el.classList.remove('creation-step__bar--measure');
       // The part of a pixel is the browser's own rounding.
       el.classList.toggle('creation-step__bar--title-row', longest > room + 0.05);
+      drawn = wordWidths([words]);
     };
     measure();
     // Its height is its own doing (the title's row): only another width asks again.
@@ -188,7 +190,10 @@ function useTitleRow(bar: RefObject<HTMLElement | null>, title: string) {
     };
     const size = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(again) : null;
     size?.observe(el);
-    const fontsDone = onFonts(measure);
+    // Safari tells of many loads that change no word: each measure lays the whole page out twice.
+    const fontsDone = onFonts(() => {
+      if (open && wordWidths([words]) !== drawn) measure();
+    });
     return () => {
       open = false;
       size?.disconnect();

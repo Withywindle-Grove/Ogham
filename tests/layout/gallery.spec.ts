@@ -33,8 +33,9 @@ for (const size of WIDTHS) {
         // on main): a longer budget, not a fault. 300 s since 2026-11-21: on GitHub's machines the tablet-dark run ran out
         // at 120 s on #11, #12 and #13, while every other check of theirs passed (the PC took a fraction of that). 600 s
         // since 2026-12-26: with the Magic tab's two sections more, tablet dark ran out at 300 s, twice in one run; in
-        // Chromium the same check took 3.1 minutes, and 2.6 on main without them.
-        test.setTimeout(600_000);
+        // Chromium the same check took 3.1 minutes, and 2.6 on main without them. 900 s since 2026-12-31: 6.6 minutes on
+        // an ordinary machine, and a slow one takes half as long again.
+        test.setTimeout(900_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         // The whole page while it fits a browser's picture limit (32,767 device pixels: on a high-density screen the
@@ -59,7 +60,8 @@ for (const size of WIDTHS) {
         test.skip(INTO_HELD_STACK, 'not compared on a pull request into a held stack: the stack is compared on its way to main');
         // One picture per section; the gallery outgrew 30 s on a tablet (#567), then 120 s in WebKit (night run 19 Dec). 600 s
         // since 2026-12-29: a changed section is shot twice, not once, and PR 2319 changes 48 of a view's 69.
-        test.setTimeout(600_000);
+        // 900 s since 2026-12-31: at 600 s a slow machine stopped before the last sections, so they were not compared.
+        test.setTimeout(900_000);
         await page.goto(`/gallery.html?theme=${theme}`);
         await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -80,6 +82,8 @@ for (const size of WIDTHS) {
 // a fraction of a pixel, so their pictures changed though nothing in them did. Each section now starts on a whole
 // pixel and is a whole number of pixels tall, so one section's change can't reach another section's picture.
 test('every gallery section starts on a whole pixel and is a whole number of pixels tall, phone and tablet', async ({ page }) => {
+  // It opens the whole gallery twice: 28.9 s on an ordinary CI machine (31 Dec), too near the default 30 s.
+  test.slow();
   const off: string[] = [];
   for (const size of WIDTHS) {
     await page.setViewportSize({ width: size.width, height: size.height });

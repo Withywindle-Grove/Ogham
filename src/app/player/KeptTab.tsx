@@ -6,13 +6,16 @@
 //   * A pop-up open in it closes as it hides (Dialog), as it closed when the tab was unmounted.
 //   * Hidden, it lets its kept draw go when its layout changes (`drawAgainOn`, #1187): the tablet turned while it
 //     hid. It draws afresh when it shows.
+//   * A fault while it draws stays in it (TabGuard, #2694): an error line, and the other tabs work. Shown again, it draws afresh.
 import { useState, type ReactNode } from 'react';
 import { TabShown, useTabShown } from '../../ui/tabShown.ts';
+import { TabGuard } from '../TabGuard.tsx';
 
 export function KeptTab({
   shown,
   className = 'player__tab',
   drawAgainOn,
+  header,
   children,
 }: {
   shown: boolean;
@@ -24,6 +27,8 @@ export function KeptTab({
    * would let go on the tab's return and take the new slots with them. Nothing in it draws or reads while hidden.
    */
   drawAgainOn?: string | number | boolean;
+  /** The top row's words for this tab while it is broken (TabGuard). */
+  header?: ReactNode;
   children: ReactNode;
 }) {
   // The children of the last draw while shown (React's way to keep state in step with props while rendering), and
@@ -35,7 +40,7 @@ export function KeptTab({
   return (
     <TabShown.Provider value={shown}>
       <div className={className} hidden={!shown}>
-        {shown ? children : kept.children}
+        <TabGuard header={header} shown={shown}>{shown ? children : kept.children}</TabGuard>
       </div>
     </TabShown.Provider>
   );

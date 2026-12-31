@@ -51,7 +51,7 @@ async function hero(over: Record<string, unknown> = {}, level = 3): Promise<Leve
 const sheet = async (who: LevellingCharacter) => must(await world.admin.from('actors').select('level, spell_book, fields').eq('id', who.id).single());
 const growths = async (who: LevellingCharacter) => ((await sheet(who)).fields as { _details: { growth?: string[] } })._details.growth;
 const growth = (words: string): EarlierPicks => ({ growth: [words], words: [`Moss growth: ${words}`] });
-const sign = (spells: string[], row = '7–8'): EarlierPicks => ({ roll: { steps: [{ table: 'new-sign', row }] }, spells, words: ['Fen signs: a roll'] });
+const sign = (spells: string[], row = '7–8'): EarlierPicks => ({ roll: { steps: [{ table: 'new-sign', row }], added: spells }, spells, words: ['Fen signs: a roll'] });
 const owed = async (person: Person, who: LevellingCharacter) => {
   const read = (await loadEarlierLevels(asDb(person), who.id)) as EarlierLevels;
   return { growth: levelsOwed('growth', read), roll: levelsOwed('roll', read) };

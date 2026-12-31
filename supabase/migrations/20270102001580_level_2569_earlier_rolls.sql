@@ -15,6 +15,7 @@
 -- What it changes, plainly. Adds one table and six functions; replaces two functions (same signatures and grants); adds
 -- rows to three lists. Drops, renames and deletes no data; changes no existing row.
 -- Tests: supabase/tests/earlier-rolls-2569.test.ts.
+-- no-canary: earlier_rolls holds what a character's own player or the GM rolled, and those two alone read it; the new functions answer the same two.
 
 -- 1. The growths in a character's details --------------------------------------------------------------------------------
 

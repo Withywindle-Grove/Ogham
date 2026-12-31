@@ -712,6 +712,19 @@ export function picksFromBook(plan: FirstSpellsPlan, book: readonly string[]): F
   return cleanPicks(plan, { chosen, rolled, cantrips, learned });
 }
 
+/**
+ * The step without the spells a level's roll gave (`loadRolledSpells`): they are the character's already, so the step
+ * neither counts nor offers them, and asks for no more than is left.
+ */
+export function withoutRolled(plan: FirstSpellsPlan, rolled: readonly string[]): FirstSpellsPlan {
+  if (rolled.length === 0) return plan;
+  const less = <T extends PickPlan>(group: T): T => {
+    const options = group.options.filter((o) => !rolled.includes(o.id));
+    return { ...group, options, count: Math.min(group.count, options.length) };
+  };
+  return { ...plan, choose: plan.choose && less(plan.choose), cantrips: plan.cantrips && less(plan.cantrips), learned: plan.learned.map(less) };
+}
+
 /** The spell book the step writes: given, then picked, then learned by level, then each roll's in table order, then the cantrips; each spell once. */
 export function bookOf(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string[] {
   const rolled = tappedRows(plan, picks).flatMap((r) => r.spells.map((s) => s.id));

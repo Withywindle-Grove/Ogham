@@ -288,6 +288,23 @@ describe('First spells (cr-13)', () => {
     expect((tam().creation as { toFinish?: string[] }).toFinish).toEqual(['spells']);
   });
 
+  // Purpose: a step the pack names in its own words has that name on the review's To finish line, as on its card (#2577).
+  it('put off, the step has the pack’s own name on the review’s To finish line', async () => {
+    fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
+    const data = rules.data as Record<string, unknown>;
+    rules.data = { ...data, creationGuide: { ...(data.creationGuide as Record<string, unknown> | undefined), spells: { title: 'Lamps you know' } } };
+    const user = openApp();
+    await pastWho(user, 'Reed Witch');
+    await screen.findByRole('heading', { name: 'Lamps you know' });
+    await user.click(screen.getByRole('button', { name: 'Decide later' }));
+    await screen.findByRole('heading', { name: 'Gear' });
+    await next(user);
+    await screen.findByRole('button', { name: 'Send to the GM' });
+    expect(screen.getByRole('button', { name: 'Lamps you know, Do it now' })).toBeTruthy();
+    expect(screen.queryByText('First spells')).toBeNull();
+  });
+
   // #1133 R4-57: the group's head says "not shared with players"; the how-to sits behind its ⓘ, not on the face.
   it("a table the pack doesn't share (no gmOnly: false): the group says so, its ⓘ says how, and Next doesn't wait for it", async () => {
     fenWorld({ shared: false });

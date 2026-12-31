@@ -212,11 +212,11 @@ function languageLevelNotes(file) {
   return notes;
 }
 
-/** A trait list with `atLevels` and no `forClasses` (G-263): no class picks from it at later levels. */
+/** A trait list with `atLevels` and no `forClasses` (G-263): every class picks from it (#2621: `forTaker` in traitLists.ts, `choicesOf` in levelUpPreview.ts). */
 function traitLevelNotes(file) {
   return entriesOf(file, 'traitLists')
     .filter((t) => Array.isArray(t.atLevels) && t.forClasses === undefined)
-    .map((t) => `traitLists: "${label(t)}": atLevels with no forClasses; no class picks from it at a later level (write forClasses: [class ids]).`);
+    .map((t) => `traitLists: "${label(t)}": atLevels with no forClasses; every class picks from it at those levels (if only some classes do, write forClasses: [class ids]).`);
 }
 
 /**

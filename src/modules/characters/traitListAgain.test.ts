@@ -3,7 +3,7 @@
 //   is the results alone, and until they are made it keeps the row too, so "Decide later" loses nothing.
 import { describe, expect, it } from 'vitest';
 import type { FieldDefinition } from './fields.ts';
-import { holdsSeveral, laterKeepsPicks, nothingLeftToPick, overPicked, pickedTraitEntries, picksToKeep, picksToOpen, rolledAgain, tapRollAgain, traitListsOf, traitPicksOf, type TraitPick, type TraitStep } from './traitLists.ts';
+import { holdsSeveral, laterKeepsPicks, nothingLeftToPick, overPicked, pickedTraitEntries, picksToKeep, picksToOpen, rolledAgain, tapRollAgain, traitListsOf, traitPicksDue, traitPicksOf, type TraitPick, type TraitStep } from './traitLists.ts';
 
 const crafts = (again: Record<string, unknown> = {}, data: Record<string, unknown> = {}) =>
   traitListsOf([
@@ -103,5 +103,16 @@ describe('a row that says to roll again', () => {
     expect(nothingLeftToPick('mire-crafts', [steps[0]!.list], steps, { craft: 'bell-founder; salt-boiler' })).toBe(true);
     expect(overPicked(steps, steps, { craft: 'bell-founder; salt-boiler' })).toEqual([]);
     expect(overPicked(steps, steps, { craft: 'bell-founder; salt-boiler; bell-founder' })).toHaveLength(1);
+  });
+
+  // Purpose: To finish counts the picks still owed: the row put off asks for its two, or for the one left of them.
+  it('on a list with set levels, counts the two it asks for among the picks still owed', () => {
+    const list = crafts();
+    const steps = [step({ ...list, levels: { atLevels: [1], forClasses: [] } })];
+    const owed = (craft: string) => traitPicksDue(steps, { craft }).map((due) => due.count);
+    expect(owed('')).toEqual([1]);
+    expect(owed('two-crafts')).toEqual([2]);
+    expect(owed('two-crafts; bell-founder')).toEqual([1]);
+    expect(owed('bell-founder; salt-boiler')).toEqual([]);
   });
 });

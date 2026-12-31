@@ -406,9 +406,7 @@ function PackSwitch({ packs, picked, onPick }: { packs: RefPack[]; picked: RefPa
   };
   return (
     <div className="gm-reference__packs" onKeyDown={onKeyDown}>
-      <div className="gm-reference__pack-row">
-        <ButtonRow label="Packs" options={packs.map((p) => ({ value: p.packId, label: p.name }))} value={picked.packId} onChange={(id) => onPick(packs.find((p) => p.packId === id)!)} />
-      </div>
+      <ButtonRow label="Packs" options={packs.map((p) => ({ value: p.packId, label: p.name }))} value={picked.packId} onChange={(id) => onPick(packs.find((p) => p.packId === id)!)} />
       <div className="gm-reference__pack">
         <AskTile mark={null} said={`Pack: ${picked.name}, ${count}`} name={picked.name} under={count} onOpen={() => setOpen(true)} />
       </div>

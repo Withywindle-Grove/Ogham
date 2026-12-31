@@ -12,7 +12,7 @@ import { traitListsOf, type TraitList, type TraitPick } from '../modules/charact
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { characterFigures } from './fromSetting.ts';
@@ -52,6 +52,8 @@ export const offeredSpells = (pickers: LevelUpPickers): OfferedSpells => ({
   spells: pickers.spellPlan?.learned.flatMap((g) => g.options.map((o) => o.id)) ?? [],
   cantrips: pickers.cantripPlan?.cantrips?.options.map((o) => o.id) ?? [],
   languages: pickers.languages ?? null,
+  traitList: pickers.traitList,
+  ...(pickers.traitHeld ? { traitHeld: pickers.traitHeld } : {}),
 });
 
 /** A choice's picker (LU8's bodies), in a pop-up of its own with Done. `rules`: the open book beside the ✕ of a roll or a language (#2569). */
@@ -88,7 +90,7 @@ export function ChoicePicker({ choice, level, picks, pickers, rules, onPicks, on
   return <ExpertisePicker title={choice.name} level={level} setup={pickers.expertise.setup} saved={pickers.expertise.saved} chosen={picks.expertise ?? pickers.expertise.saved} onDone={(points) => onPicks({ ...picks, expertise: points })} onClose={onClose} />;
 }
 
-/** The picker's pop-up: the body, the hint (null: none, Done alone), and Done (its own accent). */
+/** The picker's pop-up: the body, the hint (null: none, and Done fills the foot; empty keeps its place, so Done does not change its width as words come and go), and Done (its own accent). */
 function PickerPopUp({ title, body, hint, rules, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; rules?: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
     <Dialog label={title} headAction={rules} onClose={onClose}>
@@ -124,8 +126,9 @@ function TraitPicker({ title, rules, list, chosen, held, itemName, onDone, onClo
   return <PickerPopUp title={title ?? list.name} body={picker.body} hint={picker.hint} rules={rules} onDone={picker.done} onClose={onClose} />;
 }
 
-/** The First spells picker in a pop-up: a level's new spells, and the powers a kindred still owes (the Magic tab). */
-export function SpellPicker({ title, plan, start, level, tables, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; tables?: Parameters<typeof useFirstSpellsPicker>[0]['tables']; onDone: (book: string[]) => void; onClose: () => void }) {
+/** The First spells picker in a pop-up: a level's new spells, the powers a kindred still owes (the Magic tab), and
+ * creation's step put off (`FinishSpells`, with `tiles`). */
+export function SpellPicker({ title, plan, start, level, tables, tiles, onDone, onClose }: { title: string; plan: FirstSpellsPlan; start: FirstSpellsPicks; level: number; tables?: Parameters<typeof useFirstSpellsPicker>[0]['tables']; tiles?: boolean; onDone: (book: string[]) => void; onClose: () => void }) {
   const [picks, setPicks] = useState<FirstSpellsPicks>(start);
   const picker = useFirstSpellsPicker({
     plan,
@@ -134,14 +137,15 @@ export function SpellPicker({ title, plan, start, level, tables, onDone, onClose
     title,
     level,
     tables,
+    tiles,
     onDone: async (book) => {
       onDone(book);
       return true;
     },
   });
   // Rolled on the class's table: the marked row says it all, so Done stands alone (Francis, 2026-12-29); a tap on it too
-  // early says to roll.
-  return <PickerPopUp title={title} body={picker.body} hint={plan.rollAgain ? null : picker.hint} onDone={picker.done} onClose={onClose} />;
+  // early says to roll. With creation's tiles too: each group's heading counts its picks, and a tap on Done says what's left.
+  return <PickerPopUp title={title} body={picker.body} hint={plan.rollAgain || tiles ? null : picker.hint} onDone={picker.done} onClose={onClose} />;
 }
 
 function ExpertisePicker({ title, level, setup, saved, chosen, onDone, onClose }: { title: string; level: number; setup: ExpertiseSetup; saved: Expertise; chosen: Expertise; onDone: (points: Expertise) => void; onClose: () => void }) {
@@ -228,6 +232,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     from,
     to,
     klass: now.klass,
+    classIds: idsOfRef(setting.all, 'class', character.classRef),
     race: now.race,
     hpMax: character.hpMax,
     filled: { from: was.filled, to: now.filled },
