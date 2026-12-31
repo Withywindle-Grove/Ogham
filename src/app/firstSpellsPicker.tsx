@@ -13,6 +13,7 @@ import {
   firstSpellsHint,
   firstSpellsProblem,
   fromWords,
+  givenWords,
   groupCount,
   knownAlreadyYours,
   knownGroupTitle,
@@ -37,11 +38,11 @@ import {
   type SpellChoice,
 } from '../modules/characters/firstSpells.ts';
 import { EntryPanel, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
-import { LaterTable, RolledTable } from './SpellRollTables.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
+import { LaterTable, RollTables } from './SpellRollTables.tsx';
+import { StepRules } from './StepRules.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
-import { InfoButton } from '../ui/parts.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
 import { searchDone } from '../ui/searchDone.ts';
@@ -76,17 +77,17 @@ export type FirstSpellsPickerProps = {
    * pack first (ruling C on ⚑ #623, #706; pp-9). Left out, such a table draws nothing.
    */
   tables?: Parameters<typeof tablesOf>[0];
+  /**
+   * Creation's page (#2501; std-40): each spell a tile with its name and Pick, three across, and in its pop-up the facts
+   * over the book's text. Left out (a level-up's picker, not drawn yet), the rows and the pop-up as they were.
+   */
+  tiles?: boolean;
 };
 
 /** The body, the foot's hint, and the foot's actions: done checks every count and says what's missing. */
 export type FirstSpellsPicker = { body: ReactNode; hint: ReactNode; busy: boolean; done: () => void; later?: () => void };
 
-/** A first spell rolled on a table players can't read: the how-to, behind its group's ⓘ (#1133 R4-57, Francis 2026-12-19). */
-export function unsharedTableWords(from: string, table: string): string {
-  return `Your ${from} rolls for a first spell on a table this setting doesn't share with players ("${table}"). Roll it with your GM at the table; it can't be recorded on this step until the pack opens the table.`;
-}
-
-export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone, onLater, onReturn, tables }: FirstSpellsPickerProps): FirstSpellsPicker {
+export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone, onLater, onReturn, tables, tiles: asTiles = false }: FirstSpellsPickerProps): FirstSpellsPicker {
   const id = useId();
   const toast = useToast();
   // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8), not in a toast.
@@ -97,10 +98,11 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
   // A spell list's entry, opened from its ⓘ (63-A1).
   const [listOpen, setListOpen] = useState<string | null>(null);
   const [query, setQuery] = useState<Record<string, string>>({});
-  // A table not shared with players, its how-to opened from its group's ⓘ (#1133 R4-57).
-  const [unshared, setUnshared] = useState<{ from: string; table: string } | null>(null);
   const keys = [plan.classId];
   const rows = rollRows(plan);
+  // A pack that carries no spell's text keeps the rows, with what little it says of each (#2501).
+  const offered = [...allGiven(plan), ...(plan.choose?.options ?? []), ...(plan.cantrips?.options ?? []), ...plan.learned.flatMap((g) => g.options)];
+  const tiles = asTiles && offered.some((s) => s.entry?.data.notes !== undefined);
   // The known group's shortfall line (F45: powers and runes count by their list, sp-2: "Only 3 at this level in your
   // setting"; a level counts in the list's word for it, else "level 0 spell", lv-1).
   const knownWord = knownShortWhat(plan);
@@ -191,14 +193,15 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       meta={shownSpell?.line}
       // The book format (dec-10 S3, E2): the facts as labelled lines, the spell's text its paragraph, the page last.
       headings={spellBook?.headings ?? []}
+      factsFirst={asTiles}
       // The spell's text read as the Magic tab reads it (#675): notes in blocks drawn by RuleText, words as a paragraph.
       lead={spellBook?.rules ?? undefined}
       tableOf={tables && shownSpell ? tablesOf(tables, shownSpell.entry?.packId ?? null) : undefined}
       source={spellBook?.source ?? ''}
       list={asBook ? openRow.spells.map((s) => ({ key: s.id, name: s.name, line: s.blurb, facts: s.line, onOpen: () => setOpened({ group: 'roll', key: openRow.key, spell: s.id }) })) : undefined}
-      // A spell opened from its book reads only: the pick is the book's.
+      // A spell opened from its book reads only: the pick is the book's. So does a power rolled at level up (#2404): the roll picks.
       picked={isPicked(opened.group, opened.key)}
-      onPick={bookSpell ? undefined : () => {
+      onPick={bookSpell || (plan.rollAgain && opened.group === 'cantrips') ? undefined : () => {
         tap(opened.group, opened.key);
         setOpened(null);
       }}
@@ -232,8 +235,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     <PickRow
       key={`${group}:${s.id}`}
       name={s.name}
-      blurb={s.blurb}
-      source={s.line}
+      {...(tiles ? { tile: true } : { blurb: s.blurb, source: s.line })}
       picked={isPicked(group, s.id)}
       // What the class or kindred gives (final drafts D): marked Given, no button.
       given={group === 'given'}
@@ -243,15 +245,16 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     />
   );
 
-  // A rolled table's row (dec-10 E; pictures 20-E1, 20-E2): the result, its line, and the reason it can't be taken;
-  // every row stays a tap (a closed one's tap says why, through tapProblem).
+  // A rolled table's row (dec-10 E; pictures 20-E1, 20-E2): the result, and the reason it can't be taken; every row stays
+  // a tap (a closed one's tap says why, through tapProblem). Names only (Francis, 2026-12-29, #2402): the pack's short
+  // line of a spell is not shown, its ⓘ opens the book's words; a row that gives several spells names them.
   const tableRow = (tableId: string, r: RollRow): BookTapRow => {
     const mine = picks.rolled[tableId] === r.key;
     return {
       key: r.key,
       range: r.range,
       name: r.result || r.spells.map((s) => s.name).join(', '),
-      line: rowAlreadyYours(plan, picks, r) && !mine ? 'Already yours: roll again' : r.spells.length === 1 ? r.spells[0]!.blurb : r.spells.length > 1 ? r.spells.map((s) => s.name).join(', ') : undefined,
+      line: rowAlreadyYours(plan, picks, r) && !mine ? 'Already yours: roll again' : r.spells.length > 1 ? r.spells.map((s) => s.name).join(', ') : undefined,
       warn: r.spells.length === 0 ? "Not among your setting's spells" : undefined,
       picked: mine,
       onPick: () => tap('roll', r.key),
@@ -265,7 +268,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
     const spell = r.spells[0]!;
     return {
       ...tableRow(r.tableId, r),
-      line: knownAlreadyYours(plan, picks, spell.id) ? 'Already yours: roll again' : spell.blurb,
+      line: knownAlreadyYours(plan, picks, spell.id) ? 'Already yours: roll again' : undefined,
       picked: isPicked('cantrips', spell.id),
       onPick: () => tap('cantrips', spell.id),
       onOpen: () => setOpened({ group: 'cantrips', key: spell.id }),
@@ -280,8 +283,8 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       <>
         {options.length > SEARCH_ABOVE && (
           <div className="field pick-group__search">
-            <label className="label" htmlFor={`${id}-${group}-search`}>
-              Search spells
+            <label htmlFor={`${id}-${group}-search`}>
+              <SmallName>Search spells</SmallName>
             </label>
             <input id={`${id}-${group}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
           </div>
@@ -291,6 +294,9 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
       </>
     );
   };
+
+  // The kindred's rules stand under the first heading that is the kindred's.
+  const kindredRules = plan.kindredRules.length > 0 && <StepRules setting={{ all: tables ?? [] }} rules={plan.kindredRules} />;
 
   return {
     body: (
@@ -315,42 +321,29 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         {/* #1133 R4-56 (Francis, 2026-12-19): "The spells follow once a list is picked." removed. */}
         {plan.note && <p className="creation-group__line">{plan.note}</p>}
         {plan.kindredNote && <p className="creation-group__line">{plan.kindredNote}</p>}
+        <StepRules setting={{ all: tables ?? [] }} rules={plan.rules} />
         {plan.given.length > 0 && (
-          <PickGroup title="From your class" meta={plan.magic ? 'always yours' : 'always in your book'}>
+          <PickGroup title="From your class" meta={givenWords(plan)} three={tiles}>
             {plan.given.map((s) => row('given', s))}
           </PickGroup>
         )}
         {plan.kindredGiven.length > 0 && (
-          <PickGroup title="From your kindred" meta={plan.magic ? 'always yours' : 'always in your book'}>
+          <PickGroup title="From your kindred" meta={givenWords(plan)} three={tiles}>
+            {kindredRules}
             {plan.kindredGiven.map((s) => row('given', s))}
           </PickGroup>
         )}
         {plan.choose && (
           // An empty list level asks for nothing (of-2): the group says so and Next goes on.
-          <PickGroup title={fromWords(plan, 'class', emptyLevel(plan.choose) ? 'Spells' : `Pick ${plan.choose.count}`)} meta={emptyLevel(plan.choose) ? undefined : groupCount(picks.chosen.length, plan.choose.count)}>
+          <PickGroup title={fromWords(plan, 'class', emptyLevel(plan.choose) ? 'Spells' : `Pick ${plan.choose.count}`)} meta={emptyLevel(plan.choose) ? undefined : groupCount(picks.chosen.length, plan.choose.count)} three={tiles}>
             {/* A level with fewer spells than the count asks for what's there (bq3-15) and says so. */}
             {emptyLevel(plan.choose) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.choose) && <p className="creation-group__line">{shortLevelWords(plan.choose)}</p>}{searched('choose', plan.choose.options)}</>}
           </PickGroup>
         )}
-        {plan.rolls.map((g) =>
-          g.unreadable ? (
-            // The pack names a table this setting doesn't share with players (fs-1: a table players read says "gmOnly": false).
-            // #1133 R4-57 (Francis, 2026-12-19): the how-to went behind an ⓘ beside the group's title.
-            <PickGroup
-              key={`roll:${g.tableId}`}
-              title={fromWords(plan, g.from, 'Rolled at the table')}
-              meta="not shared with players"
-              info={<InfoButton label="Rolled at the table" onOpen={() => setUnshared({ from: g.from, table: g.table })} />}
-            >
-              {null}
-            </PickGroup>
-          ) : (
-            g.rows.length > 0 && <RolledTable key={`roll:${g.tableId}`} heading={plan.fromKindred ? `From your ${g.from}` : null} group={g} rows={g.rows.map((r) => tableRow(g.tableId, r))} />
-          ),
-        )}
-        {plan.cantrips && knownTable && <LaterTable heading={fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
+        <RollTables plan={plan} rowOf={tableRow} kindredRules={plan.kindredGiven.length === 0 && kindredRules} />
+        {plan.cantrips && knownTable && <LaterTable heading={plan.rollAgain ? null : fromWords(plan, 'class', `${plan.knownTitle}: ${plan.cantrips.count} more by level ${level}`)} group={knownTable} rows={knownTable.rows.map(knownRow)} picked={picks.cantrips.length} count={plan.cantrips.count} />}
         {plan.cantrips && !knownTable && (
-          <PickGroup title={fromWords(plan, 'class', knownGroupTitle(plan, title))} meta={emptyLevel(plan.cantrips) ? undefined : groupCount(picks.cantrips.length, plan.cantrips.count)}>
+          <PickGroup title={fromWords(plan, 'class', knownGroupTitle(plan, title))} meta={emptyLevel(plan.cantrips) ? undefined : groupCount(picks.cantrips.length, plan.cantrips.count)} three={tiles}>
             {emptyLevel(plan.cantrips) ? <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p> : <>{shortLevelWords(plan.cantrips, knownWord) && <p className="creation-group__line">{shortLevelWords(plan.cantrips, knownWord)}</p>}{searched('cantrips', plan.cantrips.options)}</>}
           </PickGroup>
         )}
@@ -360,7 +353,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
           const allYours = learnedAllYours(plan, picks, g);
           const meta = emptyLevel(g) || allYours ? undefined : groupCount(picks.learned?.[g.level]?.length ?? 0, learnedWanted(plan, picks, g));
           return (
-            <PickGroup key={learnKey(g.level)} title={fromWords(plan, 'class', learnedTitle(g, allYours))} meta={meta}>
+            <PickGroup key={learnKey(g.level)} title={fromWords(plan, 'class', learnedTitle(g, allYours))} meta={meta} three={tiles}>
               {emptyLevel(g) ? (
                 <p className="creation-group__line">{EMPTY_LEVEL_WORDS}</p>
               ) : allYours ? (
@@ -376,11 +369,6 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         })}
         {panel}
         {listPanel}
-        {unshared && (
-          <Dialog label="Rolled at the table" onClose={() => setUnshared(null)}>
-            <p className="reading">{unsharedTableWords(unshared.from, unshared.table)}</p>
-          </Dialog>
-        )}
         {tip}
       </>
     ),

@@ -159,6 +159,7 @@
 
 /* Keyboard focus on the hidden input shows on the visible box or button. */
 .portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__add,
+.portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__button,
 .portrait-picker:has(.portrait-picker__file:focus-visible) .portrait-picker__change {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

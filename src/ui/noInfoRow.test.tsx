@@ -25,15 +25,14 @@ function rows(onPick = vi.fn(), onOpen = vi.fn()) {
 const rowOf = (name: string) => screen.getByRole('checkbox', { name: `Pick ${name}` }).closest('.pick-row') as HTMLElement;
 
 describe('a row whose entry has nothing more (cef-9)', () => {
-  it('shows no ⓘ, keeps its room, and its name is not a button', () => {
+  it('shows no ⓘ, and its name is not a button', () => {
     // Purpose: a player sees no ⓘ to tap for nothing, and a screen reader hears no "open" action.
     rows();
     const row = rowOf('Net mender');
     expect(row.querySelector('button.pick-row__body')).toBeNull();
     expect(screen.queryByRole('button', { name: /Net mender/ })).toBeNull();
     expect(row.querySelector('.pick-row__name')!.textContent).toBe('Net mender');
-    // The ⓘ's room is kept, unseen and unheard, so the name lines up with its neighbours'.
-    expect(row.querySelector('.pick-row__no-info .icon')!.getAttribute('aria-hidden')).toBe('true');
+    expect(row.querySelector('.pick-row__name .icon')).toBeNull();
     // Its only button is Pick.
     expect(row.querySelectorAll('button')).toHaveLength(1);
   });
@@ -60,8 +59,9 @@ describe('a row whose entry has nothing more (cef-9)', () => {
       </BookTypeScope.Provider>,
     );
     const name = screen.getByRole('button', { name: /Eel smoker/ });
-    expect(name.querySelector('.icon')).not.toBeNull();
-    expect(name.querySelector('.pick-row__no-info')).toBeNull();
+    // The ⓘ stands right after the name it explains (Francis, 2026-12-29; #2396).
+    expect(name.querySelector('.pick-row__name')!.lastElementChild!.classList.contains('icon')).toBe(true);
+    expect(name.querySelector('.pick-row__name')!.firstChild!.textContent).toBe('Eel smoker');
     await userEvent.setup().click(name);
     expect(onOpen).toHaveBeenCalledTimes(1);
   });

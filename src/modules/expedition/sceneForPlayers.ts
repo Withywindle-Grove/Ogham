@@ -228,6 +228,8 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
+  // The actors' part sends no portrait; the marchers' part, of the same answer, does (every approved character and hireling).
+  const portraits = new Map(rows('marchers').map((row) => [row.id, typeof row.portrait_asset_id === 'string' ? row.portrait_asset_id : null]));
   const inventory = inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]);
   // What this player was shown of each magic item, laid over the lines once (#1953): every tab, the finds card and the
   // toasts say the same name, and an eye the GM taps reaches them with the next answer.
@@ -238,7 +240,7 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), { ...readPlay(row), [READ_SENT]: sent }])),
     inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, (actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[]).map((row) => ({ ...row, portrait_asset_id: portraits.get(row.id) ?? null })), rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),

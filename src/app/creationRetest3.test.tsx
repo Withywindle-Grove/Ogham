@@ -193,6 +193,22 @@ describe('an item’s full entry (R3-10)', () => {
     expect(onPick).toHaveBeenCalled();
   });
 
+  // Purpose (std-18): with the shop's price and a thing to pick, the price is on the button and no Cost line repeats it;
+  // the weight stays. With no pick to make (the GM's stock table) the Cost line stays and there is no button.
+  it("puts the shop's price on the button in place of Pick, and says it once", () => {
+    const mat = { packEntryId: 'reed-mat', name: 'Reed mat', data: { blurb: 'Keeps you off the mud.', value: { sp: 2 }, weightCoin: 20 } };
+    const { unmount } = render(<ItemEntry item={mat} cost="3 sp" onPick={() => {}} onClose={() => {}} />);
+    const sheet = screen.getByRole('dialog', { name: 'Reed mat' });
+    expect(within(sheet).getByRole('button', { name: 'Pick Reed mat, 3 sp' }).textContent).toBe('3 sp');
+    expect(sheet.textContent).not.toMatch(/Cost|2 sp|3 sp.*3 sp/);
+    expect(sheet.textContent).toContain('20 coins');
+    unmount();
+    render(<ItemEntry item={mat} cost="3 sp" onClose={() => {}} />);
+    const read = screen.getByRole('dialog', { name: 'Reed mat' });
+    expect(within(read).getByText('Cost')).toBeTruthy();
+    expect(within(read).queryByRole('button', { name: /^Pick/ })).toBeNull();
+  });
+
   it('leaves out what the pack doesn’t give, the blurb standing in for a missing description', () => {
     render(<ItemEntry item={{ packEntryId: 'reed-mat', name: 'Reed mat', data: { blurb: 'Keeps you off the mud.' } }} onClose={() => {}} />);
     const sheet = screen.getByRole('dialog', { name: 'Reed mat' });

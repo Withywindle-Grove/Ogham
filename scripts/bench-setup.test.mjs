@@ -7,8 +7,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { allowedRequest, BENCH_CAMPAIGN, BenchStop, checkBenchProject, readBenchAccount, sessionKeyFor } from './bench.mjs';
-import { planBench, run } from './bench-setup.mjs';
+import { benchSetupSteps, planBench, run } from './bench-setup.mjs';
+import { createAppRegistry } from '../src/app/commandRegistry.ts';
 import { readPackJson } from '../src/modules/library/packFile.ts';
+import { createFakeDb } from '../src/testing/fakeDb.ts';
 
 const fixture = resolve(fileURLToPath(new URL('.', import.meta.url)), 'fixtures/m5b-creation.fixture.json');
 
@@ -128,6 +130,30 @@ describe('set-up, in order', () => {
     expect(lines[0]).toBe(`${BENCH_CAMPAIGN}: Invented creation sample`);
     const classes = new Set(result.bench.characters.map((c) => c.classId));
     expect(classes.size).toBe(result.bench.characters.length);
+  });
+});
+
+describe('the real steps, on the stand-in database', () => {
+  // Purpose: a pack is attached by its own id, whether the bench just imported it (the first run) or updated it (a
+  // library that holds an older version, on a campaign made new). An update answers with more than the id.
+  // The seed script puts its packs in the library by the same function (putInLibrary).
+  it('attaches a pack it updated, as it attaches one it imported', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('bench@lantern.example', 'Pack bench');
+    world.signInAs(gm);
+    const pack = readPackJson(readFileSync(fixture, 'utf8')).pack;
+    const bench = { ...planBench([pack]), chain: [pack], overlays: [] };
+    const attachedIn = async (name) => {
+      const campaignId = world.addCampaign(name, gm);
+      const ctx = { registry: createAppRegistry(), db: world.db, user: { id: gm, roles: { [campaignId]: 'gm' } } };
+      const ids = await benchSetupSteps.importPacks(ctx, [pack]);
+      return benchSetupSteps.attachPacks(ctx, { id: campaignId, made: false }, bench, ids);
+    };
+    expect(await attachedIn('The Lantern Road')).toEqual([pack.meta.name]);
+    expect(await attachedIn('The Salt Stair')).toEqual([pack.meta.name]);
+    expect(world.tables.packs).toHaveLength(1);
+    const packId = world.tables.packs[0].id;
+    expect(world.tables.campaign_packs.map((link) => link.pack_id)).toEqual([packId, packId]);
   });
 });
 

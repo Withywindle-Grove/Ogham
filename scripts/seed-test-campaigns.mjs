@@ -39,6 +39,18 @@ const stop = (message) => {
   throw new SeedStop(message);
 };
 
+/**
+ * Puts a pack in the library through the app's own commands and gives back its id: updated where the library (as read
+ * before the run) holds a pack of that name and kind, else imported. `save(command, input)` runs a command and gives
+ * its value, or throws. An import answers with the new id; an update answers with more than the id.
+ */
+export async function putInLibrary(save, library, ownerUserId, pack) {
+  const existing = library.find((p) => p.name === pack.meta.name && p.kind === pack.meta.kind);
+  if (!existing) return save(importPack, { pack });
+  await save(updatePack, { packId: existing.id, ownerUserId, pack });
+  return existing.id;
+}
+
 /** Stops unless every sign says the TEST project (same rule as db-push-test.mjs, plus the two settings must agree). */
 export function checkTestProject(env) {
   const url = env.VITE_SUPABASE_URL?.trim() ?? '';
@@ -296,10 +308,7 @@ export async function run({ argv, env, log = console.log }) {
   // A pack used by several settings (a base under two overlays) is imported or updated once.
   const imported = new Map();
   const packIdOf = async (pack) => {
-    if (!imported.has(pack)) {
-      const existing = library.find((p) => p.name === pack.meta.name && p.kind === pack.meta.kind);
-      imported.set(pack, existing ? await need(gmDb, updatePack, { packId: existing.id, ownerUserId: gmUser.id, pack }) : await need(gmDb, importPack, { pack }));
-    }
+    if (!imported.has(pack)) imported.set(pack, await putInLibrary((command, input) => need(gmDb, command, input), library, gmUser.id, pack));
     return imported.get(pack);
   };
   for (const plan of plans) {

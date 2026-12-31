@@ -13,7 +13,10 @@ import { handMarks } from '../modules/characters/movement.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/companies.ts';
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
-import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, hpPromptLine, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
+import { FreeformPage } from './FreeformPage.tsx';
+import { madeFreeform } from '../modules/characters/freeform.ts';
+import { BackstoryTile, NameTile, StartingLevel, WhoTile } from './WhoFields.tsx';
+import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
 import { PartyList } from './PartyList.tsx';
@@ -55,7 +58,7 @@ import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBoo
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, rolledAgain, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { gearOf } from './gearOf.ts';
 import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
@@ -70,11 +73,11 @@ import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type Rolle
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep, withToFinish } from '../modules/characters/creationGuide.ts';
-import { abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed } from '../modules/characters/creation.ts';
 import { kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
-import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellSources, type StepCheck } from './creationReview.ts';
+import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellLines, spellSources, type StepCheck } from './creationReview.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor, type FieldFor } from '../modules/library/optionGate.ts';
@@ -83,17 +86,18 @@ import { CampaignRules } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
 import { CampaignMenuProvider, ShellMenuItems } from './shellMenu.tsx';
+import { LogButton } from './campaignLog.tsx';
+import { MessagesButton } from './Messages.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './Characters.css';
 import { useLogVersion } from './campaignLog.tsx';
 import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
-import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
-import { LimitStepper } from '../ui/LimitStepper.tsx';
+import { Breakdown, ChoiceCard, GuidedInstruction, StackedButton } from '../ui/parts.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
-import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
+import { ApprovalFold, AverageStepper, BookType, CreationBar, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
@@ -113,6 +117,7 @@ import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
+import { SentBackReview } from '../ui/SentBackReview.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
@@ -122,7 +127,12 @@ import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
+import { packSaying, stepPage, stepWords } from '../modules/library/stepWords.ts';
+import { StepRules } from './StepRules.tsx';
+import { StepWords } from '../ui/StepWords.tsx';
+import { StyledWords } from '../ui/BookMarks.tsx';
+import { choiceWords, sectionWords } from './sectionWords.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -142,8 +152,6 @@ const opensOnTap = (open?: () => void) =>
         },
       }
     : {};
-const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
-const TOP_LEVEL = LEVELS[LEVELS.length - 1]!;
 const HP_ERROR = 'HP max must be a whole number of at least 1, or left empty.';
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 /** A character's saved values for the fields left off a form (`off`), to send back unchanged so they stay saved (of-9, cs-3). */
@@ -163,7 +171,7 @@ function patronChoiceOf(creation: unknown): Pick<GuidedChoice, 'patron' | 'patro
   return { patron, ...(!patron && toFinishOf(record).includes('patron') ? { patronLater: true } : {}) };
 }
 
-/** Name, starting level, HP max and backstory: the freeform character fields (shared by making and editing). */
+/** One part of a sent-back character's pop-up: the name and level, the hit points, the details or the backstory. */
 function CharacterFields({
   name,
   level,
@@ -177,15 +185,8 @@ function CharacterFields({
   fieldInputs,
   onField,
   afterName,
-  levels,
   hpAsk,
-  help,
-  hide,
-  traitLists,
   only,
-  namePlaceholder,
-  nameAction,
-  nameNote,
 }: {
   name: string;
   level: number;
@@ -200,26 +201,12 @@ function CharacterFields({
   onField: (key: string, value: string | boolean) => void;
   /** Shown right under the name (the portrait picker). */
   afterName?: ReactNode;
-  /** The campaign's limit on a new character's level, and what the hint says. */
-  levels?: { max: number | null; hint: string };
-  /** Creation asks for HP only when a sheet layout says so (null: not asked); left out, it's optional as before. */
-  hpAsk?: { hint: string } | null;
-  help?: Record<string, FieldHelp>;
-  hide?: (field: FieldDefinition) => boolean;
-  /** The setting's trait lists, for a list field fed by one (M5b step 0b). */
-  traitLists?: TraitList[];
-  /** Only one review step's inputs (a sent-back character, B18); all of them when left out. */
+  /** What the hint says when the campaign wants hit points; left out, they are optional. */
+  hpAsk: { hint: string } | undefined;
+  /** The review step whose inputs it holds (a sent-back character, B18); all of them when left out. */
   only?: 'who' | 'hp' | 'details' | 'story';
-  /** The Name field's placeholder (R3-1: "Type a name, or roll for one" when there are tables). */
-  namePlaceholder?: string;
-  /** Beside the Name field where the row has room, else under it (R3-1: Roll for a name). */
-  nameAction?: ReactNode;
-  /** Under the Name field (R3-1: "From <table>, rolled 3 and 14…"). */
-  nameNote?: ReactNode;
 }) {
   const shows = (part: 'who' | 'hp' | 'details' | 'story') => !only || only === part;
-  // Set by the campaign unless the player proposes (B21): a set level shows as words, a proposal as a stepper.
-  const setLevel = levels?.max ?? null;
   return (
     <>
       {shows('who') && (
@@ -228,53 +215,26 @@ function CharacterFields({
         <label className="label" htmlFor="character-name">
           Name
         </label>
-        {(() => {
-          const input = (
-            <input
-              id="character-name"
-              className="field__input field__input--name"
-              type="text"
-              autoComplete="off"
-              maxLength={80}
-              placeholder={namePlaceholder}
-              value={name}
-              onChange={(event) => onName(event.target.value)}
-            />
-          );
-          return nameAction ? (
-            <div className="name-roll">
-              {input}
-              {nameAction}
-            </div>
-          ) : (
-            input
-          );
-        })()}
-        {nameNote}
+        <input
+          id="character-name"
+          className="field__input field__input--name"
+          type="text"
+          autoComplete="off"
+          maxLength={80}
+          value={name}
+          onChange={(event) => onName(event.target.value)}
+        />
       </div>
       {afterName}
       <div className="field" role="group" aria-labelledby="character-level-label">
         <span id="character-level-label" className="label">
           Starting level
         </span>
-        {setLevel !== null ? (
-          <p className="character-level">You start at level {setLevel}.</p>
-        ) : (
-          <LimitStepper
-            label="starting level"
-            value={level}
-            min={1}
-            max={TOP_LEVEL}
-            onChange={onLevel}
-            atLeast={{ title: 'Level 1 is the lowest.' }}
-            atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
-          />
-        )}
-        <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>
+        <StartingLevel level={level} onLevel={onLevel} />
       </div>
       </>
       )}
-      {shows('hp') && hpAsk !== null && (
+      {shows('hp') && (
         <div className="field">
           <label className="label" htmlFor="character-hp">
             {hpAsk ? 'Hit points' : 'HP max (optional)'}
@@ -310,7 +270,7 @@ function CharacterFields({
         />
       </div>
       )}
-      {shows('details') && <CampaignFields fields={fieldDefs} inputs={fieldInputs} onField={onField} help={help} hide={hide} traitLists={traitLists} />}
+      {shows('details') && <CampaignFields fields={fieldDefs} inputs={fieldInputs} onField={onField} />}
     </>
   );
 }
@@ -476,10 +436,22 @@ function CreateCharacterSteps({
   // Continue's sheet closed with ✕ (final drafts F): the start screen, the picks still kept.
   const [keptAside, setKeptAside] = useState(false);
   const [chosen, setChosen] = useState<GuidedChoice | null>(null);
+  // The kindred and the class picked on the Freeform page (#2403), by id; '' while not picked.
+  const [typedKindred, setTypedKindred] = useState('');
+  const [typedClass, setTypedClass] = useState('');
   // A field whose option is off isn't asked (of-9), nor one not for the class or kindred picked (cs-3, `forClasses`,
   // `forRaces`); the values of both stay in the inputs and are sent back as they were, so they stay saved.
-  const fieldsOffNow = fieldsOffFor(setting, chosen ? { classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null } : null);
+  const fieldsOffNow = fieldsOffFor(setting, chosen ? { classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null } : { classRef: typedClass || null, raceRef: typedKindred || null });
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffNow);
+  // On the Freeform page a score has its full name, as in every creation step; a name of the GM's own stays (#2403).
+  const typedFields = () => {
+    const nameOf = abilityNames(setting?.rulesSets ?? [], fieldDefs);
+    const keys = abilityKeys(setting?.rulesSets ?? []);
+    return fieldDefs.map((f) => {
+      const ability = keys.find((key) => holdsAbility(f.key, key));
+      return ability ? { ...f, label: nameOf(ability).long } : f;
+    });
+  };
   /** The values of the fields hidden for this character (as typed or saved), to keep them saved. */
   const hiddenValues = (inputs: FieldInputs) => {
     const read = fieldsOffNow && fieldsOffNow.size > 0 ? readFieldInputs(campaignFields.filter((f) => fieldsOffNow.has(f.key)), inputs) : null;
@@ -546,7 +518,9 @@ function CreateCharacterSteps({
   if (reviewShown && walkBack) setWalkBack(false);
   // A step opened from the review (Change, Do it now) says where its Back goes: "Back to review" (P22, 2026-11-06).
   // The guided steps' redo says it itself (GuidedCreation).
-  useBackWord(!!later?.review || (whoChange && !walkBack) ? 'Back to review' : null);
+  // Freeform with no Guided to go back to: Back leaves, so it is not "Back to the step before".
+  const freeformOnly = path === 'form' && !chosen && !setting?.all.some((e) => e.kind === 'class');
+  useBackWord(!!later?.review || (whoChange && !walkBack) ? 'Back to review' : freeformOnly ? 'Back' : null);
   const toast = useToast();
 
   // What a step after "Who are they?" has picked but not saved yet, so Back keeps it (cr-2; m5b-0c slice 6).
@@ -672,14 +646,11 @@ function CreateCharacterSteps({
     if (!fill || !explainDraft || !setting) return null;
     return { title: label, lines: fill === 'ac' && acParts ? creationAcLines(setting, baseFills, fieldDefs, acBonuses, classAc) : explainDraft(fill) };
   };
-  // The HP prompt says what to roll and what to add (A6; words batch 1, §2). From a level whose class row stops the
-  // modifier (#562), only the dice earned before the stop keep it (Francis, sitting C, 9 December): the hint names no
-  // modifier, and the sum under the roll counts it on those dice only.
+  // From a level whose class row stops the hit point modifier (#562), only the dice earned before the stop keep it
+  // (Francis, sitting C, 9 December): the sum under the roll counts it on those dice only.
   const earlierDice = chosen ? conModifierDice(chosen.klass.data, level) : null;
   const hpScoreModifier = chosen && (earlierDice === null || earlierDice.count > 0) ? hpModifierOf(guidedFills) : null;
-  const hpAsk = rules && hpRequiredOf(rules.settings)
-    ? { hint: chosen ? hpPromptLine({ hitDice, level, modifier: earlierDice === null ? hpScoreModifier : null }) : hitDice ? `Roll ${hitDice} at the table and type the total.` : 'Roll them at the table and type the total.' }
-    : null;
+  const hpAsk = !!rules && hpRequiredOf(rules.settings);
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
   const hpModifier = hitDice ? hpScoreModifier : null;
@@ -761,11 +732,12 @@ function CreateCharacterSteps({
       const key = def.key.toLowerCase();
       if (key === 'alignment') guidedHelp[def.key] = { about: alignmentAbout(setting.rulesSets) };
       if (key === 'literacy') guidedHelp[def.key] = { about: literacyAbout(setting.rulesSets) };
-      if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? 'Your race and class languages are filled in; your scores add none.' };
+      if (key === 'languages') guidedHelp[def.key] = { hint: extraLanguagesHint(guidedFills) ?? `Your ${guideTitle(setting.rulesSets, 'race', STEP_TITLES.race).toLowerCase()} and ${guideTitle(setting.rulesSets, 'class', STEP_TITLES.class).toLowerCase()} languages are filled in; your scores add none.` };
     }
   }
+  const lists = setting ? traitListsOf(setting.all) : [];
   // The fields the sheet layout leaves to play (`atCreation: false`, ct3-3 ruled B 2026-11-03): no step asks them.
-  const notAsked = setting ? notAskedAtCreation(setting.all) : new Set<string>();
+  const notAsked = setting ? notAskedAtCreation(setting.all, lists) : new Set<string>();
   // What the setting decides is filled in and not asked (05: defence, saves, attack, movement, race, title); literacy
   // is filled too but stays, with its ⓘ, because 05 has it explained. The ability scores were set in the steps
   // before, so they're kept but not shown again: they appear on the character screen (ruled 2026-10-26).
@@ -792,7 +764,6 @@ function CreateCharacterSteps({
   const offeredLanguages = setting ? settingLanguages(setting.all.filter((e) => e.kind === 'race' || e.kind === 'class'), fieldDefs.map((f) => f.label), languageNamer(setting.rulesSets)) : [];
   // Trait lists (M5b step 0b): one step per list a sheet field points at, when the setting has the list.
   // On the shell (m5b-0c slice 6, cr-17): an option-gated list is absent when off; a per-race list follows the race.
-  const lists = setting ? traitListsOf(setting.all) : [];
   const layout = setting ? layoutHints(setting.all) : new Map<string, never>();
   /**
    * The steps after "Who are they?" for a choice at a level (the ones present, in the pack's order), with what each
@@ -936,7 +907,7 @@ function CreateCharacterSteps({
     // A level lowered after its picks (#2102): a list with set levels that holds more than the level gives is picked again.
     const tooMany = whoChange && chosen && level !== draftLevel ? overPicked(everyTraitStep(), traits, fieldInputs) : [];
     const inputs = whoChange ? { ...fieldInputs, ...Object.fromEntries(tooMany.map((t) => [t.field.key, ''])) } : withGivenLanguages(fieldInputs);
-    const fields = readFieldInputs(fieldDefs, inputs, { creating: true });
+    const fields = readFieldInputs(chosen || whoChange ? fieldDefs : typedFields(), inputs, { creating: true });
     if (!fields.ok) return setError(fields.message);
     setBusy(true);
     setError(null);
@@ -986,7 +957,8 @@ function CreateCharacterSteps({
       return;
     }
     // Made above level 1, the class's minimum experience for the level (cs-13), from its own pack's table (or the nearest below).
-    const xp = chosen && setting ? startingXp(level, classXpTable(chosen.klass, setting.xpTables ?? [], setting.packs)) : 0;
+    const klass = chosen?.klass ?? entryByRef(setting?.all, 'class', typedClass);
+    const xp = klass && setting ? startingXp(level, classXpTable(klass, setting.xpTables ?? [], setting.packs)) : 0;
     const result = await runCommand(registry, db, user, createCharacter, {
       campaignId: campaign.id,
       kind: 'pc' as const,
@@ -1004,7 +976,11 @@ function CreateCharacterSteps({
             creation: { method: chosen.method, rolled: chosen.rolled, scores: chosen.scores, ...(chosen.scoresAverage?.length ? { scoresAverage: chosen.scoresAverage } : {}), ...(special.length ? { specialApprovals: special } : {}), ...(chosen.reason ? { overrideReason: chosen.reason } : {}), ...(hpLeftAverage ? { hpAverage: true } : {}), ...(patron ? { patron: { id: patron.id, name: patron.name } } : {}), ...(patronPutOff ? { toFinish: ['patron'] } : {}) },
             draft: true,
           }
-        : {}),
+        : {
+            ...(typedClass ? { classRef: typedClass, ...(xp > 0 ? { xp } : {}) } : {}),
+            ...(typedKindred ? { raceRef: typedKindred } : {}),
+            creation: { freeform: true as const },
+          }),
     });
     if (result.ok) {
       const problem = await applyPortrait(db, user, result.value, portrait);
@@ -1215,7 +1191,7 @@ function CreateCharacterSteps({
     });
     // A patron left on Decide later must not reach approval unfinished (the lead's ruling, 2026-11-11): Send to the GM
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
-    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? []) });
+    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? [], atOnce) });
     // Only the fields with a value (ct-5): no "—".
     const derived = derivedRows(fieldDefs, guidedFills, derivedNotes).filter((r) => r.value !== '');
     // Each one opens its breakdown (bq-2).
@@ -1244,9 +1220,9 @@ function CreateCharacterSteps({
       if (step === 'spells' && spellPlan) {
         const book = spellsKnown(c.spellBook);
         const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
-        // By source (cw-11): each spell over "From your kindred" or "From your class".
+        // By source (cw-11): the spells over "From your kindred" or "From your class", a line for each source (106-5).
         const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };
-        const bySource = spellSources(book, kindred).map((s) => ({ text: nameOf(s.id), sub: s.from }));
+        const bySource = spellLines(spellSources(book, kindred).map((s) => ({ name: nameOf(s.id), from: s.from })));
         parts.push({ id: 'spells', title: spellsTitle(rs, spellPlan), lines: bySource.length > 0 ? bySource.map((l, n) => (n === 0 && putOff('spells') ? { ...l, why: putOff('spells') } : l)) : [{ text: 'None yet', why: putOff('spells') }], onChange: open('spells') });
         if (!putOffs.includes('spells')) {
           const problem = firstSpellsProblem(spellPlan, picksFromBook(spellPlan, book));
@@ -1314,7 +1290,9 @@ function CreateCharacterSteps({
         if (!trait) continue;
         const value = text(values[trait.field.key]);
         const picks = value ? traitPicksOf(trait, value) : [];
-        const many = trait.list.rolls > 1;
+        // A row that asks for two (#2571) is no result: the list asks for as many as it stands for.
+        const { list: askedList, made } = rolledAgain(trait.list, picks);
+        const many = askedList.rolls > 1;
         const shownValue = value ? (many ? picks.map((p) => traitPickWords(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
         // A picked entry's spell roll (bq3-18): the spell rolled under the pick (the first that has one), or that it's still to roll.
         const pickedEntries = picks.flatMap((p) => ('entryId' in p ? trait.list.entries.filter((e) => e.id === p.entryId) : []));
@@ -1329,7 +1307,7 @@ function CreateCharacterSteps({
           lines: [{ ...(manyLine ?? (value ? listedLine('', trait.field, value, shownValue) : { text: shownValue })), why: nothingLeftToPick(trait.id, lists, traits, values) ? undefined : putOff(trait.id) }, ...(roll ? [{ text: roll.text, strong: roll.strong }] : [])],
           onChange: open(trait.id),
         });
-        const left = trait.list.rolls - picks.length;
+        const left = askedList.rolls - made.length;
         if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
       } else if (step === 'details' && kindredNow) {
         // Details (cs-1): optional, so never a check; what's filled in, or that it was left blank.
@@ -1346,7 +1324,7 @@ function CreateCharacterSteps({
     if (exceptions) parts.unshift(exceptions);
     return {
       parts,
-      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
+      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'spells' && spellPlan ? spellsTitle(rs, spellPlan) : id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
       problem: firstProblem(checks),
     };
   };
@@ -1821,63 +1799,49 @@ function CreateCharacterSteps({
 
   if (path === null) return <CreationLoading line="Loading your setting's rules…" />;
 
-  // Coming back after Leave (cw-13; final drafts F, mockup creation/final/08): Continue where you left off as a sheet,
-  // naming what was kept, where and when; Continue carries the accent. ✕ leaves the picks kept and shows the start.
-  if (path === 'start' && keptPicks && !continueKept && !keptAside) {
-    const when = keptWhen(keptPicks.savedAt);
-    return (
-      <section className="auth" aria-labelledby="new-character-kept">
-        <p className="auth__meta">New character in {campaign.name}</p>
-        <h1 id="new-character-kept" className="auth__title">
-          A new character
-        </h1>
-        <Dialog label="Continue where you left off?" onClose={() => setKeptAside(true)}>
-          <p className="reading">{`You left a character on this device${when ? ` ${when}` : ''}: ${keptWords(keptPicks) || 'your first steps'}.`}</p>
-          {/* The quiet line keeps its first sentence (dec-10 B, cs-6). */}
-          <p className="auth__meta">Kept on this device only.</p>
-          <div className="dialog__actions">
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => {
-                forgetKept(user.id, campaign.id);
-                setKeptPicks(null);
-              }}
-            >
-              Start again
-            </button>
-            <button
-              type="button"
-              className="button-primary"
-              onClick={() => {
-                setContinueKept(true);
-                setPath('guided');
-              }}
-            >
-              Continue
-            </button>
-          </div>
-        </Dialog>
-      </section>
-    );
-  }
-
+  // The first page (106-6b, #2402): Guided or Freeform. Coming back after Leave (cw-13; final drafts F, mockup
+  // creation/final/08), Continue where you left off is a sheet over it, naming what was kept, where and when; Continue
+  // carries the accent. ✕ leaves the picks kept.
   if (path === 'start') {
+    const when = keptPicks ? keptWhen(keptPicks.savedAt) : '';
     return (
-      <section className="auth" aria-labelledby="new-character-way">
-        <p className="auth__meta">New character in {campaign.name}</p>
-        <h1 id="new-character-way" className="auth__title">
-          How do you want to make them?
-        </h1>
-        <p className="guided-instruction">Choose how to make this character: step by step, or freeform.</p>
+      <section className="creation-step" aria-labelledby="new-character-way">
+        {/* Back on the first page leaves (N9: no Later button). */}
+        <CreationBar title="New character" titleId="new-character-way" onBack={onDone} />
+        <GuidedInstruction>How do you want to make them?</GuidedInstruction>
         <div className="guided__choices">
           <ChoiceCard title="Guided" summary="Step by step, from your setting." onChoose={() => setPath('guided')} />
           <ChoiceCard title="Freeform" summary="Type in what you rolled." onChoose={() => setPath('form')} />
         </div>
-        {/* Back on the first step leaves (N9: no Later button). */}
-        <button type="button" className="button-quiet" onClick={onDone}>
-          Back
-        </button>
+        {keptPicks && !continueKept && !keptAside && (
+          <Dialog label="Continue where you left off?" onClose={() => setKeptAside(true)}>
+            <p className="reading">{`You left a character on this device${when ? ` ${when}` : ''}: ${keptWords(keptPicks) || 'your first steps'}.`}</p>
+            {/* The quiet line keeps its first sentence (dec-10 B, cs-6). */}
+            <p className="auth__meta">Kept on this device only.</p>
+            <div className="dialog__actions">
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => {
+                  forgetKept(user.id, campaign.id);
+                  setKeptPicks(null);
+                }}
+              >
+                Start again
+              </button>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  setContinueKept(true);
+                  setPath('guided');
+                }}
+              >
+                Continue
+              </button>
+            </div>
+          </Dialog>
+        )}
       </section>
     );
   }
@@ -1979,7 +1943,9 @@ function CreateCharacterSteps({
     setSpellPicks(NO_PICKS);
     // A class change clears the expertise points (redo.ts); a changed kindred alone keeps them.
     setStepPicks((was) => ({ weaponSkills: [], ...(!done.value.classChanged && was.expertise ? { expertise: was.expertise } : {}) }));
-    const what = c.classRef !== choice.klass.packEntryId ? (c.raceRef !== (choice.race?.packEntryId ?? null) ? 'Race and class' : 'Class') : 'Race';
+    const raceWord = guideTitle(setting.rulesSets, 'race', STEP_TITLES.race);
+    const classWord = guideTitle(setting.rulesSets, 'class', STEP_TITLES.class);
+    const what = c.classRef !== choice.klass.packEntryId ? (c.raceRef !== (choice.race?.packEntryId ?? null) ? `${raceWord} and ${classWord.toLowerCase()}` : classWord) : raceWord;
     toast({
       text: `${what} changed: ${done.value.classChanged ? CLASS_CLEARED_WORDS : CLEARED_WORDS}.`,
       onUndo: () => {
@@ -2170,8 +2136,25 @@ function CreateCharacterSteps({
       lead: row.note ?? (row.name && row.name !== row.text ? row.text : undefined),
       headings: row.alignment ? [{ label: alignmentField?.label ?? 'Alignment', text: row.alignment }] : [],
     });
-    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9).
-    const alignmentEntryOf = (name: string) => (alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null);
+    // The book's own chapter on alignment, where the pack marks its words for this step (#2500): its heading and opening line,
+    // what it says of each alignment behind the alignment's tile, and its other rules as tiles. No marks: null, and the
+    // group as before.
+    const page = alignments.length > 0 ? stepPage(stepWords(setting, 'who'), alignments.map((a) => a.name), packSaying(setting, 'alignmentNotes')) : null;
+    const general = page?.intro ? '' : alignmentLine(setting.rulesSets);
+    // A chapter with a rule beside the alignments says itself who may know one: every free block of it is on the page (07).
+    const ownerOnly = alignmentVisibility(setting.rulesSets) === 'owner' && !page?.rules.length;
+    /** What the chapter says of one alignment, for its pop-up. */
+    const wordsOfAlignment = (name: string) => {
+      const text = choiceWords(page?.of(name) ?? [], name);
+      return text && <StepWords text={text} tableOf={tablesOf(setting.all, page?.of(name)[0]?.packId)} />;
+    };
+    // An alignment's entry, for its pop-up and its row's ⓘ (cef-9): with a chapter, the book's words on it.
+    const alignmentEntryOf = (name: string) => {
+      const entry = alignmentField ? alignmentEntry({ all: setting.all, rulesSets: setting.rulesSets, packName: () => '', scores: {}, label: (k) => k, raceRef: null, classRef: null }, alignmentField, name) : null;
+      const part = wordsOfAlignment(name);
+      // The opening line stands on the page: the pop-up does not repeat it.
+      return entry && page ? { ...entry, headings: [], ...(part ? { lead: undefined, part } : {}) } : entry;
+    };
     const rowEntry = (asSheet: boolean) => {
       const field = tableRowOpen ? fromTables.find((f) => f.key === tableRowOpen.key) : undefined;
       const row = field && tableRowOpen ? field.table.rows[tableRowOpen.at] : undefined;
@@ -2248,57 +2231,56 @@ function CreateCharacterSteps({
         // of its own, not the class step's Next run twice (#1392).
         onNext={() => (check.problem ? toast({ text: check.problem }) : void send())}
       >
-        <CharacterFields
+        <div className="who-step">
+        <NameTile
           name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
           onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
-          onField={setField}
-          levels={levels}
-          only="who"
           // The kindred's name tables (cs-1; R3-1): Roll for a name beside or under the field, where the name came from under it.
-          nameAction={nameRoll.button ?? undefined}
-          nameNote={nameRoll.fromLine ?? undefined}
-          namePlaceholder={nameRoll.has ? 'Type a name, or roll for one' : undefined}
+          placeholder={nameRoll.has ? 'Type a name, or roll for one' : undefined}
+          roll={nameRoll.button}
+          from={nameRoll.fromLine}
+          portraitAdded={portrait !== 'remove' && (portrait !== null || (whoChange && savedPortrait !== null))}
+          portrait={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={whoChange ? savedPortrait : null} choice={portrait} onChoice={setPortraitChoice} asButton />}
         />
-        {hpRule && (
-          // Hit points (final drafts C, mockup creation/final/03): the Roll row with the class's die, then the average
-          // stepper holding the die roll (the average prefilled); the app adds the score's bonus and shows the sum,
-          // never below 1. Without dice (the GM gives them) a plain stepper.
-          <PickGroup title="Hit points">
-            {hpRule.dice ? <RollRow die={dieOf(hpRule.dice)}>{hpAskLine(hpRule)}</RollRow> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
-            {/* The group's heading names it (final drafts C): the stepper sits under the Roll row with no second label. */}
-            <div className="hp-roll">
-              <AverageStepper
-                id="character-hp"
-                label="Hit points"
-                text={hpKept ? '' : hpText}
-                touched={!hpLeftAverage}
-                caption={worked}
-                untouchedLine={[AVERAGE_LINE, hpAverage !== null && hpRule ? hpAverageLine(hpAverage, hpRule) : ''].filter(Boolean).join('. ')}
-                onChange={(text) => {
-                  setHpTouched(true);
-                  setHp(text);
-                }}
-                onStep={(by) => {
-                  const range = (hpRule.dice ? diceRange(hpRule.dice) : null) ?? { min: 1, max: 999 };
-                  const now = /^\s*\d+\s*$/.test(hpText) ? Number(hpText.trim()) : null;
-                  const next = now === null ? (hpAverage ?? range.min) : now + by;
-                  setHpTouched(true);
-                  if (next < range.min || next > range.max)
-                    return refuse(hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.`);
-                  setHp(String(next));
-                }}
-              />
-            </div>
-          </PickGroup>
-        )}
+        <div className="who-pair">
+          <WhoTile label="Starting level">
+            <StartingLevel level={level} onLevel={changeLevel} levels={levels} />
+          </WhoTile>
+          {hpRule && (
+            // Hit points (final drafts C, mockup creation/final/03): the Roll row with the class's die, then the average
+            // stepper holding the die roll (the average prefilled; no word says so, std-25); the app adds the score's bonus and shows the sum,
+            // never below 1. Without dice (the GM gives them) a plain stepper.
+            <WhoTile label="Hit points">
+              {hpRule.dice ? <RollRow die={dieOf(hpRule.dice)}>{hpAskLine(hpRule)}</RollRow> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
+              {/* The tile's small name names it: the stepper sits under the Roll row with no second label. */}
+              <div className="hp-roll">
+                <AverageStepper
+                  id="character-hp"
+                  label="Hit points"
+                  text={hpKept ? '' : hpText}
+                  touched={!hpLeftAverage}
+                  caption={worked}
+                  untouchedLine={hpAverage !== null ? hpAverageLine(hpAverage, hpRule) : ''}
+                  unsaid
+                  onChange={(text) => {
+                    setHpTouched(true);
+                    setHp(text);
+                  }}
+                  onStep={(by) => {
+                    const range = (hpRule.dice ? diceRange(hpRule.dice) : null) ?? { min: 1, max: 999 };
+                    const now = /^\s*\d+\s*$/.test(hpText) ? Number(hpText.trim()) : null;
+                    const next = now === null ? (hpAverage ?? range.min) : now + by;
+                    setHpTouched(true);
+                    if (next < range.min || next > range.max)
+                      return refuse(hpRule.dice ? `${hpRule.dice} gives ${range.min}–${range.max}.` : `Hit points run from ${range.min} to ${range.max}.`);
+                    setHp(String(next));
+                  }}
+                />
+              </div>
+              {hpState?.typed && hpState.problem && <ErrorLine>{hpState.problem}</ErrorLine>}
+            </WhoTile>
+          )}
+        </div>
         {offerReroll && reroll && (
           <StartOverCallout
             text={reroll.note || 'By this setting’s rule you may roll the hit points again.'}
@@ -2340,7 +2322,11 @@ function CreateCharacterSteps({
                     ? `${rollWords(field.table)}, then tap the row.`
                     : `${rollWords(field.table)}, or choose.`}
               </RollRow>
-              {help && <p className="creation-group__line">{plainLinks(help)}</p>}
+              {help && (
+                <p className="creation-group__line">
+                  <StyledWords>{help}</StyledWords>
+                </p>
+              )}
               {isLong(field.table) ? (
                 // A long table (a d100) keeps its one row and the table sheet (its rows under tens headings; the row is the tap).
                 <DetailRow label={field.label} value={value} roll={rollWords(field.table)} onOpen={() => setTableOpen(field.key)} />
@@ -2385,10 +2371,20 @@ function CreateCharacterSteps({
           );
         })()}
         {alignments.length > 0 && alignmentField && (
-          <div className="field" role="group" aria-label={alignmentField.label}>
-            <p className="label">{alignmentField.label}</p>
-            {alignmentLine(setting.rulesSets) && <p className="creation-group__line">{alignmentLine(setting.rulesSets)}</p>}
-            {alignmentVisibility(setting.rulesSets) === 'owner' && <p className="creation-group__line">Only you and your GM see it.</p>}
+          <PickGroup title={page?.intro?.title || alignmentField.label} book={!!page} three={offered.rows.filter((row) => !row.closed && !row.special).length === 3}>
+            {page?.intro && (
+              <div className="pick-group__words">
+                <StepWords text={sectionWords(page.intro)} tableOf={tablesOf(setting.all, page.intro.packId)} />
+              </div>
+            )}
+            {(general || ownerOnly) && (
+              <p className="creation-group__line">
+                <span>
+                  <StyledWords>{general}</StyledWords>
+                </span>{' '}
+                {ownerOnly && <span>Only you and your GM see it.</span>}
+              </p>
+            )}
             {offered.line && <p className="creation-group__line">{offered.line}</p>}
             {(() => {
               // Open rows first; those needing the GM's approval fold after them (Francis, retest 2, 2026-11-07).
@@ -2405,7 +2401,8 @@ function CreateCharacterSteps({
                   <PickRow
                     key={row.name}
                     name={row.name}
-                    blurb={row.blurb}
+                    // With the book's words the tile holds the name and Pick; a tap on the name opens them (std-40, #2500).
+                    {...(page ? { tile: true } : { blurb: row.blurb })}
                     {...(row.special || asked ? { fit: [{ text: SPECIAL_NOTE, warn: true }] } : {})}
                     {...(row.closed && !asked ? { fit: [{ text: `Not open to ${klassWord}`, warn: true }], closed: true } : {})}
                     picked={picked}
@@ -2422,15 +2419,18 @@ function CreateCharacterSteps({
                   <ApprovalFold count={gm.length} more={free.length > 0} holdsPick={gm.some((row) => fieldInputs[alignmentKey] === row.name)}>
                     {gm.map(alignmentRow)}
                   </ApprovalFold>
+                  <StepRules setting={setting} rules={page?.rules ?? []} />
                 </>
               );
             })()}
-          </div>
+          </PickGroup>
         )}
         {alignmentClosed && (
           <EntryPanel
             name={alignmentClosed}
             headings={[]}
+            // The book's words on it stand under the reason: a closed alignment is still read (#2500).
+            extra={wordsOfAlignment(alignmentClosed)}
             closed={{
               why: `Not open to ${klassWord}`,
               note: `${alignmentClosedReason(klassWord, alignmentClosed)} ${ASK_GM_NOTE}`,
@@ -2455,6 +2455,7 @@ function CreateCharacterSteps({
               meta={opened.meta}
               lead={opened.lead}
               headings={opened.headings}
+              extra={wordsOfAlignment(opened.name)}
               picked={fieldInputs[alignmentKey] === opened.name}
               onPick={() => {
                 setField(alignmentKey, fieldInputs[alignmentKey] === opened.name ? '' : opened.name);
@@ -2465,42 +2466,20 @@ function CreateCharacterSteps({
             />
           ) : null;
         })()}
-        <PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={whoChange ? savedPortrait : null} choice={portrait} onChoice={setPortraitChoice} />
-        <CharacterFields
-          name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
-          onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
+        <CampaignFields
+          fields={fieldDefs}
+          inputs={fieldInputs}
           onField={setField}
           help={guidedHelp}
           // A field fed by a table has its own group above (cs-3).
           hide={(def) => hideFilled(def) || tableKeys.has(def.key)}
           traitLists={lists}
-          only="details"
+          tiles={{ step: guideTitle(setting.rulesSets, 'who', STEP_TITLES.who), second: <BackstoryTile value={backstory} onChange={setBackstory} /> }}
         />
-        <CharacterFields
-          name={name}
-          level={level}
-          hp={hp}
-          backstory={backstory}
-          onName={setName}
-          onLevel={changeLevel}
-          onHp={setHp}
-          onBackstory={setBackstory}
-          fieldDefs={fieldDefs}
-          fieldInputs={fieldInputs}
-          onField={setField}
-          only="story"
-        />
-        {/* One column at every width (Francis, retest 2, 2026-11-07): what the rules work out sits under the fields
-            the player fills, at the end of the step, never beside them. The open name table is a sheet. */}
+        {/* What the rules work out sits under the fields the player fills, at the end of the step, never beside them
+            (Francis, retest 2, 2026-11-07). The open name table is a sheet. */}
         {derivedValues}
+        </div>
         {nameRoll.sheet(true)}
         {breakdown && (
           <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
@@ -2512,41 +2491,41 @@ function CreateCharacterSteps({
     );
   }
 
-  // Freeform (or a setting without classes): one form, sent to the GM (or made at once).
+  // Freeform (or a setting without classes): one page, sent to the GM (or made at once).
+  const offered = setting ? entriesInPlay(setting.all) : [];
+  const fromOf = namesakeSource(offered, (packId) => {
+    const pack = setting?.packs.find((p) => p.packId === packId);
+    return pack?.shortName ?? pack?.name ?? '';
+  }, setting?.packs);
+  const optionsOf = (kind: 'race' | 'class') =>
+    offered.filter((e) => e.kind === kind).map((e) => ({ id: e.packEntryId, name: [e.name, fromOf(e)].filter(Boolean).join(', ') }));
   return (
-    <form className="auth" onSubmit={send} noValidate>
-      <p className="auth__meta">New character in {campaign.name}</p>
-      <h1 className="auth__title">Who are they?</h1>
-      <CharacterFields
+    <>
+      <FreeformPage
         name={name}
-        level={level}
-        hp={hp}
-        backstory={backstory}
         onName={setName}
+        kindred={{ label: guideTitle(setting?.rulesSets ?? [], 'race', STEP_TITLES.race), options: optionsOf('race'), value: typedKindred, onChange: setTypedKindred }}
+        klass={{ label: guideTitle(setting?.rulesSets ?? [], 'class', STEP_TITLES.class), options: optionsOf('class'), value: typedClass, onChange: setTypedClass }}
+        level={level}
         onLevel={changeLevel}
-        onHp={setHp}
-        onBackstory={setBackstory}
-        fieldDefs={fieldDefs}
-        fieldInputs={fieldInputs}
-        onField={setField}
-        afterName={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={null} choice={portrait} onChoice={setPortraitChoice} />}
         levels={levels}
-        hpAsk={hpAsk}
+        hp={hpAsk ? { value: hp, onChange: setHp } : null}
+        backstory={backstory}
+        onBackstory={setBackstory}
+        fields={typedFields()}
+        inputs={fieldInputs}
+        onField={setField}
         traitLists={lists}
+        abilities={abilityKeys(setting?.rulesSets ?? [])}
+        portrait={<PortraitPicker db={db} campaignId={campaign.id} name={name} currentAssetId={null} choice={portrait} onChoice={setPortraitChoice} asButton />}
+        sendWords={atOnce ? 'Add to the party' : 'Send to the GM'}
+        sending={busy}
+        onSend={(event) => void send(event)}
+        // To "How do you want to make them?" when the setting offers Guided; else out, as there is no step before.
+        onBack={() => (freeformOnly ? (hostLeave ?? onDone)() : setPath('start'))}
       />
       {refusalTip}
-      <div className="footer-buttons">
-        {/* Back to "How do you want to make them?" when the setting offers Guided. */}
-        {setting?.all.some((e) => e.kind === 'class') && (
-          <button type="button" className="button-quiet" onClick={() => setPath('start')}>
-            Back
-          </button>
-        )}
-        <button type="submit" className="button-primary" aria-busy={busy}>
-          {busy ? 'Sending…' : atOnce ? 'Add to the party' : 'Send to the GM'}
-        </button>
-      </div>
-    </form>
+    </>
   );
 }
 
@@ -2849,8 +2828,8 @@ export function PlayerCampaign({
     );
   }
   if (sentBack) {
-    return wrap(
-      <section className="auth">
+    const page = (
+      <>
         <TopRow back="Your characters" onBack={() => setReviewing(null)} />
         <CharacterReview
           key={sentBack.id}
@@ -2869,8 +2848,10 @@ export function PlayerCampaign({
             toast(sent);
           }}
         />
-      </section>,
+      </>
     );
+    // Sent back, it is as wide as creation's own review (#2501); a draft without a class keeps the narrow column.
+    return wrap(sentBack.approval === 'draft' ? <section className="auth">{page}</section> : page);
   }
 
   // Edit on a card (tfr-4): the sheet's form straight from the card, for a character the GM has approved or one waiting
@@ -3135,7 +3116,8 @@ function CharacterReview({
   // What the fill gave the fields as the screen opened: a speed typed over it is marked on Send (mv-2).
   const [filledNow, setFilledNow] = useState<FieldInputs>({});
   const refillAt = (found: CampaignSetting, atLevel: number, current: FieldInputs) => {
-    if (!character.classRef) return;
+    // A Freeform character's numbers are the player's own (#2403), with a class or without.
+    if (!character.classRef || madeFreeform(character.creation)) return;
     const { filled, links } = settingFills(found, { level: atLevel, scores: scoresOf(found, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef }, fieldDefs);
     const gave: FieldInputs = {};
     for (const def of fieldDefs) {
@@ -3177,7 +3159,7 @@ function CharacterReview({
   // A guided character can shop again while unapproved; it opens as soon as the setting is read (a tap before that
   // used to say "can't be changed here", M4b re-test). The money is typed on the Gear step (m5b-0c slice 5), so a
   // draft left before it reopens there too.
-  const canShop = !!character.classRef && (typeof creation.startingMoney === 'number' || !!moneyRoll);
+  const canShop = !!character.classRef && !madeFreeform(creation) && (typeof creation.startingMoney === 'number' || !!moneyRoll);
   const [moneyTyped, setMoneyTyped] = useState(() => {
     const was = (character.creation as Record<string, unknown> | null)?.startingMoney;
     return typeof was === 'number' ? String(was) : '';
@@ -3231,7 +3213,7 @@ function CharacterReview({
     if (!name.trim()) return (setEditing('who'), toast({ text: 'Give your character a name.' }));
     if (hpNow === null) return (setEditing('hp'), toast({ text: HP_ERROR }));
     // No patron yet (the lead's ruling, 2026-11-11), or a closed one kept from before: never sent so.
-    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? []);
+    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? [], atOnce);
     if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
@@ -3318,42 +3300,62 @@ function CharacterReview({
     );
   }
 
+  // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
+  // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
+  const sentBackNote = (
+    <PinnedNote
+      from="your GM"
+      title="Your GM asks for a change"
+      by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
+    >
+      {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
+    </PinnedNote>
+  );
+
   return (
     <>
       {tip}
-      {/* In the book's type (cs-53), as the review is. */}
-      <BookType>
-      <ReviewScreen
-        heading={name.trim() || character.name}
-        note={
-          draft ? (
-            <p className="guided-instruction">Check each part, then send them to your GM.</p>
-          ) : (
-            // Sent back (clo-2, frame 22-G5; supersedes cs-53): "Your GM asks for a change", with the sign.
-            // The author line (22-G5): "Maren, your GM, today"; a GM who never chose a name is "Your GM" (nm-1).
-            <PinnedNote
-              from="your GM"
-              title="Your GM asks for a change"
-              by={sentBy ? `${sentBy.name ? `${sentBy.name}, your GM` : 'Your GM'}${whenWords(sentBy.at) ? `, ${whenWords(sentBy.at)}` : ''}` : undefined}
-            >
-              {character.reviewNote ? <p>{character.reviewNote}</p> : <p>No note. Check with your GM, change what's needed, and send it again.</p>}
-            </PinnedNote>
-          )
-        }
-        sections={sections}
-        action={busy ? 'Sending…' : actionWords}
-        stillNeeded={todo.map((item) => item.text)}
-        onOpenStep={openStep}
-        onAction={() => void send()}
-        onExplain={() => setAsking(todo)}
-        // Sent back (clo-2, 22-G5): the foot, "1 part marked", Back and Send to the GM; no Start over here.
-        onBack={draft ? undefined : onBack}
-      />
-      </BookType>
+      {draft || !onBack ? (
+        // In the book's type (cs-53), as the review is.
+        <BookType>
+          <ReviewScreen
+            heading={name.trim() || character.name}
+            note={draft ? <p className="guided-instruction">Check each part, then send them to your GM.</p> : sentBackNote}
+            sections={sections}
+            action={busy ? 'Sending…' : actionWords}
+            stillNeeded={todo.map((item) => item.text)}
+            onOpenStep={openStep}
+            onAction={() => void send()}
+            onExplain={() => setAsking(todo)}
+          />
+        </BookType>
+      ) : (
+        // Sent back (clo-2, 22-G5), as creation's own review looks (#2501; 106-5): no Start over here. Creation's ⋯ holds
+        // no Messages and no Log, so both keep their icons in the bar.
+        <SentBackReview
+          heading={name.trim() || character.name}
+          note={sentBackNote}
+          sections={sections}
+          action={actionWords}
+          waitWords={busy ? 'Sending…' : undefined}
+          stillNeeded={todo.map((item) => item.text)}
+          onOpenStep={openStep}
+          onAction={() => void send()}
+          onExplain={() => setAsking(todo)}
+          onBack={onBack}
+          menu={<ShellMenuItems />}
+          barActions={
+            <>
+              <MessagesButton />
+              <LogButton />
+            </>
+          }
+        />
+      )}
       {editing && (
         <Dialog label={stepTitle(editing)} onClose={() => setEditing(null)}>
           {editing === 'who' && (
-            <p className="auth__meta">{made.kinds.length > 0 ? `${made.kinds.join(', ')}. ` : ''}Ask your GM to change the race or class.</p>
+            <p className="auth__meta">{made.kinds.length > 0 ? `${made.kinds.join(', ')}. ` : ''}Ask your GM to change the {guideTitle(setting?.rulesSets ?? [], 'race', STEP_TITLES.race).toLowerCase()} or {guideTitle(setting?.rulesSets ?? [], 'class', STEP_TITLES.class).toLowerCase()}.</p>
           )}
           <CharacterFields
             only={editing === 'who' || editing === 'hp' || editing === 'details' || editing === 'story' ? editing : undefined}

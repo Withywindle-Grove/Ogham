@@ -4,6 +4,7 @@
 // the entry pop-up's name, source line, one line and headings, built by the same heading readers creation uses
 // (raceHeadings, classHeadings, traitHeadings, languageHeadings), so an entry reads the same wherever it opens.
 // A value the list doesn't have (a typed Other…, a language of the GM's own) has no entry: it shows as words.
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { packAndPage, type SourceTitles } from '../library/sourceTitles.ts';
 import { blurbOf, descriptionOf, languageList, stepTitle } from './creationGuide.ts';
 import { classHeadings, raceHeadings, STEP_TITLES, type EntryHeading, type Label } from './creationSteps.ts';
@@ -151,7 +152,7 @@ export function classEntry(ctx: EntryContext, classId: string | null): ValueEntr
 export function alignmentEntry(ctx: EntryContext, field: Pick<FieldDefinition, 'key' | 'choices'>, value: string): ValueEntry | null {
   const row = alignmentRows(field.choices, ctx.rulesSets).find((r) => same(r.name, value));
   if (!row) return null;
-  const general = alignmentLine(ctx.rulesSets);
+  const general = plainTrimmed(alignmentLine(ctx.rulesSets));
   return { key: `${field.key}:${row.name}`, name: row.name, meta: '', lead: row.note, headings: general ? [{ label: 'About', text: general }] : [] };
 }
 
