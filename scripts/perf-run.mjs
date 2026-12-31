@@ -20,7 +20,7 @@ import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { othersFails, othersLines, othersResult, othersTap } from './perf-others.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
 import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
-import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
+import { activity, envFromStatus, QUIET_MS, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
 import { seedHook } from './perf-hook.mjs';
 
@@ -61,8 +61,7 @@ export const PLAYERS = [
 export const GIVEN_ITEM = 'Reed lamp';
 export const PLACE = 'The Mustering Field';
 
-/** Quiet: nothing in flight and nothing new for this long; a phase that never goes quiet stops the run. */
-export const QUIET_MS = 1500;
+/** A phase that never goes quiet stops the run. */
 const QUIET_LIMIT_MS = 60_000;
 const VIEWPORT = { width: 1180, height: 820 };
 

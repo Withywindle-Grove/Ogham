@@ -153,8 +153,12 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+const LINE_OVER = 'dialog__actions--line-over';
 /** What the browser's own rounding (1/64 px) can add to a width; words any wider than their part wrap (#2401, Safari). */
 const ROUNDING = 0.05;
+
+/** How many equal parts the foot's row has: each child is one, but a line that stands over the buttons takes none. */
+const partsOf = (foot: HTMLElement, buttons: readonly Element[]) => (foot.classList.contains(LINE_OVER) ? buttons.length : foot.children.length);
 
 /**
  * Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. A foot drawn
@@ -163,7 +167,7 @@ const ROUNDING = 0.05;
  */
 function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
   const style = getComputedStyle(foot);
-  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || foot.children.length;
+  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || partsOf(foot, buttons);
   const whole = foot.getBoundingClientRect().width;
   const part = (whole - (parseFloat(style.columnGap) || 0) * (parts - 1)) / parts;
   foot.classList.add(MEASURE);
@@ -189,7 +193,7 @@ export function stackFeet(card: HTMLElement): void {
     if (getComputedStyle(foot).display === 'flex') continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);
-    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    if (partsOf(foot, buttons) < 2 || wordsFit(foot, buttons)) continue;
     foot.classList.replace(LESS, LIST);
   }
 }
