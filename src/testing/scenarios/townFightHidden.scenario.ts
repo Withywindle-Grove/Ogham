@@ -6,7 +6,7 @@ import { startExpedition } from '../../modules/expedition/play.ts';
 import { giveFind, undoFind } from '../../modules/expedition/findSend.ts';
 import { dismissEncounter, meetEncounter, queueEncounter, startEncounter, type WaitingEncounter } from '../../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerSurprise } from '../../modules/expedition/encounterSteps.ts';
-import { loadRevealedWords, recordCheck, setCheckRoll, showCheckWords, takeBackCheckWords } from '../../modules/expedition/reminderPlay.ts';
+import { loadCheckResults, loadRevealedWords, recordCheck, revealCheck, setCheckRoll, showCheckWords, takeBackCheckWords } from '../../modules/expedition/reminderPlay.ts';
 import { readSceneForGm } from '../../modules/expedition/sceneForGm.ts';
 import { townCheckKey } from '../../modules/expedition/townChecks.ts';
 import { apart, everything } from './heron.ts';
@@ -16,6 +16,8 @@ import type { CharacterHandle } from './sceneBuilder.ts';
 import { everyRead, inTheMarket, type Market } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001490_town_2278_who_is_in_it.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
+
+const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001620_town_last_repairs.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
 
 /** The words of the fight that only those in it may read. */
 const FIGHT = ['Dock thief', 'dock-thief', 'Knives by the water', 'Tar lantern'];
@@ -48,6 +50,16 @@ const surprise = (ctx: ScenarioContext, card: WaitingEncounter, run = 1) =>
   ctx.as('gm', answerSurprise, { campaignId: card.campaignId, encounterId: card.id, run, otherName: 'Dock thief', answer: 'others' });
 const undoOf = async (ctx: ScenarioContext, m: Market, table: string, id: string, type: string) =>
   ctx.undo('gm', { campaignId: m.h.campaign.id, eventId: await newestLine(ctx, { campaignId: m.h.campaign.id, table, id }, type) });
+/** The GM shows the hit by hand, as it is now. */
+const showHit = async (ctx: ScenarioContext, m: Market, id: string) => {
+  const result = (await ctx.read('gm', (db) => loadCheckResults(db, m.h.campaign.id)))!.find((r) => r.id === id)!;
+  return ctx.as('gm', revealCheck, { campaignId: m.h.campaign.id, result });
+};
+/** How many rows of the hit a person reads, and whether the log says to them that it was shown. */
+const rowsOfHit = async (ctx: ScenarioContext, who: Who, m: Market, id: string): Promise<[number, boolean]> => [
+  await ctx.read(who, async (db) => (await db.from('check_results').select('*').eq('id', id)).data!.length),
+  (await logRead(ctx, who, m.h.campaign.id)).events.some((e) => e.targetTable === 'check_results' && e.type === 'check.reveal'),
+];
 const cards = (ctx: ScenarioContext, m: Market) =>
   ctx.read('gm', async (db) => {
     const read = await readSceneForGm(db, m.h.campaign.id);
@@ -200,6 +212,52 @@ export const scenarios: Scenario[] = [
       expect([await reads(split, 'playerA'), await reads(split, 'playerB')], `the first group's (${ctx.side})`).toEqual([true, false]);
       await surprise(ctx, await met(ctx, split, [split.h.wren, split.h.ash]));
       expect(await reads(split, 'playerB'), `both picked (${ctx.side})`).toBe(true);
+    },
+  },
+  {
+    says: "a town's hit that the GM shows by hand is for those in its encounter and the GM: the player of Wren, who is in it, reads the result and its lines; the player of one who is not reads neither, in the town or away, and its Undo is not told either",
+    mirrors: last('private.who_reads_hit, private.check_result_untold_to'),
+    async run(ctx) {
+      for (const away of [false, true]) {
+        const m = await inTown(ctx);
+        const campaignId = m.h.campaign.id;
+        if (away) await leaveWithout(ctx, m, m.h.wren, m.hut);
+        const hit = await hitInTown(ctx, m);
+        await ctx.as('gm', queueEncounter, { campaignId, result: hit, who: idsOf([m.h.wren]) });
+        const before = await allOf(ctx, 'playerB', m);
+        const of = `${away ? 'away' : 'in the town'} (${ctx.side})`;
+        const left = async (when: string) => {
+          for (const [at, text] of (await allOf(ctx, 'playerB', m)).entries()) expect(newParts(before[at]!, text), `read ${at}, ${when}, ${of}`).toEqual([]);
+        };
+        const shown = await showHit(ctx, m, hit.id);
+        await left('shown by hand');
+        expect([await rowsOfHit(ctx, 'playerA', m, hit.id), await rowsOfHit(ctx, 'playerB', m, hit.id), await rowsOfHit(ctx, 'gm', m, hit.id)], of).toEqual([[1, true], [0, false], [1, true]]);
+        await undoOf(ctx, m, 'check_results', shown.id, 'check.reveal');
+        await left('hidden again');
+        expect((await rowsOfHit(ctx, 'playerA', m, hit.id))[0], of).toBe(0);
+      }
+    },
+  },
+  {
+    says: 'the encounter that stands says who reads a hit, not a later one that was undone; with every one undone the hit stays with those who were picked last, and a hit with nobody picked is for every member',
+    mirrors: last('private.who_reads_hit'),
+    async run(ctx) {
+      const m = await inTown(ctx);
+      const campaignId = m.h.campaign.id;
+      const hit = await hitInTown(ctx, m);
+      const queue = (who: CharacterHandle) => ctx.as('gm', queueEncounter, { campaignId, result: hit, who: idsOf([who]) });
+      await showHit(ctx, m, hit.id);
+      const readers = async () => [(await rowsOfHit(ctx, 'playerA', m, hit.id))[0], (await rowsOfHit(ctx, 'playerB', m, hit.id))[0]];
+      expect(await readers(), `nobody picked (${ctx.side})`).toEqual([1, 1]);
+      const first = await queue(m.h.wren);
+      expect(await readers(), `Wren picked (${ctx.side})`).toEqual([1, 0]);
+      await undoOf(ctx, m, 'waiting_encounters', first.id, 'encounter.queue');
+      const second = await queue(m.h.ash);
+      expect(await readers(), `Ash picked (${ctx.side})`).toEqual([0, 1]);
+      await undoOf(ctx, m, 'waiting_encounters', second.id, 'encounter.queue');
+      expect(await readers(), `both undone (${ctx.side})`).toEqual([0, 1]);
+      await undoOf(ctx, m, 'waiting_encounters', first.id, 'event.undo');
+      expect(await readers(), `the first put back (${ctx.side})`).toEqual([1, 0]);
     },
   },
   {

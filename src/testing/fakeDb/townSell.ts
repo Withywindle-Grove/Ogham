@@ -138,9 +138,11 @@ export function townSell<Tag>(tables: Tables, parts: SellParts<Tag>) {
     const line = tables.inventory_lines!.find((l) => l.id === id && l.campaign_id === campaign && l.actor_id === actor && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= Number(count));
     return line ? { line } : { refusal: no(`That isn't there any more.${ending}`, 'GR427') };
   };
-  /** private.sale_look. */
-  const lookOf = (line: Row) =>
-    JSON.stringify([line.name, line.category ?? '', line.item_data ?? {}, line.conditions ?? [], line.identified !== false, line.charges_left ?? null, line.charges_used ?? 0, line.fuel_left_seconds ?? null, line.per_units ?? 1]);
+  /** private.sale_look: a digest, as there, since the seller's player reads it in the ask's row and it may hold a name hidden since. */
+  const lookOf = (line: Row) => {
+    const said = JSON.stringify([line.name, line.category ?? '', line.item_data ?? {}, line.conditions ?? [], line.identified !== false, line.charges_left ?? null, line.charges_used ?? 0, line.fuel_left_seconds ?? null, line.per_units ?? 1]);
+    return [7, 31].map((seed) => [...said].reduce((sum, letter) => (Math.imul(sum, 33) + letter.codePointAt(0)!) >>> 0, seed).toString(16)).join('-');
+  };
 
   /** private.do_sale; the row of the ask closes with it, when there is one. */
   const sell = (who: Row, line: Row, count: number, price: Coins, tag: Tag, ask?: Row): Result => {

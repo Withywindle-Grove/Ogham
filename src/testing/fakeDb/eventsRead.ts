@@ -3,7 +3,7 @@
 // supabase/migrations/20261222122000_fix_1585_note_follows_line.sql (as in …_kpg_review_secret_fixes.sql, with
 // private.status_line_hidden for a line on a status: ./statuses.ts; plus the rule for a note's own lines). The same
 // rule answers a select of `events` and a live channel's new line, as Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
-// private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
+// private.gm_only_event is copied in ./hiddenLines.ts (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
 // mirrors: private.event_readable from 20270102001473_town_2683_dawn_and_stayed.sql
 // Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
@@ -12,9 +12,6 @@
 // mirrors: private.note_opened_by_dawn from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.trip_note_told from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
-// mirrors: private.is_join_event from 20270102000480_town_2259_buy.sql
-// mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
-// mirrors: private.gm_only_event from 20270102000020_speed_2311_log_access_check.sql behind: #2617
 // A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
@@ -31,7 +28,10 @@
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { locationNow, wasRightThere } from './bookRowShows.ts';
-import { resultLineUntold, type ReturnTables, tripTold } from './townReturn.ts';
+import { gmOnlyEvent } from './hiddenLines.ts';
+import { resultLineUntold } from './townFight.ts';
+import { tradeLineHidden } from './townNamesFollow.ts';
+import { type ReturnTables, tripTold } from './townReturn.ts';
 import { staysBehind } from './townWhere.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
@@ -62,6 +62,8 @@ export interface EventReadTables extends StatusLineTables, Pick<ReturnTables, 'w
   character_settlements: Row[];
   messages: Row[];
   hook_sends: Row[];
+  requests: Row[];
+  party_xp_lines: Row[];
 }
 
 const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -148,7 +150,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
 
 type TrapTables = Pick<
   EventReadTables,
-  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'waiting_encounters' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events' | 'library_entries' | 'library_entry_secrets'
+  'members' | 'party_xp_lines' | 'places' |'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'waiting_encounters' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members' | 'character_settlements' | 'expeditions' | 'events' | 'library_entries' | 'library_entry_secrets'
 >;
 
 /** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */
@@ -257,6 +259,7 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
         (revealedEvent(tables, event, userId) &&
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId) || toldSince(tables, event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
+          !tradeLineHidden(tables, event) &&
           !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)) &&
           !takenBackLineHidden(tables, event, userId))),
   );
@@ -313,88 +316,4 @@ export function noteReadable(tables: EventReadTables, note: Row, userId: string 
             (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId) || toldSince(tables, note, userId)))),
     ) && noteLineReadable(tables, note.annotates_event_id, userId)
   );
-}
-
-/** The inventory lines' log types whose lines hold or take back what the GM told of a line (k22_tell, MG-1). */
-const TELL_TYPES = ['inventory.tell', 'inventory.reveal'];
-const TOLD_TYPES = [...TELL_TYPES, 'inventory.editLook', 'inventory.untell'];
-/** The columns of a line that hold what may be told: its name, its copy, its told charges. */
-const TOLD_COLUMNS = ['name', 'item_data', 'charges_left'];
-
-/** Like private.event_undone: an Undo of the line stands (it is not itself undone). */
-const eventUndone = (events: Row[], id: unknown) =>
-  events.some((r) => r.reverts_event_id === id && !events.some((rr) => rr.reverts_event_id === r.id));
-
-/** Like private.is_join_event (…_q2_stacks_join.sql): an add or a move that raised a line's count. */
-const isJoinEvent = (e: Row) =>
-  ['inventory.add', 'inventory.move'].includes(String(e.type)) &&
-  e.target_table === 'inventory_lines' &&
-  e.before !== null && typeof e.before === 'object' && 'qty' in e.before &&
-  e.after !== null && typeof e.after === 'object' && 'qty' in e.after &&
-  Number((e.after as Row).qty) > Number((e.before as Row).qty);
-
-/**
- * Like private.lines_absorbing: the line, then each stack it was merged into. A whole line moved onto a same-name stack
- * is removed in the same request that raises the stack's count, and the stack may itself be merged on. This copies its
- * fix 3 (…_pack10b_fix3_1034_face_word_and_hidden_lines.sql); the newest is fix 4,
- * 20261220090000_pack10b_fix4_1034_undone_split_and_partial_undo.sql (a part put back by the Undo of its split), not yet
- * copied here (#1542).
- */
-export function linesAbsorbing(events: Row[], line: unknown): Set<unknown> {
-  const found = new Set<unknown>([line]);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const d of events) {
-      if (!found.has(d.target_id) || d.target_table !== 'inventory_lines' || d.after !== null || d.request_id == null) continue;
-      for (const j of events) {
-        if (j.request_id !== d.request_id || j.campaign_id !== d.campaign_id || j.target_id === d.target_id || j.actor_user_id !== d.actor_user_id || !isJoinEvent(j)) continue;
-        if (!found.has(j.target_id)) {
-          found.add(j.target_id);
-          grew = true;
-        }
-      }
-    }
-  }
-  return found;
-}
-
-/**
- * Like private.gm_only_event, last in supabase/migrations/20261223040000_fix_1726_log_read_cost.sql
- * (#1034 finding 2; C1 of …_pack10b_1034_1033_category_and_sent_back_word.sql), for a reader who is not the GM: a look's
- * edit and a hide; a tell or reveal undone, or hidden again later; an Undo of any of those; and a line on an inventory
- * line that holds its name, its copy or its told charges while, on that line or a stack it was merged into, a hide
- * stands after it, or a tell or reveal made before it is undone after it. Caught by
- * src/testing/scenarios/hiddenLines.scenario.ts.
- */
-export function gmOnlyEvent(events: Row[], event: Row): boolean {
-  const type = String(event.type);
-  if (type === 'inventory.editLook' || type === 'inventory.untell') return true;
-  if (TELL_TYPES.includes(type)) {
-    if (eventUndone(events, event.id)) return true;
-    const hiddenSince = events.some(
-      (u) =>
-        u.target_id === event.target_id && u.campaign_id === event.campaign_id && u.target_table === 'inventory_lines' &&
-        u.type === 'inventory.untell' && Number(u.seq) > Number(event.seq) && !eventUndone(events, u.id),
-    );
-    if (hiddenSince) return true;
-  }
-  if (event.reverts_event_id != null) {
-    const o = events.find((x) => x.id === event.reverts_event_id);
-    if (o && (TOLD_TYPES.includes(String(o.type)) || (o.reverts_event_id != null && events.some((oo) => oo.id === o.reverts_event_id && TOLD_TYPES.includes(String(oo.type)))))) return true;
-  }
-  if (event.target_table !== 'inventory_lines') return false;
-  const holds = (snap: unknown) => snap !== null && typeof snap === 'object' && TOLD_COLUMNS.some((key) => key in (snap as Row));
-  if (!holds(event.before) && !holds(event.after)) return false;
-  const seq = Number(event.seq);
-  // The hides and tells of the campaign that could keep the line (most campaigns have none: no walk of the stacks then).
-  const keeping = events.filter(
-    (u) =>
-      u.campaign_id === event.campaign_id && u.target_table === 'inventory_lines' &&
-      ((u.type === 'inventory.untell' && Number(u.seq) > seq && !eventUndone(events, u.id)) ||
-        (TELL_TYPES.includes(String(u.type)) && Number(u.seq) < seq &&
-          events.some((r) => r.reverts_event_id === u.id && Number(r.seq) > seq && !events.some((rr) => rr.reverts_event_id === r.id)))),
-  );
-  if (keeping.length === 0) return false;
-  const lines = linesAbsorbing(events, event.target_id);
-  return keeping.some((u) => lines.has(u.target_id));
 }

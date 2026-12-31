@@ -9,7 +9,7 @@
 //      of it stays.
 //   4. The new functions are called by those they are for alone, and the GM's list leaves out one who stays for the GM only.
 //   5. No constraint waits for the end of a transaction by itself, but those that start that way: private.close_own_trade
-//      sets them all back to waiting.
+//      sets them all back to waiting. It runs every check that waits, not only those of the trade.
 //   6. One bad value of an eye does not break the read of the town's common shops.
 //   7. The shop where the party is answers an ask at once for one who went, and not for one who stays in a town.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -159,6 +159,16 @@ describe('2. nights paid late together', () => {
     await start();
     await back(NOON);
     expect(await herons()).toBe(20);
+
+    // …_town_last_repairs.sql: set back in two steps, with a coin spent between that makes the purse what it was after the
+    // payment. The second night still gives its own price, not the price of both.
+    await world.admin.from('town_nights').delete().eq('campaign_id', campaignId);
+    await world.admin.from('town_rooms').delete().eq('campaign_id', campaignId);
+    await start();
+    await back(DAWN + HOUR);
+    must(await world.admin.from('purses').update({ coins: { heron: 14 } }).eq('actor_id', actors.wren).select('id'));
+    await back(NOON);
+    expect(await herons()).toBe(17);
   });
 });
 
@@ -233,6 +243,18 @@ describe('5. what waits for the end of a transaction', () => {
   it('waits from its start: nothing else can be set to wait', () => {
     expect(sql(`select conname as name from pg_constraint where condeferrable and not condeferred
       union all select tgname from pg_trigger where tgdeferrable and not tginitdeferred`)).toEqual([]);
+  });
+
+  it('runs at once, every check of it, when a private trade ends, and what is written after that waits again', () => {
+    const pending = (steps: string) => () => runSql(sqlTarget(), `do $body$ begin
+      create function pg_temp.at_end() returns trigger language plpgsql as $f$ begin raise exception 'RAN %', new.hp_current; end $f$;
+      create constraint trigger at_end after update on public.actors deferrable initially deferred for each row execute function pg_temp.at_end();
+      ${steps}
+    end $body$`);
+    const change = (hp: number) => `update public.actors set hp_current = ${hp} where id = '${actors.moss}';`;
+    // A check that waits, of a change that is no part of the trade, runs inside the call.
+    expect(pending(`perform set_config('grimoire.own_trade', 'on', true); ${change(3)} perform private.close_own_trade(''); raise exception 'NOT YET';`)).toThrow('RAN 3');
+    expect(pending(`perform set_config('grimoire.own_trade', 'on', true); perform private.close_own_trade(''); ${change(2)} raise exception 'STILL WAITS';`)).toThrow('STILL WAITS');
   });
 });
 

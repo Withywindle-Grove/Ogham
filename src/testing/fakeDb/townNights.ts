@@ -9,8 +9,8 @@
 // mirrors: private.town_night_rules from 20270102000570_town_2271_dawn.sql
 // mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
 // mirrors: private.write_town_night from 20270102001260_town_middle_repairs.sql
-// mirrors: private.take_back_town_nights from 20270102001260_town_middle_repairs.sql
-// mirrors: private.dawn_lodging from 20270102001190_town_2272_leave.sql
+// mirrors: private.take_back_town_nights from 20270102001620_town_last_repairs.sql
+// mirrors: private.dawn_lodging from 20270102001620_town_last_repairs.sql
 // mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
 // mirrors: private.write_lifestyle_day from 20270102001260_town_middle_repairs.sql
 // mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
@@ -147,13 +147,14 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
     for (const room of rooms) {
       const left = parts.leftAs(room.id, at, day);
       if (what === 'dusk') {
-        if (left) continue;
+        if (left === 'kept') continue;
         const wayDue = days().some((d) => d.room_id === room.id && d.what === 'due' && !d.undone && Number(d.at_seconds) < at && Number(d.at_seconds) > at - day);
         if (wayDue || dueOf(room.id).some((n) => Number(n.at_seconds) < at)) writeNight(room, at, 'lost', tag);
       } else {
         const today = nights().some((n) => n.room_id === room.id && n.actor_id === room.actor_id && !n.undone && n.what !== 'lost' && Math.floor(Number(n.at_seconds) / day) === Math.floor(at / day));
         if (today || (undo && Number(room.taken_seconds) >= at)) continue;
-        if (left) {
+        // A question that is open keeps nothing for one who is back in the town: the day has its price (twn-76).
+        if (left === 'kept' || left === 'over') {
           writeNight(room, at, left === 'over' ? 'over' : 'counted', tag);
           continue;
         }
@@ -203,8 +204,9 @@ export function townNights<Tag>(tables: Tables, parts: NightParts<Tag>) {
       const request = crypto.randomUUID();
       const as = (reverting: Row | undefined): LineAs => ({ type: 'event.undo', request, ...(reverting ? { reverting } : {}) });
       const paid = paidLine(night);
-      // Nights paid late in one payment: the purse as it was, once, when all of them go back; else each its own price.
-      const whole = night.what !== 'paidLate' || !linesOf(paid?.request_id, tableOf(night)).some((e) => [...nights(), ...days()].some((n) => n.id === e.target_id && !n.undone && Number(n.at_seconds) <= backTo));
+      // Nights paid late in one payment: the purse as it was, once, when all of them go back now; else each its own price,
+      // also when one went back before. (The days of a way of living have no such rule: private.take_back_lifestyle_days.)
+      const whole = night.what !== 'paidLate' || !linesOf(paid?.request_id, tableOf(night)).some((e) => [...nights(), ...days()].some((n) => n.id === e.target_id && ((!isDay(night) && n.undone) || (!n.undone && Number(n.at_seconds) <= backTo))));
       if (paid && !givenBack.has(paid.id)) {
         const purse = tables.purses!.find((p) => p.id === paid.target_id)!;
         const held = purse.coins as Coins;

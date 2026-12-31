@@ -87,7 +87,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
 
   /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town.
    *  One who stays reads the group's places as they were known when it left (#2683), and has none to suggest. */
-  // mirrors: private.visited_places from 20270102001473_town_2683_dawn_and_stayed.sql
+  // mirrors: private.visited_places from 20270102001620_town_last_repairs.sql
   // mirrors: private.place_shown_before from 20270102001473_town_2683_dawn_and_stayed.sql
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown, alone = true): Row[] => {
     const known = alone ? parts.inTowns(campaign, asPlayer) : [];
@@ -127,7 +127,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
             group_number: group,
             at: i + 1,
             place_id: place.id,
-            place_name: alone.find((k) => k.place === place)?.name ?? parts.plain(placeCalled(tables, place, last ?? Infinity)),
+            place_name: alone.find((k) => k.place === place)?.name ?? (last === null ? null : parts.plain(placeCalled(tables, place, last))),
             place_number: null,
             kind: kindOf(own),
             above: [...above].reverse().flatMap((entry) => {

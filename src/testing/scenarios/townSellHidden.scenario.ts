@@ -1,12 +1,13 @@
 // What a sale at a shop tells, and whom (#2263; docs/specs/town.md, L6 to L8): the seller's player and the GM alone, and never
 // that a thing is more than it looks. The world: selling.ts. Every name is invented.
 import { expect } from 'vitest';
+import { tellItem, untellItem } from '../../modules/inventory/inventory.ts';
 import { sellInShop } from '../../modules/requests/townSell.ts';
 import { setShopBuying } from '../../modules/requests/townShops.ts';
-import { LENS_WORDS, sentences, STALL, type Buying } from './buying.ts';
+import { carrierOf, LENS_WORDS, sentences, STALL, type Buying } from './buying.ts';
 import { go } from './inTown.ts';
 import { allOf as townReads, FORGE, giveTo, packsRead, undo } from './orders.ts';
-import { leaksIn, partsOf, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { leaksIn, newestLine, partsOf, readText,type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { askToSell, carries, GM_NAMES, gmSaleAsks, gmSaleNotices, keep, name, offered, saleAsksOf, saleAt, sell, sellRefused, sold, saleOf, takeOffer, toSell, undoSale } from './selling.ts';
 import { eye, SMITHY } from './stiltMarket.ts';
 
@@ -81,6 +82,39 @@ export const scenarios: Scenario[] = [
       await quiet('undone');
     },
   },
+  ...(['hidden again', 'its tell undone'] as const).map((how): Scenario => ({
+    says: `a thing that was told, asked about, sold and given back, and then ${how}: its player reads the look alone in the ask, the pack and the log, and the GM reads the lines as they were${how === 'hidden again' ? '; the Undo of the hide brings the name back to all of them' : ''} (L7)`,
+    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await toSell(ctx);
+      const campaignId = m.h.campaign.id;
+      const lens = await carries(ctx, m, 'far-lens');
+      const other = await ctx.build.item(m.h.wren, { name: 'Odd stone' });
+      const line = { id: lens, carrier: carrierOf(m.h.wren) };
+      const asked = async () => (await saleAsksOf(ctx, m)).map((a) => a.name).sort();
+      const early = await askToSell(ctx, m, lens);
+      await askToSell(ctx, m, other.id);
+      await ctx.as('gm', tellItem, { line, fact: 'everything' });
+      // The ask made before goes by the name that the item shows now.
+      expect(await asked(), `told (${ctx.side})`).toEqual(['Lens of far fens', 'Odd stone']);
+      await name(ctx, m, early, { heron: 7 });
+      expect(await takeOffer(ctx, 'playerA', m, early, { heron: 7 }), ctx.side).toMatchObject({ sold: true });
+      expect(await undoSale(ctx, 'playerA', m, lens), ctx.side).toBeNull();
+      const said = async (who: Who) => leaksIn((await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' '), ['Lens of far fens']);
+      const sales = async (who: Who) => (await sentences(ctx, who, m)).filter((s) => s.includes('Lens of far fens') && /sold|sell/i.test(s)).length;
+      const before = await sales('playerA');
+      expect(before, ctx.side).toBeGreaterThan(0);
+      expect(await said('playerB'), `another player, told (${ctx.side})`).toEqual(['Lens of far fens']);
+
+      if (how === 'hidden again') await ctx.as('gm', untellItem, { line, fact: 'everything' });
+      else await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'inventory_lines', id: lens }, 'inventory.tell') });
+      expect([await said('playerA'), await said('playerB'), await asked()], `${how} (${ctx.side})`).toEqual([[], [], ['Cloudy lens', 'Odd stone']]);
+      expect(await sales('gm'), `the GM (${ctx.side})`).toBeGreaterThan(0);
+      if (how !== 'hidden again') return;
+      await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'inventory_lines', id: lens }, 'inventory.untell') });
+      expect([await sales('playerA'), await asked()], `the hide undone (${ctx.side})`).toEqual([before, ['Lens of far fens', 'Odd stone']]);
+    },
+  })),
   {
     says: 'nothing another player reads changes when a player sells, asks, is answered, takes the price or keeps the thing, by any Undo of it, or by what is refused, in the same shop too: no coin, no line, no ask and no notice; the pack itself, which every player may open, has the thing no more (L8)',
     mirrors: mirrors('private.do_sale, private.log_audience_requests, private.shop_sales_read'),

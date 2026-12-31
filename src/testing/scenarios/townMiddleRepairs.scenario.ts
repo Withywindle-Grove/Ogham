@@ -7,7 +7,7 @@ import { clockTo, dawn, dusk, nightsOf } from './dawns.ts';
 import { arrive, everything } from './heron.ts';
 import { ask, leaveIt, shareWith, taken } from './inns.ts';
 import { endTrip, go, leaveWithout } from './inTown.ts';
-import { atTheMender, left, waiting } from './leftItems.ts';
+import { atTheMender, left, MEND, waiting } from './leftItems.ts';
 import { ATTIC } from './living.ts';
 import { atBed, gainsOf, rests, standingOf } from './rests.ts';
 import type { Scenario } from './scenario.ts';
@@ -21,20 +21,20 @@ const fullDay = (n: number) => [dawn(n), 'day', '1d4'];
 
 export const scenarios: Scenario[] = [
   {
-    says: "an item left at a place gives its owner the pack's id of that place only while the place is named to them; the item is read all the same",
-    mirrors: mirrors('public.left_items_for_players'),
+    says: "an item left at a place gives its owner the pack's id of that place, and of the service there, only while the place is named to them; the item is read all the same",
+    mirrors: { rule: 'public.left_items_for_players in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await atTheMender(ctx);
       const map = await ctx.build.item(m.h.wren, { name: 'Torn map' });
       await left(ctx, 'playerA', m, map.id);
-      const read = async () => (await waiting(ctx, m))!.map((t) => [t.item, t.key]);
-      expect(await read(), ctx.side).toEqual([['Torn map', QUILL.key]]);
+      const read = async () => (await waiting(ctx, m))!.map((t) => [t.item, t.key, t.ref]);
+      expect(await read(), ctx.side).toEqual([['Torn map', QUILL.key, MEND]]);
       await go(ctx, 'playerA', m, [m.h.wren], null);
       await eye(ctx, m, QUILL, false);
       // The app reads no id as ''.
-      expect(await read(), `its name is shut (${ctx.side})`).toEqual([['Torn map', '']]);
+      expect(await read(), `its name is shut (${ctx.side})`).toEqual([['Torn map', '', '']]);
       await eye(ctx, m, QUILL, true);
-      expect(await read(), `and open again (${ctx.side})`).toEqual([['Torn map', QUILL.key]]);
+      expect(await read(), `and open again (${ctx.side})`).toEqual([['Torn map', QUILL.key, MEND]]);
     },
   },
   {

@@ -2,10 +2,12 @@
 // player, by any read, the log and an Undo with it; and after the return, nothing that was one player's own or the GM's.
 // The world: returns.ts. Every name is invented.
 import { expect } from 'vitest';
+import { addToPartyXp, ENCOUNTER_FROM, loadPartyXpLines } from '../../modules/characters/partyXp.ts';
+import { meetEncounter } from '../../modules/expedition/encounterPlay.ts';
 import { moveOn } from './heron.ts';
 import { leaveWithout } from './inTown.ts';
 import { allRead, backTo, check, GATE, homeFromTheGate, HUT, newestTrip, NOTE, onTheWay, OPEN_CHECK, refOf, show, toTheHut, trail, undoTrip, wayRead } from './returns.ts';
-import { leaksIn, logRead, type Scenario } from './scenario.ts';
+import { leaksIn, logRead, newestLine, type Scenario, type Who } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2683 (…_town_2683_dawn_and_stayed.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2683-dawn-and-stayed.test.ts' });
 const NOTHING = { lines: [], notes: [], noteLines: 0, results: [] };
@@ -68,6 +70,33 @@ export const scenarios: Scenario[] = [
       await leaveWithout(ctx, m, m.h.ash, m.hut);
       await backTo(ctx, m, m.market);
       expect(leaksIn(await allRead(ctx, 'playerB', m), SECRET), `after the next trip (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "the XP of an encounter on the way waits for the one who stayed, as the encounter's answers do, and so does the Undo of it; after the return they read the row and its line; and the XP of a trip whose start was undone stays with those who went",
+    mirrors: { rule: 'private.who_reads_party_xp, private.trip_untold_to and private.trip_told in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' },
+    async run(ctx) {
+      for (const undone of [false, true]) {
+        const m = await homeFromTheGate(ctx);
+        const campaignId = m.h.campaign.id;
+        await toTheHut(ctx, m);
+        const card = await ctx.as('gm', meetEncounter, { campaignId, placeId: m.hut.id, pieces: [{ statBlockId: 'dock-thief', count: 2 }] });
+        const from = { kind: ENCOUNTER_FROM, ref: card.id };
+        const xp = await ctx.as('gm', addToPartyXp, { campaignId, source: 'foes', amount: 871, what: '2 × Weir ghost', from });
+        const wrong = await ctx.as('gm', addToPartyXp, { campaignId, source: 'foes', amount: 13, what: 'Weir ghost, again', from });
+        await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'party_xp_lines', id: wrong.id }, 'xp.addToParty') });
+        // The rows, the lines of the log of the one that stands, and whether the one undone is in any of them.
+        const reads = async (who: Who) => {
+          const rows = (await ctx.read(who, (db) => loadPartyXpLines(db, campaignId)))!;
+          const log = await logRead(ctx, who, campaignId);
+          return [rows.filter((l) => l.id === xp.id).length, log.events.filter((e) => e.targetId === xp.id).length, leaksIn(JSON.stringify(rows) + log.all, ['Weir ghost, again']).length];
+        };
+        const of = `${undone ? 'the start undone' : 'back'} (${ctx.side})`;
+        expect([await reads('playerA'), await reads('playerB'), await reads('gm')], `on the way, ${of}`).toEqual([[1, 1, 1], [0, 0, 0], [1, 1, 1]]);
+        if (undone) await undoTrip(ctx, m, 'expedition.start');
+        else await backTo(ctx, m, m.market);
+        expect([await reads('playerA'), await reads('playerB')], of).toEqual([[1, 1, 1], undone ? [0, 0, 0] : [1, 1, 1]]);
+      }
     },
   },
   {

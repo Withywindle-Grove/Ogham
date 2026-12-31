@@ -1,6 +1,6 @@
 // The stand-in's copy of a town's encounter checks (#2277; …_town_2277_encounter_checks.sql). Held to the database by
 // townChecksHidden.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.town_check_stays_gm from 20270102001340_town_2277_encounter_checks.sql
+// mirrors: private.town_check_stays_gm from 20270102001620_town_last_repairs.sql
 // mirrors: private.gm_scene_town_encounters from 20270102001340_town_2277_encounter_checks.sql
 // mirrors: private.between_adventures_for_players from 20270102001340_town_2277_encounter_checks.sql
 type Row = Record<string, unknown>;

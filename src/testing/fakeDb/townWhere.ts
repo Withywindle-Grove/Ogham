@@ -8,7 +8,7 @@
 // mirrors: private.town_where from 20270102000480_town_2259_buy.sql
 // mirrors: private.town_key_now from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_with_open from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.town_names_to from 20270102001590_town_2245_names_after_a_trip.sql
+// mirrors: private.town_names_to from 20270102001620_town_last_repairs.sql
 // mirrors: private.character_settlement_rules from 20270102000180_town_2245_who_is_where.sql
 // mirrors: public.town_whereabouts from 20270102000270_town_2247_players_read.sql
 // mirrors: public.move_in_town from 20270102000180_town_2245_who_is_where.sql
@@ -28,6 +28,7 @@ type Result = { data: unknown; error: { message: string; code?: string } | null 
 export type WhereTables = ReturnTables;
 
 const isLive = (row: Row) => (row.left_by ?? null) === null && row.undone !== true;
+const isInPlay = (a: Row) => (a.kind ?? 'pc') === 'pc' && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active';
 const newestTrip = (tables: WhereTables, campaign: unknown) => tripsOf(tables, campaign)[0];
 
 /** A player's hireling stays where the player's characters in play all stay (#2254). */
@@ -142,7 +143,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     const theirs = tables.character_settlements.filter((s) => {
       const actor = tables.actors!.find((a) => a.id === s.actor_id);
       if (!actor || reader === null || ownerOf(actor) !== reader) return false;
-      return s.place_id === town.id && s.spot && s.undone !== true && (s.named_by_move === true || (isLive(s) && !takenAlong(s, actor)));
+      return s.place_id === town.id && s.spot && s.undone !== true && (s.named_by_move === true || (isLive(s) && isInPlay(actor) && !takenAlong(s, actor)));
     });
     return parts.namesOf(withOpen(town, [...new Set(theirs.map((s) => keyNow(town, String(s.spot))))]));
   };

@@ -3,10 +3,10 @@
 // other player learns that an item was left. The world: leftItems.ts. Every name is invented.
 import { expect } from 'vitest';
 import { carrierOf, refusal, sentences } from './buying.ts';
-import { allOf, answers, atTheMender, collect, gmWaiting, leave, left, morning, notAvailable, now, set, time, undo, waiting } from './leftItems.ts';
+import { allOf, answers, atTheMender, collect, gmWaiting, leave, left, lineOf, morning, notAvailable, now, set, time, undo, waiting } from './leftItems.ts';
 import { go } from './inTown.ts';
 import { leaksIn, partsOf, type Scenario } from './scenario.ts';
-import { moveItem } from '../../modules/inventory/inventory.ts';
+import { moveItem, tellItem, untellItem } from '../../modules/inventory/inventory.ts';
 import { askFor, boughtThing, INN, QUILL, TRUE_NAME } from './services.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2265 (…_town_2265_left_items.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2265-left-items.test.ts' });
@@ -92,6 +92,24 @@ export const scenarios: Scenario[] = [
       await read('ready');
       await collect(ctx, 'playerA', m, id);
       await read('collected');
+    },
+  },
+  {
+    says: 'a thing that was told, left at a service and collected, and is then hidden again: no line of the log of its leaving or its return says the name to a player; the GM reads them',
+    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atTheMender(ctx, { crown: 3 });
+      const glass = await boughtThing(ctx, 'playerA', await askFor(ctx, m, 'An odd glass'));
+      const line = lineOf(m.h.wren, glass);
+      await ctx.as('gm', tellItem, { line, fact: 'everything' });
+      const id = await left(ctx, 'playerA', m, glass);
+      await set(ctx, m, id, 0, 'It is old.');
+      const said = async (who: 'playerA' | 'gm') => (await sentences(ctx, who, m)).filter((s) => s.includes('Lens of far fens') && !/told|tell/i.test(s)).length;
+      await collect(ctx, 'playerA', m, id);
+      expect(await said('playerA'), `told (${ctx.side})`).toBeGreaterThan(1);
+      await ctx.as('gm', untellItem, { line, fact: 'everything' });
+      for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(''), ['Lens of far fens']), `${who} (${ctx.side})`).toEqual([]);
+      expect(await said('gm'), ctx.side).toBeGreaterThan(1);
     },
   },
   ...([['playerA', 'its player'], ['gm', 'the GM']] as const).map(([who, name]): Scenario => ({
