@@ -12,7 +12,7 @@ import { atTheLoft, carrier, everything, KEEN, lineOf, loftPack, type Loft } fro
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 import { logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001080_items_2285_found_look.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001570_items_2285_found_look.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 /** The stick's general name (`appearsAs`), its true name, and what the place says it looks like. */
 const GENERAL = 'A wet stick';

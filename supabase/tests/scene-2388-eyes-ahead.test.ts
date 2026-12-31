@@ -1,5 +1,5 @@
 // The eyes of a place's book text while the GM reads the place ahead (#2388; migration
-// 20270102001445_scene_2388_eyes_ahead.sql). The rules a player and a GM meet through the app are the shared scenarios'
+// 20270102001572_scene_2388_eyes_ahead.sql). The rules a player and a GM meet through the app are the shared scenarios'
 // (src/testing/scenarios/rowsAhead.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer. A local stack or the TEST project; invented names.
 //   Purpose:

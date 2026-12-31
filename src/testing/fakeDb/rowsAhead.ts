@@ -1,14 +1,14 @@
 // The stand-in's copy of the rows of a place read ahead that wait for a group (#2388;
-// 20270102001445_scene_2388_eyes_ahead.sql): the GM's eye, the GM's read, the arrival and its Undo. Held to the database
+// 20270102001572_scene_2388_eyes_ahead.sql): the GM's eye, the GM's read, the arrival and its Undo. Held to the database
 // by src/testing/scenarios/rowsAhead.scenario.ts. Its triggers on group_places are called by hand (fakeDb.ts). The copies,
 // checked by the function-lineage check:
-// mirrors: private.entry_id_now from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: private.rows_shown_at from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: public.place_rows_ready from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: public.ready_place_row from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: private.show_ways_of_row from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: private.show_rows_ahead from 20270102001445_scene_2388_eyes_ahead.sql
-// mirrors: private.take_rows_ahead_back from 20270102001445_scene_2388_eyes_ahead.sql
+// mirrors: private.entry_id_now from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.rows_shown_at from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: public.place_rows_ready from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: public.ready_place_row from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.show_ways_of_row from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.show_rows_ahead from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.take_rows_ahead_back from 20270102001572_scene_2388_eyes_ahead.sql
 import { keyedName } from '../../modules/expedition/placeTree.ts';
 import { liveShow, locationNow, rowMoment, rowWords, type BookRowTables } from './bookRowShows.ts';
 

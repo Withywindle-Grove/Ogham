@@ -7337,7 +7337,7 @@ export function createFakeDb(): FakeWorld {
    * stash in one request, every line `find.give` with one ids-only reason; the shape checked first; the purse's line
    * read by its readers alone. A row may be counted, and an animal given things (M5 of the Scene build, #1659).
    */
-  // mirrors: public.give_find from 20270102001080_items_2285_found_look.sql
+  // mirrors: public.give_find from 20270102001570_items_2285_found_look.sql
   const giveFind = (args: Row, header: Tag): Result => {
     // Like the database: every character's and the stash's purse is there (the stand-in makes them on first read).
     withPurseRows();

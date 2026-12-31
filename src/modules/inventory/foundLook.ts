@@ -1,6 +1,6 @@
 // Whether the book's words for a thing as found would tell the secret of an item that starts unidentified (#2285; hard
 // rule 5): players read them as its look, unless they share a telling word with a true name of it, or draw a conclusion.
-// One meaning in three places: the database decides (private.look_tells, 20270102001080_items_2285_found_look.sql), the
+// One meaning in three places: the database decides (private.look_tells, 20270102001570_items_2285_found_look.sql), the
 // stand-in and the pack checker (scripts/pack-hidden-scan.mjs, pack-found-look.mjs) read this file. Pure.
 
 /** Common words that hint at nothing, whatever the item. */

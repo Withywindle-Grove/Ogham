@@ -14,7 +14,7 @@ import { apart, arrive, atTheHeron, everything, heron, heronPack, hide, join, mo
 import type { Row, TableName } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20270102001445_scene_2388_eyes_ahead.sql';
+const MIGRATION = 'supabase/migrations/20270102001572_scene_2388_eyes_ahead.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 const RIM = 'Lichen rings the rim.';

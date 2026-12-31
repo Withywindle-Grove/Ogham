@@ -14,7 +14,7 @@
 // mirrors: public.magic_item_rows from 20261226021549_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226021608_fix_2027_names_in_shown_rows.sql
 // mirrors: private.keep_magic_names from 20261226021604_fix_1960_magic_item_names.sql
-// mirrors: private.keep_names_in_place_row from 20270102001445_scene_2388_eyes_ahead.sql
+// mirrors: private.keep_names_in_place_row from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: private.place_words_read from 20261226021608_fix_2027_names_in_shown_rows.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
 import { locationNow, type BookRowTables } from './bookRowShows.ts';

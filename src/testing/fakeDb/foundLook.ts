@@ -1,8 +1,8 @@
 // The stand-in's copy of the look a thing that starts unidentified arrives under (#2285;
 // …_items_2285_found_look.sql): the place's own words, where they tell nothing of its secret. Held to the database by
 // foundLook.scenario.ts (src/testing/scenarios).
-// mirrors: private.found_look from 20270102001080_items_2285_found_look.sql
-// mirrors: private.keep_book_name from 20270102001080_items_2285_found_look.sql
+// mirrors: private.found_look from 20270102001570_items_2285_found_look.sql
+// mirrors: private.keep_book_name from 20270102001570_items_2285_found_look.sql
 import { tellingWords } from '../../modules/inventory/foundLook.ts';
 import { categoriesInForce, faceName } from './inventory.ts';
 import { cut, magicPlaceOf, type MagicTables } from './magicRows.ts';
