@@ -41,8 +41,8 @@ import { heldTraits, hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelT
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
-import { madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
+import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
+import { choiceAct, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -198,7 +198,7 @@ export function LevelUpSheet({
         {preview.choices.length > 0 ? (
           <RowList>
             {preview.choices.map((c, i) => (
-              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
+              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={choiceAct(c, !!made[i])} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${choiceAct(c, !!made[i]).toLowerCase()}`} />
             ))}
           </RowList>
         ) : (
@@ -367,7 +367,7 @@ export function LevelUpPreview({
         name={character.name}
         preview={built.preview}
         pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
-        {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(built.pickers)) } : {})}
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
         {...(take

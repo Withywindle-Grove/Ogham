@@ -24,6 +24,9 @@ function tagAt(source: string, at: number): string {
 const FOCUS_CALLS: Record<string, number> = {
   '/src/app/campaignLog.tsx': 1,
   '/src/app/LogPanel.tsx': 4,
+  // A broken tab (#2694): Try again goes with its line when the fault comes back, so the place moves to Reload, a
+  // button, only after the tap and only when focus has fallen to the page.
+  '/src/app/TabGuard.tsx': 1,
   // The GM's view's heading, the character's name (a span, tabindex -1), as the view opens from a door (audit fix 3b
   // on #85): never a field. (Back to ≡ as the drawer closes is the Dialog's own rule now.)
   '/src/app/TopRow.tsx': 1,
@@ -35,6 +38,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // The emptied screen's line, "You can no longer see this." (pst-11, perf P8): a paragraph (tabindex -1), the one
   // announcement; never a field.
   '/src/app/player/PlayerStates.tsx': 1,
+  // The Print pop-up's Try again goes away with its tap (#1979): the pop-up's own card, never a field.
+  '/src/app/PrintSheet.tsx': 1,
   // Back to the GM's Log tab when the log closes (Design on #549): a button.
   '/src/app/GmCampaign.tsx': 1,
   // Back to the Reference button on close; a phone's panel heading on open (never the search field).
@@ -108,6 +113,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // After the find card's "Got it" in the prompt slot (K18d), where focus fell to the page: the first notice tile's "Got
   // it" (#1689), a button, never a field.
   '/src/app/CallCard.tsx': 1,
+  // After a pick is added or removed, or Add one opens the list (#2571), where the tapped button goes: Add one, a
+  // button, or the list to choose from; never a text field, and only after a tap.
+  '/src/app/CampaignFields.tsx': 1,
   // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
   // the tap (the row tapped has gone).
   '/src/app/TownPlaceSheet.tsx': 1,

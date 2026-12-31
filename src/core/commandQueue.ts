@@ -10,7 +10,9 @@
 //   - The tap's change shows at once (the store's prediction); agreed, it is kept until a read holds it; refused or
 //     unanswered, it goes back, and the went-back signal says why (refused or no answer) and whether silently (pst-5).
 //   - No answer within TAP_LIMIT of the tap's send: its requests are cancelled, it is never sent again (no resend under
-//     its first request id: ⚑ 3 and ⚑ 8, sitting B), and one read of each slice it changed follows.
+//     its first request id: ⚑ 3 and ⚑ 8, sitting B), and one read of each slice it changed follows. Inside the limit, a
+//     request that the database undid as a deadlock's loser is sent again (deadlockFetch.ts): it never landed, so no
+//     two copies overlap.
 //   - A queued versioned tap (a move of an inventory line) takes its seen version at send time: from the previous
 //     answer when that answer is of the same line, else from the first read sent after the previous answer (the
 //     driver's advisor, option (b): no guessed version, no added read, no migration). The previous answer is the last

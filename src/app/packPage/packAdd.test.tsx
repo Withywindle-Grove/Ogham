@@ -47,7 +47,7 @@ const listed = (id: string, name: string, data: Record<string, unknown>) =>
 const lines = () => world.tables.inventory_lines.filter((l) => l.actor_id === character);
 const named = (name: string) => lines().filter((l) => l.name === name);
 const own = (id: string) => lines().find((l) => l.id === `line-pack-${id}`)!;
-const written = () => world.tables.events.filter((e) => /^inventory\.(add|remove)$/.test(e.type as string)).map((e) => e.type);
+const written = () => world.tables.events.filter((e) => /^inventory\.(add|remove|takeBack)$/.test(e.type as string)).map((e) => e.type);
 
 /** Opens Add item on the Pack tab of the player, or of the GM's view. */
 async function open({ flag = '1', as = 'player', change }: { flag?: PackPageFlag; as?: 'player' | 'gm'; change?: () => void } = {}): Promise<User> {
@@ -143,6 +143,21 @@ describe('Add item’s plus and minus (#1883)', () => {
     await waitFor(() => expect(own('rations').qty).toBe(3));
     expect(named('Dry rations')).toHaveLength(1);
     expect(rowSays('Dry rations')).toBe('You have 3');
+  });
+
+  // Purpose: the GM's note follows the minus (#2690): three added and one taken back are two in the note.
+  it('takes what it takes back off the GM’s note', async () => {
+    const user = await open();
+    await press(user, 'Add', 'Eel hooks');
+    await press(user, 'More', 'Eel hooks');
+    await press(user, 'More', 'Eel hooks');
+    const held = () => named('Eel hooks').reduce((sum, l) => sum + (l.qty as number), 0);
+    await waitFor(() => expect(held()).toBe(3));
+    await press(user, 'Less', 'Eel hooks');
+    await waitFor(() => expect(held()).toBe(2));
+    world.signInAs(gm);
+    const notes = (await loadAddedNotes(world.db, world.tables.campaigns.find((c) => c.name === P1_CAMPAIGN)!.id as string))!;
+    expect(notes.flatMap((n) => n.things).filter((t) => t.what === 'Eel hooks').map((t) => t.qty)).toEqual([2]);
   });
 
   // Purpose: a tap taken back before it is sent writes nothing.

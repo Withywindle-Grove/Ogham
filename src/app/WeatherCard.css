@@ -234,14 +234,31 @@
   margin: 0;
 }
 
-/* The GM's sheet (#1677): the lines on the ✕'s row keep the sheet's own spacing, and Change weather its own width. */
-.weather-sheet__change {
-  align-self: flex-start;
+/* The row of seasons over the table, the open book at its end (#2432); each part as wide as its name asks. */
+.weather-sheet__seasons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
 }
 
-/* More air over the button than between the lines (97-G8, 97-H7). */
-.weather-sheet__now > .weather-sheet__change {
-  margin-block-start: var(--space-2);
+.weather-sheet__seasons > .button-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* One season's rule in the book's pop-up. */
+.weather-sheet__season-rule + .weather-sheet__season-rule {
+  margin-block-start: var(--space-4);
+}
+
+.weather-sheet__season-rule > * {
+  margin-block: 0 var(--space-1);
+}
+
+/* A season's name is a red heading, as every heading of the standard look. */
+.weather-sheet__season-rule > .rule-text__heading {
+  color: var(--book-label);
 }
 
 /* The Roll row with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of the line. */

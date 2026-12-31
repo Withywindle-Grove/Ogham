@@ -1,6 +1,6 @@
 // The travel card for one group of the party (M5b step 1; ruled 2026-10-30, S1–S7, D4, D7–D10, S2-5, S4-6; docs/05
-// "Movement", "Lost"; docs/06 "Wilderness day", "Wilderness on Scene"). The GM's **budget card** ("<the pack's name>
-// 3 of 8" with the weather change, the day's road, the breakdown behind the number, On foot / Riding / Cart,
+// "Movement", "Lost"; docs/06 "Wilderness day", "Wilderness on Scene"). The GM's **budget card** ("3 of 8
+// <the pack's name> left" with the weather change, the day's road, the breakdown behind the number, On foot / Riding / Cart,
 // the GM's own number), **Move…** (route, terrain, an optional place name; the cost, the check chances and what the
 // move sets off; Undo on the toast), the **shortfall** line ("Entering <place> · N more tomorrow"), **Spend the day
 // looking**, and **Lost** (mark by hand; the Lost card: the chance with its die, Still lost / Found the way). The GM's
@@ -23,6 +23,7 @@ import {
   budgetText,
   dayBudget,
   forceMarch as forcedMarchOf,
+  budgetLeftWords,
   placeLabel,
   previewMove,
   remaining,
@@ -88,7 +89,7 @@ export function DayRoad({ total, left, name }: { total: number; left: number; na
   const walked = Math.min(total, Math.max(0, total - left));
   const at = (point: number) => ({ '--road-share': point / total }) as CSSProperties;
   return (
-    <div className="travel__road" role="img" aria-label={`${left} of ${total} ${name} left`} style={at(walked)}>
+    <div className="travel__road" role="img" aria-label={budgetLeftWords(left, total, name)} style={at(walked)}>
       <span className="travel__road-ahead" />
       <span className="travel__road-walked" />
       {total <= STOPS_MAX &&
@@ -258,7 +259,7 @@ export function TravelCard({ db, user, campaign, group, groupLabel, view, gm, mi
 
   async function spendDay() {
     if (!row) return;
-    if (left === 0) return refusal.refuse(`Nothing left today: ${travel.name} 0 of ${row.total}.`);
+    if (left === 0) return refusal.refuse(`${budgetLeftWords(0, row.total, travel.name)} today.`);
     await write(spendTravelDay, { campaignId: campaign.id, row });
   }
 

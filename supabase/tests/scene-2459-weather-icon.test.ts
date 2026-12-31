@@ -1,4 +1,4 @@
-// Ticket #2459 (std-29): the roll keeps the rolled row's own icon (supabase/migrations/20270102000380_scene_2459_weather_icon.sql).
+// Ticket #2459 (std-29): the roll keeps the rolled row's own icon (supabase/migrations/20270102000980_scene_2459_weather_icon.sql).
 // TEST project or a local stack only; invented weather. Which icon shows, Change weather, Undo and what a player is sent
 // run on both databases in src/testing/scenarios/weatherIcons.scenario.ts; here, what only a raw request can try.
 //   Purpose: the icon is the database's to read: what a player's or the GM's device sends for it never counts, at the

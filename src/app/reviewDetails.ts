@@ -5,6 +5,7 @@ import { coinsOf, entryMoneyOf, showMoney, type Coin } from '../modules/characte
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { madeFreeform } from '../modules/characters/freeform.ts';
 import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -38,7 +39,7 @@ export function reviewDetails(
     if (beyond > 0) over = `Over by ${showMoney(beyond, setting ? coinsOf(setting.rulesSets) : [], unit)}`;
   }
   return {
-    way: character.classRef ? 'guided' : 'freeform',
+    way: character.classRef && !madeFreeform(creation) ? 'guided' : 'freeform',
     kinds: [named('class', character.classRef), named('race', character.raceRef)].filter((n): n is string => !!n),
     scores: scoreText || null,
     gear: gear.length > 0 ? gear.join(', ') : null,

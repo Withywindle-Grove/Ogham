@@ -83,7 +83,8 @@ for (const size of SIZES) {
       // Purpose 3.
       test('stay whole at the Larger text size', async ({ page }) => {
         await openGallery(page, scheme, 'larger');
-        const broken = await page.locator('#text-parts :is(.section-heading, .small-name, .error-line)').evaluateAll((els) =>
+        // An error line with a button holds its words in a part of their own (#2694).
+        const broken = await page.locator('#text-parts :is(.section-heading, .small-name, .error-line:not(.error-line--action), .error-line__words)').evaluateAll((els) =>
           els.flatMap((el) => {
             const text = el.firstChild as Text;
             return [...text.data.matchAll(/\S+/g)].filter((word) => {

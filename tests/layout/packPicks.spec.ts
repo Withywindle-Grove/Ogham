@@ -92,6 +92,8 @@ for (const size of [
 
       // Purpose: the pieces as named pictures per width and theme, for sitting C; the leaving fill beside 85-K.
       test('the pictures', async ({ page }) => {
+        // Three pictures of the whole gallery's page: on a slow CI machine they pass 30 s (31 Dec).
+        test.slow();
         for (const [caption, name] of [
           [ONE, 'pack-types'],
           [LONG, 'pack-types-long'],

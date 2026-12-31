@@ -1,5 +1,5 @@
 // Ticket #2416: the weather is found in any pack in force, and the database allows a player's roll exactly where the app
-// asks for it (supabase/migrations/20270102000260_scene_2416_weather_any_pack.sql). TEST project or a local stack only;
+// asks for it (supabase/migrations/20270102000930_scene_2416_weather_any_pack.sql). TEST project or a local stack only;
 // invented content.
 //   Purpose: each case of the one list (src/testing/joinedWeatherCases.ts) is asked of both: the app reads the campaign as
 //   Player A's device does, and Player A then enters the weather the app has due. The database puts it at the same step and

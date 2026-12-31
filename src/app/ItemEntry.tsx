@@ -39,6 +39,7 @@ export function ItemEntry({
   picked,
   pickedLabel,
   onPick,
+  closed,
   onClose,
   asSheet = true,
   extra,
@@ -47,11 +48,16 @@ export function ItemEntry({
 }: {
   item: ItemLike;
   damageRule?: DamageRule | null;
-  /** The price as the step shows it (the shop's), else the pack's `value`. */
+  /**
+   * The price as the step shows it (the shop's), else the pack's `value`. With a thing to pick it is on the button, in
+   * place of "Pick", and no Cost line repeats it (std-18).
+   */
   cost?: string;
   picked?: boolean;
   pickedLabel?: string;
   onPick?: () => void;
+  /** The item can't be picked: why, at the entry's top, in place of the Pick (#2638). */
+  closed?: { why: string; note: string };
   onClose: () => void;
   asSheet?: boolean;
   extra?: ReactNode;
@@ -63,7 +69,9 @@ export function ItemEntry({
   /** The setting's rules sets, lowest first: the qualities' words, the category's word, the coins (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
 }) {
-  const parts = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  const price = onPick && !picked && cost ? cost : undefined;
+  const fields = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  const parts = price ? { ...fields, figures: fields.figures.filter((line) => line.value !== price) } : fields;
   // The item's own description reads in italic, its notes after it upright (frames 72-B4, B5).
   const described = [item.data.description, item.data.blurb].some((d) => typeof d === 'string' && d.trim() !== '') ? 1 : 0;
   return (
@@ -87,7 +95,9 @@ export function ItemEntry({
       }
       picked={picked}
       pickedLabel={pickedLabel}
+      price={price}
       onPick={onPick}
+      closed={closed}
       onClose={onClose}
       asSheet={asSheet}
     />

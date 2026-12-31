@@ -12,17 +12,18 @@
 // device from the campaign's entries (bookReader), never sent.
 import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { countInLine, idsInFacts, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, shownLineFirst, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { creaturesNamed, creaturesOf } from '../modules/expedition/placeCreatures.ts';
 import { creatureLooksOf, creatureWordsOf, pieceFactOf } from '../modules/expedition/placeFromPack.ts';
-import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
+import type { Piece } from '../modules/expedition/placePlay.ts';
+import { NEVER_MET } from '../modules/expedition/shownBefore.ts';
 import { refWords, settingRefOf, type SettingRef } from '../modules/expedition/settingEntries.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
 
 /** One the party can meet at a place: its box in the Encounter tile's Location, what `encounter.meet` is given, and its name for the other side. */
 export interface Meetable {
-  /** Unique at the place: `<piece id>:<kind>/<id>` for a piece's, else the entry's `<kind>/<id>`; a second of one key ends in "#2". */
+  /** Unique at the place: `<piece id>:<kind>/<id>` for a creature's piece, else the entry's `<kind>/<id>`; a second of one key ends in "#2". */
   key: string;
   name: string;
   /** How many, as the pack or the piece writes it ("3", "1d4"); null with none. */
@@ -30,9 +31,6 @@ export interface Meetable {
   meet: MeetPiece;
   other: EncounterPiece;
 }
-
-/** The kinds of piece that are never met, whatever their GM facts name. */
-const NEVER_MET: ReadonlySet<PieceKind> = new Set(['description', 'treasure', 'hazard']);
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -133,9 +131,10 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[], h
 
 /**
  * Who the party can meet at a place (the piece-kind rule above), in the card's order: the pieces as drawn, then the
- * pack's creatures and people that no piece names. Empty where none counts: no Start encounter there.
+ * pack's creatures and people that no piece names. Empty where none counts: no Start encounter there. `shownBefore`: the
+ * lines ever shown, where that was read (#2672).
  */
-export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null, read: AtHandRead): Meetable[] {
+export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null, read: AtHandRead, shownBefore?: ReadonlySet<string>): Meetable[] {
   const { byRef } = bookReader(read, place?.packId ?? null);
   const keyOf = oneOfEach();
   const found: Meetable[] = [];
@@ -146,7 +145,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     const ref = `${kind}/${keptId}`;
     const kept = keptCount(count);
     const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: keptId } : { npcId: id }), ...(kept !== undefined ? { count: kept } : {}), ...(hp && { hp }) };
-    found.push({ key: keyOf(piece ? `${piece}:${ref}` : ref), name, count, meet, other: { kind, id: keptId, name, data: entry.data } });
+    found.push({ key: keyOf(piece && kind === 'statBlock' ? `${piece}:${ref}` : ref), name, count, meet, other: { kind, id: keptId, name, data: entry.data } });
   };
   // A person, and a creature on a piece that no line of the place made: once each.
   const named = new Set<string>();
@@ -168,6 +167,8 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     met.add(c);
     add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId);
   };
+  /** The line a person is met by, of all that name them here, whatever kind the GM gave it since (their sheet edits only one of kind person). */
+  const personLine = (id: string) => shownLineFirst(pieces.filter((p) => !NEVER_MET.has(p.kind) && idsInFacts(p.gm).some((who) => who.kind === 'npc' && who.id === id)), shownBefore);
   for (const p of pieces) {
     if (NEVER_MET.has(p.kind)) continue;
     const made = creatures.find((c) => c.lines.some((at) => at === lineOf.get(p.id)));
@@ -175,7 +176,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     for (const who of facts) {
       if (who.kind === 'item') continue;
       if (who.kind === 'npc') {
-        addNamed('npc', who.id, null, p.id);
+        addNamed('npc', who.id, null, personLine(who.id)!.id);
         continue;
       }
       if (made && (made.ownId === who.id || names(made, who.id, byRef))) addCreatures(made, p.id);

@@ -37,6 +37,14 @@ export function idsInFacts(gm: GmFacts): { kind: NamedKind; id: string }[] {
 }
 
 /**
+ * Of a place's lines of one person or one hoard, the one the GM's taps mean (#2468): a line shown to this group now, else one shown
+ * at any time where `before` holds its id (#2672; `loadShownBefore`), else the first. An Update may leave the book's new line, hidden,
+ * before the older words that were shown. Null with no line.
+ */
+export const shownLineFirst = <P extends { id: string; shown: boolean }>(lines: readonly P[], before?: ReadonlySet<string>): P | null =>
+  lines.find((p) => p.shown) ?? lines.find((p) => before?.has(p.id)) ?? lines[0] ?? null;
+
+/**
  * An entry of the packs by its ref (sf-6b): one the place's book or a piece names, by
  * `<kind>/<id>` (`ref`), with its name (never its id) and its detail as the card draws it (null: not in your packs).
  */

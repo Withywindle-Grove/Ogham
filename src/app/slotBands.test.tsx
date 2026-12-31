@@ -5,7 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { carriedLoad, combineEncumbrance, speedOf, type LoadLine } from '../modules/inventory/encumbrance.ts';
-import type { BandReads } from '../modules/inventory/carriedReading.ts';
+import type { LoadReads } from '../modules/inventory/carriedReading.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -90,7 +90,7 @@ describe('travel reads the same speed (bq-5)', () => {
   ];
 
   // No purse and no score is read: these bands count neither (#1872).
-  const reads: BandReads = { lines: pack, purses: null, scores: null };
+  const reads: LoadReads = { lines: pack, purses: null, scores: null };
 
   it("gives each traveller the Pack tab's speed on the GM's device", () => {
     const speeds = bandSpeedsOf(reads, rules, marchers, { userId: 'user-gm', gm: true });

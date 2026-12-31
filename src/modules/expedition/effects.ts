@@ -5,6 +5,7 @@
 import { workOut } from '../library/formula.ts';
 import { toSeconds, unitName, type TimeUnits } from './clock.ts';
 import { plainTrimmed } from '../library/linkMarks.ts';
+import { isUntilDawn, restEnd } from './nightLength.ts';
 
 export type Lasting =
   | { kind: 'timed'; seconds: number }
@@ -15,6 +16,10 @@ export type Lasting =
   | { kind: 'roll'; dice: string; unit: string }
   /** `{ "value": 1, "unit": "rest" }`: the status's "until rest" mark (pp-16); it ends at its character's next rest. */
   | { kind: 'untilRest' }
+  /** The same with `night: "stays"` (#2462): no rest ends it, so it has no mark and no timer; the book's words on it. */
+  | { kind: 'stays'; text: string | null }
+  /** `{ "value": 1, "unit": "dawn" }` (#2462): it ends at the next dawn, slept or not. */
+  | { kind: 'untilDawn' }
   /** Plain words ("until the moon sets"): no timer; the words are its length (pp-16). */
   | { kind: 'words'; text: string };
 
@@ -32,7 +37,7 @@ export function durationFigures(duration: unknown): DurationFigure[] {
 
 /**
  * A duration as a pack writes it: a number, formula or roll with a unit ({value | formula | roll, unit}), one rest
- * ({ value: 1, unit: "rest" }), or "concentration", "until broken", "permanent", or other words. A formula is worked
+ * or one dawn ({ value: 1, unit: "rest" }), or "concentration", "until broken", "permanent", or other words. A formula is worked
  * out at `level` and `spellLevel` (1 each unless given); one left with dice becomes a roll. Null when it can't be read
  * (no timer is guessed).
  */
@@ -44,7 +49,9 @@ export function readDuration(duration: unknown, units: TimeUnits, level = 1, spe
   if (typeof duration !== 'object' || duration === null) return null;
   const d = duration as { value?: unknown; formula?: unknown; roll?: unknown; unit?: unknown };
   if (typeof d.unit !== 'string') return null;
-  if (/^rests?$/i.test(d.unit.trim())) return d.value === 1 ? { kind: 'untilRest' } : null;
+  const rest = restEnd(duration);
+  if (rest) return rest.night === 'stays' ? { kind: 'stays', text: plainTrimmed(rest.words) || null } : { kind: 'untilRest' };
+  if (isUntilDawn(duration)) return { kind: 'untilDawn' };
   if (!units[unitName(d.unit, units)]) return null;
   const unit = unitName(d.unit, units);
   if (typeof d.value === 'number') {

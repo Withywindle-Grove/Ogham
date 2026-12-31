@@ -10,11 +10,10 @@ import { loadPackFile } from '../modules/library/exportPack.ts';
 import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, sortPacks, usedBy as usedByLine, type PackSort } from '../modules/library/libraryList.ts';
 import type { PackKind } from '../modules/library/packFile.ts';
 import { downloadJson } from './download.ts';
-import { oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep } from './packImport.ts';
+import { leftPages, oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep, type LeftPicture } from './packImport.ts';
 import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
 import { ImportedPictures } from './ImportedPictures.tsx';
-import type { PackMap } from '../modules/library/packMaps.ts';
-import { loadKeptPictures } from '../modules/library/packPictures.ts';
+import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
 import { NO_ANSWER } from '../modules/library/saveFailed.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
@@ -45,10 +44,12 @@ interface Imported extends ImportedPack {
   /** The bundle's own file name (or the pack file's, when its pictures were left behind). */
   file: string;
   /**
-   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps whose picture
-   * is not kept with the pack. Empty for a .zip.
+   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps and the
+   * printed sheet's pages whose picture is not kept with the pack. After a .zip, only the sheet's pages it lacks.
    */
-  leftBehind: PackMap[];
+  leftBehind: LeftPicture[];
+  /** The pack came in a .zip: the row speaks of the pages that .zip lacks (page 101, frame 101-11). */
+  zip: boolean;
   /**
    * The Update's own Undo, which the panel carries while it is open and hands to the toast it gives way to (fxl-12,
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
@@ -64,7 +65,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean; preview: Preview }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean; preview: Preview; requestId?: string }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -185,7 +186,8 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
    */
   function cameIn(before: Imported, { found, out }: PackPictures) {
     setCard((now) => (now?.state === 'done' && now.saved.id === before.saved.id ? { ...now, found, out, bundle: out.length > 0 ? now.bundle : null, sheet: now.sheet && out.length > 0 } : now));
-    if (out.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
+    // The row may still ask for a printed sheet's pages (PRS2): not all in yet, so no toast.
+    if (out.length === 0 && before.leftBehind.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
   }
 
   /** "Add from a file", or IM1b's "Add it": the picked files become the pictures no second try can bring. */
@@ -256,11 +258,16 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
       setBusy(false);
       return setProblem(read.message);
     }
-    const pictures = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? [])]), read.bundle);
+    // Asked of this .zip: what the row counts, the pack's art, and what an earlier .zip did not bring, so one that holds all brings all.
+    const brought = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? []), ...done.out]), read.bundle);
     setBusy(false);
     setProblem(null);
-    if (pictures.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, leftBehind: [], sheet: true });
-    setCard({ ...done, ...pictures, leftBehind: [] });
+    // A page of the printed sheet that this .zip does not hold either keeps the row, and its button (PRS2).
+    const leftBehind = leftPages(brought.missingSheet);
+    const pictures = { found: [...done.found, ...brought.found], out: brought.out, leftBehind };
+    if (brought.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, sheet: true });
+    setCard({ ...done, ...pictures, sheet: false });
+    if (leftBehind.length > 0) return;
     setNotice(importedWords(done.name, pictures.found.length, done.updated));
   }
 
@@ -366,9 +373,10 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again. With no answer the pack may be saved, and the card says to look.
+   * says so, and Try again saves the same preview again. With no answer the pack may be saved: the card
+   * says to look, the list reads again, and Try again is the same request (`requestId`), so it makes no second pack (#2031).
    */
-  async function save(saving: Preview) {
+  async function save(saving: Preview, requestId?: string) {
     const { name } = saving.pack.meta;
     const updated = saving.mode === 'update';
     setPreview(null);
@@ -387,12 +395,12 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
-      if (!result.ok) return refused(result.message);
+      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack }, requestId ? { requestId } : {});
+      if (!result.ok) return refused(result.message, result.requestId);
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
-    let leftBehind: PackMap[] = [];
+    let leftBehind: LeftPicture[];
     if (bundle) {
       // The bundle's pictures are kept with the pack, the card counting its maps; any not in, the sheet names it.
       const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
@@ -400,23 +408,28 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
       pictures = await savePackPictures(db, user, saved, saving.pack, bundle, undefined, (count, of) =>
         setCard((now) => (now?.state === 'running' ? { ...now, step: { kind: 'maps', done: count, of } } : now)),
       );
+      // The sheet's pages the .zip lacks (101-11), but for those an Update finds kept with the pack from before (SB-2).
+      const kept = updated && pictures.missingSheet ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      leftBehind = kept ? leftPages(pictures.missingSheet).filter((page) => !kept.has(packPictureName(page))) : [];
     } else {
       // A file that was not a .zip: the maps whose picture is not kept with the pack are named at the card's top (fxl-9,
       // B3). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a read of those
       // that can't be made says nothing rather than warn of pictures the pack may already have.
-      // A pack that names no map asks nothing of the pictures kept.
-      const hasMaps = saving.pack.entries.some((entry) => entry.kind === 'map');
-      const kept = updated && hasMaps ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      // A pack that names no map and no printed sheet asks nothing of the pictures kept.
+      const hasPictures = saving.pack.sheet !== undefined || saving.pack.entries.some((entry) => entry.kind === 'map');
+      const kept = updated && hasPictures ? await loadKeptPictures(db, saved.id) : new Set<string>();
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, undo, sheet: pictures.out.length > 0 });
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
 
-    function refused(message: string) {
+    function refused(message: string, sent?: string) {
       setBusy(false);
-      setCard({ state: 'failed', name, updated, message, noAnswer: message === NO_ANSWER, preview: saving });
+      const noAnswer = message === NO_ANSWER;
+      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving, ...(sent ? { requestId: sent } : {}) });
+      if (noAnswer) setVersion((v) => v + 1);
     }
   }
 
@@ -565,7 +578,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
               void startBrowse(pack);
             });
           }}
-          onRetry={() => card.state === 'failed' && void save(card.preview)}
+          onRetry={() => card.state === 'failed' && void save(card.preview, card.requestId)}
           onUndo={() => done && undoFromCard(done)}
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
           stillShown={done?.updated && <StillShownRow db={db} user={user} packId={done.saved.id} version={`${done.found.length}|${done.out.length}|${done.leftBehind.length}`} />}

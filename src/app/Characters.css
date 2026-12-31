@@ -34,26 +34,6 @@
   font-size: var(--text-20);
 }
 
-/* Back and Next side by side, as in the design (1 : 2). */
-.footer-buttons {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--gap);
-  padding-top: var(--pad);
-  border-top: var(--divider);
-}
-
-.footer-buttons > :only-child {
-  grid-column: 1 / -1;
-}
-
-.footer-buttons .button-secondary,
-.footer-buttons .button-primary {
-  width: 100%;
-  align-self: stretch;
-  min-height: 52px;
-}
-
 .character-card {
   display: flex;
   flex-direction: column;
@@ -128,6 +108,31 @@
   padding: var(--pad) 0 0;
   border: none;
   border-top: var(--row-rule);
+}
+
+/* A field that holds several picks: their rows, then Add one at its own width (#2571). */
+.several-picks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.several-picks__add {
+  align-self: flex-start;
+}
+
+/* A line between two picks only: none under the field's name, none under the last (look, lines). */
+.several-picks .row-list {
+  border-block-start: none;
+}
+
+.several-picks .list-row:last-child {
+  border-block-end: none;
+}
+
+/* Remove stands in the middle of its row, clear of the lines (the form's own buttons stand at the start). */
+.several-picks .list-row .list-row__action {
+  align-self: center;
 }
 
 .campaign-fields__legend {
@@ -246,45 +251,34 @@
   transform: rotate(180deg);
 }
 
-/* The two ways to make a character (Guided, or the form): one card each. */
+/* The two ways to make a character, Guided and Freeform (106-6b): side by side on a tablet, 12 px apart. */
 .guided__choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
-.guided__choice {
-  width: 100%;
-  min-height: var(--tap);
-  text-align: left;
+@media (min-width: 700px) {
+  .guided__choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* What the shopping bought, each with its refund before approval (ruled 2026-10-26). */
-.starting-gear__bought {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  /* 8 px between the rows' buttons (caf-2; frame 41-2-gear-merged). */
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.starting-gear__line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 /* A field label with its ⓘ beside it. */
 .campaign-fields__label {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* A Yes/No field: its name and ⓘ at the left, the toggle at the right (#2403). */
+.campaign-fields__toggle {
+  min-block-size: var(--tap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 /* A card that opens its character from a tap anywhere on it (M4b re-test). */

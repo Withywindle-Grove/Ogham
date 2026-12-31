@@ -1,0 +1,220 @@
+/* The review: its cards and figures, and the derived fields (docs/06, Review step). Loaded by creation.css, in its order. Tokens only. */
+/* Derived fields (cr-12): label and value in two columns, read-only; the label tells where the value comes from. */
+.derived-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.derived-fields__row {
+  display: flex;
+  flex-direction: column;
+}
+
+.derived-fields__row dt {
+  margin: 0;
+}
+
+.derived-fields__label {
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.derived-fields__row dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* A value's parts beside it (ct-5): AC "unarmoured, DEX +0". */
+.derived-fields__note {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+/* The review (cr-18, cw-11; 106-5): one raised tile per step, read-only; its title with a small Change button at the
+   top right, then its lines; rows with a muted line under them. Two columns on a tablet, the left one first. */
+.creation-review,
+.creation-review__columns,
+.creation-review__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+}
+
+@media (min-width: 700px) {
+  .creation-review__columns:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.creation-review__part {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.creation-review__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.creation-review__head > .section-heading {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.creation-review__note,
+.creation-review__why {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.creation-review__line {
+  margin: 0;
+}
+
+/* A row (cw-11): its name, and under it what it is, muted; a thin line between two rows. */
+.creation-review__row {
+  padding-block: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.creation-review__row--change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.creation-review__row-text {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.creation-review__warn {
+  margin: 0;
+  color: var(--warning);
+  font-size: var(--text-14);
+  font-weight: 700;
+}
+
+/* The review that the GM sent back (#2501): a marked tile has an edge in the warning colour, and its words say it. */
+.creation-review__part--flagged {
+  outline: var(--line-strong) solid var(--warning);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+/* The GM's message fills the page's width, as every running text of creation does (#2376). */
+.creation-step .pinned-note__text {
+  max-inline-size: none;
+}
+
+.creation-step .pinned-note__text > p {
+  margin: 0;
+}
+
+.pinned-note + .creation-review {
+  margin-block-start: var(--space-1);
+}
+
+.creation-review__flag {
+  font-size: var(--text-16);
+}
+
+.creation-review__lead--warn {
+  color: var(--warning);
+}
+
+.creation-review__row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.creation-review__sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Derived values (R3-6; 106-S4): figures in even columns, three across, four past 1000 px; the saves their own group
+   under a small name, three across on a phone, five from a tablet's width. No box in a tile. */
+.creation-review__tiles-block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.creation-review__tiles-block + .creation-review__tiles-block {
+  margin-block-start: var(--space-3);
+}
+
+.creation-review__tiles .stat-tile {
+  border: 0;
+  background: none;
+}
+
+.creation-review__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Under 600 px the figures go two across, so no word of a tile breaks in the book's wider face (cs-40a, Francis
+   2026-11-13); the saves' short tiles stay three across. */
+@media (max-width: 599px) {
+  .creation-review__tiles:not(.creation-review__tiles--saves) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .creation-review__tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 600px) {
+  .creation-review__tiles--saves {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* A pack-list value in a line (ct3-11): 8 px between two, also where they wrap. */
+.creation-review__value > .tap-value {
+  margin-block: var(--space-1);
+}
+
+.creation-review__said {
+  margin-inline-end: var(--space-1);
+}
+
+.creation-review__change {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+/* What is left to finish stands as far under the tiles as they do from one another (12 px; the page's gap is 8). */
+.creation-review + .to-finish {
+  margin-block-start: var(--space-1);
+}

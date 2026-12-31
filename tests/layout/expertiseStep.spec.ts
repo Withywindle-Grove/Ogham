@@ -43,9 +43,8 @@ for (const size of [
           const b = button(text);
           return b ? box(b) : null;
         };
-        const backWord = foot.querySelector('.creation-step__foot-back .creation-step__foot-word');
-        const backWordShown = !!backWord && getComputedStyle(backWord).display !== 'none';
-        return { foot: box(foot), hint: box(foot.querySelector('.creation-step__hint')!), hintText: (foot.querySelector('.creation-step__hint')!.textContent ?? '').trim(), later: at('Decide later'), back: at('Back'), next: at('Next'), backWordShown };
+        const backWordShown = (foot.querySelector<HTMLElement>('.creation-step__foot-back')?.innerText ?? '').trim() === 'Back';
+        return { foot: box(foot), hint: box(foot.querySelector('.creation-step__hint')!), hintText: (foot.querySelector('.creation-step__hint')!.textContent ?? '').trim(), later: at('Decide later'), help: at('Help me choose'), back: at('Back'), next: at('Next'), backWordShown };
       };
       const cards = [...expertise.querySelectorAll('.expertise-row')].map((card) => ({
         card: box(card),
@@ -68,11 +67,12 @@ for (const size of [
     expect(e.hintText, at).toBe('1 point to spend');
     expect(e.later && e.back && e.next, `Decide later, Back and Next (${at})`).toBeTruthy();
     const [later, back, next] = [e.later!, e.back!, e.next!];
-    // Beside Decide later, Back's word is drawn from 700 px only; on a phone its arrow shows alone (#1133 R3-11, review 14
-    // of PR 1439: `back` above is found by its text, which holds the word either way).
-    expect(e.backWordShown, `Back's word drawn (${at})`).toBe(size.width >= 700);
+    // Back's word is drawn at every width (#2492): on a phone Decide later stands in a row over the pair.
+    expect(e.backWordShown, `Back's word drawn (${at})`).toBe(true);
     expect(Math.min(later.top, back.top, next.top), `the line above the buttons (${at})`).toBeGreaterThanOrEqual(e.hint.bottom - 0.5);
-    expect(Math.abs(middle(later) - middle(back)), `Decide later and Back on one line (${at})`).toBeLessThan(2);
+    if (size.width >= 700) expect(Math.abs(middle(later) - middle(back)), `Decide later and Back on one line (${at})`).toBeLessThan(2);
+    // The gallery's frame is narrower than a phone's page: there Help me choose may stand under Decide later.
+    else expect(back.top - Math.max(later.bottom, e.help!.bottom), `the quiet pair 8 px over Back (${at})`).toBeCloseTo(8, 0);
     expect(Math.abs(middle(back) - middle(next)), `Back and Next on one line (${at})`).toBeLessThan(2);
     expect(Math.abs(later.left - e.foot.left), `Decide later at the left (${at})`).toBeLessThanOrEqual(1);
     expect(Math.abs(e.foot.right - next.right), `Next at the right (${at})`).toBeLessThanOrEqual(1);

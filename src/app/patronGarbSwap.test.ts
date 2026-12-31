@@ -150,6 +150,24 @@ describe("the patron's garb swap (patronGarbSwap.ts, #727)", () => {
     expect(result.creation).toEqual(creation());
   });
 
+  // Purpose (#2686): one shield at most: garb that is a shield goes in hand while none is held, and is carried beside one.
+  it.each([
+    { held: false, inHand: ['Rush cloak'] },
+    { held: true, inHand: ['Rush taper'] },
+  ])('gives a shield as garb with a shield in hand: $held', async ({ held, inHand }) => {
+    await setUp();
+    await heronGarbThenMother();
+    const cloak = setting.items.find((e) => e.packEntryId === 'ex-garb-cloak')!;
+    cloak.data = { ...cloak.data, slot: 'shield' };
+    if (held) {
+      const own = await put('ex-garb-taper', 1, 'bought');
+      Object.assign(world.tables.inventory_lines.find((l) => l.id === own)!, { equipped: true, item_data: { slot: 'shield' } });
+    }
+    expect((await swap()).ok).toBe(true);
+    expect(world.tables.inventory_lines.filter((l) => l.actor_id === tam.id && l.equipped).map((l) => l.name)).toEqual(inHand);
+    expect(countOf('Rush cloak')).toBe(1);
+  });
+
   // Purpose (#1986): old garb the Gear step still owed the pack is owed no more, so it never comes in beside the new one;
   // what else is owed stays.
   it("drops the old patron's garb that had not gone in yet", async () => {

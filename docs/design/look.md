@@ -37,7 +37,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
-## Color ◻ (std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
+## Color (◻ in creation, at level up and in a town; std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
 Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. **The three-dots menu** takes the same colors, not red (std-37): amber Rest, Camp, Advance time, Timers · plum Grant XP, Split party, Hooks and rumours · coral End expedition, Exploration · End session muted. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
 
 ## The GM's Scene, right column

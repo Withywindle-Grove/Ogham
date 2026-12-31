@@ -2,7 +2,7 @@
 // the top of New campaign's last step, with nothing picked. The tile has the red edge and the glow until none is left.
 import { useId, type ReactNode } from 'react';
 import type { RuleLeft } from '../modules/library/leftToPick.ts';
-import { RulesTile } from '../ui/ruleRows.tsx';
+import { RuleGroupTile } from '../ui/ruleRows.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 
 /** The group: a row for each rule asked here. `left` keeps the edge and the glow. Nothing is drawn with no rows. */
@@ -14,7 +14,7 @@ export function PickFirst({ rows, left }: { rows: readonly ReactNode[]; left: bo
       <SectionHeading level={2} id={id}>
         Pick before you start
       </SectionHeading>
-      <RulesTile glowing={left}>{rows}</RulesTile>
+      <RuleGroupTile glowing={left}>{rows}</RuleGroupTile>
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { StackedButton } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
+import { CastRiskLine, type CastRisk } from './SpellRisk.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -176,9 +177,9 @@ export function SpellSheet({
   spell: string;
   /**
    * The spell as it is ready today: `castings` its embers (null: at will), `onCast` its Cast, `reversed` true while a
-   * two-way spell's pop-up is turned. Null where the spell is only to read.
+   * two-way spell's pop-up is turned, `risk` why it may fail (#2426). Null where the spell is only to read.
    */
-  cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void } | null;
+  cast?: { kind: EmberKind; castings: CastingsLeft | null; onCast: (reversed: boolean) => void; risk?: CastRisk | null } | null;
   onClose: () => void;
   onChanged: () => void;
   /** An always-ready spell (a cantrip group at will or with uses a day): it never leaves the memory, so no ⓘ says so. */
@@ -241,7 +242,7 @@ export function SpellSheet({
         )
       }
     >
-      {(second || facts.castingNeeds) && (
+      {(second || facts.castingNeeds || cast?.risk) && (
         <>
           {second && (
             <>
@@ -261,6 +262,7 @@ export function SpellSheet({
               )}
             </p>
           )}
+          {cast?.risk && <CastRiskLine risk={cast.risk} />}
         </>
       )}
     </CastSheet>

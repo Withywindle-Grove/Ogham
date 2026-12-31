@@ -3,6 +3,8 @@
 // Built once here with invented data in the gallery; screens compose them.
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TileRule, type CampaignRule } from './CampaignRuleRow.tsx';
+import { useStackedFeet } from './Dialog.tsx';
+import { Icon } from './icons.tsx';
 import { ActionBar, ListRow, RowList, WarningSign } from './parts.tsx';
 import { GroupToggle, RuleSourceGroup, type RuleSourceRow } from './ruleRows.tsx';
 import { scrollIntoViewOwn } from './ownScroll.ts';
@@ -55,7 +57,7 @@ export interface ReviewSection {
  * The review screen (B18): one screen for the first submission, a sent-back character and the GM's review card.
  * Sections in reading order, each opening its step; overrides and broken rules marked with words and a shape;
  * flagged sections marked. The main action stays enabled; what's still needed is explained on tap. Sent back, its own
- * foot (clo-2, 22-G5; `onBack`): the count of marked parts, Back and the action; each card then keeps its own Change
+ * foot (clo-2; `onBack`), drawn as a creation step's (#2401, #2402): the count of marked parts, Back and the action; each card then keeps its own Change
  * (the card itself is read, not a button: one tab stop per card).
  */
 export function ReviewScreen({
@@ -76,7 +78,7 @@ export function ReviewScreen({
   /** On the GM's approval card (#2461): each section a row under a thin line, its title beside its lines; the heading is only spoken. */
   rows?: boolean;
   /**
-   * The sent-back foot (clo-2, frame 22-G5): given, the action sits in a foot at the end at every width, under a rule:
+   * The sent-back foot (clo-2): given, the action sits in a foot at the end at every width, under a rule:
    * how many parts the GM ticked ("1 part marked", none when none are), then Back (plain) and the action (accent).
    * Each card carries a small Change at its title's right, which opens its step (`onOpenStep`).
    */
@@ -98,6 +100,8 @@ export function ReviewScreen({
     </button>
   );
   const marked = sections.filter((s) => s.flagged).length;
+  const foot = useRef<HTMLDivElement>(null);
+  useStackedFeet(foot);
   return (
     <section className={`review${layout === 'phone' ? ' review--phone' : ''}${rows ? ' review--rows' : ''}`} aria-label={heading}>
       {!rows && (
@@ -156,10 +160,12 @@ export function ReviewScreen({
         );
       })}
       {onBack ? (
-        <div className="review__foot">
-          {marked > 0 && <p className="review__foot-state">{`${marked} ${marked === 1 ? 'part' : 'parts'} marked`}</p>}
-          <div className="review__foot-actions">
+        // The foot of a creation step (#2401): its hint, then Back and the action at one width and one height.
+        <div ref={foot} className="creation-step__foot">
+          {marked > 0 && <p className="creation-step__hint">{`${marked} ${marked === 1 ? 'part' : 'parts'} marked`}</p>}
+          <div className="dialog__actions dialog__actions--page">
             <button type="button" className="button-secondary" onClick={onBack}>
+              <Icon name="back" size={20} />
               Back
             </button>
             {main}
@@ -329,14 +335,14 @@ export function ToFinishCard({
     );
   }
   return (
-    <section className="to-finish" aria-label="To finish">
+    <section className={`to-finish${action ? ' tile-surface' : ''}`} aria-label="To finish">
       <h2 className="to-finish__title">{title}</h2>
       <ul className="to-finish__lines">
         {steps.map((step) => (
           <li key={step.id}>
             <button type="button" className="button-secondary to-finish__line" aria-label={action ? `${step.name}, ${action}` : undefined} onClick={() => onOpen(step.id)}>
               <span>{step.name}</span>
-              {action ? <span>{action}</span> : <span aria-hidden="true">›</span>}
+              {action ? <span className="to-finish__action">{action}</span> : <span aria-hidden="true">›</span>}
             </button>
           </li>
         ))}

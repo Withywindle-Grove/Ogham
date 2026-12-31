@@ -11,7 +11,7 @@
 //      number never alone on a line.
 //   3. Tiles in a row keep one height; the line's number and words are 4.5 to 1 or better on the tile.
 //   4. At 1,180 × 820 and 375 (and 1,440 for the PC frame 64-A4), light and dark: nothing runs past the screen, no target
-//      under 44 px, nothing under 14 px but the at-times line (layoutProblems), and no serious accessibility problem.
+//      under 44 px, nothing under 14 px (layoutProblems), and no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C (pp-31: the Armour class tile is approved from them).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';

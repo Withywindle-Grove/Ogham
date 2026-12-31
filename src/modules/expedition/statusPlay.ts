@@ -17,6 +17,7 @@ import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './cloc
 import type { Mode } from './modes.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
+import { DAWN_UNIT, UNTIL_DAWN } from './nightLength.ts';
 import { STATUS_TONES } from './statusLook.ts';
 import { showTimer, type StatusTimer, type TimerShown } from './statusTimer.ts';
 import { addStatusSentence, chooseRestSentence, removeStatusSentence, statusPartSentence, statusTimeSentence, stepStatusSentence } from './clockLog.ts';
@@ -124,9 +125,11 @@ function rowLevelsOf(value: unknown): StatusLevel[] | null {
 /**
  * KG-4 (P-3): a status from a secret condition that still hides a part from players: the row holds no condition id
  * while any part is hidden (#968). On such a status a secret timer is the pack's secret length, which shows players
- * no time words at all.
+ * no time words at all. One put on by a rest (Push on) shows it by its tone, which no other such row holds; with no
+ * tone in the pack the row can't tell, and the database alone refuses its player's Remove (#1273).
  */
-export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId'>): boolean => status.source === 'condition' && status.conditionId === null;
+export const fromSecretCondition = (status: Pick<CharacterStatus, 'source' | 'conditionId' | 'tone'>): boolean =>
+  status.conditionId === null && (status.source === 'condition' || (status.source === 'rest' && (status.tone ?? null) !== null));
 
 export function toCharacterStatus(row: Record<string, unknown>): CharacterStatus {
   const source = row.source === 'condition' || row.source === 'rest' ? row.source : 'typed';
@@ -293,6 +296,8 @@ export interface Condition {
   duration?: unknown;
   /** The holder sees the symbol without its time left (07 `durationHidden`, pp-16): the timer is the GM's. */
   durationHidden?: boolean;
+  /** Put on by a bad night, it ends at the character's next good night (07 `untilGoodRest`, #2425). Absent: the pack does not say so. */
+  untilGoodRest?: true;
   /** Its option is switched off (pp-4): never offered, but a status already on keeps its symbol, tone and words. */
   off?: boolean;
   /** KG-5 (P-1, P-4): the parts its pack keeps from players (`gmOnly`), as the GM reads it; absent when none. */
@@ -318,6 +323,7 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
     tone: (STATUS_TONES as readonly unknown[]).includes(data.tone) ? String(data.tone) : null,
     ...(data.duration !== undefined && data.duration !== null ? { duration: data.duration } : {}),
     ...(data.durationHidden === true ? { durationHidden: true } : {}),
+    ...(data.untilGoodRest === true ? { untilGoodRest: true as const } : {}),
     ...secretPartsOf(data),
   };
 }
@@ -420,6 +426,9 @@ export function durationChoices(units: TimeUnits): { value: DurationChoice; labe
 /** The longest timer the database takes (100 years of seconds). */
 const MAX_TIMER_SECONDS = 3153600000;
 
+/** The timer of "until dawn" (#2462). The seconds are the most it can be: the database finds the dawn (`until_dawn`). */
+const dawnTimer = (units: TimeUnits) => ({ seconds: units.day!, unit: DAWN_UNIT });
+
 /** What + Status does with a condition's length (pp-16). */
 export type LengthPlan =
   /** Set at once: a timer (a number, or a formula with no figure to ask), "until rest", or none (words). */
@@ -453,6 +462,7 @@ export function lengthPlan(condition: Pick<Condition, 'duration' | 'defaultRound
   if (!lasting) return { kind: 'chips' };
   if (figures.length > 0 || lasting.kind === 'roll') return { kind: 'ask', figures };
   if (lasting.kind === 'untilRest') return { kind: 'set', timer: null, untilRest: true };
+  if (lasting.kind === 'untilDawn') return { kind: 'set', timer: dawnTimer(units), untilRest: false };
   if (lasting.kind === 'timed') {
     const unit = durationUnit(condition.duration, units);
     if (!unit || lasting.seconds < 1 || lasting.seconds > MAX_TIMER_SECONDS) return { kind: 'chips' };
@@ -481,6 +491,7 @@ export function askedLength(condition: Pick<Condition, 'duration'>, units: TimeU
   for (const f of needs) if (answers[f] !== undefined) kept[f] = answers[f];
   const lasting = readDuration(condition.duration, units, answers.level ?? 1, answers.spellLevel ?? 1);
   const unit = durationUnit(condition.duration, units);
+  if (lasting?.kind === 'untilDawn') return { dice: null, timer: dawnTimer(units), figures: kept };
   if (!lasting || !unit) return { dice: null, timer: null, figures: kept };
   if (lasting.kind === 'timed') {
     const ok = lasting.seconds >= 1 && lasting.seconds <= MAX_TIMER_SECONDS;
@@ -497,6 +508,8 @@ const FIGURE_WORDS: Record<keyof LengthFigures, string> = { level: "the caster's
 /** The ask's labels (64-C4): "Caster's level", "Spell's level". */
 export const FIGURE_LABEL: Record<DurationFigure, string> = { level: "Caster's level", spellLevel: "Spell's level" };
 
+const sentenceOf = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}`;
+
 const unitPlural = (unit: string) => `${unit}s`;
 
 /**
@@ -508,7 +521,7 @@ export function lengthSentence(duration: unknown, units: TimeUnits): string | nu
   const unit = durationUnit(duration, units);
   if (!unit) return null;
   const own = textOrNull(duration.text);
-  if (own) return `${own.charAt(0).toUpperCase()}${own.slice(1)}${/[.!?]$/.test(own) ? '' : '.'}`;
+  if (own) return sentenceOf(own);
   const formula = textOrNull(duration.formula);
   if (formula) {
     const plain = formula.replace(/\s+/g, ' ').trim();
@@ -552,7 +565,8 @@ export function lengthWords(status: CharacterStatus, secrets: ReadonlyMap<string
 export function conditionLengthWords(status: Pick<CharacterStatus, 'conditionId'>, conditions: readonly Condition[], units: TimeUnits): string | null {
   const condition = status.conditionId ? conditions.find((c) => c.id === status.conditionId) : undefined;
   const lasting = condition?.duration !== undefined ? readDuration(condition.duration, units) : null;
-  return lasting?.kind === 'words' ? `Lasts ${lasting.text}${/[.!?]$/.test(lasting.text) ? '' : '.'}` : null;
+  if (lasting?.kind === 'stays') return lasting.text && sentenceOf(lasting.text);
+  return lasting?.kind === 'words' ? sentenceOf(`Lasts ${lasting.text}`) : null;
 }
 
 /**
@@ -570,6 +584,7 @@ export function ownTimeWords(condition: Pick<Condition, 'duration' | 'defaultRou
   }
   if (plan.kind === 'set') {
     if (plan.untilRest) return 'until rest';
+    if (plan.timer?.unit === DAWN_UNIT) return UNTIL_DAWN;
     const span = plan.timer ? inUnit(plan.timer.seconds, plan.timer.unit, units) : null;
     if (span) return plural(span.value, span.unit);
     const lasting = readDuration(condition.duration, units);
@@ -677,6 +692,7 @@ export function statusTime(
     return { shown: { left: null, fillPercent: null, hiddenFromViewer: true }, words: "Time left is the GM's", ends: 'Ends when its time is up. Only the GM sees how long.' };
   }
   const shown = showTimer(timer, units, viewer);
+  if (timer.unit === DAWN_UNIT && timer.remaining > 0) return { shown, words: `${UNTIL_DAWN}${timer.secret && hiddenNote ? ', hidden from players' : ''}`, ends: 'Ends at dawn.' };
   const left = shown.left ?? inUnit(timer.remaining, 'minute', units);
   const words = left ? `${plural(left.value, left.unit)} left` : null;
   return { shown, words: `${words ?? 'Ending'}${timer.secret && hiddenNote ? ', hidden from players' : ''}`, ends: left && left.value > 0 ? `Ends in ${plural(left.value, left.unit)}.` : 'Ends with the next move of the clock.' };
@@ -811,6 +827,15 @@ type Character = { id: string; campaignId: string; ownerUserId: string | null };
 /** 03 "Add or remove a status on a character", the remove half (and Step up / down): the GM, or the player for their own character (or hireling). */
 export const mayChangeStatus = (user: CurrentUser, character: Character) =>
   isGm(user, character.campaignId) || (isMember(user, character.campaignId) && character.ownerUserId === user.id);
+
+/** A status about to end: whose it is, and whether it is the GM's alone to end. */
+type StatusEndTarget = Character & { gmEnds: boolean };
+
+/**
+ * Ending a status (Remove, or a step down from its first level): who may change it, but one whose secret condition
+ * still hides a part from players is the GM's alone to end (kpgc-2). The database refuses it too.
+ */
+export const mayEndStatus = (user: CurrentUser, target: StatusEndTarget) => mayChangeStatus(user, target) && (!target.gmEnds || isGm(user, target.campaignId));
 
 /** What adding a status is about: whose characters, and whether its timer is secret (the GM's only). */
 export interface StatusTarget {
@@ -965,8 +990,8 @@ const seenStatusVersion = (status: CharacterStatus, meta?: { seenVersion?: numbe
 export const removeStatus = defineCommand({
   name: 'status.remove',
   describe: removeStatusSentence,
-  target: (input: StatusChange) => input.character,
-  allowed: mayChangeStatus,
+  target: (input: StatusChange): StatusEndTarget => ({ ...input.character, gmEnds: fromSecretCondition(input.status) }),
+  allowed: mayEndStatus,
   change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
   answered: statusAnswered,
   wrote: (input) => onStatus(input.status.id),
@@ -977,8 +1002,11 @@ export const removeStatus = defineCommand({
 export const stepStatus = defineCommand({
   name: 'status.step',
   describe: stepStatusSentence,
-  target: (input: StatusChange & { step: 1 | -1 }) => input.character,
-  allowed: mayChangeStatus,
+  target: (input: StatusChange & { step: 1 | -1 }): StatusEndTarget => ({
+    ...input.character,
+    gmEnds: input.step === -1 && (input.status.level ?? 0) <= 0 && fromSecretCondition(input.status),
+  }),
+  allowed: mayEndStatus,
   change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
   answered: statusAnswered,
   wrote: (input) => onStatus(input.status.id),

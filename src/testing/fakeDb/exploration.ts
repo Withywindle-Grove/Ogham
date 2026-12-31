@@ -7,11 +7,12 @@
 // mirrors: private.exploration_choice_of from 20261226021548_m4_1663_region_switches_and_way.sql
 // mirrors: private.way_of_place from 20270102000005_speed_2310_players_scene_plans.sql
 // mirrors: public.choose_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
-// mirrors: public.group_exploration from 20270102000290_scene_2438_outdoors.sql
-// mirrors: private.outdoors_of_place from 20270102000290_scene_2438_outdoors.sql
+// mirrors: public.group_exploration from 20270102000950_scene_2438_outdoors.sql
+// mirrors: private.outdoors_of_place from 20270102000990_scene_2432_outdoors_by_hand.sql
+// mirrors: public.mark_outdoors from 20270102000990_scene_2432_outdoors_by_hand.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';
 import { withPlaceType } from '../../modules/expedition/placePlay.ts';
-import { explorationMark, outdoorsMark, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';
+import { explorationMark, outdoorsSaid, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -74,7 +75,15 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
     return wayOfExploring({ chain, choices, method: { id: '', pace: 'day' } });
   };
 
-  const outdoorsOf = (place: Row): boolean | null => chainOf(place).map((c) => outdoorsMark(c.data)).find((mark) => mark !== null) ?? null;
+  const outdoorsOf = (place: Row, without?: unknown): boolean | null => {
+    const chain = chainOf(place);
+    const markOn = (entry: Row | undefined) => {
+      const choice = choiceOf(place, entry);
+      return choice && choice.id !== without ? ((choice.outdoors as boolean | null | undefined) ?? null) : null;
+    };
+    if (chain.length === 0) return markOn(undefined);
+    return outdoorsSaid({ chain, choices: chain.map(({ entryId, row }) => ({ entryId, way: null, overMark: false, outdoors: markOn(row) })) });
+  };
 
   return {
     choose_exploration: ({ place: placeId, way }, tag) => {
@@ -88,13 +97,32 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
       if (!row) {
         if (next === null) return { data: null, error: null };
         const at = new Date().toISOString();
-        const made: Row = { id: parts.newId(), campaign_id: place.campaign_id, place_id: place.id, way: next, over_mark: packWay !== null, undone: false, created_by: parts.me(), created_at: at, updated_at: at };
+        const made: Row = { id: parts.newId(), campaign_id: place.campaign_id, place_id: place.id, way: next, over_mark: packWay !== null, outdoors: null, undone: false, created_by: parts.me(), created_at: at, updated_at: at };
         tables.exploration_choices.push(made);
         parts.logMade(made, tag);
         return { data: { ...made }, error: null };
       }
       const overMark = next !== null && packWay !== null;
       if (row.way !== next || (next !== null && row.over_mark !== overMark)) parts.change(row, { way: next, over_mark: overMark, updated_at: new Date().toISOString() }, tag);
+      return { data: { ...row }, error: null };
+    },
+    mark_outdoors: ({ place: placeId, outdoors }, tag) => {
+      const place = tables.places.find((p) => p.id === placeId && !p.undone);
+      if (!place || !parts.isGm(place.campaign_id)) return refused("You don't have permission to do that.", '42501');
+      if (typeof outdoors !== 'boolean') return refused('Say whether the place is outdoors or indoors.');
+      const row = choiceOf(place, chainOf(place)[0]?.row);
+      const way = wayOfPlace(place);
+      const without = outdoorsOf(place, row?.id ?? null) ?? (way && way !== 'dungeon');
+      const next = outdoors === without ? null : outdoors;
+      if (!row) {
+        if (next === null) return { data: null, error: null };
+        const at = new Date().toISOString();
+        const made: Row = { id: parts.newId(), campaign_id: place.campaign_id, place_id: place.id, way: null, over_mark: false, outdoors: next, undone: false, created_by: parts.me(), created_at: at, updated_at: at };
+        tables.exploration_choices.push(made);
+        parts.logMade(made, tag);
+        return { data: { ...made }, error: null };
+      }
+      if ((row.outdoors ?? null) !== next) parts.change(row, { outdoors: next, updated_at: new Date().toISOString() }, tag);
       return { data: { ...row }, error: null };
     },
     group_exploration: ({ campaign, as_player }) => {

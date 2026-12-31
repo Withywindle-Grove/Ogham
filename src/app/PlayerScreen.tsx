@@ -111,6 +111,15 @@ const SHORT = '(max-height: 500px)';
 const gmUserIdsOf = (members: readonly { user_id: unknown; base_role: unknown }[]): Set<string> =>
   new Set(members.flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
 
+/**
+ * The ⋯ of a broken Player tab (#2694): Your characters, and Edit while the GM has not approved the character. An
+ * approved one's Edit is a pop-up of the page itself, which is what broke.
+ */
+const faultMenu = (own: NonNullable<PlayerPageData['own']>, character: { approval: string }) => ({
+  onYourCharacters: own.onYourCharacters,
+  ...(character.approval === 'approved' ? {} : { onEdit: own.onForm }),
+});
+
 // The Player screen: the campaign's tabs for one character. The Player tab is a page of its own, `PlayerPage`
 // (docs/specs/player-tab.md; page 99, approved 2026-12-22); this file reads what its parts and the other tabs share. No
 // party list and no marching order on the Player tab (ps-4). A character with spells has a Magic tab (mp-20; dec-8 B).
@@ -721,8 +730,6 @@ export function PlayerScreen({
       <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
     );
     const scene = companyOpen ? undefined : tab === 'scene' ? sceneHeader : onPage ? (tab === 'pack' ? packHeader : pageHeader) : undefined;
-    // The Scene, Player, Pack and Magic tabs have the standard look; the Log and the Company page not yet (#2479).
-    const newLook = !companyOpen && (onPage || tab === 'scene' || tab === 'magic');
     const title = tab === 'scene' ? (phone && !sceneRow ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
@@ -741,15 +748,15 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} scene={scene} newLook={newLook} alerts={alerts} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} scene={scene} newLook alerts={alerts} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
-    if (view) return <TopRow back={view.back ?? 'Players'} named onBack={onBack} menuLabel="Character options" title={scene ? character.name : (title ?? '')} logTab standard scene={scene} newLook={newLook} />;
+    if (view) return <TopRow back={view.back ?? 'Players'} named onBack={onBack} menuLabel="Character options" title={scene ? character.name : (title ?? '')} logTab standard scene={scene} newLook />;
     // Creation's standard (plan m5b-players-screens-standard A1): the title centred, ⋯ a sheet; the same bar on every tab
     // so it never jumps between them.
     // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} {...(scene ? { scene, phoneRow: { notices, urgent } } : { actions: urgent })} newLook={newLook} alerts={alerts} />;
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} {...(scene ? { scene, phoneRow: { notices, urgent } } : { actions: urgent })} newLook alerts={alerts} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
@@ -1020,7 +1027,7 @@ export function PlayerScreen({
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
           // A turn while hidden lets its kept draw go (#1187): its parts move between one column and two.
-          <KeptTab shown={current === 'player'} className={current === 'player' ? 'player__tab player__tab--page' : 'player__tab'} drawAgainOn={wide}>
+          <KeptTab shown={current === 'player'} className={current === 'player' ? 'player__tab player__tab--page' : 'player__tab'} drawAgainOn={wide} header={<PlayerPageHeader data={{ ...headerData, header: pageHeader }} {...(own ? { own: faultMenu(own, character) } : {})} />}>
           {/* The GM's flag tops the page in his view only (#329; 56-4's third pair). */}
           {view?.flag}
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the
@@ -1080,7 +1087,7 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {drawn.has('scene') && (
-          <KeptTab shown={current === 'scene' && !lineAlone}>
+          <KeptTab shown={current === 'scene' && !lineAlone} header={<PlayerPageHeader data={{ ...headerData, header: sceneHeader }} />}>
             <ScenePopUpScope.Provider value>
             {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (a request, a message from the
                 GM: the silent card, B3; No light; the weather), the marching order (their own group's after a split), then
@@ -1118,7 +1125,7 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {drawn.has('pack') && (
-          <KeptTab shown={current === 'pack' && !lineAlone} className={current === 'pack' ? 'player__tab player__tab--page' : 'player__tab'}>
+          <KeptTab shown={current === 'pack' && !lineAlone} className={current === 'pack' ? 'player__tab player__tab--page' : 'player__tab'} header={<PlayerPageHeader data={{ ...headerData, header: packHeader }} />}>
             <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
             {/* The find card stands above the page, as on the other tabs. */}
             {tabCard}

@@ -295,7 +295,9 @@ export function settleRequires<S extends RuleSource>(sources: readonly S[]): S[]
     now = before.map((source) => {
       let choices = source.choices;
       for (const rule of source.rules) {
-        if (ruleOffered(before, source, rule) || choiceOf(rule, choices) === rule.defaultChoice) continue;
+        // A rule its book leaves open is at rest only with no pick: a pick that equals its default goes too (`atDefault`).
+        const atRest = rule.noDefault ? pickedChoice(rule, choices) === undefined : choiceOf(rule, choices) === rule.defaultChoice;
+        if (atRest || ruleOffered(before, source, rule)) continue;
         choices = atDefault(rule, choices);
         moved = true;
       }

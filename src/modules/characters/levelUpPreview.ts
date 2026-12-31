@@ -32,6 +32,8 @@ export interface LevelUpPreviewInput {
   to: number;
   /** The class and the kindred as the character plays them (`characterFigures`' `klass` and `race`). */
   klass: Record<string, unknown> | null;
+  /** Every id the class goes by (`idsOfRef`): a list may name one from before a rename. Left out, the entry's own. */
+  classIds?: readonly string[];
   race: Record<string, unknown> | null;
   /** The maximum hit points now; null when the sheet has none. */
   hpMax: number | null;
@@ -92,7 +94,8 @@ export type PreviewChoice =
   | { kind: 'trait'; key: string; listId: string; name: string; count: number; sub: string }
   | { kind: 'spell'; key: string; name: string; count: number; sub: string }
   /** New level-0 spells (`known.byLevel`): named "Level 0" here; the sheet names them in the pack's own word (lv-1). */
-  | { kind: 'known'; key: string; name: string; count: number; sub: string }
+  /** `rolled`: its powers are on the class's roll table, so it says "Roll", never "Pick" or "Choose" (#2404; tsr-48). */
+  | { kind: 'known'; key: string; name: string; count: number; sub: string; rolled?: true }
   | { kind: 'expertise'; key: string; name: string; count: number; sub: string };
 
 export interface LevelUpPreview {
@@ -234,15 +237,28 @@ function garbOf(input: LevelUpPreviewInput): PreviewAbility[] {
     });
 }
 
+const learnChoice = (count: number): PreviewChoice => ({ kind: 'spell', key: 'spell', name: count === 1 ? 'Learn a spell' : `Learn ${count} spells`, count, sub: `Pick ${count} for your book` });
+const knownSub = (count: number) => `Pick ${count} more`;
+
+/**
+ * A choice of spells or known powers asking for no more than are left to pick, as creation's do (#2607; of-2, bq3-15);
+ * null with none left: the level has no such choice.
+ */
+export function choiceFrom(choice: PreviewChoice, left: number): PreviewChoice | null {
+  if (left >= choice.count) return choice;
+  if (left === 0) return null;
+  return choice.kind === 'spell' ? learnChoice(left) : { ...choice, count: left, sub: knownSub(left) };
+}
+
 function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   const { klass, from, to } = input;
-  const classId = text(klass?.id);
+  const classIds = input.classIds ?? [text(klass?.id)];
   const out: PreviewChoice[] = [];
   // A trait list's pick at this level, for this class (G-263, lu-23): one pick.
   for (const list of input.traitLists) {
     const at = traitListLevelsOf(list.data);
     if (!at || !at.atLevels.includes(to)) continue;
-    if (at.forClasses.length > 0 && !at.forClasses.includes(classId)) continue;
+    if (at.forClasses.length > 0 && !at.forClasses.some((id) => classIds.includes(id))) continue;
     const option = text(list.data.option);
     if (option && !optionSpecOn(option, input.choices)) continue;
     const size = records(list.data.entries).length;
@@ -253,7 +269,7 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   const learn = records(casting?.learnByLevel ?? casting?.knownByLevel)
     .filter((r) => r.level === to && typeof r.count === 'number' && Number.isInteger(r.count) && r.count > 0)
     .reduce((n, r) => n + (r.count as number), 0);
-  if (learn > 0) out.push({ kind: 'spell', key: 'spell', name: learn === 1 ? 'Learn a spell' : `Learn ${learn} spells`, count: learn, sub: `Pick ${learn} for your book` });
+  if (learn > 0) out.push(learnChoice(learn));
   // New cantrips (mg-3, mg-11): the known count's rise.
   const known = isRecord(casting?.known) ? casting.known : null;
   if (known && (known.option === undefined || optionSpecOn(text(known.option), input.choices))) {
@@ -263,7 +279,7 @@ function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
     };
     const more = count(to) - count(from);
     const at = typeof known.listLevel === 'number' && Number.isInteger(known.listLevel) && known.listLevel >= 0 ? known.listLevel : 0;
-    if (more > 0) out.push({ kind: 'known', key: 'known', name: `Level ${at}`, count: more, sub: `Pick ${more} more` });
+    if (more > 0) out.push({ kind: 'known', key: 'known', name: `Level ${at}`, count: more, sub: knownSub(more) });
   }
   // Expertise points (G-208).
   const rule = pointsRule(klass);

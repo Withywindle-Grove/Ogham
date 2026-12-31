@@ -21,7 +21,16 @@ describe('a place outdoors or indoors (#2438)', () => {
   // table, src/testing/scenarios/outdoors.scenario.ts), on the GM's device, which reads the marks itself.
   it.each(OUTDOORS_CASES.map((c) => [c.what, c] as const))('%s', (_what, { chain, sky }) => {
     const places = outdoorsPlaces(chain, (i) => `p${i}`).map((data) => place(String(data.id), data));
-    expect(skyOf({ chain: places, way: wayAt(places) })).toBe(sky);
+    const choices = chain.flatMap(({ gm: outdoors }, i): WayChoice[] => (outdoors === undefined ? [] : [{ entryId: `p${i}`, way: null, overMark: false, outdoors }]));
+    expect(skyOf({ chain: places, choices, way: wayAt(places, choices) })).toBe(sky);
+  });
+
+  // Purpose: the GM's mark (#2432) is found under the id the place had before its pack renamed it; a choice that holds a
+  // way alone is no mark, and the pack's mark holds.
+  it("finds the GM's mark under the place's old id, and takes a way alone for no mark", () => {
+    const yard = { ...place('yard', { exploration: 'dungeon', outdoors: true }), oldIds: ['court'] };
+    expect(skyOf({ chain: [yard], choices: [{ entryId: 'court', way: null, overMark: false, outdoors: false }], way: 'dungeon' })).toBe('dungeon');
+    expect(skyOf({ chain: [yard], choices: [{ entryId: 'yard', way: 'dungeon', overMark: true }], way: 'dungeon' })).toBe('wilderness');
   });
 
   // Purpose: the database's answer is taken as it is, over any mark in the chain.
@@ -31,8 +40,12 @@ describe('a place outdoors or indoors (#2438)', () => {
   });
 
   // Purpose: for the dark and a day's travel a mark outdoors counts and one indoors doesn't: a lit inn is not dark, and a
-  // party that starts the day in it travels through the day's weather.
-  it('for the dark and the travel only a Dungeon asks', () => {
+  // party that starts the day in it travels through the day's weather. A typed place has no way of its own (null): marked
+  // outdoors (#2432) it is not dark; else its method still says the way.
+  it('for the dark and the travel only a Dungeon asks, or a place with no way', () => {
+    expect(wayInTheOpen<WayOfExploring | null>(null, 'wilderness')).toBe('wilderness');
+    expect(wayInTheOpen<WayOfExploring | null>(null, 'dungeon')).toBeNull();
+    expect(wayInTheOpen<WayOfExploring | null>(null, null)).toBeNull();
     expect(wayInTheOpen('dungeon', 'wilderness')).toBe('wilderness');
     expect(wayInTheOpen('dungeon', 'dungeon')).toBe('dungeon');
     expect(wayInTheOpen('wilderness', 'dungeon')).toBe('wilderness');

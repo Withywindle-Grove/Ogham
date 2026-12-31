@@ -400,6 +400,14 @@ describe('a day-by-day mode from a pack', () => {
     expect(mist.prompts.find((p) => p.kind === 'weather')).toMatchObject({ kind: 'weather', tableId: 'step-weather-wet' });
   });
 
+  // Purpose (#2432): a special season that borrows a season with no table of its own takes the table of any season, as that
+  // season itself does in the calendar.
+  it('a special season borrows the weather of a season that has only the table of any season', () => {
+    const rules = { ...roam.rules, specialSeasons: [{ id: 'dusk', name: 'Dusk', weatherTableId: null, weatherFrom: 'midwinter', encounterSwap: null, effects: null }] };
+    const dusk = nextStep({ ...roam, rules, situation: { ...roam.situation, season: 'wet', specialSeasons: ['dusk'] } })!;
+    expect(dusk.prompts.find((p) => p.kind === 'weather')).toMatchObject({ kind: 'weather', tableId: 'weather-any' });
+  });
+
   it('weather: the step’s table by season wins, then the rules set’s by season; with its option off, the weather step is skipped entirely', () => {
     expect(nextStep({ ...roam, situation: { ...roam.situation, season: 'wet' } })!.prompts[0]).toMatchObject({ kind: 'weather', tableId: 'step-weather-wet', season: 'wet' });
     expect(nextStep({ ...roam, situation: { ...roam.situation, season: 'midwinter' } })!.prompts[0]).toMatchObject({ tableId: 'weather-any' });

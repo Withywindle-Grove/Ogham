@@ -35,7 +35,14 @@ function joinedWeather(below: Fields, above: Fields): Fields {
   };
 }
 
-/** The seasons, the special seasons and the weather block as written, joined across the rules sets, lowest first. */
+/** Whether the rules set's own `gmOnly` list names that section: players' devices then never get it (07, GM-only sections). */
+const keptFromPlayers = (set: Fields, section: string) => Array.isArray(set.gmOnly) && set.gmOnly.includes(section);
+
+/**
+ * The seasons, the special seasons and the weather block as written, joined across the rules sets, lowest first. Special
+ * seasons that a pack keeps from players are left out, on the GM's device too: the one that is on is kept in the
+ * campaign's settings, which every member's device reads, so putting one on would give its id away (hard rule 5).
+ */
 export function joinedRules(rulesSets: readonly Fields[]): { seasons: unknown[]; specialSeasons: unknown[]; weather: Fields | null } {
   const joined = { seasons: [] as unknown[], specialSeasons: [] as unknown[], weather: null as Fields | null };
   const below = new Set<string>();
@@ -43,6 +50,7 @@ export function joinedRules(rulesSets: readonly Fields[]): { seasons: unknown[];
     const joins = below.has(words(set.extends));
     for (const list of ['seasons', 'specialSeasons'] as const) {
       const said = set[list];
+      if (list === 'specialSeasons' && keptFromPlayers(set, list)) continue;
       if (Array.isArray(said) && said.length > 0) joined[list] = joins ? joinedById(joined[list], said) : said;
     }
     if (isRecord(set.weather)) joined.weather = joins && joined.weather ? joinedWeather(joined.weather, set.weather) : set.weather;

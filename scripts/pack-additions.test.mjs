@@ -372,6 +372,25 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(pack)).toEqual(expect.arrayContaining([expect.stringMatching(/skills.pool should be a list like/), expect.stringMatching(/skills.cap should be a whole number/)]));
   });
 
+  it('says once for a class at which levels its armour class is counted twice, as the app counts it', () => {
+    // Purpose (#2582): a class whose level rows give `armourClass` and a non-zero `acBonus` in force at the same level is
+    // named with the levels; a row without `armourClass` keeps the last one below it, as the app reads it. A class with
+    // one of the two, a bonus before the first armour class, a bonus of 0, and the class's own `acBonus` outside the
+    // rows give no note.
+    const notesOf = (progression, extra = {}) => {
+      const pack = good();
+      Object.assign(pack.classes[0], { progression, ...extra });
+      return additionNotes(pack).filter((n) => /adds the two/.test(n));
+    };
+    expect(notesOf([{ level: 1, armourClass: 11, acBonus: 1 }, { level: 2, acBonus: 2 }, { level: 3, armourClass: 13 }])).toEqual([
+      'classes: "reed-singer": progression gives both armourClass and acBonus in the rows of level 1, 2, and the app adds the two; if they are the same gain, take acBonus out.',
+    ]);
+    expect(notesOf([{ level: 1, armourClass: 11 }, { level: 2, armourClass: 12 }])).toEqual([]);
+    expect(notesOf([{ level: 1, acBonus: 1 }, { level: 2, acBonus: 2 }])).toEqual([]);
+    expect(notesOf([{ level: 1, acBonus: 1 }, { level: 2, armourClass: 12, acBonus: 0 }])).toEqual([]);
+    expect(notesOf([{ level: 1, armourClass: 11 }], { acBonus: 1 })).toEqual([]);
+  });
+
   it("checks a class's skills.notes: a map keyed like names and byLevel, or the older single line", () => {
     // Purpose: a converter that writes skill words the wrong way, or keys one to a skill the class lacks, is told so (G-210, R3-13).
     const pack = good();
@@ -429,6 +448,17 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     ]));
     pack.statBlocks[0].variants.pop();
     expect(additionNotes(pack)).toEqual(expect.arrayContaining([expect.stringMatching(/field "AC" still lists one value per size/)]));
+  });
+
+  // Purpose (#2425): the app reads only true, so a word there would leave a bad night's condition on with nobody told.
+  it("checks that a condition's untilGoodRest is true or false", () => {
+    const notesFor = (untilGoodRest) => {
+      const pack = good();
+      pack.conditions[0].untilGoodRest = untilGoodRest;
+      return formatNotes(pack).filter((n) => n.includes('untilGoodRest'));
+    };
+    expect([notesFor(true), notesFor(false)]).toEqual([[], []]);
+    expect(notesFor('yes')).toEqual([expect.stringMatching(/"bog-sick": untilGoodRest is true or false/)]);
   });
 
   it('checks locations and top-level panels in a rules pack', () => {

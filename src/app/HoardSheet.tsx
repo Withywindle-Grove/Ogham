@@ -157,7 +157,8 @@ export function useHoards({
   from?: ReadFrom | null;
   /** The expedition's step on the clock, for "Sent to Wren, turn 3." (TR1); null: the line names no turn. */
   turns?: TurnClock | null;
-  onEdit: (piece: Piece) => void;
+  /** Opens Edit piece, on the line of the hoard that players see (#2673); false when it says why not, and the sheet stays. */
+  onEdit: (piece: Piece) => boolean;
   onChanged: () => void;
 }) {
   const show = useToast();
@@ -357,8 +358,7 @@ export function useHoards({
             onSendAll={givable.length > 0 ? () => void send(null, givable.map((stack) => ({ stack, qty: stack.left }))) : null}
             onSend={(s) => setOpen({ piece, send: s.eventId })}
             onEdit={() => {
-              setOpen(null);
-              onEdit(piece);
+              if (onEdit(piece)) setOpen(null);
             }}
             onClose={close}
           />

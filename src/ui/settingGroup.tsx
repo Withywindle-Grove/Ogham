@@ -18,7 +18,7 @@ import type { PickMember, SupplementItem } from '../modules/library/supplementLi
 import type { SupplementPart } from '../modules/library/supplementParts.ts';
 import { Dialog } from './Dialog.tsx';
 import { InfoButton, Switch, WarningLine } from './parts.tsx';
-import { GroupToggle, PartRows, PickListRow, ROW_GLOW, RulesTile, useRowGlow, type PickChange } from './ruleRows.tsx';
+import { GroupToggle, PartRows, PickListRow, ROW_GLOW, RuleGroupTile, useRowGlow, type PickChange } from './ruleRows.tsx';
 import { SectionHeading } from './SectionHeading.tsx';
 import './settingGroup.css';
 
@@ -206,9 +206,9 @@ export function SettingGroup({
       </div>
       {top}
       {empty ? null : ownTile ? (
-        <RulesTile>
+        <RuleGroupTile>
           <div className="setting-group">{body}</div>
-        </RulesTile>
+        </RuleGroupTile>
       ) : (
         body
       )}

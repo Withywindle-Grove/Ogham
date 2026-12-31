@@ -34,6 +34,12 @@
   cursor: pointer;
 }
 
+/* "As last seen", in the pop-up's first row (#2687, 108-2). */
+.party-stash__last-seen {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
 .party-stash__none {
   margin: 0;
   padding: var(--space-3);

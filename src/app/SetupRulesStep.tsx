@@ -34,7 +34,7 @@ import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import type { PickOf } from '../modules/library/supplementGroups.ts';
-import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RulesTile, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
+import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, RuleGroupTile, RuleSourceGroup, SupplementGroup, type RuleChoice } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
@@ -200,7 +200,8 @@ export function SetupRulesStep({
         </button>
       }
       hint={left > 0 ? `${left} still to pick` : total === 0 ? 'No rules changed' : `${total} ${total === 1 ? 'rule' : 'rules'} changed`}
-      nextLabel={busy ? 'Creating…' : 'Create campaign'}
+      nextLabel="Create campaign"
+      waitWords={busy ? 'Creating…' : undefined}
       onNext={onCreate}
       busy={busy}
     >
@@ -214,7 +215,7 @@ export function SetupRulesStep({
       )}
       {clashes.map((clash) => (
         // tf-1: every pack's choices under its name; one tap sets that choice and picks that pack for the group.
-        <RulesTile key={clash.ruleKey}>
+        <RuleGroupTile key={clash.ruleKey}>
           <RuleKeyCard
             topic={clash.topic}
             // The GM is meant to pick here: the card starts open (rc-fold, Francis 2026-11-20).
@@ -230,7 +231,7 @@ export function SetupRulesStep({
               },
             }))}
           />
-        </RulesTile>
+        </RuleGroupTile>
       ))}
       {noPacks && <p className="auth__meta">No setting rules picked, so there are no optional rules to choose.</p>}
       {below.map((source) => {
@@ -270,7 +271,7 @@ export function SetupRulesStep({
           return <SupplementGroup key={source.packId} title={source.name} layout={layout} ownTile startOpen top={presets} ruleRow={(item) => row(source, item.rule, supplementRow(item, source, shown))} pickRow={pickRow} onAllowPart={onAllowPart && ((part, allowed) => onAllowPart(source.packId, part, allowed))} />;
         }
         return (
-          <RulesTile key={source.packId}>
+          <RuleGroupTile key={source.packId}>
             <RuleSourceGroup
               title={source.name}
               count={countLine(source.rules.length, changedCount)}
@@ -279,7 +280,7 @@ export function SetupRulesStep({
               rows={source.rules.map((rule) => ({ id: rule.id, changed: isChanged(rule, source.choices), row: row(source, rule) }))}
               top={presets}
             />
-          </RulesTile>
+          </RuleGroupTile>
         );
       })}
       {preview && (
@@ -298,7 +299,7 @@ export function SetupRulesStep({
       )}
       {encumbrance && (
         <section className="new-campaign__options" aria-label="For the whole campaign">
-          <RulesTile>
+          <RuleGroupTile>
             <RuleRow
               name="Encumbrance"
               about={encumbrance.about}
@@ -308,7 +309,7 @@ export function SetupRulesStep({
               defaultChoice={encumbrance.defaultChoice}
               onChoose={encumbrance.onChoose}
             />
-          </RulesTile>
+          </RuleGroupTile>
         </section>
       )}
     </CreationStep>

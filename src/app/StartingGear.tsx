@@ -81,7 +81,8 @@ import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem } from './AddItem.tsx';
-import { bundleOf, copyOf, forSale } from './itemCopy.ts';
+import { forSale } from '../modules/library/forSale.ts';
+import { bundleOf, copyOf } from './itemCopy.ts';
 import { garb, garbDue, give, idsOnce, notBoughtWords, picks as picksTo, putBack, take, trinket as trinketTo } from './gearChanges.ts';
 import { gearOf } from './gearOf.ts';
 import { packWith, type OwedGroup, type Rec } from './gearOwed.ts';
@@ -92,7 +93,8 @@ import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarn
 import { LoadSummary } from './LoadSummary.tsx';
 import { hasLoadSheet, LoadSheet } from './packPage/LoadSheet.tsx';
 import { registry } from './services.ts';
-import { ApprovalFold, AVERAGE_LINE, AverageStepper, CreationStep, DetailRow, EntryPanel, FoldedGroup, PickGroup, PickRow, PickTableSheet, RolledPicks, RollSequence, type BookTapRow, type LongTable, type RolledPick, type RollSequenceRow } from '../ui/creation.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
+import { ApprovalFold, AverageStepper, CreationStep, DetailRow, DetailTiles, EntryPanel, FoldedGroup, PickGroup, PickRow, PickTableSheet, RolledPicks, RollSequence, type BookTapRow, type LongTable, type RolledPick, type RollSequenceRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { fromLabel, LONG_ROWS, rowBands, trinketName, trinketOf, typedRow } from '../modules/characters/kindredTables.ts';
@@ -407,7 +409,7 @@ export function StartingGear({
         const said = [...check.blocked, ...check.warnings.map((w) => w.message || 'Your setting warns about this.'), ...(check.stopsCasting ? [check.stopsCasting.reason] : [])];
         return said.length > 0 ? said.join(' ') : null;
       },
-      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), hands: handsOn, container: hasBackpack !== null },
+      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), shield: mine.some((l) => l.equipped && l.details.slot === 'shield'), hands: handsOn, container: hasBackpack !== null },
     );
   }
   /**
@@ -768,12 +770,24 @@ export function StartingGear({
       <span>{!moneyRoll ? `Spent: ${show(spent)}` : moneyNow === null ? 'Type your starting money to see what’s left.' : left >= 0 ? `${show(left)} to spend` : `Short by ${show(-left)}`}</span>
     </p>
   );
-  // The tally (cr-14): the money (on Gear only without a coin roll), Undo last, and the load with its tier, live.
-  const tallyOf = (withMoney: boolean) => (
-    <div className="gear-tally">
-      {withMoney && moneyLine}
-      {refunds && lastBought && (
-        <>
+  // The load, live, with its tier, then Undo last (106-4a): a tile right of the starting coin, under it on a phone. The
+  // money stands in it only without a coin roll. Nothing to say, no tile.
+  const loadShown = load.mode !== 'none';
+  const undoShown = refunds && lastBought !== null;
+  const loadTile = (loadShown || undoShown || !moneyRoll) && (
+    <div className="gear-tile gear-tally tile-surface" {...(loadShown ? { role: 'group', 'aria-labelledby': `${id}-load` } : {})}>
+      {loadShown && <SmallName id={`${id}-load`}>Load</SmallName>}
+      {!moneyRoll && moneyLine}
+      {loadShown && (
+        <div className="gear-tally__load">
+          {/* A tap on the burden opens Load to read (#1885), or its levels by armour and with two bands (d5-19; frame M2h).
+              The GM's switch, only when set (ca-1, frames 59-1 and 59-2): "the GM's call", and what the rules suggest
+              when they differ; no Switch button here. With none set, the tally reads as before (C-D4). */}
+          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp popUp={hasLoadSheet(load) ? (close) => <LoadSheet load={load} rules={rules} things={readLoadThings(carried)} setting={setting} onClose={close} /> : undefined} {...(load.mode === 'armour' && treasureSwitch !== null ? { treasure: { gmSwitch: treasureSwitch, onSwitch: null } } : {})} />
+        </div>
+      )}
+      {undoShown && (
+        <div className="gear-tally__undo">
           <button type="button" className="button-secondary button-secondary--small" onClick={undoLast}>
             Undo last
           </button>
@@ -782,19 +796,10 @@ export function StartingGear({
           <p className="gear-tally__last">
             {kitOf(lastBought) ? 'Last taken' : 'Last bought'}: {lastBought.label}
           </p>
-        </>
-      )}
-      {load.mode !== 'none' && (
-        <div className="gear-tally__load">
-          {/* A tap on the burden opens Load to read (#1885), or its levels by armour and with two bands (d5-19; frame M2h).
-              The GM's switch, only when set (ca-1, frames 59-1 and 59-2): "the GM's call", and what the rules suggest
-              when they differ; no Switch button here. With none set, the tally reads as before (C-D4). */}
-          <LoadSummary load={load} rules={rules} from={setting.encumbranceFrom} levelsPopUp popUp={hasLoadSheet(load) ? (close) => <LoadSheet load={load} rules={rules} things={readLoadThings(carried)} setting={setting} onClose={close} /> : undefined} {...(load.mode === 'armour' && treasureSwitch !== null ? { treasure: { gmSwitch: treasureSwitch, onSwitch: null } } : {})} />
         </div>
       )}
     </div>
   );
-  const tally = tallyOf(!moneyRoll);
 
   // Browse the shop: the Add item sheet, creation variant (06; mockup creation/06 §2).
   if (shopping) {
@@ -850,6 +855,7 @@ export function StartingGear({
     const notes = pieces.filter((p) => p.why).map((p) => `${p.name} goes ${backpack ? `in ${withThe(backpack.toLowerCase())}` : 'in the pack'}: ${p.why}`);
     const weight = weightWords(pieces.map((p) => weighed(p.item, p.qty)), mode);
     const note = kitNote(kit);
+    const taken = takenOf(kit);
     const headings = [
       ...(blurbOf(kit.data) ? [{ label: 'About', text: blurbOf(kit.data) }] : []),
       // The kit's notes, right after About (cl-5, cl-14; frame 63-B2).
@@ -857,12 +863,12 @@ export function StartingGear({
       ...kitGroups(pieces, backpack).map((g) => ({ label: g.name, text: g.pieces.map((p) => (p.qty > 1 ? `${p.name} ×${p.qty}` : p.name)).join(', ') })),
       ...(notes.length > 0 ? [{ label: 'Why', text: notes.join(' ') }] : []),
       ...(typeof kit.data.classItems === 'string' && kit.data.classItems.trim() ? [{ label: 'Also', text: kit.data.classItems.trim() }] : []),
-      { label: 'Cost', text: price ? show(price) : 'Free' },
+      // The price is on the button (std-18); a kit already taken, or a free one, has no price there.
+      ...(price && !taken ? [] : [{ label: 'Cost', text: price ? show(price) : 'Free' }]),
       ...(weight ? [{ label: 'Weight', text: weight }] : []),
     ];
     // Each roll with what it gave and its own Change (Francis, retest 2, 2026-11-07): Change reopens the sequence at
     // that roll only. Before the kit is taken, each roll with its die, nothing to change.
-    const taken = takenOf(kit);
     const changeable = !!taken && refunds && taken.lines.length > 0;
     const all = kitRolls(kit.data, ctx);
     const kept = rollPicks[kit.packEntryId] ?? taken?.picks ?? [];
@@ -882,6 +888,7 @@ export function StartingGear({
         headings={headings}
         extra={<RolledPicks label={rolls.length > 0 ? 'Rolled at the table' : 'You choose'} picks={rolledPicks} />}
         picked={!!taken}
+        price={price ? show(price) : undefined}
         onPick={() => {
           tapKit(kit);
           setOpened(null);
@@ -915,7 +922,7 @@ export function StartingGear({
         <PickRow
           name={kit.name}
           blurb={gave || line}
-          // Its price at the right of the blurb's first line (cs-22, 21-F1); none, never "Free", when it has no price (follow-up E, nit 3).
+          // Its price in the button (106-4a; Francis, 2026-12-28); a free kit keeps "Pick".
           price={price ? show(price) : undefined}
           fit={[...(weight ? [{ text: weight }] : []), ...carried.map((p) => ({ text: cantUseWords(p), warn: true })), ...(specialKits ? [{ text: SPECIAL_NOTE, warn: true }] : [])]}
           // Once taken, the kit's notes under its lines, led by "Note:" in ink (cl-5, cl-14; frame 63-B1).
@@ -1111,7 +1118,7 @@ export function StartingGear({
           </p>
         ))}
         {fromSetting.length > 0 && (
-        <FoldedGroup label="Given to every character" note={foldNote(fromSetting)}>
+        <FoldedGroup tile label="Given to every character" note={foldNote(fromSetting)}>
           {fromSetting.map(({ entry, qty }) => (
             <PickRow
               key={entry.packEntryId}
@@ -1126,7 +1133,7 @@ export function StartingGear({
         </FoldedGroup>
         )}
         {fromKindred.length > 0 && (
-        <FoldedGroup label="From your kindred" note={foldNote(fromKindred)}>
+        <FoldedGroup tile label="From your kindred" note={foldNote(fromKindred)}>
           {fromKindred.map(({ entry, qty }) => (
             <PickRow
               key={`kindred:${entry.packEntryId}`}
@@ -1142,7 +1149,7 @@ export function StartingGear({
         </FoldedGroup>
         )}
         {patronGarb && fromPatron.length > 0 && (
-        <FoldedGroup label={`From ${patronGarb.name}`} note={foldNote(fromPatron)}>
+        <FoldedGroup tile label={`From ${patronGarb.name}`} note={foldNote(fromPatron)}>
           {fromPatron.map(({ entry, qty }) => (
             <PickRow
               key={`patron:${entry.packEntryId}`}
@@ -1159,9 +1166,9 @@ export function StartingGear({
         )}
       </PickGroup>
     ) : null;
-  // The coin's sum after what is spent (cs-22, cs-44): ", 22 gp spent: 78 gp left"; over the coin, ", 22 gp spent: 2 gp
+  // The coin's sum after what is spent (cs-22, cs-44): "22 gp spent: 78 gp left"; over the coin, "22 gp spent: 2 gp
   // over." (never "0 left", never a negative); nothing spent, nothing more.
-  const spentWords = spent === 0 || moneyNow === null ? '' : left >= 0 ? `, ${show(spent)} spent: ${show(left)} left` : `, ${show(spent)} spent: ${show(-left)} over.`;
+  const spentWords = spent === 0 || moneyNow === null ? '' : `${show(spent)} spent: ${left >= 0 ? `${show(left)} left` : `${show(-left)} over.`}`;
   return (
     <CreationStep
       title={title}
@@ -1185,24 +1192,25 @@ export function StartingGear({
       unchanged={gearSignature(record, { shown: moneyShown, usual: isUsual }) === openedWith}
       onNext={() => void next()}
     >
+      <div className="gear-step">
+      <div className="gear-pair">
       {moneyRoll && (
-        // Starting coin first (final drafts D, mockup creation/final/05): the Roll row (the pack's dice and multiplier,
-        // "Roll 3d6 × 10 for starting coin at the table, then enter it."; Design, gallery review of #555), then the
-        // average stepper at a value the dice can make, stepping by the roll's multiplier: untouched, "Average" (A3,
-        // dec-10 A), as hit points; touched, the line reads as a sentence.
-        // Under its own sub-heading, the Roll row only the act (cs-22, picture 21-F1); the sum under the stepper says
-        // what is left once something is spent ("120 rolled, 14 spent: 106 left"), the step's one place for it.
-        <PickGroup title="Starting coin">
-        <div className="gear-coin-block">
+        // Starting coin first (final drafts D; 106-4a): a tile with the Roll row (the pack's dice and multiplier), then
+        // the average stepper at a value the dice can make, stepping by the roll's multiplier. No word says that it
+        // starts at the average (std-25), only to a screen reader; the sum under it says what is left once something is
+        // spent ("120 rolled, 14 gp spent: 106 gp left"), the step's one place for it.
+        <div className="gear-tile tile-surface" role="group" aria-labelledby={`${id}-coin`}>
+          <SmallName id={`${id}-coin`}>Starting coin</SmallName>
           <RollRow die={dieOf(moneyRoll)}>{`Roll ${diceWithoutCoin(moneyRoll)}, then enter it.`}</RollRow>
-          <div className={`gear-coin${coinOutside ? ' gear-coin--warn' : ''}${problem && moneyNow !== null ? ' gear-coin--over' : ''}`}>
+          <div className={`gear-coin${problem && moneyNow !== null ? ' gear-coin--over' : ''}`}>
             <AverageStepper
               id={`${id}-money`}
               label="Starting coin"
               text={moneyShown}
               touched={!isUsual || usual === null}
-              untouchedLine={spent > 0 && moneyNow !== null ? `${AVERAGE_LINE}${spentWords}` : AVERAGE_LINE}
-              caption={moneyNow === null ? 'Type what you rolled.' : `${moneyNow} rolled${spentWords}`}
+              unsaid
+              untouchedLine={spentWords}
+              caption={moneyNow === null ? 'Type what you rolled.' : `${moneyNow} rolled${spentWords ? `, ${spentWords}` : ''}`}
               onChange={setCoin}
               onStep={stepCoin}
               wide
@@ -1217,19 +1225,21 @@ export function StartingGear({
           )}
           {extraMoney > 0 && <p className="creation-group__line">{`Your picks add ${extraMoney} ${unit.key}.`}</p>}
         </div>
-        </PickGroup>
       )}
+      {loadTile}
+      </div>
       {somethingToChoose && (
         // How many kits may be taken (07 `creation.kits.pick`, 1 when the pack doesn't say), only with kits to take.
         <PickGroup title={kits.length > 0 ? `To choose (pick ${kitsAllowed})` : 'To choose'}>
           {/* A class with no kit of its own: every kit needs the GM's approval, so all fold (Francis, retest 2). */}
           {specialKits ? (
             <ApprovalFold count={kits.length} more={false} holdsPick={kitsTaken > 0}>
-              {kits.map(kitRow)}
+              <div className="gear-kits">{kits.map(kitRow)}</div>
             </ApprovalFold>
           ) : (
-            kits.map(kitRow)
+            kits.length > 0 && <div className="gear-kits">{kits.map(kitRow)}</div>
           )}
+          <DetailTiles>
           {gearPicks.map(({ pick, table, rows }) => {
             // of-11 (G-83): pick up to N rows, fewer allowed. One row on the step, like the trinket's under it (cts-3,
             // frame TS1): the count, then what was taken by name (two lines at most); Open before anything is taken,
@@ -1259,12 +1269,11 @@ export function StartingGear({
               )}
             </>
           )}
-          {shop.length > 0 && (
-            <>
-              {/* The shop as a row (final drafts D): its own screen, opened from here. */}
-              <DetailRow label="The shop" action="Open" onOpen={() => setShopping(true)} />
-              {itemsBought.length > 0 && (
-                <ul className="starting-gear__bought" aria-label={`Bought for ${name}`}>
+          {/* The shop as a row (final drafts D): its own screen, opened from here. */}
+          {shop.length > 0 && <DetailRow label="The shop" action="Open" onOpen={() => setShopping(true)} />}
+          </DetailTiles>
+          {shop.length > 0 && itemsBought.length > 0 && (
+                <ul className="starting-gear__bought tile-surface" aria-label={`Bought for ${name}`}>
                   {/* Same-name purchases as one row (caf-1 to caf-3; frame 41-2-gear-merged): one button a row, which puts
                       back the last one bought of that name. */}
                   {boughtRows(itemsBought).map((row, index) => {
@@ -1294,12 +1303,11 @@ export function StartingGear({
                     );
                   })}
                 </ul>
-              )}
-            </>
           )}
         </PickGroup>
       )}
       {yoursAlready}
+      </div>
       {pickSheet}
       {trinketOpen && trinketTable && (
         <OneTableSheet
@@ -1312,7 +1320,6 @@ export function StartingGear({
         />
       )}
       {!somethingToChoose && given.length === 0 && <p className="creation-group__line">Your setting has no kits or shop for {className}. Next goes on with nothing to carry yet.</p>}
-      {tally}
       {panel}
       {sequence}
       {tip}

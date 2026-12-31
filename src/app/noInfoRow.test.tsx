@@ -21,7 +21,6 @@ afterEach(cleanup);
 
 const rowOf = (name: string) => screen.getByRole('checkbox', { name: `Pick ${name}` }).closest('.pick-row') as HTMLElement;
 const hasInfo = (name: string) => !!rowOf(name).querySelector('button.pick-row__body .icon');
-const keepsRoom = (name: string) => !!rowOf(name).querySelector('.pick-row__no-info .icon');
 
 // A list with no die, so no Roll line: Net mender has nothing but its name; Eel smoker has its rules.
 const [list] = traitListsOf([
@@ -39,7 +38,7 @@ const [list] = traitListsOf([
 ]);
 
 describe('cef-9 on a trait list', () => {
-  it('an entry with nothing more: no ⓘ, its room kept, Pick picks; one with rules keeps its ⓘ and opens', async () => {
+  it('an entry with nothing more: no ⓘ, Pick picks; one with rules keeps its ⓘ and opens', async () => {
     // Purpose: on a trait step the empty entry's row is not a tap for nothing, and the rest open as before.
     const onSave = vi.fn(async () => true);
     render(
@@ -49,7 +48,6 @@ describe('cef-9 on a trait list', () => {
     );
     const user = userEvent.setup();
     expect(hasInfo('Net mender')).toBe(false);
-    expect(keepsRoom('Net mender')).toBe(true);
     expect(screen.queryByRole('button', { name: /Net mender/ })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: 'Pick Net mender' }));
     expect(screen.getByRole('checkbox', { name: 'Pick Net mender' }).getAttribute('aria-checked')).toBe('true');
@@ -82,7 +80,6 @@ describe('cef-9 on Languages', () => {
       </ToastHost>,
     );
     expect(hasInfo('Heron cant')).toBe(false);
-    expect(keepsRoom('Heron cant')).toBe(true);
     expect(hasInfo('Mudtongue')).toBe(true);
     // A given tongue's entry says where it comes from, so it keeps its ⓘ.
     expect(screen.getByRole('button', { name: /Reedspeech/ }).querySelector('.icon')).not.toBeNull();

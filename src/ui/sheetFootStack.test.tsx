@@ -88,6 +88,56 @@ describe("how a foot fits its words (prt-6)", () => {
     expect(look(foot)).toBe('list');
   });
 
+  // Purpose (#2401, found in Safari at 375 px): words less than half a pixel wider than their part wrap all the same, so
+  // the foot takes 16 px; the browser's own rounding of a width that fits exactly does not.
+  it('takes 16 px for words a part of a pixel too wide, not for a rounding', () => {
+    const over = cardWith(343, [
+      [100, 80],
+      [171.9, 137],
+    ]);
+    stackFeet(over.card);
+    expect(look(over.foot)).toBe('16 px');
+    const exact = cardWith(343, [
+      [100, 80],
+      [171.515625, 137],
+    ]);
+    stackFeet(exact.card);
+    expect(look(exact.foot)).toBe('20 px');
+  });
+
+  // Purpose (#2401): a page's foot of three in two columns gives its last button the whole row, so only the first two
+  // are held to a half; the same words in three equal parts would make the list.
+  it('measures the last button of a foot in fewer columns against the whole row', () => {
+    const words: [number, number][] = [
+      [150, 120],
+      [160, 128],
+      [300, 240],
+    ];
+    const { card, foot } = cardWith(343, words);
+    // On the page: jsdom reads a style only there.
+    document.body.append(card);
+    foot.style.setProperty('--foot-columns', '2');
+    stackFeet(card);
+    expect(look(foot)).toBe('20 px');
+    card.remove();
+    const plain = cardWith(343, words);
+    stackFeet(plain.card);
+    expect(look(plain.foot)).toBe('list');
+  });
+
+  // Purpose (#2401, X1): a foot that is not in equal parts (Decide later, Back's icon and Next on a phone) is left alone.
+  it('leaves a foot alone that is not in equal parts', () => {
+    const { card, foot } = cardWith(100, [
+      [200, 160],
+      [200, 160],
+    ]);
+    document.body.append(card);
+    foot.style.display = 'flex';
+    stackFeet(card);
+    expect(look(foot)).toBe('20 px');
+    card.remove();
+  });
+
   it('goes back to a row at 20 px once the words fit again', () => {
     const { card, foot, setRoom } = cardWith(200, [
       [180, 144],

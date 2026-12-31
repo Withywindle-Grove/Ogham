@@ -229,6 +229,15 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (std-40, #2492): the name on a book's rules tile is ink, at least 4.5:1 on its pale blue, which is the info
+    // blue over the raised tile's fill: 14% in light, 24% in dark, in both of the dark theme's places.
+    it(`${theme}: ink is at least 4.5:1 on a rules tile`, () => {
+      const shares = [...tokensCss.matchAll(/--tile-rule: color-mix\(in srgb, var\(--info\) (\d+)%, var\(--tile-fill\)\);/g)].map((m) => Number(m[1]));
+      expect(shares).toEqual([14, 24, 24]);
+      const tile = theme === 'light' ? c.page! : mix(c.ink!, c.page!, 0.11);
+      expect(contrast(c.ink!, mix(c.info!, tile, shares[theme === 'light' ? 0 : 1]! / 100))).toBeGreaterThanOrEqual(4.5);
+    });
+
     // Purpose (MGT4; 104-F1, 104-G1): the headings on the open book's pale band are ink, 4.5:1, and muted words are too.
     it(`${theme}: ink and muted words are at least 4.5:1 on the open book’s band`, () => {
       expect(['ink', 'muted'].filter((fg) => contrast(c[fg]!, c['open-book-band']!) < 4.5)).toEqual([]);
@@ -546,22 +555,40 @@ function tokenPlaces(sheets: Readonly<Record<string, string>>, token: string): {
   return { defines, uses };
 }
 
-// The one named exception under 14 px (pp-24; plans/dec-15-save-bonus.md row 4; 06, Type): the at-times line's role
-// token is defined once, in tokens.css, and used in exactly one rule, the at-times line's, the Armour class tile's (a
-// Save tile has none since #2568); no component sets it inline.
-describe('the at-times line, the one exception under 14 px', () => {
-  it('--text-save-line is defined once in tokens.css and used by one rule only, .stat-tile__at-times in parts.css', () => {
-    const { defines, uses } = tokenPlaces(styles, '--text-save-line');
-    expect(defines).toEqual(['/src/ui/tokens.css :root']);
-    expect(uses).toEqual(['/src/ui/parts.css .stat-tile__at-times']);
+/** The type tokens a sheet sets to a size under 14 px, as "--text-12: 12px". */
+const smallTypeTokens = (css: string): string[] =>
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--text-[\w-]+)\s*:\s*(?:calc\(\s*)?(\d+(?:\.\d+)?)px/g)].flatMap(([, name, size]) => (Number(size) < 14 ? [`${name}: ${size}px`] : []));
+
+describe('no :has() on what a part changes while it measures', () => {
+  // Purpose: no sheet asks with `:has()` for an attribute that a part changes while it measures (ButtonRow's data-shape,
+  // RaisedTile's data-measuring and data-smallest). With such a rule, each change makes the browser work through the
+  // whole page again: two of them made the gallery take 25 s to open in place of 5, and every page of the app loaded them.
+  it('no sheet has such a rule', () => {
+    const slowRules = (css: string): string[] =>
+      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, selector]) => (/:has\(.*\[data-(shape|measuring|smallest)\b/s.test(selector!) ? [selector!.trim()] : []));
+    expect(Object.entries(styles).flatMap(([path, css]) => slowRules(css).map((s) => `${path} ${s}`))).toEqual([]);
+    // The check finds one, and leaves a comment, a plain attribute rule and another `:has()` alone.
+    const slow = ".fen-row:has(> :is([data-shape='two'], [data-shape='list'])) + .fen-tile";
+    expect(slowRules(`/* .old:has([data-shape]) {} */ ${slow} { display: block; } .fen > [data-shape='list'] + .fen-tile { gap: 0; } .fen:has(> .lantern) { gap: 0; }`)).toEqual([slow]);
+  });
+});
+
+// Nothing is under 14 px (06, Type). The one exception, the at-times line's 12 px token (pp-24), is out since #2574:
+// no sheet sets a smaller type token, and none defines, uses or sets inline the old one.
+describe('no type size under 14 px', () => {
+  it('no type token is under 14 px, and --text-save-line is nowhere', () => {
+    expect(Object.entries(styles).flatMap(([path, css]) => smallTypeTokens(css).map((t) => `${path} ${t}`))).toEqual([]);
+    expect(tokenPlaces(styles, '--text-save-line')).toEqual({ defines: [], uses: [] });
     const inline = Object.entries(screens).flatMap(([path, source]) => (source.includes('--text-save-line') ? [path] : []));
     expect(inline).toEqual([]);
+    // The check finds a small token, scaled or not, and leaves 14 px, a comment and another kind of token alone.
+    expect(smallTypeTokens(':root { --text-12: calc(12px * var(--text-scale, 1)); --text-note: 13.5px; --text-14: calc(14px * 1); /* --text-10: 10px; */ --space-3: 12px; }')).toEqual(['--text-12: 12px', '--text-note: 13.5px']);
   });
 
   it('the check finds a second use, a second definition, and leaves a comment alone', () => {
     const planted = {
       '/a.css': ':root {\n  --text-save-line: calc(12px * var(--text-scale, 1));\n}',
-      '/b.css': '/* --text-save-line is the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
+      '/b.css': '/* --text-save-line was the one exception */\n.stat-tile__at-times {\n  font-size: var(--text-save-line);\n}\n@media (min-width: 40rem) {\n  .bog-lurker__note { font-size: var(--text-save-line); }\n}',
       '/c.css': '.marsh { --text-save-line: 13px; }',
     };
     expect(tokenPlaces(planted, '--text-save-line')).toEqual({

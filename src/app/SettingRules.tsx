@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { changeCampaignSettings, SETTINGS_UNREAD_WORDS, type CampaignSettings } from '../core/campaignSettingsChange.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
@@ -24,6 +24,7 @@ import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
@@ -80,8 +81,6 @@ export function SettingRules({
   onChangeOptions?: () => void;
   /** The homebrew's "Edit character fields": opens Character fields in Rules for this campaign (N20). */
   onEditFields?: () => void;
-  /** Not read: the screen draws its own heading (#2510). GmCampaign.tsx still gives one; it goes with the next change there. */
-  heading?: ReactNode;
 }) {
   const [attached, setAttached] = useState<CampaignPack[] | null | 'error'>(null);
   // When the device's stored copy served offline (perf fix 2b): when it was saved; null online.
@@ -299,7 +298,8 @@ export function SettingRules({
     setBusy(false);
     if (!found) return setProblem(`Couldn't open ${name}. Check your connection and try again.`);
     // An option extending another (of-1) has no choice of its own: it shows on its base's row in Rules for this campaign.
-    const options = readOptions(found).filter((o) => !o.extends);
+    const inOrder = inOptionOrder(found, storedOptionOrder(library.find((pack) => pack.id === packId)?.extraMeta));
+    const options = readOptions(inOrder).filter((o) => !o.extends);
     if (options.length > 0) {
       setProblem(null);
       setPreview(null);

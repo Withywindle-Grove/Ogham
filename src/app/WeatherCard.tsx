@@ -12,13 +12,14 @@
 //     both, for everyone (the log's live updates reload it).
 // The entrant's Undo is in the toast (6 seconds); after that only the GM changes it (the sheet, logged as a correction).
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { changeCampaignSettings } from '../core/campaignSettingsChange.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, modeById, readExploration, type Mode, type SpecialSeason } from '../modules/expedition/modes.ts';
 import { campaignUnits, loadScene, type SceneState } from '../modules/expedition/play.ts';
 import { weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
 import {
@@ -28,10 +29,12 @@ import {
   loadWeather,
   loadWeatherDie,
   loadWeatherPeople,
+  specialSeasonOf,
   weatherIconOf,
   weatherRolledByOf,
   weatherTagLines,
   weatherTagParts,
+  withSpecialSeason,
   type WeatherRoll,
   type WeatherRolledBy,
 } from '../modules/expedition/weatherPlay.ts';
@@ -80,6 +83,8 @@ export type WeatherView =
       /** The one who entered it is the campaign's GM (the Weather sheet says "Rolled by the GM."). */
       enteredByGm: boolean;
       changedBy: string | null;
+      /** The GM's alone (#2432): the pack's special seasons and the one that is on; absent where the pack has none. */
+      special?: { seasons: readonly SpecialSeason[]; on: string | null };
     };
 
 /**
@@ -142,12 +147,16 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     // The weather is one for the whole party: the first group's way.
     const ways = stored ? stored.skies : await loadGroupSkies(db, campaignId);
     const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
-    const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null } });
+    // The special season that is on (#2432). One the pack no longer has (after an Update) is none: the calendar's season.
+    const seasons = exploration.specialSeasons;
+    const said = specialSeasonOf(settings);
+    const on = seasons.some((s) => s.id === said) ? said : null;
+    const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null, specialSeasons: on ? [on] : [] } });
     if (!now) return { kind: 'none' };
     const rolledBy = weatherRolledByOf(settings);
     const weather = stored ? (stored.weather.find((w) => w.period === now.period) ?? null) : await loadWeather(db, expedition.id, now.period);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null };
+    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
     if (weather) {
       const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
       return {
@@ -160,6 +169,8 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
         changedBy: weather.correctedBy ? (people.get(weather.correctedBy)?.name ?? 'The GM') : null,
       };
     }
+    // A season that this player's pack does not say: its table is not known here, and the calendar's would be another's.
+    if (!gm && said && !on) return { ...base, kind: 'unset' };
     if (now.waitingForSeason) return { ...base, kind: 'waiting' };
     if (!now.tableId) return { ...base, kind: 'unset' };
     const die = gm ? null : await loadWeatherDie(db, campaignId, now.tableId);
@@ -228,7 +239,18 @@ export function useWeatherActions(db: Db, user: CurrentUser, onChanged: () => vo
     return true;
   }
 
-  return { enter, correct };
+  /** Puts a special season on, or the calendar's season back (null): the days' tables from now on (#2432). */
+  async function putSeason(campaignId: string, id: string | null): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    const result = await changeCampaignSettings(registry, db, user, campaignId, (now) => withSpecialSeason(now, id));
+    busy.current = false;
+    onChanged();
+    if (!result.ok) show({ text: result.message, error: true });
+    return result.ok;
+  }
+
+  return { enter, correct, putSeason };
 }
 
 /** The dice as the card, the tile and the sheets say them: "1d6", "2d6". Null when the table names none. */

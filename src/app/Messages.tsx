@@ -41,10 +41,10 @@ import {
 import { BackButton, BookFacesScope, Dialog } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { WithInfo } from '../ui/WithInfo.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { LogPanel, PanelFirstRow } from './LogPanel.tsx';

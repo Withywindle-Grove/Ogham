@@ -1,12 +1,14 @@
 // The pack checker's notes for the level-up loop's shapes (spec level-up-loop, LU1; rulings lu-5 to lu-7, lu-12,
 // lu-14 to lu-19, lu-21, lu-23; 07, "Characters, XP and spells"): `xp.sources`, `xp.treasure.magical`, `xp.shares`,
 // `xp.excess`, `xp.maxOneLevelPerSession`, `levelUp.gates` (and the older `levelUp.when`, mapped), a person's
-// `mentor`, an ability's own `byLevel`, a trait list's `atLevels` without classes, and a progression row's `hpGain`.
+// `mentor`, an ability's own `byLevel`, a trait list's `atLevels` without classes
+// or with no field to ask or keep it (pack-trait-asks.mjs, #2610), and a progression row's `hpGain`.
 // Every field is optional: these are notes, never refusals. The shapes are read with the app's own reader
 // (src/modules/library/levelUpRules.ts), so the checker and the app agree on what is read.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-level-up.test.mjs with invented packs.
 import { CORE_XP_SOURCES, GATE_KINDS, XP_EXCESS, abilityLevelsOf, hpGainOf, mentorOf, readGate } from '../src/modules/library/levelUpRules.ts';
+import { traitAskNotes } from './pack-trait-asks.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -155,11 +157,11 @@ function abilityByLevelNotes(file) {
   return notes;
 }
 
-/** A trait list with `atLevels` and no `forClasses` (G-263): no class picks from it at later levels. */
+/** A trait list with `atLevels` and no `forClasses` (G-263): every class picks from it (#2621: `forTaker` in traitLists.ts, `choicesOf` in levelUpPreview.ts). */
 function traitLevelNotes(file) {
   return entriesOf(file, 'traitLists')
     .filter((t) => Array.isArray(t.atLevels) && t.forClasses === undefined)
-    .map((t) => `traitLists: "${label(t)}": atLevels with no forClasses; no class picks from it at a later level (write forClasses: [class ids]).`);
+    .map((t) => `traitLists: "${label(t)}": atLevels with no forClasses; every class picks from it at those levels (if only some classes do, write forClasses: [class ids]).`);
 }
 
 /**
@@ -183,5 +185,5 @@ export function levelUpNotes(file) {
     const where = `rulesSets: "${label(rules)}"`;
     notes.push(...xpNotes(where, rules.xp), ...gateNotes(where, rules.levelUp));
   }
-  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...traitLevelNotes(file), ...hpGainNotes(file)];
+  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...traitLevelNotes(file), ...traitAskNotes(file), ...hpGainNotes(file)];
 }

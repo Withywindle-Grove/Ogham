@@ -117,6 +117,12 @@ describe('a pick of a rule left open', () => {
     expect(rulesLeftToPick([source('Moor', rules, back)]).map((l) => l.rule.id)).toEqual(['toll']);
   });
 
+  // Purpose: a pick that equals the rule's default is a pick too, so it also goes when its parent hides the add-on.
+  it('goes when its parent hides it, also when it equals the default', () => {
+    const rules = readOptions([option('locks', {}), option('toll', { noDefault: true, requires: { locks: 'early' } })]);
+    expect(pick(source('Moor', rules, { locks: 'early', toll: 'early' }), 'locks', 'late')[0]!.next).toEqual({ locks: 'late' });
+  });
+
   // Purpose: a setting in chapters keeps the GM's pick of a hidden add-on for its parent's return, so it is not asked twice.
   it('comes back with its parent in a setting in chapters', () => {
     const rules = readOptions([option('locks', {}), option('toll', { noDefault: true, requires: { locks: 'early' } })]);

@@ -13,7 +13,7 @@ import type { Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.weather_reading and private.weather_roll_rules (supabase/migrations/20270102000380_scene_2459_weather_icon.sql)',
+  rule: 'private.weather_reading and private.weather_roll_rules (supabase/migrations/20270102000980_scene_2459_weather_icon.sql)',
   test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2459-weather-icon.test.ts',
 };
 const KNOWN = readWeather({ tables: {}, tags: WEATHER_ICON_TAGS })!.tags;

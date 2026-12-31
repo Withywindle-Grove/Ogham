@@ -21,12 +21,11 @@
 // mirrors: public.send_doors_of_levels from 20261226021632_scene_2105_doors_in_one_request.sql
 // mirrors: public.door_levels from 20261226021632_scene_2105_doors_in_one_request.sql
 // mirrors: public.set_door_state from 20261226021627_doors_1955_updates_and_own_states.sql
-import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
 import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
 import { marksNow } from '../../modules/expedition/renamedWays.ts';
 import { wayType } from '../../modules/library/routes.ts';
 import { placeInDoubt } from './bookRowShows.ts';
-import { doorAsWalls, wallsJoined } from './dungeonWalls.ts';
+import { playersWalls } from './dungeonWalls.ts';
 
 type Row = Record<string, unknown>;
 type Refusal = { message: string; code?: string };
@@ -48,8 +47,9 @@ export interface DungeonDoorTables {
   group_sights: Row[];
 }
 
-/** The two tables, which only the database's own functions (and, on a sight, Undo) write; the GM's alone to read. */
-export const DUNGEON_DOOR_TABLES: readonly string[] = ['level_door_ties', 'group_sights'];
+/** The two tables, and the players' drawings (#1863), which only the database's own functions (and, on a sight, Undo)
+ *  write; the GM's alone to read. */
+export const DUNGEON_DOOR_TABLES: readonly string[] = ['level_door_ties', 'group_sights', 'level_drawings'];
 
 /** What the stand-in gives the functions below: who asks, a repeat of a request, and how a row is written. */
 export interface DungeonDoorParts<Tag> {
@@ -247,7 +247,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     const doors = doorsOf(level).flatMap((d, i) => (!hid.has(i) && touches(d) ? [{ d, i }] : []));
     return {
       held,
-      walls: wallsJoined([...((level.walls as GridWall[] | undefined) ?? []), ...doorsOf(level).flatMap((d, i) => (hid.has(i) ? doorAsWalls(d, level) : []))].filter(touches)),
+      walls: playersWalls(level, (i) => hid.has(i), known),
       doors: doors.filter(({ d }) => d.secret !== true).map(({ d }) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
       looks: tiesRow(level) ? doors.map(({ d, i }) => ({ line: d.line, squares: d.squares, open: lookOf(level, i, groups) ?? lookOf(level, i, [null]) ?? false })) : [],
       // None: a room's number is the GM's (sfm-3, #2045).

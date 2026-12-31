@@ -1,0 +1,344 @@
+/* The creation step shell: the bar, the menu, the main column and the foot (docs/06, Creation step shell). Loaded by creation.css, in its order. Tokens only. */
+/* One centred reading column for every step, whatever is in it (mockup creation/13): room for three 212 px score tiles
+   across, so Scores is no wider than Class. */
+.creation-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: 100%;
+  /* One column that grows with the screen (Design on #555, P20: no empty sides): score tiles three across,
+     lists and running text full width (below). */
+  margin: var(--space-4) auto 0;
+}
+
+/* The help of a step in its pop-up (#2492): the card's own spaces, and its words over the card's width. */
+.dialog .help-choose__text {
+  max-inline-size: none;
+  margin: 0;
+}
+
+/* Running text fills the column, as the table or list under it does (Francis, 2026-12-28, #2376): these two carry the
+   reading measure elsewhere; a group's line and an entry's text have none of their own. */
+.creation-step .guided-instruction,
+.creation-step .help-choose__text {
+  max-inline-size: none;
+}
+
+/* A group's line in a step is often the pack's rules text: the normal reading size (#2376). */
+.creation-step .creation-group__line {
+  font-size: var(--text-16);
+}
+
+/* Race and class on a wide screen use the full width: the list beside the entry's panel (cr-10). Only they split
+   (Francis, retest 2, 2026-11-07): every other step is the one widened column. */
+.creation-step--split {
+  max-width: none;
+}
+
+/* The Scores step: the same column as every step since creation/13; the class stays for its tests. */
+
+.creation-step__bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* Creation's app bar (106-1, #2396): ← Back, the title in the middle, ⋯; no line under it. The two ends share what the
+   title leaves, so it stands in the page's middle until it is long; then it wraps, and Back and ⋯ keep their room. */
+.creation-step__bar--app {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(var(--tap), 1fr);
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.creation-step__bar--app > .creation-step__icon {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* Icons before ⋯ (#2501: Messages and the Log on the review that the GM sent back): they keep their room, and on a phone
+   the title has the row under them. */
+.creation-step__bar--actions {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+
+.creation-step__bar-actions {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+@media (max-width: 599px) {
+  .creation-step__bar--actions > .creation-step__title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* A word of the title wider than that room (a long name with Larger text on a phone; `useTitleRow`): the title has a row
+   of its own under the two, and wraps between its words (#2402). */
+.creation-step__bar--title-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.creation-step__bar--title-row > .creation-step__title {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* Only while it measures: the title as wide as its longest word. */
+.creation-step__bar--measure > .creation-step__title {
+  inline-size: min-content;
+  overflow-wrap: normal;
+}
+
+/* "From the review" and the scores line (106-1): one over the other on a phone, one line on a tablet, the words at its end. */
+.creation-step__line {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 700px) {
+  .creation-step__line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .creation-step__line > .step-counter:not(:last-child) {
+    order: 1;
+    flex: none;
+  }
+}
+
+.creation-step__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.creation-step__title--centred {
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The ⋯ in the bar: the ink colour and size of ←. */
+.creation-step__more {
+  font-size: var(--text-24);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Creation's ⋯ sheet (final draft 9): the app's menu sections, then a divider and the last row. */
+.creation-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.creation-menu > .more-menu__section + .more-menu__section,
+.creation-menu__leave {
+  padding-block-start: var(--gap);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+/* One bar in creation (final draft 9, N1): the app's top row hides while a creation step is on screen, at every
+   width where it shows (an iPad upright too: creation follow-up, 2026-11-07); ⋯ in creation's bar carries its menu.
+   The tablet's rail (slice E, not built yet) is another matter: it stays. */
+body:has(.creation-step__bar--app) .top-row {
+  display: none;
+}
+
+.creation-step__back {
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  font-size: var(--text-20);
+  line-height: 1;
+}
+
+.creation-step__title {
+  margin: 0;
+  min-inline-size: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  /* The page title's size (the serif at 24, semibold), one size on every step. */
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.creation-step__why {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The book's own words on the step (#2492): in ink, at the reading size, the column's width. */
+.creation-step__intro > :where(.step-words) > * {
+  margin-block: 0;
+}
+
+.creation-step__intro > :where(.step-words) > * + * {
+  margin-block-start: var(--space-2);
+}
+
+/* The review and Freeform have no line: no gap is left for one (#2402). */
+.creation-step__why:empty {
+  display: none;
+}
+
+/* New campaign's steps: Help me choose stands at the right end of the step's own line on a tablet; open, it takes the full
+   width under it. On a phone it is under the line, at its own width. A creation step has it in the foot (#2492). */
+@media (min-width: 700px) {
+  .creation-step__why:has(> .help-choose) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .creation-step__why > .help-choose {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .creation-step__why > .help-choose:has(> .help-choose__panel) {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+}
+
+.creation-step__main {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Two columns only where the second has a job (final drafts A10): from 700 px, the list and the open entry. */
+@media (min-width: 700px) {
+  .creation-step--split .creation-step__main {
+    grid-template-columns: 2fr 3fr;
+    align-items: start;
+  }
+
+  .creation-step__side {
+    position: sticky;
+    top: calc(var(--top-row-h, 0px) + var(--pad));
+    max-height: calc(100dvh - var(--top-row-h, 0px) - 2 * var(--pad));
+    overflow-y: auto;
+    /* Room inside the scrolling box for the raised entry's shadow, taken back from the space round it; at the top 4 px
+       less, as the list beside it starts 4 px down: the two tiles start level. */
+    margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+    padding: var(--space-2);
+  }
+}
+
+.creation-step__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* The foot: the hint, then Decide later · Help me choose · Back · Next (ex-9, below; #2492). */
+.creation-step__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.creation-step__hint {
+  flex: 1 1 160px;
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+  /* At the row's left, beside Back and Next when it fits; wrapped, left-aligned above them, never floating right. */
+  text-align: start;
+}
+
+/* Every creation step's foot (ex-4, ex-9; G-208, Francis 2026-11-20: "these buttons have room to be on the same
+   line, the way they are staggered is ugly"): what is left on its own line, then Decide later and Help me choose at the
+   left and Back and Next at the right on one line, on a phone two rows of halves (#2492). Nothing left: no line, and no gap for it. The review's stacked foot keeps its own.
+   A foot with an extra button (--extra, the New campaign steps) keeps its own row (#2525): ex-9 rules on creation steps only. */
+.creation-step__foot:not(.creation-step__foot--stacked):not(.creation-step__foot--extra) .creation-step__hint {
+  flex-basis: 100%;
+}
+
+.creation-step__foot:not(.creation-step__foot--stacked):not(.creation-step__foot--extra) .creation-step__hint:empty {
+  margin-block-end: calc(-1 * var(--space-2));
+}
+
+/* A skipped step reached by Back (23-H3; L5, approved by Francis 2026-11-27 with two fixes): its line in ink at body
+   size, and "Nothing to choose here" at the left of Back and Next on their line, a phone too. The hint takes what the
+   pair leaves (no basis of its own), wrapping its words there rather than dropping to a line of its own. */
+.creation-step--skipped .guided-instruction {
+  color: var(--ink);
+  font-size: var(--text-body);
+}
+
+.creation-step--skipped .creation-step__foot:not(.creation-step__foot--stacked):not(.creation-step__foot--extra) .creation-step__hint {
+  flex: 1 1 0;
+}
+
+/* Next can't go on (mockup creation/13): ▲ and the words, in the warning colour; the shape carries it too. */
+.creation-step__hint--stop {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+/* The sign comes with the tap on Next (106-S2): the line keeps its height, so Next does not move under the finger.
+   It stands a little higher in the foot, so Next's pop-up on a phone covers it whole, with no corner of the sign below. */
+.creation-step__hint--stop .warning-line {
+  position: relative;
+  inset-block-end: var(--space-1);
+  vertical-align: top;
+}
+
+/* While it goes ("Sending…") the button keeps the width of its own words. */
+.creation-step__wait {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.creation-step__wait::after {
+  content: attr(data-own-words);
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* Offline on a step that saves (final drafts F): the first thing on the screen, the sign, then what it means. */
+.creation-offline {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-3);
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.creation-offline__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Loading a step (final drafts F): the line, then skeleton rows. */
+.creation-loading__line {
+  color: var(--muted);
+}

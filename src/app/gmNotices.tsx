@@ -30,7 +30,6 @@ export interface GmNotice {
 /** Which tile stands first, by its source; one not named here comes after these. SB2's own order. */
 const ORDER = ['rest', 'vote', 'suggestion', 'timer', 'night', 'switch'];
 
-/** What a tile draws. Its acts are read at the tap, and its parts are the source's own, drawn into the tile's places. */
 /** What each notice's icon is about (std-24, std-33), as on the tiles; a coin whose metal is not told is muted. */
 const MEANING: Partial<Record<GmNotice['icon'], 'people' | 'time' | 'land' | 'goods' | 'muted'>> = {
   'night-sleep': 'time',
@@ -44,6 +43,7 @@ const MEANING: Partial<Record<GmNotice['icon'], 'people' | 'time' | 'land' | 'go
   'two-coins': 'muted',
 };
 
+/** What a tile draws. Its acts are read at the tap, and its parts are the source's own, drawn into the tile's places. */
 interface Shown extends Pick<GmNotice, 'id' | 'icon' | 'words' | 'closeWords'> {
   key: string;
   close: boolean;

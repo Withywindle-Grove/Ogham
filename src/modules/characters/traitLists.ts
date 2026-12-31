@@ -44,6 +44,8 @@ export interface TraitEntry {
   items: KitItem[];
   /** Coins the entry adds to starting money (rc-2 `money`, a whole number in the money's coin); 0 without. */
   money?: number;
+  /** The row is no result: it asks for two in its own place ("Roll for two skills"; the pack's `instruction: true`, #2571). */
+  again?: true;
   /** `money` given as dice (rc-2: rolled at the table); '' without. Not read yet: see the plan's Departures. */
   moneyDice?: string;
   /** A spell rolled when the entry is picked (rc-2 `spells.roll`; bq3-18: under the pick, on this step); absent without. */
@@ -55,7 +57,7 @@ export interface TraitEntry {
   abilities?: TraitAbility[];
   /**
    * What the entry counts into the figures (ZS-T8, pp-14; read by bonuses.ts and saveWorking.ts in the race shape):
-   * `acBonus` a whole number or `{ value, when? }`, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
+   * `acBonus` a whole number, `{ value, when? }` or a list of them, `saveBonus` a whole number, `{ bonus, vs?, saves? }` or a list.
    * Absent without.
    */
   acBonus?: unknown;
@@ -233,6 +235,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             source: text(raw.source),
             items,
             ...(money > 0 ? { money } : {}),
+            ...(raw.instruction === true ? { again: true as const } : {}),
             ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}),
             ...(spellRoll ? { spellRoll } : {}),
             ...(abilities.length > 0 ? { abilities } : {}),
@@ -312,14 +315,16 @@ export function layoutHelp(entries: readonly { kind: string; data: Record<string
 /**
  * The fields creation never asks (ct3-3, ruled B 2026-11-03): the keys of the sheet layouts' fields that carry
  * `atCreation: false` (07, fieldTemplates), such as an affiliation that comes from play. Not on Who they are, not as a
- * step; they stay on the sheet with their ⓘ. The app keeps no list of its own.
+ * step; they stay on the sheet with their ⓘ. The app keeps no list of its own. One exception: a list field whose list
+ * has set levels (07 `atLevels`; `lists` given) is asked all the same, since the levels say when, and a character made at
+ * a later level would lose its picks without a word (#2608).
  */
-export function notAskedAtCreation(entries: readonly { kind: string; data: Record<string, unknown> }[]): Set<string> {
+export function notAskedAtCreation(entries: readonly { kind: string; data: Record<string, unknown> }[], lists: readonly TraitList[] = []): Set<string> {
   const out = new Set<string>();
   for (const e of entries.filter((x) => x.kind === 'fieldTemplate')) {
     for (const f of (Array.isArray(e.data.fields) ? e.data.fields : []).filter(isRecord)) {
       // Both forms of the key (layoutKeys): a campaign's "Use this sheet layout" field holds it in lower case.
-      if (text(f.key) && f.atCreation === false) for (const k of layoutKeys(text(f.key))) out.add(k);
+      if (text(f.key) && f.atCreation === false && !(text(f.type).toLowerCase() === 'list' && listById(lists, text(f.from))?.levels)) for (const k of layoutKeys(text(f.key))) out.add(k);
     }
   }
   return out;
@@ -573,8 +578,11 @@ export function traitValues(step: TraitStep, picks: readonly TraitPick[]): strin
   return picks.map((p) => traitValue(step, p)).join(TRAIT_PICKS_JOIN);
 }
 
-/** Whether the field may hold more than one pick: a list rolled more than once, or one with set levels, whose count grows. */
-const holdsSeveral = (list: TraitList): boolean => list.rolls > 1 || !!list.levels;
+/**
+ * Whether the field may hold more than one pick: a list rolled more than once, one with set levels, whose count grows,
+ * or one with a row that asks for two (#2571).
+ */
+export const holdsSeveral = (list: TraitList): boolean => list.rolls > 1 || !!list.levels || list.entries.some((e) => e.again);
 
 /**
  * The picks a saved value holds (pf-16): one pick, or several joined by "; " (a list rolled more often, or a list rolled
@@ -603,15 +611,51 @@ export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps
   const step = steps.find((s) => s.id === id);
   if (!step) return true;
   const picks = traitPicksOf(step, values[step.field.key]);
-  return picks.length >= step.list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+  const { list, made } = rolledAgain(step.list, picks);
+  return made.length >= list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+}
+
+/**
+ * The lists with set levels the character still owes a pick, however it came to its level (made there, raised by hand,
+ * its field new to the campaign): `count` picks to make; 0 when all are made and one lacks its second choice (07
+ * `choose`). `steps` read with the character as taker (`traitSteps`).
+ */
+export function traitPicksDue(steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): { id: string; name: string; count: number }[] {
+  return steps.flatMap((step) => {
+    const { id, list, field } = step;
+    if (!list.levels) return [];
+    const picks = traitPicksOf(step, values[field.key]);
+    // A row that asks for two rolls (#2571) counts as those two while they are put off.
+    const asked = rolledAgain(list, picks);
+    const count = Math.max(0, asked.list.rolls - asked.made.length);
+    return count > 0 || picks.some((p) => choiceMissing(list, p)) ? [{ id, name: list.name, count }] : [];
+  });
+}
+
+/**
+ * The lists with set levels that give this character a pick, whose field a sheet layout has and the campaign lacks: the
+ * GM deleted it, or the campaign did not take it yet. `fields` are all the campaign's, hidden ones too: one the GM hid
+ * is no missing field. `off`: the keys of the fields the setting leaves out for the character. A list no layout keeps is
+ * the pack's fault, which nobody at the table can mend: `pack:check` says it.
+ */
+export function listsWithoutField(
+  fields: readonly FieldDefinition[],
+  lists: readonly TraitList[],
+  context: { layout: ReadonlyMap<string, LayoutHint>; off?: ReadonlySet<string> | undefined; raceId?: RaceIds; choices: Readonly<Record<string, string>>; taker: TraitTaker },
+): TraitList[] {
+  const listOf = (from: string) => listFor(lists, from, context.raceId);
+  const kept = new Set(fields.map((f) => listOf(context.layout.get(f.key)?.from || (f.from ?? ''))));
+  const inLayout = new Set([...context.layout].flatMap(([key, hint]) => (context.off?.has(key) ? [] : [listOf(hint.from)])));
+  return [...inLayout].filter((list) => list !== undefined && !kept.has(list) && !!list.levels && !!forTaker(list, context.taker) && optionSpecOn(list.option, context.choices) && !leavesOut(list, context.raceId)) as TraitList[];
 }
 
 /**
  * The lists with set levels that hold more picks than the character may have (#2102): the level was lowered after they
- * were made. `every` the steps read without a taker, `now` those for the character as it is.
+ * were made; a row that asks for two (#2571) may have given one more. `every` the steps read without a taker, `now` those for the character as it is.
  */
 export function overPicked(every: readonly TraitStep[], now: readonly TraitStep[], values: Readonly<Record<string, unknown>>): TraitStep[] {
-  return every.filter((s) => s.list.levels && traitPicksOf(s, values[s.field.key]).length > (now.find((n) => n.id === s.id)?.list.rolls ?? 0));
+  const may = (list: TraitList | undefined) => (list ? list.rolls + (list.entries.some((e) => e.again) ? 1 : 0) : 0);
+  return every.filter((s) => s.list.levels && traitPicksOf(s, values[s.field.key]).length > may(now.find((n) => n.id === s.id)?.list));
 }
 
 /** A creation record without what these lists' picks granted: gear, coins and the spell rolled (traitGear.ts keeps them; #2102). */
@@ -697,6 +741,51 @@ export function addTraitOther(list: TraitList, picks: readonly TraitPick[], othe
   return { picks: [...picks, { other, note }] };
 }
 
+const asksAgain = (list: TraitList, pick: TraitPick): boolean => 'entryId' in pick && !!list.entries.find((e) => e.id === pick.entryId)?.again;
+
+/**
+ * A list as the picks stand (#2571). A row that says to roll again ("Roll for two skills") is no result: tapped, it stays
+ * among the picks while its rolls are made, and the list asks for two in its place. `made` are the results alone,
+ * `asked` the rows. A list that holds more results than it asks for (two saved that way) asks for as many as it holds; a
+ * `distinct` one never asks for more than it has.
+ */
+export function rolledAgain(list: TraitList, picks: readonly TraitPick[]): { list: TraitList; made: TraitPick[]; asked: TraitPick[] } {
+  const asked = picks.filter((p) => asksAgain(list, p));
+  const made = picks.filter((p) => !asksAgain(list, p));
+  const results = list.entries.filter((e) => !e.again);
+  if (results.length === list.entries.length) return { list, made, asked };
+  const wanted = list.rolls + asked.length;
+  const rolls = Math.max(list.distinct ? Math.min(wanted, Math.max(list.rolls, results.length)) : wanted, made.length);
+  return { list: rolls === list.rolls ? list : { ...list, rolls }, made, asked };
+}
+
+/**
+ * The picks as the step opens on them (#2571): two results made by the row that asks for two are saved without it, so it
+ * is put back beside them; without it, one taken off would leave a list that asks for one.
+ */
+export function picksToOpen(list: TraitList, saved: readonly TraitPick[]): TraitPick[] {
+  const row = list.entries.find((e) => e.again);
+  return row && saved.length > list.rolls && !saved.some((p) => asksAgain(list, p)) ? [{ entryId: row.id }, ...saved] : [...saved];
+}
+
+/** What is saved of the picks: the results alone once all are made; until then the row that asks for them too. */
+export function picksToKeep(list: TraitList, picks: readonly TraitPick[]): TraitPick[] {
+  const { list: now, made } = rolledAgain(list, picks);
+  return made.length >= now.rolls ? made : [...picks];
+}
+
+/**
+ * A tap on a row that says to roll again: it asks for its rolls, or, tapped again, no longer does (the first results
+ * stay). It takes the place of the one result of a list rolled once; on a list rolled more often it stands for one of
+ * the rolls, so it needs room as any pick does.
+ */
+export function tapRollAgain(list: TraitList, picks: readonly TraitPick[], entryId: string): { picks: TraitPick[] } | { problem: string } {
+  if (takesOf(picks, entryId) > 0) return { picks: withoutTake(picks, entryId).slice(0, list.rolls) };
+  if (list.rolls <= 1) return { picks: [{ entryId }] };
+  if (picks.length >= list.rolls) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };
+  return { picks: [{ entryId }, ...picks] };
+}
+
 /** The group's count line (pf-16): "1 of 2 picked" on a list rolled more than once; null on one rolled once. */
 export function traitCountLine(list: TraitList, picks: readonly TraitPick[]): string | null {
   return list.rolls > 1 ? countWords(picks.length, list.rolls) : null;
@@ -722,7 +811,7 @@ const askedOf = (list: TraitList, pick: TraitPick): TraitChoose | undefined => (
 export const choiceMissing = (list: TraitList, pick: TraitPick): boolean => !!askedOf(list, pick) && !('entryId' in pick && pick.choice?.trim());
 
 /** Whether Decide later keeps the picks made so far: several to make (pf-16), or one with a second choice (#2107). */
-export const laterKeepsPicks = (list: TraitList, picks: readonly TraitPick[]): boolean => picks.length > 0 && (list.rolls > 1 || picks.some((p) => !!askedOf(list, p)));
+export const laterKeepsPicks = (list: TraitList, picks: readonly TraitPick[]): boolean => picks.length > 0 && (list.rolls > 1 || picks.some((p) => !!askedOf(list, p) || asksAgain(list, p)));
 
 /** What a second choice is called inside a sentence: "kind of foe"; a label that starts with capitals stays ("NPC ally"). */
 export const chooseWord = ({ label }: TraitChoose): string => (/^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
@@ -847,7 +936,7 @@ export function pickedTraitEntries(steps: readonly TraitStep[], values: Readonly
   return steps.flatMap((step) => {
     const ids = [...new Set(traitPicksOf(step, values[step.field.key]).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
     return ids.flatMap((id) => {
-      const entry = step.list.entries.find((e) => e.id === id);
+      const entry = step.list.entries.find((e) => e.id === id && !e.again);
       return entry ? [{ list: step.list, entry }] : [];
     });
   });

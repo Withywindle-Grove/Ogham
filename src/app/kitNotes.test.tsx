@@ -70,7 +70,8 @@ function fenWorld(pack: Record<string, Entry[]>) {
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
-const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
+/** A row's Pick; a kit's name ends with its price ("Pick Warden's kit, 22 gp", 106-4a). */
+const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: (said) => said === `Pick ${name}` || said.startsWith(`Pick ${name}, `) }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 // The row, with its lines under the name (dec-10 A, cs-5).
 const kitRow = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) }).closest('.pick-row') as HTMLElement;

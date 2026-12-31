@@ -62,6 +62,13 @@ describe('Adjust scores: a tile’s modifier and thresholds (final draft 1, P9)'
     expect(thresholdLine(rules, 'MUS', 16, 'up')).toBe('+2 now');
   });
 
+  // Purpose (#2500): a step down that no trade can reach, under the rule's floor, is not named; one at the floor is.
+  it('names no threshold under the floor', () => {
+    expect(thresholdLine(rules, 'NIM', 10, 'down', 8)).toBe('+0 now');
+    expect(thresholdLine(rules, 'NIM', 10, 'down', 7)).toBe('+0 now, −1 at 7');
+    expect(thresholdLine(rules, 'NIM', 16, 'down', 9)).toBe('+2 now, +1 at 14');
+  });
+
   // Purpose: without the setting's table the line is left out rather than guessed.
   it('no table, no row for the number, or no modifier column: nothing', () => {
     expect(thresholdLine(rules, 'LUCK', 10, 'down')).toBe('');

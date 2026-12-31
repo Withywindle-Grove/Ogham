@@ -389,7 +389,7 @@ export function heldOrder(rows: readonly RuleSourceRow[], held: readonly string[
  * One raised tile for optional rules (#2509, #2525): the look of Rules for this campaign's tile (campaignRulesTile.css).
  * New campaign's step 3 puts each source, the app's Encumbrance row and a rule two packs offer on a tile of its own.
  */
-export function RulesTile({ children, glowing = false }: { children: ReactNode; /** The red edge and the glow (std-28): something here must be done first. */ glowing?: boolean }) {
+export function RuleGroupTile({ children, glowing = false }: { children: ReactNode; /** The red edge and the glow (std-28): something here must be done first. */ glowing?: boolean }) {
   return <div className={`campaign-rules campaign-rules--tile tile-surface${glowing ? ' tile-surface--glowing' : ''}`}>{children}</div>;
 }
 
@@ -648,7 +648,7 @@ export function SupplementGroup({
       </div>
       {top}
       {ownTile ? (
-        <RulesTile>{body}</RulesTile>
+        <RuleGroupTile>{body}</RuleGroupTile>
       ) : (
         body
       )}

@@ -14,6 +14,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BRAND } from '../brand.ts';
+import { EVENT_HEADER } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -234,5 +235,28 @@ describe('a failed import (FX2-15)', () => {
     await user.click(within(failed).getByRole('button', { name: 'Try again' }));
     await doneCard();
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+  });
+
+  // Purpose: when the pack is saved but the answer is lost, the list shows it, and Try again is the same request, which
+  // the database answers with the pack it made (#2031; tested on the real database, the stand-in doesn't know it).
+  it('an answer lost after the save: the list shows the pack, and Try again is the same request', async () => {
+    const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => { setHeader: (name: string, value: string) => unknown };
+    const sent: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const call = rpc(name, args);
+      if (name !== 'import_pack') return call;
+      const setHeader = call.setHeader.bind(call);
+      call.setHeader = (header, value) => {
+        if (header === EVENT_HEADER) sent.push((JSON.parse(atob(value)) as { requestId: string }).requestId);
+        return Promise.resolve(setHeader(header, value)).then(() => ({ data: null, error: { message: 'offline' }, status: 0 }));
+      };
+      return call;
+    }) as never);
+    const user = await importFile(plain());
+    await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' });
+    await waitFor(() => expect(rowNames()).toContain('The Sunken Mill'));
+    await user.click(within(card()).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toBe(sent[0]);
   });
 });

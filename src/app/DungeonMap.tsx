@@ -72,6 +72,7 @@ export function DungeonMap({
   party = [],
   keyOf,
   nextLabel,
+  nextHeld,
   onNextTurn,
   onClose,
   onChanged,
@@ -97,6 +98,8 @@ export function DungeonMap({
   keyOf: (entryId: string) => readonly MapKeyRow[];
   /** The mode's own words for a turn. */
   nextLabel?: string;
+  /** Why no turn can run now: Next turn looks inactive (#2424), and `onNextTurn` says it. */
+  nextHeld?: string | undefined;
   /** The strip's Next turn; false: it was refused before it was sent, and says why itself. */
   onNextTurn: (button: Element) => boolean;
   onClose: () => void;
@@ -379,6 +382,7 @@ export function DungeonMap({
         notes={notes}
         onClear={!seen && (plans.length > 0 || guides.length > 0 || markers.some((m) => lineOf(m.group)?.way)) ? onClear : undefined}
         nextLabel={nextLabel}
+        nextHeld={nextHeld}
         onNext={(button) => void next(button)}
         onClose={onClose}
         onRetry={linked.again}

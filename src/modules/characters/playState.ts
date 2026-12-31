@@ -10,6 +10,7 @@ import { workOut } from '../library/formula.ts';
 import { spellIdNow } from './firstSpells.ts';
 import { nextPlayEvent, READ_SENT, type PlayRead } from './playRead.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { nightLengthWords } from '../expedition/nightLength.ts';
 import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
 import { wearLines } from './wearLines.ts';
 
@@ -335,7 +336,9 @@ export function spellLine(name: string, data: Record<string, unknown>, level: nu
 function spellParts(data: Record<string, unknown>, level: number): string[] {
   const d = data.duration;
   let duration = typeof d === 'string' ? d.trim() : '';
-  if (isRecord(d)) {
+  const night = nightLengthWords(d);
+  if (night) duration = night;
+  else if (isRecord(d)) {
     const unit = text(d.unit);
     const formula = typeof d.formula === 'number' ? String(d.formula) : text(d.formula);
     const worked = formula ? workOut(formula, level) : null;

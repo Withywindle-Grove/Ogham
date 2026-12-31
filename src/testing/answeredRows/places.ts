@@ -12,7 +12,7 @@ import { setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { setPlacePicture } from '../../modules/expedition/placePicture.ts';
 import { addPiece, editPiece, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, toPlace } from '../../modules/expedition/placePlay.ts';
-import { chooseExploration } from '../../modules/expedition/exploration.ts';
+import { chooseExploration, markOutdoors } from '../../modules/expedition/exploration.ts';
 import { setCheckInForce, setRegionSwitch, setRuleEye } from '../../modules/expedition/placeRules.ts';
 import { destroyTreasure, giveOutside } from '../../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
@@ -192,6 +192,7 @@ export const PLACE_ROW_CASES: RowCase[] = [
   rowCase("the GM turns a place's own check off", setCheckInForce, 'gm', (w) => ({ ...packWith(w, { encounterCheck: { name: 'Lock check', every: 2, chance: 1 } }), on: false }), { table: 'place_rule_switches' }),
   rowCase("the GM turns a place's encounters off", setRegionSwitch, 'gm', (w) => ({ ...packWith(w, {}), which: 'encounters' as const, on: false }), { table: 'place_rule_switches' }),
   rowCase('the GM chooses how a place is explored', chooseExploration, 'gm', (w) => ({ place: { id: String(placeOf(w, 'place-mill').id), campaignId: w.campaignId }, way: 'waterborne' as const }), { table: 'exploration_choices' }),
+  rowCase('the GM marks a place outdoors', markOutdoors, 'gm', (w) => ({ place: { id: String(placeOf(w, 'place-mill').id), campaignId: w.campaignId }, outdoors: true }), { table: 'exploration_choices' }),
   rowCase("the GM shares a section of a place's knowledge", setKnowledgeShare, 'gm', (w) => ({
     ...packWith(w, { gm: { sections: [{ heading: 'The keeper', text: 'Sleeps by day.' }] } }), group: 1, sectionAt: 0, share: true,
   }), { table: 'knowledge_shares' }),

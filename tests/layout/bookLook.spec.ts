@@ -120,9 +120,10 @@ async function spacing(card: Locator) {
   });
 }
 
-/** The foot's top rule, and the buttons in it. */
+/** The foot's top rule, whether the pop-up's words go on under it (it then has the rule), and the buttons in it. */
 async function foot(card: Locator) {
-  return card.locator('.entry-panel__foot').evaluate((f) => ({
+  return card.locator('.entry-panel__foot, .dialog__actions').evaluate((f) => ({
+    scrolls: f.closest('.dialog--overflows') !== null,
     rule: getComputedStyle(f).borderTopStyle,
     ruleWidth: parseFloat(getComputedStyle(f).borderTopWidth),
     buttons: [...f.querySelectorAll('button')].map((b) => b.textContent),
@@ -156,7 +157,9 @@ for (const size of SIZES) {
       for (const gap of room.between) expect(gap).toBeCloseTo(8, 0);
       expect(room.closeOffLine).toBeLessThanOrEqual(2);
       const end = await foot(entry);
-      expect(end.ruleWidth === 0 || end.rule === 'none').toBe(true);
+      // On a phone the entry is longer than its sheet: its foot is the pop-up's own (#2402), with the thin line over it.
+      expect(end.ruleWidth === 0 || end.rule === 'none').toBe(!end.scrolls);
+      expect(end.scrolls).toBe(size.width < 700);
       expect(end.buttons).toEqual(['Pick']);
       expect(end.right).toBeLessThan(1);
       expect(await layoutProblems(page)).toEqual([]);

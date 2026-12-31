@@ -13,7 +13,7 @@ Source: Claude Code's M4b gate report (14 tests; 4 failed plus live updates). Al
 
 A1–A14 stand as Claude Code listed them, with these clarifications from the design Project:
 - **A5 (guided creation guidance):** the "short instruction at the top of each step" is a **named exception to principle 6 for guided flows only** (creation, later level-up and campaign setup): one line, about 12 words at most, Ogham's voice; detail stays behind ⓘ; play screens keep principle 6.
-- **A10 (equip against class rules is blocked):** this **replaces** the earlier "warn and tell the GM" rule. When the rules allow wearing something but it stops casting, equip is allowed and B25 applies.
+- **A10 (equip against class rules is blocked):** this **replaces** the earlier "warn and tell the GM" rule. When the rules allow wearing something but it stops casting, equip is allowed and B25 applies. (For restricted weapons, see also `restricted-weapons-2026-12-30.md`.)
 - **A11 (pop-ups app-wide):** two kinds. **Messages** (confirmations, warnings, errors, notices) are pop-ups: a toast for information, a dialog for a choice. **Working panels** (reminder card, urgent strip, Waiting for you, map panel, a pinned GM note) stay in the page, with space reserved or sliding over content, so nothing jumps; they collapse when empty, only between actions.
 - **A12 (live updates):** next build.
 - **A13 (no "From your setting" heading on the sheet):** consistent with CS-2/CS-8: details live under each block, one tap away.

@@ -95,7 +95,8 @@ function fenWorld(pack: Record<string, Entry[]>, options: Record<string, string>
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
-const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
+/** A row's Pick; a kit's name ends with its price ("Pick Warden's kit, 22 gp", 106-4a). */
+const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: (said) => said === `Pick ${name}` || said.startsWith(`Pick ${name}, `) }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const tam = () => world.tables.actors.find((a) => a.name === 'Tam')!;
 const tamsLines = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id);
@@ -166,6 +167,20 @@ describe('kit lines on the Gear step (cs-6, si-2, rc-3)', () => {
     await user.click(again.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(tamsLines().map((l) => l.name)).toContain('Reed rope'));
     expect(tamsLines().map((l) => l.name)).not.toContain('Storm lantern');
+  });
+
+  // Purpose (#2676): a kit's armour that the kindred's rule replaces goes on, and the row warns of nothing, though the
+  // class's own list lacks its type.
+  it("the kindred's substitute armour goes on for a class that may wear the armour it replaces", async () => {
+    const pack = patchedPack();
+    pack.classes!.find((c) => c.id === 'lantern-warden')!.armourAllowed = { types: ['light'], shields: false };
+    pack.startingKits!.find((k) => k.id === 'warden-kit')!.items = [{ itemId: 'waxed-coat', qty: 1 }];
+    fenWorld(pack);
+    const user = userEvent.setup();
+    await toGear(user);
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(tamsLines().map((l) => [l.name, l.equipped])).toEqual([['Bog-iron coat', true]]));
+    expect((screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row') as HTMLElement).querySelector('.warning-line')).toBeNull();
   });
 });
 

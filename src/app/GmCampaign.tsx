@@ -6,7 +6,7 @@ import { APP_KEY } from './waitingPopUpState.ts';
 import { GmNoticesDoor, GmUrgentDoor, WaitingPopUps } from './WaitingPopUps.tsx';
 import { SheetChangeCard, type WaitingChange } from './SheetChangeCards.tsx';
 import { loadSheetChanges, type SheetChange } from '../modules/characters/sheetChanges.ts';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import {
@@ -65,6 +65,8 @@ import { Icon } from '../ui/icons.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { printedSheetOf } from './printedCharacter.ts';
+import { PrintSheet } from './PrintSheet.tsx';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
@@ -98,6 +100,8 @@ import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingPopUps, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
+import { PlayerPageHeader, type HeaderData } from './playerPage/PlayerPageHeader.tsx';
+import { QuietGuard, TabGuard } from './TabGuard.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
@@ -109,6 +113,7 @@ import { useGmSceneStates } from './gmSceneStates.tsx';
 import { CatchingUpSay, PlayerStateLine } from './player/PlayerStates.tsx';
 import { BookType } from '../ui/creation.tsx';
 import { possessive } from '../core/nameWords.ts';
+import { campaignUnits } from '../modules/expedition/play.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { SwitchedOffLines, useSwitchedOffFlags, type SwitchedOffFlags } from './SwitchedOffFlag.tsx';
 
@@ -219,6 +224,8 @@ export function GmCampaign({
   // The Scene's header (scene-build SB2, #1670): the top row leaves its places while Scene is open, and SceneTime fills them.
   const sceneHeader = useSceneHeaderHost();
   const scene = section === 'scene' ? sceneHeader : undefined;
+  // What the top row says while the Scene is broken (#2694): the Scene fills it otherwise.
+  const faultHeader: HeaderData = { db, campaignId: campaign.id, header: sceneHeader, stored: undefined, setting, units: campaignUnits(settings, setting?.rulesSets ?? []), settings, inMore: null };
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -239,6 +246,9 @@ export function GmCampaign({
   const [rowAct, setRowAct] = useState<{ id: string; act: 'give' | 'remove' } | null>(null);
   // Remove player in a row's ⋯ (#2453): its pop-up, over the page.
   const [removing, setRemoving] = useState<Player | null>(null);
+  // Print in the ⋯ of a character's row (#1980; Francis, 30 Dec): only where the campaign has a sheet to print on.
+  const [printing, setPrinting] = useState<{ character: PlayerCharacter | GmCharacter; player: string | null } | null>(null);
+  const prints = useMemo(() => setting !== null && printedSheetOf(setting) !== null, [setting]);
   // Who has a spell prepared: with the class's casting, what gives a Magic tab (tfg-2).
   const [prepared, setPrepared] = useState<ReadonlySet<string>>(new Set());
   // A screen over Players (a sheet, a view, the stash) closes an open "Invite a player", as leaving Players does: the
@@ -353,7 +363,7 @@ export function GmCampaign({
   /**
    * One character's row on the Players page: a player's ("Sam, joined 12 Oct") or the GM's own ("Yours"). An approved
    * one (page 32, M3a, M3b; pg32-1): View sheet, Pack, Magic (only with a Magic tab) and Scene, each opening the GM's
-   * view as the player on that tab, then ⋯ with Edit, Give to a player, Remove character and, on a player's, Remove player
+   * view as the player on that tab, then ⋯ with Edit, Print (#1980), Give to a player, Remove character and, on a player's, Remove player
    * (#2453), ⋯ beside the last door. One with no Player tab yet keeps today's row: View sheet opens the full sheet (d5-22),
    * and Remove… (⚑ 43, not answered), then ⋯ with Remove player.
    */
@@ -397,6 +407,11 @@ export function GmCampaign({
                   <MenuItem icon="quill-ink" onClick={() => setEditFor(character.id)}>
                     Edit
                   </MenuItem>
+                  {prints && (
+                    <MenuItem icon="print" onClick={() => setPrinting({ character, player: player?.name ?? null })}>
+                      Print
+                    </MenuItem>
+                  )}
                   <MenuItem icon="open-palm" onClick={() => setRowAct({ id: character.id, act: 'give' })}>
                     Give to a player
                   </MenuItem>
@@ -526,6 +541,8 @@ export function GmCampaign({
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
+    // A broken Scene leaves this strip out, and never takes the other sections with it (#2694); each section tries it.
+    <QuietGuard key={section}>
     <WithoutWaiting>
     <SceneTime
       db={db}
@@ -540,6 +557,7 @@ export function GmCampaign({
       }}
     />
     </WithoutWaiting>
+    </QuietGuard>
   );
 
   if (stashOpen) {
@@ -771,6 +789,8 @@ export function GmCampaign({
         </div>
       )}
       <div className="gm__main">
+        {/* A fault in a section stays in it (#2694); leaving it lets the fault go. */}
+        <TabGuard key={section} header={section === 'scene' ? <PlayerPageHeader data={faultHeader} /> : undefined}>
         {section === 'scene' ? (
           <>
             {/* The pill's sentence on a phone, the page's first line (pst-12); the Error line over the last content (pst-4). */}
@@ -829,7 +849,6 @@ export function GmCampaign({
               foot={!retired && onRetiredChange && <RetireCampaign db={db} user={user} campaign={campaign} onRetired={onRetiredChange} />}
             />
             <SettingRules
-              heading={<h2 className="gm__section-title">Setting rules</h2>}
               db={db}
               user={user}
               campaign={campaign}
@@ -984,6 +1003,9 @@ export function GmCampaign({
                 onClose={() => setRemoving(null)}
               />
             )}
+            {printing && (
+              <PrintSheet db={db} userId={user.id} character={printing.character} {...(printing.player ? { shownTo: printing.player } : {})} onClose={() => setPrinting(null)} />
+            )}
             {withCompanies && (
               <div id="gm-companies">
                 <CompaniesEditor db={db} user={user} campaign={campaign} />
@@ -997,6 +1019,7 @@ export function GmCampaign({
           </div>
           </BookFaces>
         )}
+        </TabGuard>
       </div>
     </section>
           </BelowTopRowProvider>

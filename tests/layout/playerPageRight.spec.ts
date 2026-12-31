@@ -4,8 +4,8 @@
 //   1. The star line, then the pinned tiles two across, 48 px or more, then the three groups; with nothing pinned the
 //      groups alone.
 //   2. Each group opens its three tiles under the row, whole on the screen, clear of a phone's tab bar; the groups'
-//      icons are plum, coral and blue, the small ones in their group's colour (std-24, #2455), and an opened group has
-//      the soft wash.
+//      icons are plum, coral and blue, the small ones in their group's colour (std-24, #2455), and the open group alone
+//      has the picked wash (#2452).
 //   3. An unavailable tile is flat and edged, and its tap says why in the middle of a tablet.
 //   4. Long names, larger text, and each sheet a tile opens keep inside the screen: no sideways scroll, targets of 44 px,
 //      axe clean. Each is saved as a picture.
@@ -103,13 +103,6 @@ for (const scheme of ['light', 'dark'] as const) {
         const tints = [];
         for (const icon of await allOf(page.locator('.page-groups .raised-tile__icon > svg'), { atLeast: 3 })) tints.push(await icon.evaluate((el) => getComputedStyle(el).color));
         expect(tints).toEqual([await colourOf(page, '--sky-plum'), await colourOf(page, '--sky-coral'), await colourOf(page, '--info')]);
-        const wash = await page.evaluate(() => {
-          const probe = document.body.appendChild(document.createElement('i'));
-          probe.style.backgroundColor = 'var(--selected)';
-          const colour = getComputedStyle(probe).backgroundColor;
-          probe.remove();
-          return colour;
-        });
         for (const [name, tint] of [
           ['Character', '--sky-plum'],
           ['Domain', '--sky-coral'],
@@ -124,7 +117,9 @@ for (const scheme of ['light', 'dark'] as const) {
             const shown = (await small.boundingBox())!;
             expect(shown.y + shown.height).toBeLessThanOrEqual(bar.y);
           }
-          await expect(group(page, name)).toHaveCSS('background-color', wash);
+          await expect(group(page, name)).toHaveCSS('background-color', await colourOf(page, '--selected'));
+          for (const other of ['Character', 'Domain', 'Rules'].filter((n) => n !== name)) await expect(group(page, other)).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
+          await expect(page.locator('.pinned-tile').first()).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
           // The Purse has its coin's metal, not its group's colour: standardLookPages.spec.ts.
           for (const small1 of await allOf(small.locator('.raised-tile').filter({ hasNotText: 'Purse' }), { atLeast: 2 })) {
             const none = (await small1.getAttribute('aria-disabled')) === 'true';
@@ -241,7 +236,9 @@ for (const scheme of ['light', 'dark'] as const) {
       }
 
       // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
+      // Six pop-ups, each pictured and checked in full: 12 s on a quick machine, over 30 s on a slow one of GitHub's.
       test('the sheets the tiles open', async ({ page }) => {
+        test.setTimeout(60_000);
         await openPage(page, 'p1=skills&pinned=1');
         for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', 'Purse'], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
           if ((await group(page, parent).getAttribute('aria-expanded')) === 'false') await group(page, parent).click();

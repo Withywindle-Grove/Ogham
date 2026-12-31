@@ -122,6 +122,18 @@ describe('weapon skills', () => {
     ]);
   });
 
+  // Purpose (#2666; Francis, 30 Dec 2026): a weapon that only the race forbids, opened by the option, carries the penalty
+  // under the race's name, picked or not and beside a specialisation; when the class forbids it too, the penalty counts once.
+  it('weaponPenalty: a weapon the race forbids carries the penalty once, also when the class forbids it', () => {
+    const p = proficiencyFor([rules], warden, on)!;
+    const race = { attack: -2, damage: 0, source: "not your race's weapon", label: 'Not a weapon for Stone kin' };
+    expect(weaponPenalty([], knife, warden, p, true, 'Stone kin')).toEqual([race]);
+    expect(weaponPenalty([{ itemId: 'eel-knife' }], knife, warden, p, true, 'Stone kin')).toEqual([race]);
+    expect(weaponPenalty([{ itemId: 'reed-spear', specialised: true }], spear, warden, p, true, 'Stone kin').map((m) => m.attack)).toEqual([1, -2]);
+    expect(weaponPenalty([], sling, warden, p, false, 'Stone kin')).toEqual([{ attack: -2, damage: 0, source: "not your class's weapon", label: 'Not your class’s weapon' }]);
+    expect(weaponPenalty([], knife, warden, { ...p, penalty: 0 }, true, 'Stone kin')).toEqual([]);
+  });
+
   // Purpose (as-4, R3-12): a variant is specialised through its base type; a specialisation with no bonus in the pack
   // brings no row (nothing), and a rule without a penalty brings nothing for an out-of-class weapon.
   it('weaponPenalty: a variant specialised through its base; no bonus and no penalty bring nothing', () => {

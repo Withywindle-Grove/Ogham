@@ -1,5 +1,5 @@
 // Ticket #2438: the weather at a place that its pack marks outdoors or indoors, asked of the app and of the database
-// (supabase/migrations/20270102000290_scene_2438_outdoors.sql). TEST project or a local stack only; invented content.
+// (supabase/migrations/20270102000950_scene_2438_outdoors.sql). TEST project or a local stack only; invented content.
 //   Purpose: for each case of the one list (src/testing/outdoorsCases.ts) the app says, from what Player A's device reads,
 //   whether the day's weather is due there, and the database takes Player A's roll there and nowhere else. The function
 //   that reads the marks can't be called from outside.
@@ -8,7 +8,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { firstWay, loadGroupSkies } from '../../src/modules/expedition/exploration.ts';
+import { firstWay, loadGroupSkies, markOutdoors } from '../../src/modules/expedition/exploration.ts';
 import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
@@ -67,11 +67,19 @@ describe('the app and the database agree on the weather outdoors and indoors', (
     must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'Wren', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', hp_current: 6, hp_max: 6 }).select('id'));
     const player = await as(world.playerA);
 
-    for (const [c, { what, sky }] of OUTDOORS_CASES.entries()) {
+    for (const [c, { what, chain, sky }] of OUTDOORS_CASES.entries()) {
       // Each case in an expedition of its own: a day's weather is rolled once. Begun in a dungeon, so only the place says.
       const expeditionId = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'delve' }).select('id').single()).id as string;
       const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: `Case ${c}`, pack_id: imported.value, pack_entry_id: placeId(c)(0) }).select('id').single()).id as string;
       must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expeditionId, group_number: 1, place_id: place }).select('id'));
+      // The GM's own marks (#2432), on the ones it sits in and then on the place itself: the answer a place has already is
+      // no mark, so the nearer one comes last.
+      for (const [i, { gm: outdoors }] of [...chain.entries()].reverse()) {
+        if (outdoors === undefined) continue;
+        const on = i === 0 ? place : (must(await world.admin.from('places').insert({ campaign_id: campaignId, name: `Case ${c} ${i}`, pack_id: imported.value, pack_entry_id: placeId(c)(i) }).select('id').single()).id as string);
+        const marked = await runCommand(registry, master.db, master.user, markOutdoors, { place: { id: on, campaignId }, outdoors });
+        expect(marked.ok, what).toBe(true);
+      }
 
       const way = firstWay(await loadGroupSkies(player.db, campaignId));
       expect(way, what).toBe(sky);

@@ -5,9 +5,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { FirstReads, WHOLE_WAIT } from '../src/core/storeFirst.ts';
 import { timeCallers } from './perf-read-time.mjs';
-import { activity } from './perf-app.mjs';
+import { activity, QUIET_MS } from './perf-app.mjs';
 import { checkPerfProject, DEVICES, envFromStatus, firstLines, nameAsThemselves, PerfStop, readArgs, resultOf, run, STOPPED_DIR } from './perf-run.mjs';
 
 const LOCAL = { VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'pk', SUPABASE_SECRET_KEY: 'sk' };
@@ -115,6 +116,34 @@ describe('when a device is quiet (#739)', () => {
     clock = 3100;
     expect(busy.quiet(1500)).toBe(true);
     expect(busy.inFlight()).toBe(0);
+  });
+
+  // Purpose: a device that waits as long as the app may before it reads the whole Scene again is not quiet yet, so that
+  // read never counts in the next step (PR 2747's run: 7 requests on Next turn for the Pack tab, where it sends 6).
+  it('waits for the whole read that the app holds back the longest', async () => {
+    vi.useFakeTimers();
+    const longest = vi.spyOn(Math, 'random').mockReturnValue(0.999999);
+    try {
+      const busy = activity();
+      let wholeReads = 0;
+      const answers = async () => {
+        busy.began('pack-1');
+        await new Promise((r) => setTimeout(r, 100));
+        busy.ended('pack-1');
+        return { tick: 2, placeAt: 1, restAt: 2, sent: {} }; // something but the clock and the place changed
+      };
+      const host = { wholeOut: () => false, tapWaits: () => false, readWhole: () => (wholeReads += 1), out: () => {}, refused: () => {}, show: () => {}, complete: () => {} };
+      const reads = { now: answers, moved: answers, over: () => ({ value: {}, kept: {}, lacks: false }), keep: () => {} };
+      const device = new FirstReads(reads, {}, 'c1', host);
+      device.over({ value: {}, tick: 1, kept: {} });
+      expect(device.takes(2)).toBe(true);
+      while (!busy.quiet(QUIET_MS)) await vi.advanceTimersByTimeAsync(100);
+      expect(wholeReads).toBe(1);
+      expect(QUIET_MS).toBeGreaterThanOrEqual(WHOLE_WAIT.most + 500); // room for a slow runner
+    } finally {
+      longest.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 

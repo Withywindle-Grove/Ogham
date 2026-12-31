@@ -241,11 +241,13 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
   | In hand now | The new thing | What happens |
   |---|---|---|
-  | Hands to spare for it | any | It goes in hand |
   | Anything | needs both hands | All that is in hand goes to Loose |
+  | A shield | a shield | The shield in hand goes to Loose, whatever else is in hand; the app does not ask (#2686) |
+  | Hands to spare for it | any | It goes in hand |
   | One thing that fills both hands | needs one hand | That thing goes to Loose |
   | Two things | needs one hand | "Both hands full. Which do you replace?", with a button for each |
 
+- **A row of the pack in hand counts as one thing,** also one that holds several ("Reed shield ×2") (reading; as built for weapons).
 - **This changes the built rule** (`src/modules/inventory/wieldHands.ts`), which counts weapons only. From now on everything in hand counts: a weapon, a held shield, a light. A thing takes the pack's `hands`, or 1. Worn things take no hand.
 - **Readers of that rule,** which all change with it: this pop-up, Wield on the Player tab, the gear check's "anyway" and "Stow the shield", the toast's words. The ticket searches for more and lists each one.
 - **A pack already past two hands** on the first day stays as it is. The rule runs when a thing goes in hand. When more than two things are in hand, the question has a button for each, and the one picked goes.
@@ -304,7 +306,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
   |---|---|
   | A container made for it has room (a quiver for arrows) | There, as built |
   | Armour, and no armour is worn | Worn |
-  | A weapon, and the hands it needs are free | In hand |
+  | A weapon or a shield, and the hands it needs are free (a shield: none is in hand, #2686) | In hand |
   | Any other, and a container has room | The first container with room |
   | None of these | Carried loose |
 

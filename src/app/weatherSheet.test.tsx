@@ -46,7 +46,7 @@ const untouched = new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined 
 const tag = (name: string) => ({ name, note: null, budget: null, warn: null, icon: null });
 const known = { wet: tag('Wet'), fog: tag('Fog'), mired: tag('Mired') };
 const now: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: known };
-const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
+const view = (kind: 'due' | 'in' | 'waiting' | 'unset',extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
   kind,
   campaignId: 'c',
   expeditionId: 'x',
@@ -142,6 +142,33 @@ describe('the Weather sheet (S10)', () => {
     await userEvent.setup().click(s.getByRole('button', { name: 'Change weather' }));
     expect(s.getByText('Logged as a correction.')).toBeTruthy();
     expect(s.getAllByRole('radio', { checked: true }).map((row) => row.textContent)).toEqual([expect.stringContaining('Drizzle')]);
+  });
+
+  // Purpose (#2432): the open book beside the row of seasons has the pack's words on each: when it starts, how long it lasts
+  // and what it does; what the pack doesn't say is left out. A pack with no special season has no row and no book.
+  it("the open book beside the seasons has the pack's words; without special seasons there is neither", async () => {
+    const seasons = [
+      { id: 'gloam', name: 'Gloam', weatherTableId: 'gloam-sky', weatherFrom: null, encounterSwap: null, start: 'At a new moon.', lasts: '1d6 days', effects: null },
+      { id: 'longmist', name: 'Longmist', weatherTableId: null, weatherFrom: 'frost', encounterSwap: null, effects: 'Sound carries far.' },
+    ];
+    const s = sheet(gm, view('due', { special: { seasons, on: 'gloam' } }));
+    expect(within(s.getByRole('group', { name: 'Season' })).getByRole('button', { pressed: true }).textContent).toBe('Gloam');
+    await userEvent.setup().click(s.getByRole('button', { name: 'Special seasons' }));
+    const book = within(screen.getByRole('dialog', { name: 'Special seasons' }));
+    expect(book.getAllByRole('heading', { level: 3 }).map((h) => [h.textContent, ...[...h.parentElement!.querySelectorAll('.book-line')].map((l) => l.textContent)])).toEqual([
+      ['Gloam', 'Starts. At a new moon.', 'Lasts. 1d6 days.'],
+      ['Longmist', 'Effect. Sound carries far.'],
+    ]);
+    cleanup();
+    const plain = sheet(gm, view('due'));
+    expect(plain.queryByRole('group', { name: 'Season' })).toBeNull();
+    expect(plain.queryByRole('button', { name: 'Special seasons' })).toBeNull();
+  });
+
+  // Purpose (#2432): a season whose weather table the rules don't have still leaves the row, so the GM can pick another.
+  it('a season with no weather table keeps the row of seasons', () => {
+    const s = sheet(gm, view('unset', { special: { seasons: [{ id: 'gloam', name: 'Gloam', weatherTableId: null, weatherFrom: null, encounterSwap: null, effects: null }], on: 'gloam' } }));
+    expect(within(s.getByRole('group', { name: 'Season' })).getByRole('button', { name: 'Calendar' })).toBeTruthy();
   });
 
   // Purpose: weather with no effect says so, rather than an empty first line.

@@ -233,7 +233,7 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
   // A group that forced the march today and has no camp tonight (ruled B 2026-11-03): Next day applies its rest as
   // unanswered, Push on (with a camp, camp's Sleep step opened the flow and its answers apply as usual).
   const uncamped = forcedWithoutCamp(scene.travelRows, scene.openCamps.map((c) => c.camp), day(from), day(to));
-  const applying = restToApply(withForcedOpen(flows, uncamped), scene.restCondition, nextDue);
+  const applying = restToApply(withForcedOpen(flows, uncamped), scene.restCondition, nextDue, scene.mode?.rest?.end?.night === 'stays');
   const restOf = (id: string) => rests.find((r) => r.actorId === id);
   const rested = applying ? applying.actors.filter((id) => answerOf(restOf(id)) === 'resting').map(names) : [];
   const pushedOn = applying ? applying.actors.filter((id) => answerOf(restOf(id)) !== 'resting').map(names) : [];
