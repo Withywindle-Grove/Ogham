@@ -1576,6 +1576,11 @@ body:has(.creation-step__bar--app) .top-row {
   }
 }
 
+/* A marked row keeps its height: the tick's line is no taller than the row's words, so no row under it moves (#2741). */
+:is(.table-sheet__rows, .table-sheet__long) .row-check {
+  line-height: 1;
+}
+
 /* A table opened at creation (cs-1, TableSheet): its rows under the table's line, like a kit roll's. */
 .table-sheet__rows {
   margin-block-start: var(--space-3);

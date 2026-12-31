@@ -6,7 +6,8 @@
 //            that is only an ⓘ)
 //   ask      an optional rule that warns: its other choice tapped asks "Change it" or "Keep" (R3-22)
 //   names    Roll for a name over two name tables: the list with no "tables give names" line (R4-53)
-//   parts    Roll for a name over one table of four parts and 20 rows, longer than the pop-up: every part's button shows
+//   parts    Roll for a name over one table of four parts and 20 rows, longer than the pop-up: every part's button shows,
+//            and one pick counts of the first three (`oneOf`)
 //   details  creation's Details step: Body's Roll row with its die and its ⓘ, and two describing tables (R4-54)
 //   nodie    the same with Body's measures as words only (no die the app draws): the Roll row's words alone
 //   nodetail creation's Details step with no describing table and no Body: its one sentence (R4-54)
@@ -66,7 +67,7 @@ const PARTS = ['Heron folk', 'Otter folk', 'Any folk', 'Surname'];
 const partsTable = tableOf({
   packEntryId: 'marsh-folk-names',
   name: 'Marsh folk names',
-  data: { die: 'd20', columns: PARTS, description: 'Choose a first name and a surname, or roll for each.', rows: Array.from({ length: 20 }, (_, n) => ({ min: n + 1, max: n + 1, cells: PARTS.map((part) => `${part} ${n + 1}`) })) },
+  data: { die: 'd20', columns: PARTS, oneOf: PARTS.slice(0, 3), description: 'Choose a first name and a surname, or roll for each.', rows: Array.from({ length: 20 }, (_, n) => ({ min: n + 1, max: n + 1, cells: PARTS.map((part) => `${part} ${n + 1}`) })) },
 })!;
 
 function Names({ tables }: { tables: readonly CreationTable[] }) {
@@ -122,7 +123,12 @@ export function La1133cBScene({ scene }: { scene: string }) {
         )}
         {scene === 'ask' && <Ask />}
         {scene === 'names' && <Names tables={[nameTable('heron-names', 'Heron first names', 'Wren', 'Teal'), nameTable('marsh-names', 'Marsh family names', 'Reedwick', 'Mireford')]} />}
-        {scene === 'parts' && <Names tables={[partsTable]} />}
+        {/* In creation's own wrappers, so the pop-up has creation's type and book look (#2741). */}
+        {scene === 'parts' && (
+          <CreationLeave onLeave={nothing}>
+            <Names tables={[partsTable]} />
+          </CreationLeave>
+        )}
       </main>
     </ToastHost>
   );

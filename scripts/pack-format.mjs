@@ -541,7 +541,8 @@ const tableUsesOf = (table) => {
 /**
  * A table's uses (07 registry) and its `join` (ct-7): a use neither in the registry nor declared in meta.tableUses is
  * named (it's filed under Other); a creation-slot table players can't read is named (creation couldn't show it); a
- * `join` that isn't text is named (a space is read instead); so is a `rollPrompt` that isn't words (R3-2).
+ * `join` that isn't text is named (a space is read instead); so is a `rollPrompt` that isn't words (R3-2), and a
+ * `oneOf` that isn't two or more of the table's column heads (#2741).
  */
 function tableUseNotes(file) {
   const notes = [];
@@ -571,6 +572,14 @@ function tableUseNotes(file) {
     }
     // rollPrompt (R3-2): the pack's own words at the top of the table's sheet; text, else the app's fallback is shown.
     if (table.rollPrompt !== undefined && !isText(table.rollPrompt)) notes.push(`${where}: rollPrompt should be words ("Roll d20 twice: a first name, then a house name"); the app's own line is shown instead.`);
+    // oneOf (#2741): the columns of which one pick counts. As the app reads it (kindredTables.ts, oneOfColumns): the
+    // heads the table has count, two or more; with fewer it is not read at all.
+    if (table.oneOf !== undefined) {
+      const heads = (Array.isArray(table.oneOf) ? table.oneOf : []).map((h) => (isText(h) ? h.trim() : String(h)));
+      const columns = (Array.isArray(table.columns) ? table.columns : []).filter(isText).map((c) => c.trim());
+      for (const head of new Set(heads.filter((h) => !columns.includes(h)))) notes.push(`${where}: oneOf "${head}" isn't a column of the table${columns.length > 0 ? ` (${columns.join(', ')})` : ''}.`);
+      if (columns.filter((c) => heads.includes(c)).length < 2) notes.push(`${where}: oneOf should be a list of two or more of the table's column heads, of which one pick counts; it is not read.`);
+    }
     if (table.join !== undefined && typeof table.join !== 'string') notes.push(`${where}: join should be the words between name columns ("" for two halves of one word, " " for a space); a space is read instead.`);
   }
   return notes;
