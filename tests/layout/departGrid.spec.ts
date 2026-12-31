@@ -2,8 +2,8 @@
 // layout page's shared party (`?endbonus=1`: Ash holds +4 bonus hit points and the long-named Wren +999, both lasting
 // past a full rest), and Start expedition on a slow machine. (The grid of ways this file was named for left with the
 // Depart sheet: #1695, startExpedition.spec.ts.) What it checks, in plain words:
-//   1. 72-E2: after End expedition and Full rest, a character with bonus hit points has "+4 bonus" under the hit
-//      points ("+999 bonus" for the messy case, inside its row).
+//   1. 72-E2: after End expedition and Full rest, a character with temporary hit points has "+4 temporary" under
+//      the hit points ("+999 temporary" for the messy case, inside its row).
 //   2. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
 //   3. On a slow machine (Chromium only, its processor slowed twenty times), Start expedition opened while the party's
@@ -41,9 +41,9 @@ for (const size of SIZES) {
         await expect(card.getByText('Rest and day abilities are back.', { exact: false })).toBeVisible();
         const rows = card.locator('.end-card__who');
         const ash = rows.filter({ hasText: /^Ash/ });
-        await expect(ash.locator('.end-card__hp-bonus')).toHaveText('+4 bonus');
+        await expect(ash.locator('.end-card__hp-bonus')).toHaveText('+4 temporary');
         const wren = rows.filter({ hasText: 'Wren of the Lantern Wardens' });
-        await expect(wren.locator('.end-card__hp-bonus')).toHaveText('+999 bonus');
+        await expect(wren.locator('.end-card__hp-bonus')).toHaveText('+999 temporary');
         // Bold, 14 px, under the hit points' words, inside its row.
         const bonus = ash.locator('.end-card__hp-bonus');
         expect(await bonus.evaluate((el) => [getComputedStyle(el).fontSize, Number(getComputedStyle(el).fontWeight) >= 700])).toEqual(['14px', true]);

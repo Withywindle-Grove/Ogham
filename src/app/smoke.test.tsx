@@ -3421,12 +3421,12 @@ describe('the Player screen', () => {
     expect(menuItem('Setting rules')).toBeTruthy();
   });
 
-  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + stops
-  // at the most and − at 0, each burst one change with no toast (the figure shows it; the log's Undo puts it back)
-  // (the burst itself: hpInPlace.test.tsx).
-  // Purpose: + stops at the most and − at 0, each saying so from the tapped button (during a burst too), with no toast;
+  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + heals to
+  // the most (past it, a temporary point: #2380) and − stops at 0, each burst one change with no toast (the figure shows
+  // it; the log's Undo puts it back) (the burst itself: hpInPlace.test.tsx).
+  // Purpose: + heals to the most and − stops at 0, saying so from the tapped button (during a burst too), with no toast;
   // the log's Undo puts the hit points back, and no Damage or heal pop-up opens.
-  it('hit points in place: + stops at the most, − stops at 0, each saying so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
+  it('hit points in place: + heals to the most, − stops at 0 and says so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
     const { wren, campaign } = playing({ current: 1, max: 2 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3437,14 +3437,10 @@ describe('the Player screen', () => {
       const square = await screen.findByRole('button', { name: heal ? 'Heal 1' : 'Take 1 damage' });
       for (let i = 0; i < amount; i++) await user.click(square);
     };
-    await burst(5, true);
+    await burst(1, true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(2), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
     expect(screen.queryByText('Healed 1, 2 of 2, at the most')).toBeNull();
-    // One more + at the most says so in the pop-up from the button; the next tap closes it and does nothing else.
-    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect(await tipSays('Wren is at the most already, 2 of 2')).toBeTruthy();
-    await closeTip(user);
 
     await burst(3);
     // The third − is at 0 during the burst: it says so from the button (review of #1337, Important 3); closed here.
@@ -3465,7 +3461,8 @@ describe('the Player screen', () => {
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
   });
 
-  it('tapping the number lets you type any whole number, above max too; anything else gets a plain message', async () => {
+  // Purpose: any whole number can be typed; the part above the most becomes temporary (#2380).
+  it('tapping the number lets you type any whole number, the part above max becoming temporary; anything else gets a plain message', async () => {
     const { wren } = playing({ current: 9, max: 14 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3478,9 +3475,9 @@ describe('the Player screen', () => {
 
     await user.type(box, '17');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    expect(await screen.findByText('over max')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hit points 17 of 14, over max. Type a value' })).toBeTruthy();
-    expect(hpOf(wren)).toBe(17);
+    expect(await screen.findByRole('button', { name: 'Hit points 14 of 14, and 3 temporary. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('over max')).toBeNull();
+    expect(hpOf(wren)).toBe(14);
   });
 
   it('a character with nothing the setting fills shows no Skills or Saves, and AC only when there is one', async () => {

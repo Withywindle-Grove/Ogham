@@ -207,6 +207,18 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     expect(asked).toEqual(['1000', '2000']);
   });
 
+  // Purpose (#2389): the GM's read has the pins of the map that the copy is; a copy that does not say which map it is (a
+  // level's map file, a copy older than that) has none, as its picture may be another.
+  it('gives the pins only of a copy that keeps which map it is', async () => {
+    const pins = [{ locationId: 'jetty', x: 26, y: 37 }];
+    world.tables.library_entries.find((e) => e.id === 'entry-chart')!.data = { ...chart, pins };
+    const assetId = await add();
+    expect(await loadPlaceMap(world.db, campaign, harbour)).not.toHaveProperty('pins');
+    world.tables.assets.find((a) => a.id === assetId)!.map_entry_id = 'entry-chart';
+    expect(await loadPlaceMap(world.db, campaign, harbour)).toMatchObject({ kind: 'added', pins });
+    expect(await loadPlaceMap(world.db, campaign, jetty)).toMatchObject({ kind: 'added', pins });
+  });
+
   // Purpose: + Map stores the copy as the campaign's map, the GM's alone, ties it to the place and logs the tie;
   // the jetty, which the same map names, shows the same copy.
   it('the GM adds the map: a map asset, hidden, tied to the place, in the log; shared by the jetty', async () => {

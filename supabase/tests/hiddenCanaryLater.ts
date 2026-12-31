@@ -5,6 +5,7 @@
 // and a spell book's name and a failed spell, which another player never reads. And 74 to 78, the Pack tab's (PR 2193):
 // what an unidentified thing has of its own, through a death and a tell taken back, and the GM's row of a thing's table.
 // 79 to 82, what a level that the app draws hides (#1863), are in hiddenCanaryDeep.ts.
+// And 87 and 88, the lines of a place read ahead (#2388).
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -30,6 +31,7 @@ import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRo
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
+import { readyBookRow } from '../../src/modules/expedition/rowsAhead.ts';
 import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
 import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -102,6 +104,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   ...DEEP_KEPT,
+  85: { what: "an unidentified thing's true name, in the words the place has for its look (#2285)", told: [], gm: 'table library_entries, column data' },
+  86: { what: "the book's note beside an unidentified thing's look (#2285)", told: [], gm: 'table library_entries, column data' },
+  87: { what: 'a line that waits at a place read ahead, by its id in the pack (#2388)', told: [], gm: 'table place_rows_ahead, column row_id' },
+  88: { what: 'the words that an arrival showed, the arrival undone (#2388)', told: [], gm: 'table place_row_shows, column words' },
 };
 
 /**
@@ -275,7 +281,7 @@ function laterPack(updated: boolean) {
       format: 'tabletop-pack',
       formatVersion: 4,
       meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
-      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }],
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }, { id: 'cn-rod', name: `Rod ${mark(85)}`, category: 'gear', cursed: true, appearsAs: 'A grey rod' }],
       images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
       npcs: [
         { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }, { text: 'A bent spoon', ...saying(68, 'cn-spoon') }] },
@@ -311,12 +317,16 @@ function laterPack(updated: boolean) {
               },
             },
             { text: 'A cracked whistle', magicItem: { name: mark(44), properties: [] } },
+            { text: `A rod, the ${mark(85)}`, itemId: 'cn-rod' },
+            { text: 'A stave of wet oak', itemId: 'cn-rod' },
+            { itemId: 'cn-rod', note: `It hums ${mark(86)}.` },
           ],
         },
         { id: marsh, ...(updated ? { replaces: ['cn-old-marsh'] } : {}), name: 'The marsh', playerView: { name: `The ${mark(62)} marsh` }, type: 'area' },
         ...(updated ? [{ id: 'cn-bog', replaces: ['cn-old-marsh'], name: 'The bog', type: 'area' }] : []),
         { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
         { id: 'cn-mere', name: 'The mere', type: 'location' },
+        { id: 'cn-cave', name: 'The cave', type: 'location', gm: { text: { blocks: [{ id: idMark(87), p: 'Bats hang here.' }, { id: 'cn-echo', p: `An echo says ${mark(88)}.` }] } } },
         { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66) },
         { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
         { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
@@ -339,7 +349,7 @@ function laterPack(updated: boolean) {
 }
 
 /** The secrets of the later tickets, each kept again where it can be. Ends with the party on the labelled level, one group. */
-export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools, run: SceneRun): Promise<void> {
+export async function keepLaterSecrets({ world, registry, userOf, did, as, sweepHere }: SceneTools, run: SceneRun): Promise<void> {
   const { campaignId } = world;
   const gm: <I, T, O>(command: Parameters<typeof did<I, T, O>>[1], input: I) => Promise<O> = (command, input) => did(world.gm, command, input);
   const db = world.gm.db as unknown as Db;
@@ -385,6 +395,13 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const spoon = 'held:cn-odo:holds-3';
   await gm(showMagicRow, { campaignId, placeId: hut, itemKey: spoon, rowId: 'cn-spoon' });
   await gm(giveFind, { campaignId, to: world.wrenId, placeId: hut, things: [{ name: 'A bent spoon', qty: 1 }], coins: {}, rows: [spoon] });
+  // An unidentified thing under the place's words for it: words with its true name, plain words, and its note sent as words.
+  const rod = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'cn-rod').single()).id as string;
+  const rev = Number(must(await world.admin.from('packs').select('content_rev').eq('id', packId).single()).content_rev);
+  const looks = [['2:thing', `A rod, the ${mark(85)}`], ['3:thing', 'A stave of wet oak'], ['4:thing', `It hums ${mark(86)}.`]] as const;
+  for (const [row, look] of looks) await gm(giveFind, { campaignId, to: world.wrenId, placeId: hut, things: [{ libraryEntryId: rod, look, qty: 1, from: { row, pack: packId, rev } }], coins: {}, rows: [row] });
+  const rods = must(await world.playerA.db.from('inventory_lines').select('name').eq('campaign_id', campaignId).eq('source_entry_id', 'cn-rod')) as { name: string }[];
+  expect(rods.map((l) => l.name).sort(), 'only the plain words are a look').toEqual(['A grey rod', 'A grey rod', 'A stave of wet oak']);
 
   run.places.push(byre, hut);
   // Each of the six reached its holder, under the thing's plain name: a line tied to no item would keep its secret for nothing.
@@ -418,6 +435,17 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   expect(stands, "the split group's row stands on the first visit").toContain(first);
   run.rows.set(first, 50);
   await gm(joinUp, { campaignId, together: true, from: two, into: 1 });
+
+  // Two lines of a place read ahead: one shown by an arrival that is then undone, one that waits.
+  const ahead = (rowId: string) => ({ campaignId, packId, entryId: 'cn-cave', group: 1, rowId });
+  await gm(readyBookRow, ahead('cn-echo'));
+  const came = await goTo(await placeRow('The cave', 'cn-cave'), 'The cave');
+  const echo = JSON.stringify(must(await world.playerA.db.rpc('scene_place_rows', { campaign: campaignId })));
+  expect(echo, 'the arrival shows the line').toContain(mark(88));
+  const back = await undoLatest(registry, db, await userOf(world.gm), campaignId, 'place.set', { table: 'group_places', id: came });
+  expect(back.kind === 'undone' && back.result.ok, 'the arrival was undone').toBe(true);
+  await gm(readyBookRow, ahead(idMark(87)));
+  await sweepHere('the hut, lines waiting at the cave');
 
   // A level whose map has the names of its rooms on it, and a hidden way that may be any of its doors'.
   const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: `Lower floor, with ${mark(57)}`, visibility: 'gm' }).select('id').single()).id as string;

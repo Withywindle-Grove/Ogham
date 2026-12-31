@@ -31,6 +31,8 @@ interface RegionEntry {
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+/** A `tableRef`'s table, without its pack: "reed-setting:marsh-beasts" is "marsh-beasts". */
+const bareId = (ref: string): string => ref.slice(ref.indexOf(':') + 1);
 const tableIdOf = (value: unknown): string => (isObject(value) ? text(value.tableId) : text(value));
 
 /**
@@ -45,13 +47,24 @@ export function regionOfPlace(data: Record<string, unknown>, regionalTables: Rec
   const own = text(check?.tableId);
   const regions = Object.entries(regionalTables ?? {});
   if (ref) {
-    const bare = ref.includes(':') ? ref.slice(ref.indexOf(':') + 1) : ref;
+    const bare = bareId(ref);
     return regions.find(([, value]) => tableIdOf(value) === ref || tableIdOf(value) === bare)?.[0] ?? '';
   }
   if (!own) return '';
   const isIts = (naming: unknown): boolean => isObject(naming) && naming.packId === packId && naming.tableId === own;
   const others = (value: unknown): unknown[] => (isObject(value) && Array.isArray(value.others) ? value.others : []);
   return (regions.find(([, value]) => isIts(value)) ?? regions.find(([, value]) => others(value).some(isIts)))?.[0] ?? '';
+}
+
+/**
+ * The tables this place's own encounter check names beside its region's (`alsoTableRefs`; #2434): a place that lies in
+ * two regions. Each by its table's id, without the pack's prefix, as `regionOfPlace` reads a `tableRef`; the first
+ * region stays the place's. Read from the pack's place when a check runs, never stored.
+ */
+export function alsoTablesOf(data: Record<string, unknown> | undefined): string[] {
+  const check = isObject(data?.encounterCheck) ? data.encounterCheck : null;
+  const refs = Array.isArray(check?.alsoTableRefs) ? check.alsoTableRefs.map(text).filter(Boolean) : [];
+  return [...new Set(refs.map(bareId))];
 }
 
 /**

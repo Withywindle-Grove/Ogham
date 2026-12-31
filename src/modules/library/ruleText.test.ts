@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { describeEntry } from './describe.ts';
 import { buildReference } from './gmReference.ts';
 import { readPackJson, type PackEntry } from './packFile.ts';
-import { isRuleTextBlocks, readRuleText, ruleTextLinks, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
+import { isRuleTextBlocks, leadWords, readRuleText, ruleTextLinks, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 
 /** The ruling's example, as written there. */
 const example = () => ({
@@ -78,6 +78,23 @@ describe('the reader (pf-18a, one reader)', () => {
     expect(odd.value).toEqual({ blocks: [{ kind: 'h', text: 'Reeds' }] });
     expect(odd.leftOut).toHaveLength(1);
     expect(odd.leftOut[0]).toContain('sub');
+  });
+
+  // Purpose (#2415): a lead and a paragraph keep the book's small arrow, and a lead that the book prints no mark after it;
+  // false is as left out; another value is named, and the block is read without it.
+  it('reads the small arrow and a lead as printed', () => {
+    const [lead, p] = [{ lead: 'Low hall', text: '(wet)' }, { p: 'A drip.' }];
+    expect(readRuleText({ blocks: [{ ...lead, sub: true, asPrinted: true }, { ...p, sub: true }, { ...lead, sub: false, asPrinted: false }] })).toEqual({
+      value: { blocks: [{ kind: 'lead', ...lead, sub: true, asPrinted: true }, { kind: 'p', text: 'A drip.', sub: true }, { kind: 'lead', ...lead }] },
+      leftOut: [],
+    });
+    const odd = readRuleText({ blocks: [{ ...lead, sub: 1, asPrinted: ',' }, { ...p, sub: 'yes' }] });
+    expect(odd.value).toEqual({ blocks: [{ kind: 'lead', ...lead }, { kind: 'p', text: 'A drip.' }] });
+    expect(odd.leftOut).toEqual([
+      'block 1 (lead): sub should be true or false; read without it.',
+      'block 1 (lead): asPrinted should be true or false; read without it.',
+      'block 2 (p): sub should be true or false; read without it.',
+    ]);
   });
 
   // Purpose: a plain string stays exactly the string it was, marks and spaces included; no text (absent or null, as
@@ -218,6 +235,14 @@ describe('plain words (pf-18a)', () => {
   it('reads the source last, keeps a term\'s own mark, and adds nothing for a table by id', () => {
     const value = readRuleText({ blocks: [{ source: 'p. 3' }, { lead: 'Beware:', text: 'The bog.' }, { tableRef: 'mire-hazards' }, { list: ['Leeches'] }] }).value;
     expect(ruleTextParagraphs(value)).toEqual(['Beware: The bog.', 'Leeches', 'p. 3']);
+  });
+
+  // Purpose (#2415): a lead gets a full stop only where it has no mark of its own, also under a link, and the pack does not
+  // say that the book prints none; so an older pack's lead reads as before.
+  it('ends a lead as the book prints it', () => {
+    expect(['Straw', 'Straw,', 'Straw;', 'Straw:', 'Straw!', '[[npc:wren|Wren,]]', '[[npc:wren|Wren]]'].map((lead) => leadWords(lead))).toEqual(['Straw.', 'Straw,', 'Straw;', 'Straw:', 'Straw!', '[[npc:wren|Wren,]]', '[[npc:wren|Wren]].']);
+    expect(leadWords('Straw', true)).toBe('Straw');
+    expect(ruleTextParagraphs(readRuleText({ blocks: [{ lead: 'Low hall', text: '(wet).', asPrinted: true }, { lead: 'Nets,', text: 'stiff.' }] }).value)).toEqual(['Low hall (wet).', 'Nets, stiff.']);
   });
 
   // Purpose: a plain string is one paragraph, its link marks shown as their labels; no text is no words.

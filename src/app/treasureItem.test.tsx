@@ -4,6 +4,7 @@
 //   * a tap on an item's box in the book's words opens its sheet, with Destroy and Give, while it is still at the place;
 //     given or destroyed, or read ahead, the tap only reads the item;
 //   * Destroy acts at once, with no question; its toast's Undo puts the thing back; a refusal says why; coin has none;
+//   * of two or more, how many is picked on the sheet itself (#2384): Destroy and Give say the number and take it;
 //   * a magic item has a row for its name and one for each property, each with an eye; the spark stands before the name
 //     once a row is shown; a refused tap puts the eye back and says why; an older pack's magic item has no rows;
 //   * the same eyes stand on the GM's sheet of the item once someone carries it, though nothing of it was shown before.
@@ -11,6 +12,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoLatest } from '../core/undo.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import { destroyTreasure } from '../modules/expedition/hoardUnits.ts';
 import { loadShownMagicRows } from '../modules/expedition/magicItemRows.ts';
@@ -222,8 +224,8 @@ describe('Destroy', () => {
     expect(within(await sheet('Glass dagger')).queryByRole('button', { name: 'Destroy' })).toBeNull();
   });
 
-  // Purpose: from Treasure here, Destroy takes all that is left of a stack and goes back to the list; a coin's sheet has
-  // no Destroy, for the database destroys no coin.
+  // Purpose: from Treasure here, with the number not touched, Destroy takes all that is left of a stack and goes back to the
+  // list; a coin's sheet has the number and no Destroy, for the database destroys no coin.
   it('takes all that is left of a stack, and coin has none', async () => {
     await page((placeId) => runCommand(registry, world.db, gm(), destroyTreasure, { campaignId: campaign, placeId, units: { key: '1:thing', qty: 3, of: 8 }, name: 'Lamp oil' }));
     await waitFor(async () => {
@@ -232,12 +234,16 @@ describe('Destroy', () => {
     });
     const list = await sheet('Treasure here');
     await userEvent.click(within(list).getByRole('button', { name: /^5 lamp oil/ }));
-    await userEvent.click(button(await sheet('5 lamp oil'), 'Destroy'));
+    await userEvent.click(button(await sheet('5 lamp oil'), 'Destroy 5'));
     expect(await screen.findByText('Destroyed 5 lamp oil.')).toBeTruthy();
     expect(gone()).toEqual([['1:thing', 3, 'Lamp oil'], ['1:thing', 5, 'Lamp oil']]);
     await waitFor(() => expect(within(list).queryByRole('button', { name: /lamp oil/ })).toBeNull());
     await userEvent.click(within(list).getByRole('button', { name: /^5 herons/ }));
-    expect([...(await sheet('5 herons')).querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Give']);
+    const coin = await sheet('5 herons');
+    expect([...coin.querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Give 5']);
+    await userEvent.click(button(coin, 'Lower How many'));
+    expect(button(coin, 'Give 4')).toBeTruthy();
+    expect(coin.querySelector('.treasure-item__picked')).toBeNull();
   });
 
   // Purpose: a box that names the item by the id it had before the pack renamed it still opens the treasure's sheet, not
@@ -263,20 +269,166 @@ describe('Destroy', () => {
   });
 });
 
+describe('how many, on the sheet itself (#2384)', () => {
+  const BEADS = { text: 'Glass beads', qty: 40, value: { heron: 2000 }, hoard: 'Crate' };
+  /** The page with these in the crate too, and Treasure here open. */
+  async function listWith(...more: Record<string, unknown>[]): Promise<{ list: HTMLElement; placeId: string }> {
+    const shed = world.tables.library_entries.find((e) => e.pack_entry_id === SHED.id)!;
+    shed.data = { ...SHED, treasure: [...SHED.treasure, ...more] };
+    const placeId = await page();
+    await waitFor(async () => {
+      await userEvent.click(box('Open the treasure: Crate'));
+      expect(screen.queryByRole('dialog', { name: 'Treasure here' })).not.toBeNull();
+    });
+    return { list: await sheet('Treasure here'), placeId };
+  }
+  const openRow = async (list: HTMLElement, words: RegExp) => userEvent.click(await within(list).findByRole('button', { name: words }));
+  const count = (opened: HTMLElement) => within(opened).getByLabelText<HTMLInputElement>('How many');
+  const pick = async (opened: HTMLElement, typed: string) => {
+    await userEvent.clear(count(opened));
+    if (typed) await userEvent.type(count(opened), typed);
+  };
+  const foot = (opened: HTMLElement) => [...opened.querySelectorAll('.dialog__actions button')].map((b) => b.textContent);
+  const worthPicked = (opened: HTMLElement) => opened.querySelector('.treasure-item__picked')?.textContent ?? null;
+  const reason = async () => (await screen.findByRole('status')).textContent;
+
+  // Purpose (F37): the number stands on the first give and on the next, at all that is left each time; Give opens the
+  // Give sheet at the number picked: 32 of 40, then 3 of 8, leave 5.
+  it('gives the number picked, the first time and each later time', async () => {
+    world.addCharacter(campaign, 'Wren', {});
+    const { list } = await listWith(BEADS);
+    for (const [left, give, worth, rest] of [[40, 32, '1,600 herons', 8], [8, 3, '150 herons', 5]] as const) {
+      await openRow(list, new RegExp(`^${left} glass beads`));
+      const opened = await sheet(`${left} glass beads`);
+      expect(within(opened).getByRole('heading', { name: `${left} glass beads` })).toBeTruthy();
+      expect(within(opened).getByText(`50 herons each, ${(left * 50).toLocaleString('en')} herons in all`)).toBeTruthy();
+      expect([count(opened).value, foot(opened)]).toEqual([String(left), [`Destroy ${left}`, `Give ${left}`]]);
+      await pick(opened, String(give));
+      expect([worthPicked(opened), foot(opened)]).toEqual([worth, [`Destroy ${give}`, `Give ${give}`]]);
+      await userEvent.click(button(opened, `Give ${give}`));
+      const giving = await sheet(`Give ${give} glass beads`);
+      expect(count(giving).value).toBe(String(give));
+      await userEvent.click(within(giving).getByRole('radio', { name: 'Wren' }));
+      await userEvent.click(button(giving, 'Give'));
+      await within(list).findByRole('button', { name: new RegExp(`^${rest} glass beads`) });
+    }
+    expect(world.tables.inventory_lines.reduce((sum, l) => sum + Number(l.qty), 0)).toBe(35);
+  });
+
+  // Purpose: the hand of a list's row still starts the Give sheet at all, also after a number was picked on the sheet.
+  it('starts at all from the hand of the list', async () => {
+    const { list } = await listWith(BEADS);
+    await openRow(list, /^40 glass beads/);
+    const opened = await sheet('40 glass beads');
+    await pick(opened, '3');
+    await userEvent.click(button(opened, 'Give 3'));
+    await userEvent.click(button(await sheet('Give 3 glass beads'), 'Close'));
+    // The number picked stands when the Give sheet is closed with nothing given.
+    expect(count(opened).value).toBe('3');
+    await userEvent.click(button(opened, 'Close'));
+    await userEvent.click(within(list).getByRole('button', { name: 'Give 40 glass beads' }));
+    expect(count(await sheet('Give 40 glass beads')).value).toBe('40');
+  });
+
+  // Purpose (F38): Destroy takes the number picked; its sheet stays open on the rest, at all of it again; the Undo of the
+  // toast and the Undo of the log leave the same, all eight.
+  it.each(['toast', 'log'] as const)('destroys 3 of 8, and Undo from the %s brings them back', async (way) => {
+    const { list } = await listWith();
+    await openRow(list, /^8 lamp oil/);
+    await pick(await sheet('8 lamp oil'), '3');
+    await userEvent.click(button(await sheet('8 lamp oil'), 'Destroy 3'));
+    expect(await screen.findByText('Destroyed 3 lamp oil.')).toBeTruthy();
+    const rest = await sheet('5 lamp oil');
+    expect([count(rest).value, foot(rest)]).toEqual(['5', ['Destroy 5', 'Give 5']]);
+    expect(gone()).toEqual([['1:thing', 3, 'Lamp oil']]);
+    if (way === 'toast') {
+      await userEvent.click(screen.getByRole('button', { name: /Undo/ }));
+      expect(count(await sheet('8 lamp oil')).value).toBe('8');
+    } else {
+      const row = String(world.tables.place_units_gone[0]!.id);
+      expect(await undoLatest(registry, world.db, gm(), campaign, destroyTreasure.name, { table: 'place_units_gone', id: row })).toMatchObject({ kind: 'undone' });
+    }
+    expect(gone()).toEqual([]);
+  });
+
+  // Purpose (hard rule 8; hard rule 5): a lot whose price does not divide says no worth for the number, all of it too; no
+  // log line, whoever reads it, holds a worth.
+  it('says no worth for a number of a lot that does not divide', async () => {
+    const { list } = await listWith({ text: 'Odd pearls', qty: 3, value: { heron: 100 }, hoard: 'Crate' });
+    await openRow(list, /^3 odd pearls/);
+    const opened = await sheet('3 odd pearls');
+    expect(within(opened).getByText('100 herons in all')).toBeTruthy();
+    expect(worthPicked(opened)).toBeNull();
+    await userEvent.click(button(opened, 'Lower How many'));
+    expect([count(opened).value, worthPicked(opened)]).toEqual(['2', null]);
+    await userEvent.click(button(opened, 'Destroy 2'));
+    await waitFor(() => expect(gone()).toHaveLength(1));
+    expect(JSON.stringify(world.tables.events.filter((e) => e.type === 'find.destroy'))).not.toMatch(/worth|heron/);
+  });
+
+  // Purpose: a number that can't be is refused beside the button with its reason, by Destroy and by Give, and nothing
+  // goes; the buttons then say no number.
+  it.each([
+    ['0', 'Say how many: a whole number, 1 or more.'],
+    ['', 'Say how many: a whole number, 1 or more.'],
+    ['9', '8 at most.'],
+  ])('refuses “%s” of 8 with its reason', async (typed, why) => {
+    const { list } = await listWith();
+    await openRow(list, /^8 lamp oil/);
+    const opened = await sheet('8 lamp oil');
+    await pick(opened, typed);
+    expect(foot(opened)).toEqual(['Destroy', 'Give']);
+    for (const name of ['Destroy', 'Give']) {
+      await userEvent.click(button(opened, name));
+      expect(await reason()).toContain(why);
+      await userEvent.click(opened);
+      await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    }
+    expect(gone()).toEqual([]);
+    expect(screen.queryByRole('dialog', { name: /^Give/ })).toBeNull();
+  });
+
+  // Purpose: one thing alone has no number to pick: Destroy and Give as they were.
+  it('has no number for one thing', async () => {
+    await page();
+    const opened = await daggerSheet();
+    expect(within(opened).queryByLabelText('How many')).toBeNull();
+    expect(foot(opened)).toEqual(['Destroy', 'Give']);
+  });
+
+  // Purpose: a stack of a magic item keeps its rows and eyes, with the number under them, and its real name with the count.
+  it('stands under a magic item’s rows', async () => {
+    const [dagger, ...others] = SHED.treasure;
+    const shed = world.tables.library_entries.find((e) => e.pack_entry_id === SHED.id)!;
+    shed.data = { ...SHED, treasure: [{ ...dagger, qty: 2 }, ...others] };
+    await page();
+    await waitFor(async () => {
+      await userEvent.click(box('Open Glass dagger'));
+      expect(screen.queryByRole('dialog', { name: 'Tideglass dagger ×2' })).not.toBeNull();
+    });
+    const opened = await sheet('Tideglass dagger ×2');
+    expect(await within(opened).findAllByRole('switch')).toHaveLength(3);
+    const [magic, number] = ['.magic-rows', '.treasure-item__count'].map((part) => opened.querySelector(part)!);
+    expect(magic!.compareDocumentPosition(number!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(foot(opened)).toEqual(['Destroy 2', 'Give 2']);
+  });
+});
+
 describe('a magic item’s rows', () => {
-  // Purpose (97-G31; story 24): the name row, then each property, all shut; the box's name is the real one, for the GM.
+  // Purpose (97-G31; story 24): the name row, then each property, all shut; the title is the real name, for the GM.
   // One eye shows one row to everyone, and the spark comes; the second tap hides it, and the spark goes. No toast.
   it('shows and hides each row with its eye, the spark once one is shown', async () => {
     await page();
     const opened = await daggerSheet();
     expect(rows(opened)).toEqual([`Name. Tideglass dagger. Until shown, players see green glass dagger.`, 'Keen. +1 to hit and damage.', 'Curse. Its holder can never swim.']);
-    expect(opened.querySelector('.treasure-item > p')?.textContent).toBe('Tideglass dagger – Cold to the touch.');
+    expect(within(opened).getByRole('heading').textContent).toBe('Tideglass dagger');
+    expect(opened.querySelector('.treasure-item > p')?.textContent).toBe('Cold to the touch.');
     expect(within(opened).getAllByRole('switch').map(open)).toEqual([false, false, false]);
     expect(opened.querySelector('.spark')).toBeNull();
     await userEvent.click(eye(opened, 'Keen'));
     await waitFor(() => expect(world.tables.magic_row_shows).toMatchObject([{ row_id: 'keen', shown: true }]));
     expect(within(opened).getAllByRole('switch').map(open)).toEqual([false, true, false]);
-    expect(opened.querySelector('.treasure-item > p > .spark')).not.toBeNull();
+    expect(opened.querySelector('.dialog__title > .spark')).not.toBeNull();
     await userEvent.click(eye(opened, 'Keen'));
     await waitFor(() => expect(world.tables.magic_row_shows).toMatchObject([{ row_id: 'keen', shown: false }]));
     expect(opened.querySelector('.spark')).toBeNull();
@@ -354,7 +506,8 @@ describe('a magic item’s rows', () => {
     });
     await userEvent.click(within(await sheet('Treasure here')).getByRole('button', { name: /^Bronze ring/ }));
     const opened = await sheet('Bronze ring');
-    expect(opened.querySelector('.treasure-item')?.textContent).toBe('Bronze ring – Its wearer is steadier against harm.');
+    expect(within(opened).getByRole('heading').textContent).toBe('Bronze ring');
+    expect(opened.querySelector('.treasure-item')?.textContent).toBe('Its wearer is steadier against harm.');
     expect(within(opened).queryAllByRole('switch')).toEqual([]);
   });
 

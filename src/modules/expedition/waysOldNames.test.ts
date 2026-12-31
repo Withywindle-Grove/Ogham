@@ -1,11 +1,10 @@
 // A pack's patch may take a place or a way out by an id it had before (#2119; 07 "Patches in detail" and entry
 // `replaces`). An id that an entry still has is that entry's, and an old id that two entries claim is nobody's: so the
-// GM's Move on and Hidden here must know the other entries too, not only those of the ways in hand. The players' ways
+// GM's Move on must know the other entries too, not only those of the ways in hand. The players' ways
 // read the same rule in the database (`private.entry_in_play`). Invented pack and places; the stand-in database.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FailingRead, type FakeWorld } from '../../testing/fakeDb.ts';
-import { loadHiddenHere } from './hiddenHere.ts';
 import { loadMoveOn } from './moveOnWays.ts';
 
 let world: FakeWorld;
@@ -31,11 +30,6 @@ function standIn(entryId: string) {
 const moveOn = async () => {
   const read = await loadMoveOn(world.db as unknown as Db, campaign, expedition);
   return read ? read.ways.map((w) => read.farEnds.get(w.farEnd)!.name).sort() : 'unread';
-};
-/** The ways the GM's Hidden here lists on the road; "unread" when it can't be read. */
-const hiddenHere = async () => {
-  const read = await loadHiddenHere(world.db as unknown as Db, campaign, { id: 'place-road', packId: 'pack-fen', entryId: 'road' });
-  return read ? read.routes.map((r) => r.label).sort() : 'unread';
 };
 /** Watches the read that tells who has an old id (each entry's `replaces` with its part): the kinds it asks for; `fails`: it can't be read. */
 function watchWho(fails = false) {
@@ -151,21 +145,18 @@ describe('a patch that takes a way out by an old id', () => {
     takeOut('route', 'old-stair');
   });
 
-  // Purpose: the same for a way, in Move on and in Hidden here. An old id belongs to its kind: a place with that id has no say.
+  // Purpose: the same for a way. An old id belongs to its kind: a place with that id has no say.
   it('means the way that still has the id, not the renamed one', async () => {
     entry('location', 'old-stair', 'The Old Stair', {});
     expect(await moveOn()).toEqual(['Porch', 'The Mill']);
-    expect(await hiddenHere()).toEqual([]);
     way('old-stair', 'mill', 'crypt');
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
-    expect(await hiddenHere()).toEqual(['Crypt']);
   });
 
   // Purpose: when who has the id can't be read, the lists say so: a way is neither offered nor dropped on a guess.
   it('leaves the lists unread when who has the id can’t be read', async () => {
     const who = watchWho(true);
     expect(await moveOn()).toBe('unread');
-    expect(await hiddenHere()).toBe('unread');
     who.stop();
   });
 });

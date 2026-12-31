@@ -4,6 +4,7 @@
 //   * the Scene's ⋯ has its line only when players see something that the pack no longer has, as its last item;
 //   * the list tells the words as shown, where they are from and which group sees them, each with an open eye; a tap hides
 //     it from that group and its row goes; its toast's Undo brings it back; with the last one the list closes;
+//   * an old look of a hazard, which no card has an eye for any more (#2364), is in the list too;
 //   * a refused hide leaves the row and says why; a second tap while the first is on its way does nothing;
 //   * after a row went, the next one's eye has the keyboard;
 //   * after an Update, the import's card has the line for that pack, over every campaign of the GM's that uses it, and
@@ -217,6 +218,42 @@ describe('the list', () => {
   });
 });
 
+describe('an old look of a hazard (#2364)', () => {
+  const LOOK = 'One lid sags in the middle.';
+  /** The party in the Long Store, whose hazard's look they were shown before a hazard's row had an eye. */
+  function lookShown(at: ReturnType<typeof campaignOf>) {
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-store')!.data as object, { hazards: [{ name: 'The rotten lid', appearance: LOOK, trigger: 'Leaned on' }] });
+    const when = '2026-12-20T12:00:00Z';
+    world.tables.expeditions.push({ id: 'trip', campaign_id: at.campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
+    world.tables.group_places.push({ id: 'visit', campaign_id: at.campaign, expedition_id: 'trip', group_number: 1, place_id: `store-${at.campaign}`, shown: true, moved_on: false, undone: false, created_at: when });
+    world.tables.place_pieces.push({ id: 'piece-lid', place_id: `store-${at.campaign}`, campaign_id: at.campaign, kind: 'hazard', body: LOOK, lead: '', position: 1, gm_value: 'The rotten lid', gm_trigger: 'Leaned on', gm_stat_line: '', version: 1, undone: false, created_at: when });
+    world.tables.piece_shows.push({ id: 'show-lid', piece_id: 'piece-lid', group_place_id: 'visit', campaign_id: at.campaign, shown: true, shown_at: when, undone: false, version: 1, created_at: when });
+  }
+
+  // Purpose: the look has no eye on any card now that Hidden here is gone. The menu's line counts it with what a pack lost
+  // and says "this page", since the pack still has it; a tap hides it, and the toast's Undo brings it back.
+  it('is in the list with what the pack lost, and is hidden and brought back there', async () => {
+    const at = campaignOf('The Ash Barrows');
+    at.row('bins', BINS);
+    lookShown(at);
+    const user = await openScene('The Ash Barrows');
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    await user.click(await screen.findByRole('button', { name: 'Players still see 2 things that this page no longer shows' }));
+    await screen.findByRole('dialog', { name: 'Players still see' });
+    expect(rows()).toEqual([
+      [BINS, 'Words of the Long Store. The party'],
+      [LOOK, 'Words of the Long Store. The party'],
+    ]);
+    const shown = () => world.tables.piece_shows.find((s) => s.id === 'show-lid')!.shown;
+    await user.click(eye(LOOK));
+    expect(await screen.findByText('Hidden from the party')).toBeTruthy();
+    expect([rows().map(([words]) => words), shown()]).toEqual([[BINS], false]);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(rows().map(([words]) => words)).toEqual([BINS, LOOK]));
+    expect(shown()).toBe(true);
+  });
+});
+
 describe('the line on the import’s card', () => {
   const update = async (blocks: object[]) => {
     const user = userEvent.setup();
@@ -267,7 +304,11 @@ describe('the line on the import’s card', () => {
 describe('its words', () => {
   // Purpose: one thing reads as one, a thousand with its comma; a place's "The" is small inside the line.
   it('count and place read as plain words', () => {
-    expect([stillSeeWords(1, 'the pack'), stillSeeWords(1000, 'this pack')]).toEqual(['Players still see 1 thing that the pack no longer has', 'Players still see 1,000 things that this pack no longer has']);
+    expect([stillSeeWords(1, 'the pack'), stillSeeWords(1000, 'this pack'), stillSeeWords(1, 'this page')]).toEqual([
+      'Players still see 1 thing that the pack no longer has',
+      'Players still see 1,000 things that this pack no longer has',
+      'Players still see 1 thing that this page no longer shows',
+    ]);
     const row: StillShown = { showId: 's', campaignId: 'c', group: 3, packId: null, words: 'x', of: 'The Long Store', what: { kind: 'row', placeId: 'p', entryId: null, rowId: 'x', tableRow: null } };
     expect(whereWords(row)).toBe('Words of the Long Store. Group 3');
   });

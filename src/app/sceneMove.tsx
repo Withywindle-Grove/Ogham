@@ -5,6 +5,7 @@
 // sceneCard.tsx: without a listener (a players' screen, a test with the sheet alone) nothing is sent and the caller
 // says so.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { ChangeTarget } from '../core/undo.ts';
 import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -59,6 +60,8 @@ export interface MoveRequest {
    * the move's own request and every other waiting ask No. Absent: a move of the GM's own.
    */
   ask?: string | null;
+  /** Run once the party has moved (#2387: the marker set down in the room); the toast's Undo takes it back first. */
+  after?: () => Promise<{ name: string; target: ChangeTarget | null } | null>;
 }
 
 /**

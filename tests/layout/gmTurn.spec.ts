@@ -26,10 +26,13 @@ const box = async (l: Locator) => {
   return b;
 };
 
+/** The turn the page's top says: its header's words, or its strip's where the header is folded. */
+const atTurn = (page: Page, turn: number) => expect(page.locator('.scene-bar__session, .top-row__fold-turn').first()).toHaveText(new RegExp(`turn ${turn}$`, 'i'));
+
 async function openPage(page: Page, flag: '1' | 'long') {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.gm-turn')).toContainText('Dungeon, turn 1');
+  await atTurn(page, 1);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -62,7 +65,7 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await next.click();
-        await expect(page.locator('.gm-turn')).toContainText('Dungeon, turn 2');
+        await atTurn(page, 2);
         await expect(next).toBeVisible();
       });
 

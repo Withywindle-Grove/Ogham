@@ -28,14 +28,14 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
 import { CHOICE_NAMES, choiceNow } from '../modules/expedition/exploringChoice.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
-import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
+import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type MoveRequest, type SceneMover } from './sceneMove.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
 import { useSticky } from './stickyState.ts';
 import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
-import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
+import { checkPrompt, isEncounterCheck, withAlsoRegions, type HitPlan, type TableCandidate } from '../modules/expedition/checks.ts';
 import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, type CalendarStart } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Chance, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
@@ -175,7 +175,7 @@ import { placeByLink } from '../modules/expedition/placeTaps.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
-import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
+import { alsoTablesOf, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
@@ -1200,6 +1200,14 @@ function SceneTimeNow({
   // way the travel card's Move… does (gate walk, the night encounter, 2026-11-10). No row: no terrain. The route
   // waits on a ruling (⚑ 1 of the status file, 2026-11-10-fix-night-check-terrain-and-answered).
   const firstTravelRow = travelRows ? [...travelRows.values()].sort((a, b) => a.group - b.group)[0] : undefined;
+  // The other regions' tables of the party's place (#2434): null while its pack entry is unread; none where it has no entry.
+  const alsoRegionsNow = gmOnStore ? (placeKey === null ? [] : gmChainNow ? alsoTablesOf(gmChainNow[0]?.data) : null) : alsoTablesOf(placeCheckRead?.chain[0]?.data);
+  /** A hit's tables, with the other regions' of a hit planned before the place was read; `regions`: what is still unknown. */
+  const regionsOfHit = (plan: HitPlan): { candidates: TableCandidate[]; regions: EncounterNow['regions'] } => {
+    if (!plan.regionsUnread) return { candidates: plan.candidates, regions: null };
+    if (alsoRegionsNow) return { candidates: withAlsoRegions(plan.candidates, plan.regionTable, alsoRegionsNow), regions: null };
+    return { candidates: plan.candidates, regions: gmChainNow === null ? 'unread' : 'reading' };
+  };
   const running = (season: string | null = date?.season ?? null): Running | null =>
     expedition && mode
       ? {
@@ -1217,12 +1225,14 @@ function SceneTimeNow({
           // Today's weather tags feed the checks' weather modifiers (07 checks' weatherTag).
           // Who is in play feeds the checks' modifiers keyed to the party (ex-2, ga-3).
           // The party's terrain feeds the checks' terrain odds, their terrain modifiers and the terrain's table (#619);
-          // ⚑ 7 (#532): the region of the party's place, so its own encounter tables come first after a hit.
+          // ⚑ 7 (#532): the region of the party's place, so its own encounter tables come first after a hit;
+          // a place in two regions names the others' in the pack (#2434), read from it at each check.
           situation: {
             choices,
             season,
             placeTableId: null,
             region: regionNow ?? undefined,
+            alsoRegionTables: alsoRegionsNow,
             terrainId: firstTravelRow?.terrainId ?? null,
             weatherTags: todayTags,
             switches: switches ?? SWITCHES_OFF,
@@ -1244,11 +1254,11 @@ function SceneTimeNow({
    * until the next session (ruled 2026-10-30). The day the advance lands on (the day whose steps run) becomes the
    * chosen season's first day (ruled 2026-10-30).
    */
-  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
+  function withSeason(plan: (engine: Running) => ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void, after?: MoveRequest['after']): Promise<boolean> {
     // Resolves when the advance is done: true once the clock moved (Move on closes its sheet only then), false when it
     // was refused or held. While "Which season?" waits, it waits with it.
     return new Promise((resolve) => {
-      const go = (season: string | null) => void advance(plan(running(season)!), title, step, sending).then(resolve);
+      const go = (season: string | null) => void advance(plan(running(season)!), title, step, sending, after).then(resolve);
       const engine = running();
       if (engine && months.length > 0 && !start && !seasonDeclined && seasonsOf(months).length > 0 && needsSeason(engine)) {
         waitingForSeason.current = { go, landsAt: plan(engine)?.to ?? now };
@@ -1361,11 +1371,21 @@ function SceneTimeNow({
    * sends it (`advanceStep`); here the time shows at the tap, the command is queued, and what came back is drawn. True
    * once the clock moved.
    */
-  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void): Promise<boolean> {
+  async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked, sending?: () => void, after?: MoveRequest['after']): Promise<boolean> {
     const season = seasonSaved.current;
-    /** The step's one Undo: the clock, then the season set for it. */
-    const takeBack = (undo: StepUndoChain) =>
-      undoClock(undo.clock).then((undid) => (undid && undo.thenSeason && season ? undoNewest('campaign.update', season.on) : undefined));
+    /** The step's one Undo: what the move did after it (`after`), the clock, then the season set for it. */
+    const takeBack = async (undo: StepUndoChain, marked: ReturnType<NonNullable<typeof after>> | undefined) => {
+      const mark = await marked;
+      if (mark?.target) {
+        let undone = false;
+        await undoNewest(mark.name, mark.target, () => {
+          undone = true;
+        });
+        if (!undone) return;
+      }
+      const undid = await undoClock(undo.clock);
+      if (undid && undo.thenSeason && season) await undoNewest('campaign.update', season.on);
+    };
     const got = await advanceStep({
       registry,
       db,
@@ -1419,11 +1439,12 @@ function SceneTimeNow({
       });
       return false;
     }
+    const marked = after?.();
     if (got.townOff) setSwitches({ ...SWITCHES_OFF });
     addToCard(got.lines, title, got.at, false);
     setRecorded(new Map());
     setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
-    const onUndo = () => void takeBack(got.undo);
+    const onUndo = () => void takeBack(got.undo, marked);
     got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast)).forEach(show);
     return true;
   }
@@ -2011,7 +2032,7 @@ function SceneTimeNow({
       }
       const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
       const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
-      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown);
+      return withSeason((engine) => advanceBy(engine, { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);
     },
     // Move on's "End expedition" at a Location the pack marks a way out (B10, p2p-22): it ends the expedition as the
     // menu's End expedition does at once (its command, its toast "Expedition ended. …" with Undo, the summary card),
@@ -2222,8 +2243,9 @@ function SceneTimeNow({
   const pinIds = (pins ?? []).map((p) => p.tableId);
   const knownTable = (id: string) => tables.has(id);
   const exploreList = whichTables({ pins: pinIds, candidates: sceneCandidates, known: knownTable, seasonName });
-  const hitList = hit?.line.check
-    ? whichTables({ pins: pinIds, candidates: hit.line.check.hit.candidates, rest: sceneCandidates.map((c) => c.tableId), known: knownTable, seasonName })
+  const hitOffer = hit?.line.check ? regionsOfHit(hit.line.check.hit) : null;
+  const hitList = hitOffer
+    ? whichTables({ pins: pinIds, candidates: hitOffer.candidates, rest: sceneCandidates.map((c) => c.tableId), known: knownTable, seasonName, unread: hitOffer.regions !== null })
     : exploreList;
   const engine = running();
   const pips = engine ? hourTrackNow(engine, gm ? 'gm' : 'player') : null;
@@ -2748,14 +2770,19 @@ function SceneTimeNow({
     const prompts = base ? checkNow(base).prompts.flatMap((p) => (p.kind === 'check' ? [p] : [])) : [];
     const due = line?.check?.hit.candidates.length ? line.check.hit : null;
     const modeHits = prompts.flatMap((p) => (p.source === 'mode' ? [p.hit] : []));
-    const candidates = due?.candidates ?? [...modeHits.flatMap((h) => h.candidates), ...sceneCandidates];
+    const offers = (due ? [due] : modeHits).map(regionsOfHit);
+    const candidates = [...offers.flatMap((o) => o.candidates), ...(due ? [] : sceneCandidates)];
     const list = whichTables({ pins: [], candidates, known: knownTable, seasonName });
     const first = due ?? modeHits[0];
+    const regional = [...new Set(candidates.flatMap((c) => (c.why === 'region' ? [c.tableId] : [])))];
     // A place's own tables stand alone: the mode's, kept in the list with no tag (d5-13), are not this place's.
     const rows = list.rows.some((row) => row.why !== null) ? list.rows.filter((row) => row.why !== null) : list.rows;
     return {
       tables: rows.map((row) => row.tableId),
       missing: list.missing,
+      tie: list.tie,
+      missingRegion: regional.length > 1 ? regional.filter((id) => list.missing.includes(id)) : [],
+      regions: offers.find((o) => o.regions)?.regions ?? null,
       column: first ? (first.column ?? first.columns[0] ?? null) : sceneColumn,
       ground: groundNow,
       check: base && !noneHere ? checkWords(base, line?.check ?? prompts[0] ?? null) : null,
@@ -3436,6 +3463,7 @@ function SceneTimeNow({
               context={`${hit.line.name}, Hit`}
               list={hitList.rows}
               missing={hitList.missing}
+              regionsUnread={hitOffer?.regions === 'unread'}
               tables={tables}
               column={hitColumn}
               describe={describeRow}

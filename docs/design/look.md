@@ -11,7 +11,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 1. **Base.** Draw on `main`, or on a branch that has every look commit above. Then put the ◻ lines into the drawing by hand.
 2. **Name what goes.** List what the page of today shows and does. Say what goes or moves ([docs/06](../06-screens-and-design.md), The standard look, Before a redraw).
 3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides. One exception: a page where a player makes a choice does not show the book's optional rules, unless the GM has switched one on ◻ (std-39).
-4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes ◻ (std-34). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
+4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes ◻ (std-34). One exception: the GM's list of ways keeps the title "Move on" (tsr-55). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
 
 ## The parts
 | Part | The look |

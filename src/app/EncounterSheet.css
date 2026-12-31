@@ -7,6 +7,12 @@
   min-inline-size: 0;
 }
 
+/* A line on a missing table is a row of the sheet: the sheet's gap stands above it, and its words are the look's 16 px. */
+.encounter-sheet > .table-rows__lead {
+  margin: 0;
+  font-size: var(--text-16);
+}
+
 .encounter-sheet__none {
   margin: 0;
   font-size: var(--text-20);

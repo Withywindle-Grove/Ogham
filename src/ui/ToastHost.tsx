@@ -17,7 +17,7 @@ export interface ToastRequest {
   error?: boolean;
   /** A warning of its own under the words, with the warning sign: the taker put over the limit (K12, PK4b). */
   warning?: string;
-  /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
+  /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from temporary HP, 2 from HP"). */
   detail?: string;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
   book?: boolean;
