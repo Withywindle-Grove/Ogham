@@ -27,14 +27,16 @@ async function readRules(db: Db, userId: string, campaignId: string) {
   return setting && settings ? { setting, mode: settings.mode, rechargeDefault: settings.rechargeDefault } : null;
 }
 
+/** `readAt`: when it was sent (ms since the epoch); Infinity for things that the store holds, which knows its own. */
 async function readThings(db: Db, campaignId: string) {
+  const readAt = Date.now();
   const [inventory, carriers, hidden, treasure] = await Promise.all([
     loadInventoryAsShown(db, campaignId),
     loadCarriers(db, campaignId),
     loadHiddenCharges(db, campaignId),
     loadTreasureSwitches(db, campaignId),
   ]);
-  return inventory && carriers ? { lines: inventory.lines, carriers, hidden, treasure: treasure ?? new Map() } : null;
+  return inventory && carriers ? { lines: inventory.lines, carriers, hidden, treasure: treasure ?? new Map(), readAt } : null;
 }
 
 type Read<T> = T | 'error' | null;
@@ -89,7 +91,7 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   const things = useMemo((): Read<Things> => {
     const read: Read<Things> = !onStore
       ? ownThings
-      : stored && (stored.failed ? 'error' : { lines: [...stored.lines], carriers: [...stored.carriers], hidden: new Map(), treasure: new Map(stored.treasure) });
+      : stored && (stored.failed ? 'error' : { lines: [...stored.lines], carriers: [...stored.carriers], hidden: new Map(), treasure: new Map(stored.treasure), readAt: Infinity });
     // The GM's view shows the player's face of a thing whose truth is hidden.
     return asPlayer && read && read !== 'error' ? { ...read, lines: read.lines.map(asPlayerSees) } : read;
   }, [onStore, stored, ownThings, asPlayer]);

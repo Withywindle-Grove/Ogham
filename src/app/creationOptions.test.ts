@@ -56,30 +56,30 @@ describe('ct-10: every creation option, on and off (docs/plans/m5b-0c-creation-o
   });
 
   it('O3 weapon proficiency on: the Weapon skills step with its count; off: no step', () => {
-    const on = weaponSetup(setting({ 'fen-weapon-drill': 'on' }), 'lantern-warden', 1);
+    const on = weaponSetup(setting({ 'fen-weapon-drill': 'on' }), 'lantern-warden', null, 1);
     expect(on?.allowed).toBe(2);
     expect(on?.proficiency.specialisation).toBeNull();
-    expect(weaponSetup(setting({ 'fen-weapon-drill': 'off' }), 'lantern-warden', 1)).toBeNull();
+    expect(weaponSetup(setting({ 'fen-weapon-drill': 'off' }), 'lantern-warden', null, 1)).toBeNull();
     // The pack's default (off) when the campaign never chose.
-    expect(weaponSetup(setting(), 'lantern-warden', 1)).toBeNull();
+    expect(weaponSetup(setting(), 'lantern-warden', null, 1)).toBeNull();
   });
 
   it('O4 a specialisation choice of the same option: the step stays, the count line says specialisation is on; plain on says nothing', () => {
-    const master = weaponSetup(setting({ 'fen-weapon-drill': 'on-drill-master' }), 'lantern-warden', 1)!;
+    const master = weaponSetup(setting({ 'fen-weapon-drill': 'on-drill-master' }), 'lantern-warden', null, 1)!;
     expect(master.proficiency.specialisation).toEqual({ cost: 2, attack: 1, damage: 1, note: 'Pick one weapon twice to master it: two picks for +1 to hit and +1 damage.' });
     expect(weaponCountLine([], master.proficiency, master.allowed).meta).toBe('Specialisation is on: pick one again to specialise');
-    const plain = weaponSetup(setting({ 'fen-weapon-drill': 'on' }), 'lantern-warden', 1)!;
+    const plain = weaponSetup(setting({ 'fen-weapon-drill': 'on' }), 'lantern-warden', null, 1)!;
     expect(weaponCountLine([], plain.proficiency, plain.allowed).meta).toBe('');
     // A class whose category may not specialise drills, but never masters.
-    expect(weaponSetup(setting({ 'fen-weapon-drill': 'on-drill-master' }), 'reed-witch', 1)?.proficiency.specialisation).toBeNull();
+    expect(weaponSetup(setting({ 'fen-weapon-drill': 'on-drill-master' }), 'reed-witch', null, 1)?.proficiency.specialisation).toBeNull();
   });
 
   it('O5 restricted weapons on: the forbidden weapon in the folded group; off: no group', () => {
-    const on = weaponSetup(setting({ 'fen-weapon-drill': 'on', 'fen-odd-weapons': 'on' }), 'mire-stalker', 1)!;
+    const on = weaponSetup(setting({ 'fen-weapon-drill': 'on', 'fen-odd-weapons': 'on' }), 'mire-stalker', null, 1)!;
     expect(on.proficiency.restricted).not.toBeNull();
     expect(on.restricted.map((w) => w.packEntryId)).toEqual(['bog-sling']);
     expect(on.groups.flatMap((g) => g.items.map((w) => w.packEntryId))).not.toContain('bog-sling');
-    expect(weaponSetup(setting({ 'fen-weapon-drill': 'on', 'fen-odd-weapons': 'off' }), 'mire-stalker', 1)!.proficiency.restricted).toBeNull();
+    expect(weaponSetup(setting({ 'fen-weapon-drill': 'on', 'fen-odd-weapons': 'off' }), 'mire-stalker', null, 1)!.proficiency.restricted).toBeNull();
   });
 
   it('O6 the hit-points re-roll on: a 1 on the die offers Roll again; off: nothing', () => {

@@ -167,6 +167,20 @@ describe('kit lines on the Gear step (cs-6, si-2, rc-3)', () => {
     await waitFor(() => expect(tamsLines().map((l) => l.name)).toContain('Reed rope'));
     expect(tamsLines().map((l) => l.name)).not.toContain('Storm lantern');
   });
+
+  // Purpose (#2676): a kit's armour that the kindred's rule replaces goes on, and the row warns of nothing, though the
+  // class's own list lacks its type.
+  it("the kindred's substitute armour goes on for a class that may wear the armour it replaces", async () => {
+    const pack = patchedPack();
+    pack.classes!.find((c) => c.id === 'lantern-warden')!.armourAllowed = { types: ['light'], shields: false };
+    pack.startingKits!.find((k) => k.id === 'warden-kit')!.items = [{ itemId: 'waxed-coat', qty: 1 }];
+    fenWorld(pack);
+    const user = userEvent.setup();
+    await toGear(user);
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(tamsLines().map((l) => [l.name, l.equipped])).toEqual([['Bog-iron coat', true]]));
+    expect((screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row') as HTMLElement).querySelector('.warning-line')).toBeNull();
+  });
 });
 
 describe('a kit that gives part of a bundle names it with a capital (R3, the Pack test)', () => {

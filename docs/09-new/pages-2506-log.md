@@ -1,0 +1,2 @@
+- 2026-12-29 — [ui] The Log takes the standard look: one raised tile, thin lines, and one first row with Write a note, the Verbose toggle and the ✕; the title "Log" goes (Francis, "Approve", 16:16 UTC; #2506) — the title repeated the row that was tapped, and the buttons stay in reach while the list scrolls.
+- 2026-12-29 — [ui] With two note forms open on the Log, only the one opened last has the main-color button (#2506, Claude's, from std-26) — a page has one main button, and the last form is the one being written.

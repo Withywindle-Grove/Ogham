@@ -13,15 +13,28 @@ import { trimBlanks } from './library.ts';
 
 type Row = Record<string, unknown>;
 
+// The parts of a broken link that hides its id from the last pass below: its start, a pack's name (one word), the links
+// that stay between the start and the id, and the id. Each form needs a bar straight after the id.
+const START = String.raw`^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*`;
+const PACK = String.raw`(?:[^\][|:\s\u0001-\u0007]*\s*:(?:\s|\](?!\]))*)`;
+const SETS = String.raw`((?:(?:\u0001[^\u0002]*\u0002|\u0006[0-9]+\u0007)\s*)+)`;
+const ID = String.raw`[^\][|:\s\u0001-\u0007]+`;
+const HIDING: [RegExp, string][] = [
+  [new RegExp(START + PACK + '?' + SETS + PACK + '?' + ID + String.raw`(?=\|)`), '$1$2'],
+  [new RegExp(START + PACK + String.raw`?(?:[^\][|:\s\u0001-\u0007]*\s*:\s*\](?!\]))(?:\s|\](?!\]))*` + ID + String.raw`(?=\|)`), '$1'],
+];
+
 /** Like private.plain_link_text: the app's plainLinks, then anything still starting
- *  a mark is dropped with its target and the word after it, the last start first, until none is left, so no id is left. */
-// mirrors: private.plain_link_text from 20270102000580_text_2505_setting_keeps_marks.sql
+ *  a mark is dropped with its target and the word after it, the last start first, until none is left. Two broken forms
+ *  with a bar go first, so their id goes too; in other broken forms the id may stay (the words stay). */
+// mirrors: private.plain_link_text from 20270102001300_text_2505_broken_link_cut_whole.sql
 export function plainText(value: string): string {
   let done = plainLinks(value);
   for (let turns = 1; /\[\[[A-Za-z]+:/.test(done); turns += 1) {
     if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
+    const hidden = HIDING.find(([form]) => form.test(done));
     // eslint-disable-next-line no-control-regex
-    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n\u0001\u0002\u0006\u0007]*\||[^\][|:\s\u0001\u0002\u0006\u0007]*\s*:)?\s*[^\]\s\u0001\u0002\u0006\u0007]*(?:\]\])?/, '$1');
+    done = hidden ? done.replace(...hidden) : done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n\u0001\u0002\u0006\u0007]*\||[^\][|:\s\u0001\u0002\u0006\u0007]*\s*:)?\s*[^\]\s\u0001\u0002\u0006\u0007]*(?:\]\])?/, '$1');
   }
   return done;
 }

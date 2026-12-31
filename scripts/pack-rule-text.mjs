@@ -270,11 +270,24 @@ export function styleMarkErrors(file) {
   ]);
 }
 
-/** Every rule text in the file, and every style mark, checked: `{ errors, warnings }`. */
+const BROKEN_LINK = /\[\[(?!mark:)[A-Za-z]+:/;
+
+/** The warnings for a link that is typed wrongly, in every text of the pack: what is left once the whole links are read.
+ *  A broken mark for bold, italic or underline is styleMarkErrors'. */
+export function brokenLinkNotes(file) {
+  if (!isObject(file)) return [];
+  return Object.entries(file).flatMap(([part, value]) => stringsIn(value, part)).flatMap(([path, text]) => {
+    const left = plainLinks(text);
+    const at = left.search(BROKEN_LINK);
+    return at < 0 ? [] : [`${path}: "${left.slice(at, at + 40)}" isn't a whole link; write [[kind:id|words]]. Players could read a part of it.`];
+  });
+}
+
+/** Every rule text in the file, and every style mark and broken link, checked: `{ errors, warnings }`. */
 export function ruleTextFileCheck(file) {
   const ctx = ruleTextContext(file);
   const errors = styleMarkErrors(file);
-  const warnings = [];
+  const warnings = brokenLinkNotes(file);
   for (const [path, value] of ruleTextFields(file)) {
     const found = ruleTextCheck(value, path, ctx);
     errors.push(...found.errors);

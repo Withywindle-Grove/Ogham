@@ -370,6 +370,30 @@ describe('pack:check on the bonuses', () => {
     expect(creationNotes({ rulesSets: [bonusRules], races: [thistleKin], classes: [hedgeAbbot] }).filter((n) => /Bonus/.test(n))).toEqual([]);
   });
 
+  // Purpose (#2583): `acBonus` may be a list; each part is checked as a single one is, and well-formed parts pass quietly.
+  it('checks each part of an acBonus list', () => {
+    const notesOf = (acBonus) => creationNotes({ rulesSets: [bonusRules], races: [{ id: 'a', name: 'A', acBonus }] }).filter((n) => /acBonus/.test(n));
+    expect(notesOf([1, { value: 1, when: 'unarmoured' }])).toEqual([]);
+    expect(notesOf([{ value: 3, when: 'vs bog lurkers' }, { value: -2, when: 'in deep water' }])).toEqual([
+      expect.stringMatching(/^races: "a": acBonus when "vs bog lurkers"/),
+      expect.stringMatching(/^races: "a": acBonus when "in deep water"/),
+    ]);
+    expect(notesOf([1, 'one', { when: 'vs bog lurkers' }])).toEqual([expect.stringMatching(/acBonus should be .* or a list of them\.$/), expect.stringMatching(/acBonus should be/)]);
+  });
+
+  // Purpose (#2594): a class's own literacy in the wrong shape is named, and so is one the pack's literacyNote has no
+  // words for; a well-formed one passes quietly, with or without a last level.
+  it('checks a class’s own literacy', () => {
+    const notesOf = (literacy, rules = {}) => creationNotes({ rulesSets: [{ ...bonusRules, ...rules }], classes: [{ id: 'c', name: 'C', literacy }] }).filter((n) => /literacy/.test(n));
+    const literacyNote = { 'Cannot read': 'Neither reads nor writes.', Reads: 'Reads the languages above.' };
+    expect(notesOf({ value: 'Cannot read' })).toEqual([]);
+    expect(notesOf({ value: 'cannot read', toLevel: 1 }, { literacyNote })).toEqual([]);
+    expect(notesOf({ value: 'Never reads', toLevel: 1 }, { literacyNote })).toEqual([expect.stringMatching(/^classes: "c": literacy "Never reads" isn't in the rules set's literacyNote \("Cannot read", "Reads"\)/)]);
+    for (const wrong of ['Cannot read', { toLevel: 1 }, { value: 'Cannot read', toLevel: 0 }, { value: 'Cannot read', toLevel: '1' }]) {
+      expect(notesOf(wrong)).toEqual([expect.stringMatching(/^classes: "c": literacy should be/)]);
+    }
+  });
+
   // Purpose (pp-23): a kindred's or a trait-list entry's xpBonus or retainerLoyaltyBonus that is not a whole number is
   // named, and whole ones pass quietly.
   it('reads xpBonus and retainerLoyaltyBonus as whole numbers on a kindred and a trait entry', () => {

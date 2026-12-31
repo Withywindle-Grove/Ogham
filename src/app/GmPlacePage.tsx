@@ -75,6 +75,9 @@ import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import { useTravelAhead } from './travelAhead.ts';
 import { meetablesAt } from './placeMeet.ts';
+import { lineToEdit } from '../modules/expedition/shownBefore.ts';
+import { NO_WAY_YET } from './Exploration.tsx';
+import { useShownBefore, type ShownBefore } from './useShownBefore.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
@@ -335,12 +338,21 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // sf-16 (page 44, EP1 E): the words "Changes dropped." left, for its Undo to open that piece's form with them again.
   // Every other way in (the arrow, a find sheet's edit row) opens the form from the piece's own words.
   const [kept, setKept] = useState<(DroppedWords & { pieceId: string }) | null>(null);
-  const editPiece = (piece: Piece) => {
+  // Of two lines of one person or hoard, the one players see or were shown before (#2672, #2673). While that is read, or when it can't be, the tap says so.
+  const editPiece = (piece: Piece): boolean => {
+    const { shownBefore } = now.current;
+    const line = lineToEdit(piece, now.current.pieces, shownBefore?.lines ?? null);
+    if (!line) {
+      shownBefore?.retry();
+      blocked.explain(NO_WAY_YET.notRead.title, NO_WAY_YET.notRead.why, tappedButton());
+      return false;
+    }
     setKept(null);
-    setEditing(piece);
+    setEditing(line);
+    return true;
   };
   // Read by the Undo when it is tapped, not when the toast was shown (set below, once the find sheets are known).
-  const now = useRef({ busy: editing !== null, pieces });
+  const now = useRef<{ busy: boolean; pieces: readonly Piece[]; shownBefore: ShownBefore | null }>({ busy: editing !== null, pieces, shownBefore: null });
   /**
    * "Changes dropped."'s Undo: the piece's form again, as typed. A form or find sheet open by then stays as it is (a
    * form keeps its words); a piece gone, nothing.
@@ -394,8 +406,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     explain: blocked.explain,
     onChanged,
   });
+  const [encounterOpen, setEncounterOpen] = useState(false);
+  const shownBefore = useShownBefore(db, pieces, hoards.isOpen || person.isOpen || encounterOpen);
   useEffect(() => {
-    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || taps.creatureOpen, pieces };
+    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || taps.creatureOpen, pieces, shownBefore };
   });
 
   const [regionOpen, setRegionOpen] = useState(false);
@@ -435,9 +449,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     [linesPackId, linesEntryId, packData],
   );
   // Who the party can meet where it is, for the Encounter tile's sheet (EN5; #1678), during an expedition.
-  const meetable = useMemo(() => (!between && cardLines ? { meetables: meetablesAt(ordered, linesPlace, cardLines.read), read: cardLines.read } : null), [between, cardLines, ordered, linesPlace]);
-  const here = coming ? null : meetable;
-  const [encounterOpen, setEncounterOpen] = useState(false);
+  const meetable = useMemo(() => (!between && cardLines ? { meetables: meetablesAt(ordered, linesPlace, cardLines.read, shownBefore.lines ?? undefined), read: cardLines.read } : null), [between, cardLines, ordered, linesPlace, shownBefore.lines]);
+  const here = coming || shownBefore.reading ? null : meetable;
   const inDungeon = dungeon !== null && !between && inTheDark;
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);

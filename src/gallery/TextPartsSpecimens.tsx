@@ -45,6 +45,15 @@ export function TextPartsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
             </div>
           </div>
           <ErrorLine>{`Couldn’t save the name ${LONG}. Check your connection and try again.`}</ErrorLine>
+          <ErrorLine
+            action={
+              <button type="button" className="button-secondary">
+                Try again
+              </button>
+            }
+          >
+            This page couldn’t open.
+          </ErrorLine>
         </div>
       </Specimen>
     </BookFaces>

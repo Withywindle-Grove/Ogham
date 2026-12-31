@@ -352,7 +352,8 @@ describe('Copy a list item (#2229)', () => {
 });
 
 describe('the toast and its Undo (#2229)', () => {
-  // Purpose: one tap on Undo takes the player's new thing away, with its modifiers.
+  // Purpose: one tap on Undo takes the player's new thing away, with its modifiers. The log keeps
+  // it as a take-back, which the GM's note counts (#2690; the note itself: addedNotes.scenario.ts).
   it('takes the thing away with its modifiers', async () => {
     const user = await openPage();
     await openForm(user);
@@ -362,6 +363,7 @@ describe('the toast and its Undo (#2229)', () => {
     await user.click(within(await toast(/added Eel hook/)).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(linesNamed('Eel hook')).toHaveLength(0));
     await waitFor(() => expect(document.querySelector('.pack-page')!.textContent).not.toContain('Eel hook'));
+    expect(world.tables.events.at(-1)).toMatchObject({ type: 'inventory.takeBack', after: null });
   });
 
   // Purpose: the GM's form ends with the same toast. Its Undo takes the thing away and leaves the homebrew entry, which

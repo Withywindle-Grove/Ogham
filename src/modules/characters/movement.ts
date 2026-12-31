@@ -6,6 +6,7 @@ import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { evaluate, parseExpression } from '../library/expression.ts';
 import { ownSpeed, showFilled, wasRoundedDown, wholeDown, type Filled } from '../library/fills.ts';
 import { plainName } from './explain.ts';
+import { isLiteracyFill } from './literacy.ts';
 import { isTypedOverFill } from './typedFigures.ts';
 import { possessive } from '../../core/nameWords.ts';
 
@@ -160,8 +161,8 @@ export const isMovementFill = (fill: string | null | undefined) => /^movement(\.
 
 const blank = (value: unknown) => value === undefined || value === null || value === '' || value === false;
 
-/** A figure that counts as typed by hand only with its mark: a speed (mv-2), a save, a skill or the title (#1846). */
-const isMarkedFill = (fill: string | null | undefined) => isMovementFill(fill) || isTypedOverFill(fill);
+/** A figure that counts as typed by hand only with its mark: a speed (mv-2), a save, a skill or the title (#1846), the literacy (#2594). */
+const isMarkedFill = (fill: string | null | undefined) => isMovementFill(fill) || isTypedOverFill(fill) || isLiteracyFill(fill);
 
 /**
  * The sheet's one-field edit of a field (mv-2): the mark its save sends (`true`: a figure typed by hand), and the one its

@@ -1,0 +1,2 @@
+- 2026-12-29 — [ui] The GM's list of notes and the notes of one place take the standard look (#2517; Francis, 17:20 UTC: "approve"): one raised tile with thin lines; the box has the page's colour and the same space over its words as beside them; a note shows three lines at most, not two — its words are 16 px now, so two lines hold less.
+- 2026-12-29 — [ui] Try again under a failed read or save of the GM's notes fills the row, and "These" and "The other ones" are equal halves (#2517, Claude's, from std-6) — these states had no drawing; the foot of a pop-up has one look.

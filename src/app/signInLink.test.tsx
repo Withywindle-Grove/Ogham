@@ -49,7 +49,8 @@ describe('signing in from a link with the code (P1)', () => {
     open('/?code=111111&email=wren%40lantern.example');
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('111111');
-    expect(screen.getByRole('alert').textContent).toContain('The code from your email is still below: check it, or send a new one.');
+    // The line says "check it, or send a new one" once (Francis, 29 Dec 2026).
+    expect(screen.getByRole('alert').textContent).toBe("That code didn't work. It may be mistyped or more than 15 minutes old. Check it, or send a new one.");
     expect(screen.queryByLabelText('Your name')).toBeNull();
   });
 
