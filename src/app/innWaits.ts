@@ -8,6 +8,8 @@ import { denominationsOf, type Denomination } from '../modules/inventory/coinWor
 import { loadRoomsLeft, type RoomLeft } from '../modules/requests/townLeaving.ts';
 import { loadDaysDue, type DayDue } from '../modules/requests/townLifestyle.ts';
 import { loadNightsDue, type NightDue } from '../modules/requests/townNights.ts';
+import { readTown } from '../modules/expedition/town.ts';
+import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 
 /** One thing that waits. `id`: the same for as long as it waits. */
@@ -33,6 +35,12 @@ export async function loadInnWaits(db: Db, userId: string, campaignId: string, a
   const [party, setting] = await Promise.all([loadParty(db, campaignId), loadCampaignSetting(db, userId, campaignId)]);
   return party && setting && { waits, party, coins: denominationsOf(setting.rulesSets) };
 }
+
+/**
+ * Whether a room or a day of living can wait in this campaign: a character is in a town, or the setting says something of
+ * towns (a room left behind waits while its guest is away). Any other campaign's Scene makes none of the reads. Pure.
+ */
+export const townsAreUsed = (setting: CampaignSetting | null, someoneInTown: boolean): boolean => someoneInTown || (setting !== null && readTown(setting.rulesSets, settledChoices(setting)) !== null);
 
 /** The line of its notice. */
 export function waitWords(wait: InnWait, who: string): string {

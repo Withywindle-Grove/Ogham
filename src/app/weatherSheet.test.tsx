@@ -50,6 +50,8 @@ const view = (kind: 'due' | 'in' | 'waiting' | 'unset',extra: Partial<Extract<We
   kind,
   campaignId: 'c',
   expeditionId: 'x',
+  enters: true,
+  asks: true,
   now,
   rolledBy: 'players',
   weather: null,

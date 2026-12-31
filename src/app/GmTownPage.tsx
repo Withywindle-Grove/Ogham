@@ -4,7 +4,7 @@
 //   The card: the trail, the name, the book's whole text with an eye on each row (PlaceBook.tsx). A place of the town read
 //   from the trail's lists is read as if the party stood there: nobody moves, and each eye works (`eyesAnywhere`); its
 //   first open eye makes it in the campaign. The page opens on the place last read or moved to (townRead.ts).
-//   The top row: Encounter, by the setting's own checks of a town (TownEncounter.tsx, #2277), and the map's own tile; with no map, Places (twn-16). Weather waits for #2421.
+//   The top row (GmTownTop.tsx): Weather, Encounter, by the setting's own checks of a town (TownEncounter.tsx, #2277), and the map's own tile; with no map, Places (twn-16).
 //   Behind both: the big map with its key, or the list Places; a tap on a place opens its page (#2250; twn-57), where
 //   "Move all here" brings the characters who are elsewhere (twn-65).
 //   The action tiles (TownTrade.tsx, #2256): Shops and Services (twn-18); at a place that sells something, a tile for it.
@@ -23,16 +23,14 @@ import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '.
 import type { TownRules } from '../modules/expedition/town.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
-import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { peopleNamed } from './bookItemTap.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
-import { EncounterTile } from './GmScenePage.tsx';
+import { GmTownTop } from './GmTownTop.tsx';
 import { ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmNoticeTiles } from './gmNotices.tsx';
 import { GmSuggestions } from './GmSuggestions.tsx';
@@ -68,8 +66,6 @@ import './GmPlacePage.css';
 import './GmScenePage.css';
 import './GmTownPage.css';
 
-const TILE_ICON = 56;
-
 export interface GmTownPageProps {
   db: Db;
   user: CurrentUser;
@@ -86,6 +82,8 @@ export interface GmTownPageProps {
   turns?: TurnClock | null;
   /** What the setting says about towns (readTown): its common shops and services. */
   rules: TownRules | null;
+  /** The setting has ways of living (#2275). */
+  lifestyle: boolean;
   /** The town's place in the campaign; null: not made yet. */
   townId: string | null;
   /** The characters in the town. On an expedition: those of the group; the page says where they are. */
@@ -102,7 +100,7 @@ const NO_PIECES: Piece[] = [];
 type PackAt = Pick<PackPlace, 'packId' | 'entryId'>;
 const samePlace = (a: PackAt | null | undefined, b: PackAt | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
 
-export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel, row, regionalTables, turns = null, rules, townId, people, party, foot = null, onChanged }: GmTownPageProps) {
+export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel, row, regionalTables, turns = null, rules, lifestyle, townId, people, party, foot = null, onChanged }: GmTownPageProps) {
   const place = row.place;
   const coming = isComing(row);
   const between = expeditionId === null;
@@ -342,21 +340,11 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           </div>
         )}
         <div ref={fold?.setFirst} className="town-page__area" data-area="top">
-          {opening ? (
-            <GreyTiles />
-          ) : (
-            <RaisedTiles columns={2} label="The town now">
-              <EncounterTile checkDue={townChecks.due} wide={mapTile.noMap && !places} onTap={onEncounter} />
-              {places && <RaisedTile icon={<Icon name="treasure-map" size={TILE_ICON} />} word="Places" onClick={(e) => onPlaces(e.currentTarget)} />}
-              <div className="town-page__map" data-held={mapTile.held || undefined}>
-                {mapTile.tile(townMap.map)}
-              </div>
-            </RaisedTiles>
-          )}
+          <GmTownTop opening={opening} checkDue={townChecks.due} onEncounter={onEncounter} onPlaces={places ? onPlaces : null} map={mapTile.tile(townMap.map)} noMap={mapTile.noMap} held={mapTile.held} />
         </div>
         <div className="town-page__area" data-area="actions">
           {opening && <GreyTiles />}
-          {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
+          {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} lifestyle={lifestyle} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
           {startHere && <WayOutTile word={START_EXPEDITION} onTap={startHere} />}
         </div>
         <div className="town-page__area" data-area="card">

@@ -35,6 +35,9 @@ import { GmTownParts } from './GmTownParts.tsx';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { readTown } from '../modules/expedition/town.ts';
+import { readLifestyles } from '../modules/expedition/lifestyles.ts';
+import { PlayersInn } from './InnNotices.tsx';
+import { townsAreUsed } from './innWaits.ts';
 import { readStoredPlaces } from '../modules/expedition/townFields.ts';
 import { withoutChanger } from '../modules/expedition/townLists.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
@@ -519,6 +522,7 @@ export function PartyGroups({
   const choices = setting ? settledChoices(setting) : {};
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
   const townRules = readTown(setting?.rulesSets ?? [], choices);
+  const waysOfLiving = readLifestyles(setting?.rulesSets ?? [], choices);
   const townChecks = townMode ? (modeById(exploration.modes, townMode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // A player's town activities (M5b step 6e, ST8): the town mode's own, in the pack's order; a step in its words.
   const townModeRead = townMode ? modeById(exploration.modes, townMode) : null;
@@ -733,6 +737,7 @@ export function PartyGroups({
             regionalTables={regionalTables}
             turns={turns}
             rules={readBetweenAdventures(setting?.rulesSets ?? [], choices).coinChanging || readStoredPlaces(setting?.rulesSets ?? [], choices).length > 0 ? townRules : withoutChanger(townRules)}
+            lifestyle={waysOfLiving.length > 0}
             townId={townIdOf(n)}
             people={expedition ? suggestPeople.filter((p) => groupOf(members, p.id) === n).map((p) => ({ ...p, at: null })) : peopleInTown(gmScene.value?.town?.where, gmScene.value?.town?.here.get(n))}
             party={callerPeople}
@@ -892,7 +897,7 @@ export function PartyGroups({
           people: here ? peopleInTown(townScene?.town.where, townId) : [],
           suggests: here !== null && !expedition,
         }}
-        trade={{ rules: townRules, character: { id: who, campaignId: campaign.id, ownerUserId: me, name: marchers.find((m) => m.id === who)?.name ?? '' }, unread: here ? null : groupNamesUnread }}
+        trade={{ rules: townRules, lifestyle: waysOfLiving.some((way) => way.on), character: { id: who, campaignId: campaign.id, ownerUserId: me, name: marchers.find((m) => m.id === who)?.name ?? '' }, unread: here ? null : groupNamesUnread }}
       />
     );
     return withGroup ? suggestionsRound(n, page) : page;
@@ -1051,7 +1056,9 @@ export function PartyGroups({
               {pageOf(shownFocus)}
             </div>
           ) : (
-            playersPageOf(shownFocus)
+            <PlayersInn db={db} user={user} campaignId={campaign.id} active={townsAreUsed(setting, !!townScene?.town.here.size)} asPlayer={readAs}>
+              {playersPageOf(shownFocus)}
+            </PlayersInn>
           )}
         </section>
       </div>

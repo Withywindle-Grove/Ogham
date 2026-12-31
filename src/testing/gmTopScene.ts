@@ -55,8 +55,10 @@ export function harbourSky(world: FakeWorld, campaign: string, expedition: strin
   const row = rows[messy ? 4 : 3]!;
   // Before every session, or after this one began.
   const at = sky === 'session' ? '2020-01-01T09:00:00Z' : new Date(Date.now() + 1000).toISOString();
+  // A day of weather is read by the hour that its row starts at (#2421), as the app stores it: this day's, so by the clock.
+  const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);
   world.tables.weather_rolls.push({
-    id: 'weather-sky', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'harbour-sky', roll: hundred ? '96' : messy ? '5' : '4', result: row.result, tags: row.tags ?? [],
+    id: 'weather-sky', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: now, table_id: 'harbour-sky', roll: hundred ? '96' : messy ? '5' : '4', result: row.result, tags: row.tags ?? [],
     entered_by: null, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
   });
 }

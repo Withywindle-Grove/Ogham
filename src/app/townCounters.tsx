@@ -5,15 +5,16 @@ import type { ReactNode } from 'react';
 import type { CommandResult, CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlaceOffer } from '../modules/expedition/townFields.ts';
-import type { CounterKind } from '../modules/expedition/townLists.ts';
-import type { ServiceKind } from '../modules/expedition/town.ts';
+import type { CommonOne, CounterKind } from '../modules/expedition/townLists.ts';
 import type { Buyer } from '../modules/requests/townShopBuy.ts';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { GmInnPopUp } from './GmInnPopUp.tsx';
+import { GmLifestylePopUp } from './GmLifestylePopUp.tsx';
 import { GmMoneyChangerPopUp } from './GmMoneyChangerPopUp.tsx';
 import { GmTownServices, type GmServicesPlace } from './GmTownServices.tsx';
 import { GmTownShopPopUp } from './GmTownShopPopUp.tsx';
 import { InnPopUp } from './InnPopUp.tsx';
+import { LifestylePopUp } from './LifestylePopUp.tsx';
 import { MoneyChangerPopUp } from './MoneyChangerPopUp.tsx';
 import { TownServices } from './TownServices.tsx';
 import { TownShopPopUp } from './TownShopPopUp.tsx';
@@ -47,6 +48,7 @@ export const PLAYERS_COUNTERS: Partial<Record<CounterKind, (at: PlayersCounterAt
   service: ({ campaign, key, asPlayer, ...at }) => <TownServices {...at} campaignId={campaign.id} placeKey={key} {...(asPlayer ? { player: asPlayer } : {})} />,
   change: ({ db, user, key, name, character, asPlayer, onClose }) => <MoneyChangerPopUp db={db} user={user} who={character} changerKey={key} name={name} {...(asPlayer ? { asPlayer } : {})} onClose={onClose} />,
   lodging: ({ db, user, campaign, key, character, onClose }) => <InnPopUp db={db} user={user} campaignId={campaign.id} placeKey={key} character={character} onClose={onClose} />,
+  lifestyle: ({ db, user, campaign, character, asPlayer, onClose }) => <LifestylePopUp db={db} user={user} campaignId={campaign.id} character={character} {...(asPlayer ? { player: asPlayer } : {})} onClose={onClose} />,
 };
 
 export const GMS_COUNTERS: Partial<Record<CounterKind, (at: GmsCounterAt) => ReactNode>> = {
@@ -54,6 +56,7 @@ export const GMS_COUNTERS: Partial<Record<CounterKind, (at: GmsCounterAt) => Rea
   service: ({ db, user, campaign, townId, key, name, place, onClose }) => <GmTownServices db={db} user={user} campaignId={campaign.id} townId={townId} at={{ key, name, place }} onClose={onClose} />,
   change: ({ db, user, campaign, townId, key, name, onClose }) => <GmMoneyChangerPopUp db={db} user={user} at={{ campaignId: campaign.id, townId, shop: key }} name={name} onClose={onClose} />,
   lodging: ({ db, user, campaign, townId, key, place, makePlace, onClose }) => <GmInnPopUp db={db} user={user} campaignId={campaign.id} townId={townId} place={{ key, placeId: place?.id ?? null, make: makePlace }} onClose={onClose} />,
+  lifestyle: ({ db, user, campaign, onClose }) => <GmLifestylePopUp db={db} user={user} campaignId={campaign.id} onClose={onClose} />,
 };
 
 /** The action tile on the page of a place that offers each. */
@@ -64,4 +67,4 @@ export const OFFER_TILES: Record<PlaceOffer, { word: string; icon: SetIconName }
 };
 
 /** The icon of a common one, in the place of a number. */
-export const COMMON_ICONS: Record<ServiceKind, SetIconName> = { buy: 'barrel', sell: 'cut-diamond', identify: 'crystal-ball', store: 'locked-chest', loan: 'scroll-quill', change: 'two-coins', other: 'sewing-needle' };
+export const COMMON_ICONS: Record<CommonOne['kind'], SetIconName> = { buy: 'barrel', sell: 'cut-diamond', identify: 'crystal-ball', store: 'locked-chest', loan: 'scroll-quill', change: 'two-coins', other: 'sewing-needle', lifestyle: 'family-house' };

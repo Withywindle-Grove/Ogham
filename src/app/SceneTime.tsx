@@ -7,7 +7,7 @@ import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { possessive } from '../core/nameWords.ts';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { onOwnWrite, runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -128,6 +128,7 @@ import { RestLengthSheet } from './RestLengthSheet.tsx';
 import { useGroupNights } from './useGroupNights.tsx';
 import { GmNoticeSource } from './gmNotices.tsx';
 import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
+import { OwnCharacterContext } from './ownChances.ts';
 import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
 import { NIGHT_WORDS, restAnswerWords, type Sleeping } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
@@ -225,7 +226,7 @@ import { StillShownItem, StillShownSheet, type StillShown } from './StillShown.t
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { useMessaging } from './Messages.tsx';
-import { useWeather, useWeatherFold, WeatherCard } from './WeatherCard.tsx';
+import { useWeather, useWeatherFold, WeatherCard, type WeatherInTown } from './WeatherCard.tsx';
 import { WeatherSheet } from './WeatherSheet.tsx';
 import { LightFactSheet, type CharacterLightView } from './LightSection.tsx';
 import './SceneTime.css';
@@ -599,7 +600,17 @@ export function SceneTime({
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
   // The GM's own Scene (ST3c, #1203): the scene, the weather and its people from his Scene's slice, once per answer.
   const gmWeather = useMemo(() => (gmTime && gmPlace ? { scene: gmTime.scene, weather: gmTime.weather, people: gmPlace.weatherPeople, skies: gmTime.skies } : null), [gmTime, gmPlace]);
-  const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined);
+  // The GM's page stands in a town, on an expedition too (#2276): no turn, no step of the clock and no downtime there. The
+  // page says it; while it is still being read, the GM's Scene's slice does.
+  const townsHere = gmValue?.town?.here;
+  const onTownPage = !!page && (page.exploring?.settlement ?? (page.stands && !!townsHere && (page.group === null ? townsHere.size > 0 : townsHere.has(page.group))));
+  // A town's page has the day's weather there (#2421, #2246). A player enters it whose character of now is in a town (not
+  // another of theirs who stayed in one); one whose group stands in one on an expedition reads it. The town's page says it
+  // too (`claimTown`): for the GM's view as a player, and where the page is another of the player's characters'.
+  const [townInPage, setTownInPage] = useState<WeatherInTown>(false);
+  const playsNow = useContext(OwnCharacterContext)?.id;
+  const ownTown: WeatherInTown = playsNow !== undefined && fromStore.value?.town.here.has(playsNow) ? true : storeTime?.scene.expedition && fromStore.value?.townsHere.size ? 'reads' : false;
+  const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined, gm ? onTownPage : ownTown === true || townInPage === true || ownTown || townInPage);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
   // K18d: the find card for the player's own active character, last in the slot (p45-3, p45-23). None in the GM's
@@ -1053,10 +1064,6 @@ export function SceneTime({
   // The town's top (S5, T4) and downtime's (T5): decided in one place each (sceneTop.ts).
   const inTown = showsTownTop({ expedition, campaignMode });
   const inDowntime = showsDowntimeTop({ expedition, campaignMode });
-  // The GM's page stands in a town, on an expedition too (#2276): no turn, no step of the clock and no downtime there. The
-  // page says it; while it is still being read, the GM's Scene's slice does.
-  const townsHere = gmValue?.town?.here;
-  const onTownPage = !!page && (page.exploring?.settlement ?? (page.stands && !!townsHere && (page.group === null ? townsHere.size > 0 : townsHere.has(page.group))));
   // B7's fold (M5 gate) is gone: st-2 (page 16, T3b, T9b) keeps a paused Scene as it was left, for the GM (S9) and
   // for players (S15).
   const sessionNow = sessionStateOf({ session, played });
@@ -1081,7 +1088,9 @@ export function SceneTime({
   // expedition the party stays in that mode, a town's parts of the day). Start expedition stores its own (`startModeOf`).
   const pickedMode = departModeOf(exploration.modes, modeId, lastMode)!;
   const methods = methodsOf(exploration.modes);
-  const todayTags = weather.view.kind === 'in' ? (weather.view.weather?.tags ?? []) : undefined;
+  const weatherIn = weather.view.kind === 'in';
+  // For the checks' weather modifiers: of the expedition's own weather. A town's changes no check here.
+  const todayTags = weather.view.kind === 'in' && weather.view.expeditionId !== null ? (weather.view.weather?.tags ?? []) : undefined;
   /** The GM's "Which season?" from the weather card: outside an advance, today becomes the season's first day. */
   const askSeason = () => {
     waitingForSeason.current = { go: () => undefined, landsAt: now };
@@ -2567,7 +2576,7 @@ export function SceneTime({
   // Scene ›" goes to Scene to deal with it. The screen's own accent button stays the screen's: this one is secondary.
   if (compact) {
     if (!expedition || !mode) return null;
-    const waiting = (todayTags ? card.filter((l) => !l.key.startsWith('weather:')) : card).length;
+    const waiting = (weatherIn ? card.filter((l) => !l.key.startsWith('weather:')) : card).length;
     return (
       <section className="time-strip time-strip--compact" aria-label="Time" onClickCapture={refusal.heard}>
         <p className="time-strip__compact-title">{title}</p>
@@ -2599,17 +2608,21 @@ export function SceneTime({
   const seasonWords = date?.season ? seasonName(date.season).toLowerCase() : null;
   // The part of the day in town (T4), where the town's mode steps by it.
   const townPart = inTown && isPartOfDay(pickedMode.step.unit) && units.day ? partOfDay(now, units) : null;
-  // Weather as a fact; between expeditions the weather has no view today (it is kept per expedition), so it is absent.
-  const bandWeather = () =>
+  // Weather as a fact: an expedition's, and on a town's page the town's. One that nothing asks for yet (a town with no
+  // session running) is absent.
+  const weatherNow = () =>
     weatherFact(
       weather.view.kind === 'in'
         ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weather.view.weather ? weatherIconOf(weather.view.weather, weather.view.now.tags) : null }
-        : weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset'
+        : (weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset') && weather.view.asks
           ? // A player never gets the weather's table, not even its name (wr-1, S15).
             // His own Scene reads the dice from the table; a player's device has only the dice (`weather_die`).
             { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null, die: weather.view.die ?? (gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.die ?? null) : null) }
           : { kind: 'none' },
     );
+  // A player's town weather stands on the town's page alone: another page of theirs has the road's (`pageFacts.townWeather`).
+  const bandWeather = () => (!gm && 'expeditionId' in weather.view && weather.view.expeditionId === null ? null : weatherNow());
+  const tileWeather = () => (sessionNow === 'none' ? null : weatherNow()) ?? (weatherRules ? NO_WEATHER : null);
   // What Set the date asks (mc-24): the date while it's unset; the hour play starts while the clock hasn't moved.
   // A new campaign's card (#2381) asks both until the clock moves, a date already set or the pack's own included.
   const asksTime = clockMoved === false && !expedition && !!units.day && !!units.hour;
@@ -2806,7 +2819,7 @@ export function SceneTime({
     }
   }
 
-  const cardShown = todayTags ? card.filter((l) => !l.key.startsWith('weather:')) : card;
+  const cardShown = weatherIn ? card.filter((l) => !l.key.startsWith('weather:')) : card;
   const cardRoll: CardRoll = { openKey: rollingKey, onClose: () => setRollingKey(null), tables, describe: describeRow, loadResolved };
   const cardActions = {
     onHit: (line: CardLine) => void record(line, 'hit'),
@@ -3279,7 +3292,7 @@ export function SceneTime({
     <BookFaces>
       <GmSceneNowOffer
         now={{
-          weather: (sessionNow === 'none' ? null : bandWeather()) ?? (weatherRules ? NO_WEATHER : null),
+          weather: tileWeather(),
           dark: darkGroups.map((g) => g.number),
           lightsWait: expedition && followingLate ? groupsInPlay.filter((g) => lights?.some((l) => g.ids.includes(l.id))).map((g) => g.number) : [],
           step: mode && !stepsByPart ? advanceLabel(mode, units) : null,
@@ -3322,6 +3335,8 @@ export function SceneTime({
         onOpen: openFact,
         claim: setFactsInPage,
         slotAccent,
+        townWeather: tileWeather(),
+        claimTown: setTownInPage,
       }
     : null;
   const playersPart = (

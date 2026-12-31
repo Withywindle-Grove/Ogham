@@ -8,7 +8,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlaceOffer } from '../modules/expedition/townFields.ts';
 import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
-import { playersLists, TOWN_LISTS, type CommonOne, type CounterKind, type TownListKind, type TownListRow, type TownLists } from '../modules/expedition/townLists.ts';
+import { playersLists, TOWN_LISTS, withLifestyle, type CommonOne, type CounterKind, type TownListKind, type TownListRow, type TownLists } from '../modules/expedition/townLists.ts';
 import type { TownRules } from '../modules/expedition/town.ts';
 import type { TownName } from '../modules/expedition/townNames.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -49,7 +49,7 @@ interface TownTradeProps {
   opens: Partial<Record<CounterKind, unknown>>;
   counter: (opened: Opened, onClose: () => void) => ReactNode;
   /** Before a pop-up opens: false stops it. */
-  ready?: (button: Element) => Promise<boolean>;
+  ready?: (button: Element, kind: CounterKind) => Promise<boolean>;
   circles: TownCircles;
   eyeOf?: (row: TownListRow) => ReactNode;
   moving: boolean;
@@ -64,7 +64,7 @@ function TownTrade({ lists, unread, at, player = false, opens, counter, ready, c
   const [opened, setOpened] = useState<Opened | null>(null);
   const drawn = (which: TownListKind) => lists && lists[which].filter((row) => !row.common || opens[row.common.counter]);
   const open = async (next: Opened, button: Element) => {
-    if (ready && !(await ready(button))) return;
+    if (ready && !(await ready(button, next.kind))) return;
     setList(null);
     setOpened(next);
   };
@@ -125,6 +125,8 @@ export interface PlayersTownTradeProps {
   unread: (() => void) | null;
   /** What the setting says about towns. */
   rules: TownRules | null;
+  /** The setting has ways of living, and players pay by them (#2275): the row Lifestyle in Services. */
+  lifestyle: boolean;
   people: readonly TownPerson[];
   /** Whose page this is, also in the GM's view as the player. */
   reader: string;
@@ -134,7 +136,7 @@ export interface PlayersTownTradeProps {
   explain: Explain;
 }
 
-export function PlayersTownTrade({ db, user, campaignId, townId, names, unread, rules, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
+export function PlayersTownTrade({ db, user, campaignId, townId, names, unread, rules, lifestyle, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
   const picks = useTownPicks(reader, campaignId, townId ?? '');
   const mover = useTownMover({ db, user, campaignId, picks, explain });
   const isOwn = (person: TownPerson) => person.ownerUserId === reader;
@@ -151,7 +153,7 @@ export function PlayersTownTrade({ db, user, campaignId, townId, names, unread, 
   return (
     <TownTrade
       player
-      lists={names && playersLists(names, rules)}
+      lists={names && withLifestyle(playersLists(names, rules), lifestyle)}
       unread={unread}
       at={at === null ? null : { key: at, name: here?.name ?? '', offers: [...(here?.shop ? (['shop'] as const) : []), ...(here?.service ? (['service'] as const) : []), ...(here?.lodging ? (['lodging'] as const) : [])] }}
       opens={PLAYERS_COUNTERS}
@@ -174,6 +176,8 @@ export interface GmTownTradeProps {
   /** Null: a town made by hand. */
   town: PackPlace | null;
   common: readonly CommonOne[];
+  /** The setting has ways of living, whether players pay by them or not: the row Lifestyle in Services. */
+  lifestyle: boolean;
   /** The place whose page is open, and its row in the campaign; null: the town's own page. */
   at: PackPlace | null;
   placeId: string | null;
@@ -184,23 +188,25 @@ export interface GmTownTradeProps {
   explain: Explain;
 }
 
-export function GmTownTrade({ db, user, campaign, read, packPlaces, town, common, at, placeId, makePlace, unread, parts, explain }: GmTownTradeProps) {
+export function GmTownTrade({ db, user, campaign, read, packPlaces, town, common, lifestyle, at, placeId, makePlace, unread, parts, explain }: GmTownTradeProps) {
   // The town's row in the campaign, made at the first pop-up when there is none yet.
   const [townId, setTownId] = useState('');
   return (
     <TownTrade
-      lists={read && packPlaces && townLists(read, packPlaces, town, common)}
+      lists={read && packPlaces && withLifestyle(townLists(read, packPlaces, town, common), lifestyle)}
       unread={unread}
       at={at && { key: `place:${at.entryId}`, name: keyedName(at.key, at.name), offers: read ? offersAt(read, at) : [] }}
       opens={GMS_COUNTERS}
-      ready={async (button) => {
+      ready={async (button, kind) => {
+        // The ways of living are the setting's: they need no town in the campaign.
+        if (kind === 'lifestyle') return true;
         const made = await parts.madeTown(button);
         if (made) setTownId(made);
         return made !== null;
       }}
       counter={({ kind, key, name }, onClose) => GMS_COUNTERS[kind]?.({ db, user, campaign, townId, key, name, place: at && { id: placeId, packId: at.packId, entryId: at.entryId }, makePlace, onClose })}
       circles={parts.circles}
-      eyeOf={parts.eyeOf}
+      eyeOf={(row) => row.common?.kind !== 'lifestyle' && parts.eyeOf(row)}
       moving={parts.moving}
       onMove={(row, button) => parts.goTo(row.key, button)}
       onList={parts.onEyes}

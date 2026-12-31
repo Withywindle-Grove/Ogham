@@ -72,6 +72,10 @@ export type WeatherView =
       campaignId: string;
       /** Null: in a town, with no expedition's weather due. */
       expeditionId: string | null;
+      /** The database takes this person's roll: false for a player whose own character is in no town (`reads`). */
+      enters: boolean;
+      /** A roll that is due is asked for now. In a town only while a session runs (#2416): its Weather says none till then. */
+      asks: boolean;
       now: WeatherNow;
       rolledBy: WeatherRolledBy;
       /** The live weather (when it's in). */
@@ -96,11 +100,13 @@ export type WeatherView =
  * campaign store (perf P3a, SceneTime's call) gives the scene and the expedition's weather read there (null: its first
  * read is still out, so nothing is read yet), and it reads again with each answer, not with the log; the settings and
  * setting rules (outside the store, pa-9), the die and the names of who entered it are still read here. On the GM's
- * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304). `inTown`: the page of a town
- * asks (#2421): with no expedition's weather due, the day's weather there.
+ * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304). `inTown`: a town's weather is
+ * wanted (#2421): with no expedition's weather due, the day's weather there. `reads`: they stand there with their group on
+ * an expedition, so they read it and the database takes no roll of theirs.
  */
-export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null, inTown = false): { view: WeatherView; reload: () => void } {
+export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null, inTown: WeatherInTown = false): { view: WeatherView; reload: () => void } {
   const logVersion = useLogVersion();
+  const kept = useRef<Kept>(new Map());
   const [view, setView] = useState<WeatherView>({ kind: 'loading' });
   const [own, setOwn] = useState(0);
   // The GM's view as the player reads the weather as the player does: the die to roll (pg32-3).
@@ -112,7 +118,7 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   useEffect(() => {
     if (stored === null || (gmOnStore && !gmSettings)) return;
     let current = true;
-    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }, inTown).then((found) => current && setView(found));
+    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }, inTown, kept.current).then((found) => current && setView(found));
     return () => {
       current = false;
     };
@@ -132,10 +138,22 @@ export interface WeatherStored {
   skies?: GroupWays;
 }
 
+/** Whether the page is a town's, and for a player, whether they enter its weather or only read it. */
+export type WeatherInTown = boolean | 'reads';
+
+/** What an answer of this page's told already: a table's dice, and who entered or changed a weather. Read once each. */
+type Kept = Map<string, unknown>;
+async function once<T>(kept: Kept, key: string, read: () => Promise<T>, answered: (value: T) => boolean): Promise<T> {
+  if (kept.has(key)) return kept.get(key) as T;
+  const value = await read();
+  if (answered(value)) kept.set(key, value);
+  return value;
+}
+
 type CampaignSettings = Awaited<ReturnType<typeof loadCampaignSettings>>;
 
 /** `known`: the settings the GM's Scene read; null: read here. */
-async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null, inTown = false): Promise<WeatherView> {
+async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null, inTown: WeatherInTown = false, kept: Kept = new Map()): Promise<WeatherView> {
   try {
     const [scene, settings, setting] = await Promise.all([stored ? stored.scene : loadScene(db, campaignId), known ? known.read : loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]);
     if (!scene || settings === null || setting === null) return { kind: 'error' };
@@ -164,9 +182,9 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const rolledBy = weatherRolledByOf(settings);
     const weather = stored ? weatherOfStep(stored.weather, now) : await loadWeather(db, campaignId, now);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
+    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, enters: !!trips || inTown !== 'reads', asks: !!trips || (inTown !== 'reads' && scene.session !== null), now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
     if (weather) {
-      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
+      const people = stored?.people ?? (await once(kept, `who:${weather.id}:${weather.version}`, () => loadWeatherPeople(db, campaignId), (found) => found.size > 0));
       return {
         ...base,
         kind: 'in',
@@ -181,7 +199,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     if (!gm && said && !on) return { ...base, kind: 'unset' };
     if (now.waitingForSeason) return { ...base, kind: 'waiting' };
     if (!now.tableId) return { ...base, kind: 'unset' };
-    const die = gm ? null : await loadWeatherDie(db, campaignId, now.tableId);
+    const die = gm ? null : await once(kept, `die:${campaignId}:${now.tableId}`, () => loadWeatherDie(db, campaignId, now.tableId!), (found) => found !== null);
     return { ...base, kind: 'due', die };
   } catch {
     return { kind: 'error' };
@@ -190,7 +208,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
 
 /** Whether this person may enter the roll (the app's copy of the database's rule). */
 export function mayEnter(user: CurrentUser, view: Extract<WeatherView, { now: WeatherNow }>): boolean {
-  return registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
+  return view.enters && registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
 }
 
 /**
@@ -421,8 +439,9 @@ export function WeatherCard({
     );
   }
 
-  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so).
-  if (view.kind === 'unset') return null;
+  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so). In a town it asks
+  // only while a session runs.
+  if (view.kind === 'unset' || !view.asks) return null;
 
   if (view.kind === 'waiting') {
     return (
@@ -487,11 +506,13 @@ export function useWeatherNotice(
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
   /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
-  { urgent = false }: { urgent?: boolean } = {},
+  { urgent = false, playsNow }: { urgent?: boolean; /** The character the player plays now: the weather of the town they are in is asked for while a session runs (#2246). */ playsNow?: string } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
-  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (fromStore.value?.time ?? null) : undefined);
+  const scene = onStore ? fromStore.value : null;
+  const asksInTown = !!scene?.time?.scene.session && playsNow !== undefined && scene.town.here.has(playsNow);
+  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (scene?.time ?? null) : undefined, asksInTown);
   const storeRetry = fromStore.retry;
   const { enter } = useWeatherActions(db, user, () => {
     reload();
@@ -499,6 +520,7 @@ export function useWeatherNotice(
   });
   // In the GM's view as the player, the player's notice (pg32-3); his roll entered there is logged as his.
   const gm = useSeesAsGm(user, campaignId);
+  if ('asks' in view && !view.asks) return null;
   if (view.kind === 'waiting' && !gm) return { key: 'weather', title: 'Weather: no season set yet.' };
   if (view.kind !== 'due' || gm || !mayEnter(user, view)) return null;
   const due = `${view.expeditionId}:${view.now.startsAt}`;
