@@ -1,1 +1,21 @@
-[]
+[
+  {"path": "src/app/gmTownPlaces.test.tsx", "ticket": "#2279", "approved": "2026-12-31", "kept": {"in": "src/app/oldTownLines.test.tsx", "tests": ["hides what players see, leftovers included, with no toast; the log's one Undo brings them back", "leaves a newer place shown when the log's Undo is tapped on an older show in the same town"]}},
+  {"path": "src/app/townScreen.test.tsx", "ticket": "#2279", "approved": "2026-12-31", "kept": {"in": "src/app/townSwitches.test.tsx", "tests": ["⋯ has Out and about today on the town’s own page only while it is on"]}},
+  {"path": "src/app/townPlaceSheet.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/app/townSheetEyes.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/app/keeperBox.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/app/stockTable.test.tsx", "ticket": "#2279", "approved": "2026-12-31", "kept": {"in": "src/app/oldTownLines.test.tsx", "tests": ["the log’s Undo on a Reset puts back what this Reset changed, with a row already on \"?\" first", "the log’s Undo on one flip leaves a later flip of another thing"]}},
+  {"path": "src/app/playersTown.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/app/townTiles.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/app/placeLine.test.tsx", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/modules/expedition/townPlacePeople.test.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "src/modules/requests/stockTable.test.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/gmTownPlaces.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/keeperBox.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/playersTown.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/stockTable.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/townPlaceSheet.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/townSheetEyes.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/townTiles.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "tests/layout/townRestAskShops.spec.ts", "ticket": "#2279", "approved": "2026-12-31"}
+]
