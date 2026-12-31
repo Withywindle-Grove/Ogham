@@ -31,10 +31,15 @@ export const setSpellList = defineCommand({
   allowed: (user, character) => isGm(user, character.campaignId) && character.approval === 'approved' && !character.archived,
   run: async (db, _user, { character, list, offered }): Promise<CommandResult<CharacterRef>> => {
     if (offered.length < 2 || !offered.includes(list)) return failed("That list isn't one of the class's spell lists.");
+    let tried: string | null = null;
     for (let attempt = 0; attempt < TRIES; attempt++) {
-      const now = await db.from('actors').select('creation, updated_at').eq('id', character.id).maybeSingle();
+      const now = await db.from('actors').select('creation, updated_at, approval, status').eq('id', character.id).maybeSingle();
       if (now.error) return fromError(now.error);
-      if (!now.data) return notAllowed();
+      // As the character stands now, not as this device last read it: it may be sent back or archived since.
+      if (!now.data || now.data.approval !== 'approved' || now.data.status === 'archived') return notAllowed();
+      // The write changed nothing, and no other save came between: the database refuses this person.
+      if (now.data.updated_at === tried) return notAllowed();
+      tried = now.data.updated_at;
       const picked = pickedListOf(now.data.creation);
       if (picked && offered.includes(picked)) return failed('This character has a spell list already.');
       // On the record just read: a save in between is never written over.

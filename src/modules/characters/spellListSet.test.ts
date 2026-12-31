@@ -73,4 +73,13 @@ describe('character.setSpellList', () => {
     for (const change of [{ approval: 'pending' as const }, { archived: true }])
       expect(await runCommand(registry, world.db, gm, setSpellList, { character: { ...wren, ...change }, list: 'marsh-rites', offered: OFFERED })).toMatchObject({ ok: false, reason: 'not-allowed' });
   });
+
+  // Purpose: a device that still reads the character as approved changes nothing once it is sent back or archived.
+  it('goes by the character as it stands, not as the device last read it', async () => {
+    for (const change of [{ approval: 'rejected' }, { approval: 'approved', status: 'archived' }]) {
+      Object.assign(row(), change);
+      expect(await set(gm, 'marsh-rites')).toMatchObject({ ok: false, reason: 'not-allowed' });
+      expect(row().creation).toEqual(RECORD);
+    }
+  });
 });
