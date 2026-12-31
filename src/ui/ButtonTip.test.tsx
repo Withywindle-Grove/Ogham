@@ -107,6 +107,7 @@ describe('the pop-up from the button', () => {
   // at once; one that is refused in other words says those; one that fails again after a wait says so again.
   it('lets its own button act in the closing tap', async () => {
     const answers = ['Nothing to cook.', 'Nothing to cook.', 'The fire is out.', null, 'later', 'later'];
+    let fail = () => {};
     const cooked = vi.fn();
     function Pot() {
       const { sheet, explain } = useBlockedSheet();
@@ -114,7 +115,8 @@ describe('the pop-up from the button', () => {
         const answer = answers.shift();
         if (answer === null) return cooked();
         if (answer !== 'later') return explain(answer!, '', button);
-        await new Promise((done) => setTimeout(done, 5));
+        // Until the test lets the save fail: a timer could run out before the test looks.
+        await new Promise<void>((done) => (fail = done));
         explain('Couldn’t save that. Try again.', '', button);
       };
       return (
@@ -140,9 +142,11 @@ describe('the pop-up from the button', () => {
     await userEvent.click(cook);
     expect([says(), cooked.mock.calls.length]).toEqual([null, 1]);
     await userEvent.click(cook);
+    act(() => fail());
     expect(await screen.findByText('Couldn’t save that. Try again.')).not.toBeNull();
     await userEvent.click(cook);
     expect(says()).toBeNull();
+    act(() => fail());
     expect(await screen.findByText('Couldn’t save that. Try again.')).not.toBeNull();
   });
 

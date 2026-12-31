@@ -3,7 +3,7 @@
    name never squeezes the buttons at 375 px), under it the points at the left and the figure stepper at the right. */
 .expertise__range {
   display: flex;
-  align-items: center;
+  align-items: start;
   gap: var(--space-1);
   margin: 0;
   color: var(--muted);
@@ -13,6 +13,8 @@
 .expertise__range .die-glyph,
 .expertise__range svg {
   flex: none;
+  /* In the middle of the first line, however many there are (#543). */
+  height: 1lh;
 }
 
 .expertise__list {

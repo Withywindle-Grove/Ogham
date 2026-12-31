@@ -386,6 +386,48 @@ for (const { width, height, scheme } of VIEWS.filter((v) => v.width !== 820 && v
   });
 }
 
+// Purpose (#2674): what the class gives stands under Yours already, and one of several is a tile that opens "Choose one":
+// a pick there is what the tile then names; with a long name and Larger text nothing is cut and no control is under 44 px.
+for (const { width, height, scheme, states, textSize } of [
+  { width: 1180, height: 820, scheme: 'light', states: 'ofclass', textSize: 'standard' },
+  { width: 375, height: 812, scheme: 'dark', states: 'ofclasslong', textSize: 'larger' },
+] as const) {
+  test(`the class's own things at ${width} px, ${scheme}, ${states}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await toGear(page, { theme: scheme, ...(textSize === 'larger' ? { textSize } : {}) }, states);
+    await page.getByText('From your class', { exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Yours already' }).getByText('Reed whistle', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Choose one: .*Eel hooks\. Change$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Reed Witch' });
+    await sheet.getByRole('checkbox').last().click();
+    await checked(page, `2674-choose-one-${width}-${scheme}`, false);
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: states === 'ofclass' ? /: Bog sling\. Change$/ : /: Coat of the Night Ferry .*\. Change$/ })).toBeVisible();
+    await checked(page, `2674-class-gives-${width}-${scheme}`);
+  });
+}
+
+// Purpose (#2111): a kit rolled again that the coin no longer covers says so and that it was put back, in one message.
+for (const width of [1180, 375]) {
+  test(`a kit rolled again that is too dear at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    await toGear(page, { theme: 'light' }, 'rolled');
+    const coin = page.getByRole('textbox', { name: 'Starting coin' });
+    await coin.fill('100');
+    await page.getByRole('checkbox', { name: /^Pick Witch's kit/ }).click();
+    await page.getByRole('radio', { name: /^1–3/ }).click();
+    await tap(page, 'Done');
+    await expect(page.getByRole('button', { name: "Change Witch's kit" })).toBeVisible();
+    await coin.fill('10');
+    await tap(page, "Change Witch's kit");
+    await tap(page, 'Change Armour');
+    await page.getByRole('radio', { name: /^4–6/ }).click();
+    await tap(page, 'Done');
+    await expect(page.getByText('10 gp short. The kit was put back. Pick it again.')).toBeVisible();
+    await checked(page, `2111-kit-put-back-${width}`, false);
+  });
+}
+
 // Purpose: long names and Larger text cut no word and take no control under 44 px, on Gear, in the shop with a price of
 // three coins, in the count form and on Details.
 for (const width of [1180, 820, 375]) {

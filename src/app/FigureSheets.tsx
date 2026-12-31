@@ -281,7 +281,7 @@ export function SkillSheet({
   source: string | null;
   /**
    * With expertise points in force (G-208, ex-6; mockup december/29 X6): one labelled line after the pack's words and
-   * before the source, "Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.".
+   * before the source, "Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6." (a skill with a start of its own is named, #543).
    */
   expertise?: { label: string; words: string } | null;
   /** The GM's view (ex-6): a plain Move points at the foot, opening the step with − and + free. */

@@ -24,6 +24,7 @@ import { CreationBar } from '../ui/creation.tsx';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
 import { DestinationList, StackedButton, StockRow, StockRows, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace, UNTOLD } from './lastPlace.ts';
@@ -75,6 +76,7 @@ export function AddItem({
   const searchId = useId();
   const blocked = useBlockedSheet();
   const hands = useHandsFull();
+  const toast = useToast();
   // pp-10: an opened item's notes open what their links name.
   const links = useLinkDetails(db, campaign.id);
   const [query, setQuery] = useState('');
@@ -154,7 +156,7 @@ export function AddItem({
     shop.buy(what, takeOff);
   }
 
-  // The card that is open: a check that ends after it was closed asks nothing.
+  // The card that is open: a check that ends after it was closed asks nothing, and says that nothing was bought (#2111).
   const openCard = useRef<ResolvedEntry | null>(null);
   useEffect(() => {
     openCard.current = picked;
@@ -174,15 +176,22 @@ export function AddItem({
       const going = { id: 'new', name: picked.name, details: picked.data, sourceEntryId: picked.packEntryId, equipped: true } as unknown as InventoryLine;
       setChecking(true);
       check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines).finally(() => setChecking(false));
-      if (openCard.current !== picked) return;
+      if (openCard.current !== picked) {
+        const asks = check.blocked.length > 0 || check.warnings.length > 0 || handsAsk(what, []).length > 0;
+        return toast({ text: `${picked.name} wasn't bought${asks ? ': it needs a choice first' : ''}.`, error: true });
+      }
     }
     if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, buy: what });
     putOn(what, button);
   }
+  /** What is in both hands, one of which must go first; none when there is room. */
+  function handsAsk({ entry }: ShopBuy, takeOff: InventoryLine[]) {
+    const copy = copyOf(entry);
+    return equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, lines, takeOff.map((l) => l.id)).ask;
+  }
   /** Buys it into the hands or on; with both hands full it asks from `button` which thing goes first (#1876). */
   function putOn(what: ShopBuy, button: Element | null, takeOff: InventoryLine[] = []) {
-    const copy = copyOf(what.entry);
-    const { ask } = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: what.entry.data, equipped: false }, lines, takeOff.map((l) => l.id));
+    const ask = handsAsk(what, takeOff);
     if (ask.length > 0) return hands.ask(ask, button, (replace) => buy({ ...what, replace }, takeOff));
     buy(what, takeOff);
   }

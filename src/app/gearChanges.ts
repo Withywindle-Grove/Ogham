@@ -3,7 +3,7 @@
 // record it reads, so each one changes nothing where it is made already, and every id is made once, at the tap.
 import { patronGarbGiven } from './patronGarb.ts';
 import { trinketOf, type TrinketPick } from '../modules/characters/kindredTables.ts';
-import { givenGearOf, givenPicksOf, purchaseCount, purchasesOf, takeOneOut, withoutEntry, type Purchase } from '../modules/characters/startingGear.ts';
+import { classGearOf, givenGearOf, givenPicksOf, purchaseCount, purchasesOf, takeOneOut, withoutEntry, type Purchase } from '../modules/characters/startingGear.ts';
 import { owedOf, owing, type GearStep, type OwedGroup, type Rec } from './gearOwed.ts';
 import type { GearChange, NotBought } from './gearSaves.ts';
 
@@ -64,6 +64,37 @@ export function take(purchase: Purchase, group: OwedGroup, dress: Dress, leftOf:
 export const give = (lines: Lines, group: OwedGroup, dress: Dress): GearChange => ({
   make: (record) => ({ record: givenGearOf(record) !== null ? record : dress(owing({ ...record, givenGear: lines }, group)) }),
 });
+
+/** A thing of the class's: which of its lines it fills (the ids that line's item may have been given under), and how it goes in. */
+export interface ClassPiece extends GarbPiece {
+  slot: string;
+  slotIds: readonly string[];
+}
+/** The class's things not given yet. */
+export const classGearDue = <T extends { slotIds: readonly string[] }>(record: Rec, pieces: readonly T[]): T[] => {
+  const had = classGearOf(record);
+  return pieces.filter((piece) => !had.some(({ slot }) => piece.slotIds.includes(slot)));
+};
+/** The class's things, each once (`classGear`, #2674). `pick`: the player's own pick, which takes the place of the one given. */
+export function classGear(pieces: readonly ClassPiece[], group: Omit<OwedGroup, 'steps'>, pick: boolean, dress: Dress): GearChange {
+  const idOf = idsOnce();
+  return {
+    make: (record) => {
+      let given = classGearOf(record);
+      let next = record;
+      const steps: GearStep[] = [];
+      for (const { slot, slotIds, itemIds, itemId, qty, step } of pieces) {
+        const had = given.find((one) => slotIds.includes(one.slot));
+        if (had && (!pick || itemIds.includes(had.item))) continue;
+        if (had) next = owing(next, outs([had], idOf));
+        const now = { slot, item: itemId, id: step.id, qty };
+        given = had ? given.map((one) => (one === had ? now : one)) : [...given, now];
+        steps.push(step);
+      }
+      return { record: steps.length > 0 ? dress(owing({ ...next, classGear: given }, { ...group, steps })) : record };
+    },
+  };
+}
 
 /** A garb item: the ids it may have been given under, the one it has now, and how it goes in. */
 export interface GarbPiece {

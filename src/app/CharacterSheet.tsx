@@ -17,7 +17,7 @@ import {
   type FieldDefinition,
 } from "../modules/characters/fields.ts";
 import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from "./FinishCreation.tsx";
-import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
+import { expertiseSetup, pointWords, startsWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
@@ -1326,8 +1326,7 @@ function SheetView({
   const skillExpertise = (code: string) => {
     if (!expertise || !expertise.skills.some((s) => s.code === code)) return null;
     const on = readExpertise(character.expertise)[code] ?? 0;
-    const { base, best } = baseAndBest(expertise);
-    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}.` };
+    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. ${startsWords(expertise)}` };
   };
   // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
   const expertiseOf = (skill: Skill) =>

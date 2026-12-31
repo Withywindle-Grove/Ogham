@@ -14,8 +14,15 @@ const TOO_MANY_WRITES = 'GR429';
 /** The code of a call the database stopped at its time limit. */
 const OUT_OF_TIME = '57014';
 
-/** The words of a save that got no answer; the import's card knows the case by them and shows its own (ImportCard.tsx). */
+/** The words when no answer came: nothing is said of what was saved. */
 export const NO_ANSWER = "Couldn't save the setting rules. Check your connection and try again.";
+
+/**
+ * Whether the save itself refused (its code is the database's own, five signs): then no copy of the request was saved. The
+ * write limit, the time limit, a sign-in that ran out and a gateway answer before the save or in its place, and tell
+ * nothing of an earlier copy.
+ */
+const fromTheSave = (code: string | undefined) => /^[0-9A-Z]{5}$/.test(code ?? '') && code !== TOO_MANY_WRITES && code !== OUT_OF_TIME;
 
 type SaveError = { code?: string; message: string; details?: string | null };
 
@@ -29,14 +36,19 @@ function overLimit({ message, details }: SaveError, entries: readonly PackEntry[
 
 /**
  * A failed save of a pack, as a command's result. `status` is the answer's: 0 when none came, and then the app can't
- * know whether the save went through, so it doesn't say that nothing was saved. `otherwise`: the save's own words for
+ * know whether the save went through, so it doesn't say that nothing was saved (`noAnswer`). `otherwise`: the save's own words for
  * any other cause.
  */
 export function saveFailed<T>(error: SaveError, status: number | undefined, entries: readonly PackEntry[], otherwise: string): CommandResult<T> {
+  if (status === 0) return { ok: false, reason: 'failed', noAnswer: true, message: NO_ANSWER };
+  const answer = refused<T>(error, entries, otherwise);
+  return answer.ok || !fromTheSave(error.code) ? answer : { ...answer, noAnswer: false };
+}
+
+function refused<T>(error: SaveError, entries: readonly PackEntry[], otherwise: string): CommandResult<T> {
   if (error.code === '42501') return notAllowed();
   if (error.code === TOO_LARGE) return failed(overLimit(error, entries) ?? otherwise);
   if (error.code === TOO_MANY_WRITES) return failed(error.message);
   if (error.code === OUT_OF_TIME) return failed('Saving took too long. Nothing was saved. Wait a minute, then try again.');
-  if (status === 0) return failed(NO_ANSWER);
   return failed(otherwise);
 }

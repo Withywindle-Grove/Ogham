@@ -74,7 +74,7 @@ import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './Kin
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep, withToFinish } from '../modules/characters/creationGuide.ts';
 import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed } from '../modules/characters/creation.ts';
-import { kindredItems } from '../modules/characters/startingGear.ts';
+import { classItems, kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
 import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellLines, spellSources, type StepCheck } from './creationReview.ts';
@@ -781,7 +781,7 @@ function CreateCharacterSteps({
     // The kindred's starting items (cs-2) give the step too, as the class plays the kindred (cs-4).
     // A kindred's trinket table (cs-1) gives the step too: the trinket is rolled with the kit rolls.
     const trinketHere = !!setting && !!choice && creationTablesOf(setting, raceAsPlayed(choice.race, choice.klass)).trinket !== null;
-    const gearHere = !!setting && (trinketHere || !!startingMoneyOf(rs) || startingEquipment(rs).length > 0 || startingPicks(rs).length > 0 || (!!choice && kindredItems(raceAsPlayed(choice.race, choice.klass)?.data).length > 0) || (!!choice && kitsOffered(entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit'), choice.klass.packEntryId).kits.length > 0));
+    const gearHere = !!setting && (trinketHere || !!startingMoneyOf(rs) || startingEquipment(rs).length > 0 || startingPicks(rs).length > 0 || (!!choice && kindredItems(raceAsPlayed(choice.race, choice.klass)?.data).length > 0) || (!!choice && Object.values(classItems(choice.klass.data)).some((list) => list.length > 0)) || (!!choice && kitsOffered(entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit'), choice.klass.packEntryId).kits.length > 0));
     const languagePlan =
       choice && setting && languagesField
         ? languagesPlan({

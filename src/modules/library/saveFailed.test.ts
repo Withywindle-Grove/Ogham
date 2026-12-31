@@ -34,6 +34,15 @@ it('says that saving took too long, or that there is no connection', () => {
   expect(words('', 'TypeError: Failed to fetch', 0)).toBe("Couldn't save the setting rules. Check your connection and try again.");
 });
 
+// Purpose: only the save's own refusal proves that no earlier copy was saved; the write limit, the time limit, a sign-in
+// that ran out and a gateway prove nothing (#2758).
+it('tells a refusal of the save from an answer that says nothing of it', () => {
+  const says = (code: string, status = 400) => (saveFailed({ code, message: '' }, status, ENTRIES, USUAL) as { noAnswer?: boolean }).noAnswer;
+  expect(['GR413', '42501', 'GR409'].map((code) => says(code))).toEqual([false, false, false]);
+  expect([says('GR429', 429), says('57014', 500), says('PGRST301', 401), says('', 502)]).toEqual([undefined, undefined, undefined, undefined]);
+  expect(says('', 0)).toBe(true);
+});
+
 // Purpose: every other cause keeps its save's own words, a limit this app does not know too, and a refusal is a refusal.
 it('keeps the usual words for any other cause', () => {
   expect(words('23505')).toBe(USUAL);
