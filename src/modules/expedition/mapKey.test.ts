@@ -36,14 +36,15 @@ const PLACES: PackPlace[] = [
 
 describe("the GM's map key", () => {
   // Purpose: the key lists the Area's numbered places by number as numbers ("2" before "10"), each by the GM's name
-  // with the number once, places the party has not explored among them (the rule knows nothing of exploring).
-  it("lists the Area's numbered places in number order, number then name", () => {
+  // with the number once, places the party has not explored among them (the rule knows nothing of exploring). Each line
+  // knows its place, for its tap (#2387).
+  it("lists the Area's numbered places in number order: its place, number and name", () => {
     expect(mapKeyOf(PLACES, 'pack-harbour', 'area')).toEqual([
-      { number: '1', name: 'The jetty' },
-      { number: '2', name: 'The wreck' },
-      { number: '5', name: 'The net lofts' },
-      { number: '5a', name: 'The tar room' },
-      { number: '10', name: 'The sea cave' },
+      { entryId: 'jetty', number: '1', name: 'The jetty' },
+      { entryId: 'wreck', number: '2', name: 'The wreck' },
+      { entryId: 'lofts', number: '5', name: 'The net lofts' },
+      { entryId: 'cellar-room', number: '5a', name: 'The tar room' },
+      { entryId: 'cave', number: '10', name: 'The sea cave' },
     ]);
   });
 
@@ -83,12 +84,12 @@ describe("the GM's map key", () => {
   // Purpose: a pack whose parents run in a ring (a mistake in the pack) still gives a key and never hangs.
   it('ends on a pack whose parents run in a ring', () => {
     const places = [harbour('a', 'Ring one', 'location', 'b', { key: '1' }), harbour('b', 'Ring two', 'location', 'a', { key: '2' })];
-    expect(mapKeyOf(places, 'pack-harbour', 'a')).toEqual([{ number: '2', name: 'Ring two' }]);
+    expect(mapKeyOf(places, 'pack-harbour', 'a')).toEqual([{ entryId: 'b', number: '2', name: 'Ring two' }]);
   });
 
   // Purpose: a place named by its number alone shows the number and no name after it.
   it('keeps a place named only by its number', () => {
     const places = [harbour('area', 'The yard', 'area', null), harbour('seven', '7', 'location', 'area', { key: '7' })];
-    expect(mapKeyOf(places, 'pack-harbour', 'area')).toEqual([{ number: '7', name: '' }]);
+    expect(mapKeyOf(places, 'pack-harbour', 'area')).toEqual([{ entryId: 'seven', number: '7', name: '' }]);
   });
 });

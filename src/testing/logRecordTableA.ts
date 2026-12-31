@@ -136,6 +136,11 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('place.showRow', 'place_row_shows', 'row-show-1', null, { row_id: 'well', group_number: 1, words: { blocks: [{ p: 'A dry well' }] } })),
   row('place.hideRow', gmReads, 'You hid a row of a place’s book text from players.',
     event('place.hideRow', 'place_row_shows', 'row-show-1', { shown: true }, { shown: false })),
+  // The eye of a row at a place read ahead (#2388), added after the record's base.
+  row('place.readyRow', gmReads, 'You readied a row of a place’s book text, to show the party when they arrive.',
+    event('place.readyRow', 'place_rows_ahead', 'row-ahead-1', null, { row_id: 'well', group_number: 1, waiting: true })),
+  row('place.unreadyRow', gmReads, 'You shut the eye of a row at a place read ahead.',
+    event('place.unreadyRow', 'place_rows_ahead', 'row-ahead-1', { waiting: true }, { waiting: false })),
   row('item.showRow', gmReads, 'You showed players the real name of “A green glass dagger”.',
     event('item.showRow', 'magic_row_shows', 'magic-show-1', null, { row_id: '', face: 'A green glass dagger', words: 'Sliver of the Slate Mere' })),
   row('item.hideRow', gmReads, 'You hid a row of a magic item from players.',
@@ -209,7 +214,7 @@ export const LOG_RECORD: LogRecordRow[] = [
   // Characters.
   row('character.setHp', playerReads, 'You set Wren’s HP to 6 (was 9).',
     event('character.setHp', 'actors', 'actor-wren', { hp_current: 9 }, { hp_current: 6 }, bySam)),
-  row('character.grantBonusHp', playerReads, 'Priya gave Wren 4 bonus HP from Lantern blessing (was 0).',
+  row('character.grantBonusHp', playerReads, 'Priya gave Wren 4 temporary HP from Lantern blessing (was 0).',
     event('character.grantBonusHp', 'actors', 'actor-wren', { bonus_hp: 0 }, { bonus_hp: 4, bonus_hp_source: { name: 'Lantern blessing' } })),
   row('character.setSpellList', playerReads, 'Priya picked Wren’s spell list.',
     event('character.setSpellList', 'actors', 'actor-wren', { creation: {} }, { creation: { spellList: 'marsh-rites' } })),

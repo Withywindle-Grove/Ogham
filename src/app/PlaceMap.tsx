@@ -19,7 +19,7 @@ import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
 import { noFeetWords, stepFeet, typedFeet } from '../modules/expedition/squareFeet.ts';
-import type { PackMap } from '../modules/library/packMaps.ts';
+import type { MapPin, PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PackMapRef, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, SquareFeet, type MapSource } from '../ui/MapParts.tsx';
@@ -31,6 +31,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
+import { useMapRings } from './PlayersMapRings.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import { usePackPicture } from './useGridPicture.ts';
@@ -188,6 +189,7 @@ export function PlaceMapPart({
   upTrail,
   nameOf,
   keyOf,
+  onKey,
   onOpen,
   held = false,
   onRead,
@@ -205,6 +207,8 @@ export function PlaceMapPart({
   nameOf?: (entryId: string) => string | null;
   /** The key of the map that belongs to a pack place, by its entry id (the GM's map key, FX3-6). */
   keyOf?: (entryId: string) => readonly MapKeyRow[];
+  /** A row of that key, or a number on the map (#2389), was tapped: its place's id in the pack. The map closes first. */
+  onKey?: (entryId: string) => void;
 }) {
   const show = useToast();
   // Read again on each change: `round` moves on, and the reads below are keyed by it.
@@ -300,6 +304,12 @@ export function PlaceMapPart({
   }, [db, campaignId, linkKey]);
   const [open, setOpen] = useState(false);
   if (held && open) setOpen(false);
+  const onKeyRow =
+    onKey &&
+    ((entryId: string) => {
+      setOpen(false);
+      onKey(entryId);
+    });
   const { glow, glowClass } = useTapGlow();
 
   // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file, and the level keeps no grid yet,
@@ -333,11 +343,13 @@ export function PlaceMapPart({
 
   if (!state) return null;
   const levelSource: MapSource | null = level && { src: level.read?.state === 'ready' ? level.read.src : null, alt: level.alt, failed: level.read?.state === 'failed' };
+  // The numbers that are taps: those of places the page knows by name, as the key lists no others.
+  const tappable = (pins: readonly MapPin[] | undefined) => pins?.filter((pin) => !nameOf || nameOf(pin.locationId) !== null);
   const levelMap = (eyeButton?: ReactNode) =>
     level && levelSource ? (
       <>
         <MapTile source={levelSource} onOpen={onOpen ?? (() => setOpen(true))} onRetry={levelPicture.again} />
-        {open && <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />}
+        {open && <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onKey={onKeyRow} pins={tappable(level.pins)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />}
       </>
     ) : null;
   const addLevelFile = (title: string, shownAssetId: string | null) =>
@@ -402,7 +414,7 @@ export function PlaceMapPart({
       {levelMap(eyeButton) ?? (
         <>
           <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
-          {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
+          {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onKey={onKeyRow} pins={tappable(state.pins)} onClose={() => setOpen(false)} onRetry={retry} />}
         </>
       )}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
@@ -456,8 +468,8 @@ function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRe
 /**
  * The players' map (plan dec-9-the-players-scene P5; mc-37, mc-44, mc-44a, dp-1, dp-3; set 1's `01-08`, `01-08c`,
  * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b) as the map tile (97-P1, 97-Q2; #1952): the
- * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers. A map carries
- * no positions yet (07 §9, pins are R2), so there is no locate tool and nothing to open it on.
+ * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers, and the
+ * caller's rings (#2390). It tells no player where the party is, so there is no locate tool and nothing to open it on.
  */
 /** `onOpenScene`: the Player tab's tile (#1833), whose tap opens the Scene; without it, a tap opens the map. */
 export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db: Db; campaignId: string; map: PlayersMap; label?: string; onOpenScene?: () => void }) {
@@ -483,9 +495,14 @@ export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db
   return (
     <>
       <MapTile source={source} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={retry} />
-      {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
+      {open && <PlayersMapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );
+}
+
+/** The players' map, open: the caller's rings are asked for as it opens (#2390). */
+function PlayersMapPopup(props: { source: MapSource; place: string; onClose: () => void; onRetry: () => void }) {
+  return <MapPopup {...props} {...useMapRings()} />;
 }
 
 // A level's map file (dungeon-maps DM1, DM3; dxa-1, P-10; frame 82-7, approved 2026-12-10; DM-D #956) --------------

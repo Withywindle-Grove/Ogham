@@ -1,11 +1,10 @@
 // What the GM did to a way, after a pack update renamed its route (#1822; hard rule 5). The leak comes first: a way the GM
-// hid stays hidden. Then the players' ways on, Hidden here, Move on and the big map must all say the same.
+// hid stays hidden. Then the players' ways on, Move on and the big map must all say the same.
 // Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
 import { loadLevelForPlayers } from '../../modules/expedition/dungeonMaps.ts';
 import { setDoorState } from '../../modules/expedition/dungeonTurn.ts';
-import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
 import { loadMoveOn } from '../../modules/expedition/moveOnWays.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { loadScene } from '../../modules/expedition/play.ts';
@@ -30,19 +29,17 @@ const update = (ctx: ScenarioContext, t: Tower, routes: Entry[]) => ctx.as('gm',
 async function shownBy(ctx: ScenarioContext, t: Hall, route: string) {
   const campaignId = t.campaign.id;
   const gm = await ctx.read('gm', async (db) => ({
-    here: await loadHiddenHere(db, campaignId, { id: t.hall.id, packId: t.packId, entryId: 'gt-hall' }),
     move: await loadMoveOn(db, campaignId, t.expeditionId),
     map: await loadBigMapLevels(db, campaignId, { pack: { packId: t.packId, entryId: 'gt-ground' } }),
   }));
-  if (!gm.here || !gm.move || !gm.map || gm.map === 'none') throw new Error(`The GM could not read the hall (${ctx.side})`);
+  if (!gm.move || !gm.map || gm.map === 'none') throw new Error(`The GM could not read the hall (${ctx.side})`);
   return {
     players: (await sent(ctx, t)).includes(route),
-    hiddenHere: gm.here.routes.find((r) => r.routeId === route)?.shown,
     moveOn: gm.move.ways.find((w) => w.route.id === route)?.route.hidden === false,
     bigMap: !gm.map.levels.find((l) => l.entryId === 'gt-ground')!.unfound.has(0),
   };
 }
-const everywhere = (shown: boolean) => ({ players: shown, hiddenHere: shown, moveOn: shown, bigMap: shown });
+const everywhere = (shown: boolean) => ({ players: shown, moveOn: shown, bigMap: shown });
 
 /** The players' painted copy of the ground floor, sent as the GM's device sends it; whether Player A is sent it now. */
 async function paintedCopy(ctx: ScenarioContext, t: Hall): Promise<() => Promise<boolean>> {

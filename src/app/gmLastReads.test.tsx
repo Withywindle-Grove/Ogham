@@ -24,7 +24,7 @@ import { Root } from './App.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { CallsLine } from './CallsToAdventure.tsx';
+import { CallsLine, useSharedCalls } from './CallsToAdventure.tsx';
 import { peopleHeard } from './logTableCounts.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 
@@ -110,12 +110,18 @@ async function openScene() {
   return { user, reads: countReads() };
 }
 
+/** The line with its own read, as the GM's place page gives it. */
+function Line() {
+  const calls = useSharedCalls(world.db, campaign);
+  return <CallsLine db={world.db} user={me} campaign={{ id: campaign, name: 'The Reed Fords', role: 'gm', line: null }} placeName="Saltreach" calls={calls} />;
+}
+
 /** The hooks' line on a settlement's card, on its own. */
 async function openLine() {
   render(
     <ToastHost>
       <CampaignLog db={world.db} user={me} campaignId={campaign}>
-        <CallsLine db={world.db} user={me} campaign={{ id: campaign, name: 'The Reed Fords', role: 'gm', line: null }} placeName="Saltreach" />
+        <Line />
       </CampaignLog>
     </ToastHost>,
   );

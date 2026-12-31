@@ -89,18 +89,18 @@ describe("another character's summary", () => {
     expect((await show({ isCaller: true })).getByRole('img', { name: 'Caller' })).toBeTruthy();
   });
 
-  // Purpose 3 (hard rule 5): the campaign keeps hit points to oneself; bonus hit points go with them.
+  // Purpose 3 (hard rule 5): the campaign keeps hit points to oneself; temporary hit points go with them.
   it('says nothing of hit points where the viewer may not see them', async () => {
     const card = await show({ showHp: false, bonus: 4 });
     await card.findByText('Movement');
     expect(card.queryByText('Hit points')).toBeNull();
-    expect(screen.getByRole('dialog').textContent).not.toMatch(/\b11\b|\b16\b|bonus/);
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/\b11\b|\b16\b|temporary/);
   });
 
-  // Purpose 3: with the hit points shown, the bonus held stands with them.
-  it('says the bonus hit points with the hit points', async () => {
+  // Purpose 3: with the hit points shown, the temporary ones held stand with them.
+  it('says the temporary hit points with the hit points', async () => {
     const card = await show({ bonus: 4 });
-    expect(card.getByText('Hit points').parentElement!.textContent).toContain('4 bonus');
+    expect(card.getByText('Hit points').parentElement!.textContent).toContain('4 temporary');
   });
 
   // Purpose 4: only what the overview gave a player.

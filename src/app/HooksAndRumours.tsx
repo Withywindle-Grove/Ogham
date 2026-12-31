@@ -26,7 +26,7 @@ import { OpenCard, SkeletonRows } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { dayWords, givenLines, hearerName, loadHooksAndRumours, numbered, sentence, tableRow, TRUTH, type HooksAndRumours as Read, type PackPlaceId } from './hooksAndRumours.ts';
-import { hookSubject, rumourSubject, WhoHears } from './HooksWhoHears.tsx';
+import { hookSubject, rumourSubject, WhoHears, type Subject } from './HooksWhoHears.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import './HooksAndRumours.css';
 
@@ -71,8 +71,13 @@ export interface HooksAndRumoursProps {
   units: TimeUnits;
   /** The pack's place the party is at, or was last at between expeditions; null or left out for none. */
   at?: PackPlaceId | null;
+  /** One hook's "Who hears it?" alone, from the link in a place's text (#2417): its ✕ and Tell both end the sheet. */
+  only?: { packId: string; hookId: string; onTold: () => void };
   onClose: () => void;
 }
+
+/** The step's spoken name; no title is drawn (Francis, 2026-12-28). */
+const WHO = 'Who hears it?';
 
 export function HooksAndRumours(props: HooksAndRumoursProps) {
   return (
@@ -84,10 +89,10 @@ export function HooksAndRumours(props: HooksAndRumoursProps) {
   );
 }
 
-function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumoursProps) {
+function Steps({ db, user, campaignId, units, at = null, only, onClose }: HooksAndRumoursProps) {
   const { read, failed, again } = useRead(db, campaignId, user.id, at);
   const refusal = usePartRefusal();
-  const [view, setView] = useState<View>({ list: { at: 'all' }, who: null });
+  const [view, setView] = useState<View>(only ? { list: { at: 'hooks', packId: only.packId }, who: only.hookId } : { list: { at: 'all' }, who: null });
   // The row a step came from, which takes the focus and stands in view as the step before it comes back.
   const [cameFrom, setCameFrom] = useState<string | null>(null);
   // The sections the GM opened or folded by hand; the others stand as the party's place says.
@@ -122,7 +127,7 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     </Dialog>
   );
 
-  if (!read) return sheet('reading', {}, failed ? null : <SkeletonRows rows={4} label="Loading the hooks and rumours" />);
+  if (!read) return sheet('reading', only ? { label: WHO } : {}, failed ? null : <SkeletonRows rows={4} label="Loading the hooks and rumours" />);
 
   const { calls } = read;
   const open = (list: List) => {
@@ -141,6 +146,7 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
     setView({ list: view.list, who: row });
   };
   const answered = () => {
+    if (only) return onClose();
     setCameFrom(view.who);
     setView({ list: view.list, who: null });
   };
@@ -151,12 +157,16 @@ function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumo
   const hook = list.at === 'hooks' ? adventure?.hooks.find((h) => h.id === view.who) : undefined;
   const rumour = table?.rows.find((r) => rumourKey(table.id, r) === view.who);
 
-  const tell = { db, user, campaignId, units, read, refusal, onChanged: again, onTold: answered };
+  const tell = { db, user, campaignId, units, read, refusal, onChanged: again, onTold: () => (only?.onTold(), answered()) };
+  const who = (subject: Subject) =>
+    sheet(`who ${view.who}`, { label: WHO, first: <div className="hooks-sheet__quote">{subject.words}</div>, onClose: answered }, <WhoHears {...tell} subject={subject} />);
   if (adventure && hook) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={hookSubject(adventure, hook, read, tell)} />);
+    return who(hookSubject(adventure, hook, read, tell));
   }
+  // It went from the campaign meanwhile.
+  if (only) return sheet('gone', { label: WHO }, <p className="hooks-sheet__line">That isn’t in your packs.</p>);
   if (table && rumour) {
-    return sheet(`who ${view.who}`, { label: 'Who hears it?', onClose: answered }, <WhoHears {...tell} subject={rumourSubject(table, rumour, read, tell)} />);
+    return who(rumourSubject(table, rumour, read, tell));
   }
 
   if (adventure && list.at === 'hooks') {

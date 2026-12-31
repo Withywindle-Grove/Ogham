@@ -11,7 +11,8 @@
 //      centred under the circle, its middle the circle's, while the title and ✕ keep the pop-up's full width (Francis
 //      on the next pictures, 19 Nov: "keep relative positions and center").
 //   3. In the Hit points pop-up, "Cancel" and "Set" are equal halves of one row, Set at the right (prt-5, #2321), directly
-//      under the number box and as wide as it (Francis, 19 Nov: "the buttons should be under the fillable box"). "Max hit points" draws the same form and foot (`HpFoot` in HpInPlace.tsx).
+//      under the last line and as wide as the number box (Francis, 19 Nov: "the buttons should be under the fillable
+//      box"; the line "Temporary" stands between since #2380). "Max hit points" draws the same form (`HpForm` in HpPopUps.tsx).
 //   4. On a tablet the Hit points pop-up is no wider than its content: no empty area right of the box (Francis, 19 Nov:
 //      "why is the box so wide? ... too much blank space at the top right"); on a phone its column (label, box, Set
 //      and Cancel) is centred in the sheet as one group, the label still starting where the box starts.
@@ -200,7 +201,7 @@ for (const size of [
     });
   }
 
-  test(`the Hit points pop-up's Cancel and Set are equal halves of one row directly under the box, Set at the right (${size.name}, ${size.width} px)`, async ({ page }) => {
+  test(`the Hit points pop-up's Cancel and Set are equal halves of one row under the box and the line "Temporary", Set at the right (${size.name}, ${size.width} px)`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openPlayer(page);
     const dialog = await openHitPoints(page);
@@ -223,6 +224,7 @@ for (const size of [
         head: { right: card.querySelector('.dialog__head')!.getBoundingClientRect().right + parseFloat(getComputedStyle(card.querySelector('.dialog__head')!).marginRight) },
         gap: parseFloat(getComputedStyle(card.querySelector('form')!).rowGap),
         input: read(card.querySelector('input')!),
+        line: { ...read(card.querySelector('.hp__temporary')!), margin: parseFloat(getComputedStyle(card.querySelector('.hp__temporary')!).marginTop) },
         foot: read(foot),
         buttons: [...foot.querySelectorAll(':scope > button')].map((b) => ({ ...read(b), text: b.textContent })),
       };
@@ -235,8 +237,9 @@ for (const size of [
     expect(cancel.right, 'Cancel before Set').toBeLessThan(set.left);
     expect(set.left - cancel.right, '8 px between').toBeGreaterThanOrEqual(7.5);
     expect(Math.abs(set.width - cancel.width), 'equal halves').toBeLessThanOrEqual(0.5);
-    // Directly under the box: the next line down, one gap below it, in the box's own column.
-    expect(Math.abs(measured.foot.top - measured.input.bottom - measured.gap), 'directly under the box').toBeLessThanOrEqual(1);
+    // Under the box: the line of the temporary points alone stands between (#2380), one gap and its own margin from each.
+    expect(Math.abs(measured.line.top - measured.input.bottom - measured.gap - measured.line.margin), 'the line under the box').toBeLessThanOrEqual(1);
+    expect(Math.abs(measured.foot.top - measured.line.bottom - measured.gap - measured.line.margin), 'the foot directly under the line').toBeLessThanOrEqual(1);
     expect(Math.abs(measured.foot.left - measured.input.left), 'the foot starts where the box starts').toBeLessThanOrEqual(1);
     expect(Math.abs(measured.foot.right - measured.input.right), 'the foot is as wide as the box').toBeLessThanOrEqual(1);
     expect(Math.abs(set.right - measured.input.right), `Set ends at ${set.right}, the box at ${measured.input.right}`).toBeLessThanOrEqual(1);

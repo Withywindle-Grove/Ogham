@@ -25,6 +25,10 @@ export const APPLIED_EXCEPTIONS = new Map([
   ['20270102000920', 'The larger portrait copy (PR 2554): applied to the test and the main project on 2026-12-30; PR 2519 then brought 20270102001000 to main first, and an applied migration is never renamed. Francis, card 2026-12-30 14:51 UTC.'],
   ['20270102001540', 'Weather rolls, a small repair (PR 2743): applied to the test and the main project on 2026-12-31; PR 2732 then had 20270102001555 on GitHub first, and an applied migration is never renamed. Francis, card 2026-12-31 12:08 UTC.'],
   ['20270102001550', 'Weather rolls, the older rows (PR 2743): applied to the test and the main project on 2026-12-31; PR 2732 then had 20270102001555 on GitHub first, and an applied migration is never renamed. Francis, card 2026-12-31 12:08 UTC.'],
+  ['20270102001570', '#2285 (PR 2748): applied to the test and the main project on 2026-12-31; level up (PR 2737) then brought 20270102001580 to main first, and an applied migration is never renamed. Francis, card 2026-12-31 21:14 UTC.'],
+  ['20270102001571', '#2415 (PR 2748): applied to the test and the main project on 2026-12-31; level up (PR 2737) then brought 20270102001580 to main first, and an applied migration is never renamed. Francis, card 2026-12-31 21:14 UTC.'],
+  ['20270102001572', '#2388 (PR 2748): applied to the test and the main project on 2026-12-31; level up (PR 2737) then brought 20270102001580 to main first, and an applied migration is never renamed. Francis, card 2026-12-31 21:14 UTC.'],
+  ['20270102001573', '#2390 (PR 2748): applied to the test and the main project on 2026-12-31; level up (PR 2737) then brought 20270102001580 to main first, and an applied migration is never renamed. Francis, card 2026-12-31 21:14 UTC.'],
 ]);
 
 /** Whether a migration file (name or stamp first) is let through, by the given list. */

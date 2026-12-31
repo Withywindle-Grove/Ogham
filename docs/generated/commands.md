@@ -207,6 +207,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.hidePiece` | verbose | GM: the GM can hide a piece again | Player A: a player can't hide a piece |
 | `place.hideRow` | verbose | GM: the GM can hide a row of a place's book text | Player B: a player can't hide a row of a place's book text |
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
+| `place.readyRow` | verbose | GM: the GM can ready a row of a place read ahead | Player A: a player can't ready a row of a place read ahead<br>Outsider: someone outside the campaign can't ready a row of a place read ahead |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
 | `place.setGridFeet` | simple | GM: the GM can change the feet in one square of a level's map | Player A: a player can't change the feet in one square of a level's map<br>Outsider: an outsider can't change the feet in one square of a level's map |
@@ -217,6 +218,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
 | `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
+| `place.unreadyRow` | verbose | GM: the GM can shut the eye of a row at a place read ahead | Player B: a player can't shut the eye of a row at a place read ahead |
 | `placeKnowledge.share` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |

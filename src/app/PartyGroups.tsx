@@ -46,7 +46,7 @@ import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButto
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadPlayersTurnDistance, loadTravelView, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
+import type { DungeonTurnParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
 import { ExploringOffer, useGmScenePage, useGmScenePageStands, useOfferSplit } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
@@ -78,14 +78,12 @@ import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersS
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
-import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
@@ -148,8 +146,8 @@ export interface Loaded {
    */
   pictures: Map<number, string>;
   /**
-   * The GM's turn tile in a dungeon mode (DT1, DT6; #946, #952): each group's characters in play with their speeds;
-   * empty elsewhere. Null while they are still being read: the tile says no distance until then.
+   * For the feet on the GM's dungeon map (DT1, DT6; #946, #952): each group's characters in play with their speeds;
+   * empty elsewhere. Null while they are still being read: the map says no distance until then.
    */
   turnTravellers: Map<number, Traveller[]> | null;
 }
@@ -703,21 +701,10 @@ function PartyGroupsNow({
     const last = lastPlaces.get(n) ?? null;
     if (!expedition && !isSettlement(last?.place)) return nowhereOf(n);
     const row = expedition ? (places.get(n) ?? null) : last;
-    const searching: SearchParts | null =
-      expedition && tripMode && units
-        ? {
-            actions: readPlayerActions(setting?.rulesSets ?? []),
-            stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
-            nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
-          }
-        : null;
     // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1).
     const dungeon: DungeonTurnParts | null =
-      searching && expedition && tripMode && units
+      expedition && tripMode && units
         ? {
-            ...searching,
-            modeName: tripMode.name,
-            step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
             perStep: turnTravellers ? tripMode.perStep : null,
             members: turnTravellers?.get(n) ?? [],
@@ -743,7 +730,6 @@ function PartyGroupsNow({
         day={controlsOf(n)}
         foot={gmFootOf()}
         dungeon={dungeon}
-        searching={searching}
         mode={expedition ? tripMode : null}
         way={gmWays && (gmWays.get(n) ?? null)}
         sky={gmScene.value?.place.time?.skies?.get(n) ?? null}
@@ -930,6 +916,8 @@ function PartyGroupsNow({
         suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
         viewed={readAs}
         read={ways}
+        placeKey={here?.placeId}
+        placeRead={placeCards.read}
         mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
         units={units}
         now={now}

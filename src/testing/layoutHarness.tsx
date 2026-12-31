@@ -29,17 +29,15 @@
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?door=states|messy  a door's pop-up in its six states, or with a long key name (#1793; 97-G101), wired to no screen (src/gallery/DoorSpecimens.tsx)
-//   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|icons  the players' time tile and top row in a dungeon, and the weather's icons (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
-//               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast|spent|unread|asleep  the GM's
+//               dungeon map (#1792; page 97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
 //   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
 //               player or `&as=gm` (src/testing/printLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
-//   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map tile and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `&open=1` opens the pop-up at once
@@ -145,6 +143,14 @@ Object.assign(world.tables.actors.find((a) => a.id === wren)!, {
   notes: 'Owes the lamplighters’ guild a favour.',
   fields: { folk: 'Marsh folk', path: 'Lantern Warden', might: 13, wits: 15, oath: 'Keep the beacons lit' },
 });
+/** Where the invented harbour's drawing (src/gallery/invented-harbour-map.svg, 1200 by 800) prints its numbers (#2389). */
+const HARBOUR_PINS = [
+  { locationId: 'the-jetty', x: 26.25, y: 37.5 },
+  { locationId: 'the-wreck', x: 39.2, y: 75 },
+  { locationId: 'the-breakwater', x: 53.3, y: 56.25 },
+  { locationId: 'customs-shed', x: 68.3, y: 82.5 },
+  { locationId: 'sea-cave', x: 13.3, y: 16.25 },
+];
 const field = (key: string, label: string, type: string, sort: number, extra: Record<string, unknown> = {}) =>
   world.tables.field_definitions.push({
     id: `field-${key}`,
@@ -3296,6 +3302,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // the harbour an Area (`area`) and its spots Locations (`location`), with a sixth Location named at length (LA2's messy
   // data), so the trail's Locations panel and reading ahead can be drawn. Without it the harbour stays a Region.
   const p2pKinds = new URLSearchParams(window.location.search).get('kinds') === 'p2p';
+  const checkFlag = new URLSearchParams(window.location.search).get('check');
+  const regionsFlag = checkFlag?.startsWith('regions') ? checkFlag : null;
   // &open=1 with &explored=dungeon (#2438): the pack marks the harbour outdoors too, a dungeon's courtyard.
   const openCourt = new URLSearchParams(window.location.search).get('open') === '1';
   const harbour = {
@@ -3320,8 +3328,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // its check is a roll on its table, "On the water" (p2p-19), so a due check is EN1 A's card (sf-4; #126's review, 3).
     // &check=table (#1678; 97-G11): its check has a chance and a table of its own, "Harbour encounters", with a long row and
     // one that leads to "On the water".
+    // &check=regions|regions-lost|regions-long|regions-unread (#2434): no check here; the wreck lies in two regions (below).
     // &check=quiet (G-27; page 48): the harbour says "none", so the spot inside it has no encounters ("None here").
-    ...(new URLSearchParams(window.location.search).get('check') === 'none'
+    ...(new URLSearchParams(window.location.search).get('check') === 'none' || regionsFlag
       ? {}
       : new URLSearchParams(window.location.search).get('check') === 'quiet'
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
@@ -3607,8 +3616,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // check is the one on the tile (else the harbour's own, on every move, stands in).
   const dungeonFlag = placePageFlag === 'spot' ? new URLSearchParams(window.location.search).get('dungeon') : null;
   if (dungeonFlag === '1' || dungeonFlag === 'long') {
-    // No load tracked here, so every character moves at the setting's speed (120) and the turn tile shows its distance,
-    // "120 ft a turn" (review of #973, Important 2).
+    // No load tracked here, so every character moves at the setting's speed (120) and the map's foot shows its feet,
+    // "120 of 120 ft left" (review of #973, Important 2).
     const own = world.tables.campaigns.find((c) => c.id === campaign)!;
     own.settings = { ...(own.settings as Record<string, unknown>), encumbrance: { mode: 'none' } };
     world.tables.library_entries.push({
@@ -3748,9 +3757,28 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           },
         ]
       : []),
+    // &check=regions (#2434): the wreck's two regions, each with its table; `regions-lost` without the second; `regions-long`
+    // with long names.
+    ...(regionsFlag
+      ? [
+          { id: 'marsh-beasts', name: regionsFlag === 'regions-long' ? 'Beasts of the Drowned Marches below the Old Lantern' : 'Marsh beasts', die: 'd6', rows: [{ min: 1, max: 3, result: 'Two tide crabs, hungry' }, { min: 4, max: 6, result: 'A flock of shrieking gulls' }] },
+          ...(regionsFlag === 'regions-lost' ? [] : [{ id: 'hill-beasts', name: regionsFlag === 'regions-long' ? 'Beasts of the Hill Country above Saltwick Quay' : 'Hill beasts', die: 'd8', rows: [{ min: 1, max: 5, result: 'A lean grey dog and her pups' }, { min: 6, max: 8, result: 'A shepherd, lost' }] }]),
+        ]
+      : []),
     { id: 'on-the-water', name: 'On the water', die: 'd8', description: 'The harbour’s encounters.', rows: [{ min: 1, max: 8, result: 'Bog lurkers' }] },
   ])
     world.tables.library_entries.push({ id: `entry-reed-${t.id}`, pack_id: 'pack-reed', kind: 'table', pack_entry_id: t.id, name: t.name, data: t });
+  if (regionsFlag) {
+    Object.assign(spots[1]!, { encounterCheck: { tableRef: 'pack-reed:marsh-beasts', alsoTableRefs: ['pack-reed:hill-beasts'] } });
+    world.tables.library_entries.push({
+      id: 'entry-reed-regions', pack_id: 'pack-reed', kind: 'rulesSet', pack_entry_id: 'reed-regions', name: 'Reed regions',
+      data: {
+        id: 'reed-regions', name: 'Reed regions',
+        wildEncounters: { regionalTables: { marsh: 'marsh-beasts', hills: 'hill-beasts' } },
+        exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, procedure: [{ id: 'wander', name: 'Wandering beasts', icon: 'monster', kind: 'check', checkId: 'wander' }], checks: [{ id: 'wander', name: 'Wandering beasts', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } }] }] },
+      },
+    });
+  }
   // &check=table (#1678; 97-G14 to 97-G18): the setting's words for each step of an encounter too, its reaction table and
   // the modifier its rows take, with Charm scores for the caller (Wren) and Ash.
   if (new URLSearchParams(window.location.search).get('check') === 'table') {
@@ -4062,7 +4090,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       if (atJetty?.place) await sendHeld(atJetty.place.id, wren, 'reed-wardens-lantern');
       if (atJetty?.place && carries === 'before-messy') await sendHeld(atJetty.place.id, wren, 'reed-oil-flask', 999);
     }
-    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck } });
+    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: wreck.id, name: wreck.name, data: wreck }, ...(regionsFlag ? { regionalTables: { marsh: 'marsh-beasts', hills: 'hill-beasts' } } : {}) });
     // &twoLines=unread|slow (#2672): a new, hidden line of the Strongbox and of each person here, and what was shown before can't
     // be read, or is read without end.
     const twoLines = new URLSearchParams(window.location.search).get('twoLines');
@@ -4234,10 +4262,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (mapFlag === 'wanted' || mapFlag === 'added' || mapFlag === 'shown') {
       // &mapTitle=long: a long title, so the card's title takes its own line above the tools (#851's round).
       const chartTitle = new URLSearchParams(window.location.search).get('mapTitle') === 'long' ? 'The Drowned Harbour and the Saltwick Breakwater at the turn of the tide' : 'The Drowned Harbour, the harbour chart';
-      const chart = { file: 'harbour-chart.png', title: chartTitle, alt: 'A silted harbour, its bar and five spots', locationIds: ['drowned-harbour'] };
+      const chart = { file: 'harbour-chart.png', title: chartTitle, alt: 'A silted harbour, its bar and five spots', locationIds: ['drowned-harbour'], pins: HARBOUR_PINS };
       world.tables.library_entries.push({ id: 'entry-reed-harbour-chart', pack_id: 'pack-reed', kind: 'map', pack_entry_id: 'harbour-chart', name: chart.title, data: chart });
       if ((mapFlag === 'added' || mapFlag === 'shown') && row) {
-        world.tables.assets.push({ id: 'asset-harbour-chart', campaign_id: campaign, kind: 'map', name: chart.title, visibility: mapFlag === 'shown' ? 'all' : 'gm' });
+        world.tables.assets.push({ id: 'asset-harbour-chart', campaign_id: campaign, kind: 'map', name: chart.title, visibility: mapFlag === 'shown' ? 'all' : 'gm', map_entry_id: 'entry-reed-harbour-chart' });
         await world.db.storage.from('campaign-files').upload(`${campaign}/asset-harbour-chart`, new Blob(['a chart'], { type: 'image/png' }));
         const tied = world.tables.places.find((p) => p.id === row.place?.id);
         if (tied) tied.map_asset_id = 'asset-harbour-chart';
@@ -4527,6 +4555,20 @@ if (new URLSearchParams(window.location.search).get('asksFail') === '1') {
     name === 'scene_suggestions_now' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// &waysRead=failed (#2387): the ways on from the party's place can't be read, as on a dropped link.
+if (new URLSearchParams(window.location.search).get('waysRead') === 'failed') world.failTable('door_states', 'Failed to fetch');
+
+// &lineWay=fails|slow with bookRows=1 (#2437): the jetty's Straw describes a hidden way to the wreck, and the way can't be
+// shown, as on a dropped link, so the tap on Straw's eye shows the line alone and says so. `slow`, with
+// bookRows=folds: the crack's line, which stands under a heading, and the answer comes a second later.
+const lineWay = new URLSearchParams(window.location.search).get('lineWay');
+if (lineWay === 'fails' || lineWay === 'slow') {
+  world.tables.library_entries.push({ id: 'entry-reed-under-the-straw', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'under-the-straw', name: 'under-the-straw', data: { id: 'under-the-straw', from: 'the-jetty', to: 'the-wreck', type: 'secret', hidden: true, rows: { from: lineWay === 'slow' ? 'crack' : 'straw' } } });
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'reveal_way' ? new Promise((go) => setTimeout(() => go({ data: null, error: { message: 'Failed to fetch' } }), lineWay === 'slow' ? 1000 : 0)) : real(name, args);
+}
+
 // &notes=fail|elsewhere (#1692; the GM's Notes on a place too, #1958): each save of a player's Notes gets no answer; or
 // the first one finds the page written on another device since.
 const notesFlag = new URLSearchParams(window.location.search).get('notes');
@@ -4581,6 +4623,24 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
 }
 
 if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
+
+// &check=regions-unread (#2434): the wreck lies in two regions, and every read of a place in the setting rules fails, so
+// the page can't know of its second table.
+if (new URLSearchParams(window.location.search).get('check') === 'regions-unread') {
+  const realFrom = world.db.from.bind(world.db) as unknown as (table: string) => { select: (columns?: string) => import('./fakeDb.ts').FailingRead };
+  (world.db as unknown as { from: unknown }).from = (table: string) => {
+    const query = realFrom(table);
+    if (table !== 'library_entries') return query;
+    const select = query.select.bind(query);
+    query.select = (columns?: string) => {
+      const chain = select(columns);
+      const within = chain.in.bind(chain);
+      chain.in = (column: string, values: unknown[]) => (column === 'kind' && values.includes('location') ? within(column, values).failing({ message: 'Failed to fetch' }) : within(column, values));
+      return chain;
+    };
+    return query;
+  };
+}
 
 // &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
@@ -5170,7 +5230,7 @@ const STORE_READS = new Set(['scene_for_players', 'scene_now_for_players', 'scen
 // `advance_clock`: the GM's main advance, shown at once on his clock slice (DC4, #887; page 80, 80-C1 to C4, P3).
 // `purse_give`, `purse_take` and the light's writes: a give, a stash's Take of coin and a light tap, shown at once (DC7,
 // #892; review S5; page 71's states on these values). `use_ability`: a use spent or given back (#2210).
-// The GM's eyes on the Region sheet and in Hidden here (#2315).
+// The GM's eyes on the Region sheet, and Reveal in a door's pop-up (#2315).
 const EYE_RPCS = ['set_knowledge_share', 'set_place_rule_switch', 'reveal_way'];
 const TAP_RPCS = new Set(['move_line', 'purse_spend', 'advance_clock', 'purse_give', 'purse_take', 'light_light', 'douse_light', 'keep_light_lit', 'refill_and_light', 'refill_light', 'use_ability', ...EYE_RPCS]);
 /** `&taps=…` (above): the taps' writes answered as `window.harnessTaps` says, from the moment each is sent. */
@@ -5451,9 +5511,7 @@ if (['setOut', 'training', 'tables', 'linkMarks'].some((flag) => new URLSearchPa
 }
 const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
-const turnTile = new URLSearchParams(window.location.search).get('turnTile');
 const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
-const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
@@ -5496,15 +5554,6 @@ if (print) {
       </main>
     </StrictMode>,
   );
-} else if (hiddenHere) {
-  // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
-  const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <HiddenHereLayoutPage state={hiddenHere} />
-    </StrictMode>,
-  );
 } else if (playerTurn) {
   // The players' time tile and top row in a dungeon, and the weather icons.
   const { PlayerTurnLayoutPage } = await import('../gallery/PlayerTurnSpecimens.tsx');
@@ -5512,15 +5561,6 @@ if (print) {
   createRoot(root).render(
     <StrictMode>
       <PlayerTurnLayoutPage state={playerTurn} />
-    </StrictMode>,
-  );
-} else if (turnTile) {
-  // The GM's turn tile alone (DT1, #946): the GM's place page in a dungeon (#952) places it.
-  const { TurnTileLayoutPage } = await import('../gallery/TurnTileSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <TurnTileLayoutPage state={turnTile} />
     </StrictMode>,
   );
 } else if (door) {

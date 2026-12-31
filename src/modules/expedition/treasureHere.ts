@@ -5,7 +5,7 @@ import { priceWords, type Denomination } from '../inventory/coinWords.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { liveSends, rowKey } from './findSend.ts';
 import { leftOf, unitKey, type GoneUnits, type RowUnits, type Take } from './hoardUnits.ts';
-import { leftWorth, shareOf, thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
+import { leftWorth, pickedWorth, shareOf, thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
 
 interface StackBase {
   id: string;
@@ -114,6 +114,12 @@ export function stackWorth(stack: TreasureStack, coins: readonly Denomination[])
   if (count === 1) return priceWords(coins, worth);
   const each = shareOf(all, whole ? row.qty : pieces, 1, coins);
   return `${each ? `${priceWords(coins, each)} each, ` : ''}${priceWords(coins, worth)} in all`;
+}
+
+/** What `n` picked of a stack are worth ("150 herons"; #2384), the GM's alone; null for coin, and where one's worth is not known. */
+export function someWorth(stack: TreasureStack, n: number, coins: readonly Denomination[]): string | null {
+  const worth = stack.kind === 'thing' ? pickedWorth(stack.row, n, coins) : null;
+  return (worth && priceWords(coins, worth)) || null;
 }
 
 /** One live send from this place, in words: what went, to whom (null: the party stash), and its line, for Take it back. */

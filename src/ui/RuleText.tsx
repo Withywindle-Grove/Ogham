@@ -4,7 +4,7 @@
 // A trait's note in blocks (tfb-5, row C9) is drawn here too, inside its entry (`EntryPanel`, src/ui/creation.tsx).
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
-import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { leadWords, type RuleTextBlocks } from '../modules/library/ruleText.ts';
 import { StyledWords } from './BookMarks.tsx';
 import './RuleText.css';
 
@@ -127,7 +127,7 @@ function ruleBlock(block: RuleBlock, i: number, ability = false) {
     );
   return (
     <p key={i} className={block.lead ? 'rule-text__p rule-text__p--lead' : 'rule-text__p'}>
-      {block.lead && <strong>{`${block.lead}${/[.:!?]$/.test(block.lead) ? '' : '.'} `}</strong>}
+      {block.lead && <strong>{`${leadWords(block.lead, block.asPrinted)} `}</strong>}
       <StyledWords>{block.text}</StyledWords>
     </p>
   );

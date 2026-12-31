@@ -131,8 +131,8 @@ describe('found treasure (sf-8)', () => {
     await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
     const item = sheet('Bronze ring');
     expect(within(item).getByText('Its wearer is steadier against harm.')).toBeTruthy();
-    // No title: it would repeat what was tapped (Francis, 2026-12-22, #1745).
-    expect(within(item).queryByRole('heading')).toBeNull();
+    // Its name is the one title of a pop-up (std-5, #2384), said once.
+    expect(within(item).getAllByText('Bronze ring').map((n) => n.tagName)).toEqual(['H2']);
     await userEvent.click(within(item).getByRole('button', { name: 'Give' }));
     await userEvent.click(within(sheet('Give the bronze ring')).getByRole('button', { name: 'Close' }));
     await userEvent.click(within(sheet('Bronze ring')).getByRole('button', { name: 'Close' }));

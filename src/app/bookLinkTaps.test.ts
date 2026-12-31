@@ -54,8 +54,18 @@ describe('where a link leads', () => {
     expect([to('place:sunk-mill'), to('place:jetty'), to('place:harbour')]).toEqual([null, null, null]);
   });
 
-  // Purpose: a table with no rows to read, a rule that no pack here holds a panel of, a spell and an adventure hook (kinds
-  // the app opens nothing for), and any link while the packs are still being read lead nowhere.
+  // Purpose (#2417): a call to adventure is looked for in the pack that the link names, else in the text's own pack, and in
+  // no other; one the campaign doesn't have leads nowhere.
+  it('finds a call to adventure in its own pack alone', () => {
+    const targetOf = linkTargetsOf(READ, PLACES, 'row-fen', JETTY, (packId, id) => ['row-fen/bell', 'row-coast/toll'].includes(`${packId}/${id}`));
+    const to = (target: string) => targetOf(linksIn(`[[${target}|words]]`)[0]!);
+    expect(to('adventureHook:bell')).toEqual({ kind: 'adventureHook', id: 'bell', packId: 'row-fen' });
+    expect(to('adventureHook:the-coast:toll')).toEqual({ kind: 'adventureHook', id: 'toll', packId: 'row-coast' });
+    expect([to('adventureHook:toll'), to('adventureHook:the-coast:bell'), to('adventureHook:the-moor:bell')]).toEqual([null, null, null]);
+  });
+
+  // Purpose: a table with no rows to read, a rule that no pack here holds a panel of, a spell (a kind the app opens
+  // nothing for), a call to adventure that nobody has, and any link while the packs are still being read lead nowhere.
   it('leads nowhere where there is nothing to open', () => {
     const to = ask();
     expect([to('table:torn'), to('rule:cold-water'), to('spell:mist'), to('adventureHook:bell')]).toEqual([null, null, null, null]);

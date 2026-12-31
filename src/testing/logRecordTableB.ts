@@ -153,7 +153,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('night.slept', 'character_play', 'actor-wren', { uses_spent: { 'Bird friend': 1 } }, { uses_spent: {} })),
   // Who a place's rule caught (M14 of the Scene build, #1911): Priya, the GM, reads the rule and what it did; Sam reads the
   // people's own lines, which name no rule.
-  row('rule.hit', priya, 'The slick ledge (The Bell Cellar) caught Moss and Wren. Moss has Soaked. Wren lost 5 HP (3 of it bonus HP) and has Soaked.',
+  row('rule.hit', priya, 'The slick ledge (The Bell Cellar) caught Moss and Wren. Moss has Soaked. Wren lost 5 HP (3 of it temporary HP) and has Soaked.',
     event('character.harmed', 'actors', 'actor-wren', { hp_current: 6, bonus_hp: 3 }, { hp_current: 4, bonus_hp: null }),
     event('character.harmed', 'character_statuses', 'status-soaked-wren', null, { actor_id: 'actor-wren', name: 'Soaked', stacks: 1 }),
     event('character.harmed', 'character_statuses', 'status-soaked-moss', null, { actor_id: 'actor-moss', name: 'Soaked', stacks: 1 }),

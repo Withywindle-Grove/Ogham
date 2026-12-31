@@ -47,7 +47,7 @@ export function HpBox({
         {hp !== null && (
           <span className="stepper stepper--tall">
             <PillStep sign="minus" size={24} label="Take 1 damage" onClick={() => onStep(-1)} />
-            <PillStep sign="plus" size={24} label="Heal 1" onClick={() => onStep(1)} />
+            <PillStep sign="plus" size={24} label={max !== null && hp >= max ? 'Add 1 temporary' : 'Heal 1'} onClick={() => onStep(1)} />
           </span>
         )}
       </div>

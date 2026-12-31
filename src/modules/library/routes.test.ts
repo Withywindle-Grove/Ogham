@@ -264,6 +264,19 @@ describe('the mode a way’s time is for (pf G-308; #1661)', () => {
   });
 });
 
+describe('the lines of the book that describe a way (07 §3 `rows`; BT7, #2437)', () => {
+  // Purpose: each end's line is read by itself, without its blanks; what is no id is left out, and a route with none reads
+  // exactly as before, with no `rows` key.
+  it('reads a line’s id at either end, and nothing else', () => {
+    const at = { from: 'sm-wheel', to: 'sm-sluice', travel: { value: 1, unit: 'turn' } };
+    const read = (rows: unknown) => readRoute('sm-race', { ...at, rows });
+    expect(read({ from: ' gap ', to: 'steps' })?.rows).toEqual({ from: 'gap', to: 'steps' });
+    expect(read({ from: 'gap' })?.rows).toEqual({ from: 'gap' });
+    expect(read({ to: 'steps', from: 4 })?.rows).toEqual({ to: 'steps' });
+    for (const none of [undefined, null, {}, 'gap', ['gap'], { from: ' ', to: null }]) expect(read(none), JSON.stringify(none)).not.toHaveProperty('rows');
+  });
+});
+
 describe('a link the Pack Creator added (lb-21; spec adventure-format, B2, #373)', () => {
   // Purpose: a route marked `added: true` reads as added; a route without the mark, or with any other value ("yes",
   // false), reads exactly as before, with no `added` key, so the book's own links are unchanged.

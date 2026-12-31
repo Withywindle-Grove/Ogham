@@ -19,7 +19,7 @@
 //      the sheet read on its own, and reads no `actors` or `character_alignments`.
 // #810 (a change on the Player tab reads each slice once, not the change's read and the hosted sheet's again):
 //   8. Wield on a pinned row reads the Scene's slice once and the Player tab's once (the tick's), and the knife is in hand.
-//   9. Bonus hit points taken in the hosted sheet read the Scene's slice and the Player tab's once each, and Vitals
+//   9. Temporary hit points taken in the hosted sheet read the Scene's slice and the Player tab's once each, and Vitals
 //      shows the band.
 // The local review of #819 (nit 1):
 //  10. A save on the Player tab shown in Magic's place (Magic left open for a character with no spells) reads the
@@ -189,13 +189,13 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
   /** The campaign's id, for its numbered ticks. */
   const campaignOf = () => String(world.tables.actors.find((a) => a.id === brannoch)!.campaign_id);
   const settle = () => act(async () => new Promise((done) => setTimeout(done, 400)));
-  /** Bark hide's page in the Abilities book, and its Take bonus hit points tapped. */
+  /** Bark hide's page in the Abilities book, and its Take temporary hit points tapped. */
   async function openBark(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole('button', { name: 'Character' }));
     await user.click(screen.getByRole('button', { name: 'Abilities' }));
     const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
     await user.click(book.getByRole('button', { name: 'Bark hide' }));
-    await user.click(book.getByRole('button', { name: 'Take bonus hit points' }));
+    await user.click(book.getByRole('button', { name: 'Take temporary hit points' }));
   }
 
   // Purpose 8.
@@ -245,22 +245,22 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
   });
 
   // Purpose 9.
-  it('reads each slice once after the hosted sheet saves (bonus hit points taken)', async () => {
+  it('reads each slice once after the hosted sheet saves (temporary hit points taken)', async () => {
     await withBrannoch('bonushp');
     numberedTicks(world, campaignOf());
     const user = await open(sam);
     await opened();
     await openBark(user);
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     const reads = countReads();
-    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 5 temporary hit points' }));
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.bonus_hp).toBe(5));
     await settle();
     await settle();
     expect(reads.rpc('scene_for_players')).toBe(1);
     expect(reads.rpc('player_tab_for_players')).toBe(1);
     // What the player sees is kept: the band in Vitals.
-    expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+    expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 temporary hit points from Bark hide, until you rest' })).toBeTruthy();
   });
 
   // Purpose 11.
@@ -308,9 +308,9 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     render(<Root db={world.db} />);
     await opened();
     await openBark(user);
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     const reads = countReads();
-    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 5 temporary hit points' }));
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === brannoch)!.bonus_hp).toBe(5));
     await settle();
     expect(reads.rpc('scene_for_players')).toBe(1);

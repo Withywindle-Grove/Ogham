@@ -45,21 +45,21 @@ describe('the GM’s Move on (#1681, #2357; frame 97-G26; the step, frame 13)', 
     <TravelSheet rows={ROWS} moveOf={(id) => (id === 'cave' ? GAP : PLAIN)} onMove={() => undefined} onAnswer={() => undefined} onOpenWay={() => undefined} onElsewhere={() => undefined} onClose={() => undefined} {...more} />
   );
 
-  // Purpose (97-G26; headers rule #1745): one row a way, the place then the quiet words; no title is drawn (its name is
-  // spoken) and the ✕ stands in the first row's line; no "Somewhere else" beside a way (#2177), and no End expedition unless the caller
-  // gives one (a Location the pack marks a way out).
-  it('lists a row a way, with no title, the ✕ beside the first row, and no Somewhere else', () => {
+  // Purpose (97-G26; tsr-55, #2454): the title "Move on" is drawn, with the ✕ beside it; under it one row a way, the place
+  // then the quiet words; no "Somewhere else" beside a way (#2177), and no End expedition unless the caller gives one (a
+  // Location the pack marks a way out).
+  it('lists a row a way under the title Move on, with no Somewhere else', () => {
     render(sheet());
     const dialog = screen.getByRole('dialog', { name: 'Move on' });
     expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
-      '2. The wreck – rowing, 10 minutes',
       'Close',
+      '2. The wreck – rowing, 10 minutes',
       '2. The wreck – swimming, 30 minutes',
       '4. The customs shed – 20 minutes, through the shed door, locked',
       CAVE,
       'Open the way to 6. The reed gate',
     ]);
-    expect(within(dialog).queryByRole('heading')).toBeNull();
+    expect(within(dialog).getByRole('heading', { name: 'Move on' })).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /Somewhere else|End expedition/ })).toBeNull();
   });
 

@@ -5,7 +5,7 @@
 //   messy   a locked door with a long key name and three carriers
 import { doorChanges } from '../modules/expedition/doors.ts';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
-import { ScenePopUpScope } from '../ui/Dialog.tsx';
+import { BookFacesScope, ScenePopUpScope } from '../ui/Dialog.tsx';
 import { DoorPopUp, type DoorAct, type DoorShown } from '../ui/DoorPopUp.tsx';
 import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 
@@ -19,13 +19,16 @@ export function DoorLayoutPage({ state }: { state: string }) {
     ? { name: 'Tarnished brass key of the drowned bell-ringer', carriers: WAY_WORDS.carriers(['Orrin Fenwatcher-Hollowmere', 'Tamsin of the Reeds', 'Ysolde Marrowgate']) } // words: names
     : { name: 'Brass key', carriers: WAY_WORDS.carriers([]) }; // words: names
   return (
-    <main className="gallery__move-page">
+    // In the book's faces, as the Scene opens the pop-up (look.md, Typeface).
+    <main className="gallery__move-page gallery__move-page--doors book-faces">
       <h1>The Gull Tower</h1> {/* words: names */}
-      <ScenePopUpScope.Provider value>
-        {(messy ? (['locked'] as const) : ORDER).map((shown) => (
-          <DoorPopUp key={shown} state={shown} lockKey={key} rules={<RuleBookButton label="Doors rule" onOpen={nothing} />} acts={actsOf(shown)} onAct={nothing} onClose={nothing} preview />
-        ))}
-      </ScenePopUpScope.Provider>
+      <BookFacesScope.Provider value>
+        <ScenePopUpScope.Provider value>
+          {(messy ? (['locked'] as const) : ORDER).map((shown) => (
+            <DoorPopUp key={shown} state={shown} lockKey={key} rules={<RuleBookButton label="Doors rule" onOpen={nothing} />} acts={actsOf(shown)} onAct={nothing} onClose={nothing} preview />
+          ))}
+        </ScenePopUpScope.Provider>
+      </BookFacesScope.Provider>
     </main>
   );
 }
