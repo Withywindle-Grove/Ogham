@@ -18,7 +18,7 @@
 // mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
-// mirrors: private.made_line from 20270102001170_town_2262_made.sql
+// mirrors: private.made_line from 20270102001610_town_2669_unidentified_weapons.sql
 import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
@@ -64,7 +64,7 @@ export const lateParts = (data: Row): Row =>
   without(visiblePart(data), [...FACE_KEYS, 'name', 'bonus', 'cursed', 'properties', 'abilities', 'description', 'source', 'notes', 'appearsAs', 'noticed', 'unitName', 'pluralName', 'replaces', 'value', 'recharge']);
 
 /** private.item_face_data: what a line that starts unidentified carries of its item, nothing of its truth. */
-function itemFaceData(whole: Row): Row {
+export function itemFaceData(whole: Row): Row {
   const face = Object.fromEntries(Object.entries(visiblePart(whole)).filter(([key]) => FACE_KEYS.includes(key)));
   for (const block of ['weapon', 'armour']) if (isObject(face[block])) face[block] = without(face[block] as Row, ['magicBonus', 'bonusVs']);
   if (isObject(face.fields)) face.fields = without(face.fields, [...hiddenLabels(whole), ...factFields(whole).map((f) => f.label)]);
@@ -269,10 +269,10 @@ export function madeLine(tables: ItemCopyTables, campaign: unknown, made: Row): 
   const own = said(made.category).slice(0, 60);
   const hidden = made.identified === false || startsUnidentified(whole, unidentifiedCategories(tables, campaign));
   const looks = hidden ? (said(details.appearsAs) || said(made.appearsAs)).slice(0, 200) : '';
-  const category = hidden && isMagicItem(whole, own) ? faceCategory(own) : own;
+  const category = hidden && isMagicItem(whole, own) ? faceCategory(own, itemFaceData(whole)) : own;
   return {
     identified: !hidden,
-    name: hidden ? faceName(looks, faceCategory(category), categoriesInForce(tables, campaign)) : said(made.name).slice(0, 200),
+    name: hidden ? faceName(looks, category, categoriesInForce(tables, campaign)) : said(made.name).slice(0, 200),
     appears_as: looks,
     noticed: hidden ? (said(details.noticed) || said(made.noticed)).slice(0, 2000) : '',
     category,
