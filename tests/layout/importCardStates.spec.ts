@@ -6,7 +6,7 @@
 //      targets, nothing past the screen, no serious accessibility problem.
 //   2. an Update running: "Updating The Sunken Mill…" with its step line and bar, at the top, with no accent and no ✕;
 //      nothing past the screen, no serious accessibility problem.
-//   1b. no answer: a save that got no answer after four sends says one line, "Check your connection. Look in your library
+//   1b. no answer: a save that got no answer after four sends says "The Sunken Mill may not have been imported." and one line, "Check your connection. Look in your library
 //      before you try again.", in place of 1's two (#2206; Francis, 2026-12-31); Try again the one accent, nothing past
 //      the screen, no serious accessibility problem.
 // Saves `test-results/layout-screens/import-card-failed-*.png`, `import-card-updating-*.png` and `import-card-no-answer-*.png`.
@@ -95,7 +95,7 @@ for (const size of [
         await expect(card.getByRole('heading', { name: 'Importing The Sunken Mill…' })).toBeVisible();
         // Past the app's own four sends, 13 seconds in all.
         await page.clock.runFor(14_000);
-        await expect(card.getByRole('heading', { name: "The Sunken Mill wasn't imported." })).toBeVisible();
+        await expect(card.getByRole('heading', { name: 'The Sunken Mill may not have been imported.' })).toBeVisible();
         await expect(card.locator('.import-card__line')).toHaveText(['Check your connection. Look in your library before you try again.']);
         await atTop(page);
         await expect(page.locator('.button-primary')).toHaveCount(1);

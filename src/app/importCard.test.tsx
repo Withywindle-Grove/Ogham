@@ -16,7 +16,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BRAND } from '../brand.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { loseImports } from '../testing/loseImports.ts';
 import { makeZip } from '../testing/makeZip.ts';
+import { watchImports } from '../testing/watchImports.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { LibraryScreen } from './LibraryScreen.tsx';
 
@@ -222,7 +224,7 @@ describe('a failed import (FX2-15)', () => {
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
   });
 
-  // Purpose: a save whose answers were all lost may have been saved, so the card doesn't say that nothing was: it says to
+  // Purpose: a save whose answers were all lost may have been saved, so the card says only that it may have failed, and to
   // look in the library first, and the pack that was saved stands in the list under it.
   it('with no answer, says to look in the library first, and lists the pack that was saved', async () => {
     const rpc = world.db.rpc.bind(world.db);
@@ -235,7 +237,7 @@ describe('a failed import (FX2-15)', () => {
     try {
       await importFile(plain());
       await vi.advanceTimersByTimeAsync(14_000);
-      const failed = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
+      const failed = (await screen.findByRole('heading', { name: 'The Sunken Mill may not have been imported.' })).closest<HTMLElement>('.import-card')!;
       expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
       expect(failed.textContent).not.toContain('Nothing was saved');
       expect(failed.textContent).not.toContain("Couldn't save");
@@ -244,6 +246,26 @@ describe('a failed import (FX2-15)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Purpose: Try again after no answer sends the same request; the same file picked again is a new one (#2758).
+  it('Try again after no answer is the same request, and the file picked again a new one', async () => {
+    const line = loseImports(world.db);
+    const saves = watchImports(world.db);
+    const user = await importFile(plain());
+    const unsure = () => screen.findByRole('heading', { name: 'The Sunken Mill may not have been imported.' });
+    await unsure();
+    await user.click(within(card()).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(saves).toHaveLength(2));
+    await unsure();
+    expect(saves[1]!.requestId).toBe(saves[0]!.requestId);
+    // Picked again while the first is still not known.
+    line.back();
+    await user.upload(screen.getByLabelText('Import a file'), plain());
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await doneCard();
+    expect(saves).toHaveLength(3);
+    expect(saves[2]!.requestId).not.toBe(saves[0]!.requestId);
   });
 
   // Purpose: an Update with no answer says the same; while the line is still down the list stays on the screen, and it is
@@ -275,7 +297,7 @@ describe('a failed import (FX2-15)', () => {
       await waitFor(() => expect(screen.getAllByRole('button', { name: 'Update' }).length).toBeGreaterThan(0));
       await user.click(screen.getAllByRole('button', { name: 'Update' }).at(-1)!);
       await vi.advanceTimersByTimeAsync(14_000);
-      const failed = (await screen.findByRole('heading', { name: "Alder Cellar wasn't updated." })).closest<HTMLElement>('.import-card')!;
+      const failed = (await screen.findByRole('heading', { name: 'Alder Cellar may not have been updated.' })).closest<HTMLElement>('.import-card')!;
       expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
       await waitFor(() => expect(reads.mock.results.at(-1)?.type).toBe('throw'));
       expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar']);

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, t
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
-import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
+import { deletePack, editPackEntry, importOnce, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { EntryEditor } from './EntryEditor.tsx';
 import { aboutFile } from '../modules/library/aboutFile.ts';
@@ -402,7 +402,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
+      const result = await importOnce(registry, db, user, saving.pack);
       if (!result.ok) return refused(result);
       saved = { id: result.value, ownerUserId: user.id };
     }

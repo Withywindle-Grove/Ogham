@@ -13,7 +13,7 @@ import { loadCurrentUser } from '../core/currentUser.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
-import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
+import { importOnce, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { campaignPresets, defaultChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -262,7 +262,7 @@ export function NewCampaign({
     if (!importing) return;
     const button = tappedButton();
     setBusy(true);
-    const made = await runCommand(registry, db, user, importPack, { pack: importing });
+    const made = await importOnce(registry, db, user, importing);
     // A bundle's pictures are kept with the pack (B14); those that did not go in are named under its row (#2015).
     const zip = bundle.current;
     const missing = made.ok && zip ? await bringPictures(made.value, importing, importing, zip) : [];

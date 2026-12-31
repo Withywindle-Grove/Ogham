@@ -15,7 +15,9 @@ import type { ChangeEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FIXTURE from '../../scripts/fixtures/printed-sheet.fixture.json?raw';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { loseImports } from '../testing/loseImports.ts';
 import { makeZip } from '../testing/makeZip.ts';
+import { watchImports } from '../testing/watchImports.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { fitWithin, SHEET_SIZE, shrinkSheet } from './image.ts';
 import { onlyPictures, savePackPictures } from './importPictures.ts';
@@ -353,6 +355,22 @@ describe('New campaign', () => {
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
     return user;
   };
+
+  // Purpose: the same import tapped again after a save that got no answer is the same request (#2758), so the database
+  // makes one pack.
+  it('an import tapped again after no answer is the same request', async () => {
+    const line = loseImports(world.db);
+    const saves = watchImports(world.db);
+    const user = await importFile(plain());
+    await vi.waitFor(() => expect(screen.getByText("Couldn't save the setting rules. Check your connection and try again.")).toBeTruthy());
+    line.back();
+    // The first tap only closes the pop-up that said so.
+    await user.click(screen.getByRole('button', { name: 'Save to your library' }));
+    await user.click(screen.getByRole('button', { name: 'Save to your library' }));
+    await vi.waitFor(() => expect(world.tables.packs).toHaveLength(1));
+    expect(saves).toHaveLength(2);
+    expect(saves[1]!.requestId).toBe(saves[0]!.requestId);
+  });
 
   // Purpose: a .zip that lacks a map and a page leaves a row for each; the next .zip is asked for both, so the map's row
   // stays while that .zip lacks the map too, and goes with the page's when one holds both.
