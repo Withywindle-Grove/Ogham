@@ -7,15 +7,15 @@ import { statusRowName, type LogEntry, type LogEvent, type LogSentence, type Log
 
 export const HARMED = 'character.harmed';
 
-/** "lost 4 HP", "lost 4 HP (3 of it bonus HP)"; with hit points that read as full before, how many are left. */
+/** "lost 4 HP", "lost 4 HP (3 of it temporary HP)"; with hit points that read as full before, how many are left. */
 const lostWords = ({ before, after }: LogEvent): string => {
   const fromBonus = 'bonus_hp' in (after ?? {}) ? Number(before?.bonus_hp ?? 0) - Number(after?.bonus_hp ?? 0) : 0;
   if (typeof before?.hp_current !== 'number' && 'hp_current' in (after ?? {})) {
-    return `${fromBonus > 0 ? `lost ${fromBonus} bonus HP and ` : ''}has ${String(after!.hp_current)} HP left (was full)`;
+    return `${fromBonus > 0 ? `lost ${fromBonus} temporary HP and ` : ''}has ${String(after!.hp_current)} HP left (was full)`;
   }
   const fromHp = 'hp_current' in (after ?? {}) ? Number(before!.hp_current) - Number(after!.hp_current) : 0;
   if (fromBonus <= 0) return `lost ${fromHp} HP`;
-  return fromHp > 0 ? `lost ${fromBonus + fromHp} HP (${fromBonus} of it bonus HP)` : `lost ${fromBonus} bonus HP`;
+  return fromHp > 0 ? `lost ${fromBonus + fromHp} HP (${fromBonus} of it temporary HP)` : `lost ${fromBonus} temporary HP`;
 };
 
 /** Whose line it is: a character's own, or the one a status is on. */

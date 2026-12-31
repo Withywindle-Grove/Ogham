@@ -4,7 +4,7 @@
 //   1. A move on its way (that write alone held back, `&net=live` with `window.harnessNet`): the ways on are closed, the
 //      new place's name and words stand with no eye, and a tap on Move on says "Still saving…". Once the
 //      answer is in, the eyes are there and Move on works again.
-//   2. A refused eye on the Region sheet and in Hidden here (`&taps=live` with `window.harnessTaps`): the eye is back as
+//   2. A refused eye on the Region sheet (`&taps=live` with `window.harnessTaps`): the eye is back as
 //      it was, and a pop-up at it says why.
 //   3. Everywhere: nothing runs past the screen, no target under 44 px (layoutProblems), and no serious accessibility problem.
 //   4. Move on keeps its place while a move is saved and while the new place's map is read (#2345): the map's room
@@ -130,13 +130,6 @@ for (const size of [
       test('a refused eye on the Region sheet', async ({ page }) => {
         await openScene(page, '&taps=live');
         await refused(page, await openRegion(page, 'Rules'), 'region-eye-refused');
-      });
-
-      // Purpose 2.
-      test('a refused eye in Hidden here', async ({ page }) => {
-        await openScene(page, '&taps=live&outdoors=1&daylight=1&caller=1');
-        await page.locator('.place-page__card').getByRole('button', { name: 'Hidden here' }).click();
-        await refused(page, page.getByRole('dialog', { name: 'Hidden here' }), 'hidden-eye-refused');
       });
     });
   }

@@ -47,7 +47,7 @@ LINKS = {"parentId": ["locations"], "locationId": ["locations"], "locationIds": 
          "itemId": ["items"], "tableId": ["tables"], "shopId": ["shops"], "trackId": ["tracks"],
          "imageId": ["images"], "mapId": ["images"], "playerVersionId": ["images"],
          "pointsTo": ["locations", "npcs", "items", "factions"]}
-REFS = {"itemRef", "classRef", "statBlockRef", "itemRefs", "tableRef"}   # tableRef: an encounter check's table in another pack (G-154)
+REFS = {"itemRef", "classRef", "statBlockRef", "itemRefs", "tableRef", "alsoTableRefs"}   # tableRef, alsoTableRefs: an encounter check's tables in another pack (G-154, #2434)
 
 
 # ---- pack checks ----

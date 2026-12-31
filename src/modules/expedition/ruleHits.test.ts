@@ -63,14 +63,14 @@ describe('what the log says of it', () => {
     expect(say([caught])).toBe('The slick ledge caught Old Ash and Wren.');
   });
 
-  // Purpose: each number a player reads is worked out from the line's own values: bonus hit points alone, both, below 0,
+  // Purpose: each number a player reads is worked out from the line's own values: temporary hit points alone, both, below 0,
   // and hit points that had no current number (they read as full).
   it.each([
     [{ hp_current: 6 }, { hp_current: -3 }, 'Wren lost 9 HP.'],
-    [{ bonus_hp: 5 }, { bonus_hp: 2 }, 'Wren lost 3 bonus HP.'],
-    [{ bonus_hp: 5, hp_current: 6 }, { bonus_hp: null, hp_current: 3 }, 'Wren lost 8 HP (5 of it bonus HP).'],
+    [{ bonus_hp: 5 }, { bonus_hp: 2 }, 'Wren lost 3 temporary HP.'],
+    [{ bonus_hp: 5, hp_current: 6 }, { bonus_hp: null, hp_current: 3 }, 'Wren lost 8 HP (5 of it temporary HP).'],
     [{ hp_current: null }, { hp_current: 4 }, 'Wren has 4 HP left (was full).'],
-    [{ hp_current: null, bonus_hp: 5 }, { hp_current: 4, bonus_hp: null }, 'Wren lost 5 bonus HP and has 4 HP left (was full).'],
+    [{ hp_current: null, bonus_hp: 5 }, { hp_current: 4, bonus_hp: null }, 'Wren lost 5 temporary HP and has 4 HP left (was full).'],
   ])('says what somebody lost: %o to %o', (before, after, words) => {
     expect(say([harm('actors', 'wren', before, after)])).toBe(words);
   });

@@ -27,7 +27,7 @@ describe('the effects a bad sleeper is asked about', () => {
   it('count bonus hit points until rest, unless the book ends them', () => {
     const of = (over?: object) => nightEffects([{ id: 'ash', bonusHp: bonus(over) }], [], 100, BOOK);
     expect(of()).toEqual([{ id: 'bonus:ash', characterId: 'ash', name: 'Lamp blessing', bonus: true, words: null }]);
-    expect(of({ bonus_hp_source: null })).toMatchObject([{ name: 'Bonus HP' }]);
+    expect(of({ bonus_hp_source: null })).toMatchObject([{ name: 'Temporary HP' }]);
     expect([of({ bonus_hp_until_rest: false }), of({ bonus_hp_ends_at: 50 }), of({ bonus_hp: null })]).toEqual([[], [], []]);
     expect(of({ bonus_hp_source: { name: 'Lamp blessing', restEnds: true } })).toEqual([]);
     expect(of({ bonus_hp_source: { name: 'Lamp blessing', words: 'Until you *sleep*.' } })).toMatchObject([{ words: 'Until you *sleep*.' }]);

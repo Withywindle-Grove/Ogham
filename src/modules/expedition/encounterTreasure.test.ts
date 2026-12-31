@@ -106,6 +106,17 @@ describe('what an encounter has to give (#1679)', () => {
     });
   });
 
+  // Purpose (#2285): the row of a thing they carry says the item's name, and its send the line's own words as the look; a
+  // line with none sends none, never the item's name, which may be the GM's.
+  it('sends the look of a thing the people met carry, and never its name as one', () => {
+    const things = (line: object) => {
+      const found = encounterTreasure(met('sluice-keeper'), tables, { ...read, entries: [...entries, { packId: 'fen', kind: 'npc', packEntryId: 'sluice-keeper', name: 'Tamsin', data: { holds: [{ itemId: 'iron-key', ...line }] } }] })!;
+      return [found.rows.map((r) => r.text), sendOf(found.rows, found.libraryIds, undefined, found.keyOf).things];
+    };
+    expect(things({ text: 'A bent hook' })).toEqual([['Iron key'], [{ libraryEntryId: 'lib-key', look: 'A bent hook', qty: 1 }]]);
+    expect(things({})).toEqual([['Iron key'], [{ libraryEntryId: 'lib-key', qty: 1 }]]);
+  });
+
   // Purpose: what was given stays given, at whatever place it was given; the rest is still here.
   it('counts what went, at any place', () => {
     const found = encounterTreasure(hit('1–3'), tables, read)!;

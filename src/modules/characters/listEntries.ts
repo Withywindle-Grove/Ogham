@@ -54,7 +54,7 @@ export interface ValueEntry {
   uses?: { left: number; spent: number; label: string };
   /**
    * A kindred's trait's or a picked trait-list entry's bonus hit points (07 `grantsTempHp`, ZS-T11), with the id kept as
-   * their source: its entry offers "Take bonus hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any
+   * their source: its entry offers "Take temporary hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any
    * other entry, a class ability's included (M7's).
    */
   grantsTempHp?: { grant: Record<string, unknown>; sourceId: string };

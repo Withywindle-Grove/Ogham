@@ -75,6 +75,42 @@
   vertical-align: text-bottom;
 }
 
+/* A request's note (#2417): in the accent, a space after the words, and with "✓ Given" a tap of 44 px over the row's own. */
+.book-rows__hand--request {
+  margin-inline-start: 0;
+  color: var(--accent);
+}
+
+.book-rows__request {
+  position: relative;
+  cursor: pointer;
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__request::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--tap));
+  height: var(--tap);
+}
+
+/* After a thing that a sentence names (#2385): on the line of its last word, and the link's dotted line ends at the word. */
+.book-rows__signed {
+  white-space: nowrap;
+}
+
+.book-rows__sign {
+  display: inline-block;
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__sign > .book-rows__given {
+  margin-inline-start: var(--space-1);
+}
+
 /* A trap's name (97-G70): bold and underlined, in the ink; its tap lies over the row's own. */
 .book-rows__trap {
   color: inherit;
@@ -91,12 +127,13 @@
   width: var(--tap);
 }
 
-/* A linked name (#2355; 55-8 A) too long for a line breaks with it; it is wide enough without the Link in text's box. */
-.book-rows__long-link {
+/* A linked name (#2355; 55-8 A) too long for a line breaks with it; it is wide enough without the Link in text's box.
+   Both classes: where LinkInText.css loads after this file, its rules would win over one class (#2385, in the gallery). */
+.link-in-text.book-rows__long-link {
   white-space: normal;
 }
 
-.book-rows__long-link::after {
+.link-in-text.book-rows__long-link::after {
   content: none;
 }
 
@@ -260,6 +297,20 @@
   margin-inline-end: var(--space-2);
   color: var(--book-label);
   font-size: var(--text-16);
+}
+
+/* A row with the book's small arrow (#2415): one step in, its arrow a list's. */
+.book-rows__p--small {
+  padding-inline-start: var(--space-5);
+}
+
+.book-rows__mark--small {
+  font-size: var(--text-14);
+}
+
+/* Close under the row it belongs to, its tap still covers no other row's. */
+.book-rows__row--under:has(.book-rows__tap):has(.book-rows__p--small) {
+  min-block-size: var(--tap);
 }
 
 .book-rows__group {

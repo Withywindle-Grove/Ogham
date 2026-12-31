@@ -54,6 +54,7 @@ const heldThingRow = (thing: HeldThing, entry: number): ThingRow => ({
   kind: 'thing',
   entry,
   text: thing.name,
+  look: thing.look ?? '',
   itemId: thing.libraryEntryId ? thing.key : null,
   worth: null,
   valuedAs: 'lot',

@@ -1,5 +1,5 @@
 // A place's hazards as the pack writes them (07, Locations: `hazards`; DT5 of docs/specs/dungeon-turn.md): the reader the
-// trap card and "Hidden here" use. Invented places only (hard rule 2).
+// trap card and "Players still see" use. Invented places only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';

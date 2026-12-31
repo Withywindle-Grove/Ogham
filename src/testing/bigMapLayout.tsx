@@ -20,6 +20,10 @@
 //   labelled  102-G3 (#2044): as `plain`, with the pack's own two pictures of the floor, each on a part of its page (the
 //          spec serves them): the GM's with the rooms' names, the players' blank. The players' copy is really painted
 //   labelsOnly  as `labelled`, with no picture for the players
+//   nospeed, rate, fast  (tsr-55, #2454; tests/layout/mapFeet.spec.ts): nobody has a speed; the pack writes its rate in
+//          long words; 999 ft a turn. No plan, as `noplan`
+//   spent, unread  (the same spec): the party has walked all its feet this turn; the turn's familiar mark can't be read.
+//          No plan
 //   asleep as `plain`, while the group sleeps (#2424): Next turn waits for the night
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
@@ -33,7 +37,7 @@ import { FILES_BUCKET, PACK_FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock', 'doors', 'labelled', 'labelsOnly', 'asleep'] as const;
+export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock', 'doors', 'labelled', 'labelsOnly', 'nospeed', 'rate', 'fast', 'spent', 'unread', 'asleep'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -143,7 +147,7 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   const walked: [number, number][] = [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
   move('gull-walk', 1, 'step', walked, walked.length * 5, '2026-12-17T10:01:00.000Z');
   if (state === 'split') move('gull-second', 2, 'place', [[17, 4]], 0, '2026-12-17T10:02:00.000Z');
-  return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []) };
+  return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ entryId: `gt-${r.key}`, number: r.key, name: r.name })) : []) };
 }
 
 /** The frames' ground floor (97-G60): the tower walled as `rock` has it, its corridor running on to the stair's room. */
@@ -167,13 +171,17 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
     entry('item', 'gull-key', 'Brass key', { category: 'gear' }); // words: names
     entry('route', 'gt-store-door', 'gt-store-door', { type: 'door', from: 'gt-1', to: 'gt-2', door: { x: 15.5, y: 8 }, locked: { keyItemId: 'gull-key' } });
-    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-4', to: 'gt-5' });
+    // &wayLine=1 (#2437): the pack names the line of the stair's text that describes the second way.
+    const line = new URLSearchParams(window.location.search).has('wayLine');
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-4', to: 'gt-5', ...(line ? { rows: { from: 'damp' } } : {}) });
+    const stair = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-4')!;
+    if (line) stair.data = { ...(stair.data as Record<string, unknown>), gm: { text: { blocks: [{ id: 'damp', p: 'Damp climbs the wall behind the third step, and the mortar there is new.' }] } } };
     entry('gmReferencePanel', 'gull-doors', 'Doors', { title: 'Doors', rulesFor: 'adventuring', entries: [{ heading: 'A stuck door', text: 'One of the party puts a shoulder to it, and the rest stand back.' }] });
   }
   // The party stands in the corridor, came in by the gate hall, and carries a light.
   world.tables.grid_moves.splice(1);
   const seen: [number, number][] = [8, 9, 10, 11, 12].flatMap((x): [number, number][] => [[x, 8], [x, 9]]);
-  world.tables.grid_moves.push({ id: 'gull-stands', campaign_id: campaign, group_number: 1, grid_id: 'grid-gull-ground', kind: 'place', path: [[11, 8]], at_col: 11, at_row: 8, feet: 0, clock_seconds: 0, explored: seen, undone: false, version: 1, created_at: '2026-12-17T10:01:00.000Z' });
+  world.tables.grid_moves.push({ id: 'gull-stands', campaign_id: campaign, group_number: 1, grid_id: 'grid-gull-ground', kind: state === 'spent' ? 'step' : 'place', path: [[11, 8]], at_col: 11, at_row: 8, feet: state === 'spent' ? 60 : 0, clock_seconds: 0, explored: seen, undone: false, version: 1, created_at: '2026-12-17T10:01:00.000Z' });
   world.tables.members.push({ campaign_id: campaign, user_id: 'gull-player', base_role: 'player' });
   world.tables.actors.push({ id: 'gull-bryn', campaign_id: campaign, name: 'Bryn', kind: 'pc', owner_type: 'user', owner_user_id: 'gull-player', approval: 'approved', status: 'active' });
   world.tables.library_entries.push({ id: 'entry-gull-lantern', pack_id: 'pack-gull', kind: 'lightType', pack_entry_id: 'gull-lantern', name: 'Lantern', removed: false, data: { id: 'gull-lantern', name: 'Lantern', radius: '30 ft' } });
@@ -184,7 +192,7 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
   const { runCommand } = await import('../core/commands.ts');
   const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
   const along = (from: number, to: number): [number, number][] => Array.from({ length: to - from + 1 }, (_, i) => [from + i, 8]);
-  const path = state === 'noplan' || state === 'wall' ? null : state === 'guide' ? along(12, 17) : state === 'stair' ? [...along(12, 21), [21, 9] as [number, number], [21, 10] as [number, number]] : along(12, 19);
+  const path = ['noplan', 'wall', 'nospeed', 'rate', 'fast', 'spent', 'unread'].includes(state) ? null : state === 'guide' ? along(12, 17) : state === 'stair' ? [...along(12, 21), [21, 9] as [number, number], [21, 10] as [number, number]] : along(12, 19);
   if (path) {
     const kept = await runCommand(registry, db, user, setGroupPlan, { campaignId: campaign, group: 1, gridId: 'grid-gull-ground', path, way: state === 'stair' ? 'gt-stairs-down' : null });
     if (!kept.ok) throw new Error(kept.message);
@@ -216,35 +224,37 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
   const { createElement } = await import('react');
   const { DungeonMap } = await import('../app/DungeonMap.tsx');
   const { ToastHost } = await import('../ui/ToastHost.tsx');
+  const { BookFaces } = await import('../ui/BookFaces.tsx');
   const { keyOf } = await seedGullTower(world, gm, campaign, state);
   if (!['rock', 'secrets', 'nogrid', 'large', 'split'].includes(state)) await drawTheFrames(world, gm, campaign, state, db);
   const pictured = state === 'labelled' || state === 'labelsOnly';
+  const speed = state === 'nospeed' ? null : state === 'fast' ? 999 : 60;
   if (pictured) await givePictures(world, state);
+  if (state === 'unread') world.failTable('turn_states', 'offline');
   const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
-  return createElement(
-    ToastHost,
-    null,
-    createElement(DungeonMap, {
-      db,
-      user,
-      campaignId: campaign,
-      place: { pack: { packId: 'pack-gull', entryId: state === 'nogrid' ? 'gt-cellar' : 'gt-ground' } },
-      group: 1,
-      perStep: { formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' },
-      members: [
-        { id: 'gull-bryn', name: 'Bryn', speed: 60 },
-        { id: 'gull-tam', name: 'Tam', speed: 60 },
-      ],
-      turnAt: 0,
-      keyOf,
-      nextHeld: state === 'asleep' ? NIGHT_WORDS.open : undefined,
-      onNextTurn: () => state !== 'asleep',
-      onClose: () => undefined,
-      // The layout page sends no players' copy (its canvas would need the served picture's file).
-      // `rock`, `labelled` and `labelsOnly` paint it: their specs serve a real picture.
-      makeCopy: state === 'rock' || pictured ? undefined : async () => null,
-    }),
-  );
+  const map = createElement(DungeonMap, {
+    db,
+    user,
+    campaignId: campaign,
+    place: { pack: { packId: 'pack-gull', entryId: state === 'nogrid' ? 'gt-cellar' : 'gt-ground' } },
+    group: 1,
+    perStep: { formula: state === 'rate' ? 'as far as the slowest lantern bearer can walk while the others tap each flagstone' : 'speed', familiarFormula: 'speed * 2', unit: 'ft' },
+    members: [
+      { id: 'gull-bryn', name: 'Bryn', speed },
+      { id: 'gull-tam', name: 'Tam', speed },
+    ],
+    turnAt: 0,
+    keyOf,
+    onKey: () => undefined,
+    nextHeld: state === 'asleep' ? NIGHT_WORDS.open : undefined,
+    onNextTurn: () => state !== 'asleep',
+    onClose: () => undefined,
+    // The layout page sends no players' copy (its canvas would need the served picture's file).
+    // `rock`, `labelled` and `labelsOnly` paint it: their specs serve a real picture.
+    makeCopy: state === 'rock' || pictured ? undefined : async () => null,
+  });
+  // In the book's faces, as the GM's place page opens it.
+  return createElement(ToastHost, null, createElement(BookFaces, null, map));
 }
 
 /** Seeds the tower with the players' copies (82-6) and draws the players' map card as the party's group reads it. */

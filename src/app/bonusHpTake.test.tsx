@@ -1,23 +1,25 @@
 // @vitest-environment jsdom
-// Taking a trait's bonus hit points and what the hit points box shows of them (pp-28, pp-33, ticket #637; page 66 of
+// Taking a trait's temporary hit points and what the hit points box shows of them (pp-28, pp-33, ticket #637; page 66 of
 // december, approved 2026-12-06). Seam 2: the screens rendered over an invented setting. Purposes, in plain words:
-//   1. A kindred's trait that grants bonus hit points has "Take bonus hit points" straight after its Counts line; a
+//   1. A kindred's trait that grants temporary hit points has "Take temporary hit points" straight after its Counts line; a
 //      picked trait that grants none has no button (66-A1).
 //   2. Its tap asks for the roll: the dice for the character's level named ("Roll 2d4"), the stepper opening at the
 //      middle (5), a step past the limit saying what the dice roll in a toast; taking them keeps the amount, the trait
-//      as their source and "until rest", closes the ask and the entry, and shows "Took 4 bonus hit points from Moss
+//      as their source and "until rest", closes the ask and the entry, and shows "Took 4 temporary hit points from Moss
 //      hide" with Undo, which puts back what was there (66-B1, C1).
-//   3. With some left, the ask says the roll takes their place, and the new roll replaces them, never adds (66-B2).
+//   3. With some of its own left, the ask says the roll takes their place, and it does (66-B2); another source's points
+//      stay, the roll is added to them, and the ask says that (#2380).
 //   4. A figure worked out (the formula `level`) is taken at once, with no ask.
-//   5. The hit points box shows the band, "+4 bonus" with "Moss hide, until you rest", and never counts the bonus into
+//   5. The hit points box shows the band, "+4 temporary" with "Moss hide, until you rest", and never counts the bonus into
 //      its figure (66-C1); none held: no band.
 //   6. − takes the bonus first, a point a tap: three taps leave hit points as they are and the toast's second line is
-//      "3 from bonus HP, 0 from HP"; six cross into hit points, "4 from bonus HP, 2 from HP"; one write, one log line;
+//      "3 from temporary HP, 0 from HP"; six cross into hit points, "4 from temporary HP, 2 from HP"; one write, one log line;
 //      Undo puts back both, the bonus with its source (66-D1, D2; R1, R7).
-//   7. A typed figure sets hit points only, and the pop-up says the bonus stays (66-D4, R2).
-//   8. Bonus hit points past their end on the clock show no band.
+//   7. The pop-up's line "Temporary" steps them (#2380): one Set keeps both numbers, with the ability's source and end;
+//      left alone, a typed figure at or under the most leaves them as they are.
+//   8. Temporary hit points past their end on the clock show no band.
 //   9. Someone who may not take them still sees the button; its tap says who may (R8).
-//  10. The character overview a marching circle opens says "+4 bonus" with the bar (R4; #1128 moved it from under the
+//  10. The character overview a marching circle opens says "+4 temporary" with the bar (R4; #1128 moved it from under the
 //      circle); how a grant ends is read from its length.
 // Every name and number is invented (hard rule 2).
 import { cleanup, render, renderHook, screen, within } from '@testing-library/react';
@@ -124,20 +126,20 @@ async function openTrait(name: string) {
   return { user, entry: within(await screen.findByRole('dialog', { name })) };
 }
 
-describe('taking a trait’s bonus hit points (pp-33)', () => {
+describe('taking a trait’s temporary hit points (pp-33)', () => {
   // Purpose 1.
   it('puts the button straight after the Counts line of a trait that grants them, and none on one that does not', async () => {
     fenWorld();
     const { user, entry } = await openTrait('Moss hide');
-    const counts = entry.getByText('Bonus hit points at your level (3): 2d4, until you rest.');
-    const take = entry.getByRole('button', { name: 'Take bonus hit points' });
+    const counts = entry.getByText('Temporary hit points at your level (3): 2d4, until you rest.');
+    const take = entry.getByRole('button', { name: 'Take temporary hit points' });
     // Straight after it in the entry's order: the Counts line, then the button.
     expect(counts.compareDocumentPosition(take) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(entry.getByRole('button', { name: 'Close' }));
     // The pick shows twice since #691: as a chip and as its Details value; both open the same entry.
     await user.click((await screen.findAllByRole('button', { name: 'Reed whistle: open its entry' }))[0]!);
     const reed = within(await screen.findByRole('dialog', { name: 'Reed whistle' }));
-    expect(reed.queryByRole('button', { name: 'Take bonus hit points' })).toBeNull();
+    expect(reed.queryByRole('button', { name: 'Take temporary hit points' })).toBeNull();
   });
 
   // Purpose 2.
@@ -147,40 +149,43 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
   it('asks for the roll, keeps what is taken with its source and end with no toast, and the log’s Undo puts back none', async () => {
     const { reed, campaign } = fenWorld();
     const { user, entry } = await openTrait('Moss hide');
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
-    expect(ask.getByText('Moss hide’s bonus hit points, at your level (3). They last until you rest.')).toBeTruthy();
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
+    expect(ask.getByText('Moss hide’s temporary hit points, at your level (3). They last until you rest.')).toBeTruthy();
     expect(ask.getByText('Roll 2d4')).toBeTruthy();
     expect(ask.getByText('2d4 rolls 2 to 8.')).toBeTruthy();
-    expect(ask.getByRole('button', { name: 'Take 5 bonus hit points' })).toBeTruthy();
+    expect(ask.getByRole('button', { name: 'Take 5 temporary hit points' })).toBeTruthy();
+    // The standard look (std-5, prt-7; #2380): no title, which would repeat the tapped button; Back in the first row, not the foot.
+    expect(ask.queryByRole('heading')).toBeNull();
+    expect(ask.getByRole('button', { name: 'Back' }).closest('.dialog__head')).toBeTruthy();
     // #1133 C-28 (Francis, 2026-12-19): Back carries the back arrow and Take the grabbing hand, at the left of the words.
     const back = render(<Icon name="back" size={20} />).container.querySelector('svg')!.innerHTML;
     expect(ask.getByRole('button', { name: 'Back' }).firstElementChild!.innerHTML).toBe(back);
-    expect(ask.getByRole('button', { name: 'Take 5 bonus hit points' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.grab.d);
+    expect(ask.getByRole('button', { name: 'Take 5 temporary hit points' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.grab.d);
     // Down to the least it rolls, then one past it: the pop-up from the button says why and the figure stays.
     for (let i = 0; i < 4; i += 1) await user.click(ask.getByRole('button', { name: 'Less Roll 2d4' }));
-    expect(ask.getByRole('button', { name: 'Take 2 bonus hit points' })).toBeTruthy();
+    expect(ask.getByRole('button', { name: 'Take 2 temporary hit points' })).toBeTruthy();
     expect(await tipSays('2d4 rolls 2 to 8.')).toBeTruthy();
     // The next tap closes the pop-up and does nothing else.
     await closeTip(user);
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
-    await user.click(ask.getByRole('button', { name: 'Take 4 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 4 temporary hit points' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(4));
     expect(actor(reed).bonus_hp_source).toMatchObject({ name: 'Moss hide' });
     expect(actor(reed).bonus_hp_until_rest).toBe(true);
     expect(world.tables.events.filter((e) => e.type === 'character.grantBonusHp')).toHaveLength(1);
     // The ask and the entry close; no toast says what was taken.
-    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull());
     expect(screen.queryByRole('dialog', { name: 'Moss hide' })).toBeNull();
-    expect(screen.queryByText('Took 4 bonus hit points from Moss hide')).toBeNull();
+    expect(screen.queryByText('Took 4 temporary hit points from Moss hide')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     const sam = actor(reed).owner_user_id as string;
     expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } }, campaign, 'character.grantBonusHp')).ok).toBe(true);
     await vi.waitFor(() => expect(actor(reed).bonus_hp ?? null).toBeNull());
   });
 
-  /** Sam also plays Moth; the grant of 3 bonus hit points to Moth, as Sam's own change. */
+  /** Sam also plays Moth; the grant of 3 temporary hit points to Moth, as Sam's own change. */
   function addMoth(campaign: string, reed: string) {
     const sam = actor(reed).owner_user_id as string;
     const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
@@ -194,17 +199,17 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
   }
 
   // Retro of #651, item 3 (the take's door): with no toast, the log's Undo of the newest grant by this person takes back
-  // the grant that was taken last, even when the same person granted another character bonus hit points just before it.
+  // the grant that was taken last, even when the same person granted another character temporary hit points just before it.
   it('with no toast after the take, the log’s Undo takes back the grant taken last, and leaves another’s made just before', async () => {
     const { campaign, reed } = fenWorld();
     const { moth, me, grantMoth } = addMoth(campaign, reed);
     const { user, entry } = await openTrait('Moss hide');
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     await grantMoth();
-    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 5 temporary hit points' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(5));
-    expect(screen.queryByText('Took 5 bonus hit points from Moss hide')).toBeNull();
+    expect(screen.queryByText('Took 5 temporary hit points from Moss hide')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(actor(moth).bonus_hp).toBe(3);
     // The log's own line for Reed's grant, as the person undoes it (review of #1337, nit 5: not the newest-change helper).
@@ -235,17 +240,37 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
   });
 
   // Purpose 3.
-  it('says a new roll replaces what is left, and replaces it', async () => {
+  it('says a new roll of the same trait replaces what is left, and replaces it', async () => {
     const { reed } = fenWorld({ held: { ...HELD_4, bonus_hp: 2 } });
     const { user, entry } = await openTrait('Moss hide');
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
-    expect(ask.getByText('You have +2 bonus left.')).toBeTruthy();
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
+    expect(ask.getByText('You have +2 temporary left.')).toBeTruthy();
     expect(ask.getByText(/This roll takes its place: it is not added\./)).toBeTruthy();
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
-    await user.click(ask.getByRole('button', { name: 'Take 7 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 7 temporary hit points' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(7));
+  });
+
+  // Purpose (#2380): a roll is added to points another source gave, and the ask says so; the same trait's roll again takes
+  // the place of its own points alone, and the ask names them.
+  it('says a roll is added to points by hand, and the next one takes the place of the trait’s own only', async () => {
+    const { reed } = fenWorld({ held: { bonus_hp: 3, bonus_hp_source: { name: 'by hand' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null } });
+    const { user, entry } = await openTrait('Moss hide');
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    let ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
+    expect(ask.getByText('You have +3 temporary left.').parentElement!.textContent).toBe('You have +3 temporary left. This roll is added.');
+    await user.click(ask.getByRole('button', { name: 'Take 5 temporary hit points' }));
+    await vi.waitFor(() => expect(actor(reed)).toMatchObject({ bonus_hp: 8, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: true }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull());
+    await user.click(within(await screen.findByRole('region', { name: 'Traits' })).getByRole('button', { name: /^Moss hide/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Moss hide' })).getByRole('button', { name: 'Take temporary hit points' }));
+    ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
+    expect(ask.getByText('You have +8 temporary left.').parentElement!.textContent).toBe('You have +8 temporary left. This roll takes the place of the 5 from Moss hide. The rest stay.');
+    await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
+    await user.click(ask.getByRole('button', { name: 'Take 6 temporary hit points' }));
+    await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(9));
   });
 
   // Purpose 4.
@@ -253,15 +278,15 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
   it('takes a figure worked out at once, with no ask and no toast', async () => {
     const { reed } = fenWorld({ trait: BARK });
     const { user, entry } = await openTrait('Bark sense');
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
-    expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull();
-    expect(screen.queryByText('Took 3 bonus hit points from Bark sense')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull();
+    expect(screen.queryByText('Took 3 temporary hit points from Bark sense')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // Purpose 4, when the clock can't be read (#718, item 1): a length on the clock whose clock read fails takes nothing and
-  // says so, rather than keeping bonus hit points with no end; a length the app can't read is still taken with no end.
+  // says so, rather than keeping temporary hit points with no end; a length the app can't read is still taken with no end.
   // The clock fails only once the screen is open: on a player's own screen it comes in the campaign store's one first
   // read, and a failed first read draws the Error line alone (pst-4), so the take's own clock read is the one that fails.
   it('with the clock unread, a length on the clock takes nothing and says so; a length it cannot read is still taken', async () => {
@@ -271,7 +296,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     const from = world.db.from.bind(world.db);
     const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
     expect(await screen.findByText("Couldn't read the campaign's clock. Nothing was taken. Try again.")).toBeTruthy();
     expect(actor(reed).bonus_hp ?? 0).toBe(0);
     expect(screen.queryByText(/^Took /)).toBeNull();
@@ -283,7 +308,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
     const from = world.db.from.bind(world.db);
     const failing: unknown = new Proxy({}, { get: (_t, key) => (key === 'then' ? (done: (r: unknown) => void) => done({ data: null, error: { message: 'Failed to fetch' } }) : () => failing) });
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaign_clocks' ? failing : from(table as never))) as typeof world.db.from);
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
   });
 
@@ -296,7 +321,7 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
       forgetCampaignSetting();
       const { reed } = fenWorld({ trait: { ...BARK, grantsTempHp: { formula: 'level', duration } } });
       const { user, entry } = await openTrait('Bark sense');
-      await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
+      await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
       await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(3));
       const { bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at } = actor(reed);
       return [bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at];
@@ -310,17 +335,17 @@ describe('taking a trait’s bonus hit points (pp-33)', () => {
   it('shows the button to someone who may not take them, and its tap says who may in the pop-up from the button', async () => {
     fenWorld({ retired: true });
     const { user, entry } = await openTrait('Moss hide');
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    expect(await tipSays('Take bonus hit points')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull();
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    expect(await tipSays('Take temporary hit points')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull();
     expect(screen.queryByText('Roll 2d4')).toBeNull();
     const sam = { id: 'sam', roles: { ash: 'player' } } as unknown as CurrentUser;
     const bram = { id: 'bram', campaignId: 'ash', ownerType: 'user', ownerUserId: 'tam', approval: 'approved', archived: false, name: 'Bram' } as MyCharacter;
-    expect(whoMayChange(sam, bram, 'Bram’s bonus hit points', 'take')).toBe('Only Bram’s player and the GM can take Bram’s bonus hit points.');
+    expect(whoMayChange(sam, bram, 'Bram’s temporary hit points', 'take')).toBe('Only Bram’s player and the GM can take Bram’s temporary hit points.');
   });
 });
 
-describe('the hit points box with bonus hit points (pp-33)', () => {
+describe('the hit points box with temporary hit points (pp-33)', () => {
   const figure = (words: string) => screen.getByRole('button', { name: `Hit points ${words}. Type a value` });
   const damage = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Take 1 damage' }));
   const setHps = () => world.tables.events.filter((e) => e.type === 'character.setHp');
@@ -329,9 +354,9 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
   it('draws the band under the bar, never counted into the figure; none held, no band', async () => {
     fenWorld({ held: HELD_4 });
     await openPlayer();
-    expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
-    const band = screen.getByRole('img', { name: '4 bonus hit points from Moss hide, until you rest' });
-    expect(within(band).getByText('+4 bonus')).toBeTruthy();
+    expect(figure('9 of 9, and 4 temporary')).toBeTruthy();
+    const band = screen.getByRole('img', { name: '4 temporary hit points from Moss hide, until you rest' });
+    expect(within(band).getByText('+4 temporary')).toBeTruthy();
     expect(band.querySelectorAll('.hp-band__pip')).toHaveLength(4);
     cleanup();
     world = createFakeDb();
@@ -342,7 +367,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
   });
 
   // Purpose 6: inside the bonus. Three taps take the bonus first and leave hit points as they are, in one write; a burst
-  // that took bonus hit points keeps its toast with Undo and the split (⚑ 1 of #1337's review, ruled 18 Dec: + never
+  // that took temporary hit points keeps its toast with Undo and the split (⚑ 1 of #1337's review, ruled 18 Dec: + never
   // refills the bonus, so a mis-tap needs a quick way back).
   it('takes the bonus first: three taps leave hit points as they are, with the split in a toast with Undo, in one write', async () => {
     const { reed } = fenWorld({ held: HELD_4 });
@@ -350,12 +375,12 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     await damage(user);
     await damage(user);
     await damage(user);
-    expect(figure('9 of 9, and 1 bonus')).toBeTruthy();
+    expect(figure('9 of 9, and 1 temporary')).toBeTruthy();
     // Hit points still at their most, so the built words say so; the second line is the split.
     expect(screen.getByText('Took 3 damage, 9 of 9, at the most')).toBeTruthy();
-    expect(screen.getByText('3 from bonus HP, 0 from HP')).toBeTruthy();
+    expect(screen.getByText('3 from temporary HP, 0 from HP')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: /^1 bonus hit point.* from Moss hide, until you rest$/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /^1 temporary hit point.* from Moss hide, until you rest$/ })).toBeTruthy();
     await vi.waitFor(() => expect(actor(reed).bonus_hp).toBe(1), { timeout: 4000 });
     expect(actor(reed).hp_current).toBe(9);
     expect(setHps()).toHaveLength(1);
@@ -371,7 +396,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     const user = await openPlayer();
     for (let i = 0; i < 6; i += 1) await damage(user);
     expect(screen.getByText('Took 6 damage, 7 of 9')).toBeTruthy();
-    expect(screen.getByText('4 from bonus HP, 2 from HP')).toBeTruthy();
+    expect(screen.getByText('4 from temporary HP, 2 from HP')).toBeTruthy();
     expect(figure('7 of 9')).toBeTruthy();
     expect(document.querySelector('.hp-band')).toBeNull();
     await vi.waitFor(() => expect(actor(reed).hp_current).toBe(7), { timeout: 4000 });
@@ -390,12 +415,60 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
   });
 
   // Purpose 7.
-  it('a typed figure sets hit points only, and the pop-up says the bonus stays', async () => {
+  // Purpose (#2380): points added in the pop-up join an ability's points: one write, and its source and end stay.
+  it('points added in the pop-up join the ability’s: the source and the end stay, in one write with the hit points', async () => {
     const { reed } = fenWorld({ held: HELD_4 });
     const user = await openPlayer();
-    await user.click(figure('9 of 9, and 4 bonus'));
+    await user.click(figure('9 of 9, and 4 temporary'));
     const sheet = within(await screen.findByRole('dialog', { name: 'Hit points' }));
-    expect(sheet.getByText('+4 bonus stays as it is.')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'More temporary hit points' }));
+    await user.clear(sheet.getByLabelText('Current HP (max 9)'));
+    await user.type(sheet.getByLabelText('Current HP (max 9)'), '7');
+    await user.click(sheet.getByRole('button', { name: 'Set' }));
+    await vi.waitFor(() => expect(actor(reed)).toMatchObject({ hp_current: 7, bonus_hp: 5, bonus_hp_source: { id: 'kindred:9', name: 'Moss hide' }, bonus_hp_until_rest: true }));
+    expect(setHps()).toHaveLength(1);
+    expect(await screen.findByRole('img', { name: '5 temporary hit points from Moss hide, until you rest' })).toBeTruthy();
+  });
+
+  // Purpose (#2380): a burst that crosses the most up and then down is one log line, and its Undo gives back the hit
+  // points, the amount, the source and the end.
+  it('a burst over the most and back down is one log line, and its Undo gives back all four', async () => {
+    const { reed, campaign } = fenWorld({ held: { ...HELD_4, bonus_hp: 1, hp_current: 8 } });
+    const sam = actor(reed).owner_user_id as string;
+    const user = await openPlayer();
+    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 temporary' }));
+    expect(figure('9 of 9, and 2 temporary')).toBeTruthy();
+    for (let i = 0; i < 4; i += 1) await damage(user);
+    expect(figure('7 of 9')).toBeTruthy();
+    await vi.waitFor(() => expect(actor(reed).hp_current).toBe(7), { timeout: 4000 });
+    expect(actor(reed).bonus_hp ?? null).toBeNull();
+    expect(setHps()).toHaveLength(1);
+    expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } }, campaign, 'character.setHp')).ok).toBe(true);
+    await vi.waitFor(() => expect(actor(reed)).toMatchObject({ hp_current: 8, bonus_hp: 1, bonus_hp_source: { id: 'kindred:9', name: 'Moss hide' }, bonus_hp_until_rest: true }));
+  });
+
+  // Purpose (#2380): a − then a + at the most gives the point back: the toast of the − goes, and nothing is sent.
+  it('a − given back by + at the most takes its toast down and sends nothing', async () => {
+    const { reed } = fenWorld({ held: HELD_4 });
+    const user = await openPlayer();
+    await damage(user);
+    expect(screen.getByText('1 from temporary HP, 0 from HP')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add 1 temporary' }));
+    expect(figure('9 of 9, and 4 temporary')).toBeTruthy();
+    expect(screen.queryByText('1 from temporary HP, 0 from HP')).toBeNull();
+    await new Promise((done) => setTimeout(done, 2300));
+    expect(setHps()).toHaveLength(0);
+    expect(actor(reed).bonus_hp).toBe(4);
+  });
+
+  it('a typed figure leaves temporary hit points alone when their line is not touched', async () => {
+    const { reed } = fenWorld({ held: HELD_4 });
+    const user = await openPlayer();
+    await user.click(figure('9 of 9, and 4 temporary'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hit points' }));
+    expect(within(sheet.getByRole('group', { name: 'temporary hit points' })).getByText('4')).toBeTruthy();
+    expect(sheet.queryByText(/stays as it is/)).toBeNull();
     const box = sheet.getByLabelText('Current HP (max 9)');
     await user.clear(box);
     await user.type(box, '5');
@@ -413,7 +486,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     expect(figure('9 of 9')).toBeTruthy();
   });
 
-  // Purpose 8, when the clock can't be read (review of #651, finding 1): bonus hit points with an end on the clock are
+  // Purpose 8, when the clock can't be read (review of #651, finding 1): temporary hit points with an end on the clock are
   // drawn but take nothing, since they may have ended; a − tap takes from hit points and the bonus stays as stored.
   // On a player's own screen the clock comes in the campaign store's one read and cannot fail alone (perf P3b; no answer
   // keeps the last content, pst-4): the clock's own reads are the GM's view of the player's, as here.
@@ -430,18 +503,26 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: 'View Reed’s sheet' }));
     await screen.findByRole('region', { name: 'Vitals' });
-    expect(figure('9 of 9, and 4 bonus')).toBeTruthy();
+    expect(figure('9 of 9, and 4 temporary')).toBeTruthy();
     await damage(user);
-    expect(figure('8 of 9, and 4 bonus')).toBeTruthy();
-    expect(screen.queryByText(/from bonus HP/)).toBeNull();
+    expect(figure('8 of 9, and 4 temporary')).toBeTruthy();
+    expect(screen.queryByText(/from temporary HP/)).toBeNull();
     await vi.waitFor(() => expect(actor(reed).hp_current).toBe(8), { timeout: 4000 });
     expect(actor(reed).bonus_hp).toBe(4);
+    // None is added to points that may have ended either (#2380): + at the most, and the pop-up's line, say why.
+    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
+    await user.click(screen.getByRole('button', { name: 'Add 1 temporary' }));
+    expect(await tipSays("Couldn't read the campaign's clock. Try again.")).toBeTruthy();
+    await closeTip(user);
+    await user.click(figure('9 of 9, and 4 temporary'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Hit points' })).getByRole('button', { name: 'More temporary hit points' }));
+    expect(await tipSays("Couldn't read the campaign's clock. Try again.")).toBeTruthy();
   });
 
   // Finding 4 of #651's review, the toast's door: a burst's Undo puts back this character's change, even when the same
   // person changed another character's hit points after it (Sam plays two). The box keeps its write's event when the
   // look-up after the write works; here that look-up fails, so the Undo looks the change up again, after the other one.
-  it('the toast’s Undo of a burst that took bonus hit points undoes this character’s change, not a later one to another', async () => {
+  it('the toast’s Undo of a burst that took temporary hit points undoes this character’s change, not a later one to another', async () => {
     const { campaign, reed } = fenWorld({ held: HELD_4 });
     const sam = actor(reed).owner_user_id as string;
     const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
@@ -466,7 +547,7 @@ describe('the hit points box with bonus hit points (pp-33)', () => {
 
   // Finding 4 of #651's review, the log's door: a burst's Undo puts back this character's change and leaves another
   // character's hit points (Sam plays two) as they were set before it.
-  it('the log’s Undo of a burst that took bonus hit points undoes this character’s change, and leaves one made to another before it', async () => {
+  it('the log’s Undo of a burst that took temporary hit points undoes this character’s change, and leaves one made to another before it', async () => {
     const { campaign, reed } = fenWorld({ held: HELD_4 });
     const sam = actor(reed).owner_user_id as string;
     const moth = world.addCharacter(campaign, 'Moth', { ownerId: sam, approval: 'approved' });
@@ -509,16 +590,16 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     await screen.findByRole('region', { name: 'Vitals' });
     const entry = await openBark(user);
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    let ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    let ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     await user.click(ask.getByRole('button', { name: 'Back' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull());
     expect(entry.getByRole('heading', { name: 'Bark hide' })).toBeTruthy();
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
-    await user.click(ask.getByRole('button', { name: 'Take 5 bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 5 temporary hit points' }));
     await vi.waitFor(() => expect(actor(brannoch).bonus_hp).toBe(5));
-    expect(await vitals().findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+    expect(await vitals().findByRole('img', { name: '5 temporary hit points from Bark hide, until you rest' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect((await undoNewestFromLog(world, { id: sam, roles: { [world.tables.campaigns[0]!.id as string]: 'player' } }, world.tables.campaigns[0]!.id as string, 'character.grantBonusHp')).ok).toBe(true);
     await vi.waitFor(() => expect(actor(brannoch).bonus_hp ?? null).toBeNull());
@@ -539,21 +620,21 @@ describe('on the Player tab and in the GM’s view (pp-33)', () => {
     await user.click(await screen.findByRole('button', { name: `View ${P1_CHARACTER}’s sheet` }));
     await screen.findByRole('region', { name: 'Vitals' });
     const entry = await openBark(user);
-    await user.click(entry.getByRole('button', { name: 'Take bonus hit points' }));
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    await user.click(entry.getByRole('button', { name: 'Take temporary hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
-    await user.click(ask.getByRole('button', { name: 'Take 6 bonus hit points' }));
+    await user.click(ask.getByRole('button', { name: 'Take 6 temporary hit points' }));
     await vi.waitFor(() => expect(actor(brannoch).bonus_hp).toBe(6));
     const taken = world.tables.events.filter((e) => e.type === 'character.grantBonusHp');
     expect(taken).toHaveLength(1);
     expect(taken[0]!.actor_user_id).toBe(gm);
-    expect(await vitals().findByRole('img', { name: '6 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+    expect(await vitals().findByRole('img', { name: '6 temporary hit points from Bark hide, until you rest' })).toBeTruthy();
   });
 });
 
 describe('elsewhere (pp-33)', () => {
   // Purpose 8, as the clock moves while the screen is open: the clock the screen keeps is read as it changes.
-  it('bonus hit points held go once the clock the screen keeps passes their end', () => {
+  it('temporary hit points held go once the clock the screen keeps passes their end', () => {
     const kept = { bonus_hp: 4, bonus_hp_source: { name: 'Moss hide' }, bonus_hp_until_rest: false, bonus_hp_ends_at: 600 };
     const { result, rerender } = renderHook(({ now }: { now: number }) => useBonusHpHeld(world.db, 'c', kept, now), { initialProps: { now: 300 } });
     expect(result.current?.amount).toBe(4);
@@ -561,8 +642,8 @@ describe('elsewhere (pp-33)', () => {
     expect(result.current).toBeNull();
   });
 
-  // Purpose 10: the character overview (a tap on a marching circle, #1128) says "+4 bonus" with the bar, and a grant's end from its length.
-  it('the character overview says "+4 bonus" with the bar, and nothing with none held', () => {
+  // Purpose 10: the character overview (a tap on a marching circle, #1128) says "+4 temporary" with the bar, and a grant's end from its length.
+  it('the character overview says "+4 temporary" with the bar, and nothing with none held', () => {
     const { campaign, reed } = fenWorld();
     const user: CurrentUser = { id: actor(reed).owner_user_id as string, roles: { [campaign]: 'player' } };
     const character = { id: reed, campaignId: campaign, name: 'Reed', ownerUserId: user.id, level: 3, hpCurrent: 9, hpMax: 9, archived: false };
@@ -570,14 +651,14 @@ describe('elsewhere (pp-33)', () => {
       render(<CharacterOverview db={world.db} user={user} character={character} setting={null} settings={null} showHp refresh={0} bonus={bonus} onClose={() => undefined} />);
     overview(4);
     const card = screen.getByRole('dialog', { name: 'Reed' });
-    expect(within(card).getByText('+4 bonus')).toBeTruthy();
+    expect(within(card).getByText('+4 temporary')).toBeTruthy();
     expect(card.querySelectorAll('.hp-bar__segment')).toHaveLength(9);
     cleanup();
     overview(0);
-    expect(within(screen.getByRole('dialog', { name: 'Reed' })).queryByText(/bonus/)).toBeNull();
+    expect(within(screen.getByRole('dialog', { name: 'Reed' })).queryByText(/temporary/)).toBeNull();
   });
 
-  // A class ability's bonus hit points are M7's (pp-28): its entry carries no grant, so no button; a kindred's does.
+  // A class ability's temporary hit points are M7's (pp-28): its entry carries no grant, so no button; a kindred's does.
   it('offers a kindred trait’s grant, never a class ability’s', () => {
     expect(traitEntry(traitsOf(null, { id: 'warden', name: 'Warden', abilities: [MOSS] })[0]!, '', countsContext([], 3)).grantsTempHp).toBeUndefined();
     expect(traitEntry(traitsOf({ id: 'bog-folk', name: 'Bog folk', abilities: [MOSS] }, null)[0]!, '', countsContext([], 3)).grantsTempHp).toEqual({ grant: MOSS.grantsTempHp, sourceId: 'kindred:0' });
