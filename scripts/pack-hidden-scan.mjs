@@ -138,7 +138,8 @@ export function hiddenScanFindings(file) {
     const toldName = nameTells(item.appearsAs, item.name) ? new RegExp(item.name.trim().split(/\s+/).map(escape).join('\\s+'), 'gi') : null;
     const fields = shownFields(item, code).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
-      // A true name said on the face has its own line below, so the scan does not say its "-1" a second time.
+      // A true name said on the face has its own line below, so the scan passes over the whole of it here: a "+1" or a
+      // "cursed" inside that name is not said a second time.
       text: field === 'appearsAs' && toldName ? text.replace(toldName, ' ') : text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).
       ...(field === 'appearsAs' ? { leakFace: faceOf(item, false) } : {}),
