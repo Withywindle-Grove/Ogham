@@ -325,6 +325,17 @@
   grid-column: 1 / -1;
 }
 
+/* A broken tab's line (#2694): as far under the top row as on the GM's page. */
+.player__tab--page > .error-line--action {
+  margin-block-start: calc(var(--space-4) + var(--space-1));
+}
+
+@media (max-width: 599px) {
+  .player__tab--page > .error-line--action {
+    margin-block-start: var(--space-3);
+  }
+}
+
 /* The pill's sentence on a phone (pst-12, P3t): the page's first line, in its flow, so it covers no row. */
 .catching-up-say--flow {
   margin: 0;

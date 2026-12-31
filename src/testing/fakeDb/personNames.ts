@@ -3,7 +3,7 @@
 // title in a check's record (#2155). Held to the database by
 // src/testing/scenarios/personNames.scenario.ts, bookRowShows.scenario.ts and checkTitles.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.players_alias from 20261226021621_scene_2058_person_box.sql
-// mirrors: private.pack_being from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.pack_being from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.person_shown_name from 20261226021621_scene_2058_person_box.sql
 // mirrors: private.person_for_players from 20261226021621_scene_2058_person_box.sql
 // mirrors: private.mentor_players_name from 20261226021621_scene_2058_person_box.sql
@@ -12,6 +12,8 @@
 // mirrors: private.met_name from 20261226021640_scene_2164_met_name.sql
 // mirrors: private.foes_players_names from 20261226021621_scene_2058_person_box.sql
 // mirrors: private.check_players_titles from 20261226021637_scene_2155_check_titles.sql
+import { oldIdsIn } from './library.ts';
+
 type Row = Record<string, unknown>;
 
 export interface PersonTables {
@@ -53,7 +55,7 @@ type Being = 'npc' | 'statBlock';
 function packBeing(tables: PersonTables, pack: unknown, kind: Being, being: unknown): Row | undefined {
   const id = typeof being === 'string' ? being.trim() : '';
   const ofKind = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === kind);
-  const claimed = ofKind.filter((e) => list(dataOf(e).replaces).includes(id));
+  const claimed = ofKind.filter((e) => oldIdsIn(dataOf(e)).includes(id));
   return !id ? undefined : (ofKind.find((e) => e.pack_entry_id === id) ?? (claimed.length === 1 ? claimed[0] : undefined));
 }
 

@@ -4,7 +4,7 @@
 // rules set, a mode or its camp), and a class's or a kindred's trait note, `abilities[].note` (tfb-5, 2026-11-19; also
 // a kindred's `optionalAbilities.abilities[].note`), and a common player action's rule, `exploration.playerActions[].text`
 // (d5-16, 2026-11-20), and a class's or a kindred's `spread` and `afterLevel[].text` (FX2-10, #751),
-// and a patron's and a trait-list entry's `spread` (#1830). A trait note's and an action's links stay with the town check, which reads every string in a
+// and a patron's and a trait-list entry's `spread` (#1830), and a spell's words (#2094: warnings only). A trait note's and an action's links stay with the town check, which reads every string in a
 // pack, so their links are not said twice; everything else is checked here by the one rule.
 // It reads the value the way the app does (src/modules/library/ruleText.ts):
 //   errors    whatever the reader leaves out (a value that is neither words nor { blocks }, a block with no known
@@ -207,6 +207,17 @@ export function spreadTextFields(file) {
   ]);
 }
 
+/**
+ * A spell's words, as [path, value] (#2094): its `notes` and its reversed form's `text`, each written once or for each
+ * class (its `blurb`, one line of words: scripts/pack-format.mjs).
+ * What the reader leaves out of them is a warning, not an error: such a pack was always imported.
+ */
+export function spellNoteFields(file) {
+  if (!isObject(file)) return [];
+  const byClass = (path, value) => (isObject(value) && !isRuleTextBlocks(value) ? Object.entries(value).map(([key, own]) => [`${path}.${key}`, own]) : value === undefined ? [] : [[path, value]]);
+  return list(file.spells).flatMap((spell, i) => (isObject(spell) ? [...byClass(`spells[${i}].notes`, spell.notes), ...(isObject(spell.reversed) ? byClass(`spells[${i}].reversed.text`, spell.reversed.text) : [])] : []));
+}
+
 const STYLE_START = `[[${STYLE_KIND}`;
 /** The fields that hold a name, a title, a heading, a lead, a label, a group, a source, a table's heads or die, or an id: words
  * with one look of their own, or words the app compares. The app sends players such words with no mark. */
@@ -307,6 +318,10 @@ export function ruleTextFileCheck(file) {
     const found = ruleTextCheck(value, path, ctx, { links: false });
     errors.push(...found.errors);
     warnings.push(...found.warnings);
+  }
+  for (const [path, value] of spellNoteFields(file)) {
+    const found = ruleTextCheck(value, path, ctx, { links: false });
+    warnings.push(...found.errors.map((line) => `${line} (the spell's page leaves it out)`), ...found.warnings);
   }
   return { errors, warnings };
 }

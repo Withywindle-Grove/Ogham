@@ -38,7 +38,7 @@ import { weaponModeDrawsNotes } from './pack-weapon-modes.mjs';
 import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
-import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; // #1738; one line: the file is at its 400
+import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; import { hiddenWeaponNotes } from './pack-hidden-weapon.mjs'; // #1738, #2669; one line: the file is at its 400
 import { procedureErrors } from './pack-procedure.mjs';
 import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
@@ -51,7 +51,7 @@ import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs'; import { foundLookNotes } from './pack-found-look.mjs'; // #2285; one line, as above
 import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors, outdoorsErrors } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
-import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
+import { classMarkErrors, classMarkNotes, patchedMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
 import { kitAddedCount, kitAddedLines, kitAddedNotes } from './pack-kit-added.mjs';
 import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts';
@@ -156,12 +156,12 @@ async function checkOne(path) {
   // Format notes, in order (each module's head says what it finds): F9, F13; a source list (A-F6, #374); a treasure line
   // with no itemId (A-I1, #376); an Area (lb-19, #372); the #373 marks; a core entry naming the toolkit (lb-14); A-D16.
   notes.push(...countNotes(file), ...sourceCodeNotes(file), ...sourceListNotes(file), ...treasureItemNotes([{ name: meta.name, file, entries }]));
-  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7); SC4 (#912)
+  notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...(paths.length > 1 ? [] : patchedMarkNotes([{ name: meta.name, file, entries }])), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7; #684: several files, together below); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
-  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file)); // and the Magic tab's fields (#1738)
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...hiddenWeaponNotes(file)); // and the Magic tab's fields (#1738); magic gear with attack numbers (#2669)
   // A kit line's `added` that is not a plain true (cl-5, #610).
-  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture })); // and the new Scene's (PF1 on)
+  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture, several: paths.length > 1 })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -257,7 +257,7 @@ async function checkOne(path) {
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1) or `outdoors` (#2438).
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...outdoorsErrors(file), ...entrySizeErrors(entries)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries, file), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...outdoorsErrors(file), ...entrySizeErrors(entries)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
@@ -355,7 +355,7 @@ if (packs.length > 1) {
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
   const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
   const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
-  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...thingReferenceNotes(packs.map((p) => p.file), true), ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
+  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...patchedMarkNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...thingReferenceNotes(packs.map((p) => p.file), true), ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0

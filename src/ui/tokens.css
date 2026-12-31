@@ -293,6 +293,7 @@
   --spell-levels-width: 760px;
   --spell-level-tile: 76px;
   --patron-form-width: 640px; /* the GM's form for a patron (104-F7) */
+  --error-action-width: 644px; /* an error line with its button: a page's left column on a tablet (#2694) */
   /* Copy a spell (104-D6, D7, Q11): the list, the roll, and a book with its cover. */
   --copy-list-width: 720px;
   --copy-roll-width: 640px;

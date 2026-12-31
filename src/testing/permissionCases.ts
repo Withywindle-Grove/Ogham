@@ -57,7 +57,7 @@ import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
-import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
+import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, takeBackItem, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from '../modules/characters/playState.ts';
@@ -937,6 +937,11 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take items off someone else's character", 'playerA', removeItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), false),
   rule('any player can take items out of the Party stash', 'playerB', removeItem, async (w) => ({ line: await w.freshLine('stash'), qty: 3, of: 3 }), true),
   rule("the GM can take items off anyone's character", 'gm', removeItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), true),
+  // The minus of Add item (#2690): as removeItem.
+  rule('a player can take back an item from their own character', 'playerA', takeBackItem, async (w) => ({ line: await w.freshLine('wren'), qty: 1, of: 3 }), true),
+  rule("a player can't take back an item from someone else's character", 'playerA', takeBackItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), false),
+  rule('any player can take back an item from the Party stash', 'playerB', takeBackItem, async (w) => ({ line: await w.freshLine('stash'), qty: 3, of: 3 }), true),
+  rule("the GM can take back an item from anyone's character", 'gm', takeBackItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), true),
   rule('a player can use one of their own items up (Drink, Fire, Eat, Use)', 'playerA', useItem, async (w) => ({ line: await w.freshLine('wren'), of: 3, verb: 'Drink' }), true),
   rule("a player can't use up someone else's items", 'playerB', useItem, async (w) => ({ line: await w.freshLine('wren'), of: 3, verb: 'Drink' }), false),
   rule("the GM can use up an item on anyone's character", 'gm', useItem, async (w) => ({ line: await w.freshLine('ash'), of: 3, verb: 'Use' }), true),

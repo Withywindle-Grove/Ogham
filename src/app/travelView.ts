@@ -27,11 +27,11 @@ import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
-import { bandedSpeed, bandsCountCoin, speedFromTier, type BandReads } from '../modules/inventory/carriedReading.ts';
+import { bandedSpeed, carriedSpeed, loadCountsCoin, speedFromTier, wordLeavesSpeedOpen, type LoadReads } from '../modules/inventory/carriedReading.ts';
 import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { loadPurses } from '../modules/inventory/purse.ts';
 import { ownSpeed } from '../modules/library/fills.ts';
-import { encumbranceModeOf } from '../core/campaignSettings.ts';
+import { encumbranceModeOf, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
 import type { PartyMember } from '../modules/expedition/partyModifiers.ts';
@@ -75,31 +75,64 @@ export const terrainOf = (mode: Pick<Mode, 'terrain'>, id: string | null | undef
 // A traveller's speed from the database's load line is the inventory reading's rule (EN-4); kept here by name.
 export { speedFromTier };
 
+/** Whose device reads: the GM's reads every pack, a player's only their own characters'. */
+type Viewer = { userId: string; gm: boolean };
+const readsPackOf = (m: Pick<Marcher, 'ownerUserId'>, viewer?: Viewer): boolean => !viewer || viewer.gm || m.ownerUserId === viewer.userId;
+
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
  * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
- * player's only their own characters' (others' packs and purses are hidden), the rest stay unknown. Null: not banded.
+ * player's only their own characters' (others' coin is hidden from it), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
-  reads: BandReads,
+  reads: LoadReads,
   rules: EncumbranceRules,
   marchers: readonly Pick<Marcher, 'id' | 'ownerUserId'>[],
-  viewer?: { userId: string; gm: boolean },
+  viewer?: Viewer,
 ): Map<string, number | null> | null {
   if (!rules.slot?.bands) return null;
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
-    const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    speeds.set(m.id, readable ? bandedSpeed(rules, reads, m.id) : null);
+    speeds.set(m.id, readsPackOf(m, viewer) ? bandedSpeed(rules, reads, m.id) : null);
   }
   return speeds;
 }
 
-async function bandSpeeds(db: Db, campaignId: string, rules: EncumbranceRules, marchers: readonly Marcher[], viewer?: { userId: string; gm: boolean }) {
-  if (!rules.slot?.bands) return null;
-  // The purses and the scores are read only where the setting counts them (#1872), beside the packs.
-  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), bandsCountCoin(rules) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
-  return bandSpeedsOf({ lines: inventory?.lines ?? null, purses, scores }, rules, marchers, viewer);
+/** What the loads are read from; the purses and the scores only where the setting counts them (#1872), beside the packs. */
+async function loadReads(db: Db, campaignId: string, rules: EncumbranceRules, mode: EncumbranceMode): Promise<LoadReads> {
+  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), loadCountsCoin(rules, mode) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
+  return { lines: inventory?.lines ?? null, purses, scores };
+}
+
+/**
+ * How each marcher's speed is read: with slot bands, from the packs (`bandSpeedsOf`); else from the word the database
+ * keeps of their load. Where that word fits levels of different speeds (two levels with no name, #1020), from the load
+ * itself. A player's device reads another's load only where neither coin nor a score counts in it: another's coin is
+ * hidden from it. When a read fails no speed is known, as when the words can't be read: the budget takes the slowest
+ * known speed, so one left out would give too much.
+ */
+async function speedsOf(
+  db: Db,
+  campaignId: string,
+  rules: EncumbranceRules,
+  mode: EncumbranceMode,
+  marchers: readonly Marcher[],
+  tiersOf: () => ReadonlyMap<string, string> | Promise<ReadonlyMap<string, string>>,
+  viewer?: Viewer,
+): Promise<(m: Marcher) => number | null> {
+  if (mode === 'slot' && rules.slot?.bands) {
+    const banded = bandSpeedsOf(await loadReads(db, campaignId, rules, mode), rules, marchers, viewer);
+    return (m) => banded?.get(m.id) ?? null;
+  }
+  const tiers = await tiersOf();
+  const byWord = (m: Marcher) => speedFromTier(rules, mode, tiers.get(m.id) ?? null);
+  if (mode !== 'coin' && mode !== 'slot') return byWord;
+  const linesAlone = !loadCountsCoin(rules, mode) && !rules.scoreLimit;
+  const open = new Set(marchers.filter((m) => !m.archived && (linesAlone || readsPackOf(m, viewer)) && wordLeavesSpeedOpen(rules, mode, tiers.get(m.id) ?? null)).map((m) => m.id));
+  if (open.size === 0) return byWord;
+  const reads = await loadReads(db, campaignId, rules, mode);
+  if (!reads.lines || !reads.scores || (loadCountsCoin(rules, mode) && !reads.purses)) return () => null;
+  return (m) => (open.has(m.id) ? carriedSpeed(rules, mode, reads, m.id) : byWord(m));
 }
 
 /** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */
@@ -125,7 +158,7 @@ export async function loadTurnTravellers(
   settings: Record<string, Json | undefined>,
   members: GroupOf,
   marchers: readonly Marcher[],
-  viewer?: { userId: string; gm: boolean },
+  viewer?: Viewer,
   /** Each character's load tier, where the Scene's one read holds it (#2301): then not read here. */
   loads?: ReadonlyMap<string, string>,
 ): Promise<Map<number, Traveller[]>> {
@@ -134,9 +167,8 @@ export async function loadTurnTravellers(
     const own = ownSpeed(setting.rulesSets, null);
     return groupTravellers(marchers, members, () => own);
   }
-  const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const tiers = banded ? null : (loads ?? (await loadLoadTiers(db, marchers.map((m) => m.id))));
-  return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
+  const speed = await speedsOf(db, campaignId, setting.encumbrance, mode, marchers, () => loads ?? loadLoadTiers(db, marchers.map((m) => m.id)), viewer);
+  return groupTravellers(marchers, members, speed);
 }
 
 /**
@@ -226,10 +258,7 @@ export async function loadTravelView(
         earlier === null ? Promise.resolve(null) : loadWeather(db, expedition.id, earlier),
       ]);
   if (!rows || !lost || weather === undefined || atStart === undefined) return null;
-  const tierOf = loads;
-  const encumbranceMode = encumbranceModeOf(settings);
-  const banded = encumbranceMode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
-  const travellers = groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, encumbranceMode, tierOf.get(m.id) ?? null)));
+  const travellers = groupTravellers(marchers, members, await speedsOf(db, campaignId, setting.encumbrance, encumbranceModeOf(settings), marchers, () => loads, viewer));
   const party = new Map<number, PartyMember[]>();
   for (const m of marchers) {
     if (m.archived) continue;

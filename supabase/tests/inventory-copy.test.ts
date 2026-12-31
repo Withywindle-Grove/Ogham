@@ -61,8 +61,9 @@ async function makePack(name: string, attach: boolean) {
 beforeAll(async () => {
   world = await buildWorld();
   packId = await makePack('Fen Arms', true);
-  await makePack('Unused Arms', false);
-  const rows = must(await world.gm.db.from('library_entries').select('id, pack_entry_id, pack_id'));
+  const unusedPackId = await makePack('Unused Arms', false);
+  // Only this test's two packs: a read of every entry runs past the time limit on a database with many packs (#1402).
+  const rows = must(await world.gm.db.from('library_entries').select('id, pack_entry_id, pack_id').in('pack_id', [packId, unusedPackId]));
   entries = Object.fromEntries(rows.map((r) => [`${r.pack_id === packId ? 'fen' : 'loose'}:${r.pack_entry_id}`, r.id as string]));
 }, 300_000);
 

@@ -74,7 +74,7 @@
 //
 // Purposes, each a test below:
 //   S1 After every item sequence (tell its name, tell everything, shut the spark, hide, give, split, hand back, use a
-//      charge, remove, and the Undo of the step before) and every condition sequence (show, hide, remove, Undo, after it
+//      charge, remove, take back, and the Undo of the step before) and every condition sequence (show, hide, remove, Undo, after it
 //      is put on), no player read holds a value whose fact is hidden at the end, past the leaks found on `main`
 //      (KNOWN_LEAKS: each names its kinds, its places and its ticket, and never excuses a kind that is never told); a
 //      known leak that no longer leaks fails until its line is taken off.
@@ -100,7 +100,8 @@
 //   patch      a homebrew patch on a secret homebrew condition, deleted after that condition (#1725);
 //   item patch a homebrew patch on the hidden notes of a homebrew item the players know, kept after that item is deleted
 //              (review of PR 1629, E2);
-//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
+//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356); beside
+//              it a masked item that the garb names by its old id, and a renamed one that nothing names (#1858);
 //   clock      a secret condition put on after a move of the clock, its time shown, the move undone (which writes its end
 //              anew), and its time hidden again (#1682);
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
@@ -123,10 +124,11 @@
 // CANARIES with its told test, or for the Scene one row to SCENE_SECRETS with its step (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
 // The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
-// all ten, and every status order up to three: 287 item and 40 status orders, 70 s on CI's machines (e2cc7efd, 21 Dec
-// 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every order up to three of all ten
-// steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): 583 item and
-// 40 status orders, 135 s (76726f0e, 21 Dec 2026: 81 s of steps, 43 s of the players' sweep, the rest the GM's).
+// all eleven, and every status order up to three: 296 item and 40 status orders (287 item orders took 70 s on CI's
+// machines, e2cc7efd, 21 Dec 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every
+// order up to three of all eleven steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by
+// .github/workflows/check.yml): 665 item and 40 status orders (583 item orders took 135 s, 76726f0e, 21 Dec 2026: 81 s
+// of steps, 43 s of the players' sweep, the rest the GM's).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { removePlayer } from '../../src/core/campaignCommands.ts';
@@ -147,7 +149,7 @@ import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
 import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
-import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
+import { addItem, moveItem, removeItem, takeBackItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
 import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
@@ -184,7 +186,8 @@ async function userOf(person: Person): Promise<CurrentUser> {
 /**
  * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
  * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id (the
- * database applies a request once), up to four times. No client does this yet: #1512.
+ * database applies a request once), up to four times. The app's own connection does this by itself (deadlockFetch.ts,
+ * #1512); the test world's clients are plain.
  */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
   for (let attempt = 1; ; attempt += 1) {
@@ -308,7 +311,7 @@ const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure
 // ---- The sequences ---------------------------------------------------------------------------------------------------
 
 /** The item's steps. `all` tells everything; `spark` shuts the spark ("That it's magic" hidden again, MG-1c). */
-const ITEM_ACTIONS = ['tell', 'all', 'spark', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'] as const;
+const ITEM_ACTIONS = ['tell', 'all', 'spark', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'takeBack', 'undo'] as const;
 type ItemAction = (typeof ITEM_ACTIONS)[number];
 /** The first eight steps, whose orders up to three run every day. */
 const DAY_ACTIONS: readonly ItemAction[] = ['tell', 'hide', 'give', 'split', 'back', 'charge', 'remove', 'undo'];
@@ -327,7 +330,7 @@ function stepShape(shape: Shape, action: Exclude<ItemAction, 'undo'>): Shape | n
   if (action === 'give') return { ...shape, at: other(shape.at) };
   if (action === 'split') return shape.part === 'none' ? { ...shape, part: other(shape.at) } : null;
   if (action === 'back') return shape.part === 'W' || shape.part === 'A' ? (shape.part !== shape.at ? { ...shape, part: 'back' } : null) : null;
-  if (action === 'remove') return { ...shape, alive: false };
+  if (action === 'remove' || action === 'takeBack') return { ...shape, alive: false };
   return shape;
 }
 /** Every order of the given steps up to `most` long that can run; an Undo takes back the step before it. */
@@ -577,7 +580,7 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
         const from = atOf(part.actor_id);
         done = await as(holder(from), moveItem, { line: { id: part.id, carrier: carrier(from) }, to: carrier(at), qty: part.qty, of: part.qty }, requestId);
       } else if (action === 'charge') done = await as(holder(at), useCharge, { line, hidden: true }, requestId);
-      else done = await as(holder(at), removeItem, { line, qty: stack.qty, of: stack.qty }, requestId);
+      else done = await as(holder(at), action === 'takeBack' ? takeBackItem : removeItem, { line, qty: stack.qty, of: stack.qty }, requestId);
     }
     if (!done.ok) {
       outcome.stoppedAt = `${action}: ${done.message ?? 'refused'}`;
@@ -744,15 +747,26 @@ async function runClock(): Promise<Outcome> {
   return { ...own(OWN.clock, order, before - moved === 600 ? null : `clock undone: the end went from ${before} to ${moved}`), kind: 'status' };
 }
 
-/** A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). */
+/**
+ * A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). Beside it
+ * two items that an Update renamed (#1858): the garb names the hood by its old id, so players are sent its face alone; the
+ * veil is named by nothing, so they are sent nothing of it.
+ */
 async function runGarb(): Promise<Outcome> {
+  const { name, description } = itemWords(OWN.garb);
   const garbPack = await attachOwn(
     ownPack('Canary Fen Patrons', '1', {
       classes: [{ id: 'hedge-caster', name: 'Hedge caster', progression: [{ level: 1, spellSlots: [1] }, { level: 4, spellSlots: [2, 1] }] }],
-      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] }],
-      items: [{ id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false }],
+      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle', 'canary-old-hood'] }] }],
+      items: [
+        { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false },
+        { id: 'canary-hood', name: `${name} hood`, category: 'trinket', description, forSale: false, startsUnidentified: true, replaces: ['canary-old-hood'] },
+        { id: 'canary-veil', name: `${name} veil`, category: 'trinket', description, forSale: false, replaces: ['canary-old-veil'] },
+      ],
     }),
   );
+  const opened = must(await world.playerB.db.rpc('campaign_library', { campaign: world.campaignId })) as unknown;
+  expect(JSON.stringify(opened), 'players are sent the renamed hood').toContain('"canary-hood"');
   const mantle = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'reed-mantle').single()).id as string;
   const odo = must(
     await world.admin
@@ -1411,7 +1425,7 @@ describe('the hidden-values canary (#1496)', () => {
     for (const [index, kinds] of [
       [OWN.homebrew, ['N', 'D']],
       [OWN.update, ['N', 'D', 'OB']],
-      [OWN.garb, ['X']],
+      [OWN.garb, ['X', 'N', 'D']],
       [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
       [OWN.clock, ['S', 'T', 'B']],

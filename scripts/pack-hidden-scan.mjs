@@ -89,6 +89,13 @@ function scanHidden({ lead, truth, face, fields }) {
 
 const SENSES = "players read it before a reveal, so say only what the senses tell (07 noticed).";
 
+/**
+ * Whether a face has the thing's whole true name in it, where that name says what the thing is ("Lantern of drowning";
+ * #2094). A name that only says what one sees ("Black iron key") may stand on the face, so it isn't asked about; a
+ * "+1" on the face is the scan's own, a "-1" is said here.
+ */
+const nameTells = (face, name) => isText(face) && isText(name) && /\sof\s|[−-]\d/i.test(name) && face.toLowerCase().replace(/\s+/g, ' ').includes(name.trim().toLowerCase().replace(/\s+/g, ' '));
+
 /** Every warning on hidden things' words: the neutral id (A-D13), then the scan (A-D14), per item, then per other magic item. */
 export function hiddenScanFindings(file) {
   if (!isObject(file)) return [];
@@ -128,14 +135,17 @@ export function hiddenScanFindings(file) {
     // only the neutral-id warning above reads it.
     const unnamed = !isText(item.name);
     // The code is the pack's, not the item's truth: an id's words are read without it (ZS-S5).
+    const toldName = nameTells(item.appearsAs, item.name) ? new RegExp(item.name.trim().split(/\s+/).map(escape).join('\\s+'), 'gi') : null;
     const fields = shownFields(item, code).filter(({ field }) => !(unnamed && field === 'id')).map(({ field, text }) => ({
       field,
-      text,
+      // A true name said on the face has its own line below, so the scan does not say its "-1" a second time.
+      text: field === 'appearsAs' && toldName ? text.replace(toldName, ' ') : text,
       // appearsAs is the face itself, so its leak words are read against the category alone (else they would pass over themselves).
       ...(field === 'appearsAs' ? { leakFace: faceOf(item, false) } : {}),
       advice: field === 'id' ? `players' devices get the id, so give it one that hints at nothing ("${category || 'ring'}-07").` : SENSES,
     }));
     for (const { at, magic } of heldBy.get(id) ?? []) fields.push({ at, field: "magicItem's noticed", text: magic.noticed, advice: SENSES });
+    if (toldName) found.push({ level: 'warning', text: `${lead}appearsAs has its true name, "${item.name.trim()}"; ${SENSES}` });
     const truth = itemTruth(item);
     if (unnamed) for (const word of hintWords(id)) truth.add(word);
     for (const { magic } of heldBy.get(id) ?? []) for (const word of magicTruth(magic)) truth.add(word);

@@ -85,7 +85,14 @@ export function magicChapter(packs: readonly ChapterPackInput[], entries: readon
       .flatMap((entry) => {
         const magic = entry.data.magic;
         const source = isRecord(magic) ? sourcePlace(magic.source, pack.shortName, () => undefined, undefined, pack.sourceTitles ?? {}) : null;
-        return cut(magicBlocks(magic)).map((section) => ({ ...section, casters: magicSectionCasters(magic, section.title ?? ''), source: section.blocks.some((b) => b.kind === 'source') ? null : source }));
+        const cuts = cut(magicBlocks(magic));
+        // Which of the equal headings a section is (#2287): a pack may mark each of them.
+        const titled = (among: typeof cuts, title: string | null) => among.filter((s) => s.title?.trim() === title?.trim()).length;
+        return cuts.map((section, n) => ({
+          ...section,
+          casters: magicSectionCasters(magic, section.title ?? '', { nth: titled(cuts.slice(0, n), section.title), count: titled(cuts, section.title) }),
+          source: section.blocks.some((b) => b.kind === 'source') ? null : source,
+        }));
       })
       .map((section, n): ChapterSection => ({ id: `${pack.packId}:${n}`, ...section }));
     return sections.length > 0 ? [{ packId: pack.packId, name: pack.name, setting: pack === setting, sections }] : [];

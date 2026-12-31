@@ -545,6 +545,33 @@ describe("pack:check on a common player action's rule (d5-16)", () => {
   });
 });
 
+describe("a spell's words (#2094, point 5)", () => {
+  const odd = { blocks: [{ p: 'A pale light.' }, { zzz: 'odd block' }] };
+  const spells = (spell) => ({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'reed-marsh', name: 'The reed marsh', kind: 'setting' }, spells: [{ id: 'glim', name: 'Glim', ...spell }] });
+
+  // Purpose: a block that the spell's page leaves out is said for the notes and the reversed form, written once
+  // or for each class, each with its path; as a warning, so a pack that imports today still passes.
+  it('warns of a block the page leaves out, in each place', () => {
+    for (const [spell, path] of [
+      [{ notes: odd }, 'spells[0].notes'],
+      [{ notes: { warden: odd, reeve: 'Plain.' } }, 'spells[0].notes.warden'],
+      [{ reversed: { name: 'Gloom', text: odd } }, 'spells[0].reversed.text'],
+    ]) {
+      const { errors, warnings } = ruleTextFileCheck(spells(spell));
+      expect(errors).toEqual([]);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatch(new RegExp(`^${path.replace(/[[\].]/g, '\\$&')}: block 2 .*\\(the spell's page leaves it out\\)$`));
+    }
+  });
+
+  // Purpose: words, good blocks, and a spell with none of the fields are quiet.
+  it('is quiet for good words', () => {
+    for (const spell of [{}, { notes: 'Plain.' }, { notes: { blocks: [{ p: 'A pale light.' }] } }, { notes: { warden: 'Plain.' }, reversed: { name: 'Gloom' } }]) {
+      expect(ruleTextFileCheck(spells(spell))).toEqual({ errors: [], warnings: [] });
+    }
+  });
+});
+
 describe('existing packs report as before', () => {
   // Purpose: the fixtures whose modes carry procedures (no rule text in blocks) get no new line from this check.
   it('adds nothing for the existing fixtures', () => {
