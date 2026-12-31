@@ -2337,7 +2337,8 @@ if (townSectionsFlag === '1') {
     name: 'Reedmouth',
     type: 'area',
     identity: 'A river town of reed-cutters and ferrymen, held by the Heron Wardens.',
-    settlement: { size: 'town' },
+    // With no size it is a place like any other: a town's own page (#2246) has no Region tile.
+    ...(new URLSearchParams(window.location.search).get('askShops') === '1' ? { settlement: { size: 'town' } } : {}),
     playerView: { text: 'Tarred roofs on stilts over the river mouth.' },
     gm: {
       sections: [
@@ -2677,10 +2678,17 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
   const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
   world.signInAs(gm);
   // With ?gmTown=under the party is already in the town (a settlement, so its place card has the calls' line: loop 6,
-  // the hook's edit box); otherwise at Saltreach.
+  // the hook's edit box); with &callsAt=giver at the market where Marda Coyle, the giver of "A debt come due", is: that
+  // place's card has the line, and it is no town; otherwise at Saltreach.
   if (gmTownFlag !== 'under') {
     await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
-    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+    if (new URLSearchParams(window.location.search).get('callsAt') === 'giver') {
+      const debt = world.tables.library_entries.find((e) => e.id === 'entry-pack-eel-weirs-debt')!;
+      debt.data = { ...(debt.data as Record<string, unknown>), giverNpcId: 'marda-coyle' };
+      const market = { id: 'weir-market', key: '3', name: 'The Weir Market', type: 'location', playerView: { text: 'Six stalls on a plank floor.' } };
+      world.tables.library_entries.push({ id: 'entry-weir-market', pack_id: 'pack-eel-weirs', kind: 'location', pack_entry_id: market.id, name: market.name, data: market });
+      await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-eel-weirs', packEntryId: market.id, name: market.name, data: market } });
+    } else await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
   }
   await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-eel-weirs', hookId: 'quay-notice', actorId: null, body: 'Nailed to the quay post: the reeve wants the drowned ferry’s ledger back before the spring tide.', pays: '40 crowns for the ledger' });
   await runCommand(registry, world.db, asGm, giveRumour, { campaignId: campaign, packId: 'pack-eel-weirs', tableId: 'weirs-rumours', min: 1, max: 1, actorId: null });
@@ -2979,8 +2987,8 @@ if (p1Page && p1Head) {
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
   // cost is short (75-P4). `running`: the GM allowed it with Dame Orrin, week 1 of 3 (75-D5). `gm`: Wren asks the GM to
   // train for level 4, waiting in Waiting for you on the Players tab and behind the GM's Notices (75-D4, redrawn 17 Dec).
-  // `gm-town`: the same, the party back from its last expedition at a wayside inn marked Safe, so the GM's place page
-  // shows, the Mentors list under its party tile (review of #1049, Important 7; 92-1). Invented names only.
+  // `gm-town`: the same, the party back from its last expedition at a wayside inn (no town: a town has its own page,
+  // #2246), so the GM's Scene has the Mentors list (review of #1049, Important 7; 92-1). Invented names only.
   const trainingFlag = new URLSearchParams(window.location.search).get('training');
   if (trainingFlag) {
     const actor = world.tables.actors.find((a) => a.id === p1Id)!;
@@ -3009,7 +3017,7 @@ if (p1Page && p1Head) {
     );
     if (trainingFlag === 'gm-town') {
       world.tables.expeditions.push({ id: 'expedition-p1-done', campaign_id: campaignId, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [p1Id], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-10T09:00:00Z' });
-      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
+      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: null, settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
       world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
     }
     // `gm-short` (review of PR 1441, Important 1): as `gm`, with 210 herons in the purse, so the GM's Allow is refused
@@ -5235,10 +5243,11 @@ if (new URLSearchParams(window.location.search).get('titled') === '1') {
 // part with the fields it names, and the readable part keeps neither.
 // &unread=1 with it: the hidden part is not kept at all, as a read that never lays it over would see the entry, so a
 // layout spec can tell a fact the screen reads from the hidden part from one it holds elsewhere.
-const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
-const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
-if (hiddenFlag) {
-  for (const [kind, field] of hiddenFlag.split(',').map((pair) => pair.split(':'))) {
+// A scene that adds its own pack below (`gmShop`) calls it once more.
+function splitHiddenParts(): void {
+  const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
+  const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
+  for (const [kind, field] of (hiddenFlag ?? '').split(',').map((pair) => pair.split(':'))) {
     for (const entry of world.tables.library_entries) {
       const data = (entry.data ?? {}) as Record<string, unknown>;
       if (entry.kind !== kind || !field || !(field in data)) continue;
@@ -5254,6 +5263,7 @@ if (hiddenFlag) {
     }
   }
 }
+splitHiddenParts();
 
 // #1133 C, group a: `?la1133cA=empty|homebrew|options|rival|edit` sets the data for its pictures, in its own
 // file (src/testing/la1133cAScenes.ts), so nothing else on this page changes.
@@ -5521,6 +5531,7 @@ if (print) {
   // The same shop as its GM keeps it (#2260; gmTownShopScenes.tsx), alone: the GM's town page opens it from #2256 on.
   const { GmTownShopScene, gmTownShopScene } = await import('./gmTownShopScenes.tsx');
   const shop = await gmTownShopScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  splitHiddenParts();
   createRoot(root).render(
     <StrictMode>
       <GmTownShopScene db={harnessDb(world.db)} {...shop} />

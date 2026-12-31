@@ -252,11 +252,11 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog', { name: 'The Lantern Coast' }).locator('.open-card__title')).toHaveText(['1. The reed cutters have stopped work', '2. A toll nobody set']);
       });
 
-      // Purpose (#2087): the older Calls to adventure, on a settlement's card, lists the setting rules under their own
-      // heading below the adventures.
+      // Purpose (#2087): the older Calls to adventure, on the card of a place where a hook's giver is, lists the setting
+      // rules under their own heading below the adventures.
       test('the older Calls to adventure: the setting rules, below the adventures', async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await page.goto('/layout.html?as=gm&gmTown=under&hooksRumours=setting');
+        await page.goto('/layout.html?as=gm&placePage=wreck&session=running&hooksRumours=setting-giver');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await page.getByRole('button', { name: /^Calls to adventure/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Calls to adventure' });

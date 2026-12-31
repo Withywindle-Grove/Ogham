@@ -6,11 +6,10 @@
 //      name is Alegreya Sans SC, 16 px, ink, its words as written; the error line is 16 px on its band.
 //   2. In a pop-up, whose parts already stand apart, the heading has the same 24 and 8 px.
 //   3. At the Larger text size too: no word cut or broken, no control under 44 px, no accessibility problem.
-//   4. In the app: a town's Sell and a new campaign's Setting rules step say that they could not load, as an alert.
+//   4. In the app: a town's shop and a new campaign's Setting rules step say that they could not load, as an alert.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -109,12 +108,9 @@ for (const size of SIZES) {
           expect(await accessibilityProblems(page)).toEqual([]);
           await page.screenshot({ path: `test-results/layout-screens/error-line-${name}-${size.width}-${scheme}.png` });
         };
-        await page.goto('/layout.html?as=player&playersTown=3&unread=sell');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Scene');
-        await page.getByRole('region', { name: /^In Reedmouth/ }).getByRole('button', { name: 'Sell' }).click();
-        await expect(page.getByRole('dialog', { name: 'Sell…' }).getByRole('alert')).toHaveText("Couldn't load your pack. Check your connection and try again.");
-        await fits('sell');
+        await page.goto('/layout.html?as=player&townShop=place&read=fail');
+        await expect(page.getByRole('dialog', { name: '4. The Netmaker' }).getByRole('alert')).toHaveText('Couldn’t read this shop. Check your connection and try again.');
+        await fits('shop');
 
         await page.goto(`/layout.html?code=246810&email=${encodeURIComponent('nell@lantern.example')}&unread=library`);
         await page.getByRole('button', { name: 'Continue' }).click();

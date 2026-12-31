@@ -2,8 +2,8 @@
 // 55-2 A, 55-3 D and 55-6 A, approved 2026-11-30), in a real browser on the layout page. Purposes, in plain words:
 //   1. On a tablet held sideways (1180 × 820) and upright (820 × 1180), a rule's ⓘ on the Rules tab whose text is long
 //      (?longRule=1) opens 720 px wide with its middle at the screen's middle, across and down (± 1 px).
-//   2. On the same tablets, on the GM's place card in a town with calls (?gmTown=under&calls=1), a call to adventure
-//      with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred,
+//   2. On the same tablets, on the GM's place card where a call's giver is (?calls=1&callsAt=giver), a call to
+//      adventure with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred,
 //      with the shared Back in its head (prt-7).
 //   3. On the same tablets the hook's edit box (Edit before sending) and What players will see (Reveal, on an
 //      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1). The edit box's Cancel and Use these words each
@@ -50,9 +50,9 @@ async function openRules(page: Page) {
 
 const ruleInfo = (page: Page) => page.getByRole('dialog', { name: 'Armour class' });
 
-/** The GM's place card in a town with calls, a long call to adventure open. */
+/** The GM's place card where a call's giver is, a long call to adventure open. */
 async function openCall(page: Page) {
-  await page.goto('/layout.html?as=gm&gmTown=under&calls=1');
+  await page.goto('/layout.html?as=gm&calls=1&callsAt=giver');
   await campaignRow(page).click();
   await page.getByRole('button', { name: /^Calls to adventure/ }).click();
   await page.getByRole('button', { name: /^A debt come due/ }).click();

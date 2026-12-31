@@ -38,8 +38,9 @@ async function opened(page: Page, width: number, height: number, scheme: Scheme,
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
-      // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
-      // list (Dame Orrin among them) stands under the Caller tile (#1669): its top at or below the tile's foot.
+      // Purpose (75-D4): in downtime with the party back at a place that is no town, the GM's Scene has the Mentors list
+      // (Dame Orrin among them): on a phone under the Caller tile (#1669), its top at or below the tile's foot; on a wide
+      // screen in the page's own column, left of the tiles. (A town has its own page, #2246, with no list.)
       test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -51,7 +52,8 @@ for (const size of SIZES) {
         const caller = await page.getByRole('button', { name: /^Caller: / }).boundingBox();
         const list = await mentors.boundingBox();
         expect(caller).not.toBeNull();
-        expect(list!.y).toBeGreaterThanOrEqual(caller!.y + caller!.height);
+        if (size.width === 375) expect(list!.y).toBeGreaterThanOrEqual(caller!.y + caller!.height);
+        else expect(list!.x + list!.width).toBeLessThanOrEqual(caller!.x);
         await mentors.scrollIntoViewIfNeeded();
         await checked(page, `75-D4-gm-place-mentors-${shot(size.width)}-${scheme}`);
       });

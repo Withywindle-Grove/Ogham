@@ -9,6 +9,7 @@
 //   &refuse=1|undo    an eye is refused, or an Undo is;
 //   &name=long       the town's name of 72 characters;
 //   &between=1        after the expedition ended;
+//   &wants=1          the inn's keeper has what only the GM reads: what she wants;
 //   &clock=22         the hour of the day it is (#2276);
 //   &meet=1           two creatures of the checks' tables are at the inn (#2278), with &checks;
 //   &hours=own        the GM's own dawn and dusk, 07:00 and 20:00;
@@ -167,7 +168,8 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
     entry('table', { id: 'lake-night', name: 'When the bridges are up', die: 'd6', rows: NIGHT_ROWS });
     entry('statBlock', { id: 'lamp-eater', name: 'Lamp-eater', stats: 'Wick 2, Soot 11', description: 'A pale eel with hands, and a glow in its belly.' });
   }
-  for (const person of PEOPLE) entry('npc', { ...person, playerView: { description: person.description } });
+  const wants = query.get('wants') === '1' ? { gm: { wants: 'Her brother’s boat back, and no questions about it.' } } : {};
+  for (const person of PEOPLE) entry('npc', { ...person, playerView: { description: person.description }, ...(person.id === 'widow-tamsel' ? wants : {}) });
 
   await world.db.storage.from('pack-files').upload(`${PACK}/art-smith`, await crabPng());
 
