@@ -1261,7 +1261,7 @@ function SheetView({
   /** Where an entry's links read theirs from (a spread's, FX2-11a; an ability's, 72-B2): the database and the character's campaign. */
   linksFrom: { db: Db; campaignId: string };
   /**
-   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * An entry's "Take temporary hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
    */
   bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;

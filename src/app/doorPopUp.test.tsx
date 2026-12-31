@@ -341,11 +341,26 @@ describe('a secret door', () => {
     await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
     const still = await screen.findByRole('dialog', { name: 'Players still can’t see this door' });
     expect(still.textContent).toContain('The adventure also hides a way between 2. Long store and 3. Cell, and doesn’t say which door is its own.');
-    expect(still.textContent).toContain('Show that way too, in Hidden here at either place.');
+    // No screen shows that way (#2364): the words send the GM to none.
+    expect(still.textContent).toContain('It may be this one, so the app can’t show this door to the players: only you tell them.');
     // Its own way is shown, and the door's pop-up is gone.
     expect(world.tables.way_reveals.map((r) => r.route_entry_id)).toEqual(['gt-cell-way']);
     await closed();
     expect(world.tables.group_sights.at(-1)?.looks ?? []).not.toContainEqual({ door: 1, open: true });
+  });
+
+  // Purpose (BT7, #2437): the same door, where the pack names the lines of the book that describe the other way: the words
+  // send the GM to the eye of each, by its line and its place.
+  it('names the line whose eye shows the way that keeps a door from players', async () => {
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cell-way')!.data as object, { door: { x: 2.5, y: 4.9 } });
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-2')!.data as object, { gm: { text: { blocks: [{ id: 'loose', p: 'A shelf swings on a hinge.' }] } } });
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-2', to: 'gt-3', rows: { from: 'loose', to: 'not-in-the-cell' } });
+    tap(await theMap(), ...AT.cell);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    const still = await screen.findByRole('dialog', { name: 'Players still can’t see this door' });
+    expect(still.textContent).toContain('It may be this one, so players can’t see this door until they have that way. To show it, tap the eye of its line in the book: “A shelf swings on a hinge.” at 2. Long store.');
+    expect(still.textContent).not.toContain('only you tell them');
+    expect(world.tables.way_reveals.map((r) => r.route_entry_id)).toEqual(['gt-cell-way']);
   });
 });
 

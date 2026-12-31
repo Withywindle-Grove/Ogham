@@ -1,6 +1,6 @@
 // The familiar mark of a group's turn (DT1 of docs/specs/dungeon-turn.md): the GM's Familiar ground switch
 // (`turn.setFamiliar`, dungeonTurn.ts) keeps it in `turn_states` (DT-A, #944); the clock moving on closes it. The GM's
-// turn tile reads it to pick the pack's familiar formula (turnDistance.ts). No screen here.
+// dungeon map reads it to pick the pack's familiar formula (turnDistance.ts). No screen here.
 import type { Db } from '../../core/supabase.ts';
 
 /** Whether the group's current turn is marked familiar ground: its live row (not closed, not undone). Null when it can't be read. */

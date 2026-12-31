@@ -146,7 +146,7 @@ function tablesById(value: RuleText | null): string[] {
 }
 
 /** A lead-in as it sits before its text: as written, with a full stop added when it ends without punctuation. */
-export const leadWords = (lead: string): string => (/[.:!?]$/.test(lead) ? lead : `${lead}.`);
+export { leadWords } from '../library/ruleText.ts';
 
 // The longest first line a folded section shows before it is cut (mc-40, frame 7: about two lines of the panel).
 const FIRST_LINE_MAX = 100;

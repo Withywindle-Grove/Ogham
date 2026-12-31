@@ -8,7 +8,8 @@
 // pack, so their links are not said twice; everything else is checked here by the one rule.
 // It reads the value the way the app does (src/modules/library/ruleText.ts):
 //   errors    whatever the reader leaves out (a value that is neither words nor { blocks }, a block with no known
-//             marker or two, a block missing what it requires, a box inside a box, a list item that isn't words …)
+//             marker or two, a block missing what it requires, a box inside a box, a list item that isn't words …); and
+//             `sub` (the small arrow) or `asPrinted` (a lead with no mark at its end) where the app reads neither (#2415)
 //   warnings  no blocks at all ({ blocks: [] }: the app shows nothing); a source block that isn't the last; an empty title (a table's or a box's); a tableRef naming no table in
 //             this pack, and a link naming nothing in this pack (either may live in another attached pack); a link of
 //             a kind no link may name
@@ -76,6 +77,25 @@ function blockWarnings(path, blocks, ctx, top) {
   return warnings;
 }
 
+/** The one field where the small arrow is drawn: a place's book text. */
+const BOOK_TEXT = /^locations\[\d+\]\.gm\.text\.blocks/;
+
+/** The errors of the small arrow and of a lead as printed (#2415) where the app reads neither; a wrong value is the reader's to name. */
+function printedMarkErrors(path, blocks) {
+  return blocks.flatMap((block, i) => {
+    if (!isObject(block)) return [];
+    const at = `${path}[${i}]`;
+    const errors = [];
+    if ('asPrinted' in block && !('lead' in block)) errors.push(`${at}: asPrinted is read on a lead only; leave it out here.`);
+    if ('sub' in block && !('h' in block)) {
+      if (!('lead' in block) && !('p' in block)) errors.push(`${at}: sub (the small arrow) is read on a lead or a p only; leave it out here.`);
+      else if (!BOOK_TEXT.test(path)) errors.push(`${at}: sub (the small arrow) is read in a place's book text (gm.text) only; leave it out here.`);
+      else if (block.aloud === true) errors.push(`${at}: read-aloud words have no arrow; leave out sub, or aloud.`);
+    }
+    return [...errors, ...(Array.isArray(block.box) ? printedMarkErrors(`${at}.box`, block.box) : [])];
+  });
+}
+
 /**
  * The shared check for one rule text at `path` (as the town check writes paths: "locations[0].gm.text"): `{ errors,
  * warnings }`. `ctx` is ruleTextContext(file). Never throws on odd input.
@@ -90,6 +110,7 @@ export function ruleTextCheck(value, path, ctx, { links = true } = {}) {
   if (isRuleTextBlocks(value)) {
     if (value.blocks.length === 0) warnings.push(`${path}: has no blocks; the app shows nothing. Leave the text out, or give it blocks.`);
     warnings.push(...blockWarnings(`${path}.blocks`, value.blocks, ctx, true));
+    errors.push(...printedMarkErrors(`${path}.blocks`, value.blocks));
   }
   if (links && (typeof value === 'string' || isRuleTextBlocks(value))) warnings.push(...linkWarnings(path, value, ctx));
   return { errors, warnings };

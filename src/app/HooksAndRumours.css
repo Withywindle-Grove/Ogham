@@ -1,13 +1,18 @@
 /* The GM's Hooks and rumours sheet (scene-build SB13; #1685; page 97, frames 97-G41 to 97-G44, approved 2026-12-21).
    Tokens only. */
-.hooks-sheet {
+.hooks-sheet,
+.hooks-sheet__quote {
   --rule-text-size: var(--text-20);
+}
+
+.hooks-sheet {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
-.hooks-sheet p {
+.hooks-sheet p,
+.hooks-sheet__quote p {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -207,11 +212,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  margin-block-end: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-inline-start: var(--line-strong) solid var(--muted);
   background: var(--book-band);
   font-size: var(--text-20);
   line-height: var(--line-body);
+}
+
+/* "Who hears it?": the words stand beside the ✕ and scroll with the rest, however long; the ✕ stays while they do (#2417). */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .hooks-sheet__quote) {
+  position: static;
+}
+
+.dialog__head:has(> .dialog__first-row > .hooks-sheet__quote) > .close-button {
+  position: sticky;
+  inset-block-start: calc(0px - var(--space-2));
 }
 
 .hooks-sheet__name {

@@ -46,7 +46,7 @@ The GM's place page has a "Waiting for you" panel in its right column (in a dung
 | Something leaves the view (a drop, a give out of the party, emptying a container, the last of a stack) | toast with Undo | toast with Undo, kept | 92-9 |
 | A change elsewhere ("Chainmail stops arcane casting", "Your class was cleared") | toast | warning toast with Undo, kept | 92-9 |
 | A change the server refused after the screen moved on | error toast | error toast, kept; its ✕ log line stays | 92-10 |
-| An on/off control (an eye, a switch) | toast with Undo | no toast; the row glows once (spd-4) and its words change; a second tap undoes | 92-6 |
+| An on/off control (an eye, a switch) | toast with Undo | no toast; the row glows once (spd-4) and its words change; a second tap undoes. Familiar ground on the GM's map does not glow: the feet beside it change (#2454) | 92-6 |
 | A result the screen shows ("✓ Sent to …", an HP figure, a pick, "Shown to the party") | toast with Undo | no toast; Undo in the log | 92-7 |
 | A confirmation or information ("Sent to your GM.", "Note added.", "Campaign saved.") | toast | no toast | 92-T |
 | A refusal the app knows at once, or an error back while the tapped button is on screen ("Pick one first.", "Only someone in the camp can cook.") | toast | a pop-up from the tapped button, until the next tap | 92-8 |

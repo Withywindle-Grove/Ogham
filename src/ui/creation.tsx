@@ -976,7 +976,7 @@ export interface EntrySection {
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
   /**
-   * A block of its own straight after the line (the **act after a line** variant: "Take bonus hit points" after a
+   * A block of its own straight after the line (the **act after a line** variant: "Take temporary hit points" after a
    * trait's Counts line, pp-33; page 66, 66-A1): one plain button, never the accent.
    */
   after?: ReactNode;

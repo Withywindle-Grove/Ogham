@@ -18,6 +18,11 @@ export interface CheckContext {
   routeType?: string | null;
   /** The region's name (until G-05 rules region ids), for onHit.regionTables. */
   region?: string | null;
+  /**
+   * The tables the place names beside its region's, for a place that lies in two regions (`alsoTablesOf`; #2434). Null:
+   * the pack's place isn't read yet, or couldn't be, so there may be some.
+   */
+  alsoRegionTables?: readonly string[] | null;
   /** Today's weather tags (GM-side). */
   weatherTags?: readonly string[];
   /** Track values by track id. */
@@ -86,11 +91,13 @@ export interface HitPlan {
   note: string | null;
   /**
    * The tables a hit may roll, for the GM's Which table? list (ruled 2026-10-30, D12; M5 gate B2): in D12's order
-   * (the place's default, the terrain's for a wanderChance check, the region's, a special season's swap, the
-   * check's own), each once; the first is the likely one. A lost check (or one that isn't an encounter check)
-   * offers only its own.
+   * (the place's default, the terrain's for a wanderChance check, the region's (each of them, at a place that lies in
+   * two regions; #2434), a special season's swap, the check's own), each once; the first is the likely one.
+   * A lost check (or one that isn't an encounter check) offers only its own.
    */
   candidates: TableCandidate[];
+  /** The region's table is offered, and whether the place names another region's was not read yet (`withAlsoRegions`; #2434). */
+  regionsUnread?: true;
 }
 
 /** One table a hit may roll, and why it's offered. */
@@ -190,6 +197,18 @@ function tablesFor(check: Check, icon: Icon, encounter: boolean, ctx: CheckConte
   return { tables: own, from: own.length ? 'check' : null };
 }
 
+/**
+ * A hit's candidates with the other regions' tables right after the region's own, each table once (#2434). The hit's own
+ * plan makes them so; a hit planned while the pack's place was unread (`regionsUnread`) gets them once it is read.
+ */
+export function withAlsoRegions(candidates: readonly TableCandidate[], regionTable: string | null, also: readonly string[]): TableCandidate[] {
+  const at = candidates.findIndex((c) => c.tableId === regionTable) + 1;
+  if (at === 0) return [...candidates];
+  const before = candidates.slice(0, at);
+  const added = [...new Set(also)].filter((id) => !before.some((c) => c.tableId === id));
+  return [...before, ...added.map((tableId) => ({ tableId, why: 'region' as const, season: null })), ...candidates.slice(at).filter((c) => !added.includes(c.tableId))];
+}
+
 function hitPlan(check: Check, icon: Icon, encounter: boolean, rules: ExplorationRules | null, ctx: CheckContext): HitPlan {
   const hit = check.onHit;
   const terrain = ctx.terrain ?? null;
@@ -208,6 +227,7 @@ function hitPlan(check: Check, icon: Icon, encounter: boolean, rules: Exploratio
     offer(swapSeason?.encounterSwap?.tableId, 'season', swapSeason?.id ?? null);
   }
   for (const id of hit.tableChoices.length ? hit.tableChoices : hit.tableId ? [hit.tableId] : []) offer(id, 'check');
+  const offersRegion = encounter && regionTable !== null;
   return {
     tables,
     tableFrom: from,
@@ -219,7 +239,8 @@ function hitPlan(check: Check, icon: Icon, encounter: boolean, rules: Exploratio
     swap: swapSeason?.encounterSwap ? { season: swapSeason.id, chance: swapSeason.encounterSwap.chance, tableId: swapSeason.encounterSwap.tableId } : null,
     noteOnly: tables.length === 0 && !hit.regionTables,
     note: hit.note,
-    candidates,
+    candidates: offersRegion ? withAlsoRegions(candidates, regionTable, ctx.alsoRegionTables ?? []) : candidates,
+    ...(offersRegion && ctx.alsoRegionTables === null ? { regionsUnread: true as const } : {}),
   };
 }
 

@@ -220,6 +220,17 @@ describe('places in plain words (M5 step 11)', () => {
     expect(sayP(changed('place.hideRow', false))).toBe('Priya hid a row of a place’s book text from players.');
   });
 
+  // Purpose (#2388): an eye at a place read ahead says for whom the row waits when the line made the record; a shut eye
+  // says so, also where it only hid a row of an earlier visit.
+  it('a row readied at a place read ahead says for whom, and a shut eye says so', () => {
+    const made = (group: number) => event('place.readyRow', { targetTable: 'place_rows_ahead', targetId: 'ahead-1', before: null, after: { group_number: group, row_id: 'arrive', waiting: true } });
+    expect(sayP(made(1))).toBe('Priya readied a row of a place’s book text, to show the party when they arrive.');
+    expect(sayP(made(2))).toBe('Priya readied a row of a place’s book text, to show Group 2 when they arrive.');
+    const change = (type: string, table: string) => event(type, { targetTable: table, targetId: 'ahead-1', before: {}, after: {} });
+    expect(sayP(change('place.readyRow', 'place_rows_ahead'))).toBe('Priya readied a row of a place’s book text, to show players when they arrive.');
+    expect(sayP(change('place.unreadyRow', 'place_row_shows'))).toBe('Priya shut the eye of a row at a place read ahead.');
+  });
+
   // Purpose (#1665): an eye on a row of a magic item says the name or a property, and calls the item what players call
   // it; the row's own words and the real name are in no line. A line that only changed the record says what it is.
   it('a row of a magic item shown or hidden says which kind of row, under the name players use', () => {

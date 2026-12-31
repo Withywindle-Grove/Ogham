@@ -17,7 +17,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { sendHook, type Adventure } from '../modules/library/callsToAdventure.ts';
 import type { StoredHook } from '../modules/library/adventureHooks.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
-import { CallsLine, callsLineShows, type CallsAt } from './CallsToAdventure.tsx';
+import { CallsLine, callsLineShows, useSharedCalls, type CallsAt } from './CallsToAdventure.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -60,10 +60,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The line with its own read, as the GM's place page gives it. */
+function Line({ placeName, at }: { placeName: string; at?: CallsAt }) {
+  const calls = useSharedCalls(world.db, campaign);
+  return <CallsLine db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} placeName={placeName} calls={calls} {...(at && { at })} />;
+}
+
 const show = () =>
   render(
     <ToastHost>
-      <CallsLine db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} placeName="Saltreach" />
+      <Line placeName="Saltreach" />
     </ToastHost>,
   );
 
@@ -308,6 +314,19 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
     expect(callsLineShows([reed([hook('ferry', { npc: 'oswy', place: 'Fenwick Hole' })])], { settlement: false, packId: null, key: null, name: 'Fenwick Hole' })).toBe(false);
   });
 
+  // Purpose (raq-7, #2417): outside a settlement a call that the place's own text links has its note there, so it alone
+  // brings no line; the same id in another pack counts for nothing; until the text is read there is no line; in a
+  // settlement the text's links change nothing.
+  it('does not show at a Location for a call that the place’s text links', () => {
+    const ferry = hook('ferry', { npc: 'oswy', place: '1 The jetty' });
+    const linked = (...keys: string[]): CallsAt => ({ ...jetty, linked: new Set(keys) }) as CallsAt;
+    expect(callsLineShows([reed([ferry])], linked('reed/ferry'))).toBe(false);
+    expect(callsLineShows([reed([ferry, { ...ferry, id: 'toll' }])], linked('reed/ferry'))).toBe(true);
+    expect(callsLineShows([reed([ferry])], linked('barrow/ferry'))).toBe(true);
+    expect(callsLineShows([reed([ferry])], { ...jetty, linked: null } as CallsAt)).toBe(false);
+    expect(callsLineShows([reed([ferry])], { settlement: true })).toBe(true);
+  });
+
   /** An adventure whose hooks name their giver by id, as the importer keeps them. */
   function adventureWithGivers(packId: string, name: string, hooks: { id: string; giverNpcId?: string; place?: string }[]) {
     world.tables.packs.push({ id: packId, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
@@ -332,7 +351,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
     const line = (at: CallsAt) =>
       render(
         <ToastHost>
-          <CallsLine db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} placeName="The jetty" at={at} />
+          <Line placeName="The jetty" at={at} />
         </ToastHost>,
       );
     line(jetty);

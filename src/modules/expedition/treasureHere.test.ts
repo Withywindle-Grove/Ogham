@@ -6,7 +6,7 @@ import type { Denomination } from '../inventory/coinWords.ts';
 import { goneUnits, sendOf } from './findSend.ts';
 import type { CoinRow, HoardRow, ThingRow } from './hoard.ts';
 import { ALL, type DestroyedUnits, type RowUnits } from './hoardUnits.ts';
-import { canGive, giveTitle, givingOf, stacksLeft, stackWords, stackWorth, takeOf, treasureGone, type GivableStack } from './treasureHere.ts';
+import { canGive, giveTitle, givingOf, someWorth, stacksLeft, stackWords, stackWorth, takeOf, treasureGone, type GivableStack } from './treasureHere.ts';
 
 const COINS: Denomination[] = [
   { key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' },
@@ -128,6 +128,17 @@ describe('the words (#1672, 97-G27)', () => {
     const lot = (qty: number, heron: number) => here([], [], [thing(0, 'Pearl', { qty, worth: { heron } })])[0]!;
     expect(stackWorth(lot(4, 2), worth)).toBe('5 bits each, 2 herons in all');
     expect(stackWorth(lot(3, 100), worth)).toBe('100 herons in all');
+  });
+
+  // Purpose (#2384; hard rule 8): the number picked says what so many are worth, in smaller coins where it must be; none for
+  // coin, for a thing with no price, and for a lot that does not divide, all of it too.
+  it('says what the number picked is worth, and nothing where one’s worth is not known', () => {
+    const worth = COINS.map((c) => ({ ...c, valueInBase: c.key === 'heron' ? 10 : 1 }));
+    const lot = (qty: number, heron: number) => here([], [], [thing(0, 'Pearl', { qty, worth: { heron } })])[0]!;
+    expect([1, 3, 8].map((n) => someWorth(lot(8, 400), n, worth))).toEqual(['50 herons', '150 herons', '400 herons']);
+    expect(someWorth(lot(4, 2), 3, worth)).toBe('1 heron, 5 bits');
+    expect([1, 2, 3].map((n) => someWorth(lot(3, 100), n, worth))).toEqual([null, null, null]);
+    expect([someWorth(stack('2:coin:heron'), 5, worth), someWorth(stack('0:thing'), 1, worth)]).toEqual([null, null]);
   });
 });
 

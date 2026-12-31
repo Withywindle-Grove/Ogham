@@ -131,6 +131,27 @@ describe('items, the content note and places', () => {
     expect(together).toEqual(['locations: "mere": settlement.size "town" isn\'t a size of the setting\'s settlement.availability.bySize (hamlet, city).']);
   });
 
+  // Purpose (#2434): a place in two regions names the second table in `alsoTableRefs`: beside a tableRef, each line
+  // written as tableRef is, in a required pack, never the same table twice; the stack finds each table.
+  it("checks an encounter check's alsoTableRefs, alone and across the stack", () => {
+    const region = (check) => ({ meta: { id: 'fen-region', requires: [{ packId: 'fen-rules' }] }, locations: [{ id: 'mere', name: 'Mere', encounterCheck: check }] });
+    const at = 'locations: "mere": encounterCheck.alsoTableRefs';
+    expect(notesOf(region({ tableRef: 'fen-rules:wander', alsoTableRefs: ['fen-rules:hills'] }))).toEqual([]);
+    expect(notesOf(region({ alsoTableRefs: ['fen-rules:hills'] }))).toEqual([`${at}: the check has no tableRef; the first region's table goes there.`]);
+    for (const list of ['fen-rules:hills', []]) expect(notesOf(region({ tableRef: 'fen-rules:wander', alsoTableRefs: list }))).toEqual([`${at} should be a list of "<meta.id>:<table id>", each written as tableRef is (leave it out for one region).`]);
+    expect(notesOf(region({ tableRef: 'fen-rules:wander', alsoTableRefs: ['hills', 3, 'salt:hills', 'fen-rules:wander', 'fen-rules:hills', 'fen-rules:hills'] }))).toEqual([
+      `${at}[0] should be "<meta.id>:<table id>".`,
+      `${at}[1] should be "<meta.id>:<table id>".`,
+      `${at}[2] names pack "salt", which isn't in meta.requires.`,
+      `${at}[3] repeats "fen-rules:wander", which the check names already.`,
+      `${at}[5] repeats "fen-rules:hills", which the check names already.`,
+    ]);
+    const rulesPack = { name: 'Fen rules', id: 'fen-rules', file: { meta: { id: 'fen-rules' }, tables: [{ id: 'wander' }, { id: 'hills' }] } };
+    const regionPack = (also) => ({ name: 'Fen region', id: 'fen-region', file: region({ tableRef: 'fen-rules:wander', alsoTableRefs: [also] }) });
+    expect(todayShapeLibraryNotes([rulesPack, regionPack('fen-rules:hills')], USES_PER)).toEqual([]);
+    expect(todayShapeLibraryNotes([rulesPack, regionPack('fen-rules:gone')], USES_PER)).toEqual(['Fen region: locations: "mere": encounterCheck.alsoTableRefs[0] names table "gone", which pack "fen-rules" doesn\'t have.']);
+  });
+
   // Purpose: a tableRef is "<pack>:<table>", never with a tableId, names a required pack, and the stack finds the table.
   it("checks an encounter check's tableRef, alone and across the stack", () => {
     const region = (check, requires = [{ packId: 'fen-rules' }]) => ({ meta: { id: 'fen-region', requires }, locations: [{ id: 'mere', name: 'Mere', encounterCheck: check }] });

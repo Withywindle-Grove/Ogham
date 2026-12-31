@@ -136,7 +136,7 @@ export const P1_HEDGE_GIFTS = {
 export const TRAIT_COUNTS_HEAD = 'traitcounts';
 /** The long gift's Counts line, as the entry says it at level 3. */
 export const P1_LONG_TRAIT_COUNTS =
-  '+1 to armour class, in the dark only (shown on your Armour class tile). +1 to your Fever save. +5% to experience (in your Experience bonus). +1 to your retainers’ loyalty. Bonus hit points at your level (3): 2d4, until you rest.';
+  '+1 to armour class, in the dark only (shown on your Armour class tile). +1 to your Fever save. +5% to experience (in your Experience bonus). +1 to your retainers’ loyalty. Temporary hit points at your level (3): 2d4, until you rest.';
 const COUNTS_GIFTS = {
   ...P1_HEDGE_GIFTS,
   entries: P1_HEDGE_GIFTS.entries.map((e) =>

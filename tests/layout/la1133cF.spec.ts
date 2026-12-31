@@ -298,8 +298,8 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-28: bonus hit points: Back and Take {n}, one group with their icons.
-    test('bonus hit points: Back and Take, one group', async ({ page }) => {
+    // C-28: temporary hit points: Back in the first row (#2380) and Take {n} alone in the foot, each with its icon.
+    test('temporary hit points: Back in the first row, Take in the foot, with their icons', async ({ page }) => {
       await page.goto('/layout.html?as=player&new=player&p1=bonushp');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -308,11 +308,12 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Abilities', exact: true }).click();
       const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
       await book.getByRole('button', { name: 'Bark hide', exact: true }).click();
-      await book.getByRole('button', { name: 'Take bonus hit points' }).click();
-      const ask = page.getByRole('dialog', { name: 'Take bonus hit points' });
+      await book.getByRole('button', { name: 'Take temporary hit points' }).click();
+      const ask = page.getByRole('dialog', { name: 'Take temporary hit points' });
       await iconFirst(ask.getByRole('button', { name: 'Back', exact: true }));
-      await iconFirst(ask.getByRole('button', { name: /^Take \d+ bonus hit points?$/ }));
-      await oneGroup(ask.locator('.dialog__actions'));
+      await iconFirst(ask.getByRole('button', { name: /^Take \d+ temporary hit points?$/ }));
+      await expect(ask.locator('.dialog__actions button')).toHaveCount(1);
+      await expect(ask.locator('.dialog__head').getByRole('button', { name: 'Back', exact: true })).toBeVisible();
       await settled(page, 'bonus take');
       await page.screenshot({ path: shot('bonus-take', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

@@ -1,6 +1,6 @@
 // A place's hazards as the pack writes them (07, Locations: `hazards`), read for the dungeon turn (DT3, DT5 of
 // docs/specs/dungeon-turn.md): each hazard's words, and its optional `chance` (the checks' chance format, `rollChanceOf`)
-// and `on` ("first": the front of the marching order); and a trap's `kind` (#1795, SB24 of docs/specs/scene-build.md). The trap card and "Hidden here" read them from here; the
+// and `on` ("first": the front of the marching order); and a trap's `kind` (#1795, SB24 of docs/specs/scene-build.md). The trap card reads them from here; the
 // place's pieces are still made by placeFromPack.ts. Forgiving: nothing a pack writes can make reading fail. Pure.
 import { rollChanceOf, type Chance } from './modes.ts';
 

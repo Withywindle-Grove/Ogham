@@ -7,6 +7,7 @@
 //     check that was due; with no wandering check to make the row is kept as rolled by hand;
 //   * the table is the due check's, else the place's own, else the mode's; a due check with no table opens where it waits;
 //   * in a split party the row answers its own group's check;
+//   * at a place in two regions both regions' tables are offered, none picked for the GM; no player is sent their names (#2434);
 //   * a row that leads to another table opens it, with Back;
 //   * the table has its own line and the book's bold words (#2368); a row whose encounter was resolved is marked, and no
 //     other; it can be tapped again;
@@ -21,14 +22,16 @@ import { undoLatest } from '../core/undo.ts';
 import * as encounterPlay from '../modules/expedition/encounterPlay.ts';
 import { startEncounter, toWaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
+import * as placeRules from '../modules/expedition/placeRules.ts';
 import { startExpedition } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { encounterTile, nextStep } from '../testing/nextStep.ts';
-import { openWaiting } from '../testing/openWaiting.ts';
+import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { REGIONS_UNREAD } from './EncounterTables.tsx';
 import { CHECK_HELD } from './sceneMove.tsx';
 import { whyNotUndone } from './undoWords.ts';
 
@@ -48,7 +51,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const WANDER = { id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'shallows' } };
 /** A second wandering check, not due in the first two turns, on the deeps' table. */
@@ -59,14 +65,15 @@ const SMOKE = { id: 'smoke', name: 'Lamp smoke', every: { value: 1, unit: 'turn'
 /** The shallows' table: a row of a creature, and one that leads to the deeps'. */
 const SHALLOWS: Record<string, unknown> = { die: 'd6', rows: [{ min: 1, max: 3, result: 'Bog lurkers' }, { min: 4, max: 6, result: 'Something deeper', tableId: 'deeps' }] };
 
-/** Invented rules: a creeping mode with these checks, the shallows' table and the deeps'. */
-async function scene(checks: Record<string, unknown>[] = [WANDER], shallows = SHALLOWS) {
+/** Invented rules: a creeping mode with these checks, the shallows' table and the deeps', and the regions' tables. */
+async function scene(checks: Record<string, unknown>[] = [WANDER], shallows = SHALLOWS, regionalTables: Record<string, unknown> = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   entry('rulesSet', 'fen-rules', 'Fen rules', {
+    wildEncounters: { regionalTables },
     exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: checks.map((c) => ({ id: c.id, name: c.name, icon: c.id === 'smoke' ? 'light' : 'monster', kind: 'check', checkId: c.id })), checks }] },
   });
   entry('table', 'shallows', 'Shallow things', shallows);
@@ -99,11 +106,11 @@ async function twoTurns(user: User) {
   await screen.findByRole('heading', { name: 'Creeping, turn 3' });
 }
 /** The party at an invented place of the pack, with this rule of its own. */
-async function standAt(campaign: string, id: string, rule: Record<string, unknown>) {
+async function standAt(campaign: string, id: string, rule: Record<string, unknown>, regionalTables?: Record<string, unknown>) {
   const data = { id, name: id, type: 'location', ...rule };
   world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name: id, data });
   const gm = { id: String(world.tables.campaigns.find((c) => c.id === campaign)!.created_by), roles: { [campaign]: 'gm' } } as CurrentUser;
-  const moved = await runCommand(createAppRegistry(), world.db, gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: id, name: id, data } });
+  const moved = await runCommand(createAppRegistry(), world.db, gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-fen', packEntryId: id, name: id, data }, regionalTables });
   if (!moved.ok) throw new Error(moved.message);
 }
 const glowing = async () => (await encounterTile()).getAttribute('aria-label') === 'Encounter: a check is due';
@@ -275,6 +282,155 @@ describe('The Encounter tile’s sheet, Table', () => {
     await user.click(await sheet.findByRole('radio', { name: /Bog lurkers/ }));
     expect(await screen.findByText(CHECK_HELD)).toBeTruthy();
     expect(waitingNow()).toHaveLength(0);
+  });
+});
+
+describe('A place that lies in two regions (#2434)', () => {
+  const REGIONS = { reeds: 'shallows', tarn: 'deeps' };
+  const BY_REGION = { ...WANDER, onHit: { regionTables: true } };
+  const inRegions = () => scene([BY_REGION], SHALLOWS, REGIONS);
+  const BOTH = { encounterCheck: { tableRef: 'pack-fen:shallows', alsoTableRefs: ['pack-fen:deeps'] } };
+  const pressed = (sheet: ReturnType<typeof within>) => within(sheet.getByRole('group', { name: 'Which table' })).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+
+  // Purpose: with the check due, both regions' tables stand in the row of choices, none picked, no row of either shown
+  // and nothing written; the GM picks the second, and its row answers the check.
+  it('offers both regions’ tables, and none is picked for the GM', async () => {
+    const { user, campaign } = await inRegions();
+    await standAt(campaign, 'ford', BOTH, REGIONS);
+    expect(world.tables.places.find((p) => p.pack_entry_id === 'ford')!.region_id).toBe('reeds');
+    await screen.findByText('ford');
+    await twoTurns(user);
+    await waitFor(async () => expect(await glowing()).toBe(true));
+    const events = world.tables.events.length;
+    const sheet = await open(user);
+    expect(pressed(sheet)).toEqual([['Shallow things', 'false'], ['Deep things', 'false']]);
+    expect(sheet.queryAllByRole('radio')).toHaveLength(0);
+    expect(sheet.getByText(/1 in 6, every 2 turns\./)).toBeTruthy();
+    expect(world.tables.events).toHaveLength(events);
+    await user.click(sheet.getByRole('button', { name: 'Deep things' }));
+    expect(pressed(sheet)).toEqual([['Shallow things', 'false'], ['Deep things', 'true']]);
+    await user.click(row(sheet, /Lantern eels/));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    expect(world.tables.check_results.map((r) => String(r.row_text)).join()).toContain('Lantern eels');
+  });
+
+  // Purpose: a place in one region opens on its table, as before; so does the next place the party moves to from one in
+  // two regions.
+  it('opens on the region’s table at a place in one region', async () => {
+    const { user, campaign } = await inRegions();
+    await standAt(campaign, 'ford', BOTH, REGIONS);
+    await screen.findByText('ford');
+    await standAt(campaign, 'weir', { encounterCheck: { tableRef: 'pack-fen:shallows' } }, REGIONS);
+    await screen.findByText('weir');
+    const sheet = await open(user);
+    expect(await sheet.findByRole('radio', { name: /Bog lurkers/ })).toBeTruthy();
+    expect(sheet.queryByRole('group', { name: 'Which table' })).toBeNull();
+    expect(sheet.queryByText(/Not in your setting rules/)).toBeNull();
+  });
+
+  // Purpose: a second table that no pack of the campaign has is named, in the words of the list of tables, and the first
+  // region's table is open under it.
+  it('names a second table that the setting rules don’t have', async () => {
+    const { user, campaign } = await inRegions();
+    await standAt(campaign, 'ford', { encounterCheck: { tableRef: 'pack-fen:shallows', alsoTableRefs: ['pack-fen:lost-hills'] } }, REGIONS);
+    await screen.findByText('ford');
+    const sheet = await open(user);
+    expect(await sheet.findByText('Not in your setting rules: lost-hills. Read it from your book.')).toBeTruthy();
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+  });
+
+  // Purpose: the full list that a Hit on the check's card opens holds both tables, each "this region", and calls neither
+  // the likely one.
+  it('lists both on a Hit, neither the likely one', async () => {
+    const { user, campaign } = await inRegions();
+    await standAt(campaign, 'ford', BOTH, REGIONS);
+    await screen.findByText('ford');
+    await twoTurns(user);
+    const card = await waitFor(() => openDue(user, 'Wandering things'));
+    await user.click(card.getByRole('button', { name: 'Hit, Wandering things' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
+    expect(list.getByRole('button', { name: /^Shallow things, this region/ })).toBeTruthy();
+    expect(list.getByRole('button', { name: /^Deep things, this region/ })).toBeTruthy();
+  });
+
+  // Purpose: while the place's pack entry is still being read, no table opens and none is likely; a check that fell due
+  // meanwhile offers both once the place is read.
+  it('picks no table while the place is still being read', async () => {
+    const { user, campaign } = await inRegions();
+    const real = placeRules.loadPlaceChain;
+    let read: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (read = resolve));
+    vi.spyOn(placeRules, 'loadPlaceChain').mockImplementation(async (...asked) => held.then(() => real(...asked)));
+    await standAt(campaign, 'ford', BOTH, REGIONS);
+    await screen.findByText('ford');
+    await twoTurns(user);
+    const sheet = await open(user);
+    expect(sheet.getByText('Still reading the encounter tables.')).toBeTruthy();
+    expect(sheet.queryAllByRole('radio')).toHaveLength(0);
+    await user.click(sheet.getByRole('button', { name: /^Close/ }));
+    const card = await waitFor(() => openDue(user, 'Wandering things'));
+    await user.click(card.getByRole('button', { name: 'Hit, Wandering things' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
+    expect(list.getByRole('button', { name: /^Shallow things, this region/ })).toBeTruthy();
+    read();
+    expect(await list.findByRole('button', { name: /^Deep things, this region/ })).toBeTruthy();
+    expect(list.getByRole('button', { name: /^Shallow things, this region/ })).toBeTruthy();
+  });
+
+  // Purpose: when the place's pack entry can't be read, the region's table opens with a line that a second may be missing,
+  // in the pop-up and in the list a Hit opens.
+  it('says when the place could not be read', async () => {
+    const { user, campaign } = await inRegions();
+    vi.spyOn(placeRules, 'loadPlaceChain').mockResolvedValue(null);
+    await standAt(campaign, 'ford', BOTH, REGIONS);
+    await screen.findByText('ford');
+    await twoTurns(user);
+    const sheet = await open(user);
+    expect(await sheet.findByText(REGIONS_UNREAD)).toBeTruthy();
+    expect(row(sheet, /Bog lurkers/)).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: /^Close/ }));
+    const card = await waitFor(() => openDue(user, 'Wandering things'));
+    await user.click(card.getByRole('button', { name: 'Hit, Wandering things' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Wandering things, Hit' }));
+    expect(await list.findByText(REGIONS_UNREAD)).toBeTruthy();
+    expect(list.getByRole('button', { name: /^Shallow things, this region/ })).toBeTruthy();
+  });
+
+  // Purpose (hard rule 5): with the party there and a row of the second table played, no answer the stand-in gives a
+  // player's Scene names either table, by its name, its id or the field that names it; the place itself is among them.
+  it('sends no player the names of the tables', async () => {
+    const { user, campaign } = await inRegions();
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+    world.addMember(campaign, sam, 'player', wren);
+    await standAt(campaign, 'ford', { ...BOTH, playerView: { text: 'Stones under fast water.' } }, REGIONS);
+    await screen.findByText('ford');
+    await twoTurns(user);
+    const sheet = await open(user);
+    await user.click(await sheet.findByRole('button', { name: 'Deep things' }));
+    await user.click(row(sheet, /Lantern eels/));
+    await waitFor(() => expect(waitingNow()).toHaveLength(1));
+    cleanup();
+    forgetCampaignSetting();
+    world.signInAs(sam);
+    window.history.replaceState(null, '', '/');
+    const answers: unknown[] = [];
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<unknown>;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
+      const asked = rpc(name, args);
+      void Promise.resolve(asked).then((answer) => answers.push([name, answer]));
+      return asked;
+    }) as never);
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    await screen.findByText(/Creeping, turn 3/);
+    const kept = (await world.db.from('library_entries').select('*')) as { data: unknown };
+    answers.push(kept.data);
+    const sent = JSON.stringify(answers);
+    expect(sent).toContain('Creeping');
+    expect(sent).toContain('ford');
+    for (const word of ['alsoTableRefs', 'pack-fen:deeps', 'Deep things', 'Shallow things']) expect(sent, word).not.toContain(word);
   });
 });
 

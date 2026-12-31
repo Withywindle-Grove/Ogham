@@ -30,6 +30,8 @@ export interface MapRead {
   lines: SceneSuggestion[];
   /** The groups for which this turn is on familiar ground. */
   familiar: Set<number>;
+  /** The groups whose familiar mark couldn't be read. */
+  familiarUnread: Set<number>;
   /** The radius text of each lit light, by the group that carries it. */
   radii: Map<number, (string | null)[]>;
   /** Each group's players' copy of each level (HO-2). */
@@ -55,7 +57,7 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
     loadGroupPlans(db, campaignId),
     loadSceneSuggestions(db, campaignId),
     groupsRead,
-    groupsRead.then((all) => Promise.all(all.map(async (g) => ((await loadTurnFamiliar(db, campaignId, g)) ? [g] : [])))),
+    groupsRead.then((all) => Promise.all(all.map(async (g) => ({ g, on: await loadTurnFamiliar(db, campaignId, g) })))),
     loadPartyLights(db, campaignId),
     membersRead,
     loadCampaignSetting(db, userId, campaignId),
@@ -64,5 +66,5 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
   ]);
   if (levels === 'none') return 'none';
   if (!levels || !doors || !moves || !plans || !views) return null;
-  return { levels, doors, moves, reveals, asOf, readAt, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flat()), radii: lightRadii(setting, lights ?? [], members), views, groups };
+  return { levels, doors, moves, reveals, asOf, readAt, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flatMap(({ g, on }) => (on ? [g] : []))), familiarUnread: new Set(familiar.flatMap(({ g, on }) => (on === null ? [g] : []))), radii: lightRadii(setting, lights ?? [], members), views, groups };
 }

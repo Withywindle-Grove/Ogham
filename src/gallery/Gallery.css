@@ -345,6 +345,18 @@
   margin: 0;
 }
 
+/* The door states page (layout.html?door=states; 97-H51): on a phone its still cards take the whole width, as the
+   app's pop-up does, so the button row is the pop-up's row. */
+@media (max-width: 599px) {
+  .gallery__move-page--doors {
+    padding-inline: 0;
+  }
+
+  .gallery__move-page--doors > h1 {
+    padding-inline: var(--gutter);
+  }
+}
+
 /* lv-1's section shows the trait step's "What you rolled" field, which the app sizes from SignIn.css and
    Characters.css; the gallery loads neither (loading them would move other sections' pictures). The same rules,
    for this one section only, and for the Weather sheet's number box (S10) and "Roll…"'s "Go to number" (sf-5) likewise. */
