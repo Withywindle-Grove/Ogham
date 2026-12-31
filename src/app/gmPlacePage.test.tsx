@@ -31,6 +31,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '..
 import { GM_ONLY_RULE_WHY } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { readStyles } from '../testing/readStyles.ts';
 import { openRegion, regionTile } from '../testing/regionTile.ts';
 import { TEST_UNITS, travelRow } from '../testing/travel.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -579,8 +580,7 @@ describe('a piece’s label (cs-41; kw-1 (a), 2026-11-15)', () => {
   // Purpose: every label is one shared rule, `.book-label` in the book's faces stylesheet: the book label's colour and
   // regular weight from the shared tokens (so it switches in dark mode with them); creation keeps no copy of its own.
   it('is one rule in bookFaces.css, the label colour and weight tokens, and no copy elsewhere', async () => {
-    const fs = (await import(/* @vite-ignore */ 'node:fs' as string)) as { readFileSync: (p: string, e: 'utf8') => string };
-    const flat = (path: string) => fs.readFileSync(path, 'utf8').replace(/\s+/g, ' ');
+    const flat = (path: string) => readStyles(path).replace(/\s+/g, ' ');
     const rule = /(?:^|[}/])\s*\.book-label \{([^}]*)\}/.exec(flat('src/ui/bookFaces.css'))?.[1] ?? '';
     expect(rule).toContain('color: var(--book-label)');
     expect(rule).toContain('font-weight: var(--weight-book-label)');

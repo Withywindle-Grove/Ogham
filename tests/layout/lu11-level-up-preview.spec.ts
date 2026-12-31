@@ -94,6 +94,21 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
+    // Purpose (#2404): in a choice's pop-up only the foot says that nothing is picked, and Other opened comes into view
+    // whole: its Add stands above the foot, with no scroll of the player's own.
+    test(`Other opened in a choice's pop-up (${at})`, async ({ page }) => {
+      const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
+      await sheet.getByRole('button', { name: 'Fen knack, choose' }).click();
+      const picker = page.getByRole('dialog', { name: 'Fen knack' });
+      await expect(picker.getByText('Pick one', { exact: true })).toBeVisible();
+      await expect(picker.getByText('Nothing picked yet')).toHaveCount(0);
+      await picker.getByRole('button', { name: /^Other/ }).click();
+      const add = picker.getByRole('button', { name: 'Add', exact: true });
+      const foot = picker.locator('.dialog__actions').last();
+      await expect.poll(async () => (await foot.boundingBox())!.y - ((await add.boundingBox())!.y + (await add.boundingBox())!.height)).toBeGreaterThanOrEqual(8);
+      await checked(page, `2404-other-open-${shot(size.width)}-${scheme}`);
+    });
+
     // Purpose (review 5 of the level-up loop, Important 2; 92-8): − past the die's lowest face says the die's range in
     // a pop-up wholly in view, the value stays 1, and no toast shows. Pictures at 1180 and 375.
     test(`the stepper's limit, said from − (${at})`, async ({ page }) => {

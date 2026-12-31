@@ -175,3 +175,6 @@ export const plainTrimmed = (value: unknown): string => plainWords(value)?.trim(
 
 /** Every link in the text, in order. */
 export const linksIn = (value: string): LinkMark[] => linkParts(value).flatMap((p) => (p.link ? [p.link] : []));
+
+/** A stored value's words with the book's styles kept, trimmed; '' for no text: the `text` of a reader whose words are drawn by `StyledWords` (#2500). */
+export const styledTrimmed = (value: unknown): string => (typeof value === 'string' ? styledWords(value).trim() : '');

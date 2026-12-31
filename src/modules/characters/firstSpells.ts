@@ -17,6 +17,7 @@ import { optionIsOn } from './weaponSkills.ts';
 import { levelNameOf, levelWord, type LevelName } from './levelNames.ts';
 import { listChoicesOf } from './spellListPick.ts';
 import { knownListId } from '../library/minorCaster.ts';
+import { abilityWords, type StepSection } from '../library/stepWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'number' ? String(value) : plainTrimmed(value));
@@ -67,6 +68,9 @@ export type RollGroup = ({ tableId: string; die: string; name: string; rows: Rol
   table: string;
 };
 
+/** A roll whose table players read. */
+export type ReadableRoll = Extract<RollGroup, { rows: RollRow[] }>;
+
 /** Where a first spell comes from (cs-2): the class, or the kindred (a race's `firstSpells`, added to the class's). */
 export type GrantSource = 'class' | 'kindred';
 
@@ -90,6 +94,10 @@ export interface FirstSpellsPlan {
   note: string;
   /** The kindred's note on its first spells (cs-2), when it grants any and says something. */
   kindredNote: string;
+  /** The class's own rules on casting, marked for this step (std-40, #2501), in the pack's order: each a rules tile, in place of `note`. */
+  rules: StepSection[];
+  /** The kindred's, when it grants any: under "From your kindred", in place of `kindredNote`. */
+  kindredRules: StepSection[];
   /** Whether a kindred grants any (cs-2): then each group says whose it is ("From your kindred · …", "From your class · …"). */
   fromKindred: boolean;
   /**
@@ -97,6 +105,8 @@ export interface FirstSpellsPlan {
    * Magic): a kindred's grant, or a class whose spellcasting is neither `book` nor `divine` (its spells are known).
    */
   magic: boolean;
+  /** Whether the class prays (`divine`): it has no book, so what it is given is "always yours" (#2501). */
+  prays: boolean;
   given: SpellChoice[];
   /** The kindred's given ones (cs-2), shown in their own group; empty without. */
   kindredGiven: SpellChoice[];
@@ -120,6 +130,11 @@ export interface FirstSpellsPlan {
    * level the class's `learnByLevel` names, in level order; empty at level 1 and for a class without `learnByLevel`.
    */
   learned: LearnedGroup[];
+  /**
+   * At level up only (#2404; crs-15): the known group's powers are rolled on this table, the class's own, and `held` are
+   * the powers the character has already, each answered "Already yours: roll again". Left out: creation's plan.
+   */
+  rollAgain?: { table: ReadableRoll; held: readonly string[] };
 }
 
 /** One "Learned at level N" group (dec-1b): the level, how many, from the spell levels the class casts at that level. */
@@ -598,14 +613,20 @@ export function firstSpellsPlan(
   const knownByList = !!(type !== 'book' && type !== 'divine' && listName && (knownLevel > 0 || !hasFirst));
   const knownName = levelNameOf(knownListEntry, knownLevel);
   const knownTitle = knownByList ? listName : levelWord(knownName, knownLevel, 'title');
+  // The book's own words on casting (#2501), where the class or the kindred marks them; else the pack's short note.
+  const rules = classShows ? abilityWords(klass, 'spells', setting.choices) : [];
+  const kindredRules = fromKindred && race ? abilityWords(race, 'spells', setting.choices) : [];
   return {
     classId,
     lists,
     listPicked,
-    note: classPart ? text(classPart.first.note) : '',
-    kindredNote: fromKindred && kindredFirst ? text(kindredFirst.note) : '',
+    note: classPart && rules.length === 0 ? text(classPart.first.note) : '',
+    kindredNote: fromKindred && kindredFirst && kindredRules.length === 0 ? text(kindredFirst.note) : '',
+    rules,
+    kindredRules,
     fromKindred,
     magic,
+    prays: type === 'divine',
     given,
     kindredGiven,
     choose,
@@ -706,23 +727,28 @@ export function rowAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, 
  * The class's roll table when it holds the same powers as the `known` group (#2379: one glamour rolled at level 1, the
  * next at a later level): the group is then drawn as that table, not as Pick rows. Null when any row or option differs.
  */
-export function knownOnTable(plan: FirstSpellsPlan): Extract<RollGroup, { rows: RollRow[] }> | null {
+export function knownOnTable(plan: FirstSpellsPlan): ReadableRoll | null {
+  if (plan.rollAgain) return plan.rollAgain.table;
   const options = new Set(plan.cantrips?.options.map((o) => o.id));
   if (options.size === 0) return null;
   const same = (rows: RollRow[]) => rows.every((r) => r.spells.length === 1 && options.has(r.spells[0]!.id)) && new Set(rows.map((r) => r.spells[0]!.id)).size === options.size;
-  return plan.rolls.find((g): g is Extract<RollGroup, { rows: RollRow[] }> => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
+  return plan.rolls.find((g): g is ReadableRoll => g.from === 'class' && !g.unreadable && same(g.rows)) ?? null;
 }
 
 /** A power of the `known` group the character has from elsewhere on the step, while the group still has one they don't. */
 export function knownAlreadyYours(plan: FirstSpellsPlan, picks: FirstSpellsPicks, id: string): boolean {
   if (picks.cantrips.includes(id)) return false;
+  if (plan.rollAgain) return plan.rollAgain.held.includes(id);
   const others = bookOf(plan, { ...picks, cantrips: [] });
   return others.includes(id) && !!plan.cantrips?.options.some((o) => !others.includes(o.id) && !picks.cantrips.includes(o.id));
 }
 
+/** What the class or kindred gives is "always in your book"; without a book (prayers, glamours, runes), "always yours" (#2501). */
+export const givenWords = (plan: FirstSpellsPlan): string => (plan.magic || plan.prays ? 'always yours' : 'always in your book');
+
 /** What a tap on a group's row answers when it can't pick: given, full ("1 of 1 picked · take one off to pick another"). Null: it picks. */
 export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group: 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey, id: string): string | null {
-  if (group === 'given') return `Given by your ${plan.kindredGiven.some((s) => s.id === id) && !plan.given.some((s) => s.id === id) ? 'kindred' : 'class'}: always ${plan.magic ? 'yours' : 'in your book'}.`;
+  if (group === 'given') return `Given by your ${plan.kindredGiven.some((s) => s.id === id) && !plan.given.some((s) => s.id === id) ? 'kindred' : 'class'}: ${givenWords(plan)}.`;
   if (group === 'roll') {
     const row = rollRows(plan).find((r) => r.key === id);
     if (!row || picks.rolled[row.tableId] === id) return null;
@@ -743,6 +769,9 @@ export function tapProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks, group
   const taken = group === 'choose' ? picks.chosen : picks.cantrips;
   if (taken.includes(id)) return null;
   const count = (group === 'choose' ? plan.choose?.count : plan.cantrips?.count) ?? 0;
+  // At level up the power is rolled, never picked (tsr-48): one the character has says so before the count does.
+  if (plan.rollAgain && knownAlreadyYours(plan, picks, id)) return 'Already yours: roll again.';
+  if (plan.rollAgain && taken.length >= count) return `${taken.length} of ${count} tapped: take one off to tap another.`;
   if (taken.length >= count) return `${taken.length} of ${count} picked: take one off to pick another.`;
   // A spell the roll or the given ones already put in the book.
   if (group === 'choose' && bookOf(plan, { ...picks, chosen: [] }).includes(id)) return 'Already yours: pick another.';
@@ -773,7 +802,7 @@ const spellsWord = (n: number, what: 'spell' | 'roll') => `${n} ${what}${n === 1
 
 /** The readable rolls with rows that haven't been tapped yet, in table order. */
 const rollsLeft = (plan: FirstSpellsPlan, picks: FirstSpellsPicks) =>
-  plan.rolls.filter((g): g is Extract<RollGroup, { rows: RollRow[] }> => !g.unreadable && g.rows.length > 0 && !picks.rolled[g.tableId]);
+  plan.rolls.filter((g): g is ReadableRoll => !g.unreadable && g.rows.length > 0 && !picks.rolled[g.tableId]);
 
 /** A pick group whose list level has no spells in the campaign's packs (of-2: skipped, "No spells at this level in your packs"). */
 export const emptyLevel = (group: { options: readonly SpellChoice[] }): boolean => group.options.length === 0;
@@ -795,6 +824,9 @@ export function shortLevelWords(group: PickPlan, what: 'spell' | 'power' | { lev
   return `Only ${many} at this level in your packs (your class gets ${group.wanted}): pick ${n === 1 ? 'it' : 'them'}.`;
 }
 
+/** The line over a roll table: "Roll d6, then tap the row."; with more than one to roll, "Roll d6 2 times, then tap each row." */
+export const rollLine = (die: string | undefined, count = 1): string => (count > 1 ? `Roll ${die || 'the dice'} ${count} times, then tap each row.` : `Roll ${die || 'the dice'}, then tap the row.`);
+
 /** The words the known group's short line counts in (lv-1): the list's own for powers, else the level's. */
 export const knownShortWhat = (plan: FirstSpellsPlan): 'power' | { level: number; name: LevelName | null } =>
   plan.knownByList && !plan.knownName ? 'power' : { level: plan.knownLevel, name: plan.knownName };
@@ -810,6 +842,17 @@ export function knownGroupTitle(plan: FirstSpellsPlan, stepTitle = ''): string {
   return repeats ? `Pick ${plan.cantrips.count}` : `${plan.knownTitle}: pick ${plan.cantrips.count}`;
 }
 
+/** What each kind still wants. An empty list level asks for nothing (of-2); Learned at level N (dec-1b) counts as spells, like Pick N. */
+function stillLeft(plan: FirstSpellsPlan, picks: FirstSpellsPicks): { left: ReadableRoll[]; spellsLeft: number; cantripsLeft: number } {
+  const learnedLeft = plan.learned.reduce((sum, g) => sum + Math.max(0, learnedWanted(plan, picks, g) - (picks.learned?.[g.level]?.length ?? 0)), 0);
+  return {
+    left: rollsLeft(plan, picks),
+    spellsLeft: Math.max(0, plan.choose && !emptyLevel(plan.choose) ? plan.choose.count - picks.chosen.length : 0) + learnedLeft,
+    cantripsLeft: plan.cantrips && !emptyLevel(plan.cantrips) ? plan.cantrips.count - picks.cantrips.length : 0,
+  };
+}
+const onlyRolls = ({ left, spellsLeft, cantripsLeft }: ReturnType<typeof stillLeft>) => left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0;
+
 /**
  * What is still to do, by kind: "1 spell, 1 roll and 2 cantrips to go" (walk fix, ruled 2026-11-12: a roll not yet
  * tapped is a roll, never a spell, so the foot agrees with Pick's "1 of 1 picked"); with only rolls left, the roll's
@@ -817,13 +860,10 @@ export function knownGroupTitle(plan: FirstSpellsPlan, stepTitle = ''): string {
  */
 export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string | null {
   if (plan.lists.length > 0 && !plan.listPicked) return PICK_LIST_FIRST;
-  const left = rollsLeft(plan, picks);
-  // A group with nothing to pick from (an empty list level) asks for nothing (of-2): it never blocks Next.
-  // Learned at level N (dec-1b) counts as spells, like Pick N.
-  const learnedLeft = plan.learned.reduce((sum, g) => sum + Math.max(0, learnedWanted(plan, picks, g) - (picks.learned?.[g.level]?.length ?? 0)), 0);
-  const spellsLeft = Math.max(0, plan.choose && !emptyLevel(plan.choose) ? plan.choose.count - picks.chosen.length : 0) + learnedLeft;
-  const cantripsLeft = plan.cantrips && !emptyLevel(plan.cantrips) ? plan.cantrips.count - picks.cantrips.length : 0;
-  if (left.length > 0 && spellsLeft <= 0 && cantripsLeft <= 0) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
+  const { left, spellsLeft, cantripsLeft } = stillLeft(plan, picks);
+  if (onlyRolls({ left, spellsLeft, cantripsLeft })) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
+  // At level up a power is rolled: Done tapped too early answers with the words of the line over the table (#2402).
+  if (plan.rollAgain && cantripsLeft > 0) return rollLine(plan.rollAgain.table.die, cantripsLeft);
   // Powers or runes named by their list (F45; sp-2, 2026-11-10): the foot counts down, "4 to go"; "4 from Kinetic
   // powers" beside spells. A named level counts in the list's word ("1 glimmer to go"), an unnamed one in the
   // fallback's ("2 level 0 spells to go"; lv-1).
@@ -835,13 +875,14 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
   return `${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' and ' : ''}${parts.at(-1)!} to go`;
 }
 
-/** The foot's hint: what's still to do, else how many spells the book will hold. */
+/** The foot's hint: what's still to do, else how many spells the book will hold. With only rolls left it is empty: the line over each table says it (#2501). */
 export function firstSpellsHint(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string {
   const problem = firstSpellsProblem(plan, picks);
-  if (problem) return problem;
+  if (problem) return problem !== PICK_LIST_FIRST && onlyRolls(stillLeft(plan, picks)) ? '' : problem;
   const n = bookOf(plan, picks).length;
   // Glamours, runes and knacks aren't a book (cs-2).
-  return plan.magic ? `All picked: ${n} yours` : `${n} ${n === 1 ? 'spell' : 'spells'} in your book`;
+  if (plan.magic) return `All picked: ${n} yours`;
+  return `${spellsWord(n, 'spell')}${plan.prays ? '' : ' in your book'}`;
 }
 
 /**

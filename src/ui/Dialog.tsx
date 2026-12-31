@@ -154,16 +154,23 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+/** What the browser's own rounding (1/64 px) can add to a width; words any wider than their part wrap (#2401, Safari). */
+const ROUNDING = 0.05;
 
-/** Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. */
+/**
+ * Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. A foot drawn
+ * in fewer columns than it has buttons (`--foot-columns`, the review of character creation on a phone) gives its last
+ * button the whole row.
+ */
 function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
-  const parts = foot.children.length;
-  const gaps = (parseFloat(getComputedStyle(foot).columnGap) || 0) * (parts - 1);
-  const part = (foot.getBoundingClientRect().width - gaps) / parts;
+  const style = getComputedStyle(foot);
+  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || foot.children.length;
+  const whole = foot.getBoundingClientRect().width;
+  const part = (whole - (parseFloat(style.columnGap) || 0) * (parts - 1)) / parts;
   foot.classList.add(MEASURE);
-  const widest = Math.max(...buttons.map((b) => b.getBoundingClientRect().width));
+  const fit = buttons.every((b) => b.getBoundingClientRect().width <= (parts < foot.children.length && b === foot.lastElementChild ? whole : part) + ROUNDING);
   foot.classList.remove(MEASURE);
-  return widest <= part + 0.5;
+  return fit;
 }
 
 /**
@@ -179,6 +186,8 @@ export function stackFeet(card: HTMLElement): void {
     const buttons = [...foot.children].filter((part) => part.tagName === 'BUTTON');
     // No button to measure, or not drawn.
     if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
+    // Not in equal parts: a foot its page lays out itself.
+    if (getComputedStyle(foot).display === 'flex') continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);
     if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
@@ -189,9 +198,9 @@ export function stackFeet(card: HTMLElement): void {
 /**
  * Keeps every foot in this card at the size its words fit (prt-6): on open, when the room changes, when
  * a button comes or goes or its words change (a foot's buttons can change without the card changing size), and
- * after a webfont that changes the words' widths.
+ * after a webfont that changes the words' widths. Also the foot of a creation step (`CreationStep`).
  */
-function useStackedFeet(card: RefObject<HTMLElement | null>) {
+export function useStackedFeet(card: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = card.current;
     if (!el) return;
@@ -623,8 +632,8 @@ export function Dialog({
   );
 }
 
-/** Back (prt-7): the arrow and the word, one look for a step of a run and for a full screen. */
-export function BackButton({ to, onBack }: { to: string | undefined; onBack: () => void }) {
+/** Back (prt-7): the arrow and the word, one look for a step of a run, for a full screen and for creation's bar (#2396). */
+export function BackButton({ to, onBack }: { to?: string | undefined; onBack: () => void }) {
   return (
     <button type="button" className="dialog__back" aria-label={to === undefined ? 'Back' : `Back to ${to}`} onClick={onBack}>
       <Icon name="back" size={20} />

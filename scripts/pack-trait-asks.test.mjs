@@ -1,8 +1,9 @@
-// The pack checker's notes on a choice at set levels that can never be asked or kept (#2610; scripts/pack-trait-asks.mjs).
+// The pack checker's notes on a choice at set levels that is asked or kept wrongly (#2610; scripts/pack-trait-asks.mjs).
 // Invented packs only (hard rule 2).
 import { describe, expect, it } from 'vitest';
 import { levelUpNotes } from './pack-level-up.mjs';
 import { traitAskNotes, traitAskStackNotes } from './pack-trait-asks.mjs';
+import { notAskedAtCreation, traitListsOf } from '../src/modules/characters/traitLists.ts';
 
 const KNACKS = { id: 'mire-knacks', name: 'Mire knacks', atLevels: [3, 6], forClasses: ['lantern-warden'] };
 const layout = (...fields) => [{ id: 'fen-sheet', fields }];
@@ -10,8 +11,12 @@ const field = (extra = {}) => ({ key: 'knacks', label: 'Knacks', type: 'list', f
 /** A pack of the stack, as the checker hands it on. */
 const pack = (id, file, requires) => ({ name: `The ${id} pack`, entries: [], file: { meta: { id, ...(requires ? { requires: [{ packId: requires }] } : {}) }, ...file } });
 
-const neverAsked = (list = 'mire-knacks') =>
-  `fieldTemplates: "fen-sheet": field "Knacks" has atCreation: false, and its trait list "${list}" has atLevels: creation never asks the list, not even for a character made at a later level. Take atCreation out: the levels already hide the step below the first one.`;
+const marked = (list, why) =>
+  `fieldTemplates: "fen-sheet": field "Knacks" has atCreation: false, and its trait list "${list}" has atLevels: ${why}. Take atCreation out: the levels already hide the step below the first one.`;
+/** A list field: creation asks its list by the levels, mark or not. */
+const markIdle = () => marked('mire-knacks', 'the mark does nothing, since creation asks the list at those levels all the same');
+/** A `{race}` field: creation keeps to the mark. */
+const neverAsked = (list) => marked(list, 'creation never asks the list, not even for a character made at a later level');
 const notKept = (where) =>
   `traitLists: "mire-knacks" has atLevels, and no sheet field of this ${where} takes it: creation doesn't ask it, and a pick at level-up doesn't reach the sheet. Add a list field with from: "mire-knacks" to the sheet layout (fieldTemplates).`;
 
@@ -25,9 +30,18 @@ describe('a choice at set levels, in one file (#2610)', () => {
     expect(traitAskNotes(undefined)).toEqual([]);
   });
 
-  // Purpose: the first mistake, named with the list and the field, and what to do.
+  // Purpose: the first mistake, named with the list and the field, and what to do: the mark does nothing on a list field,
+  // since creation asks such a list by its levels.
   it('names a field with atCreation: false on a list with atLevels', () => {
-    expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ atCreation: false })) })).toEqual([neverAsked()]);
+    expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ atCreation: false })) })).toEqual([markIdle()]);
+  });
+
+  // Purpose: the note says what the app does: creation asks a list field with the mark, and not a {race} field with it.
+  it('says of each kind of field what creation does with the mark', () => {
+    const omens = { ...KNACKS, id: 'omens-reedfolk' };
+    const lists = traitListsOf([KNACKS, omens].map((data) => ({ kind: 'traitList', packEntryId: data.id, name: data.name, data: { ...data, entries: [{ id: 'one', name: 'One' }] } })));
+    const skipped = notAskedAtCreation([{ kind: 'fieldTemplate', data: { fields: [field({ atCreation: false }), field({ key: 'omens', from: 'omens-{race}', atCreation: false })] } }], lists);
+    expect([skipped.has('knacks'), skipped.has('omens')]).toEqual([false, true]);
   });
 
   // Purpose: the second mistake, among the level-up notes that pack:check prints.
@@ -57,7 +71,7 @@ describe('a choice at set levels, in one file (#2610)', () => {
     expect(traitAskNotes({ traitLists: [omens], fieldTemplates: layout(field({ type: undefined, from: 'omens-{race}' })) })).toEqual([]);
   });
 
-  // Purpose: creation asks the list through a second field without the flag, so the note would be false.
+  // Purpose: creation asks the list through a second field without the flag: no pick is lost, so no note.
   it('says nothing of atCreation: false while another field asks the list', () => {
     expect(traitAskNotes({ traitLists: [KNACKS], fieldTemplates: layout(field({ atCreation: false }), field({ key: 'more', label: 'More' })) })).toEqual([]);
   });
@@ -78,10 +92,10 @@ describe('a choice at set levels, across a stack (#2610)', () => {
     expect(traitAskStackNotes([pack('fen', {}), above])).toEqual([`The mire pack, ${notKept('stack')}`]);
   });
 
-  // Purpose: a field in one pack that keeps creation from another pack's list is found on the stack, once.
+  // Purpose: a field in one pack with the mark on another pack's list is found on the stack, once.
   it('names a field of another pack with atCreation: false', () => {
     const above = pack('mire', { traitLists: [KNACKS] }, 'fen');
-    expect(traitAskStackNotes([pack('fen', { fieldTemplates: layout(field({ atCreation: false })) }), above])).toEqual([`The fen pack, ${neverAsked()}`]);
+    expect(traitAskStackNotes([pack('fen', { fieldTemplates: layout(field({ atCreation: false })) }), above])).toEqual([`The fen pack, ${markIdle()}`]);
   });
 
   // Purpose: an old id that a list of the stack still has is that list's: the field below is not the new list's.

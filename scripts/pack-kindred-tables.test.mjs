@@ -101,6 +101,27 @@ describe("a table's creation slot and join (ct-5, ct-7)", () => {
     ]);
   });
 
+  // #2741: oneOf names the columns of which one pick counts; a head the table lacks, or a list too short, is named.
+  it('a oneOf of two of the table’s columns is accepted; an unknown head, one head, or no list is named', () => {
+    const folk = (oneOf, columns = ['Heron folk', 'Otter folk', 'Family']) => tableNotes(kit([shared('fen-names', { uses: ['creation.names'], columns, oneOf })]));
+    const wrong = `tables: "fen-names": oneOf should be a list of two or more of the table's column heads, of which one pick counts; it is not read.`;
+    expect(folk(['Heron folk', ' Otter folk '])).toEqual([]);
+    expect(folk(['Heron folk', 'Otter folk', 'Newt folk'])).toEqual([`tables: "fen-names": oneOf "Newt folk" isn't a column of the table (Heron folk, Otter folk, Family).`]);
+    expect(folk(['Heron folk'])).toEqual([wrong]);
+    expect(folk(['Heron folk', 'Heron folk'])).toEqual([wrong]);
+    expect(folk('Heron folk')).toEqual([wrong]);
+    // One head left once the unknown one is gone: both are said, because the app reads nothing then.
+    const unknown = (head) => `tables: "fen-names": oneOf "${head}" isn't a column of the table (Heron folk, Otter folk, Family).`;
+    expect(folk(['Heron folk', 'Newt folk'])).toEqual([unknown('Newt folk'), wrong]);
+    expect(folk(['Heron folk', 'Otter folk', 4])).toEqual([unknown('4')]);
+    // A table with no columns has no lists to choose between.
+    expect(folk(['Heron folk', 'Otter folk'], null)).toEqual([
+      `tables: "fen-names": oneOf "Heron folk" isn't a column of the table.`,
+      `tables: "fen-names": oneOf "Otter folk" isn't a column of the table.`,
+      wrong,
+    ]);
+  });
+
   it('a join that is not text is named', () => {
     expect(tableNotes(kit([shared('fen-names', { uses: ['creation.names'], join: 0 })]))).toEqual([
       'tables: "fen-names": join should be the words between name columns ("" for two halves of one word, " " for a space); a space is read instead.',

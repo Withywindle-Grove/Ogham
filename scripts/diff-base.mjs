@@ -59,17 +59,19 @@ export function diffBase({ cwd = process.cwd() } = {}) {
   try {
     const own = git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd);
     // The commits of HEAD beyond main whose parents are all in main start the shared work: a branch that holds any
-    // commit beyond main holds one of them, so one for-each-ref each finds every candidate.
+    // commit beyond main holds one of them, so one for-each-ref with them all (it lists a branch
+    // that holds any of them) finds every candidate. One call each took 14 s on a branch that joins 20 others.
     const beyond = lines(git(['rev-list', '--parents', `${MAIN}..HEAD`], cwd)).map((line) => line.split(' '));
     const ids = new Set(beyond.map(([id]) => id));
     const roots = beyond.filter(([, ...parents]) => !parents.some((parent) => ids.has(parent))).map(([id]) => id);
     if (roots.length === 0) return MAIN;
     const skip = new Set([MAIN, 'origin/HEAD', 'origin', `origin/${own}`]);
-    const names = new Set(
-      roots
-        .flatMap((root) => lines(git(['for-each-ref', '--format=%(refname:short)', `--contains=${root}`, 'refs/remotes/origin'], cwd)))
-        .filter((name) => !skip.has(name)),
+    const tips = new Map(
+      lines(git(['for-each-ref', '--format=%(refname:short) %(objectname)', ...roots.map((root) => `--contains=${root}`), 'refs/remotes/origin'], cwd))
+        .map((line) => line.split(' '))
+        .filter(([name]) => !skip.has(name)),
     );
+    const names = new Set(tips.keys());
     let upstream;
     try {
       upstream = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], cwd);
@@ -93,12 +95,12 @@ export function diffBase({ cwd = process.cwd() } = {}) {
     const candidates = [];
     for (const name of names) {
       if (own !== 'HEAD' && name.startsWith(`origin/${own}-`)) continue; // cut from HEAD, by its name
+      const tip = tips.get(name);
+      if (ids.has(tip) && !firstParent.has(tip)) continue; // merged into HEAD (a candidate's tip is never in main)
       if (holds('HEAD', name)) continue; // holds HEAD
-      const tip = git(['rev-parse', name], cwd);
-      if (holds(tip, 'HEAD') && !firstParent.has(tip)) continue; // merged into HEAD
       const merged = lines(git(['rev-list', '--first-parent', '--merges', '--parents', 'HEAD', `^${name}`, `^${MAIN}`], cwd))
         .flatMap((line) => line.split(' ').slice(2));
-      if (merged.some((parent) => !holds(parent, name) && !holds(parent, MAIN))) continue; // HEAD gathers branches
+      if (merged.some((parent) => ids.has(parent) && !holds(parent, name))) continue; // HEAD gathers branches (`ids`: not in main)
       const shared = ids.size - count('HEAD', `^${MAIN}`, `^${name}`);
       const past = count(name, '^HEAD');
       const merges = count('--merges', name, '^HEAD');

@@ -3,9 +3,11 @@
 // room, with the reason in bold and, where there is one, a second line. No timer and no bar. The next tap anywhere
 // closes it, and that tap does nothing else; Escape closes it; it goes when its button leaves the page. A screen reader
 // hears it as a status at once. Opened by `useBlockedSheet`'s `explain` when the caller gives the tapped button.
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { BookFacesScope, BookTypeScope } from './Dialog.tsx';
 import { useAnchored } from './useAnchored.ts';
+import './bookFaces.css';
 import './ButtonTip.css';
 
 /** The reason in bold and the second line: the pop-up's words, shared by the live part and its still specimen. */
@@ -35,7 +37,11 @@ const CLICK_WAIT_MS = 600;
 
 export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
-  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`);
+  // Drawn at the page's end, so it takes its screen's face from the scope, as the question from the button does (ButtonAsk).
+  const bookType = useContext(BookTypeScope);
+  const faces = useContext(BookFacesScope) || bookType ? ' book-faces' : '';
+  // On a creation step its sides stay inside the tiles' edges (#2401); on other pages, inside the screen's margins.
+  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`, anchor.closest('[data-creation]'));
 
   useEffect(() => {
     // The next tap anywhere closes it and does nothing else: its press and its click are taken before the page hears them.
@@ -99,7 +105,7 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
   return createPortal(
     <div
       ref={card}
-      className="button-tip"
+      className={`button-tip${faces}`}
       data-side={side}
       style={style}
     >

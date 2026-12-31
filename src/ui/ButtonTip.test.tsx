@@ -187,6 +187,15 @@ describe('where the pop-up stands', () => {
     expect(at.left).toBe(24);
   });
 
+  // Purpose (#2401): given the part of the page it is opened from, it stays inside that part's sides, and ends where the
+  // button there ends; without it, inside the screen's margins only.
+  it("keeps inside the sides of the page's part it is opened from", () => {
+    const at = { button: box(700, 1016, 132, 56), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 };
+    expect(tipPlace({ ...at, within: { left: 32, right: 1148 } }).left).toBe(1148 - 280);
+    expect(tipPlace({ ...at, button: box(700, 24, 132, 56), within: { left: 32, right: 1148 } }).left).toBe(32);
+    expect(tipPlace(at).left).toBe(1180 - 16 - 280);
+  });
+
   // Purpose: below the button when there is no room above (a button near the screen's top), whichever side has room.
   it('stands below the button when there is no room above', () => {
     const at = tipPlace({ button: box(40, 24, 120, 44), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });

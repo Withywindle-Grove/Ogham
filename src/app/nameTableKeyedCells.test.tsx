@@ -5,12 +5,15 @@
 //   No name table: no button. One table: Roll for a name opens its sheet at once. Several: a list with Open, and ← in
 //   a table's sheet goes back to the list.
 //   The sheet's first line is the pack's rollPrompt when the table has one, else "Roll d<N>, then tap the rows.".
-//   A tap only marks a row (and moves to the next part's tab); Use this name fills the field from that one table, in
-//   the pack's part order and joined by its `join`, and closes; "From <table>, rolled …" shows under the field.
+//   A tap only marks a row and stays on its list; a second tap takes the mark off. Use this name fills the field from
+//   that one table, in the pack's part order and joined by its `join`, and closes; "From <table>, rolled …" shows under
+//   the field.
 //   Editing the field takes the line off; a re-roll replaces the name and the line.
 //   Use this name with nothing tapped says why and fills nothing (never a disabled button).
 //   With a part unpicked, Use this name writes only the picked parts, never a dangling hyphen ("Reed", not "Reed-"),
-//   and the line under the field says what's still to roll (Design on #564).
+//   and nothing calls the other parts owed: one pick from any list is a name (Francis, 31 Dec 2026).
+//   In a table with `oneOf`, a pick in one of those lists takes away the pick in the others, never one in another list;
+//   without it, picks add up.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -34,6 +37,17 @@ const keyed = tableOf({
   },
 })!;
 const prompted = { ...keyed, id: 'prompted', rollPrompt: 'Roll d4 twice: a first half, then a second half.' };
+// Two whole-name lists, a list for anyone and a family name: one pick of the first three counts.
+const folkData = {
+  die: 'd4',
+  columns: ['Heron folk', 'Otter folk', 'Any folk', 'Family'],
+  rows: [
+    { min: 1, max: 2, cells: ['Wren', 'Brook', 'Moss', 'Reedwick'] },
+    { min: 3, max: 4, cells: ['Teal', 'Eddy', 'Fern', 'Mireford'] },
+  ],
+};
+const folk = tableOf({ packEntryId: 'folk-names', name: 'Folk names', data: { ...folkData, oneOf: ['Heron folk', 'Otter folk', 'Any folk'] } })!;
+const folkAll = tableOf({ packEntryId: 'folk-names', name: 'Folk names', data: folkData })!;
 const heron = tableOf({ packEntryId: 'heron-names', name: 'Heron first names', data: { die: 'd4', rows: [{ min: 1, max: 2, result: 'Wren' }, { min: 3, max: 4, result: 'Teal' }] } })!;
 
 function Harness({ tables }: { tables: CreationTable[] }) {
@@ -79,10 +93,11 @@ describe('Roll for a name', () => {
     expect(reed.querySelector('.option-row__range')?.textContent).toBe('1–2');
     expect(reed.textContent).not.toContain(':');
     await user.click(reed);
-    // A tap marks the row and moves to the next tab; the field is untouched until Use this name.
+    // A tap marks the row and stays on its list; the field is untouched until Use this name.
     expect(field().value).toBe('');
-    expect(within(sheet).getByText('Picked: Reed-, second half still to roll.')).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: 'Second half' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(sheet).getByText('Picked: Reed-.')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'First half' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(within(sheet).getByRole('button', { name: 'Second half' }));
     await user.click(within(sheet).getByRole('radio', { name: /^3–4 -ford/ }));
     expect(field().value).toBe('');
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
@@ -98,9 +113,9 @@ describe('Roll for a name', () => {
     let sheet = await screen.findByRole('dialog', { name: 'Marsh surnames' });
     await user.click(within(sheet).getByRole('radio', { name: /^1–2 Reed-/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
-    // Only the picked half, its seam's hyphen gone; the line says what's still to roll.
+    // Only the picked half, its seam's hyphen gone; the line names its one roll.
     expect(field().value).toBe('Reed');
-    expect(screen.getByText('From Marsh surnames, rolled 1–2, second half still to roll. Edit the field to change it.')).toBeTruthy();
+    expect(screen.getByText('From Marsh surnames, rolled 1–2. Edit the field to change it.')).toBeTruthy();
     await user.type(field(), 'y');
     expect(screen.queryByText(/^From Marsh surnames/)).toBeNull();
     // Roll for a name stays for a re-roll.
@@ -110,10 +125,10 @@ describe('Roll for a name', () => {
     await user.click(within(sheet).getByRole('radio', { name: /^3–4 Mire-/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
     expect(field().value).toBe('Mire');
-    expect(screen.getByText('From Marsh surnames, rolled 3–4, second half still to roll. Edit the field to change it.')).toBeTruthy();
+    expect(screen.getByText('From Marsh surnames, rolled 3–4. Edit the field to change it.')).toBeTruthy();
   });
 
-  it('a second half alone is written without its hyphen, and the line says the first half is still to roll', async () => {
+  it('a second half alone is written without its hyphen, and the line names its one roll', async () => {
     const user = userEvent.setup();
     render(<Harness tables={[keyed]} />);
     await user.click(screen.getByRole('button', { name: 'Roll for a name' }));
@@ -122,7 +137,77 @@ describe('Roll for a name', () => {
     await user.click(within(sheet).getByRole('radio', { name: /^3–4 -ford/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
     expect(field().value).toBe('ford');
-    expect(screen.getByText('From Marsh surnames, rolled 3–4, first half still to roll. Edit the field to change it.')).toBeTruthy();
+    expect(screen.getByText('From Marsh surnames, rolled 3–4. Edit the field to change it.')).toBeTruthy();
+  });
+
+  const openFolk = async (table: CreationTable) => {
+    const user = userEvent.setup();
+    render(<Harness tables={[table]} />);
+    await user.click(screen.getByRole('button', { name: 'Roll for a name' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Folk names' }));
+    const list = (name: string) => user.click(sheet.getByRole('button', { name }));
+    const row = (name: RegExp) => user.click(sheet.getByRole('radio', { name }));
+    return { sheet, list, row, use: () => user.click(sheet.getByRole('button', { name: 'Use this name' })) };
+  };
+
+  it('opens the lists in any order, and one pick from a list in the middle is the name', async () => {
+    const { sheet, list, row, use } = await openFolk(folk);
+    await list('Otter folk');
+    await row(/^3–4 Eddy/);
+    expect(sheet.getByRole('button', { name: 'Otter folk' }).getAttribute('aria-pressed')).toBe('true');
+    expect(sheet.getByText('Picked: Eddy.')).toBeTruthy();
+    await use();
+    expect(field().value).toBe('Eddy');
+    expect(screen.getByText('From Folk names, rolled 3–4. Edit the field to change it.')).toBeTruthy();
+  });
+
+  it('a second tap on a picked row takes the pick away', async () => {
+    const { sheet, row } = await openFolk(folk);
+    await row(/^1–2 Wren/);
+    expect(sheet.getByText('Picked: Wren.')).toBeTruthy();
+    await row(/^1–2 Wren/);
+    expect(sheet.getByText('Nothing picked yet.')).toBeTruthy();
+  });
+
+  it('with oneOf, a pick in one of its lists replaces the pick in another and keeps the family name', async () => {
+    const { sheet, list, row, use } = await openFolk(folk);
+    await list('Family');
+    await row(/^3–4 Mireford/);
+    await list('Heron folk');
+    await row(/^1–2 Wren/);
+    await list('Any folk');
+    await row(/^1–2 Moss/);
+    expect(sheet.getByText('Picked: Moss, Mireford.')).toBeTruthy();
+    await list('Heron folk');
+    expect(sheet.queryByRole('radio', { checked: true })).toBeNull();
+    await use();
+    expect(field().value).toBe('Moss Mireford');
+  });
+
+  it('with oneOf, a pick outside its lists takes nothing away', async () => {
+    const { sheet, list, row } = await openFolk(folk);
+    await row(/^1–2 Wren/);
+    await list('Family');
+    await row(/^1–2 Reedwick/);
+    expect(sheet.getByText('Picked: Wren, Reedwick.')).toBeTruthy();
+  });
+
+  it('without oneOf, picks add up', async () => {
+    const { list, row, use } = await openFolk(folkAll);
+    await list('Heron folk');
+    await row(/^1–2 Wren/);
+    await list('Otter folk');
+    await row(/^3–4 Eddy/);
+    await use();
+    expect(field().value).toBe('Wren Eddy');
+  });
+
+  it('reads oneOf as the columns it names: an unknown head is left out, and fewer than two says nothing', () => {
+    const oneOf = (value: unknown) => tableOf({ packEntryId: 'x', name: 'X', data: { ...folkData, oneOf: value } })!.oneOf;
+    expect(oneOf([' Any folk ', 'Heron folk', 'Newt folk'])).toEqual([0, 2]);
+    expect(oneOf(['Heron folk', 'Otter folk', 4])).toEqual([0, 1]);
+    expect(oneOf(['Heron folk', 'Newt folk'])).toBeUndefined();
+    expect(oneOf('Heron folk')).toBeUndefined();
   });
 
   it('Use this name with nothing tapped says why and fills nothing', async () => {

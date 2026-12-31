@@ -14,6 +14,7 @@ import {
   bankOf,
   canLower,
   canRaise,
+  keptByClass,
   keptLine,
   classFit,
   classHeadings,
@@ -223,6 +224,13 @@ describe('fit lines (cr-10), continued', () => {
     expect(parts.at(-2)?.text).not.toBe(', ');
   });
 
+  // Purpose (#2396): the line after the warning starts with its own words ("MUS 8"), not with a comma.
+  it('no comma starts the line after the special-approval warning', () => {
+    const short = entry({ id: 'fen-cook', name: 'Fen cook', primeRequisites: ['MUS'], requirements: { MUS: 9 } });
+    const parts = classFit(short, null, null, { MUS: 8 }, rules, label).parts;
+    expect(parts.map((p) => p.text).slice(2, 4)).toEqual(["Needs the GM's special approval", 'MUS 8']);
+  });
+
   // Purpose (F49, dec-1c): a class only the method closes says the method's reason on the review and the GM's card,
   // never that it "isn't open to" a kindred, even with a kindred picked.
   it('a class the method closes is worded with the method’s reason, not a kindred’s', () => {
@@ -245,9 +253,12 @@ describe('fit lines (cr-10), continued', () => {
     expect(fit.parts.some((p) => p.strong && p.text === '8')).toBe(true);
   });
 
-  it('Next on a pick step: nothing picked (with or without Decide later); an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
-    expect(pickProblem('race', null, true)).toBe('Pick a race, or Decide later');
-    expect(pickProblem('class', null, false)).toBe('Pick a class first.');
+  // Purpose (crs-13): the line names the step by its own title, the pack's word, with the right article.
+  it('Next on a pick step: nothing picked (with or without Decide later), in the step’s own word; an unmet pick goes on, flagged (ruled 2026-11-02)', () => {
+    expect(pickProblem('Race', null, true)).toBe('Pick a race, or Decide later');
+    expect(pickProblem('Class', null, false)).toBe('Pick a class first.');
+    expect(pickProblem('Kindred', null, false)).toBe('Pick a kindred first.');
+    expect(pickProblem('Ancestry', null, false)).toBe('Pick an ancestry first.');
     expect(pickProblem('race', { fit: requirementFit(stoneKin, { GRT: 8 }, label) }, false)).toBeNull();
     expect(specialApprovalOf('race', stoneKin, requirementFit(stoneKin, { GRT: 8 }, label))).toEqual({ step: 'race', entryId: 'stone-kin', name: 'Stone kin', requirement: 'Stone kin needs GRT 9, you have 8' });
     expect(specialApprovalOf('race', bogFolk, requirementFit(bogFolk, { NIM: 9 }, label))).toBeNull();
@@ -339,9 +350,21 @@ describe('the ability adjustment (cr-11)', () => {
     const named = { ...rule, lowerable: ['WIT', 'LORE'] };
     const t = tradeableScores(named, keys, warden, label);
     expect(t.kept).toEqual(['NIM', 'GRT', 'CHARM']);
-    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules');
-    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules');
+    expect(keptLine(t.kept, label)).toBe('NIM, GRT and CHARM stay as rolled in these rules, so they aren’t shown here');
+    expect(keptLine(['GRT'], label)).toBe('GRT stays as rolled in these rules, so it isn’t shown here');
     expect(keptLine([], label)).toBe('');
+  });
+
+  // Purpose (#2500): of the kept scores, the ones this class alone may not lower are told apart from the ones the
+  // setting's list leaves out for everyone.
+  it("tells a class's own kept scores from the ones no class may lower", () => {
+    const keys = Object.keys(base);
+    const own = { ...rule, classExceptions: [{ classId: 'lantern-warden', cannotLower: ['GRT', 'NIM'] }] };
+    const kept = (r: typeof rule, klass: typeof warden) => keptByClass(r, tradeableScores(r, keys, klass, label).kept, klass);
+    expect(kept(own, warden)).toEqual(['NIM', 'GRT']);
+    expect(kept(own, witch)).toEqual([]);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE', 'GRT'] }, warden)).toEqual(['GRT']);
+    expect(kept({ ...own, lowerable: ['WIT', 'LORE'] }, warden)).toEqual([]);
   });
 
   it('the step exists only with the rule as data, a raisable prime and a lowerable score above the floor', () => {

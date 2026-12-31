@@ -8416,7 +8416,11 @@ export function createFakeDb(): FakeWorld {
           unread.push(...((await read(messagesRead().is('read_at', null).eq('from_gm', fromGm).order('created_at', { ascending: false }).limit(500))) as Row[]));
         }
         parts.messages = [...newest, ...unread.filter((m) => !newest.some((n) => n.id === m.id))].sort((a, b) => (String(a.created_at) < String(b.created_at) ? -1 : 1));
-        parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
+        // Only the columns the real part sends (private.scene_part_actors): a stand-in row is whole, whatever is selected,
+        // so a reader that wants one more column (the portrait) would pass here and fail on the real database.
+        const actorColumns = ['id', 'campaign_id', 'name', 'kind', 'owner_type', 'owner_user_id', 'approval', 'status'];
+        const actorRows = (await read(db.from('actors').select(actorColumns.join(', ')).eq('campaign_id', id).order('name'))) as Row[];
+        parts.actors = actorRows.map((row) => Object.fromEntries(actorColumns.map((column) => [column, row[column]])));
         parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
         const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
         parts.inventory_lines = lines;
