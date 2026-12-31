@@ -1,6 +1,7 @@
 // The request counter's app and its quiet (ticket #739; scripts/perf-run.mjs): the production build it serves, and
 // when a device, or all of them, has gone quiet.
 import { resolve } from 'node:path';
+import { WHOLE_WAIT } from '../src/core/storeFirst.ts';
 
 /** Where the counter builds its own copy of the app (never dist/, which the deploy and the layout job use). */
 export const APP_DIR = 'test-results/perf-app';
@@ -27,6 +28,13 @@ export async function startApp(project, fail) {
   }
   return { url, stop: () => server.close() };
 }
+
+/**
+ * Quiet: nothing in flight and nothing new for this long. Longer than the
+ * longest random wait after a small read: with 1.5 s, a whole read that waited longer counted in the next step (PR 2747).
+ * The tabs' wait for another character's change (`OTHERS_WAIT`, 20 to 40 s) is not covered: only the others step starts it.
+ */
+export const QUIET_MS = WHOLE_WAIT.most + 500;
 
 /**
  * Which requests are in flight and when the last one started or ended, in all and per device: quiet (in all, or for
