@@ -11,6 +11,8 @@
 //   * the same line tops the GM's view of Wren's sheet, and opens the same pop-up;
 //   * it tops the full sheet View sheet opens for a character sent back or waiting (#450; frame 60-8), one row a piece;
 //   * when the read throws, the toast says nothing changed and the button works again (cs-22);
+//   * when the save and the reads fail together, the line, the pop-up and the message stay; after a save that worked the
+//     lines go, though the characters can't be read again; a piece never allowed is turned on too;
 //   * on a retired campaign the button stays and says why, changing nothing;
 //   * Ola, Wren's player, sees no such line on her screen (pt-13 stands).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -198,6 +200,64 @@ describe("the GM's flag on the Players page (56-4)", () => {
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+  });
+
+  /** From now on these tables answer nothing: the connection dropped (the database library gives an error, not a throw). */
+  function dropConnection(...tables: string[]) {
+    const from = world.db.from.bind(world.db);
+    const answer: unknown = new Proxy(() => undefined, {
+      get: (_, key) => (key === 'then' ? (done: (result: unknown) => void) => done({ data: null, error: { message: 'Load failed', code: '', details: '', hint: '' } }) : () => answer),
+    });
+    return vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (tables.includes(table) ? answer : from(table as never))) as unknown as typeof world.db.from);
+  }
+
+  // Purpose: when a save fails and the flag's own reads fail after it (what the characters hold, their play rows), the
+  // line, the pop-up and the message that says why stay; they never go as if the piece were back on.
+  it('keeps the line and says why when the save and then the reads fail', async () => {
+    await campaignWithAshKinOff();
+    const user = await openPlayers();
+    await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
+    // The page's first reads have all ended, so the read below is a new one.
+    await new Promise((done) => setTimeout(done, 100));
+    const spy = dropConnection('campaign_packs', 'character_play', 'inventory_lines');
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    expect((await screen.findByText(/Load failed/)).closest('.button-tip')).toBeTruthy();
+    const readsBefore = spy.mock.calls.filter(([table]) => (table as string) === 'inventory_lines').length;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(spy.mock.calls.filter(([table]) => (table as string) === 'inventory_lines').length).toBeGreaterThan(readsBefore));
+    // Long enough for the read that failed to have taken the line away.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.getByText(/Load failed/).closest('.button-tip')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' })).toBeTruthy();
+    spy.mockRestore();
+    expect(stored()['$pick:ash-kin']).toBe('off');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+  });
+
+  // Purpose: the save worked but the characters can't be read again: the lines go all the same, as the piece is on.
+  it('takes the lines away after a save though the characters cannot be read again', async () => {
+    await campaignWithAshKinOff();
+    const user = await openPlayers();
+    await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
+    const spy = dropConnection('actors', 'character_play', 'inventory_lines');
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: LINE })).toHaveLength(0));
+    spy.mockRestore();
+  });
+
+  // Purpose: a kindred never allowed, so with nothing stored for it, is turned on by the same button; its pop-up gives no date.
+  it('turns on a piece the campaign never allowed', async () => {
+    await campaignWithAshKinOff(false);
+    world.tables.campaign_packs.find((l) => l.id === 'link-zine')!.option_choices = { '$pick:heron-folk': 'on' };
+    const user = await openPlayers();
+    await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
+    expect(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' }).textContent).not.toContain('Switched off');
+    await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
+    await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: LINE })).toHaveLength(0));
   });
 
   // Purpose: on a retired campaign the button stays tappable and says why, in the pop-up from the button; nothing changes.
