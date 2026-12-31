@@ -4,3 +4,4 @@
 - 2026-12-31 — [expedition] Secret results of a trip open when all who went are in a town; a new level waits for the first dawn in the town; a renamed place keeps its old name for one who stayed until the group is back (twn-90) — Francis: the three rules stay as built.
 - 2026-12-31 — [ui] The town's list of our own choices stays as built; its gaps wait until the town is live, #2751 (twn-91) — Francis: yes to all.
 - 2026-12-31 — [ui] When the setting can't be read, the GM's Shops and Services say so, with Try again — before, the list kept its grey rows and said nothing.
+- 2026-12-31 — [ui] The 15 looks changed by the repairs after the last review stay as pictured (twn-92) — Francis: yes to all 15, the looks only.
