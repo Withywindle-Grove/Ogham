@@ -1324,7 +1324,7 @@ function CreateCharacterSteps({
     if (exceptions) parts.unshift(exceptions);
     return {
       parts,
-      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
+      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'spells' && spellPlan ? spellsTitle(rs, spellPlan) : id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
       problem: firstProblem(checks),
     };
   };

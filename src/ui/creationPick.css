@@ -67,6 +67,13 @@
   gap: var(--space-2);
 }
 
+/* A tile with its name and Pick alone, taller for a name of two lines, its own or its neighbour's: both stand in the
+   middle. */
+.pick-row--lines > .pick-row__top:only-child {
+  flex: 1 1 auto;
+  align-items: center;
+}
+
 .pick-row--takes .pick-row__top {
   flex-wrap: wrap;
 }
@@ -126,7 +133,7 @@
   box-shadow: none;
 }
 
-/* Rows to pick in two columns on a tablet, one while an entry is open beside them (106-1), in a pop-up and on a phone.
+/* Rows to pick in two columns on a tablet, one while an entry is open beside them (106-1), in a pop-up (but for creation's spell tiles, creationWho.css) and on a phone.
    What is not a row (the heading, a search, a fold, a line of words) takes the whole width. */
 .pick-rows:has(> :is(.pick-row, .other-row)) {
   display: grid;

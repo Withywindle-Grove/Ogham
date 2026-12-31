@@ -63,13 +63,13 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
   return <ExpertisePicker title={choice.name} level={level} setup={pickers.expertise.setup} saved={pickers.expertise.saved} chosen={picks.expertise ?? pickers.expertise.saved} onDone={(points) => onPicks({ ...picks, expertise: points })} onClose={onClose} />;
 }
 
-/** The picker's pop-up: the body, the hint (null or empty: none, and Done fills the foot), and Done (its own accent). */
+/** The picker's pop-up: the body, the hint (null: none, and Done fills the foot; empty keeps its place, so Done does not change its width as words come and go), and Done (its own accent). */
 function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
     <Dialog label={title} onClose={onClose}>
       {body}
       <div className="dialog__actions">
-        {hint && <span className="level-up__foot-say">{hint}</span>}
+        {hint != null && <span className="level-up__foot-say">{hint}</span>}
         <button type="button" className="button-primary" onClick={onDone}>
           Done
         </button>

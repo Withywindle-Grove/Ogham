@@ -231,6 +231,16 @@ describe('First spells put off, from To finish (#2577)', () => {
     await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'marsh-light']));
   });
 
+  // Purpose: Done with nothing changed writes no book (the log would say that it changed), and still takes the line off.
+  it('takes the line off without writing a book that did not change', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: ['dim-lamp', 'fog-bell'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    await user.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
+    expect(world.tables.events.filter((e) => e.type === 'creation.spellBook.set')).toEqual([]);
+  });
+
   // Purpose: with a spell list picked at creation its spells are offered, and no list to change: the list is the GM's.
   it('offers no spell list to change', async () => {
     const user = await sedge({ caster: true, replaces: true, book: [], later: true, lists: 'picked' });
