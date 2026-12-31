@@ -15,7 +15,7 @@
 //     lines go, though the characters can't be read again; a piece never allowed is turned on too;
 //   * on a retired campaign the button stays and says why, changing nothing;
 //   * Ola, Wren's player, sees no such line on her screen (pt-13 stands).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -25,8 +25,10 @@ import { dayMonth } from '../modules/library/switchedOffFlags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
-import { forgetCampaignSetting } from './campaignSetting.ts';
+import { loadUsesWorld } from '../modules/library/pieceUsers.ts';
+import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
+import { useSwitchedOffFlags } from './SwitchedOffFlag.tsx';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -211,22 +213,22 @@ describe("the GM's flag on the Players page (56-4)", () => {
     return vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (tables.includes(table) ? answer : from(table as never))) as unknown as typeof world.db.from);
   }
 
+  /** Until the flag's reads sent before this have ended: the same reads, sent after them, have answered. */
+  const flagsReadEnded = () => act(async () => void (await Promise.all([loadUsesWorld(world.db, campaignId), loadCommandLog(world.db, campaignId, 'rules.setOptions')])));
+
   // Purpose: when a save fails and the flag's own reads fail after it (what the characters hold, their play rows), the
   // line, the pop-up and the message that says why stay; they never go as if the piece were back on.
   it('keeps the line and says why when the save and then the reads fail', async () => {
     await campaignWithAshKinOff();
     const user = await openPlayers();
     await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
-    // The page's first reads have all ended, so the read below is a new one.
-    await new Promise((done) => setTimeout(done, 100));
     const spy = dropConnection('campaign_packs', 'character_play', 'inventory_lines');
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
     expect((await screen.findByText(/Load failed/)).closest('.button-tip')).toBeTruthy();
     const readsBefore = spy.mock.calls.filter(([table]) => (table as string) === 'inventory_lines').length;
     window.dispatchEvent(new Event('focus'));
     await waitFor(() => expect(spy.mock.calls.filter(([table]) => (table as string) === 'inventory_lines').length).toBeGreaterThan(readsBefore));
-    // Long enough for the read that failed to have taken the line away.
-    await new Promise((done) => setTimeout(done, 50));
+    await flagsReadEnded();
     expect(screen.getByText(/Load failed/).closest('.button-tip')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Ash-kin is off in this campaign' })).toBeTruthy();
     spy.mockRestore();
@@ -241,10 +243,30 @@ describe("the GM's flag on the Players page (56-4)", () => {
     await campaignWithAshKinOff();
     const user = await openPlayers();
     await user.click(await within(rowOf('Wren')).findByRole('button', { name: LINE }));
-    const spy = dropConnection('actors', 'character_play', 'inventory_lines');
+    const spy = dropConnection('character_play', 'inventory_lines');
     await user.click(screen.getByRole('button', { name: 'Turn Ash-kin back on' }));
     await waitFor(() => expect(stored()['$pick:ash-kin']).toBe('on'));
     await waitFor(() => expect(screen.queryAllByRole('button', { name: LINE })).toHaveLength(0));
+    // The rows themselves are still there: the lines went, not the list.
+    expect(rowOf('Wren')).toBeTruthy();
+    expect(rowOf('Brannoch')).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  // Purpose: each read the flag needs, failing alone after a good one, changes nothing it says: the characters' things,
+  // the campaign's rules (a failed read gives no setting), and the log, whose date the open pop-up shows.
+  it.each(['inventory_lines', 'rules', 'events'])('keeps the last good flags when a later read of %s fails', async (failing) => {
+    await campaignWithAshKinOff();
+    const setting = await loadCampaignSetting(world.db, gm, campaignId);
+    const { result, rerender } = renderHook(({ now, version }) => useSwitchedOffFlags(world.db, campaignId, now, version), { initialProps: { now: setting, version: 0 } });
+    await waitFor(() => expect(result.current?.pieces.map((p) => p.name)).toEqual(['Ash-kin']));
+    const good = result.current!;
+    expect(good.events).toHaveLength(1);
+    const spy = dropConnection(failing);
+    rerender({ now: failing === 'rules' ? null : setting, version: 1 });
+    await flagsReadEnded();
+    expect(result.current?.pieces).toEqual(good.pieces);
+    expect(result.current?.events).toEqual(good.events);
     spy.mockRestore();
   });
 

@@ -40,42 +40,36 @@ export interface SwitchedOffFlags {
   events: LogEvent[] | null;
 }
 
-/** The last good reads the flags are worked out from, and the campaign they are of. */
-interface LastRead {
-  campaignId: string;
-  setting: CampaignSetting | null;
-  uses: { world: UsesWorld; events: LogEvent[] | null } | null;
-}
-
 /**
  * The campaign's switched-off pieces in use, as the GM reads them: read only when a supplement (a pack with parts or
  * groups) is attached, again whenever `setting` or `version` changes. Null until read (no line shows). A later read
  * that fails keeps the last good one: a line that went then would read as a piece turned back on, and would take the
- * pop-up and its reason for a failed save with it (#2740).
+ * pop-up and its reason for a failed save with it (#2740). One campaign for as long as its screen is up (`SignedIn` keys
+ * the campaign's screens by its id).
  */
 export function useSwitchedOffFlags(db: Db, campaignId: string, setting: CampaignSetting | null, version: number): SwitchedOffFlags | null {
-  const [last, setLast] = useState<LastRead>({ campaignId, setting, uses: null });
-  // Kept while drawing, so no draw misses a new setting or shows another campaign's flags.
-  if (last.campaignId !== campaignId) setLast({ campaignId, setting, uses: null });
-  else if (setting && last.setting !== setting) setLast({ ...last, setting });
+  // The last good reads: the setting (null when its read failed), and who uses what with the switch-off log.
+  const [lastSetting, setLastSetting] = useState(setting);
+  const [uses, setUses] = useState<{ world: UsesWorld; events: LogEvent[] | null } | null>(null);
+  if (setting && lastSetting !== setting) setLastSetting(setting);
   const any = setting?.packs.some((p) => p.parts || p.groups) ?? false;
   useEffect(() => {
     if (!setting || !any) return;
     let current = true;
     void Promise.all([loadUsesWorld(db, campaignId), loadCommandLog(db, campaignId, 'rules.setOptions')]).then(([world, events]) => {
       if (!current || !world) return;
-      setLast((was) => (was.campaignId === campaignId ? { ...was, uses: { world, events } } : was));
+      setUses((was) => ({ world, events: events ?? was?.events ?? null }));
     });
     return () => {
       current = false;
     };
   }, [db, campaignId, setting, any, version]);
   return useMemo(() => {
-    if (last.campaignId !== campaignId || !last.setting || !last.uses) return null;
+    if (!lastSetting || !uses) return null;
     // A member in a required pack's group (cl-2) is flagged, and named in that list, as the setting's own are.
-    const links = withRequiredGroups(last.setting.packs).filter((p) => p.parts || p.groups);
-    return { pieces: offPiecesInUse(links, last.setting.all, last.uses.world), links, entries: last.setting.all, events: last.uses.events };
-  }, [last, campaignId]);
+    const links = withRequiredGroups(lastSetting.packs).filter((p) => p.parts || p.groups);
+    return { pieces: offPiecesInUse(links, lastSetting.all, uses.world), links, entries: lastSetting.all, events: uses.events };
+  }, [lastSetting, uses]);
 }
 
 /**
