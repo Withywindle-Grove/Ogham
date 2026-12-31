@@ -20,8 +20,9 @@ import { TownList } from './TownList.tsx';
 import { alreadyThere, TOGETHER, useTownMover, type TownCircles, type TownPerson } from './TownMap.tsx';
 import { offersAt, townLists } from './townOffers.ts';
 import { goersOf, useTownPicks } from './townPicks.ts';
-import { GreyTiles, TOWN_LIST_WORDS, TownListTiles } from './TownTiles.tsx';
+import { GreyTiles, TOWN_LIST_WORDS, TownListTiles, TownUnread } from './TownTiles.tsx';
 import type { useGmTownMap } from './useGmTownMap.tsx';
+import { useGroupSpot } from './useGroupSpot.ts';
 
 type Explain = ReturnType<typeof useBlockedSheet>['explain'];
 
@@ -52,6 +53,7 @@ interface TownTradeProps {
   ready?: (button: Element, kind: CounterKind) => Promise<boolean>;
   circles: TownCircles;
   eyeOf?: (row: TownListRow) => ReactNode;
+  note?: ReactNode;
   moving: boolean;
   /** Whether they went. */
   onMove: (row: TownListRow, button: Element) => Promise<boolean>;
@@ -59,7 +61,7 @@ interface TownTradeProps {
   explain: Explain;
 }
 
-function TownTrade({ lists, unread, at, player = false, opens, counter, ready, circles, eyeOf, moving, onMove, onList, explain }: TownTradeProps) {
+function TownTrade({ lists, unread, at, player = false, opens, counter, ready, circles, eyeOf, note, moving, onMove, onList, explain }: TownTradeProps) {
   const [list, setList] = useState<TownListKind | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
   const drawn = (which: TownListKind) => lists && lists[which].filter((row) => !row.common || opens[row.common.counter]);
@@ -101,6 +103,7 @@ function TownTrade({ lists, unread, at, player = false, opens, counter, ready, c
               unread={unread}
               circles={circles}
               eyeOf={eyeOf}
+              note={note}
               moving={moving}
               onMove={(row, button) => void onMove(row, button).then((went) => went && setList(null))}
               onCommon={(row, button) => row.common && void open({ kind: row.common.counter, key: row.key, name: row.name }, button)}
@@ -120,6 +123,8 @@ export interface PlayersTownTradeProps {
   campaignId: string;
   /** The town's place in the campaign; null on an expedition, where the party moves as one. */
   townId: string | null;
+  /** On an expedition with the party at a place of the town: its name, as this player was sent it. */
+  stands: string | null;
   /** The names this player was sent; null: not read yet. */
   names: readonly TownName[] | null;
   unread: (() => void) | null;
@@ -136,13 +141,15 @@ export interface PlayersTownTradeProps {
   explain: Explain;
 }
 
-export function PlayersTownTrade({ db, user, campaignId, townId, names, unread, rules, lifestyle, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
+export function PlayersTownTrade({ db, user, campaignId, townId, stands, names, unread, rules, lifestyle, people, reader, asPlayer, character, explain }: PlayersTownTradeProps) {
   const picks = useTownPicks(reader, campaignId, townId ?? '');
   const mover = useTownMover({ db, user, campaignId, picks, explain });
   const isOwn = (person: TownPerson) => person.ownerUserId === reader;
   const own = people.filter(isOwn);
   const at = people.find((person) => person.id === character.id)?.at ?? null;
   const here = at === null ? undefined : names?.find((name) => name.key === at);
+  // On an expedition nobody has a place of their own: the group's is theirs.
+  const group = useGroupSpot(db, { campaignId, who: character.id, place: stands, names, asPlayer });
   const move = async (row: TownListRow, button: Element) => {
     const goers = goersOf(own, picks.picked);
     if (townId === null) explain(TOGETHER.title, TOGETHER.why, button);
@@ -150,12 +157,14 @@ export function PlayersTownTrade({ db, user, campaignId, townId, names, unread, 
     else return mover.move(goers, row.key, button);
     return false;
   };
+  if (group.failed) return <TownUnread onRetry={group.again} />;
+  if (group.spot === undefined) return <GreyTiles />;
   return (
     <TownTrade
       player
       lists={names && withLifestyle(playersLists(names, rules), lifestyle)}
       unread={unread}
-      at={at === null ? null : { key: at, name: here?.name ?? '', offers: [...(here?.shop ? (['shop'] as const) : []), ...(here?.service ? (['service'] as const) : []), ...(here?.lodging ? (['lodging'] as const) : [])] }}
+      at={at === null ? group.spot : { key: at, name: here?.name ?? '', offers: [...(here?.shop ? (['shop'] as const) : []), ...(here?.service ? (['service'] as const) : []), ...(here?.lodging ? (['lodging'] as const) : [])] }}
       opens={PLAYERS_COUNTERS}
       counter={({ kind, key, name }, onClose) => PLAYERS_COUNTERS[kind]?.({ db, user, campaign: { id: campaignId, name: '' }, townId: townId ?? '', key, name, character, asPlayer, onClose })}
       circles={{ db, campaignId, people, picks, mayPick: (person) => own.length > 1 && isOwn(person), isOwn }}
@@ -207,6 +216,7 @@ export function GmTownTrade({ db, user, campaign, read, packPlaces, town, common
       counter={({ kind, key, name }, onClose) => GMS_COUNTERS[kind]?.({ db, user, campaign, townId, key, name, place: at && { id: placeId, packId: at.packId, entryId: at.entryId }, makePlace, onClose })}
       circles={parts.circles}
       eyeOf={(row) => row.common?.kind !== 'lifestyle' && parts.eyeOf(row)}
+      note={parts.note}
       moving={parts.moving}
       onMove={(row, button) => parts.goTo(row.key, button)}
       onList={parts.onEyes}

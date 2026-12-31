@@ -62,7 +62,7 @@ import { addLevelGrid, loadLevelForPlayers, placeParty, stepParty } from '../../
 import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
 import { meetEncounter, queueEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
-import { recordCheck, showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
+import { recordCheck, revealCheck, showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { doorsToSend, sendDoors } from '../../src/modules/expedition/levelDoors.ts';
 import { addNote } from '../../src/core/notes.ts';
@@ -219,6 +219,10 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   170: { what: 'who was surprised in that fight, by the name of the other side (#2278)', told: ['A'], tells: 'table events, column after', gm: 'table encounter_answers, column other_name' },
   171: { what: "that fight's XP (#2278)", told: ['A'], tells: 'table party_xp_lines, column what', gm: 'table party_xp_lines, column what' },
   172: { what: 'the creature that they fight (#2278)', told: [], gm: 'table waiting_encounters, column pieces' },
+  // The town's checks of the setting's rules (#2277), and a check of the town that the GM shows by hand for that fight.
+  173: { what: "the name of a check that the setting's rules bring to every town (#2277)", told: [], gm: 'table library_entry_secrets, column data' },
+  174: { what: 'the table that such a check rolls on (#2277)', told: [], gm: 'table library_entry_secrets, column data' },
+  175: { what: 'the name of a hit in the town that the GM showed by hand, for those in its encounter (#2278)', told: ['A'], tells: 'table check_results, column name', gm: 'table check_results, column name' },
   // How Wren lives in a town (#2275). A way's own name is a rule that both players read, so the pick and the day have a
   // name of their own here, as after an Update of the pack.
   118: { what: 'a way of living that the pack keeps for the GM (#2275)', told: [], gm: 'table library_entry_secrets, column data' },
@@ -549,7 +553,7 @@ function laterPack(updated: boolean) {
       ...(updated
         ? {
             rulesSets: [
-              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { storedPlaces: [{ name: 'The strongbox', kind: 'bank' }], lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
+              { id: 'cn-rules', name: 'Market rules', betweenAdventures: { coinChanging: true, checks: [{ id: 'cn-fog', name: `Fog over ${mark(173)}`, chance: { die: 'd6', on: [1] }, onHit: { tableId: `cn-${idMark(174)}` } }] }, settlement: { services: [{ id: 'cn-scales', name: 'The scales', kind: 'change' }] }, downtime: { storedPlaces: [{ name: 'The strongbox', kind: 'bank' }], lifestyles: [{ name: 'Reedward', rate: { heron: 1 } }] } },
               {
                 id: 'cn-rules-kept', name: 'More market rules', extends: 'cn-rules', gmOnly: ['settlement', 'downtime', 'betweenAdventures'],
                 betweenAdventures: { fullDayRest: { heal: '1d4', text: `Lie still by the ${mark(126)} fire.` } },
@@ -793,6 +797,9 @@ export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools
   const lamps = await gm(recordCheck, { campaignId, record: { checkKey: `town:${market}:cn-lamps`, name: 'Lamps out', source: 'location', outcome: 'hit', modifiers: [], secret: true } });
   await gm(queueEncounter, { campaignId, result: lamps, who: [wren.id] });
   await gm(showCheckWords, { campaignId, resultId: lamps.id, words: `Knives and ${mark(169)}` });
+  const seen = await gm(recordCheck, { campaignId, record: { checkKey: `town:${market}:cn-fog`, name: `Fog by ${mark(175)}`, source: 'location', outcome: 'hit', modifiers: [], secret: true } });
+  await gm(queueEncounter, { campaignId, result: seen, who: [wren.id] });
+  await gm(revealCheck, { campaignId, result: seen });
   const brawl = await gm(meetEncounter, { campaignId, placeId: market, pieces: [{ statBlockId: `cn-${idMark(172)}`, count: 2 }], who: [wren.id] });
   await gm(answerSurprise, { campaignId, encounterId: brawl.id, run: 1, otherName: `Thief ${mark(170)}`, answer: 'others' });
   await gm(addToPartyXp, { campaignId, source: 'other', amount: 5, what: `Thief ${mark(171)}`, from: { kind: ENCOUNTER_FROM, ref: brawl.id } });

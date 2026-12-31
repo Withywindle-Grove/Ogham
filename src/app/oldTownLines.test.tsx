@@ -63,7 +63,7 @@ async function inTown(town: Record<string, unknown> = {}) {
 
 // Purpose (TW1d, hx-2): Hide all is one line of the Log, and its one Undo brings back every place that it hid, and none
 // that was hidden before.
-it("hides what players see, leftovers included, with no toast; the log's one Undo brings them back", async () => {
+it("hides what players see, leftovers included, as one line of the log, whose Undo brings them back", async () => {
   const town = await inTown({
     'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown: true, open: true },
     'lodging:a common lodging': { name: 'A common lodging', kind: 'lodging', shown: true, open: true },

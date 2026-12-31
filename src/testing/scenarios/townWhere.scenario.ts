@@ -156,6 +156,25 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "a place with its eye shut, where a player's character stands, is named to that player no more once the character is no longer in play; the one that the GM's move named stays named",
+    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102001620_town_last_repairs.sql' },
+    async run(ctx) {
+      for (const status of ['dead', 'retired'] as const) {
+        const m = await inTown(ctx);
+        const knows = async (who: Who) => leaksIn(await everyTownRead(ctx, who, m), [SMITHY.name, CHAPEL.name]);
+        await go(ctx, 'gm', m, [m.h.ash], CHAPEL);
+        await eye(ctx, m, SMITHY, true);
+        await go(ctx, 'playerA', m, [m.h.wren], SMITHY);
+        await eye(ctx, m, SMITHY, false);
+        // Each has another character in play, or the player would read no town at all.
+        for (const owner of ['playerA', 'playerB'] as const) await ctx.build.character(m.h.campaign, { owner, name: 'Rook' });
+        expect([await knows('playerA'), await knows('playerB')], `in play (${ctx.side})`).toEqual([[SMITHY.name], [CHAPEL.name]]);
+        for (const c of [m.h.wren, m.h.ash]) await ctx.read('gm', async (db) => expect((await db.from('actors').update({ status }).eq('id', c.id).select('id')).error).toBeNull());
+        expect([await knows('playerA'), await knows('playerB')], `${status} (${ctx.side})`).toEqual([[], [CHAPEL.name]]);
+      }
+    },
+  },
+  {
     says: "a common shop of the setting is named to every player, and is no place a character can be at",
     mirrors: mirrors('public.move_in_town'),
     async run(ctx) {

@@ -15,8 +15,11 @@ import { GmServiceAnswer } from '../app/GmServiceAnswer.tsx';
 import { GmTownServices } from '../app/GmTownServices.tsx';
 import { GmNoticesProvider, GmNoticeTiles } from '../app/gmNotices.tsx';
 import { TownServices } from '../app/TownServices.tsx';
-import type { CurrentUser } from '../core/commands.ts';
+import { registry } from '../app/services.ts';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
+import { readableEntryAtHand } from '../modules/expedition/placePlay.ts';
 import { loadGmServiceAsks, type GmServiceAsk } from '../modules/requests/townServiceAsks.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
@@ -81,6 +84,11 @@ export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam,
   const user = { id: gm ?? sam, roles: { [campaignId]: gm ? 'gm' : 'player' } } as CurrentUser;
   const onClose = () => setOpen(false);
   const place = placeKey === SCRIBE ? { id: null, packId: 'pack-eel-market', entryId: 'ink-house' } : null;
+  // As the town's page makes it (GmTownPage.tsx).
+  const makePlace = async (): Promise<CommandResult<{ id: string }>> => {
+    const entry = place && (await readableEntryAtHand(db, { userId: user.id, campaignId }, place.packId, place.entryId));
+    return entry ? runCommand(registry, db, user, placeFromPack, { campaignId, entry }) : { ok: false, reason: 'failed', message: 'Couldn’t read the place.' };
+  };
   return (
     <ToastHost>
       <BookToasts>
@@ -98,7 +106,7 @@ export function TownServicesScene({ db, campaignId, townId, placeKey, wren, sam,
                     <GmLeftItemNotices db={db} user={user} campaignId={campaignId} townId={townId} active coins={COIN_NAMES} />
                   </GmNoticesProvider>
                 )}
-                {open && gm && !notices && <GmTownServices db={db} user={user} campaignId={campaignId} townId={townId} at={{ key: placeKey, name: place ? '7. The Ink House' : 'Bone reading', place }} onClose={onClose} />}
+                {open && gm && !notices && <GmTownServices db={db} user={user} campaignId={campaignId} townId={townId} at={{ key: placeKey, name: place ? '7. The Ink House' : 'Bone reading', place }} makePlace={makePlace} onClose={onClose} />}
                 {gm && asked && <FirstAnswer db={db} user={user} campaignId={campaignId} />}
                 {open && !gm && <TownServices db={db} user={user} campaignId={campaignId} townId={townId} placeKey={placeKey} character={{ id: wren, campaignId, ownerUserId: sam }} onClose={onClose} />}
               </main>

@@ -8,7 +8,8 @@ import type { Db } from '../core/supabase.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { loadGmServiceAsks } from '../modules/requests/townServiceAsks.ts';
-import { ANSWER_WORDS } from './askWords.ts';
+import { ANSWER_WORDS, askName } from './askWords.ts';
+import { AskWaits } from './AskWaits.tsx';
 import { useVersionOf } from './campaignLog.tsx';
 import { someone } from './GmLeftItem.tsx';
 import { GmNoticeSource, type GmNotice } from './gmNotices.tsx';
@@ -17,8 +18,8 @@ import { useLiveRead } from './liveRead.ts';
 
 const asRead = <T,>(read: T) => read;
 
-/** `active`: the GM's Scene shows. */
-export function GmServiceAskNotices({ db, user, campaignId, active, setting }: { db: Db; user: CurrentUser; campaignId: string; active: boolean; setting: CampaignSetting | null }) {
+/** `active`: the GM's Scene shows. `unread`: the setting got no answer; reads it again. */
+export function GmServiceAskNotices({ db, user, campaignId, active, setting, unread = null }: { db: Db; user: CurrentUser; campaignId: string; active: boolean; setting: CampaignSetting | null; unread?: (() => void) | null }) {
   const load = useCallback(async () => {
     const asks = await loadGmServiceAsks(db, campaignId);
     // The party's names only for an ask that waits: the GM's Scene opens with this read in every campaign (perf:count).
@@ -46,6 +47,7 @@ export function GmServiceAskNotices({ db, user, campaignId, active, setting }: {
   return (
     <>
       <GmNoticeSource source="serviceAsk" notices={notices} />
+      {active && !setting && ask && <AskWaits title={askName(ask)} unread={unread} onClose={() => setOpened(null)} />}
       {active && setting && ask && <GmServiceAnswer key={ask.id} db={db} user={user} campaignId={campaignId} ask={ask} who={someone(party, ask.actorId)} coins={denominationsOf(setting.rulesSets)} onClose={() => setOpened(null)} />}
     </>
   );

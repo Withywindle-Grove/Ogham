@@ -128,6 +128,14 @@ describe('the Encounter tile of a town', () => {
     expect(sheet.getByRole('switch', { name: 'Encounter checks' })).toBeTruthy();
   });
 
+  // Purpose (the last review, 26): a table that no pack here has is told by its check's name, never by the pack's id.
+  it('says by the check’s name that its table is missing', async () => {
+    const user = await openTown({ own: { ...OWN, tableId: 'lost-table' } });
+    const sheet = await openPopUp(user);
+    expect(await sheet.findByText('Trouble on the quay: its table isn’t in your setting rules.')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('lost-table');
+  });
+
   // Purpose (TWN13): the roll ends the glow, the encounter waits, and Undo takes both back.
   it('records the row that the GM taps, and Undo lights the tile again', async () => {
     const user = await openTown();

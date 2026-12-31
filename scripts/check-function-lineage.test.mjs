@@ -415,10 +415,10 @@ describe('the stand-in mirrors check', () => {
   // #2438's one; #2432's one; #2462's two; the four of #1863; #1977's one; #1550's one; the three of #1858 and #2129;
   // #2619's one; and the town's: the four of #2243, the two of #2244, the nine of #2257, the thirteen of #2245, the six of #2247, the ten of #2259, the two of #2251, the seven of #2266, the eleven of #2269, the eight of #2264, the eight of #2270, the thirteen of #2271, the seventeen of #2275, the eleven of #2265, the three of #2254, the sixteen of #2268, the thirteen of #2261, the seventeen of #2273, the four of #2262, the four of #2246, the two of #2255, the six of #2274, the nine of #2272, the fifteen of #2263, the twelve of #2252, #2248's one, the nine of the middle repairs, #2250's one, the three of #2277, the five of #2278, the eleven of #2680, #2256's one, the three of #2421, the fifteen of #2683 and the two of giving up a room (#2271)), so the real-stand-in test above is not passing on fewer; a marker
   // added or taken away changes this count on purpose.
-  it('finds all 639 of the real stand-in\'s markers', () => {
+  it('finds all 645 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(639);
+    expect(found).toHaveLength(645);
   });
 });

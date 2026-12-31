@@ -24,6 +24,7 @@ import { CarrierItems, newFirst, type WeaponLine, type WeaponRolls } from '../Ca
 import { OverLimitScope } from '../GiveSheet.tsx';
 import type { PlaceRow } from '../ItemRow.tsx';
 import { litLineOf, type CharacterLightView } from '../LightSection.tsx';
+import { mayHaveTowns } from '../innWaits.ts';
 import type { Run } from '../packHelpers.ts';
 import { PackDress } from '../PackParts.tsx';
 import type { StoredPack } from '../storedPack.ts';
@@ -108,6 +109,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpe
 
   const settingNow = pack?.setting ?? null;
   const thingRules = useMemo(() => (settingNow ? thingRulesOf(settingNow) : null), [settingNow]);
+  const towns = useMemo(() => mayHaveTowns(settingNow), [settingNow]);
   const ready = pack !== null;
   useEffect(() => {
     if (!toNew || !ready) return;
@@ -181,6 +183,7 @@ function Page({ db, user, campaign, carrierId, stored, light, onPlayer, stashOpe
       useThese: row?.fires && may ? { icon: 'striking-arrows', word: 'Use these', name: `Use these ${shownName(line.name)}`, onAct: () => fireThese(row.fires!) } : null,
       thingRules,
       setting,
+      towns,
       follow: setNext,
     };
   };

@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { linesFor } from '../modules/expedition/townMap.ts';
 import type { TownName } from '../modules/expedition/townNames.ts';
 import type { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { NotRead } from './NotRead.tsx';
 import type { TownMapGiven } from './PlaceMap.tsx';
 import { alreadyThere, NOT_KNOWN, PICK_FIRST, TOGETHER, TownMapPopup, TownMoveOn, TownPlacesSheet, useTownMover, useTownSpots, type TownCircles, type TownPerson } from './TownMap.tsx';
 import { goersOf, useTownPicks } from './townPicks.ts';
@@ -39,7 +40,7 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
   const [picked, setPicked] = useState<string | null>(null);
   const lines = linesFor(names);
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onClose });
-  const spots = useTownSpots(db, campaignId, group, given !== null, asPlayer);
+  const { spots, unread } = useTownSpots(db, campaignId, group, given !== null, asPlayer);
   // A place shut since it was picked is picked no more.
   const target = lines.places.find((line) => line.key === picked) ?? null;
 
@@ -65,7 +66,12 @@ export function PlayersTownMap({ db, user, campaignId, group, townId, names, peo
       pins={spots ?? []}
       picked={target?.key ?? null}
       circles={circles}
-      foot={foot}
+      foot={
+        <>
+          {unread && <NotRead what="the places on the map" onRetry={unread} />}
+          {foot}
+        </>
+      }
       onPlace={setPicked}
       // With no spot at all the map has no taps, and says nothing.
       {...(spots && spots.length > 0 ? { onElsewhere: () => explain(NOT_KNOWN, '') } : {})}

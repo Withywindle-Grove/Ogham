@@ -157,7 +157,7 @@ describe('a player changes coins', () => {
     await type(await howMany(), '100');
     online(false);
     await tap(CHANGE);
-    await screen.findByText('This needs a connection.');
+    await screen.findByText('You’re offline. Try again when you’re back.');
     expect(await purse(at)).toMatchObject({ bit: 1234 });
     online(true);
   });

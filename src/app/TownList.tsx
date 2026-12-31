@@ -29,6 +29,8 @@ export interface TownListProps {
   circles: TownCircles;
   /** The GM's eye on a row. */
   eyeOf?: ((row: TownListRow) => ReactNode) | undefined;
+  /** Over the rows: the eyes could not be read, say. */
+  note?: ReactNode;
   moving: boolean;
   onMove: (row: TownListRow, button: Element) => void;
   onCommon: (row: TownListRow, button: Element) => void;
@@ -37,7 +39,7 @@ export interface TownListProps {
   onClose: () => void;
 }
 
-export function TownList({ which, rows, none, unread, circles, eyeOf, moving, onMove, onCommon, onOpen, onClose }: TownListProps) {
+export function TownList({ which, rows, none, unread, circles, eyeOf, note, moving, onMove, onCommon, onOpen, onClose }: TownListProps) {
   useEffect(() => {
     onOpen?.(true);
     return () => onOpen?.(false);
@@ -48,6 +50,7 @@ export function TownList({ which, rows, none, unread, circles, eyeOf, moving, on
       <Dialog label={title} firstRow={<h2 className="dialog__title">{title}</h2>} onClose={onClose}>
         {rows ? (
           <div className="town-rows town-list">
+            {note}
             {rows.length === 0 && <p>{none}</p>}
             <PlaceRows>
               {rows.map((row) =>

@@ -42,7 +42,7 @@ import { groupVisits } from './fakeDb/groupRecord.ts';
 import { oldPieces, visitReads } from './fakeDb/oldPieces.ts';
 import { townNames } from './fakeDb/townNames.ts';
 import { townSpots } from './fakeDb/townSpots.ts';
-import { dawnResults, levelPhase, resultUntold, trailUntil } from './fakeDb/townReturn.ts';
+import { dawnResults, levelPhase, trailUntil } from './fakeDb/townReturn.ts';
 import { moveUndoRefusal, settlementReadable, staysBehind, townWhere } from './fakeDb/townWhere.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal, riskStands } from './fakeDb/groupNights.ts';
@@ -63,7 +63,8 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
-import { cardInScene, fightLine, pickedFor, readersOfHit, readersOfPartyXp } from './fakeDb/townFight.ts';
+import { asksFollow } from './fakeDb/townNamesFollow.ts';
+import { cardInScene, fightLine, pickedFor, readersOfHit, readersOfPartyXp, resultUntold } from './fakeDb/townFight.ts';
 import { boughtStays, buyRpc, isOwnTrade, isPayment, paid, paymentUndoRefusal } from './fakeDb/payment.ts';
 import { roomReadable, townInn } from './fakeDb/townInn.ts';
 import { shareLineReaders, shareReadable } from './fakeDb/townShare.ts';
@@ -693,6 +694,7 @@ export function createFakeDb(): FakeWorld {
   let ownFind = false;
   const log: EventLog = (table, before, after, tag, reverting) => {
     if (before && after) holdCopyOnTakeBack(table, before, after);
+    if (table === 'inventory_lines' && before && after && before.name !== after.name) asksFollow(tables, after, (text) => playerLinkText(text, []));
     const row = after ?? before!;
     // Like the database: a library entry is logged only in the campaign whose own homebrew holds it.
     const campaignId =

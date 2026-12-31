@@ -10,7 +10,7 @@
 // mirrors: public.collect_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.at_left_item from 20270102000600_town_2265_left_items.sql
 // mirrors: private.left_ready_at from 20270102000600_town_2265_left_items.sql
-// mirrors: public.left_items_for_players from 20270102001260_town_middle_repairs.sql
+// mirrors: public.left_items_for_players from 20270102001620_town_last_repairs.sql
 // mirrors: public.left_items_for_gm from 20270102000600_town_2265_left_items.sql
 // mirrors: public.left_item_answers from 20270102000600_town_2265_left_items.sql
 // mirrors: private.undo_left_item from 20270102001400_town_2680_service_asks.sql
@@ -285,7 +285,7 @@ export function townLeftItems<Tag>(tables: Tables, parts: LeftParts<Tag>) {
       const mine = inOrder(items().filter((t) => t.actor_id === who && t.town_id === town?.id && isThere(t)));
       return {
         data: mine.map((t) => ({
-          id: t.id, key: named(parts.keyNow(town!, String(t.place_key))), ref: t.service_ref, service: t.service, item: parts.plainText(String(lineAt(t.id)!.name)), ready_at: readyAt(t), ready: isReady(t), here: isHere(t),
+          id: t.id, key: named(parts.keyNow(town!, String(t.place_key))), ref: named(parts.keyNow(town!, String(t.place_key))) && t.service_ref, service: t.service, item: parts.plainText(String(lineAt(t.id)!.name)), ready_at: readyAt(t), ready: isReady(t), here: isHere(t),
           answer: isReady(t) ? answerOf(t) : null,
         })),
         error: null,

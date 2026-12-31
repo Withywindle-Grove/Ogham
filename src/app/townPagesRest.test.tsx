@@ -6,7 +6,7 @@
 //     follows a change made elsewhere, and goes when nothing is left;
 //   * another player's page has nothing of it; the GM's view as the player shows the same tile;
 //   * the GM's page has a notice for each ask for a service that waits; its tap opens the answer, its ✕ puts it away, and an
-//     answered ask has none.
+//     answered ask has none; with the setting unread the tap says so, with Try again.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +174,28 @@ describe('the GM’s notice of an ask for a service', () => {
     await user.click(answer.getByRole('button', { name: 'Not available' }));
     await waitFor(async () => expect((await gmAsks(s.ctx, m))![0]!.state).toBe('notAvailable'));
     await waitFor(() => expect(within(page()!).queryByText(/ asks at /)).toBeNull());
+  });
+
+  // Purpose (the last review, 17): the setting could not be read: the tap says so, and Try again opens the answer.
+  it('says that the setting could not be read, and opens the answer after Try again', async () => {
+    const m = await toAsk(s.ctx);
+    await askLine(s.ctx, m, MAP);
+    const { at, name } = (await gmAsks(s.ctx, m))![0]!;
+    const { db: standIn } = await s.signIn('gm');
+    forgetCampaignSetting();
+    let fails = true;
+    const rpc = standIn.rpc.bind(standIn) as (name: string, args?: unknown) => unknown;
+    const none = Object.assign(Promise.resolve({ data: null, error: { message: 'refused' }, status: 400 }), { abortSignal: () => none });
+    Object.assign(standIn, { rpc: (name: string, args?: unknown) => (fails && name === 'campaign_rules' ? none : rpc(name, args)) });
+    const user = userEvent.setup();
+    render(<Root db={standIn} />);
+    await user.click(await screen.findByRole('button', { name: /The Reedmouth Delve/ }));
+    await user.click(await screen.findByRole('button', { name: ANSWER_WORDS.asksFor(m.h.wren.name, at.place, name, 1) }));
+    const waits = within(await screen.findByRole('dialog', { name }));
+    expect(await waits.findByText('Couldn’t read the setting. Check your connection and try again.')).toBeTruthy();
+    fails = false;
+    await user.click(waits.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'Not available' })).toBeTruthy();
   });
 
   // Purpose: an ask in the player's own words is quoted; ✕ puts the tile away, and the ask stays open.

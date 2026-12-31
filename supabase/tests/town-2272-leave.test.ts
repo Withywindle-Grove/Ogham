@@ -11,10 +11,13 @@
 //   4. No person writes a question or an answer, nor reads one that is not theirs; the inner functions are nobody's to call.
 //   5. A caller who stayed in a town asks nothing for the party that left; one who went does.
 //   6. A start with eight rooms, and its Undo, stay under the limit.
+//   7. The Undo of a start passes over a room that can't be opened again because another is taken, and hides no other fault
+//      (…_town_last_repairs.sql).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { encodeEventTag } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef } from '../../src/modules/characters/commands.ts';
 import { sendRequest } from '../../src/modules/requests/requests.ts';
@@ -193,6 +196,24 @@ describe('2. beside the start, a dawn and an Undo', () => {
     // The answer was first and went with the start, or it came after and found no question.
     if (given!.error) expect(given!.error.message).toBe('That room is over. You paid nothing.');
     expect([await herons(), (await roomOf()).ended_by, await questionsOf(), await answersOf()]).toEqual([100, null, [], []]);
+  }, 60_000);
+});
+
+describe('7. the Undo of a start, and a room that can not be opened again', () => {
+  it('goes on when they have another room by now, and stops with the words of any other fault', async () => {
+    must(await answer(await left(), 0));
+    const line = await lineOf('expeditions');
+    const headers = JSON.stringify({ 'x-grimoire-command': encodeEventTag({ type: 'event.undo', level: 'simple', requestId: crypto.randomUUID(), part: 0 }) });
+    const undone = (words: string) => () => runSql(sqlTarget(), `do $body$ begin
+      create function pg_temp.broken() returns trigger language plpgsql as $f$ begin raise exception '${words}'; end $f$;
+      create trigger broken before update on public.town_rooms for each row execute function pg_temp.broken();
+      perform set_config('request.headers', '${headers}', true);
+      perform set_config('request.jwt.claims', '{"sub":"${world.gm.id}","role":"authenticated"}', true);
+      perform public.undo_request('${line}');
+      raise exception 'IT WENT ON';
+    end $body$`);
+    expect(undone('That\'\'s changed since. Undo the later change first.')).toThrow('IT WENT ON');
+    expect(undone('The room is broken.')).toThrow('The room is broken.');
   }, 60_000);
 });
 

@@ -3185,7 +3185,6 @@ export function SceneTime({
         setSuggestedPlace(place?.id ?? null);
         setAsking('depart');
       }}
-      onRest={() => {}}
     />
   );
   if (asking === 'end' && !expedition) setAsking(null);

@@ -9,12 +9,13 @@ import { atNoon, clockTo, dawn, dusk, nightsOf, standing } from './dawns.ts';
 import { ask, roomsOf, shareWith, taken } from './inns.ts';
 import { leaveWith, leaveWithout } from './inTown.ts';
 import { ATTIC, atHome, COMMON, lives, SILK } from './living.ts';
-import { allLeave, answer, answered, asked, comeBack, questions, sharing, theQuestion } from './leavings.ts';
+import { allLeave, answer, answered, asked, comeBack, questions, sharing, theQuestion, undoAnswer } from './leavings.ts';
 import { atBed, rests, standingOf } from './rests.ts';
 import type { Scenario } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2272 (…_town_2272_leave.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2272-leave.test.ts' });
-const SETTLED = { bought: false, why: 'stock', message: 'That room was settled already. You paid nothing.' };
+const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001620_town_last_repairs.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
+const SETTLED ={ bought: false, why: 'stock', message: 'That room was settled already. You paid nothing.' };
 const HERONS = { heron: 100 };
 const WREN = 'Wren of the Lantern Wardens';
 
@@ -33,7 +34,7 @@ export const scenarios: Scenario[] = [
 
       const question = await theQuestion(ctx, m);
       for (const nights of [1, 2]) expect(await refusal(answer(ctx, 'playerA', question, nights, m.h.wren)), ctx.side).toBe('Nights since you left: 2. Keep the room for more than that, or give it up.');
-      expect(await refusal(answer(ctx, 'playerA', question, 102, m.h.wren)), ctx.side).toBe('You can keep a room for 1 to 99 nights at a time.');
+      expect(await refusal(answer(ctx, 'playerA', question, 102, m.h.wren)), ctx.side).toBe('You can keep the room for 3 to 101 nights.');
       expect((await answer(ctx, 'playerA', question, 4, m.h.wren, { heron: 2 })).bought, `another price (${ctx.side})`).toBe(false);
       await answered(ctx, 'playerA', m, 4);
       expect([await questions(ctx, 'gm', m), await standing(ctx, m, room)], ctx.side).toEqual([[], [{ heron: 88 }, 0, null, null]]);
@@ -101,8 +102,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'a question that nobody answered is still open when they are in the town again: the room costs nothing and is not lost, a second start does not ask twice, and the nights go on from the first',
-    mirrors: mirrors('private.room_left, private.dawn_lodging, private.leave_towns'),
+    says: 'a question that nobody answered is still open when they are in the town again: from then on each dawn takes the price of the day, the question counts only the nights not paid, a second start does not ask twice, and the nights kept follow those that are paid',
+    mirrors: last('private.dawn_lodging, private.leaving_terms, public.answer_town_leaving'),
     async run(ctx) {
       const m = await atNoon(ctx, { coins: HERONS });
       const room = await taken(ctx, 'playerA', await ask(ctx, m, ATTIC));
@@ -111,12 +112,61 @@ export const scenarios: Scenario[] = [
       await clockTo(ctx, m, dusk(1));
       await comeBack(ctx, m);
       await clockTo(ctx, m, dusk(2));
-      expect([(await standing(ctx, m, room)).slice(0, 3), await asked(ctx, 'playerA', m)], ctx.side).toEqual([[HERONS, 1, null], [[ATTIC, 'byDay', { heron: 3 }, 2]]]);
+      expect([(await standing(ctx, m, room)).slice(0, 3), await nightsOf(ctx, m), await asked(ctx, 'playerA', m)], ctx.side).toEqual([
+        [{ heron: 97 }, 1, null], [[dawn(2), 'Wren', 'paid', { heron: 3 }]], [[ATTIC, 'byDay', { heron: 3 }, 1]],
+      ]);
       await allLeave(ctx, m);
       expect((await questions(ctx, 'gm', m)).map((q) => q.id), ctx.side).toEqual([id]);
+      // The first night away and two more: the paid one between them is not paid again, and is not one of the three.
       await answered(ctx, 'playerA', m, 3);
       await clockTo(ctx, m, dawn(3));
-      expect((await standing(ctx, m, room)).slice(0, 3), ctx.side).toEqual([{ heron: 91 }, 2, 'over']);
+      expect((await standing(ctx, m, room)).slice(0, 3), ctx.side).toEqual([{ heron: 88 }, 1, null]);
+      await clockTo(ctx, m, dawn(4));
+      expect((await standing(ctx, m, room)).slice(0, 3), ctx.side).toEqual([{ heron: 88 }, 2, 'over']);
+    },
+  },
+  {
+    says: 'back in the town with the question open and too few coins: the night is due at dawn, and the room is lost at dusk, as for one who never left; the question is over with it',
+    mirrors: last('private.dawn_lodging'),
+    async run(ctx) {
+      const m = await atNoon(ctx, { coins: { heron: 2 } });
+      const room = await taken(ctx, 'playerA', await ask(ctx, m, ATTIC));
+      await allLeave(ctx, m);
+      const question = await theQuestion(ctx, m);
+      await clockTo(ctx, m, dusk(1));
+      expect((await standing(ctx, m, room))[2], `while away (${ctx.side})`).toBeNull();
+      await comeBack(ctx, m);
+      await clockTo(ctx, m, dawn(2));
+      expect([await standing(ctx, m, room), await asked(ctx, 'playerA', m)], `the dawn (${ctx.side})`).toEqual([[{ heron: 2 }, 1, null, null], [[ATTIC, 'byDay', { heron: 3 }, 1]]]);
+      await clockTo(ctx, m, dusk(2));
+      expect([await standing(ctx, m, room), await questions(ctx, 'gm', m)], `the dusk (${ctx.side})`).toEqual([[{ heron: 2 }, 1, 'unpaid', dusk(2)], []]);
+      expect(await answer(ctx, 'playerA', question, 0, m.h.wren), ctx.side).toMatchObject({ bought: false, message: 'That room is over. You paid nothing.' });
+    },
+  },
+  {
+    says: 'answered after the return: to give the room up costs nothing for the nights away; to keep it pays for those that have no price yet and those to come; and that answer can not be undone once a night of it was slept, until the time is set back',
+    mirrors: last('private.leaving_terms, public.answer_town_leaving, private.town_leaving_slept'),
+    async run(ctx) {
+      for (const keep of [0, 3]) {
+        const m = await atNoon(ctx, { coins: HERONS });
+        const room = await taken(ctx, 'playerA', await ask(ctx, m, ATTIC));
+        await allLeave(ctx, m);
+        await clockTo(ctx, m, dusk(1));
+        await comeBack(ctx, m);
+        await clockTo(ctx, m, dusk(2));
+        const id = await answered(ctx, 'playerA', m, keep);
+        if (keep === 0) {
+          expect((await standing(ctx, m, room)).slice(0, 3), ctx.side).toEqual([{ heron: 97 }, 1, 'left']);
+          continue;
+        }
+        expect(await coinsOf(ctx, m.h.wren), ctx.side).toEqual({ heron: 88 });
+        await clockTo(ctx, m, dawn(3));
+        expect([await standing(ctx, m, room), (await nightsOf(ctx, m)).at(-1)], `a night of it (${ctx.side})`).toEqual([[{ heron: 88 }, 2, null, null], [dawn(3), 'Wren', 'counted', null]]);
+        for (const who of ['playerA', 'gm'] as const) expect(await undoAnswer(ctx, who, m, id), `${who} (${ctx.side})`).toBe("That's changed since. Undo the later change first.");
+        expect(await coinsOf(ctx, m.h.wren), ctx.side).toEqual({ heron: 88 });
+        await clockTo(ctx, m, dusk(2));
+        expect([await undoAnswer(ctx, 'playerA', m, id), await standing(ctx, m, room), await asked(ctx, 'playerA', m)], `the time set back (${ctx.side})`).toEqual([null, [{ heron: 97 }, 1, null, null], [[ATTIC, 'byDay', { heron: 3 }, 1]]]);
+      }
     },
   },
   {

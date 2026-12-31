@@ -7,6 +7,7 @@
 //      through or is refused in words, nothing waits for ever, a character has one pick, and each price leaves the purse once.
 //   3. The campaign hears of the clock alone: a pick, a day paid, one that is due and a room lost tell one player and the GM.
 //   4. No person writes a pick or a day, nor reads one that is not theirs; the inner functions are nobody's to call.
+//   5. A payment covers one day of living, never two (unlike nights): set back in two steps, each day gives its own price.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bare, LIFESTYLE_CASES, LIVING_OPTION } from '../../src/testing/lifestyleCases.ts';
 import { holdWhile, tagged } from './sendTwice.ts';
@@ -173,6 +174,37 @@ describe('2. at the same moment', () => {
     const undo = () => rpc(world.gm, 'event.undo', 'undo_request', { event_id: line });
     expect((await together([undo, undo])).filter((a) => a.error === null).length).toBe(1);
     expect([await herons(), (await days()).map((d) => d.undone)]).toEqual([20, [true]]);
+  }, 60_000);
+});
+
+describe('5. days paid late', () => {
+  it('each day has a payment of its own, so the clock set back in two steps gives each its own price, with nights paid late in one payment beside them', async () => {
+    // The purse between the two steps: as the nights' payment left it, and as the first day's payment left it once the night is back.
+    for (const between of [12, 15]) {
+      await start(0);
+      expect((await pick('drifter')).error).toBeNull();
+      const room = await take();
+      expect(room.error).toBeNull();
+      expect((await advance(DAWN - NOON)).error).toBeNull();
+      // A second day and night that are due, as after a move of the dusk, written as the clock writes them.
+      runSql(sqlTarget(), `do $body$ begin
+        perform private.write_lifestyle_day(d.campaign_id, d.actor_id, d.town_id, to_jsonb(w), null, ${DAWN + 2 * 3600})
+        from public.lifestyle_days d, private.ways_of_living(d.campaign_id) w where d.campaign_id = '${campaignId}' and w.ref = d.way;
+        perform private.write_town_night(r, ${DAWN + 2 * 3600}, 'paid') from public.town_rooms r where r.id = '${String(room.data)}';
+      end $body$`);
+      must(await world.admin.from('campaign_clocks').update({ seconds: DAWN + 3 * 3600 }).eq('campaign_id', campaignId).select('id'));
+      setCoins(20);
+      const payDay = () => rpc(world.playerA, 'lifestyle.payDay', 'pay_lifestyle_day', { campaign: campaignId, actor: actors.wren, seen_price: { heron: 1 } });
+      expect([(await payDay()).error, await herons(), (await payDay()).error, await herons()]).toEqual([null, 19, null, 18]);
+      expect((await rpc(world.playerA, 'lodging.payNight', 'pay_town_night', { campaign: campaignId, actor: actors.wren, seen_price: { heron: 6 } })).error).toBeNull();
+      expect([await herons(), (await days()).map((d) => d.what)]).toEqual([12, ['paidLate', 'paidLate']]);
+      const back = (to: number) => rpc(world.gm, 'time.set', 'set_clock', { campaign: campaignId, to_seconds: to });
+      expect((await back(DAWN + 3600)).error).toBeNull();
+      expect([await herons(), (await days()).map((d) => d.undone)]).toEqual([16, [false, true]]);
+      setCoins(between);
+      expect((await back(NOON)).error).toBeNull();
+      expect([await herons(), (await days()).map((d) => d.undone)], `${between}`).toEqual([between + 4, [true, true]]);
+    }
   }, 60_000);
 });
 

@@ -5,11 +5,13 @@
 // mirrors: private.town_leaving_rules from 20270102001190_town_2272_leave.sql
 // mirrors: private.nights_owed from 20270102001190_town_2272_leave.sql
 // mirrors: private.leave_towns from 20270102001190_town_2272_leave.sql
-// mirrors: private.leaving_terms from 20270102001190_town_2272_leave.sql
+// mirrors: private.leaving_terms from 20270102001620_town_last_repairs.sql
+// mirrors: private.nights_since from 20270102001620_town_last_repairs.sql
+// mirrors: private.town_leaving_slept from 20270102001620_town_last_repairs.sql
 // mirrors: public.town_rooms_left from 20270102001190_town_2272_leave.sql
-// mirrors: public.answer_town_leaving from 20270102001190_town_2272_leave.sql
+// mirrors: public.answer_town_leaving from 20270102001620_town_last_repairs.sql
 // mirrors: private.room_left from 20270102001190_town_2272_leave.sql
-// mirrors: private.start_undone from 20270102001190_town_2272_leave.sql
+// mirrors: private.start_undone from 20270102001620_town_last_repairs.sql
 import type { LifestylesIn } from './townLifestyle.ts';
 import type { LineAs } from './townNights.ts';
 import type { TownRest } from './townRest.ts';
@@ -87,6 +89,10 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     }
   };
 
+  /** private.nights_since: those slept in the town after the return, each with its own price or none to pay. */
+  const nightsSince = (room: Row, since: number): Row[] =>
+    tables.town_nights!.filter((n) => n.room_id === room.id && n.actor_id === room.actor_id && !n.undone && Number(n.at_seconds) > since && ['paid', 'due', 'paidLate', 'counted'].includes(String(n.what)));
+
   const terms = (question: Row): { price: Coins; nights: number; room: Row } | null => {
     const room = rooms().find((r) => r.id === question.room_id);
     if (!room || room.undone || question.undone || (question.answers ?? null) !== null || answerTo(question.id) || (room.pay === 'byDay' && !isLive(room))) return null;
@@ -97,7 +103,7 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     }
     const campaign = question.campaign_id;
     const dayOfDawnAfter = (at: number) => Math.floor(parts.dawnAfter(campaign, at) / parts.dayOf(campaign));
-    const nights = Math.max(dayOfDawnAfter(parts.clock(campaign)) - dayOfDawnAfter(Number(question.left_seconds)), 0);
+    const nights = Math.max(dayOfDawnAfter(parts.clock(campaign)) - dayOfDawnAfter(Number(question.left_seconds)) - nightsSince(room, Number(question.left_seconds)).length, 0);
     return { price: times(price, parts.living.freeFor(campaign, room.actor_id, room.quality) ? 0 : 1), nights, room };
   };
 
@@ -114,7 +120,7 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     const afterwards = room.pay === 'afterwards';
     const nights = Number(keep);
     if (afterwards && keep !== 0) return no("This room is paid for the nights slept. You can't keep it.");
-    if (!Number.isInteger(keep) || nights < 0 || nights > since + 99) return no('You can keep a room for 1 to 99 nights at a time.');
+    if (!Number.isInteger(keep) || nights < 0 || nights > since + 99) return no(`You can keep the room for ${since + 1} to ${since + 99} nights.`);
     if (nights > 0 && nights <= since) return no(`Nights since you left: ${since}. Keep the room for more than that, or give it up.`);
     const count = afterwards ? 1 : nights;
     const paid = parts.payFor(guest, 'lodging.answerLeaving', { price: now.price }, nights === 0 && !afterwards ? now.price : seen_price, count, { name: String(room.name).slice(0, 120), pay: room.pay, nights: afterwards ? since : nights }, tag);
@@ -124,7 +130,7 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     const { campaign_id, expedition_id, actor_id, town_id, room_id, left_seconds } = question;
     const row = made({
       campaign_id, expedition_id, actor_id, town_id, room_id, left_seconds, answers: id, nights,
-      until_seconds: nights > 0 ? parts.dawnAfter(campaign, Number(left_seconds)) + (nights - 1) * parts.dayOf(campaign) : null,
+      until_seconds: nights > 0 ? parts.dawnAfter(campaign, Number(left_seconds)) + (nightsSince(room, Number(left_seconds)).length + nights - 1) * parts.dayOf(campaign) : null,
       paid: Object.values(sum).some((n) => n > 0) ? sum : null,
     });
     parts.write('town_leavings', row, null, tag, as);
@@ -140,11 +146,14 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     return until === null ? 'open' : Math.floor(at / day) >= Math.floor(Number(until) / day) ? 'over' : 'kept';
   };
 
-  /** Why a person's Undo of an answer is refused, if it is: private.town_leaving_rules. */
+  /** Why a person's Undo of an answer is refused, if it is: private.town_leaving_rules, and private.town_leaving_slept. */
   const answerUndoRefusal = (madeRows: readonly Row[]): string | null => {
+    const wroteAt = (table: string, id: unknown) => Number(tables.events!.find((e) => e.target_table === table && e.target_id === id && !e.before)?.seq ?? -1);
     const shut = madeRows.some((e) => {
       const row = e.target_table === 'town_leavings' ? rows().find((a) => a.id === e.target_id) : undefined;
-      return Number(row?.nights) > 0 && !isLive(rooms().find((r) => r.id === row!.room_id));
+      if (!(Number(row?.nights) > 0)) return false;
+      const slept = tables.town_nights!.some((n) => n.room_id === row!.room_id && !n.undone && n.what !== 'ended' && Number(n.at_seconds) > Number(row!.left_seconds) && wroteAt('town_nights', n.id) > wroteAt('town_leavings', row!.id));
+      return slept || !isLive(rooms().find((r) => r.id === row!.room_id));
     });
     return shut ? CHANGED : null;
   };

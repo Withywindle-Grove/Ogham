@@ -14,10 +14,11 @@ import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { Buyer } from '../modules/requests/townShopBuy.ts';
-import { askSale, loadShopSale, salePrice, sellInShop, type SaleAsk, type SaleOutcome, type SaleRow } from '../modules/requests/townSell.ts';
+import { askSale, bringsNothing, loadShopSale, salePrice, sellInShop, type SaleAsk, type SaleOutcome, type SaleRow } from '../modules/requests/townSell.ts';
 import type { Coins } from '../modules/requests/townShops.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -111,9 +112,11 @@ export function SellPopUp({ db, user, campaignId, shopKey, character, setting, c
       count: most > 1 && !waits && (
         <LimitStepper label={row.name} value={count} min={1} max={most} onChange={(next) => setCounts((now) => ({ ...now, [row.lineId]: next }))} atLeast={{ title: '1 at least.' }} atMost={{ title: `${most} at most.`, why: most === row.count ? 'That is all of them.' : 'Sell these, then sell more.' }} />
       ),
-      beside: waits ? <StateWords words={ASK_WORDS.waiting} /> : price && sum(price),
+      beside: waits ? <StateWords words={ASK_WORDS.waiting} /> : price ? sum(price) : bringsNothing(row, count) && <StateWords words={SELL_WORDS.noCoin} />,
       act: waits ? null : price ? (
         <RowAct icon="two-coins" word={SELL_WORDS.sell} label={`Sell ${row.name} ×${count}, ${priceShown(coins, price)}`} busy={busy === row.lineId} onClick={() => void sell(row, count, price)} />
+      ) : bringsNothing(row, count) ? (
+        <RowAct icon="two-coins" word={SELL_WORDS.sell} label={`Sell ${row.name} ×${count}, ${SELL_WORDS.noCoin}`} busy={false} onClick={() => explain(SELL_WORDS.tooFew, count < most ? SELL_WORDS.pickMore : '', tappedButton())} />
       ) : (
         <RowAct icon="pointing" word={ASK_WORDS.ask} label={`Ask about ${row.name}${count > 1 ? ` ×${count}` : ''}`} busy={busy === row.lineId} onClick={() => void askAbout(row, count)} />
       ),

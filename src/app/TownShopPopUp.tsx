@@ -55,6 +55,8 @@ export interface TownShopPopUpProps {
   /** The town's place in the campaign, and the shop's key in its names (`TownName.key`). */
   townId: string;
   shopKey: string;
+  /** Its name as the page has it, for where the town's names don't (an expedition). */
+  name?: string;
   /** The reader's character: who reads the shop, and whose coins pay. */
   character: Buyer & { name: string };
   /** In the GM's view as a player: that player's id, who reads the shop. */
@@ -68,7 +70,7 @@ interface Read {
   settings: Record<string, unknown> | null;
 }
 
-export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character, asPlayer, onClose }: TownShopPopUpProps) {
+export function TownShopPopUp({ db, user, campaignId, townId, shopKey, name: called = '', character, asPlayer, onClose }: TownShopPopUpProps) {
   const [read, setRead] = useState<Read | 'failed' | null>(null);
   const [again, setAgain] = useState(0);
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -218,7 +220,7 @@ export function TownShopPopUp({ db, user, campaignId, townId, shopKey, character
   const answered = read !== null && read !== 'failed';
   return (
     <TownCounter
-      title={name ? `${name.mapNumber ? `${name.mapNumber}. ` : ''}${name.name}` : shop?.name || SHOP_WORDS.shop}
+      title={name ? `${name.mapNumber ? `${name.mapNumber}. ` : ''}${name.name}` : shop?.name || called || SHOP_WORDS.shop}
       // Who has the shop is in the shown words, when the GM shows them: the reads name no merchant.
       place={stands ? { icon, here } : null}
       words={

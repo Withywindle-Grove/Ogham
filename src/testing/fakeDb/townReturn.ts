@@ -7,20 +7,22 @@
 // mirrors: private.trip_group from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.place_called from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.entry_named_since from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.trip_told from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.check_result_untold_to from 20270102001490_town_2278_who_is_in_it.sql
+// mirrors: private.trip_told from 20270102001620_town_last_repairs.sql
+// mirrors: private.trip_untold_to from 20270102001620_town_last_repairs.sql
+// mirrors: private.xp_of_trip from 20270102001620_town_last_repairs.sql
 // mirrors: private.dawn_results from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.came_to_town_at from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: private.level_phase from 20270102001473_town_2683_dawn_and_stayed.sql
 // mirrors: public.level_phase from 20270102001473_town_2683_dawn_and_stayed.sql
 import { locationNow } from './bookRowShows.ts';
-import { readersOfHit } from './townFight.ts';
 
 type Row = Record<string, unknown>;
 
 export interface ReturnTables {
   actors: Row[];
   waiting_encounters: Row[];
+  party_xp_lines: Row[];
+  members: Row[];
   character_settlements: Row[];
   expeditions: Row[];
   events: Row[];
@@ -157,11 +159,14 @@ function tripGroup(tables: ReturnTables, trip: Row, town: unknown): number | nul
 
 /** private.trip_told: a group's line of a trip that this reader, who stayed, has heard of since; `at`: when what stands on it was written. */
 export function tripTold(tables: ReturnTables, line: Row, reader: unknown, at = -1): boolean {
-  // A line with no group's number names its own few readers (a fight in a town, #2278): it is of no trip.
-  if (line.audience !== 'group' || line.group_number == null || !['travel_groups', 'encounter_answers', 'scene_votes'].includes(String(line.target_table))) return false;
+  if (line.audience !== 'group') return false;
+  // The XP of a trip's encounter names its readers and no group.
+  const xpOf = line.target_table === 'party_xp_lines' ? tripOfXp(tables, tables.party_xp_lines.find((l) => l.id === line.target_id)) : undefined;
+  // Any other line with no group's number names its own few readers (a fight in a town, #2278): it is of no trip.
+  if (!xpOf && (line.group_number == null || !['travel_groups', 'encounter_answers', 'scene_votes'].includes(String(line.target_table)))) return false;
   const seq = Number(line.seq);
   // A start that was undone counts here: its lines stay with those who went.
-  const trip = tables.expeditions
+  const trip = xpOf ?? tables.expeditions
     .filter((x) => x.campaign_id === line.campaign_id && madeAt(tables, x.id) <= seq)
     .sort((a, b) => madeAt(tables, b.id) - madeAt(tables, a.id))[0];
   if (!trip || trip.undone) return false;
@@ -175,29 +180,28 @@ export function tripTold(tables: ReturnTables, line: Row, reader: unknown, at = 
     });
     const since = partedSince(tables, a.id);
     const stay = stays.at(-1);
-    return !!stay && tripGroup(tables, trip, stay.place_id) === Number(line.group_number) && (since === null || Math.max(seq, at) < since);
+    return !!stay && (!!xpOf || tripGroup(tables, trip, stay.place_id) === Number(line.group_number)) && (since === null || Math.max(seq, at) < since);
   });
 }
 
-/** private.check_result_untold_to: the result is of a trip that this reader, whose characters all stay, has not heard of yet. */
-export function resultUntold(tables: ReturnTables, result: Row | undefined, reader: unknown): boolean {
-  // An encounter that a character of theirs is picked for is their own (#2278).
-  if (!result || readersOfHit(tables, result.id)?.includes(String(reader))) return false;
-  // One of no expedition goes by its own time.
-  const trip = tables.expeditions.find((x) => x.id === result.expedition_id);
-  const own = tables.actors.filter((a) => a.campaign_id === result.campaign_id && playedBy(a, reader) && isPc(a) && inPlay(a));
-  // The results of a trip whose start was undone stay with those who went.
+/**
+ * private.trip_untold_to: what came of that trip is not for this reader yet, whose characters all stay. A thing of no trip
+ * (`trip` undefined) goes by its own line of the log, `made`.
+ */
+export function tripUntold(tables: ReturnTables, campaign: unknown, trip: Row | undefined, made: number, reader: unknown): boolean {
+  const own = tables.actors.filter((a) => a.campaign_id === campaign && playedBy(a, reader) && isPc(a) && inPlay(a));
+  // What came of a trip whose start was undone stays with those who went.
   if (trip?.undone && ((trip.who_went as unknown[] | null) ?? []).length > 0) return own.length > 0 && !own.some((a) => wentOn(trip, a.id));
   return own.length > 0 && own.every((a) => {
     const since = partedSince(tables, a.id);
-    return since !== null && madeAt(tables, (trip ?? result).id) >= since;
+    return since !== null && (trip ? madeAt(tables, trip.id) : made) >= since;
   });
 }
 
-/** A line on such a result, or on the words that the GM showed for it (private.event_readable). */
-export function resultLineUntold(tables: ReturnTables & { check_results: Row[]; check_reveals: Row[] }, line: Row, reader: unknown): boolean {
-  const id = line.target_table === 'check_results' ? line.target_id : line.target_table === 'check_reveals' ? tables.check_reveals.find((r) => r.id === line.target_id)?.check_result_id : undefined;
-  return resultUntold(tables, id === undefined ? undefined : tables.check_results.find((r) => r.id === id), reader);
+/** private.xp_of_trip: the expedition of the encounter that a line of XP came from, with nobody picked for it. */
+export function tripOfXp(tables: Pick<ReturnTables, 'waiting_encounters' | 'expeditions'>, xp: Row | undefined): Row | undefined {
+  const card = xp?.from_kind === 'encounter' ? tables.waiting_encounters.find((w) => w.id === xp.from_ref && !Array.isArray(w.who)) : undefined;
+  return card && tables.expeditions.find((x) => x.id === card.expedition_id);
 }
 
 export interface DawnResultParts {

@@ -34,7 +34,8 @@ import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.t
 import { readTown } from '../modules/expedition/town.ts';
 import { readLifestyles } from '../modules/expedition/lifestyles.ts';
 import { PlayersInn } from './InnNotices.tsx';
-import { townsAreUsed } from './innWaits.ts';
+import { mayHaveTowns, townsAreUsed } from './innWaits.ts';
+import { rowsOfPlace } from './useGroupSpot.ts';
 import { readStoredPlaces } from '../modules/expedition/townFields.ts';
 import { withoutChanger } from '../modules/expedition/townLists.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
@@ -116,6 +117,8 @@ export interface Loaded {
   /** The campaign's places named or picked before, newest first (the picker's Recently visited). */
   recent: Place[];
   setting: CampaignSetting | null;
+  /** The GM's page: its first read of the setting got no answer. */
+  settingFailed?: boolean;
   /** The campaign's settings (sl-1): the caller, for the players' Move on. */
   settings: Record<string, Json | undefined> | null;
   /** The travel card's view (M5b step 1): the expedition under way in a day-by-day mode with a budget; else null. */
@@ -387,9 +390,13 @@ export function PartyGroups({
   // That read is made only where a town may be: between expeditions, or with a group in one.
   const trip = loaded && loaded !== 'error' ? loaded : null;
   const groupInTown = trip !== null && trip.expedition !== null && trip.townsHere.size > 0;
-  const { scene: sceneAsPlayer, waits: townWaits } = useSceneAsPlayer(db, campaign.id, !gm && !onStore && trip !== null && (trip.expedition === null || groupInTown), readAs);
+  // Or in a place of a town, a shop say: only in a campaign that can have a town.
+  const groupsAt = !gm && trip?.expedition && mayHaveTowns(trip.setting) && placeCards.read ? [...placeCards.read.cards.values()].map((card) => `${card.group}:${card.here.placeId}`).join('|') : null;
+  const { names: groupTownNames, unread: groupNamesUnread } = useGroupTownNames(db, campaign.id, !gm && groupInTown, groupsAt, readAs);
+  const inPlaceOfTown = (n: number) => !!trip?.expedition && !trip.townsHere.has(n) && rowsOfPlace(groupTownNames?.get(n), placeCards.read?.cards.get(n)?.here.name).length > 0;
+  const groupAtPlace = !!groupTownNames && [...groupTownNames.keys()].some(inPlaceOfTown);
+  const { scene: sceneAsPlayer, waits: townWaits } = useSceneAsPlayer(db, campaign.id, !gm && !onStore && trip !== null && (trip.expedition === null || groupInTown || groupAtPlace), readAs);
   const townScene = onStore ? stored : sceneAsPlayer;
-  const { names: groupTownNames, unread: groupNamesUnread } = useGroupTownNames(db, campaign.id, !gm && groupInTown, readAs);
   const dungeons = usePlayersDungeons(db, campaign.id, !gm && !mapsUnread, placesKey);
 
   // On the store the page reads again with each answer of the store (a change of any of its reads ticks), not with the
@@ -699,6 +706,7 @@ export function PartyGroups({
             turns={turns}
             rules={readBetweenAdventures(setting?.rulesSets ?? [], choices).coinChanging || readStoredPlaces(setting?.rulesSets ?? [], choices).length > 0 ? townRules : withoutChanger(townRules)}
             lifestyle={waysOfLiving.length > 0}
+            settingUnread={loaded.settingFailed ? () => setVersion((v) => v + 1) : null}
             townId={townIdOf(n)}
             people={expedition ? suggestPeople.filter((p) => groupOf(members, p.id) === n).map((p) => ({ ...p, at: null })) : peopleInTown(gmScene.value?.town?.where, gmScene.value?.town?.here.get(n))}
             party={callerPeople}
@@ -852,6 +860,7 @@ export function PartyGroups({
           reader: me,
           asPlayer: readAs,
           townId: townId ?? null,
+          stands: here || townsHere.has(n) ? null : (read?.name ?? null),
           names: (here ? townId && townScene?.town.names?.get(townId) : groupTownNames?.get(n)) || [],
           people: here ? peopleInTown(townScene?.town.where, townId) : [],
           suggests: here !== null && !expedition,
@@ -872,7 +881,7 @@ export function PartyGroups({
     const theirIds = marchers.filter((m) => m.ownerUserId === me && groupOf(members, m.id) === n).map((m) => m.id);
     const who = theirIds.find((id) => id === actor?.id) ?? theirIds[0];
     const own = who === undefined ? undefined : townScene?.town.here.get(who);
-    if (who !== undefined && onTownsPage(!!own, !!expedition && townsHere.has(n))) return townPageOf(n, who, own ?? null);
+    if (who !== undefined && onTownsPage(!!own, !!expedition && (townsHere.has(n) || inPlaceOfTown(n)))) return townPageOf(n, who, own ?? null);
     // The place the group is at, named on arrival by the card's read; one that read leaves out (its pack is no longer
     // attached), as the scene's read names it once something of it is shown.
     const at = scene.get(n);

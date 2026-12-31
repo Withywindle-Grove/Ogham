@@ -139,7 +139,7 @@ export async function innScene(world: FakeWorld, { campaign, gm, sam, jo, wren }
     await as(sam, restHere, { guest: guest(wren, sam), kind: 'sleep' });
   }
 
-  const refused = { gone: { code: 'GR427', message: "That isn't here now. You paid nothing." }, price: { code: 'GR426', message: 'The price is different now. You paid nothing.', details: '{"price":{"heron":9}}' }, asked: { code: 'GR426', message: 'Ask your GM about the price. You paid nothing.', details: '{"price":null}' } }[query.get('refuse') ?? ''];
+  const refused = { gone: { code: 'GR427', message: "That isn't here now. You paid nothing." }, price: { code: 'GR426', message: 'The price is different now. You paid nothing.', details: '{"price":{"heron":9}}' }, coins: { code: 'GR425', message: 'You have too little coin.', details: '{"missing":{}}' }, asked: { code: 'GR426', message: 'Ask your GM about the price. You paid nothing.', details: '{"price":null}' } }[query.get('refuse') ?? ''];
   if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
     const paying = ['take_town_room', 'buy_at_town_inn'];

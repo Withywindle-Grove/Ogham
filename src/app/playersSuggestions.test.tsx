@@ -472,7 +472,7 @@ describe("the GM's view of a player", () => {
 });
 
 describe("the GM's line (97-G39)", () => {
-  function openGm(t: Table, onRest: (length: string) => void = vi.fn(), night = false) {
+  function openGm(t: Table, onRest: ((length: string) => void) | null = vi.fn(), night = false) {
     world.signInAs(t.ids.gm);
     const onTravel = vi.fn();
     render(
@@ -481,7 +481,7 @@ describe("the GM's line (97-G39)", () => {
         t.users.gm,
         <GmNoticesProvider>
           <GmNoticeTiles />
-          <GmSuggestions db={world.db} user={t.users.gm} campaignId={t.campaign} group={1} night={night} onTravel={onTravel} onRest={onRest} />
+          <GmSuggestions db={world.db} user={t.users.gm} campaignId={t.campaign} group={1} night={night} onTravel={onTravel} {...(onRest ? { onRest } : {})} />
         </GmNoticesProvider>,
       ),
     );
@@ -519,6 +519,16 @@ describe("the GM's line (97-G39)", () => {
     openGm(t, onRest);
     fireEvent.click(within(await screen.findByRole('group', { name: words })).getByText(words));
     expect(onRest.mock.calls).toEqual([[rest]]);
+  });
+
+  // Purpose (the last review, 27; hard rule 10): between expeditions no rest can start, so a line left from before is no
+  // button that does nothing; its ✕ stays.
+  it('is no button where no rest can start', async () => {
+    const t = await harbour();
+    await t.suggest('sam', { kind: 'rest', rest: 'due' }, 'gm');
+    openGm(t, null);
+    const line = await screen.findByRole('group', { name: 'Party will rest.' });
+    expect(within(line).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close: Party will rest.']);
   });
 
   // Purpose (SB26): while the group's night is open, a sleep is answered, so its line is gone.

@@ -24,8 +24,9 @@ import { levelOf, usePlaceTree } from './PlaceTree.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { SUGGEST_WORDS } from './playersSuggestions.ts';
 import { registry } from './services.ts';
-import { PlacesNotRead, START_EXPEDITION } from './StartExpedition.tsx';
+import { PlacesNotRead } from './StartExpedition.tsx';
 import { TOWN_START_WORDS, TreeHead } from './TownStart.tsx';
+import { SUGGEST_A_PLACE } from './TownWayOut.tsx';
 import './TownStart.css';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 
@@ -121,7 +122,7 @@ export function TownSuggestPlace({ db, user, campaignId, character, group, townI
     <>
       <BookFacesScope.Provider value>
         <SheetScope.Provider value>
-          <Dialog label={START_EXPEDITION} firstRow={<TreeHead path={tree.path} level={tree.level} />} onClose={onClose}>
+          <Dialog label={SUGGEST_A_PLACE} firstRow={<TreeHead path={tree.path} level={tree.level} />} onClose={onClose}>
             <div className="town-start book-faces">
               <div className={`town-start__list${long ? ' town-start__list--long' : ''}${tree.path ? '' : ' town-start__list--world'}`} ref={list}>
                 {read === null && <SkeletonRows rows={5} label="Loading the places" />}

@@ -163,6 +163,40 @@ describe('a player sells', () => {
     expect(await screen.findByText('2 at most.')).toBeTruthy();
   });
 
+  // Purpose: so few that they come to less than the least coin are neither an Ask nor a sale: the row says Nothing, a tap
+  // says why and sends nothing, and more of them sell.
+  it('says that so few bring nothing, and sells more of them', async () => {
+    await carries(s.ctx, m, 'twine', 3);
+    const { db: standIn } = await s.signIn('playerA');
+    const rpc = standIn.rpc.bind(standIn) as unknown as (name: string, args?: unknown) => Promise<{ data: unknown; error: unknown }>;
+    const sent: string[] = [];
+    const lessForOne = async (args: unknown) => {
+      const answer = await rpc('shop_sale_for_players', args);
+      const sale = structuredClone(answer.data) as { rows: { prices: unknown[] }[] };
+      sale.rows[0]!.prices[0] = null;
+      return { ...answer, data: sale };
+    };
+    Object.assign(standIn, {
+      rpc: (called: string, args?: unknown) => {
+        sent.push(called);
+        return called === 'shop_sale_for_players' ? lessForOne(args) : rpc(called, args);
+      },
+    });
+    const { user } = await openSell();
+    const row = await rowOf(TWINE);
+    expect(within(row).getByText('Nothing')).toBeTruthy();
+    expect(within(row).queryByRole('button', { name: /^Ask/ })).toBeNull();
+    await user.click(await button(`Sell ${TWINE} ×1, Nothing`));
+    expect(await screen.findByText('So few bring nothing.')).toBeTruthy();
+    expect(sent).not.toContain('sell_in_town_shop');
+    expect(sent).not.toContain('ask_town_shop_to_buy');
+    // The next tap closes the words.
+    await user.click(screen.getByRole('heading', { name: SELL_WORDS.sell }));
+    await waitFor(() => expect(screen.queryByText('So few bring nothing.')).toBeNull());
+    await user.click(await (await sellTable()).findByRole('button', { name: `More ${TWINE}` }));
+    expect(await button(`Sell ${TWINE} ×2, 2 herons`)).toBeTruthy();
+  });
+
   // Purpose: a thing that went from the pack, or that has another price now, is not sold; the database's own words say so
   // with no reason of a price (L7), and the list is read again.
   it.each([

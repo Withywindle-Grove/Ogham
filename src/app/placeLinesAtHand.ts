@@ -228,9 +228,10 @@ export function linkDetailsOf(read: AtHandRead): LinkDetails {
  * What a box of the book's words opens, read on this device from the campaign's entries (the kept copy, so offline too), with
  * the reader of a link's book entry (`linkDetail`). Read again only when the campaign's rules or packs change (the rules
  * epoch): a line of the log about anything else leaves the same object, so the book is not worked out again (#2299).
- * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again.
+ * Null while the first read runs or when it fails: a tap then says so, and the next line of the log reads again, or
+ * a change of `again`.
  */
-export function useCardLines(db: Db, campaignId: string): { linkDetail: LinkDetails; read: AtHandRead } | null {
+export function useCardLines(db: Db, campaignId: string, again = false): { linkDetail: LinkDetails; read: AtHandRead } | null {
   const userId = useLogUserId();
   const version = useLogVersion();
   const epoch = useRulesEpoch(campaignId);
@@ -253,7 +254,7 @@ export function useCardLines(db: Db, campaignId: string): { linkDetail: LinkDeta
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, version, epoch, gm]);
+  }, [db, userId, campaignId, version, epoch, gm, again]);
   // The same read serves the Link in text's pop-ups (pw-5): no second load, and each entry built once per read.
   const details = useMemo(() => (read ? linkDetailsOf(read) : null), [read]);
   // `read` too: who the party can meet there is read from the same entries (EN5, placeMeet.ts).

@@ -89,10 +89,10 @@ export async function addMoneyChanger(world: FakeWorld, { campaign, gm, sam, wre
     __fewerStored: () => world.tables.town_deposits.forEach((deposit) => Object.assign(deposit, { count_left: 10 })),
     __endRequest: () => world.tables.town_coin_asks.splice(0),
   });
-  const refused = { change: ['change_coins_in_town'], store: ['store_coins_in_town', 'take_stored_coins', 'ask_stored_coins', 'cancel_stored_coins', 'give_stored_coins'] }[query.get('refuse') ?? ''];
+  const refused = { change: ['change_coins_in_town'], undo: ['undo_request_said'], store: ['store_coins_in_town', 'take_stored_coins', 'ask_stored_coins', 'cancel_stored_coins', 'give_stored_coins'] }[query.get('refuse') ?? ''];
   if (refused) {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
-    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (refused.includes(name) ?Promise.resolve({ data: null, error: { code: 'P0001', message: 'The Heron Scales is closed now.' } }) : rpc(name, args)) });
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (refused.includes(name) ?Promise.resolve({ data: null, error: { code: 'P0001', message: name === 'undo_request_said' ? 'That row isn’t in this place any more.' : 'The Heron Scales is closed now.' } }) : rpc(name, args)) });
   }
   const hold = (how: string | null, reads: readonly string[]) => {
     if (how !== 'wait' && how !== 'fail') return;

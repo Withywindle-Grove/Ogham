@@ -97,7 +97,7 @@ for (const width of [1180, 375] as const) {
         await shot(page, 'player-road');
         await clean(page);
         await tile.click();
-        await expect(page.getByRole('dialog', { name: START }).getByRole('button', { name: 'Suggest', exact: true })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: SUGGEST }).getByRole('button', { name: 'Suggest', exact: true })).toBeVisible();
         await shot(page, 'player-road-sheet');
       });
 

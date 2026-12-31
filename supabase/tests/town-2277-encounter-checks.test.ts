@@ -3,7 +3,8 @@
 // rules sets that were stored before the migration. A local database only; every name is invented.
 //   Purpose:
 //   1. A town's check and its Undo, and the switch of a place's encounters, move no signal of a group and tell the campaign
-//      that the clock moved, nothing more; a check of an ordinary place and the switch of resting tell more, as before.
+//      that the clock moved, nothing more; a check of an ordinary place and the switch of resting tell more, as before,
+//      and so does Start downtime with a town's check on record.
 //   2. Only the GM's own page reads the rolls: a player who asks the function gets none, and nobody calls the triggers.
 //   3. A rules set stored with its checks readable is filed again: the GM's half gets the whole, players keep the rest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,6 +62,14 @@ describe('1. what the players’ devices are told', () => {
     expect(await moved(async () => (id = await rolled(`town:${townId}:lamps-out`)))).toEqual(NOTHING);
     expect(await moved(() => undoOf(id))).toEqual(NOTHING);
     expect(await moved(() => rolled('check:mode:wander'))).toEqual({ groups: false, campaign: true });
+  });
+  // …_town_last_repairs.sql: Start downtime asks every hidden result to open; the town's stays shut and keeps nobody from the news.
+  it('Start downtime with a roll of a town on record: the campaign’s signal, and the roll stays the GM’s', async () => {
+    const id = await rolled(`town:${townId}:lamps-out`);
+    must(await world.admin.from('campaigns').update({ mode: 'adventure' }).eq('id', campaignId).select('id'));
+    expect(await moved(async () => expect((await tagged(world.gm, 'downtime.start', crypto.randomUUID()).rpc('start_downtime', { campaign: campaignId })).error).toBeNull())).toMatchObject({ campaign: true });
+    expect(must(await world.admin.from('check_results').select('revealed').eq('id', id).single()).revealed).toBe(false);
+    await undoOf(id);
   });
   it('the switch of encounters, off and on: nothing; the switch of resting: both signals, as before', async () => {
     expect(await moved(() => turned('encounters', false))).toEqual(NOTHING);

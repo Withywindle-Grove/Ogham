@@ -30,8 +30,10 @@ export interface SaleRow {
   /** What 1, 2, 3 … of it bring, up to 99; null in it: less than the setting's least coin. Null as a whole: an Ask. */
   prices: (Coins | null)[] | null;
 }
-/** What `count` of it bring; null: an Ask. */
+/** What `count` of it bring; null: an Ask, or nothing (`bringsNothing`). */
 export const salePrice = (row: Pick<SaleRow, 'prices'>, count: number): Coins | null => row.prices?.[count - 1] ?? null;
+/** So few of it come to less than the setting's least coin: neither a sale nor an Ask. */
+export const bringsNothing = (row: Pick<SaleRow, 'prices'>, count: number): boolean => row.prices !== null && salePrice(row, count) === null;
 
 export type SaleAskState = 'waiting' | 'offer' | 'notAvailable';
 interface SaleAskBase {

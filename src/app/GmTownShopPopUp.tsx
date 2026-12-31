@@ -204,7 +204,7 @@ export function GmTownShopPopUp({ db, user, campaign, townId, shopKey, name = SH
       {words}
     </button>
   );
-  const priceButton = (row: GmShopRow) => button(`Price of ${row.name}`, priceOf(row.price), () => setSetting({ price: row.id }));
+  const priceButton = (row: GmShopRow) => button(`Price of ${row.name}`, priceOf(row.price), () => (coins.length > 0 ? setSetting({ price: row.id }) : blocked.explain('This setting names no coins.', 'A price needs one.')));
 
   const units = inPlay && settings ? campaignUnits(settings, inPlay.rulesSets) : null;
   const dayOf = units ? (seconds: number) => readClock(seconds, units).day : null;
@@ -308,7 +308,7 @@ export function GmTownShopPopUp({ db, user, campaign, townId, shopKey, name = SH
               onSet={(values) => {
                 const some = Object.fromEntries(Object.entries(values).filter(([, amount]) => amount > 0));
                 // Of no coins at all is free: the database takes no empty price.
-                const price = Object.keys(some).length > 0 ? some : { [coins[0]!.key]: 0 };
+                const price = Object.keys(some).length > 0 || !coins[0] ? some : { [coins[0].key]: 0 };
                 return change(setShopPrice, { ...nowThe(priced), price }, `Price of ${priced.name}: ${priceOf(price)}`);
               }}
               onClear={priced.priceSet ? () => change(setShopPrice, { ...nowThe(priced), price: null }, `${priced.name} has the book’s price again`) : null}

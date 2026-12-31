@@ -78,7 +78,7 @@ async function asGm(notices = false) {
             <GmLeftItemNotices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} active coins={denominationsOf([])} />
           </GmNoticesProvider>
         ) : (
-          <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: QUILL.key, name: QUILL.name, place }} onClose={() => undefined} />
+          <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: QUILL.key, name: QUILL.name, place }} makePlace={() => Promise.reject(new Error('No eye is tapped here'))} onClose={() => undefined} />
         )}
       </CampaignLog>
     </ToastHost>,

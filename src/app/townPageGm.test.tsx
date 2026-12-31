@@ -213,6 +213,23 @@ describe('the GM’s page of a town', () => {
     expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
   });
 
+  // Purpose (the last review, 27): a town that lies in no region and holds no place has no list to open: a tap on what a
+  // player asked for says so, and never that the pack is still being read.
+  it('says that no place lies around a town alone in its pack', async () => {
+    const entries = world.tables.library_entries;
+    entries.splice(0, entries.length, ...entries.filter((e) => e.kind !== 'location'));
+    entry('location', { ...TOWN, parentId: undefined });
+    const sam = world.addPerson('sam@lantern.example', 'Sam');
+    const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam, approval: 'approved' });
+    world.addMember(campaign, sam, 'player', wren);
+    world.tables.scene_suggestions.push({ id: 'asked', campaign_id: campaign, player_user_id: sam, actor_id: wren, group_number: 1, kind: 'travel', rest_length: null, wait_for: null, route_id: 'old-road', way_by: null, grid_id: null, path: null, doors: null, feet: null, to_gm: true, passed_by: null, passed_at: null, ended_at: null, ended_by: null, undone: false, version: 1, created_at: '2026-10-18T12:00:00Z' });
+    const user = await openPage();
+    await screen.findByText('Mud streets and reed roofs.');
+    await user.click(within(await screen.findByRole('group', { name: /^Party will/ })).getByText(/^Party will/));
+    expect(await screen.findByText('No place lies around this town.')).toBeTruthy();
+    expect(screen.queryByText(/Still reading/)).toBeNull();
+  });
+
   // Purpose (M117): a read that failed says so in the card, keeps the page's tiles, and Try again reads the place.
   it('says that a place could not be read, and reads it on Try again', async () => {
     const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;

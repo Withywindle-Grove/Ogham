@@ -91,6 +91,35 @@ describe('1. what the players’ devices are told', () => {
     await quiet(async () => must(await gm('check.takeBackWords').rpc('take_back_check_words', { reveal: String(shown.id) })), 'taken back');
   }, 60_000);
 
+  // …_town_last_repairs.sql (after the last review of PR 2354).
+  it('a hit shown by hand moves Wren’s alone, and so does its Undo; its line stays one that Wren’s player reads', async () => {
+    const rolled = await hit();
+    must(await gm('encounter.queue').rpc('queue_encounter', { result: String(rolled.id), who: [wren] }));
+    const shown = await moved(async () => must(await gm('check.reveal').rpc('reveal_check', { result: String(rolled.id), seen_version: Number(rolled.version) })));
+    expect(shown.told).toEqual(['wren']);
+    const line = () => world.playerA.db.from('events').select('id').eq('target_id', String(rolled.id)).eq('type', 'check.reveal');
+    expect(must(await line())).toHaveLength(1);
+    const back = await moved(() => undoOf(rolled.id));
+    expect(back.told).toEqual(['wren']);
+  }, 60_000);
+
+  it('the XP of an encounter on the way, with Ash left in the town, moves Wren’s alone; with nobody left behind it moves the campaign’s', async () => {
+    const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'wilderness' }).select('id').single()).id as string;
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: townId }).select('id'));
+    const together = await moved(async () => xpOf(await met()));
+    expect(together.told).toContain('campaign');
+    must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
+    expect((await gm('expedition.start').rpc('start_expedition_at', { campaign: campaignId, mode_id: 'wilderness', place: townId, who: [wren] })).error).toBeNull();
+    const card = await met();
+    const { value: xp, told } = await moved(() => xpOf(card));
+    expect(told).toEqual(['wren']);
+    const theirs = async (person: typeof world.gm) => must(await person.db.from('party_xp_lines').select('id').eq('id', String(xp.id))).length;
+    expect([await theirs(world.playerA), await theirs(world.playerB)]).toEqual([1, 0]);
+    // As before for the tests that follow.
+    expect((await world.admin.from('character_settlements').delete().eq('campaign_id', campaignId)).error).toBeNull();
+    expect((await world.admin.from('expeditions').delete().eq('campaign_id', campaignId)).error).toBeNull();
+  }, 60_000);
+
   it('a thing given from it moves Wren’s alone, and so does its Undo; the line that a purse or a pack writes after it in the same way is no longer private', async () => {
     const card = await met([wren]);
     const give = () => gm('find.give').rpc('give_find_in_encounter', { encounter: String(card.id), campaign: campaignId, to_actor: wren, place: townId, things: [{ name: 'Tar lantern', qty: 1 }], coins: {}, rows: [] });

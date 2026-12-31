@@ -42,6 +42,9 @@ export async function loadInnWaits(db: Db, userId: string, campaignId: string, a
  */
 export const townsAreUsed = (setting: CampaignSetting | null, someoneInTown: boolean): boolean => someoneInTown || (setting !== null && readTown(setting.rulesSets, settledChoices(setting)) !== null);
 
+/** The setting speaks of towns, or an adventure is attached: its own town may have places with no word of towns in the setting. Pure. */
+export const mayHaveTowns = (setting: CampaignSetting | null): boolean => townsAreUsed(setting, false) || !!setting?.packs.some((pack) => pack.kind === 'adventure');
+
 /** The line of its notice. */
 export function waitWords(wait: InnWait, who: string): string {
   if (wait.kind === 'left' && wait.left.pay === 'byDay') return `Does ${who} keep the room?`;

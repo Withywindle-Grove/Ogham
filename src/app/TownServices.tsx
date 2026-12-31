@@ -66,6 +66,8 @@ export interface TownServicesProps {
   /** The town's place in the campaign, and the place's key in its names (`TownName.key`). */
   townId: string;
   placeKey: string;
+  /** Its name as the page has it, for where the town's names don't (an expedition). */
+  name?: string;
   /** The reader's character: whose coins pay. */
   character: Buyer;
   /** In the GM's view as a player: that player's user id. */
@@ -73,7 +75,7 @@ export interface TownServicesProps {
   onClose: () => void;
 }
 
-export function TownServices({ db, user, campaignId, townId, placeKey, character, player, onClose }: TownServicesProps) {
+export function TownServices({ db, user, campaignId, townId, placeKey, name = '', character, player, onClose }: TownServicesProps) {
   const { sheet, explain } = useBlockedSheet();
   const links = useLinkDetails(db, campaignId);
   const place = useCounterPlace({ db, userId: user.id, campaignId, townId, placeKey, characterId: character.id });
@@ -86,7 +88,7 @@ export function TownServices({ db, user, campaignId, townId, placeKey, character
       loadCampaignSettings(db, campaignId),
     ]);
     // With no setting a price has no coin names, so all of it is read again.
-    if (!found || !left || !setting) return null;
+    if (!found || !left || !setting || !settings) return null;
     // An item whose place is no more in the town's names is collected from any place of it.
     const atHand = left.filter((item) => item.key === placeKey || (item.here && item.key.startsWith('place:') && placeKey.startsWith('place:')));
     return { name: found.services?.name ?? '', rows: found.services?.rows ?? [], asks: (found.services?.asks ?? []).filter((ask) => standsAt(ask, character.id, placeKey)), open: found.services !== null, left: atHand, purse, setting, units: campaignUnits(settings, setting.rulesSets) };
@@ -252,7 +254,7 @@ export function TownServices({ db, user, campaignId, townId, placeKey, character
 
   return (
     <TownCounter
-      title={place.title || read?.name || SERVICE_WORDS.title}
+      title={place.title || read?.name || name || SERVICE_WORDS.title}
       place={place.here === null ? null : { icon: 'sewing-needle', here: place.here }}
       words={place.words}
       purse={read?.purse ? coinLine(coins, read.purse) : null}

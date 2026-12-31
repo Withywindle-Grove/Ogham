@@ -213,6 +213,33 @@ describe('a player’s big map', () => {
     await waitFor(async () => expect(await where()).toEqual({ wren: 'place:net-loft', reed: 'place:net-loft', ash: null }));
   });
 
+  // Purpose (the last review, 25): the read of the places on the map failed: the foot says so, Move on stays, and Try again
+  // reads them.
+  it('says that the places could not be read, and reads them again', async () => {
+    addMap();
+    await end();
+    await keyEye(true);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    let fails = true;
+    let reads = 0;
+    Object.assign(world.db, {
+      rpc: (name: string, args?: unknown) => {
+        if (name === 'town_spots_for_players') reads += 1;
+        return fails && name === 'town_spots_for_players' ? Promise.resolve({ data: null, error: { message: 'no answer' } }) : rpc(name, args);
+      },
+    });
+    const user = await open('player');
+    await user.click(await button(/The map’s picture couldn’t load/));
+    const words = 'Couldn’t read the places on the map. Check your connection and try again.';
+    const foot = (await sheet(/The map$/).findByText(words)).closest<HTMLElement>('.not-read')!;
+    expect(sheet(/The map$/).getByRole('button', { name: 'Move on' })).toBeTruthy();
+    fails = false;
+    const before = reads;
+    await user.click(within(foot).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sheet(/The map$/).queryByText(words)).toBeNull());
+    await waitFor(() => expect(reads).toBe(before + 1));
+  });
+
   // Purpose (M111): the key's eye shut, no line stands beside the map, not even of a place named by its own eye.
   it('has no key while its eye is shut', async () => {
     addMap();
@@ -266,6 +293,52 @@ describe('the GM’s map and Places', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Show players: The Net Loft' }).getAttribute('aria-checked')).toBe('true'));
     expect(screen.getByRole('switch', { name: 'Show players: The Long Quay' }).getAttribute('aria-checked')).toBe('false');
     expect(sheet().getByRole('button', { name: /The Net Loft/ })).toBeTruthy();
+  });
+
+  // Purpose (the last review, 18): a second tap before the first is answered counts, and so does a tap on another eye: the
+  // last tap on each is what stays.
+  it('keeps the last tap on each eye, however quick', async () => {
+    await end();
+    const user = await open('gm');
+    await user.click(await button('Places'));
+    const loft = await screen.findByRole('switch', { name: 'Show players: The Net Loft' });
+    act(() => {
+      loft.click();
+      screen.getByRole('switch', { name: 'Show players: The Long Quay' }).click();
+      loft.click();
+    });
+    await waitFor(() => expect(placeRow('reedmouth').town).toMatchObject({ 'place:long-quay': { shown: true } }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Show players: The Long Quay' }).getAttribute('aria-checked')).toBe('true'));
+    await waitFor(() => expect((placeRow('reedmouth').town as Record<string, { shown: boolean }>)['place:net-loft']?.shown ?? false).toBe(false));
+    expect(screen.getByRole('switch', { name: 'Show players: The Net Loft' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryAllByRole('dialog')).toHaveLength(1);
+  });
+
+  // Purpose (the last review, 18): the read of the eyes gets no answer: Places says so in place of rows with no eye, and
+  // Try again brings the eyes.
+  it('says that the eyes could not be read, and reads them again', async () => {
+    await end();
+    let fails = false;
+    const from = world.db.from.bind(world.db) as (table: string) => { select: (...columns: unknown[]) => unknown };
+    const user = await open('gm');
+    fails = true;
+    Object.assign(world.db, {
+      from: (table: string) => {
+        if (!fails || table !== 'places') return from(table);
+        const none: Record<string, unknown> = {};
+        const answer = Promise.resolve({ data: null, error: { message: 'no answer' } });
+        for (const step of ['select', 'eq', 'in', 'order', 'limit', 'maybeSingle', 'single']) none[step] = () => none;
+        none.then = answer.then.bind(answer);
+        return none;
+      },
+    });
+    await user.click(await button('Places'));
+    expect(await sheet().findByText('Couldn’t read what the players see. Check your connection and try again.')).toBeTruthy();
+    expect(sheet().queryAllByRole('switch')).toEqual([]);
+    fails = false;
+    await user.click(sheet().getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('switch', { name: 'Show players: The Net Loft' })).toBeTruthy();
+    expect(sheet().queryByText(/Couldn’t read/)).toBeNull();
   });
 
   // Purpose (#2098): on an expedition the first name opened in Places opens the town to the party, and says so with an

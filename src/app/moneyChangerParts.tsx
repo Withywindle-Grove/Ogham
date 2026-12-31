@@ -17,12 +17,12 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import { TypedStepper } from '../ui/Stepper.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 import { answeredRow, whyNotUndone } from './undoWords.ts';
 import './MoneyChanger.css';
 
 /** The most of a coin that one command takes. */
 const MOST = 999_999_999;
-const NEEDS_CONNECTION = 'This needs a connection.';
 
 /** A pop-up of the money changer: a card, from the foot on a phone, in the book's faces wherever it opens. */
 export function ChangerDialog({ title, onBack, onClose, children }: { title: string; onBack?: (() => void) | undefined; onClose: () => void; children: ReactNode }) {
@@ -40,7 +40,7 @@ export function ChangerDialog({ title, onBack, onClose, children }: { title: str
 /** What stands in place of a pop-up's parts until they are read: still grey bars, or why there are none. */
 export function NotRead({ what, failed, onAgain }: { what: string; failed: boolean; onAgain: () => void }) {
   const online = useOnline();
-  if (!online) return <p className="money-changer__quiet">{NEEDS_CONNECTION}</p>;
+  if (!online) return <p className="money-changer__quiet">{OFFLINE_AGAIN}</p>;
   if (!failed) return <SkeletonRows rows={4} label={`Reading ${what}`} />;
   return (
     <div className="money-changer__unread">
@@ -137,7 +137,7 @@ export function useCoinTap({ db, user, campaignId, read }: { db: Db; user: Curre
   async function tap<O>(type: string, button: Element, stops: string | null, send: () => Promise<CommandResult<O>>, say: (value: O) => string | null, refused: (words: string | null) => void): Promise<O | null> {
     if (busy.current) return null;
     if (stops ?? !online) {
-      blocked.explain(stops ?? NEEDS_CONNECTION, '', button);
+      blocked.explain(stops ?? OFFLINE_AGAIN, '', button);
       return null;
     }
     busy.current = true;

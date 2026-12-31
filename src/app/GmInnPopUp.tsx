@@ -17,6 +17,7 @@ import { INN_TITLE, InnList, priceLine, RowName, Sleepers, useInn, useRowWords }
 import { NotRead } from './NotRead.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { registry } from './services.ts';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 import { loadGmTownRests } from './townRestRead.ts';
 import { useOpenRead } from './useOpenRead.tsx';
 
@@ -68,7 +69,7 @@ export function GmInnPopUp({ db, user, campaignId, townId, place, onClose }: {
   }
 
   function tapEye(row: GmInnRow) {
-    if (!online) return explain('This needs a connection.', 'Nothing changed.', tappedButton());
+    if (!online) return explain(OFFLINE_AGAIN, '', tappedButton());
     if (row.item === null) return explain('Players can’t read this line.', 'The pack names no item for it.', tappedButton());
     void tap(
       row.ref,

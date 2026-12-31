@@ -40,7 +40,7 @@ for (const width of [1180, 375] as const) {
         else expect(Math.abs(take.y + take.height / 2 - name.y - name.height / 2)).toBeLessThanOrEqual(2);
         await clean(page);
         await shot(page, 'player');
-        await page.getByRole('button', { name: 'Take Well water ×1, free' }).scrollIntoViewIfNeeded();
+        await page.getByRole('button', { name: 'Buy Well water ×1, Free' }).scrollIntoViewIfNeeded();
         await shot(page, 'player-foot');
       });
 
@@ -173,7 +173,7 @@ for (const width of [1180, 375] as const) {
         ['state=empty', 'Nothing is offered here now.'],
         ['read=closed', 'Nothing is offered here now.'],
         ['read=fail', 'Couldn’t read what this inn offers.'],
-        ['read=offline', 'You’re offline. Lodgings and food needs a connection.'],
+        ['read=offline', 'You’re offline. Try again when you’re back.'],
       ] as const) {
         // Purpose: a part that the inn does not have is not drawn, and a read that gave nothing says so.
         test(`the player's, ${state}`, async ({ page }) => {

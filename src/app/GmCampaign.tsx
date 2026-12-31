@@ -184,17 +184,31 @@ export function GmCampaign({
   // "Companies: On / Off" (ruled 2026-10-24): off hides the Companies section (nothing is deleted).
   // The setting: its classes, so a row offers Magic only to a character with a Magic tab (tfg-2, pg32-1).
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  const [settingFailed, setSettingFailed] = useState(false);
+  const [settingTries, setSettingTries] = useState(0);
   // Bumped when the GM's flag turns a piece back on (or that is undone): the setting and the flags read again (#329).
   const [flagsVersion, setFlagsVersion] = useState(0);
   const settings = useGmSettings(db, campaign.id, true, flagsVersion)?.value ?? null;
   const withCompanies = settings === null || companiesOn(settings);
   useEffect(() => {
     let current = true;
-    void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
+    // A read that fails keeps the last good one.
+    const answer = (found: CampaignSetting | null) => {
+      if (!current) return;
+      setSettingFailed(found === null);
+      if (found) setSetting(found);
+    };
+    void loadCampaignSetting(db, user.id, campaign.id).then(answer, () => answer(null));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion, flagsVersion]);
+  }, [db, user.id, campaign.id, logVersion, flagsVersion, settingTries]);
+  const settingUnread = settingFailed
+    ? () => {
+        setSettingFailed(false);
+        setSettingTries((n) => n + 1);
+      }
+    : null;
   const [inviting, setInviting] = useState(startInviting);
   // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
   const [shownInvite, setShownInvite] = useState<string | null>(null);
@@ -759,9 +773,9 @@ export function GmCampaign({
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
       {/* What a player asks at a town's shop, whatever group the Scene shows (#2261 to #2263). */}
-      <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} />
+      <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} unread={settingUnread} />
       {/* What a player asks at a town's services (#2680). */}
-      <GmServiceAskNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} />
+      <GmServiceAskNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} unread={settingUnread} />
       {/* A room at an inn or a day of living that waits, whatever group the Scene shows (#2271, #2272, #2275). */}
       <GmSceneInnNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>

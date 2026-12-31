@@ -33,6 +33,7 @@ import { SmallName } from '../ui/SmallName.tsx';
 import { ArrivalEndProvider, useArrivalEnd } from './arrivalEnd.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { useClosedHere } from './closedHere.ts';
+import { NotRead } from './NotRead.tsx';
 import { sinceWords } from './patronStandingRead.ts';
 import { registry } from './services.ts';
 import { GM_SCENE_SLICE, SCENE_SLICE } from './storeSlices.ts';
@@ -181,7 +182,7 @@ const ofArrival = (el: Element) => !!el.closest('.arrival') || !!el.closest('.di
 let cameFrom: HTMLElement[] = [];
 
 /** The look of both. `onClose`: a tap anywhere closes it (a player's). */
-function ArrivalScreen({ name, region, size, picture, date, onClose, children }: { name: string; region: string | null; size: string | null; picture: string | null; date: string | null; onClose?: () => void; children?: ReactNode }) {
+function ArrivalScreen({ name, region, size, picture, date, onClose, children }: { name: string; region: string | null; size: string | null; picture: string | null; date: ReactNode; onClose?: () => void; children?: ReactNode }) {
   const screen = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
   useStackedFeet(screen);
@@ -234,9 +235,13 @@ function ArrivalScreen({ name, region, size, picture, date, onClose, children }:
           <h1 id="arrival-name" className="arrival__name" style={{ '--arrival-letters': lettersOnLine(name) } as CSSProperties}>
             {name}
           </h1>
-          <p className="arrival__line">
-            <SmallName>{date}</SmallName>
-          </p>
+          {typeof date === 'string' || date === null ? (
+            <p className="arrival__line">
+              <SmallName>{date}</SmallName>
+            </p>
+          ) : (
+            date
+          )}
         </div>
         {children}
       </div>
@@ -252,14 +257,19 @@ export function lettersOnLine(name: string): number {
   return Math.max(Math.ceil(name.length / 3), name.length <= 14 ? name.length : 14, ...words);
 }
 
-/** "Day 14, 14 Reedmonth"; "Day 14" with no calendar; null until read. */
-function useArrivalDate({ db, user, campaignId }: Reader, now: number | null): string | null {
+/** "Day 14, 14 Reedmonth"; "Day 14" with no calendar; null until read; with no answer it says so, with Try again. */
+function useArrivalDate({ db, user, campaignId }: Reader, now: number | null): ReactNode {
   const [words, setWords] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (now === null) return;
     let live = true;
-    void Promise.all([loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]).then(([setting, settings]) => {
-      if (!live || !setting) return;
+    void Promise.all([loadCampaignSetting(db, user.id, campaignId), loadCampaignSettings(db, campaignId)]).catch(() => [null, null] as const).then(([setting, settings]) => {
+      if (!live) return;
+      // Without the settings the day would be counted in another unit of time.
+      setFailed(!setting || !settings);
+      if (!setting || !settings) return;
       const day = `Day ${campaignDay(now, campaignUnits(settings, setting.rulesSets))}`;
       const date = sinceWords(now, setting, settings);
       setWords(date === null || date === day ? day : `${day}, ${date}`);
@@ -267,7 +277,20 @@ function useArrivalDate({ db, user, campaignId }: Reader, now: number | null): s
     return () => {
       live = false;
     };
-  }, [db, user.id, campaignId, now]);
+  }, [db, user.id, campaignId, now, tries]);
+  if (words === null && failed)
+    return (
+      // A player's tap anywhere closes the arrival; this one reads again.
+      <div onClick={(event) => event.stopPropagation()}>
+        <NotRead
+          what="the date"
+          onRetry={() => {
+            setFailed(false);
+            setTries((n) => n + 1);
+          }}
+        />
+      </div>
+    );
   return words;
 }
 

@@ -133,7 +133,7 @@ for (const size of [
       test('without a connection', async ({ page, context }) => {
         const popUp = await openChanger(page, 'changer=player&read=fail');
         await context.setOffline(true);
-        await expect(popUp.getByText('This needs a connection.')).toBeVisible();
+        await expect(popUp.getByText('You’re offline. Try again when you’re back.')).toBeVisible();
         await expect(popUp.getByRole('button')).toHaveCount(1);
         await good(page, `offline-${as}`);
       });

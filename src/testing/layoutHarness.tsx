@@ -4573,6 +4573,8 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 // &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
+// &refusable=1 (#2280; layoutUnread.ts): `window.__refused` names the reads that fail from then on.
+if (new URLSearchParams(window.location.search).has('refusable')) (await import('./layoutUnread.ts')).refuseNamed(world, new URLSearchParams(window.location.search));
 
 // &log=blank|one|unread|many (#2506; layoutLog.ts).
 const logFlag = new URLSearchParams(window.location.search).get('log');

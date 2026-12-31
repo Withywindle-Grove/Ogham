@@ -92,10 +92,10 @@ describe('a player’s ways out of a town', () => {
     await go(s.ctx, 'playerA', m, [m.h.wren], STAIR);
     const user = await open('playerA');
     await user.click(await within(page()!).findByRole('button', { name: SUGGEST }));
-    const sheet = within(await screen.findByRole('dialog', { name: START }));
+    const sheet = within(await screen.findByRole('dialog', { name: SUGGEST }));
     await user.click(await sheet.findByRole('button', { name: /^Stilt Market/ }));
     await user.click(sheet.getByRole('button', { name: 'Suggest' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: START })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: SUGGEST })).toBeNull());
     cleanup();
     await open('gm');
     await within(page()!).findByRole('button', { name: /^Party will travel to / });
@@ -111,7 +111,7 @@ describe('a player’s ways out of a town', () => {
     expect(within(foot).getAllByRole('button').map((b) => b.textContent)).toEqual([SUGGEST, 'Move on']);
     expect(button(SUGGEST), 'the town’s own page').toBeNull();
     await user.click(within(foot).getByRole('button', { name: SUGGEST }));
-    await screen.findByRole('dialog', { name: START });
+    await screen.findByRole('dialog', { name: SUGGEST });
     expect(screen.queryByRole('dialog', { name: 'Places' })).toBeNull();
   });
 

@@ -87,6 +87,8 @@ export interface GmTownPageProps {
   rules: TownRules | null;
   /** The setting has ways of living (#2275). */
   lifestyle: boolean;
+  /** The setting could not be read: reads it again. */
+  settingUnread: (() => void) | null;
   /** The town's place in the campaign; null: not made yet. */
   townId: string | null;
   /** The characters in the town. On an expedition: those of the group; the page says where they are. */
@@ -103,7 +105,7 @@ const NO_PIECES: Piece[] = [];
 type PackAt = Pick<PackPlace, 'packId' | 'entryId'>;
 const samePlace = (a: PackAt | null | undefined, b: PackAt | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
 
-export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel, row, regionalTables, turns = null, rules, lifestyle, townId, people, party, foot = null, onChanged }: GmTownPageProps) {
+export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel, row, regionalTables, turns = null, rules, lifestyle, settingUnread, townId, people, party, foot = null, onChanged }: GmTownPageProps) {
   const place = row.place;
   const coming = isComing(row);
   const between = expeditionId === null;
@@ -125,7 +127,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const lastRead = useTownRead(user.id, campaign.id, group, row.id);
   const [outside, setOutside] = useState<{ at: PackPlace; from: string } | null>(null);
   const away = outside?.from === row.id && !samePlace(outside.at, current) ? outside.at : null;
-  const kept = placeAt(lastRead.at);
+  const kept = lastRead.among(packPlaces ?? []);
   const reading = coming ? null : (away ?? (kept && isInTown(kept) && !samePlace(kept, current) ? kept : null));
   const shown = reading ?? current;
   const relocating = useRef(false);
@@ -154,7 +156,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const pack = shown ?? place?.pack ?? null;
   const cardEntry = reading ? (reads.ahead?.entry ?? null) : reads.entry;
   const cardComing = fromPack && (reading ? reads.ahead === null : reads.entryComing || opening);
-  const cardLines = useCardLines(db, campaign.id);
+  const cardLines = useCardLines(db, campaign.id, settingUnread !== null);
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
@@ -349,7 +351,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
         </div>
         <div className="town-page__area" data-area="actions">
           {opening && <GreyTiles />}
-          {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={cardLines?.read ?? null} packPlaces={fromPack ? packPlaces : []} town={town} common={common} lifestyle={lifestyle} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : null} parts={townMap.trade} explain={blocked.explain} />}
+          {!opening && !away && <GmTownTrade key={onTownsPage ? '' : bookKey} db={db} user={user} campaign={campaign} read={settingUnread ? null : (cardLines?.read ?? null)} packPlaces={fromPack ? packPlaces : []} town={town} common={common} lifestyle={lifestyle} at={onTownsPage ? null : shown} placeId={own?.place?.id ?? null} makePlace={makePlace} unread={unread ? retry : settingUnread} parts={townMap.trade} explain={blocked.explain} />}
           {startHere && <WayOutTile word={START_EXPEDITION} onTap={startHere} />}
         </div>
         <div className="town-page__area" data-area="card">
@@ -379,7 +381,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           onClose={() => setEditing(null)}
         />
       )}
-      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : blocked.explain('Still reading the pack…', ''))} onRest={(length) => sceneMover()?.rest(group, length)} />}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : opening ? blocked.explain('Still reading the pack…', '') : unread ? blocked.explain(TOWN_UNREAD, '') : blocked.explain('No place lies around this town.', 'End the expedition here, then start the next one from the town.'))} onRest={(length) => sceneMover()?.rest(group, length)} />}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
       {/* A town lies under the open sky, so its sheet has no Outdoors switch (`outdoors: null`; #2432). */}
       <ExploringOffer now={coming ? null : { placeId: place?.id ?? null, way: between ? null : 'wilderness', outdoors: null, groupLabel, expeditionId, settlement: true }} />
