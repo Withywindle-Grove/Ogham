@@ -6,7 +6,7 @@
 //   As a player, not allowed: neither the line, its log lines nor the campaign library's face of an unidentified ring holds
 //     what an optional rule changes on it, how it recharges, what it does in a line, a link to its creature or its table, or
 //     a part the app has no word for. The GM's read of the entry has it all.
-//   As a player, allowed: how the ring looks, weighs and is worn is on its face; each part on the list reaches both
+//   As a player, allowed: how the ring looks, weighs and is worn is on its face; each part on the list (the app's own copy, ITEM_FACE_KEYS, is the same list) reaches both
 //     players, on the line and in the library, and an invented part beside them, a magic bonus and a bonus against a kind of
 //     foe inside its weapon and armour do not, until the ring is told everything; an identified item's line and entry
 //     carry every part, as before.
@@ -45,6 +45,7 @@ import { recharge as addCharges, setCharges } from '../../src/modules/inventory/
 import type { FactId } from '../../src/modules/inventory/hiddenFacts.ts';
 import { addItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
+import { ITEM_FACE_KEYS } from '../../src/modules/library/itemFace.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { runSql } from './sqlQuery.mjs';
@@ -191,6 +192,7 @@ describe('#2047: an unidentified item’s face holds only the parts on its list'
     const answer = JSON.parse(runSql(sqlTarget(), 'select to_json(private.face_keys()) as keys')) as { keys: string[] }[] | { rows: { keys: string[] }[] };
     const [row] = Array.isArray(answer) ? answer : answer.rows;
     expect(Object.keys(listed).sort()).toEqual([...row!.keys].sort());
+    expect([...ITEM_FACE_KEYS].sort(), "the app's own copy of the list").toEqual([...row!.keys].sort());
     // Inside the weapon and armour blocks a magic bonus, and one against a kind of foe, stay the GM's until they are told.
     const magic = { magicBonus: 1, bonusVs: { against: 'reeds', bonus: 2 } };
     const whole = { weapon: { damage: '1d3', ...magic }, armour: { ac: 1, ...magic } };

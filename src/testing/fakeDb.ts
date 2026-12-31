@@ -5173,7 +5173,8 @@ export function createFakeDb(): FakeWorld {
   };
   // Like the database (supabase/migrations/…_m5b_weather_roll.sql): today's weather. The weather tables the campaign's
   // rules sets name; the row a typed roll lands on (its result and tags); who may enter it; the first entry counts.
-  const weatherTables = (campaign: unknown): string[] => {
+  // `readable`: those that the part of the rules sets that players read names (private.campaign_readable_weather_tables).
+  const weatherTables = (campaign: unknown, readable = false): string[] => {
     const ids = new Set<string>();
     const tablesIn = (value: unknown) => {
       if (value && typeof value === 'object') for (const id of Object.values(value as Row)) if (typeof id === 'string') ids.add(id);
@@ -5193,7 +5194,7 @@ export function createFakeDb(): FakeWorld {
     };
     for (const cp of tables.campaign_packs.filter((link) => link.campaign_id === campaign)) {
       for (const e of tables.library_entries.filter((x) => x.pack_id === cp.pack_id && x.kind === 'rulesSet')) {
-        const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row) };
+        const data = { ...((e.data ?? {}) as Row), ...(readable ? {} : ((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row)) };
         scan(data);
         if (data.byOption && typeof data.byOption === 'object') for (const o of Object.values(data.byOption as Row)) if (o && typeof o === 'object') scan(o as Row);
       }
@@ -5272,6 +5273,11 @@ export function createFakeDb(): FakeWorld {
     }
     return `No row of the weather table has ${said}. Check the roll.`;
   };
+  // mirrors: private.weather_table_told from 20270102001540_weather_rolls_small_repair.sql
+  const tableTold = (campaign: unknown, tableId: unknown): string => {
+    const id = String(tableId).trim();
+    return weatherTables(campaign, true).includes(id) ? id : '-';
+  };
   const weatherRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     enter_weather: (args, tag) => {
       const made = madeBy('weather_rolls', tag);
@@ -5282,6 +5288,8 @@ export function createFakeDb(): FakeWorld {
       }
       const settings = (tables.campaigns.find((c) => c.id === args.campaign)?.settings ?? {}) as Row;
       if (!isGmOf(args.campaign) && settings.weatherRolledBy === 'gm') return refused("You don't have permission to do that.");
+      // As in the database (wl-1): a player names only a table of the readable rules.
+      if (!isGmOf(args.campaign) && tableTold(args.campaign, args.table_id) === '-') return plain("That isn't one of the setting's weather tables.");
       const reading = weatherRead(args.campaign, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
       if (tables.weather_rolls.some((w) => w.expedition_id === args.expedition && w.period === args.period && !w.undone)) {
@@ -5293,7 +5301,7 @@ export function createFakeDb(): FakeWorld {
         expedition_id: args.expedition,
         period: Number(args.period),
         starts_at: Number(args.starts_at),
-        table_id: String(args.table_id).trim(),
+        table_id: tableTold(args.campaign, args.table_id),
         roll: String(args.roll).replace(/\s+/g, ''),
         result: reading.result,
         tags: reading.tags,
@@ -5318,12 +5326,13 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, args.seen_version)) return staleResult;
       const reading = weatherRead(row.campaign_id, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
-      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, icon: reading.icon, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
+      changeRow('weather_rolls', row, { table_id: tableTold(row.campaign_id, args.table_id), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, icon: reading.icon, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
       return copy(row);
     },
+    // mirrors: public.weather_die from 20270102001540_weather_rolls_small_repair.sql
     weather_die: (args) => {
       if (!isMemberOf(args.campaign)) return refused("You don't have permission to do that.");
-      if (!weatherTables(args.campaign).includes(String(args.table_id))) return { data: null, error: null };
+      if (!weatherTables(args.campaign, !isGmOf(args.campaign)).includes(String(args.table_id))) return { data: null, error: null };
       const table = campaignTable(args.campaign, args.table_id);
       const die = typeof table?.die === 'string' ? table.die : typeof table?.roll === 'string' ? table.roll : null;
       return { data: die, error: null };

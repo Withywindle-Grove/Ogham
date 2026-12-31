@@ -160,7 +160,7 @@ import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition }
 import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
-import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { correctWeather, enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
@@ -851,13 +851,21 @@ async function runGarb(): Promise<Outcome> {
 async function runLinks(expedition: string): Promise<Outcome> {
   const word = `Q7I${num(OWN.links)}`;
   const mark = `[[npc:${word}|the ferryman]]`;
+  // A weather table that only the kept part of the rules names.
+  const kept = `kept-${word.toLowerCase()}`;
   const packId = await attachOwn(
     ownPack('Canary Fen Marks', '1', {
       npcs: [{ id: word, name: 'The ferryman' }],
       spells: [{ id: 'fen-hush', name: `Hush of ${mark}`, level: 1, description: `Taught by ${mark}.` }],
       calendars: [{ id: 'fen-count', name: 'Fen count', months: [{ name: 'Thawmonth', days: 28 }], notes: `Kept by ${mark}.` }],
-      rulesSets: [{ id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } }],
-      tables: [{ id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] }],
+      rulesSets: [
+        { id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } },
+        { id: 'fen-weather-kept', name: 'Fen weather by night', gmOnly: ['weather'], weather: { tables: { winter: kept } } },
+      ],
+      tables: [
+        { id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] },
+        { id: kept, name: 'Fen night sky', die: '1d6', rows: [{ roll: 2, result: 'Grey drizzle' }] },
+      ],
       items: [{ id: 'marked-lamp', name: `Lamp of ${mark}`, category: 'trinket', notes: `Lost by ${mark}.`, properties: [`Burns for ${mark}`] }],
       conditions: [{ id: 'marked-chill', name: `Chill of ${mark}`, notes: `Cured by ${mark}.` }],
     }),
@@ -870,8 +878,10 @@ async function runLinks(expedition: string): Promise<Outcome> {
   for (const level of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'spell', data: { ...spell, level } });
   await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell.id });
   const weather = await did(world.gm, enterWeather, { campaignId: world.campaignId, expeditionId: expedition, period: 0, startsAt: 0, tableId: 'canary-sky', roll: '1', rolledBy: 'players' });
-  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : null;
-  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather', wrong);
+  // Then the GM changes it to a roll on a table that only the kept part of the rules names: its id is the word.
+  const changed = await did(world.gm, correctWeather, { campaignId: world.campaignId, weather, tableId: kept, roll: '2' });
+  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : changed.result !== 'Grey drizzle' ? `changed weather: ${changed.result}` : null;
+  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather > weather changed', wrong);
 }
 
 /** A trap's answer whose hazard and row the GM never showed, noted, then the expedition's end and Downtime (#1193, #1668). */
@@ -963,7 +973,7 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
-  weather_die: "reads a weather table's die by the table's id; holds no item or status",
+  weather_die: "answers a weather table's die by the table's id, a player's only for a table their rules name (weatherTables.scenario.ts)",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */

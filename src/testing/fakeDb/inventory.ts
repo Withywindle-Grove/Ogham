@@ -18,6 +18,7 @@
 // mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
+import { ITEM_FACE_KEYS } from '../../modules/library/itemFace.ts';
 import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
@@ -50,13 +51,8 @@ function visiblePart(data: Row): Row {
   return out;
 }
 
-/** private.face_keys (…_fix_2047_face_parts.sql): the parts of an item its face may hold. */
-const FACE_KEYS: readonly string[] = [
-  ...['id', 'category', 'weightCoin', 'slots', 'stack', 'bundle', 'container', 'fixedWeightCoin', 'weightEmpty', 'weightFull', 'unencumbering', 'treasure', 'animal', 'vehicle'],
-  ...['looks', 'material', 'slot', 'hands', 'wornKind', 'weapon', 'armour', 'armourType', 'baseId', 'weaponTags', 'tags', 'qualities'],
-  ...['usableBy', 'shareable', 'availability', 'forSale', 'lightTypeId', 'fuelItemId', 'fuel', 'consumed', 'food'],
-  ...['fields', 'charges', 'truthPiece'],
-];
+/** private.face_keys (…_fix_2047_face_parts.sql): the parts of an item its face may hold, as the app lists them. */
+const FACE_KEYS = ITEM_FACE_KEYS;
 
 /** private.late_parts (…_fix_2047_face_parts.sql): the readable parts that come once nothing of the item is hidden. */
 export const lateParts = (data: Row): Row =>
