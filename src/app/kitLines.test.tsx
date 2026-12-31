@@ -121,6 +121,94 @@ async function toGear(user: User) {
   await user.type(screen.getByRole('textbox', { name: 'Starting coin' }), '100');
 }
 
+describe('what the class gives (#2674)', () => {
+  /** The warden's own things while the shop is open: a whistle, a basket, and hooks or a sling; the sling can't be found under another name. */
+  const givingPack = () => {
+    const pack = JSON.parse(fixture) as Record<string, Entry[]>;
+    const warden = pack.classes!.find((c) => c.id === 'lantern-warden')!;
+    warden.byOption = { 'fen-market=on': { startingItems: ['reed-whistle', { itemId: 'eel-hooks', oneOf: ['eel-hooks', 'bog-sling', 'no-such-thing'] }, 'reed-basket'] } };
+    return pack;
+  };
+  const given = () => tamsLines().map((l) => l.name).sort();
+  const kept = () => (tam().creation as { classGear?: { slot: string; item: string; id: string }[] }).classGear;
+  const choiceRow = (now: string) => screen.getByRole('button', { name: `Choose one: Eel hooks or Bog sling (from your class): ${now}. Change` });
+
+  // Purpose: with the option on, the class's things go into the pack once and stand under "From your class"; the player
+  // picks which of two, Undo takes the pick back, and the step opened again gives nothing twice.
+  it('gives them once, lets the player pick one of two, and Undo takes the pick back', async () => {
+    fenWorld(givingPack(), { 'fen-market': 'on' });
+    // An entry's own `byOption` reads the setting's options, so the option itself is there too.
+    world.tables.library_entries.push({ id: 'entry-option-fen-market', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-market', name: 'Market', data: { id: 'fen-market', name: 'Market', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] } });
+    const user = userEvent.setup();
+    await toGear(user);
+    await waitFor(() => expect(given()).toEqual(['Eel hooks', 'Reed basket', 'Reed whistle']));
+    // Each thing is kept under its own line of the class's, a bag put in first or not.
+    for (const { slot, item, id } of kept()!) expect([slot, tamsLines().find((l) => l.id === id)?.library_entry_id]).toEqual([item, `entry-item-${item}`]);
+    const already = within(screen.getByRole('group', { name: 'Yours already' }));
+    expect(already.getByText('From your class', { selector: '.creation-fold__label' })).toBeTruthy();
+    expect(already.getByText('Reed whistle').closest('.pick-row')!.querySelector('.pick-row__fit')?.textContent).toBe('from your class');
+    await user.click(already.getByText('Reed whistle'));
+    expect((await screen.findAllByText('Reed whistle comes with your class: it stays in the pack.')).length).toBeGreaterThan(0);
+    await closeTip(user);
+
+    await user.click(choiceRow('Eel hooks'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Lantern Warden' }));
+    expect(sheet.getAllByRole('checkbox')).toHaveLength(2);
+    await user.click(sheet.getByRole('checkbox', { name: 'Pick Bog sling' }));
+    await user.click(sheet.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(given()).toEqual(['Bog sling', 'Reed basket', 'Reed whistle']));
+    expect(choiceRow('Bog sling')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(given()).toEqual(['Eel hooks', 'Reed basket', 'Reed whistle']));
+
+    await user.click(choiceRow('Eel hooks'));
+    await user.click(screen.getByRole('checkbox', { name: 'Pick Bog sling' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(given()).toEqual(['Bog sling', 'Reed basket', 'Reed whistle']));
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    await screen.findByRole('heading', { name: 'Who they are' });
+    await next(user);
+    await screen.findByRole('heading', { name: 'Gear' });
+    await next(user);
+    await waitFor(() => expect(heading()).not.toBe('Gear'));
+    expect(given()).toEqual(['Bog sling', 'Reed basket', 'Reed whistle']);
+  });
+
+  // Purpose: where the setting has only one thing of a choice, that thing is simply given, with no "Choose one"; and a
+  // weapon picked in place of the one in hand goes in the hand, since the old one is on its way out.
+  it('one thing alone is no choice, and a pick takes the place in hand of the one it swaps out', async () => {
+    const pack = givingPack();
+    const spear = pack.items!.find((i) => i.id === 'reed-spear')!;
+    Object.assign(spear, { hands: 2 });
+    pack.items!.push({ ...spear, id: 'bog-pike', name: 'Bog pike' });
+    const lines = [{ itemId: 'reed-spear', oneOf: ['reed-spear', 'bog-pike'] }, { itemId: 'reed-whistle', oneOf: ['reed-whistle', 'no-such-thing'] }];
+    Object.assign(pack.classes!.find((c) => c.id === 'lantern-warden')!, { byOption: undefined, startingItems: lines });
+    fenWorld(pack);
+    const user = userEvent.setup();
+    await toGear(user);
+    const inHand = () => tamsLines().filter((l) => l.equipped).map((l) => l.name);
+    await waitFor(() => expect(given()).toContain('Reed whistle'));
+    await waitFor(() => expect(inHand()).toEqual(['Reed spear']));
+    expect(screen.getAllByRole('button', { name: /^Choose one/ })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /^Choose one: Reed spear or Bog pike/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Pick Bog pike' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(inHand()).toEqual(['Bog pike']));
+    expect(given()).not.toContain('Reed spear');
+  });
+
+  // Purpose: with the option off the class gives nothing, so what its kit holds is there once.
+  it('gives nothing while the option is off', async () => {
+    fenWorld(givingPack(), { 'fen-market': 'off' });
+    const user = userEvent.setup();
+    await toGear(user);
+    await waitFor(() => expect(given()).toEqual(['Reed rope', 'Storm lantern']));
+    expect(screen.queryByText('From your class')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Choose one/ })).toBeNull();
+    expect(kept()).toBeUndefined();
+  });
+});
+
 describe('kit lines on the Gear step (cs-6, si-2, rc-3)', () => {
   it("a Small bog folk's kit: the swap, the substitute, the choice, dice units, a part-bundle, a one-off and what the warden can't use", async () => {
     fenWorld(patchedPack());

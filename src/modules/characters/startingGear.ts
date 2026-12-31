@@ -383,7 +383,9 @@ export function gearSignature(record: Record<string, unknown>, coin: { shown: st
         .filter(([, rows]) => (rows as unknown[]).length > 0)
     : [];
   const trinket = isRecord(record.trinket) ? [record.trinket.text ?? null, record.trinket.rolled ?? null] : null;
-  return JSON.stringify({ coin: [coin.shown.trim(), coin.usual], purchases, picks, trinket });
+  // What was picked of the class's things (#2674): only where it isn't the one given anyway, which the step puts in by itself.
+  const ofClass = classGearOf(record).flatMap(({ slot, item }) => (slot.replace(/#\d+$/, '') === item ? [] : [[slot, item]]));
+  return JSON.stringify({ coin: [coin.shown.trim(), coin.usual], purchases, picks, trinket, ...(ofClass.length > 0 ? { ofClass } : {}) });
 }
 
 const topOf = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => {
@@ -535,6 +537,46 @@ export const pickFull = (pick: GearPick) => `${pick.upTo} of ${pick.upTo} marked
  */
 export function kindredItems(race: Record<string, unknown> | null | undefined): KitItem[] {
   return startingEquipment(race && Array.isArray(race.startingItems) ? [{ startingEquipment: race.startingItems }] : []);
+}
+
+/** A thing the class gives where the player picks which one (#2674): what there is to pick from, and the one given until then. */
+export interface ClassChoice {
+  /** "Bone harp or Reed flute". */
+  name: string;
+  options: KitItem[];
+  /** The option given before any tap: the line's `itemId`. */
+  preset: number;
+}
+
+/**
+ * What the class gives at creation (#2674: a class's `startingItems`): item ids or lines, read as a kit's `items` are, so
+ * a `oneOf` line is the player's choice. Added to the setting's given gear and the kindred's. Dice `units` are not rolled
+ * here: such a line gives one bundle.
+ */
+export function classItems(klass: Record<string, unknown> | null | undefined, ctx: GearContext = {}): { items: KitItem[]; choices: ClassChoice[] } {
+  const lines = Array.isArray(klass?.startingItems) ? (klass.startingItems as unknown[]) : [];
+  const choiceOf = (line: unknown): ClassChoice[] => {
+    if (!isRecord(line) || !Array.isArray(line.oneOf)) return [];
+    return kitRolls({ items: [line] }, ctx).flatMap((roll) => (roll.choice && roll.rows.length > 1 ? [{ name: roll.name, options: roll.rows.flatMap((row) => row.items), preset: roll.preset ?? 0 }] : []));
+  };
+  return {
+    items: startingEquipment([{ startingEquipment: lines.filter((line) => choiceOf(line).length === 0) }], ctx),
+    choices: lines.flatMap(choiceOf),
+  };
+}
+
+/** One thing of the class's in the pack, as the creation record keeps it (`classGear`). */
+export interface ClassGiven {
+  /** Which of the class's lines it fills: that line's own item. */
+  slot: string;
+  /** The item given: the slot's own, or the one picked. */
+  item: string;
+  id: string;
+  qty: number;
+}
+export function classGearOf(record: unknown): ClassGiven[] {
+  const all = isRecord(record) && Array.isArray(record.classGear) ? record.classGear.filter(isRecord) : [];
+  return all.flatMap(({ slot, item, id, qty }) => (typeof slot === 'string' && typeof item === 'string' && typeof id === 'string' && Number.isInteger(qty) ? [{ slot, item, id, qty: qty as number }] : []));
 }
 
 /** The gear context of a kindred as the class plays it (cs-6): its size and armour substitutes. */

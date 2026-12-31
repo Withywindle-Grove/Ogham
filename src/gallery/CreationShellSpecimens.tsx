@@ -130,8 +130,8 @@ export function CreationShellSpecimens({ Specimen }: { Specimen: SpecimenPart })
   );
 }
 
-// An invented class's skills under expertise points (G-208): every skill starts at 1-in-6, at best 4-in-6; the
-// long-named one on its own d8 (`skills.dice`, cs-37), so its card reads the wider "1-in-8" (#526).
+// An invented class's skills under expertise points (G-208): skills start at 1-in-6, at best 4-in-6; the
+// long-named one on its own d8 (`skills.dice`, cs-37), so its card reads the wider "1-in-8" (#526) and the line names it (#543).
 const EXPERTISE = expertiseSetup({
   skills: {
     die: 'd6',

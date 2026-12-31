@@ -223,14 +223,18 @@ describe('a save that fails (cases 1, 3 and 8)', () => {
   it('a save told as failed that shows later is taken back before anything else is done', async () => {
     await openGear(of);
     faults = [{ what: 'save', how: 'lost' }, { what: 'read', how: 'dead' }, { what: 'read', how: 'dead' }];
-    const told = changeGear(of, buy('rope', 3));
+    // Told once it is out again (#2111: a kit rolled again, whose old one went with that save), and not before.
+    const wentBack = vi.fn();
+    const told = changeGear(of, { ...buy('rope', 3), wentBack });
     await end();
     expect((await told).ok).toBe(false);
     // It got through after all.
     expect(goldOf(record())).toBe(7);
+    expect(wentBack).not.toHaveBeenCalled();
     expect(await finishGearNow()).toBeNull();
     expect(goldOf(record())).toBe(10);
     expect(inPack()).toEqual([]);
+    expect(wentBack).toHaveBeenCalledTimes(1);
     clean();
   });
 

@@ -2258,6 +2258,14 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     more(entryOf('patron', 'the-drowned-lamp'), { holyGarb: [{ atSpellLevel: 0, text: 'A lantern, lit under water.', itemIds: ['storm-lantern', 'drowned-veil'] }] });
     more(entryOf('item', 'waxed-coat'), { stack: 5, armour: { baseArmour: { choose: ['waxed-coat', 'bog-iron-coat'] } } });
   }
+  //   ofclass: the Reed Witch gives a whistle and one of two things to choose (#2674); ofclasslong: one of three, a long name.
+  if (states.includes('ofclass') || states.includes('ofclasslong')) {
+    const long = states.includes('ofclasslong');
+    more(entryOf('class', 'reed-witch'), { startingItems: ['reed-whistle', { itemId: 'eel-hooks', oneOf: ['eel-hooks', 'bog-sling', ...(long ? ['bog-iron-coat'] : [])] }] });
+    if (long) Object.assign(entryOf('item', 'bog-iron-coat'), { name: 'Coat of the Night Ferry across the Drowned Causeway' });
+  }
+  //   rolled: the witch's kit costs 20 gold and has a roll, so it can be rolled again when the coin is gone (#2111).
+  if (states.includes('rolled')) more(entryOf('startingKit', 'witch-kit'), { costGp: 20, rolls: [{ name: 'Armour', die: 'd6', rows: [{ min: 1, max: 3, items: [] }, { min: 4, max: 6, items: [{ itemId: 'waxed-coat', qty: 1 }] }] }] });
   if (states.includes('money')) {
     const list = entryOf('traitList', 'fen-backgrounds-stone-kin');
     more(list, { entries: (list.data as { entries: Record<string, unknown>[] }).entries.map((e) => (e.id === 'causeway-mason' ? { ...e, money: 15 } : e)) });

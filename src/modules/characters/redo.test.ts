@@ -81,6 +81,17 @@ describe('redoRecord', () => {
     expect(lines).toEqual(['a', 'b', 'c']);
     expect(creation).toEqual({ method: null, rolled: witch.rolled, scores: witch.scores, specialApprovals: witch.specialApprovals, startingMoney: 100, moneyRecorded: 100, spentBase: 0, bought: [], givenGear: [{ id: 'd', qty: 1 }] });
   });
+  // Purpose (#2674): what the class gave leaves with the class, also while the pack is still owed it; a scores-only change
+  // keeps it.
+  it('a race or class change takes back what the class gave; a scores-only change keeps it', () => {
+    const was = { classGear: [{ slot: 'harp', item: 'pipe', id: 'a', qty: 1 }], givenGear: [{ id: 'd', qty: 1 }], gearOwed: [{ steps: [['+', 'a', 'pipe', 1, 0]] }] };
+    const { creation, lines } = redoRecord(was, witch, true);
+    expect(lines).toEqual(['a']);
+    expect(creation).not.toHaveProperty('classGear');
+    expect(creation).not.toHaveProperty('gearOwed');
+    expect(creation.givenGear).toEqual(was.givenGear);
+    expect(redoRecord(was, warden, false)).toMatchObject({ lines: [], creation: was });
+  });
   // Purpose (#1986): what the gear that goes still owed the pack is not put in any more; what the Given gear owes is, and a
   // scores-only change drops nothing.
   it('a race or class change drops what its gear still owed the pack, and keeps what the Given gear owes', () => {
