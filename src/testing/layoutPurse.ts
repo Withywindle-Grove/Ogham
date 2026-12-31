@@ -4,7 +4,9 @@
 //   &purse=1       three coins, each with its metal, 12, 30 and none;
 //   &purse=four    four coins, the fourth pale;
 //   &purse=one     one coin, 999 of it;
+//   &purse=copper  one coin, of copper;
 //   &purse=plain   three coins of no metal, none held;
+//   &purse=dull    the same coins, 12 of the largest held;
 //   &purse=messy   four coins with long names, 0, 999, 12,480 and the most a purse holds, and a coin the setting dropped.
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
@@ -19,7 +21,9 @@ const PURSES = {
   '1': { currency: [crown, heron, bit], coins: { crown: 12, heron: 30 } },
   four: { currency: [moon, crown, heron, bit], coins: { moon: 2, crown: 12, heron: 30 } },
   one: { currency: [heron], coins: { heron: 999 } },
+  copper: { currency: [bit], coins: { bit: 40 } },
   plain: { currency: [crown, heron, bit].map(plain), coins: {} },
+  dull: { currency: [crown, heron, bit].map(plain), coins: { crown: 12 } },
   messy: {
     currency: [
       { key: 'moon', label: 'moon-silver crowns of the Old Causeway', valueInBase: 1000, metal: 'pale' },

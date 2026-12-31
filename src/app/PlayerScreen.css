@@ -255,6 +255,7 @@
   font-family: var(--font-heading);
   font-size: var(--text-label);
   font-weight: var(--weight-heading);
+  color: var(--book-label);
 }
 
 /* A phone in landscape keeps the bottom tabs, so the room for them stays. */

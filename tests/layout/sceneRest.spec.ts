@@ -59,10 +59,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(tile.getByText('Causeway Rules, page 14')).toBeVisible();
         await expect(tile.getByRole('button')).toHaveCount(2);
         await answersFit(tile);
-        // The frame's own look: the raised tiles' fill, not the notices' shade, and the larger title.
+        // The frame's own look: the raised tiles' fill, not the notices' shade; the title as a notice's (std-33).
         const tileFill = await page.locator('.players-page__area[data-area="top"] .raised-tile').first().evaluate((el) => getComputedStyle(el).backgroundColor);
         await expect(tile).toHaveCSS('background-color', tileFill);
-        await expect(tile.getByRole('heading', { name: 'Rest due' })).toHaveCSS('font-size', width === 375 ? '20px' : '30px');
+        await expect(tile.getByRole('heading', { name: 'Rest due' })).toHaveCSS('font-size', '24px');
         const [mine, card, top] = await Promise.all([box(tile), box(page.locator('.players-page__area[data-area="card"]')), box(page.locator('.players-page__area[data-area="top"]'))]);
         if (width === 375) expect(mine.y + mine.height).toBeLessThanOrEqual(top.y);
         else expect(Math.abs(mine.width - card.width)).toBeLessThanOrEqual(1);

@@ -52,7 +52,7 @@
   margin: 0;
   padding-block-end: var(--space-1);
   border-block-end: var(--divider);
-  color: var(--muted);
+  color: var(--book-label);
   font-family: var(--font-book-text);
   font-size: var(--text-14);
   font-weight: var(--weight-bold);

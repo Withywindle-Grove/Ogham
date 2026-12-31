@@ -84,7 +84,7 @@
 }
 
 .status-ring__mark--secret .status-ring__letter {
-  font-family: var(--font-folio-body);
+  font-family: var(--font-body);
   font-weight: var(--weight-bold);
 }
 

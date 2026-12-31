@@ -3,15 +3,16 @@
 // row opens the thing's pop-up; the star is a target of its own. Load's list (#1885; 100-P24) has it with no star and a
 // minus after the weight, or only to read.
 import type { ReactNode } from 'react';
+import type { CoinMetal } from '../modules/inventory/coinWords.ts';
 import './ThingRow.css';
 import { Icon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { WarningLine } from './parts.tsx';
 
-/** `tone`: a wand's icon is blue, coin's gold, every other kind's is quiet. */
+/** `tone`: a wand's icon is blue, coin's its metal's, every other kind's is quiet. */
 interface ThingWordsProps {
   icon: IconName | SetIconName;
-  tone?: 'magic' | 'gold' | 'quiet';
+  tone?: 'magic' | `coin-${CoinMetal}` | 'quiet';
   name: ReactNode;
   /** How many of a stack; null for a single thing. */
   count?: number | null;

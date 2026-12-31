@@ -49,6 +49,7 @@
   font-size: var(--text-20);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
+  color: var(--book-label);
 }
 
 .rule-group__count {

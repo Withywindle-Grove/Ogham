@@ -20,13 +20,13 @@ export interface AskedRow {
 
 /**
  * One row: its icon, the name in small capitals, then the quiet words. No tap where a button stands on it (`action`).
- * `asked`: the row glows, with who asks. `tone`: the icon's colour, the accent if none is given; the players' Wait and
- * Travel (SuggestSheets.tsx) take the light's gold and the boot's brown (97-P15, 97-P16).
+ * `asked`: the row glows, with who asks. `tone`: what the row is about, as on its tile (#2455): the land, or
+ * the players' Rest and Wait (SuggestSheets.tsx) time.
  */
-export function TravelRowLine({ icon, name, words, asked = null, tone, action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'gold' | 'brown'; action?: ReactNode; onTap?: () => void }) {
+export function TravelRowLine({ icon, name, words, asked = null, tone = 'land', action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'land' | 'time'; action?: ReactNode; onTap?: () => void }) {
   const inside = (
     <>
-      <span className={`travel-row__icon${tone ? ` travel-row__icon--${tone}` : ''}`} aria-hidden="true">
+      <span className={`travel-row__icon travel-row__icon--${tone}`} aria-hidden="true">
         {icon}
       </span>
       <span className="travel-row__text">

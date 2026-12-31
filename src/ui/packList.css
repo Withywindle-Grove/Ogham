@@ -17,6 +17,7 @@
   font-weight: var(--weight-heading);
   font-size: var(--text-20);
   line-height: var(--line-heading);
+  color: var(--book-label);
 }
 
 .kind-group__count {

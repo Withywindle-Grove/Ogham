@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { isGm, type CurrentUser } from '../../core/commands.ts';
 import { mayBeOld } from '../../core/comingBack.ts';
 import type { Db } from '../../core/supabase.ts';
-import { coinLine, denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { coinLine, denominationsOf, metalHeld } from '../../modules/inventory/coinWords.ts';
 import { living, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { markerOf, shownName, typeHidden } from '../../modules/inventory/packView.ts';
 import type { Coins } from '../../modules/inventory/purse.ts';
@@ -250,6 +250,8 @@ export function PartyStash({
   }
 
   const coinWords = coins && coinLine(denominations, coins);
+  const metal = metalHeld(denominations, coins);
+  const coinTone = metal ? (`coin-${metal}` as const) : 'quiet';
   return (
     <Dialog label="Party Stash" firstRow={lastSeen ? <p role="status" className="party-stash__last-seen">As last seen</p> : null} wide onClose={onClose}>
       {/* On a phone a take's toast stands over the pop-up, not on its rows. */}
@@ -268,9 +270,9 @@ export function PartyStash({
                 {coinWords && (
                   <li>
                     {taker ? (
-                      <ThingRow star={false} icon="two-coins" tone="gold" name={coinWords} onOpen={() => open({ on: 'coin' })} end={<Plus name="Take coin" onTake={() => open({ on: 'coin' })} />} />
+                      <ThingRow star={false} icon="two-coins" tone={coinTone} name={coinWords} onOpen={() => open({ on: 'coin' })} end={<Plus name="Take coin" onTake={() => open({ on: 'coin' })} />} />
                     ) : (
-                      <ThingRow icon="two-coins" tone="gold" name={coinWords} star={false} />
+                      <ThingRow icon="two-coins" tone={coinTone} name={coinWords} star={false} />
                     )}
                   </li>
                 )}
