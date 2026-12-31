@@ -20,7 +20,7 @@ export function DoorLayoutPage({ state }: { state: string }) {
     : { name: 'Brass key', carriers: WAY_WORDS.carriers([]) }; // words: names
   return (
     // In the book's faces, as the Scene opens the pop-up (look.md, Typeface).
-    <main className="gallery__move-page book-faces">
+    <main className="gallery__move-page gallery__move-page--doors book-faces">
       <h1>The Gull Tower</h1> {/* words: names */}
       <BookFacesScope.Provider value>
         <ScenePopUpScope.Provider value>

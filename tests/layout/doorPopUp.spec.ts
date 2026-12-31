@@ -154,8 +154,7 @@ for (const size of SIZES) {
         for (const [state, acts] of Object.entries(states)) {
           const door = page.getByRole('group', { name: `Door, ${state} (preview)` });
           await expect(door.getByRole('group', { name: 'The door' }).getByRole('button')).toHaveText(acts);
-          // On a phone the still card is narrower than the pop-up, whose row the tests over the map measure.
-          if (!phone) await oneEvenRow(door, acts.length);
+          await oneEvenRow(door, acts.length);
         }
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: `test-results/layout-screens/${phone ? '97-H51' : '97-G101'}-door-states-${size.name}-${scheme}.png`, fullPage: true });
