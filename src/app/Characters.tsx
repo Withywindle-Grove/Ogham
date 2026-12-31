@@ -45,6 +45,7 @@ import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, t
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, pickedBonuses, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { classByBookRule } from './spellsLeft.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
 import { StartingGear } from './StartingGear.tsx';
 import { LanguagesStep } from './LanguagesStep.tsx';
@@ -555,7 +556,7 @@ function CreateCharacterSteps({
     setFieldInputs(fieldInputsFrom(fieldDefs, found.fields));
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
-    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
+    const plan = firstSpellsPlan(classByBookRule(setting, klass, scoresOf(setting, found.fields, found.creation)), found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
     if (plan) setSpellPicks(picksFromBook(plan, spellsKnown(found.spellBook)));
     setPath('form');
   }
@@ -805,7 +806,7 @@ function CreateCharacterSteps({
     const traits = traitSteps(defs.filter((def) => !notAsked.has(def.key)), lists, setting ? { layout: layoutHints(setting.all), raceId, choices: campaignChoices(setting), ...(choice ? { taker: { classIds: idsOfRef(setting.all, 'class', choice.klass.packEntryId), level: atLevel } } : {}) } : {});
     const spellPlan =
       choice && setting
-        ? firstSpellsPlan(choice.klass, atLevel, {
+        ? firstSpellsPlan(classByBookRule(setting, choice.klass, choice.scores), atLevel, {
             // Every spell, those switched off marked: the plan keeps only those in play (of-2).
             spells: setting.all.filter((e) => e.kind === 'spell'),
             lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'),

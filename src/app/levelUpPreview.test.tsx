@@ -12,6 +12,9 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readOptions } from '../modules/library/options.ts';
+import type { PackEntry } from '../modules/library/packFile.ts';
+import { ruleGroupsOf } from '../modules/library/ruleGroups.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -153,6 +156,48 @@ describe('the level-up preview (75-E1 to E3)', () => {
     await user.click(within(read).getByRole('button', { name: /Close/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Your class’s level rules' }));
     expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
+  });
+
+  // Purpose (#2664): the class's rules opened here know the character's scores: one that meets the class's requirement
+  // reads its own score and no word on the GM's approval; one that does not reads both.
+  it.each([
+    [14, false],
+    [8, true],
+  ])('the class’s rules read the character’s own score: GRT %i', async (score, needsGm) => {
+    const user = userEvent.setup();
+    open({ setting: settingWith({ ...WARDEN, requirements: { GRT: 9 } }), character: wren({ fields: { GRT: score } }) });
+    await user.click(screen.getByRole('button', { name: 'Your class’s level rules' }));
+    const words = (await screen.findByRole('dialog', { name: 'Lantern Warden' })).textContent!;
+    expect(words).toContain(`you have ${score}`);
+    expect(words).not.toContain('you have not entered');
+    expect(/GM.s special approval/.test(words)).toBe(needsGm);
+  });
+
+  // Purpose (#2632): a class that begins to cast from a book at this level learns there as many spells as the campaign's
+  // spell-book table gives for the score; with the rule off, as many as its own row says.
+  it.each([
+    ['advanced-books', 'Learn 3 spells', '3 spells to go'],
+    ['standard', 'Learn a spell', '1 spell to go'],
+  ])('asks a late caster for the first spells its score gives: %s', async (choice, words, left) => {
+    const user = userEvent.setup();
+    const late = { ...WARDEN, spellcasting: { listId: 'lamp-lore', type: 'book', fromLevel: 4, firstSpells: { given: [] }, learnByLevel: [{ level: 4, count: 1 }] }, progression: WARDEN.progression.map((r) => ({ ...r, spellSlots: r.level >= 4 ? [1] : [] })) };
+    const books = { id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: 'standard', choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-learning', ability: 'GRT', firstSpellsColumn: 'First spells' }] };
+    const base = settingWith(late);
+    const names = ['Dim lamp', 'Fog bell', 'Marsh light', 'Warm stones'];
+    const idOf = (name: string) => name.toLowerCase().replace(' ', '-');
+    const all = [
+      ...base.all,
+      entry('option', books),
+      entry('table', { id: 'fen-learning', name: 'Book learning', columns: ['First spells'], rows: [{ key: '9-15', values: ['3'] }] }),
+      entry('spellList', { id: 'lamp-lore', name: 'Lamp lore', levels: [{ level: 1, spells: names.map(idOf) }] }),
+      ...names.map((name) => entry('spell', { id: idOf(name), name })),
+    ] as PackEntry[] & CampaignSetting['all'];
+    const ruleGroups = ruleGroupsOf([{ packId: 'fen', name: 'Fen Almanac', shortName: 'Fen Almanac', kind: 'setting', rules: readOptions(all), choices: { 'fen-books': choice } }]);
+    open({ setting: { ...base, all, ruleGroups } as CampaignSetting, character: wren({ fields: { GRT: 12 } }) });
+    await user.click(screen.getByRole('button', { name: `${words}, choose` }));
+    const picker = screen.getAllByRole('dialog').at(-1)!;
+    expect(within(picker).getAllByRole('checkbox')).toHaveLength(4);
+    expect(picker.textContent).toContain(left);
   });
 
   // Purpose (stories 67, 69): two levels waiting give two previews in turn; closing hands nothing on.

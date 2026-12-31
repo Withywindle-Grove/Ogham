@@ -104,7 +104,6 @@ export function TurnSheet({
   character,
   play,
   turning,
-  countInWords = false,
   onChanged,
   onClose,
 }: {
@@ -114,8 +113,6 @@ export function TurnSheet({
   character: MyCharacter;
   play: CharacterPlay;
   turning: Turning;
-  /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
-  countInWords?: boolean;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -146,12 +143,11 @@ export function TurnSheet({
         power={{ name, icon: turning.icon, facts: [], blocks: text, source: packAndPage(pack?.shortName ?? '', turning.page, pack?.sourceTitles) }}
         uses={uses && { left: uses.count - spent, times: uses.count }}
         star={<EntryPinStar db={db} user={user} character={character} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
-        back={uses?.per && uses.per.toLowerCase() !== 'day' ? `back each ${uses.per}` : ''}
+        back={uses?.per && uses.per.toLowerCase() !== 'day' ? `Back each ${uses.per}` : ''}
         limit={uses ? '' : usesWords(turning.uses)}
         die={!turning.kinds && turning.die && <strong className="turn-die"><TurnDie die={turning.die} size={24} /></strong>}
         roll={turning.kinds && <TurnRoll turning={turning} />}
         act={{ icon: 'sun', label: 'Turn' }}
-        countInWords={countInWords}
         onUse={() => void turn()}
         onClose={onClose}
       />

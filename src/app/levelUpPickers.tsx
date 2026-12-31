@@ -8,6 +8,7 @@ import { firstSpellsPlan, knownOnTable, NO_PICKS, spellIdNow, type FirstSpellsPi
 import { choiceFrom, levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
 import { growthSteps, levelRolled, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
+import { spellBookRuleOf, withFirstSpells } from '../modules/characters/spellBookRule.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -15,13 +16,14 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './ExpertiseStep.tsx';
-import { characterFigures } from './fromSetting.ts';
+import { characterFigures, scoresOf } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import type { LevelUpPicks, OfferedSpells } from './levelUpConfirm.ts';
 import { classRoll, growthRoll, type GrowthRoll } from './levelRolls.ts';
 import { levelLanguages } from './moreLanguages.ts';
 import { useLevelRollPicker } from './LevelRollPicker.tsx';
+import { spellListOwed, type SpellListOwed } from './SpellListPick.tsx';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -45,6 +47,8 @@ export interface LevelUpPickers {
   growth?: GrowthRoll | null;
   /** The languages the class may pick one of (#2569), as a list to pick from; null without. */
   languages?: TraitList | null;
+  /** The class's lists while the character has none of them (#2575), with the choices that wait for one; left out, none does. */
+  listFirst?: { owed: SpellListOwed; choices: readonly PreviewChoice[] } | null;
 }
 
 /** The spells, known powers and languages the pickers offer. */
@@ -209,7 +213,7 @@ export function entryContextOf(setting: CampaignSetting, character: LevelUpChara
       return pack?.shortName ?? pack?.name ?? '';
     },
     packTitles: (id) => setting.packs.find((p) => p.packId === id)?.sourceTitles ?? {},
-    scores: {},
+    scores: scoresOf(setting, character.fields, character.creation),
     label: (key) => now.abilityName(key).short,
     raceRef: character.raceRef,
     classRef: character.classRef,
@@ -224,6 +228,8 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const was = at(from);
   const now = at(to);
   const choices = campaignChoices(setting);
+  // The book rule's own count of first spells, for a class that begins to cast at this level (#2632).
+  const klass = now.klass && withFirstSpells(spellBookRuleOf(setting), now.klass, scoresOf(setting, character.fields, character.creation));
   const items = setting.items ?? [];
   const itemName = (id: string) => entryByRef(items, 'item', id)?.name;
   const lists = setting.all.filter((e) => e.kind === 'traitList');
@@ -231,7 +237,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const read = levelUpPreviewOf({
     from,
     to,
-    klass: now.klass,
+    klass,
     classIds: idsOfRef(setting.all, 'class', character.classRef),
     race: now.race,
     hpMax: character.hpMax,
@@ -251,7 +257,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const full =
     read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
-          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: now.klass ?? classEntryFound.data },
+          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: klass ?? classEntryFound.data },
           to,
           { spells, lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
           null,
@@ -280,12 +286,18 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     if (c.kind === 'growth' && growth) return { ...c, name: growth.name };
     return c;
   };
+  // A class with a choice of lists and none picked (#2575): what is learned from it can't be offered, so the choice stays, and
+  // says so, until the GM picks the list. A known block with a list of its own (`known.listId`) needs none.
+  const owed = spellListOwed(setting, character);
+  const casting = now.klass?.spellcasting as { known?: { listId?: unknown } } | undefined;
+  const needsList = (c: PreviewChoice) => !!owed && (c.kind === 'spell' || (c.kind === 'known' && !casting?.known?.listId));
   // No choice asks for more than is left (#2607), and with none left it goes. New level-0 spells take the pack's own
   // word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
   const preview: LevelUpPreview = {
     ...read,
     choices: read.choices.flatMap((c) => {
       if (c.kind === 'growth' && !growth) return [];
+      if (needsList(c)) return [{ ...named(c), sub: '' }];
       const left = c.kind === 'spell' ? toLearn : c.kind === 'known' ? toKnow : null;
       const asked = left ? choiceFrom(c, left.length) : c;
       return asked ? [named(asked)] : [];
@@ -296,9 +308,10 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   // The class's own count is said ("Only 1 spell at this level in your packs…") only when the packs are short, not the
   // spells left.
   const short = group?.wanted !== undefined && group.options.length === toLearn?.length ? { wanted: group.wanted } : {};
-  const spellPlan = full && learn ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn, ...short }] : [] } : null;
+  const waiting = preview.choices.filter(needsList);
+  const spellPlan = full && learn && !needsList(learn) ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn, ...short }] : [] } : null;
   const cantripPlan: FirstSpellsPlan | null =
-    full?.cantrips && known && toKnow
+    full?.cantrips && known && toKnow && !needsList(known)
       ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : toKnow }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) }
       : null;
   const setup = expertiseSetup(now.klass, setting.rulesSets);
@@ -311,6 +324,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     roll,
     growth,
     languages: read.choices.some((c) => c.kind === 'language') ? levelLanguages(setting, character, now.klass) : null,
+    listFirst: owed && waiting.length > 0 ? { owed, choices: waiting } : null,
   };
   return { preview, pickers, entryCtx: entryContextOf(setting, character, to) };
 }

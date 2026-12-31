@@ -234,6 +234,9 @@ export const assignCompanySentence: LogSentence = ({ main }, { by, character, co
 // M5b step 0c (creation rebuilt): the spell book, and Ask the GM to allow a race or class.
 export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(`set ${possessive(character())} spell book`);
 
+// The list of an approved character whose class got its choice of lists later (#2575). The line holds the list's id alone, so it names no list.
+export const spellListSentence: LogSentence = (_entry, { by, character }) => by(`picked ${possessive(character())} spell list`);
+
 // The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
 // character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell
 // book". Never a spell's name: the line holds its id alone.

@@ -246,6 +246,17 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "a power's use puts its status on another person, and one Undo takes back both (#2691)",
+    mirrors,
+    async run(ctx) {
+      const { wren, ash } = await party(ctx);
+      await cast(ctx, wren, 'crow-step', on([ash.id], 'reed-warded'));
+      expect([await names(ctx, ash), await spent(ctx, wren)], ctx.side).toEqual([['Reed-warded'], { '1:crow-step': 1 }]);
+      await undoCast(ctx, wren);
+      expect([await names(ctx, ash), await spent(ctx, wren)], ctx.side).toEqual([[], {}]);
+    },
+  },
+  {
     says: "a power picked from a list is used up to its limit and no further, whatever the device says, its own limit before the class's; a rest gives it back",
     mirrors,
     async run(ctx) {

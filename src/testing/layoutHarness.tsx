@@ -89,6 +89,7 @@ import { addPatronPage } from './layoutPatronPage.ts';
 import { addKindredPowers } from './layoutKindredPowers.ts';
 import { addPowers } from './layoutPowers.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
+import { addLevelLists, addMagicLists } from './layoutSpellLists.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -906,6 +907,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('powers')) addPowers(world, search.get('powers')!, wrenRow);
   // The powers a kindred gives, with &kindred=… too: layoutKindredPowers.ts.
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('kindred')) addKindredPowers(world, search.get('kindred')!, wrenRow);
+  // A choice of two spell lists and none picked (#2575), with &lists=1|long too, beside &kindred=owed or alone: layoutSpellLists.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('lists')) addMagicLists(world, search.get('lists')!);
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
   // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
   // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
@@ -3066,6 +3069,9 @@ if (p1Page && p1Head) {
         ],
       },
     });
+    // &lists=1|long (#2575): a class with two spell lists and none picked (layoutSpellLists.ts).
+    const listsFlag = new URLSearchParams(window.location.search).get('lists');
+    if (listsFlag) addLevelLists(world, listsFlag);
     if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
   }
   // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels

@@ -34,6 +34,7 @@ import { WithInfo } from '../ui/WithInfo.tsx';
 import { levelNoticeOf, waitingLevelOf, type LevelNotice, type NeedRow, type RunningTraining, type WaitingLevel } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
+import type { SpellListBy } from './SpellListPick.tsx';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
 import { LEVEL_NOTICE_KEY, type Notice } from './player/NoticesSheet.tsx';
 import type { LevelTile } from './playersNotices.ts';
@@ -73,6 +74,7 @@ export function useLevelNotice({
   readKey,
   fieldDefs,
   experience,
+  listBy,
 }: {
   db: Db;
   /** Who asks, for Plan training's sheet (LU10); absent: Plan training says why it can't open. */
@@ -87,6 +89,8 @@ export function useLevelNotice({
   /** The campaign's sheet fields, for the level's trait-list pick (#1352); left out, the pick stays off the sheet. */
   fieldDefs?: readonly FieldDefinition[];
   experience?: ExperienceOf | undefined;
+  /** Who picks a missing spell list on the level page (#2575). */
+  listBy?: SpellListBy;
 }): { notice: Notice | null; tile: LevelTile | null; waiting: (WaitingLevel & { open: () => void }) | null; popUp: ReactNode } {
   const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
@@ -146,7 +150,7 @@ export function useLevelNotice({
         setting={setting}
         character={levelUpCharacter}
         levels={levels.length > 0 ? levels : [character.level + 1]}
-        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, needsMet: gate.ready, onTaken: setTaken, ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
+        {...(user ? { taking: { db, user, who: { id: character.id, campaignId: character.campaignId, ownerUserId: character.ownerUserId ?? null }, needsMet: gate.ready, onTaken: setTaken, ...(listBy ? { listBy } : {}), ...(fieldDefs ? { fieldDefs } : {}) } } : {})}
         onClose={() => setLevelling(false)}
       />
     ) : null;

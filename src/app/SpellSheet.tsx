@@ -37,13 +37,13 @@ interface Fact {
   text: string;
 }
 
-const countWords = ({ left, times }: CastingsLeft) => `${left} of ${times} left today`;
+/** The count as a screen reader hears it; `back`: uses that a line of the pop-up says come back at another time than each day. */
+const countWords = ({ left, times }: CastingsLeft, back: string) => `${left} of ${times} left${back ? '' : ' today'}`;
 
 /**
  * What a spell and a power put in the one pop-up of a thing (`ThingPopUp`; 104-B1, 104-A8): the embers right after the
  * name, a line for each labelled fact, the pack's whole text, `children` (what only a spell has) and the source as the
- * pack writes it. The count of the embers is in the spoken name and not on the screen; `countInWords` (the Player tab,
- * 99-P19) draws the embers on a line of their own with the words, until question 6 of the spec is answered.
+ * pack writes it. The count of the embers is in the spoken name and not on the screen (#2689).
  */
 function CastSheet({
   name,
@@ -51,7 +51,6 @@ function CastSheet({
   look,
   kind,
   castings,
-  countInWords = false,
   back = '',
   limit = '',
   die,
@@ -71,10 +70,9 @@ function CastSheet({
   look: 'spell' | 'power';
   kind: EmberKind;
   castings: CastingsLeft | null;
-  countInWords?: boolean;
-  /** When its uses come back, after the count in words ("back each day", 99-P20). */
+  /** When its uses come back, on the line under the name ("Back each day", 99-P20). */
   back?: string;
-  /** A limit that the app does not count, in words, where the count stands ("Once a turn"; #2536). */
+  /** A limit that the app does not count, in words, on that line ("Once a turn"; #2536). */
   limit?: string;
   /** The dice alone, at the right of that line (#2536). */
   die?: ReactNode;
@@ -92,27 +90,18 @@ function CastSheet({
   foot?: ReactNode;
   onClose: () => void;
 }) {
-  const beside = castings && !countInWords;
-  const count = castings && countWords(castings);
+  const count = castings && countWords(castings, back);
   const marked = look === 'power' ? 'ability' : true;
-  const marks = castings && <Embers left={castings.left} spent={castings.times - castings.left} kind={kind} {...(beside ? { said: `, ${count}` } : {})} />;
+  const marks = castings && <Embers left={castings.left} spent={castings.times - castings.left} kind={kind} said={`, ${count}`} />;
   return (
     <ThingPopUp
       name={name}
       icon={icon}
       look={look}
-      mark={beside ? marks : undefined}
-      said={beside && count ? count : undefined}
+      mark={marks ?? undefined}
+      said={count ?? undefined}
       star={star}
-      left={
-        castings && countInWords ? (
-          <>
-            {marks} {back ? `${castings.left} of ${castings.times} left, ${back}` : count}
-          </>
-        ) : (
-          limit
-        )
-      }
+      left={(castings && back) || limit}
       act={die}
       rolls={roll}
       source={source}
@@ -165,7 +154,6 @@ export function SpellSheet({
   onChanged,
   staysReady = false,
   memorisedReversed = false,
-  countInWords = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -186,8 +174,6 @@ export function SpellSheet({
   staysReady?: boolean;
   /** Memorised the reversed way (MP-3, story 11): the pop-up is titled by the reversed name, and Cast says it. */
   memorisedReversed?: boolean;
-  /** The Player tab's pop-up says the count in words (99-P19; question 6 of specs/magic-tab.md is open). */
-  countInWords?: boolean;
 }) {
   const described = facts.describe(choice);
   const lines = facts.linesOf(choice);
@@ -220,7 +206,6 @@ export function SpellSheet({
       look="spell"
       kind={cast?.kind ?? null}
       castings={cast?.castings ?? null}
-      countInWords={countInWords}
       star={<EntryPinStar db={db} user={user} character={character} name={choice.name} kind="spell" pinKey={spell} pins={play.pins} noRow={noPlayRow(play)} onChanged={onChanged} plain />}
       facts={first.facts}
       blocks={first.blocks}
@@ -296,7 +281,6 @@ export function PowerSheet({
   star,
   roll,
   act,
-  countInWords = false,
   back = '',
   limit = '',
   die,
@@ -310,9 +294,7 @@ export function PowerSheet({
   star?: ReactNode;
   roll?: ReactNode;
   act?: { icon: SetIconName; label: string };
-  /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
-  countInWords?: boolean;
-  /** With `countInWords`: when its uses come back ("back each day", 99-P20). */
+  /** When its uses come back ("Back each day", 99-P20). */
   back?: string;
   /** With no count: its limit in words, and its dice alone (`CastSheet`; #2536). */
   limit?: string;
@@ -328,7 +310,6 @@ export function PowerSheet({
       look={look}
       kind="plain"
       castings={uses}
-      countInWords={countInWords}
       back={back}
       limit={limit}
       die={die}

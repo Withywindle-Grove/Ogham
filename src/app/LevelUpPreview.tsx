@@ -46,7 +46,8 @@ import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
-import { choiceAct, languagePicked, madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
+import { useSpellListPick, type SpellListBy } from './SpellListPick.tsx';
+import { ChoiceRows, languagePicked, madeWords, ReadAbility, waitsForList, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -72,6 +73,7 @@ export function LevelUpSheet({
   onRules,
   onKindred,
   onConfirm,
+  listBy = null,
   onClose,
   drawn = false,
 }: {
@@ -91,6 +93,8 @@ export function LevelUpSheet({
    * says it comes next. A refusal it answers with (the database's reason) is said in the pop-up from Confirm (92-8).
    */
   onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void | Promise<string | null>;
+  /** Who may pick a missing spell list from here (#2575). */
+  listBy?: SpellListBy | null;
   onClose: () => void;
   drawn?: boolean;
 }) {
@@ -100,9 +104,10 @@ export function LevelUpSheet({
   const [picks, setPicks] = useState<LevelUpPicks>(() => initial ?? NO_LEVEL_PICKS(preview));
   const [reading, setReading] = useState<PreviewAbility | null>(null);
   const [picking, setPicking] = useState<PreviewChoice | null>(null);
+  const listPick = useSpellListPick(listBy, pickers.listFirst?.owed ?? null, blocked.explain);
   const spellName = (id: string) => [...(pickers.spellPlan?.learned.flatMap((g) => g.options) ?? []), ...(pickers.cantripPlan?.cantrips?.options ?? [])].find((o) => o.id === id)?.name ?? id;
   const { to, hp } = preview;
-  const made = preview.choices.map((c) => madeWords(c, picks, pickers, spellName));
+  const made = preview.choices.map((c) => (waitsForList(c, pickers) ? null : madeWords(c, picks, pickers, spellName)));
   const choicesLeft = made.filter((m) => m === null).length;
   const rollLeft = hp.kind === 'roll' && (!picks.hp.touched || hpFromRoll(picks.hp.text, hp.rule) === null);
   const say = previewFootWords({ rollLeft, choicesLeft });
@@ -203,15 +208,7 @@ export function LevelUpSheet({
         <SectionHeading level={3} id={`level-up-choices-${to}`}>
           Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
         </SectionHeading>
-        {preview.choices.length > 0 ? (
-          <RowList tile>
-            {preview.choices.map((c, i) => (
-              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={choiceAct(c, !!made[i])} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${choiceAct(c, !!made[i]).toLowerCase()}`} />
-            ))}
-          </RowList>
-        ) : (
-          <p className="reading level-up__quiet">{`Nothing to choose at level ${to}.`}</p>
-        )}
+        <ChoiceRows {...{ preview, made, picks, pickers, gm: listPick.gm }} onOpen={(c) => (waitsForList(c, pickers) ? listPick.tap() : setPicking(c))} />
       </section>
     </div>
   );
@@ -242,6 +239,7 @@ export function LevelUpSheet({
       <SheetScope.Provider value={false}>
         {blocked.sheet}
         {tip}
+        {listPick.popUp}
         {reading && <ReadAbility ability={reading} source={reading.from === 'garb' ? null : source} onClose={() => setReading(null)} />}
         {picking && (
           <ChoicePicker
@@ -294,6 +292,7 @@ export function LevelUpPreview({
     needsMet: boolean;
     /** Told the level taken once Confirm has run, and null when its toast's Undo is tapped (the notice holds it meanwhile). */
     onTaken?: (level: number | null) => void;
+    listBy?: SpellListBy;
   };
   onConfirm?: (level: number, picks: LevelUpPicks) => void;
   onClose: () => void;
@@ -376,6 +375,7 @@ export function LevelUpPreview({
         pickers={pickers}
         {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(pickers)) } : {})}
         sourceOf={sourceOf}
+        listBy={taking?.listBy ?? null}
         {...(character.classRef ? { onRules: () => setRules('class') } : {})}
         {...(character.raceRef ? { onKindred: () => setRules('kindred') } : {})}
         {...(take

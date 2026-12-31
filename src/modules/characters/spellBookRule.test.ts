@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readOptions } from '../library/options.ts';
 import type { PackEntry } from '../library/packFile.ts';
 import { ruleGroupsOf, type RuleSource } from '../library/ruleGroups.ts';
-import { bookCapAt, copyChanceOf, spellBookRuleOf } from './spellBookRule.ts';
+import { bookCapAt, copyChanceOf, spellBookRuleOf, withFirstSpells } from './spellBookRule.ts';
 
 const STANDARD = { id: 'standard', name: 'Standard books', notes: 'A book holds as many spells as you can memorise.' };
 const ADVANCED = { id: 'advanced-books', name: 'Advanced books', notes: 'Copying can fail; the table says how many a level.', tableId: 'fen-book-learning', ability: 'INT', chanceColumn: 'Copy chance', capColumn: 'Spells a level' };
@@ -130,6 +130,40 @@ describe('the cap a level', () => {
     expect(bookCapAt(spellBookRuleOf(setting(null)), 1, wenna)).toBeNull();
     expect(bookCapAt(spellBookRuleOf(setting('standard')), 0, wenna)).toBeNull();
     expect(bookCapAt(spellBookRuleOf(setting('advanced-books')), 0, wenna)).toBeNull();
+  });
+});
+
+describe('the number of first spells (#2632)', () => {
+  const TABLE = { ...LEARNING_TABLE, columns: ['Copy chance', 'Spells a level', 'First spells'], rows: [{ key: '≤8', values: ['30%', '4', '1'] }, { key: '9-15', values: ['50%', '5', '3'] }, { key: '16-17', values: ['75%', '8', '4'] }, { key: '18+', values: ['90%', '—', '—'] }] };
+  const byTable = (choice = 'advanced-books', column: string | undefined = 'first spells') => spellBookRuleOf(setting(choice, { table: TABLE, choices: [STANDARD, { ...ADVANCED, ...(column ? { firstSpellsColumn: column } : {}) }] }));
+  const mage = (casting: Record<string, unknown> = {}) => ({ hitDie: 'd4', spellcasting: { listId: 'lamp-lore', type: 'book', firstSpells: { choose: 2, given: ['glimmer'] }, learnByLevel: [{ level: 2, count: 1 }], ...casting } });
+  const choose = (klass: Record<string, unknown>) => (klass.spellcasting as { firstSpells?: { choose?: number } }).firstSpells?.choose;
+
+  // Purpose: the count is the table's row for the score, at the edges, and nothing else of the class changes.
+  it('is the advanced table’s figure for the caster’s score, in place of the class’s own number', () => {
+    expect([3, 8, 9, 15, 16, 17].map((INT) => choose(withFirstSpells(byTable(), mage(), { INT })))).toEqual([1, 1, 3, 3, 4, 4]);
+    expect(withFirstSpells(byTable(), mage(), { INT: 9 })).toEqual(mage({ firstSpells: { choose: 3, given: ['glimmer'] } }));
+  });
+
+  // Purpose: the class's own number stands where the campaign or the table gives none.
+  it('leaves the class as it is under standard books, with no column named, no score, and a cell with no number', () => {
+    const klass = mage();
+    expect(withFirstSpells(byTable('standard'), klass, { INT: 9 })).toBe(klass);
+    expect(withFirstSpells(spellBookRuleOf(setting('advanced-books')), klass, { INT: 9 })).toBe(klass);
+    expect(withFirstSpells(byTable(), klass, {})).toBe(klass);
+    expect(withFirstSpells(byTable(), klass, { INT: 18 })).toBe(klass);
+  });
+
+  // Purpose: only a caster who picks first spells for a book is asked: not a divine one, one with none to pick, or no caster.
+  it('is only for a caster from a book who picks first spells', () => {
+    for (const klass of [mage({ type: 'divine' }), mage({ firstSpells: { given: ['glimmer'] } }), mage({ firstSpells: { choose: 0 } }), { hitDie: 'd8' }]) expect(withFirstSpells(byTable(), klass, { INT: 9 })).toBe(klass);
+  });
+
+  // Purpose: a class that begins to cast later learns the table's number at that level; its later levels stay.
+  it('goes on the level at which a late caster begins', () => {
+    const late = withFirstSpells(byTable(), mage({ fromLevel: 4, firstSpells: { given: [] }, learnByLevel: [{ level: 4, count: 1 }, { level: 5, count: 1 }] }), { INT: 9 });
+    expect((late.spellcasting as { learnByLevel: unknown }).learnByLevel).toEqual([{ level: 4, count: 3 }, { level: 5, count: 1 }]);
+    expect(choose(late)).toBeUndefined();
   });
 });
 

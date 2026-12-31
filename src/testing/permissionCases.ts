@@ -174,12 +174,16 @@ import { putAddedAway, takeBackAdded, type AddedNote } from '../modules/inventor
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type PurseRef } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
+import { setSpellList } from '../modules/characters/spellListSet.ts';
 
 /** A growth rolled for an earlier level (#2569): any character has one to roll at level 1 while its details hold none. */
 const mossGrowth: EarlierPicks = { growth: ['Reeds behind the ears'], words: ['Moss growth: Reeds behind the ears'] };
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
 const redoChoice: RedoChoice = { classRef: 'lantern-warden', raceRef: null, method: null, rolled: { GRT: 9, WIT: 12 }, scores: { GRT: 9, WIT: 12 } };
+
+/** An invented class's two spell lists, and the one picked (#2575). */
+const listChoice = { list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] };
 
 /** An invented reminder and check for the M5 step 6 cases. */
 const reminderFields: ReminderFields = {
@@ -2232,6 +2236,14 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't copy a spell", 'outsider', copySpell, (w) => w.freshSpellCopy(), false),
   rule("a player can't copy a spell for their draft", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'draft') }), false),
   rule("a player can't copy a spell for their archived character", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'approved', true) }), false),
+
+  // The spell list of an approved character that has none (#2575): the GM's alone; before approval it is creation's pick.
+  rule('the GM sets the missing spell list of an approved character', 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), true),
+  rule("a player can't set their own approved character's spell list", 'playerA', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("another player can't set a spell list", 'playerB', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("an outsider can't set a spell list", 'outsider', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("the GM can't set the spell list of a character that waits for approval", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), ...listChoice }), false),
+  rule("the GM can't set the spell list of an archived character", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), ...listChoice }), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),

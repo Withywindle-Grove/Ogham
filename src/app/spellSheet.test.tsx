@@ -11,7 +11,7 @@
 //      gives the casting back (#2370).
 //   5. A reversible spell chosen when memorised casts at once from its row, the normal way, as before.
 //   6. With none left Cast stays and says why.
-//   7. A pinned reversible spell's Cast At hand asks which way on the same pop-up, which says the count in words there.
+//   7. A pinned reversible spell's Cast At hand asks which way on the same pop-up, with the marks beside the name there too (#2689).
 //   8. A power has the same pop-up with Use; a power with no limit has no embers and no Use.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -347,17 +347,20 @@ describe('Reverse and Cast, for a spell reversed at the cast (#2370; mt-5, G-250
   });
 });
 
-describe('Cast, which way, At hand (RC-7; 99-P19)', () => {
-  // Purpose: the Player tab's pop-up is the same one, but it still writes the count in words (question 6 of the spec).
-  it('asks which way from a pinned spell’s block, says the count in words, and casts the way that shows', async () => {
+describe('Cast, which way, At hand (RC-7; #2689)', () => {
+  // Purpose: the Player tab's pop-up is the same one as the Magic tab's: the marks are beside the name, and the count is
+  // heard in the name and not written.
+  it('asks which way from a pinned spell’s block, has its marks beside the name, and casts the way that shows', async () => {
     const user = await aldo({}, { pins: [{ kind: 'spell', key: 'unmake-fear' }], tab: 'Player' });
     const block = within(await screen.findByRole('list', { name: 'Pinned spells' }));
     await user.click(block.getByRole('button', { name: 'Cast Unmake fear' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Unmake fear' }));
-    expect(sheet.getByText('2 of 2 left today')).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Unmake fear, 2 of 2 left today' });
+    const sheet = within(dialog);
+    expect(dialog.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
+    expect(sheet.queryByText('2 of 2 left today')).toBeNull();
     await user.click(sheet.getByRole('button', { name: 'Reverse' }));
-    expect(screen.getByRole('dialog', { name: 'Make fear' })).toBeTruthy();
-    expect(sheet.getByText('2 of 2 left today')).toBeTruthy();
+    expect(dialog.getAttribute('aria-label')).toBe('Make fear, 2 of 2 left today');
+    expect(dialog.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
     expect(world.tables.character_play[0]!.spells_cast).toEqual({});
     await user.click(sheet.getByRole('button', { name: 'Cast Make fear' }));
     await waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:unmake-fear': 1 }));

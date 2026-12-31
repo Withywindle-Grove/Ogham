@@ -607,6 +607,7 @@ export function PlayerScreen({
     readKey: onScene ? `scene:${sceneLevelVersion}:${readAgain}` : `${levelVersion}:${readAgain}`,
     fieldDefs,
     experience,
+    listBy: { db, user, character, onSet: sheetChanged },
   });
   const sceneNotices = usePlayersNotices({
     db,
