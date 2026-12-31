@@ -4,7 +4,7 @@
 // picked trait-list entry's `acBonus`, `saveBonus` and `xpBonus` (ZS-T8, pp-14, pp-23) are read the same way.
 //
 // Pack shapes read (07, the survey's fields):
-//  - a race's or class's `acBonus`: a whole number, or `{ value, when? }` with `when` in words ("unarmoured or Light
+//  - a race's or class's `acBonus`: a whole number, or `{ value, when? }`, or a list of them (#2583), with `when` in words ("unarmoured or Light
 //    armour"). The app reads armour words in `when` (unarmoured, light, medium, heavy armour, joined by "or" or
 //    commas); a `when` it can't read ("vs Large") is a situational bonus, named in the breakdown and not counted;
 //  - a class's progression row `acBonus` (by level, the latest row at or below the character's level);
@@ -58,12 +58,14 @@ export function readArmourWhen(when: string): ArmourState[] | null {
   return [...new Set(states)];
 }
 
-/** An `acBonus` field as a bonus: a number, or `{ value, when? }`; null when it gives nothing. */
-export function bonusOf(field: unknown, source: string): AcBonus | null {
-  const value = whole(field) ?? (isRecord(field) ? whole(field.value) ?? whole(field.bonus) : null);
-  if (value === null || value === 0) return null;
-  const when = isRecord(field) ? plainTrimmed(field.when) : '';
-  return { source, value, when: when || null };
+/** An `acBonus` field's bonuses, in the pack's order: a number, `{ value, when? }`, or a list of them; a part that gives nothing is left out. */
+export function acBonusesIn(field: unknown, source: string): AcBonus[] {
+  return (Array.isArray(field) ? field : [field]).flatMap((part: unknown): AcBonus[] => {
+    const value = whole(part) ?? (isRecord(part) ? whole(part.value) ?? whole(part.bonus) : null);
+    if (value === null || value === 0) return [];
+    const when = isRecord(part) ? plainTrimmed(part.when) : '';
+    return [{ source, value, when: when || null }];
+  });
 }
 
 /** The class's progression row at a level: the latest at or below it. */
@@ -111,18 +113,12 @@ export interface PickedBonuses {
 export function acBonusesOf(race: Record<string, unknown> | null, klass: Record<string, unknown> | null, level: number, picked: readonly PickedBonuses[] = []): AcBonus[] {
   const raceName = text(race?.name) || 'Your kindred';
   const className = text(klass?.name) || 'Your class';
-  const out: AcBonus[] = [];
-  const fromRace = bonusOf(race?.acBonus, raceName);
-  if (fromRace) out.push(fromRace);
-  const fromClass = bonusOf(klass?.acBonus, className);
-  if (fromClass) out.push(fromClass);
-  const byLevel = bonusOf(rowAt(klass, level)?.acBonus, `${className} at level ${level}`);
-  if (byLevel) out.push(byLevel);
-  for (const trait of picked) {
-    const fromTrait = bonusOf(trait.acBonus, trait.name);
-    if (fromTrait) out.push(fromTrait);
-  }
-  return out;
+  return [
+    ...acBonusesIn(race?.acBonus, raceName),
+    ...acBonusesIn(klass?.acBonus, className),
+    ...acBonusesIn(rowAt(klass, level)?.acBonus, `${className} at level ${level}`),
+    ...picked.flatMap((trait) => acBonusesIn(trait.acBonus, trait.name)),
+  ];
 }
 
 /** One part of the Experience bonus beyond the prime requisite's (pp-23): who gives it and its whole percent. */
@@ -168,14 +164,12 @@ export function acBonusCounts(bonus: AcBonus, state: ArmourState | null): 'count
 }
 
 /**
- * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all), and the
- * pack's short word for what it is against (`short`, pp-15: shown nowhere since #2568; null for none).
+ * A save bonus as the pack gives it: how much, against what (or null for every roll), which saves (or all).
  */
 export interface SaveBonus {
   bonus: number;
   against: string | null;
   saves: string[] | null;
-  short: string | null;
 }
 
 export function saveBonusesOf(field: unknown): SaveBonus[] {
@@ -185,8 +179,7 @@ export function saveBonusesOf(field: unknown): SaveBonus[] {
     if (bonus === null || bonus === 0) return [];
     const against = isRecord(entry) ? plainTrimmed(entry.vs) || plainTrimmed(entry.against) || plainTrimmed(entry.when) : '';
     const saves = isRecord(entry) && Array.isArray(entry.saves) ? entry.saves.filter((s): s is string => typeof s === 'string' && s.trim() !== '').map((s) => s.trim()) : null;
-    const short = isRecord(entry) ? text(entry.short) : '';
-    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null, short: short || null }];
+    return [{ bonus, against: against || null, saves: saves && saves.length > 0 ? saves : null }];
   });
 }
 
@@ -218,12 +211,12 @@ export function saveBonusNotes(entry: Record<string, unknown> | null, saveKeys: 
 /**
  * An entry's `saveBonus` that reaches one save, as numbers (cs-7; the save's "Modifiers", plan dec-player-figure-sheet,
  * the lead's ruling on ⚑ 1): each non-zero bonus that names this save, or names none (then every save), with what it
- * is against, and the pack's short word for it (`short`, pp-15; null for none). The same reading as `saveBonusNotes`.
+ * is against. The same reading as `saveBonusNotes`.
  */
-export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null; short: string | null }[] {
+export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null }[] {
   return saveBonusesOf(entry?.saveBonus)
     .filter((b) => !b.saves || b.saves.includes(saveKey))
-    .map((b) => ({ bonus: b.bonus, against: b.against, short: b.short }));
+    .map((b) => ({ bonus: b.bonus, against: b.against }));
 }
 
 /** What a save bonus is against, as a Modifiers line's lead: "Vs poison", "Otherwise", "To the roll" (none named). */

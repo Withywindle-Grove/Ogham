@@ -116,11 +116,14 @@ export function patronPictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId:
 
 /**
  * The kinds of caster ('arcane', 'divine' or a pack's own word) that `magic.sections` gives a section of the magic
- * chapter to; empty for a section it does not mark, which is for every caster.
+ * chapter to; empty for a section it does not mark, which is for every caster. Where the chapter has the heading more
+ * than once (#2287), `of` says which of them this is (`nth` 0 the first): marks that name it more than once are one for
+ * each, in the chapter's order; a single mark is for all of them.
  */
-export function magicSectionCasters(magic: unknown, heading: string): string[] {
-  const marks = isRecord(magic) ? records(magic.sections) : [];
-  return marks.filter((mark) => text(mark.heading) === heading.trim()).flatMap((mark) => texts(mark.castingTypes));
+export function magicSectionCasters(magic: unknown, heading: string, of: { nth: number; count: number } = { nth: 0, count: 1 }): string[] {
+  const marks = (isRecord(magic) ? records(magic.sections) : []).filter((mark) => text(mark.heading) === heading.trim());
+  const mine = of.count > 1 && marks.length > 1 ? marks.slice(of.nth, of.nth + 1) : marks;
+  return mine.flatMap((mark) => texts(mark.castingTypes));
 }
 
 /** A power's icon: an ability's `icon`, or a spell's picked from a list; the sun without one the app has. */

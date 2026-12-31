@@ -41,7 +41,7 @@ import { heldTraits, hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelT
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
+import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
 import { madeSub, madeWords, ReadAbility, WhatChanges } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
@@ -367,7 +367,7 @@ export function LevelUpPreview({
         name={character.name}
         preview={built.preview}
         pickers={{ ...built.pickers, traitHeld: heldTraits(steps, character.fields) }}
-        {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(built.pickers)) } : {})}
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
         {...(take

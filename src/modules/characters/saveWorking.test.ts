@@ -36,14 +36,14 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
     const w = saveWorking('F', input({ race: { saveBonus: { bonus: 4, vs: 'venom' } } }))!;
     expect(w.counted).toEqual([]);
     expect(w.figure).toBe(15);
-    expect(w.atTimes).toEqual([{ condition: 'venom', short: null, parts: [{ bonus: 4, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 4, number: 11, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'venom', parts: [{ bonus: 4, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 4, number: 11, held: null }]);
   });
 
   it('the "otherwise" part of a list is counted and its conditional part gives the difference', () => {
     const w = saveWorking('F', input({ race: { saveBonus: [{ bonus: 4, vs: 'venom' }, { bonus: 2, vs: 'all other' }] } }))!;
     expect(w.counted.map((r) => [r.bonus, r.number])).toEqual([[2, 13]]);
     expect(w.figure).toBe(13);
-    expect(w.atTimes).toEqual([{ condition: 'venom', short: null, parts: [{ bonus: 2, from: 'Bog folk', kind: 'kindred', more: true }], bonus: 2, number: 11, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'venom', parts: [{ bonus: 2, from: 'Bog folk', kind: 'kindred', more: true }], bonus: 2, number: 11, held: null }]);
   });
 
   it('a by-Constitution entry that names a whole save is counted; one written for part of a save holds at times', () => {
@@ -79,7 +79,6 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
         id: 'ward',
         name: 'Spell ward',
         appliesWhen: 'magic',
-        short: null,
         parts: [
           { bonus: 1, from: 'Lore', kind: 'score', more: false },
           { bonus: 2, from: 'Bog folk', kind: 'kindred', more: false },
@@ -149,7 +148,6 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
     expect(w.atTimes).toEqual([
       {
         condition: 'venom',
-        short: null,
         parts: [
           { bonus: 2, from: 'Bog folk', kind: 'kindred', more: false },
           { bonus: 1, from: 'Lantern Warden', kind: 'class', more: false },
@@ -188,8 +186,8 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
     const w = saveWorking('F', input({ rulesSets }))!;
     expect(w.figure).toBe(15);
     expect(w.shared).toEqual([
-      { id: 'dusk', name: 'Dusk ward', appliesWhen: 'at dusk', short: null, parts: [{ bonus: 2, from: null, kind: 'rule', more: false }], bonus: 2, number: 13, held: null },
-      { id: 'mire', name: 'Mire', appliesWhen: 'in the mire', short: null, parts: [{ bonus: -1, from: null, kind: 'rule', more: false }], bonus: -1, number: 16, held: null },
+      { id: 'dusk', name: 'Dusk ward', appliesWhen: 'at dusk', parts: [{ bonus: 2, from: null, kind: 'rule', more: false }], bonus: 2, number: 13, held: null },
+      { id: 'mire', name: 'Mire', appliesWhen: 'in the mire', parts: [{ bonus: -1, from: null, kind: 'rule', more: false }], bonus: -1, number: 16, held: null },
     ]);
   });
 
@@ -220,36 +218,38 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
   });
 });
 
-describe("a save's working: a condition's short word (pp-15, ⚑ 4 ruled A)", () => {
-  it("carries a saveBonus's short word beside the condition's whole words", () => {
+// Purpose: an older pack may still give a short word (`short`, pp-15) beside a save's situation. The app took the field
+// out (#2574): such a pack counts as before, and the word is in no row.
+describe("a save's working: an older pack's short word for a condition is ignored (#2574)", () => {
+  it("a saveBonus with a short word gives its row with the condition's whole words alone", () => {
     const w = saveWorking('F', input({ race: { saveBonus: { bonus: 5, vs: 'marsh-rot fever', short: ' rot ' } } }))!;
-    expect(w.atTimes).toEqual([{ condition: 'marsh-rot fever', short: 'rot', parts: [{ bonus: 5, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 5, number: 10, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'marsh-rot fever', parts: [{ bonus: 5, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 5, number: 10, held: null }]);
   });
 
-  it('a condition with no short word, or an empty one, carries none', () => {
+  it('a condition with no short word and one with an empty one give rows of the same shape', () => {
     const none = saveWorking('F', input({ race: { saveBonus: [{ bonus: 2, vs: 'venom' }, { bonus: 1, vs: 'smoke', short: '  ' }] } }))!;
-    expect(none.atTimes.map((r) => [r.condition, r.short])).toEqual([
-      ['venom', null],
-      ['smoke', null],
+    expect(none.atTimes.map((r) => [r.condition, 'short' in r])).toEqual([
+      ['venom', false],
+      ['smoke', false],
     ]);
   });
 
-  it("the kindred's by-Constitution table carries its short word on the part of a save it names", () => {
+  it("the kindred's by-Constitution table with a short word counts on the part of a save it names, without the word", () => {
     const race = { saveBonusByCon: { saves: ['F(marsh-rot fever)', 'W'], byCon: [{ con: '7+', bonus: 3 }], short: 'rot' } };
     const fever = saveWorking('F', input({ race, scores: { CON: 9 } }))!;
-    expect(fever.atTimes.map((r) => [r.condition, r.short, r.number])).toEqual([['marsh-rot fever', 'rot', 12]]);
+    expect(fever.atTimes.map((r) => [r.condition, 'short' in r, r.number])).toEqual([['marsh-rot fever', false, 12]]);
   });
 
-  it('a saveModifiers entry carries its short word on its shared row', () => {
+  it('a saveModifiers entry with a short word gives its shared row without it', () => {
     const rulesSets = [{ rolls: { save: { die: 'd20', pass: 'atOrOver' } }, saveModifiers: [{ id: 'dusk', name: 'Dusk ward', value: 2, appliesWhen: 'at dusk and dawn', short: 'dusk' }] }];
-    expect(saveWorking('F', input({ rulesSets }))!.shared.map((r) => [r.appliesWhen, r.short])).toEqual([['at dusk and dawn', 'dusk']]);
+    expect(saveWorking('F', input({ rulesSets }))!.shared.map((r) => [r.appliesWhen, 'short' in r])).toEqual([['at dusk and dawn', false]]);
   });
 
-  it("two sources on one condition are one row: the first short word given wins, and one with none takes the other's", () => {
-    const first = saveWorking('F', input({ race: { saveBonus: { bonus: 2, vs: 'venom', short: 'bite' } }, klass: { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'Venom', short: 'sting' } } }))!;
-    expect(first.atTimes.map((r) => [r.condition, r.short, r.bonus])).toEqual([['venom', 'bite', 3]]);
-    const later = saveWorking('F', input({ race: { saveBonus: { bonus: 2, vs: 'venom' } }, klass: { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'venom', short: 'sting' } } }))!;
-    expect(later.atTimes.map((r) => [r.condition, r.short])).toEqual([['venom', 'sting']]);
+  it('two sources on one condition are one row, whatever short words they give', () => {
+    const both = saveWorking('F', input({ race: { saveBonus: { bonus: 2, vs: 'venom', short: 'bite' } }, klass: { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'Venom', short: 'sting' } } }))!;
+    expect(both.atTimes.map((r) => [r.condition, 'short' in r, r.bonus])).toEqual([['venom', false, 3]]);
+    const one = saveWorking('F', input({ race: { saveBonus: { bonus: 2, vs: 'venom' } }, klass: { name: 'Lantern Warden', saveBonus: { bonus: 1, vs: 'venom', short: 'sting' } } }))!;
+    expect(one.atTimes.map((r) => [r.condition, 'short' in r, r.bonus])).toEqual([['venom', false, 3]]);
   });
 
   it("the save's Modifiers lines (its Breakdown) say the whole words, never the short word", () => {

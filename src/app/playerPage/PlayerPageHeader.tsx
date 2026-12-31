@@ -90,7 +90,8 @@ export function PlayerPageHeader({ data: { db, campaignId, header, stored, setti
   );
 }
 
-export type OwnMenu = { onEdit: () => void; onYourCharacters: () => void };
+/** `onEdit` is left out where there is nothing to open: an approved character's broken tab (#2694). */
+export type OwnMenu = { onEdit?: () => void; onYourCharacters: () => void };
 
 /** Print, where the campaign has a sheet to print on (#1980; 101-3, 101-4). */
 const PrintItem = ({ onPrint }: { onPrint: (() => void) | undefined }) =>
@@ -106,9 +107,11 @@ function OwnPageMenu({ onEdit, onYourCharacters, onPrint }: OwnMenu & { onPrint:
     <div className="own-page-menu book-faces">
       <MoreMenu label="Character options">
         <MenuItems>
-          <MenuItem icon="edit" onClick={onEdit}>
-            Edit
-          </MenuItem>
+          {onEdit && (
+            <MenuItem icon="edit" onClick={onEdit}>
+              Edit
+            </MenuItem>
+          )}
           <MenuItem icon="players" onClick={onYourCharacters}>
             Your characters
           </MenuItem>

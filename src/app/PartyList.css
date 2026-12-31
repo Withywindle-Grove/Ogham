@@ -1,14 +1,8 @@
-/* "The party": a quiet read-only list. */
-
-.party {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
+/* "The party": a read-only list on one raised tile, a thin line between its rows (std-15; #2518). */
 
 .party__list {
   margin: 0;
-  padding: 0;
+  padding: var(--space-1) var(--space-4);
   list-style: none;
 }
 
@@ -16,9 +10,11 @@
   display: flex;
   align-items: center;
   gap: var(--pad);
-  min-height: var(--tap);
-  padding: var(--space-2) 0;
-  border-bottom: 1px dotted var(--row-rule);
+  padding-block: var(--space-3);
+}
+
+.party__row + .party__row {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .party__text {

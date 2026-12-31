@@ -54,7 +54,7 @@ export function LanguagesStep({
   /** "Step 9 of 10" in creation; left out from the To finish card. */
   counter?: { at: number; of: number };
   /** Derived lines from the same score ("Literacy: Reads"). */
-  derived?: { label: string; value: string }[];
+  derived?: { label: string; value: string; from?: string }[];
   /** Told of every change, so Back keeps the picks (cr-2). */
   onPicks?: (picks: LanguagePicks) => void;
   /** Saves the whole list (names), with the picks (their special approvals, cs-6); resolves false when it couldn't (the caller says why). */
@@ -260,7 +260,7 @@ export function LanguagesStep({
       )}
       {derived.map((d) => (
         <p key={d.label} className="derived-line">
-          {d.label}: <b>{d.value}</b>, from {scoreWords} (Derived values)
+          {d.label}: <b>{d.value}</b>, from {d.from ?? scoreWords} (Derived values)
         </p>
       ))}
       {panel}

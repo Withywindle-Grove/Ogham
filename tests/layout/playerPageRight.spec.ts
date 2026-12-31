@@ -227,7 +227,9 @@ for (const scheme of ['light', 'dark'] as const) {
       }
 
       // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
+      // Six pop-ups, each pictured and checked in full: 12 s on a quick machine, over 30 s on a slow one of GitHub's.
       test('the sheets the tiles open', async ({ page }) => {
+        test.setTimeout(60_000);
         await openPage(page, 'p1=skills&pinned=1');
         for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', 'Purse'], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
           if ((await group(page, parent).getAttribute('aria-expanded')) === 'false') await group(page, parent).click();

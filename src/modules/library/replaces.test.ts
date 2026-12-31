@@ -47,6 +47,15 @@ describe('an entry renamed with replaces', () => {
   });
 });
 
+describe('a replaces list that is not neatly written (#483)', () => {
+  // Purpose: a stored list with a padded id, a number and words that are no id gives the one real id, trimmed. The
+  // database reads the same list the same way (private.old_ids_of; supabase/tests/batch3-old-ids.test.ts).
+  it('trims a padded id, and takes nothing that is not an id', () => {
+    const entries = entriesOf(pack([{ id: 'ash-born', name: 'Ash-born', replaces: ['  ash-kin ', 3, 'Not An Id', ''] }]));
+    expect([...replacedBy(entries).keys()]).toEqual(['race/ash-kin']);
+  });
+});
+
 describe('a replaces the checker refuses (story 19)', () => {
   // Purpose: a replaces naming an id still present in the pack is refused, and left out of the map.
   it('refuses an id still present', () => {

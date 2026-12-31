@@ -1,13 +1,13 @@
 // The stand-in's copy of who reads a campaign file (spec docs/specs/shared-scenarios.md, SC-F; arch3-1's split of
 // fakeDb.ts, one file per module). The file's signed link (`mayReadAsset`) is private.can_read_file, newest in
-// supabase/migrations/20261218110000_ho2_dm_copy_per_group.sql (a place's picture: private.place_picture_shown_to_me,
+// supabase/migrations/20270102000920_portrait_large_copy.sql (a portrait's larger copy: `assetAt` in fakeDb.ts; a place's picture: private.place_picture_shown_to_me,
 // …_m5b_1b_place_picture.sql and …_dec_3_w4b_w4c_place_in_town.sql). The asset's row (`mayReadAssetRow`) is the policy
 // "assets: read by visibility", newest in …_scene_2037_map_titles.sql: the same rule, but a player gets no row of a
 // place's picture, nor of a map whose stored title is not the one they are told. Caught by
 // src/testing/scenarios/fileVisibility.scenario.ts: the stand-in let every reader, an outsider included, read every
 // asset row (and so a hidden file's name), where the real rule hands it only to those who may see it. The function copies,
 // checked by the function-lineage check (#1546):
-// mirrors: private.can_read_file from 20261218110000_ho2_dm_copy_per_group.sql
+// mirrors: private.can_read_file from 20270102000920_portrait_large_copy.sql
 // mirrors: private.group_copy_mine from 20261226021554_m11_1791_dungeon_doors.sql
 // mirrors: private.place_picture_shown_to_me from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
 type Row = Record<string, unknown>;

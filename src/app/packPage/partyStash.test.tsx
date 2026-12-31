@@ -225,6 +225,106 @@ describe('a plus takes one (#1881)', () => {
     expect(await screen.findByText(/Taking from the stash needs the party’s latest/)).toBeTruthy();
     expect(row('Lamp oil')).toBe('Lamp oil ×6');
   });
+
+  // Purpose: 108-2 (#2687). Offline the list says "As last seen", for the player and in the GM's own stash. Back online the
+  // words stay until the stash is read again, and go with that read, which brings what changed meanwhile.
+  it.each(['player', 'row'] as const)('says "As last seen" from offline until it is read again (%s)', async (as) => {
+    await open({ as });
+    expect(within(await list()).queryByText('As last seen')).toBeNull();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+    const ash = world.tables.actors.find((a) => a.name === 'Ash')!.id;
+    Object.assign(lineOf('ewer'), { actor_id: ash, location_id: null, version: 2 });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    fireEvent(window, new Event('online'));
+    expect(row('Silver ewer')).toBe('Silver ewer');
+    expect(screen.getByText('As last seen')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('As last seen')).toBeNull(), soon);
+    expect(row('Silver ewer')).toBeUndefined();
+  });
+
+  // Purpose: 108-2 (#2687). The words also go when the read brings nothing new: a stash nobody touched is not old.
+  it.each(['player', 'row'] as const)('drops "As last seen" when nothing changed meanwhile (%s)', async (as) => {
+    await open({ as });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+    const before = rows();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(screen.queryByText('As last seen')).toBeNull(), soon);
+    expect(rows()).toEqual(before);
+  });
+
+  // Purpose: #2687. An answer drawn before the page's own flag says online is not old: the words go with it, and do not
+  // stay for good. (Here the return is heard by the focus alone, so the flag never turns.)
+  it('drops "As last seen" for an answer that comes before the page knows it is online', async () => {
+    await open();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByText('As last seen')).toBeNull(), soon);
+  });
+
+  // Purpose: #2687. A player's stash comes from two reads, the things' and the coin's. When either gets no answer on the
+  // return, the words stay, also after the pop-up is shut and opened again; they go when both have answered.
+  it.each(['scene_for_players', 'pack_for_players'])('keeps "As last seen" while %s gets no answer, shut and opened again too', async (lost) => {
+    const user = await open();
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    let failing = true;
+    let failed = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
+      name === lost && failing ? ((failed += 1), Promise.resolve({ data: null, error: { message: 'no answer' } })) : rpc(name, args)) as never);
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    // A read sent in the very millisecond of the loss counts as later than it.
+    await new Promise((done) => setTimeout(done, 5));
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(failed).toBeGreaterThan(0), soon);
+    await new Promise((done) => setTimeout(done, 100));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+    await user.click(within(await list()).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Party Stash' })).toBeNull());
+    await user.click(within(document.querySelector<HTMLElement>('.pack-top')!).getByRole('button', { name: 'Party Stash' }));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+    failing = false;
+    await new Promise((done) => setTimeout(done, 300));
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByText('As last seen')).toBeNull(), soon);
+  });
+
+  // Purpose: #2687. In the GM's own stash the coin is a read of its own: with no answer to it the old coin stands, and so
+  // do the words.
+  it('keeps "As last seen" while the GM’s coin gets no answer', async () => {
+    await open({ as: 'row' });
+    await waitFor(() => expect(row('40 Gold, 12 Silver')).toBeTruthy());
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    await new Promise((done) => setTimeout(done, 5));
+    world.failTable('purses', 'no answer');
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    fireEvent(window, new Event('online'));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(row('40 Gold, 12 Silver')).toBeTruthy();
+    expect(screen.getByText('As last seen')).toBeTruthy();
+    world.failTable('purses', null);
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(screen.queryByText('As last seen')).toBeNull(), soon);
+  });
+
+  // Purpose: #2687. Opened with the device offline already, the words are there from the start.
+  it('says "As last seen" when it is opened offline', async () => {
+    const user = await open();
+    await user.click(within(await list()).getByRole('button', { name: 'Close' }));
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    fireEvent(window, new Event('offline'));
+    await user.click(within(document.querySelector<HTMLElement>('.pack-top')!).getByRole('button', { name: 'Party Stash' }));
+    expect(within(await list()).getByText('As last seen')).toBeTruthy();
+  });
 });
 
 describe('a thing in the stash (#1881)', () => {

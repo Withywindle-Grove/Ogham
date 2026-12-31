@@ -3,7 +3,8 @@
 // redrawn 2026-12-17):
 //   levelConfirmOf: what `level.confirm` takes, from the preview and the picks made on it. The picks go on the level-up
 //     record as made (so Undo reopens the preview with them) with the gains in words for the log line (`words`).
-//   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31).
+//   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31), its spells only while
+//     the level still offers them (#2607).
 //   levelToastWords, levelToastGains: the toast's words after Confirm (75-F1).
 // The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
 import type { Expertise } from '../modules/characters/expertise.ts';
@@ -180,16 +181,30 @@ function traitPicksOf(value: unknown): TraitPick[] {
   });
 }
 
-/** The picks an undone level's record kept, as the preview opens with them again (lu-31). */
-export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview): LevelUpPicks {
+/** The spells and known powers a level offers, by id (the pickers' plans, `levelUpFor`). */
+export interface OfferedSpells {
+  spells: readonly string[];
+  cantrips: readonly string[];
+}
+
+/**
+ * The picks an undone level's record kept, as the preview opens with them again (lu-31). A spell or known power comes
+ * back only while the level still offers it, and no more than its choice asks for (#2607): one the character has since
+ * got another way, or whose choice is gone, would go into the book unseen.
+ */
+export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: LevelUpPreview, offered: OfferedSpells): LevelUpPicks {
+  const still = (kind: 'spell' | 'known', kept: unknown, ids: readonly string[]) =>
+    strings(kept)
+      .filter((id) => ids.includes(id))
+      .slice(0, preview.choices.find((c) => c.kind === kind)?.count ?? 0);
   const picks = record.picks;
   const traits = isRecord(picks.traits) ? Object.fromEntries(Object.entries(picks.traits).map(([id, list]) => [id, traitPicksOf(list)])) : {};
   const hpText = typeof picks.hp === 'string' ? picks.hp : null;
   return {
     hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
     traits,
-    spells: strings(picks.spells),
-    cantrips: strings(picks.cantrips),
+    spells: still('spell', picks.spells, offered.spells),
+    cantrips: still('known', picks.cantrips, offered.cantrips),
     expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
   };
 }

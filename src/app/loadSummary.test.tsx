@@ -69,7 +69,7 @@ describe('the Carrying treasure switch on the load bar', () => {
   it("reads 'Not carrying treasure, the GM's call', then the treasure with the rules' suggestion when the GM differs", () => {
     const { container } = render(<LoadSummary load={{ ...loadOf(false), load: 1250, capacity: 1500 } as CarriedLoad} rules={treasureRules} from={[]} treasure={{ gmSwitch: false, onSwitch: null }} />);
     const lines = [...container.querySelectorAll('.pack__treasure-lines > p')].map((p) => p.textContent);
-    expect(lines).toEqual(["Not carrying treasure, the GM's call", 'Treasure 1,250 of 1,500 coins’ weight. The rules suggest Carrying treasure']);
+    expect(lines).toEqual(["Not carrying treasure, the GM's call", 'Treasure 1,250 of 1,500 coins’ weight. The rules suggest carrying treasure']);
   });
 
   // Purpose: when the GM's switch agrees with the rules, no suggestion is added.

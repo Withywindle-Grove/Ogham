@@ -3,8 +3,8 @@
 // (?as=new&gear=1&armour=on|off). Purposes, in plain words:
 //   1. With the GM's Carrying treasure switch on and no treasure (59-1), the Gear step's tally moves at the slower row,
 //      "Move 3 paces", and says "Carrying treasure, the GM's call", then "Treasure 0 of 999 coins’ weight. The rules
-//      suggest Not carrying treasure"; switched off with 999 coins' weight (59-2), "Move 5 paces", "Not carrying
-//      treasure, the GM's call" and "The rules suggest Carrying treasure". The move stays the 44 px tap to the burden.
+//      suggest not carrying treasure"; switched off with 999 coins' weight (59-2), "Move 5 paces", "Not carrying
+//      treasure, the GM's call" and "The rules suggest carrying treasure" (a small letter where the frames have a capital: #420). The move stays the 44 px tap to the burden.
 //   2. The review's Gear card (59-3) says the same move and names the switch: "…, Move 3 paces, carrying treasure (the
 //      GM's call)" or "…, Move 5 paces, not carrying treasure (the GM's call)".
 //   3. With no switch set, the card's line is as before, "7 items, Move 5 paces" (59-3 "no switch"); with nothing
@@ -76,8 +76,8 @@ const smallestText = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) => Math.min(...[...el.querySelectorAll<HTMLElement>('p, span, strong, button, h2')].filter((n) => n.textContent?.trim()).map((n) => parseFloat(getComputedStyle(n).fontSize))));
 
 const FRAMES = [
-  { flag: 'on', tally: '59-1', move: 'Move 3 paces', why: "Carrying treasure, the GM's call", treasure: 'Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure', line: /^\d+ items, Move 3 paces, carrying treasure \(the GM's call\)$/ },
-  { flag: 'off', tally: '59-2', move: 'Move 5 paces', why: "Not carrying treasure, the GM's call", treasure: 'Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure', line: /^\d+ items, Move 5 paces, not carrying treasure \(the GM's call\)$/ },
+  { flag: 'on', tally: '59-1', move: 'Move 3 paces', why: "Carrying treasure, the GM's call", treasure: 'Treasure 0 of 999 coins’ weight. The rules suggest not carrying treasure', line: /^\d+ items, Move 3 paces, carrying treasure \(the GM's call\)$/ },
+  { flag: 'off', tally: '59-2', move: 'Move 5 paces', why: "Not carrying treasure, the GM's call", treasure: 'Treasure 999 of 999 coins’ weight. The rules suggest carrying treasure', line: /^\d+ items, Move 5 paces, not carrying treasure \(the GM's call\)$/ },
 ] as const;
 
 const setUp = async (page: Page, scheme: 'light' | 'dark', flag: string, size = { width: 375, height: 812 }) => {

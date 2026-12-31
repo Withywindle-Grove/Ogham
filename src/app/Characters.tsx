@@ -24,7 +24,7 @@ import { WAITS_FOR_GM, waitsToast } from './switchWords.ts';
 import { useOwnSwitch } from './useOwnSwitch.tsx';
 import { useWide } from './useWide.ts';
 import { DownloadCopyButton, RemoveCharacter } from './RemoveCharacter.tsx';
-import { PhotoError, shrinkImage } from './image.ts';
+import { PhotoError, shrinkPortrait } from './image.ts';
 import { Portrait, PortraitPicker, type PortraitChoice } from './Portrait.tsx';
 import { applyPortrait } from './PortraitSheet.tsx';
 import type { CharacterRef } from '../modules/characters/commands.ts';
@@ -49,7 +49,7 @@ import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { ExpertiseStep, expertiseReviewLine, expertiseSetup, pointWords, sameExpertise } from './ExpertiseStep.tsx';
 import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { campaignChoices, weaponSetup } from './weaponSetup.ts';
+import { campaignChoices, setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
@@ -61,9 +61,10 @@ import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
+import { classLiteracyAt } from '../modules/characters/literacy.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
 import { undoLatest } from '../core/undo.ts';
-import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
+import { ownedByWeaponSkills, picksUsed, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
@@ -106,7 +107,11 @@ import { APP_HELP, ASK_GM_NOTE, SPECIAL_NOTE, STEP_TITLES, withStepApprovals, ty
 import { alignmentFit, classAlignmentLimit } from '../modules/library/classLimits.ts';
 import { stepTitle as guideTitle } from '../modules/characters/creationGuide.ts';
 
+import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -822,7 +827,7 @@ function CreateCharacterSteps({
         : null;
     const languagesStep = !!languagePlan && languagesStepExists(languagePlan);
     const languagesHere = choice ? languagesStep : !!languagesField && offeredLanguages.length > 0;
-    const weapons = choice ? weaponSetup(setting, choice.klass.packEntryId, atLevel) : null;
+    const weapons = choice ? weaponSetup(setting, choice.klass.packEntryId, choice.race?.packEntryId ?? null, atLevel) : null;
     // Expertise (G-208, ex-3, ct-10): only while the class's points are in force (its option on).
     const expertise = choice ? expertiseSetup(choice.klass.data, rs) : null;
     const raceId = choice && setting ? (choice.race?.packEntryId ?? classRace(choice.klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null;
@@ -1560,7 +1565,7 @@ function CreateCharacterSteps({
           why={guide.why === APP_WHY.languages ? languagesLine(guide.why, languagePlan, abilityNames(setting.rulesSets, fieldDefs)(languagePlan.ability).long) : guide.why}
           help={guide.help ?? APP_HELP.languages ?? null}
           counter={shellAt}
-          derived={languageDerived(fieldDefs, derivedRows(fieldDefs, guidedFills, derivedNotes), languagePlan.ability)}
+          derived={languageDerived(fieldDefs, derivedRows(fieldDefs, guidedFills, derivedNotes), languagePlan.ability, chosen && classLiteracyAt(chosen.klass.data, level) !== null ? chosen.klass.name : null)}
           onBack={() => back()}
           onSave={async (list, picks) => {
             const next = { ...fieldInputs, [languagesField.key]: languageText(list) };
@@ -1599,6 +1604,8 @@ function CreateCharacterSteps({
           key="weaponSkills"
           groups={weapons.groups}
           restricted={weapons.restricted}
+          raceRefused={weapons.raceRefused}
+          exceptions={weapons.exceptions}
           proficiency={weapons.proficiency}
           allowed={weapons.allowed}
           damageRule={weapons.damage}
@@ -1617,8 +1624,8 @@ function CreateCharacterSteps({
               stepFailed(saved.message);
               return false;
             }
-            // A weapon not the class's (R3-5) is flagged for the GM, as a closed class is.
-            const done = await saveToFinish(db, user, later.character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', weaponApprovals(picks, weapons.restricted, weapons.proficiency)));
+            // A weapon the class or the race forbids (R3-5, #2666) is flagged for the GM, as a closed class is.
+            const done = await saveToFinish(db, user, later.character, 'weaponSkills', false, (record) => withStepApprovals(record, 'weaponSkills', setupApprovals(weapons, picks)));
             advance(done.ok ? done.creation : later.creation);
             return true;
           }}
@@ -2749,8 +2756,11 @@ export function PlayerCampaign({
     if (refused !== null) failed(refused, button);
   }
 
-  const remove = (character: MyCharacter) => (
-    <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={reload} />
+  /** A card's foot: Remove (or Delete), and at its right Edit, where the character has it (`editOn`). */
+  const foot = (character: MyCharacter, edit?: ReactNode) => (
+    <div className="character-card__actions">
+      <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={reload} beside={edit} />
+    </div>
   );
 
   // One ⋯ menu everywhere in the campaign (N17, ruled 2026-10-28): the campaign's items on every screen here, the
@@ -2876,10 +2886,10 @@ export function PlayerCampaign({
       <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel={showList || !active ? 'Your characters' : active.name} onBack={done} onEdited={done} />,
     );
   }
-  // Edit, with the quill, at the top right of an approved or waiting character's card (tfr-4; the stacked button the
-  // Player tab had). The rest of the card still opens the character; the picture still changes it.
+  // Edit, with the quill, in the foot of an approved or waiting character's card, at the right of Remove (tfr-4; #2518).
+  // The rest of the card still opens the character; the picture still changes it.
   const editOn = (character: MyCharacter) => (
-    <StackedButton icon="quill-ink" label="Edit" aria-label={`Edit ${character.name}`} className="character-card__edit" onClick={() => setEditingId(character.id)} />
+    <StackedButton icon="quill-ink" label="Edit" aria-label={`Edit ${character.name}`} onClick={() => setEditingId(character.id)} />
   );
 
   if (rulesOpen) {
@@ -2938,8 +2948,8 @@ export function PlayerCampaign({
     );
   }
 
-  return wrap(
-    <section className="auth">
+  const page = (
+    <section className="auth characters-page">
       {active ? (
         <TopRow back={`Back to ${active.name}`} onBack={() => setShowList(false)} />
       ) : (
@@ -2952,9 +2962,7 @@ export function PlayerCampaign({
       {characters === null && <p role="status">Opening…</p>}
       {characters === 'error' && (
         <>
-          <p className="form-error" role="alert">
-            Couldn't load your characters. Check your connection and try again.
-          </p>
+          <ErrorLine>Couldn't load your characters. Check your connection and try again.</ErrorLine>
           <button type="button" className="button-secondary" onClick={() => reload()}>
             Try again
           </button>
@@ -2962,7 +2970,7 @@ export function PlayerCampaign({
       )}
       {Array.isArray(characters) && current.length === 0 && (
         <>
-          <p>No one is in the ledger yet. Make your first character.</p>
+          <p className="auth__meta">No one is in the ledger yet. Make your first character.</p>
           {!campaign.retiredAt && (
             <button type="button" className="button-primary" onClick={onCreate}>
               Create your character
@@ -2971,8 +2979,8 @@ export function PlayerCampaign({
         </>
       )}
       {active && (
-        <div className="character-card" {...opensOnTap(() => setShowList(false))}>
-          <CardHeading db={db} user={user} character={active} company={companyOf(active)} onOpen={() => setShowList(false)} onPortrait={() => reload()} action={editOn(active)}>
+        <div className="character-card tile-surface" {...opensOnTap(() => setShowList(false))}>
+          <CardHeading db={db} user={user} character={active} company={companyOf(active)} onOpen={() => setShowList(false)} onPortrait={() => reload()}>
             <span className="auth__meta character-card__line">
               Playing, level {active.level}
               {active.hpMax !== null && `, ${active.hpMax} HP`}
@@ -2982,21 +2990,21 @@ export function PlayerCampaign({
           <CastingStatus db={db} userId={user.id} campaignId={active.campaignId} actorId={active.id} />
           <StatusMarks book={statusBook} actorId={active.id} viewer="player" limit={6} />
           {onCard(active)}
-          <div className="character-card__actions">{remove(active)}</div>
+          {foot(active, editOn(active))}
         </div>
       )}
       {others.map((character) =>
         character.approval === 'rejected' || character.approval === 'draft' ? (
-          <div key={character.id} className={`character-card${character.approval === 'rejected' ? ' character-card--sent-back' : ''}`} {...opensOnTap(() => setReviewing(character.id))}>
+          <div key={character.id} className={`character-card tile-surface${character.approval === 'rejected' ? ' character-card--sent-back' : ''}`} {...opensOnTap(() => setReviewing(character.id))}>
             <CardHeading db={db} user={user} character={character} company={companyOf(character)} onOpen={() => setReviewing(character.id)} onPortrait={() => reload()}>
               <span className="auth__meta character-card__line">
                 {character.approval === 'draft' ? 'Not sent yet, tap to continue' : 'Your GM sent them back, tap to open'}
               </span>
             </CardHeading>
-            <div className="character-card__actions">{remove(character)}</div>
+            {foot(character)}
           </div>
         ) : (
-          <div key={character.id} className="character-card" {...opensOnTap(character.approval === 'approved' ? () => void makeActive(character) : undefined)}>
+          <div key={character.id} className="character-card tile-surface" {...opensOnTap(character.approval === 'approved' ? () => void makeActive(character) : undefined)}>
             <CardHeading
               db={db}
               user={user}
@@ -3004,7 +3012,6 @@ export function PlayerCampaign({
               company={companyOf(character)}
               onOpen={character.approval === 'approved' ? () => void makeActive(character) : undefined}
               onPortrait={() => reload()}
-              action={editOn(character)}
             >
               <span className="auth__meta character-card__line">
                 {character.approval === 'pending'
@@ -3018,25 +3025,28 @@ export function PlayerCampaign({
             <CastingStatus db={db} userId={user.id} campaignId={character.campaignId} actorId={character.id} />
             <StatusMarks book={statusBook} actorId={character.id} viewer="player" limit={6} />
             {onCard(character)}
-            <div className="character-card__actions">{remove(character)}</div>
+            {foot(character, editOn(character))}
           </div>
         ),
       )}
       {current.length > 0 && !campaign.retiredAt && (
-        <button type="button" className="picker__new" onClick={onCreate}>
+        <button type="button" className="button-secondary characters-page__button" onClick={onCreate}>
           + Make another character
         </button>
       )}
       {Array.isArray(characters) && <PartyList db={db} user={user} campaignId={campaign.id} />}
-      <button type="button" className="button-secondary button-secondary--small character-rules" onClick={() => setRulesOpen(true)}>
+      <button type="button" className="button-secondary characters-page__button" onClick={() => setRulesOpen(true)}>
         Setting rules
       </button>
       {archived.length > 0 && (
-        <details className="archived">
-          <summary className="archived__summary">Archived characters ({archived.length})</summary>
+        <details className="characters-page__archived">
+          <summary className="characters-page__summary">
+            <SectionHeading level={2}>Archived characters ({archived.length})</SectionHeading>
+            <Icon name="chevron-down" size={24} />
+          </summary>
           <p className="auth__meta">Kept but not in play. Ask your GM if you want one back, or delete it for good.</p>
           {archived.map((character) => (
-            <div key={character.id} className="character-card">
+            <div key={character.id} className="character-card tile-surface">
               <CardHeading db={db} character={character} company={companyOf(character)}>
                 <p className="auth__meta">
                   Archived, level {character.level}
@@ -3046,14 +3056,15 @@ export function PlayerCampaign({
               {character.backstory && <p className="character-card__backstory">{character.backstory}</p>}
               <div className="character-card__actions">
                 <DownloadCopyButton db={db} character={character} campaignName={campaign.name} />
-                {remove(character)}
+                <RemoveCharacter db={db} user={user} character={character} campaignName={campaign.name} onDone={reload} />
               </div>
             </div>
           ))}
         </details>
       )}
-    </section>,
+    </section>
   );
+  return wrap(<BookFaces>{page}</BookFaces>);
 }
 
 /**
@@ -3484,7 +3495,6 @@ function CardHeading({
   children,
   onOpen,
   onPortrait,
-  action,
 }: {
   db: Db;
   user?: CurrentUser;
@@ -3494,8 +3504,6 @@ function CardHeading({
   children: ReactNode;
   onOpen?: () => void;
   onPortrait?: () => void;
-  /** The card's own button at its top right (Edit, tfr-4), beside the name and its lines. */
-  action?: ReactNode;
 }) {
   const picture = <Portrait db={db} campaignId={character.campaignId} assetId={character.portraitAssetId} name={character.name} />;
   const text = (
@@ -3521,7 +3529,6 @@ function CardHeading({
       ) : (
         <div className="character-card__heading-text">{text}</div>
       )}
-      {action}
     </div>
   );
 }
@@ -3554,8 +3561,8 @@ function QuickPortrait({
     setBusy(true);
     setError(null);
     try {
-      const image = await shrinkImage(file);
-      const problem = await applyPortrait(db, user, character, { blob: image, previewUrl: '' });
+      const { image, large } = await shrinkPortrait(file);
+      const problem = await applyPortrait(db, user, character, { blob: image, large, previewUrl: '' });
       if (problem) setError(problem);
       // The card shows the new picture: no toast (table 92-T, a result the screen shows).
       else onDone();

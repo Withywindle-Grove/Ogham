@@ -14,6 +14,11 @@
   margin-block-start: 0;
 }
 
+/* Focused by its page, never by a tap or Tab, so it draws no ring. */
+.section-heading[tabindex='-1']:focus {
+  outline: none;
+}
+
 /* A pop-up sets its children `--gap` apart: the space round the heading is the same 24 and 8 px, that gap counted in. */
 .dialog > .section-heading:not(:first-child) {
   margin-block: calc(var(--space-5) - var(--gap)) calc(var(--space-2) - var(--gap));

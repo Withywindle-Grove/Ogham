@@ -32,6 +32,7 @@
 //     `read`, from the copy) and reads at once; the first answer replaces it. Only answers are written to the copy.
 //
 // The React hook is src/app/useCampaignStore.ts (core never imports React).
+import { mayBeOld } from './comingBack.ts';
 import type { MayWait } from './heardChanges.ts';
 import { AskAgain } from './storeAskAgain.ts';
 import { CopyKeeper } from './storeCopy.ts';
@@ -150,6 +151,8 @@ export class CampaignStore {
   noAnswerAt(screen: string): number {
     return this.slices.get(screen)?.noAnswerAt ?? 0;
   }
+  /** When the read of the screen's newest whole answer was sent (0: none): what it shows is as old as that (#2687). */
+  readAt = (screen: string): number => this.slices.get(screen)?.readAt ?? 0;
 
   /**
    * `listener` is told each time the screen starts or stops catching up, or a read of it gets no answer. It does not
@@ -190,7 +193,7 @@ export class CampaignStore {
       slice.again = null;
       slice.askAgain.startAnew();
       slice.first.stop();
-      slice.tick = -1;
+      [slice.tick, slice.readAt] = [-1, 0];
       slice.held.clear();
       slice.afters.clear();
       this.catching.over(slice);
@@ -201,7 +204,7 @@ export class CampaignStore {
   private slice(screen: string, reader: StoreReader<unknown>): Slice {
     let slice = this.slices.get(screen);
     if (!slice) {
-      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: false, again: null, againAtOnce: false, askAgain: new AskAgain(() => this.read(made, false, true)), first: this.firstReads(() => made, reader), stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, dropped: 0, afters: new ReadWaits(), fromCopy: false };
+      const made: Slice = { screen, reader, state: UNREAD, listeners: new Set(), tick: -1, reading: false, wakeRead: null, again: null, againAtOnce: false, askAgain: new AskAgain(() => this.read(made, false, true)), first: this.firstReads(() => made, reader), stale: false, catchingUp: false, slowTimer: null, noAnswerAt: 0, readAt: 0, held: new Predictions(() => this.set(made)), shown: UNREAD, answeredSeq: 0, dropped: 0, afters: new ReadWaits(), fromCopy: false };
       slice = made;
       this.slices.set(screen, slice);
       this.startFromCopy(slice);
@@ -236,7 +239,8 @@ export class CampaignStore {
     if (why === 'change' && slice.first.takes(upTo)) return;
     if (why !== 'change') slice.first.asked();
     if (slice.reading) {
-      if (why === 'wake' && slice.wakeRead) return;
+      // Unless the network went after it was sent: its answer may be from before (#2687).
+      if (why === 'wake' && slice.wakeRead !== null && !mayBeOld(slice.wakeRead)) return;
       slice.againAtOnce ||= why !== 'change';
       slice.again = Math.max(slice.again ?? -1, upTo);
       return;
@@ -261,9 +265,9 @@ export class CampaignStore {
         slice.afters.answered(this.reads + 1, 'refused');
       },
       show: (value) => this.set(of(), { ...of().state, value }),
-      complete: (answer) => {
+      complete: (answer, sentAt) => {
         const slice = of();
-        slice.tick = answer.tick;
+        [slice.tick, slice.readAt] = [answer.tick, Math.max(slice.readAt, sentAt)];
         slice.askAgain.answeredAt(answer.tick);
         this.set(slice, { status: 'read', value: answer.value, failed: false });
         this.copy.answered(slice.screen, answer, () => slice.state.value === answer.value);
@@ -285,11 +289,11 @@ export class CampaignStore {
     slice.first.wholeSent();
     this.catching.waiting(slice);
     slice.reading = true;
-    slice.wakeRead = wake;
     slice.again = null;
     slice.againAtOnce = false;
     const generation = this.generation;
-    const seq = ++this.reads;
+    const [seq, sentAt] = [++this.reads, Date.now()];
+    slice.wakeRead = wake ? sentAt : null;
     slice.afters.sent(seq);
     let sent: Promise<StoreAnswer<unknown>>;
     try {
@@ -312,7 +316,7 @@ export class CampaignStore {
           if (!slice.state.failed) this.set(slice, { ...slice.state, failed: true });
           this.catching.tell(slice);
         } else {
-          slice.tick = answer.tick;
+          [slice.tick, slice.readAt] = [answer.tick, sentAt];
           slice.held.answered(seq);
           // A small answer newer than this one stays over it.
           this.set(slice, { status: 'read', value: slice.first.over(answer), failed: false });

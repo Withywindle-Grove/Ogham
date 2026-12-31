@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { copyFileName, loadCharacterCopy } from '../core/characterCopy.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -80,6 +80,7 @@ export function RemoveCharacter({
   onDone,
   open: opened,
   onClose,
+  beside,
 }: {
   db: Db;
   user: CurrentUser;
@@ -90,6 +91,8 @@ export function RemoveCharacter({
   open?: boolean;
   /** Cancel (opened from elsewhere). */
   onClose?: () => void;
+  /** The card's other button (Edit on Your characters), at the right of this one; away while the panel asks. */
+  beside?: ReactNode;
 }) {
   const kind = kindOf(character);
   const [own, setOwn] = useState(false);
@@ -125,10 +128,18 @@ export function RemoveCharacter({
 
   if (!open) {
     if (opened !== undefined) return null;
-    return (
+    const button = (
       <button type="button" className="button-secondary button-secondary--small" aria-label={`${OPEN_LABEL[kind]} ${character.name}`} onClick={() => setOpen(true)}>
         {OPEN_LABEL[kind]}
       </button>
+    );
+    return beside ? (
+      <ButtonGroup>
+        {button}
+        {beside}
+      </ButtonGroup>
+    ) : (
+      button
     );
   }
 

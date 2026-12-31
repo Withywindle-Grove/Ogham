@@ -4,12 +4,12 @@
 import { packsOf, type CampaignEntry } from '../../modules/library/campaignPacks.ts';
 import type { EntryKind } from '../../modules/library/packFile.ts';
 import { byOptionKeyOn, specOptions } from '../../modules/library/optionGate.ts';
-import { bookView, settingInPlay } from '../../modules/library/settingInPlay.ts';
-import { replacesOf } from './library.ts';
+import { bookView, entryByRef, settingInPlay } from '../../modules/library/settingInPlay.ts';
 
 // mirrors: private.choices_in_play from 20261226021631_ways_2086_switched_off.sql
 // mirrors: private.spec_in_play from 20261226021631_ways_2086_switched_off.sql
-// mirrors: private.entry_in_play from 20270102000005_speed_2310_players_scene_plans.sql
+// mirrors: private.entry_in_play from 20270102001390_batch3_old_ids_and_camps.sql
+// mirrors: private.claimant_of from 20270102001390_batch3_old_ids_and_camps.sql
 
 type Row = Record<string, unknown>;
 
@@ -18,7 +18,7 @@ function appView(tables: Record<string, Row[]>, campaign: unknown) {
   const links = tables.campaign_packs!.filter((cp) => cp.campaign_id === campaign);
   const packs = packsOf(
     links.map((cp) => ({ ...cp, option_choices: cp.option_choices ?? {}, packs: tables.packs!.find((p) => p.id === cp.pack_id) ?? null })) as unknown as Parameters<typeof packsOf>[0],
-    new Map(links.map((cp) => [String(cp.id), (cp.overrides ?? {}) as Record<string, string>])),
+    new Map(links.map((cp) => [String(cp.id), (tables.campaign_pack_secrets?.find((s) => s.id === cp.id)?.overrides ?? {}) as Record<string, string>])),
   );
   const asEntry = (e: Row): CampaignEntry => ({
     kind: e.kind as EntryKind, packId: String(e.pack_id), packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''),
@@ -40,16 +40,20 @@ export function settledKeyOn(tables: Record<string, Row[]>, campaign: unknown, k
   return byOptionKeyOn(key, settingInPlay(packs, all, null).choices);
 }
 
+/** Like private.claimant_of: the id of the entry that has this id now, or that alone claims it as an old one, by the copies on top of the stack. */
+export function entryByOldId(tables: Record<string, Row[]>, campaign: unknown, kind: string, id: string): string | undefined {
+  const { links, packs, asEntry } = appView(tables, campaign);
+  const live = tables.library_entries!.filter((e) => e.kind === kind && !e.removed && links.some((cp) => cp.pack_id === e.pack_id));
+  return entryByRef(settingInPlay(packs, live.map(asEntry), null).all, kind, id)?.packEntryId;
+}
+
 /** `anyPart`: leave the entry's part out of it. */
 export function entryInPlay(tables: Record<string, Row[]>, campaign: unknown, entry: Row, anyPart = false): boolean {
   const { links, packs, asEntry } = appView(tables, campaign);
   const asked = asEntry(entry);
   if (anyPart) asked.data = { ...asked.data, part: undefined };
-  // A patch by an old id of the entry's is about the entry that still has that id, and about none that share it: so those are
-  // handed in too.
-  const claims = (e: Row) => replacesOf({ library_entry_secrets: tables.library_entry_secrets! }, e);
-  const oldIds = claims(entry);
-  const sharesId = (e: Row) => oldIds.length > 0 && e.kind === entry.kind && e.id !== entry.id && oldIds.some((id) => id === e.pack_entry_id || claims(e).includes(id));
-  const others = tables.library_entries!.filter((e) => links.some((cp) => cp.pack_id === e.pack_id) && (e.kind === 'option' || e.kind === 'patch' || sharesId(e)));
+  // A patch by an old id is about the entry that still has it, else the one whose copy on top of the stack claims it, and
+  // about none where two do: so every entry of the kind is handed in too.
+  const others = tables.library_entries!.filter((e) => links.some((cp) => cp.pack_id === e.pack_id) && (e.kind === 'option' || e.kind === 'patch' || (e.kind === entry.kind && e.id !== entry.id)));
   return bookView(packs, [...others.map(asEntry), asked]).includes(asked);
 }

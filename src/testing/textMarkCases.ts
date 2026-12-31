@@ -16,6 +16,8 @@ export const BROKEN_CASES: { says: string; text: string; read: string }[] = [
   { says: 'drops an id after a pack and a bracket that stands alone', text: `[[npc:]fen: ${OLD_TOM}|a man]]`, read: ' man]]' },
   { says: 'drops an id after a bracket that stands alone', text: `[[npc:]${OLD_TOM}|a man]]`, read: ' man]]' },
   { says: 'drops the ids of two broken links, one straight after the other', text: `[[npc:${OLD_TOM}|[[npc: ${OLD_TOM}|a man] waits`, read: '] waits' },
+  { says: 'drops an id before a bracket that ends a link early', text: `[[npc:fen:]${OLD_TOM}|a man]] waits`, read: '|a man]] waits' },
+  { says: 'keeps words with a colon after a link nobody closed', text: `[[npc:${OLD_TOM} Remember: bring] rope`, read: ' Remember: bring] rope' },
   { says: 'cuts a text with 300 starts one inside the other', text: `Low ${'[[npc:'.repeat(300)}${OLD_TOM}|a man`, read: 'Low ' },
 ];
 
@@ -58,6 +60,8 @@ export const OPEN_CASES: { says: string; text: string; read: string }[] = [
   { says: 'makes a link that names a pack its label', text: '[[item:fen:silver-key|the key]] [[mark:u|x]]', read: 'the key [[mark:u|x]]' },
   { says: 'drops the id of a link that nobody closed, before an open one', text: `[[mark:b|Not]] [[npc:${OLD_TOM} nor [[item:silver-key|the key]]`, read: '[[mark:b|Not]]  nor [[item:silver-key|the key]]' },
   { says: 'drops an id that a mark with no words hides in an open link', text: `[[item:silver-key|a [[[mark:b|]][npc:${OLD_TOM}|b]] [[mark:b|now]]`, read: ' b [[mark:b|now]]' },
+  { says: 'drops an id after an open link in a broken one', text: `[[npc:[[item:silver-key|k]]${OLD_TOM}|a man] waits`, read: '[[item:silver-key|k]]|a man] waits' },
+  { says: 'keeps a word after an open link in a broken one, where no bar follows it', text: '[[npc:[[item:silver-key|k]] opens] the door', read: '[[item:silver-key|k]] opens] the door' },
   { says: 'drops the id of a link in an open link', text: `[[item:silver-key|see [[npc:${OLD_TOM}|him]]]] [[mark:b|now]]`, read: 'see him [[mark:b|now]]' },
   { says: 'leaves no link where a broken one is taken out of brackets, beside an open one', text: `[[item:silver-key|k]] [[[x:|]][npc:${OLD_TOM}|a man]]`, read: '[[item:silver-key|k]]  man]]' },
   { says: 'makes a mark with a blank before its letters its words, beside an open link', text: '[[mark: b|Low]] [[item:silver-key|k]] [[mark:i|x]]', read: 'Low [[item:silver-key|k]] [[mark:i|x]]' },

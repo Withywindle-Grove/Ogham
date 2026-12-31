@@ -1,8 +1,11 @@
 // Shrinking a chosen photo on the device before upload, with the browser's own tools (no library).
-// A portrait is shown small, so 512 pixels on the longest side is plenty and keeps uploads quick and storage small.
+// A portrait's circle is small, so 512 pixels on the longest side is plenty and keeps lists quick; the Portrait pop-up has
+// a larger copy of its own.
 import { UNREADABLE_PICTURE } from '../core/files.ts';
 
 export const PORTRAIT_SIZE = 512;
+/** The larger copy, for the Portrait pop-up: sharp across a tablet's screen (Francis, 29 Dec 2026). */
+export const PORTRAIT_LARGE_SIZE = 1600;
 /** The largest picture the app accepts from a device; one that fits as it is (a map) is sent at up to this size, so
  *  the `campaign-files` bucket takes up to this much and no more (audit 2026-12-02, finding 2). */
 export const MAX_INPUT_BYTES = 25 * 1024 * 1024;
@@ -34,29 +37,54 @@ export const SHOWN_AS_IS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'
 
 /** A JPEG (or `options.as`) no larger than `max` pixels on its longest side. Throws PhotoError with a plain message. */
 export async function shrinkImage(file: Blob, max = PORTRAIT_SIZE, options: ShrinkOptions = {}): Promise<Blob> {
-  if (!file.type.startsWith('image/')) throw new PhotoError("That isn't a picture. Choose a photo or image file.");
-  if (file.size > MAX_INPUT_BYTES) throw new PhotoError('That picture is too large. Choose one under 25 MB.');
+  refuseUnfit(file);
   const picture = await openPicture(file, options.throughImg ?? false);
   try {
     const size = fitWithin(picture.width, picture.height, max);
     if (options.keepWhenFits && size.width === picture.width && size.height === picture.height && SHOWN_AS_IS.includes(file.type)) return file;
-    const canvas = document.createElement('canvas');
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const context = canvas.getContext('2d');
-    if (!context) throw new PhotoError("Couldn't prepare that picture on this device.");
-    if (options.onWhite) {
-      context.fillStyle = 'white';
-      context.fillRect(0, 0, size.width, size.height);
-    }
-    context.drawImage(picture.source, 0, 0, size.width, size.height);
-    // A browser that won't hand back what an <img> drew (a "tainted" canvas) throws here: not prepared, never sent.
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, options.as ?? 'image/jpeg', 0.85)).catch(() => null);
-    if (!blob) throw new PhotoError("Couldn't prepare that picture on this device.");
-    return blob;
+    return await drawn(picture, max, options.as, options.onWhite);
   } finally {
     picture.close();
   }
+}
+
+/** A portrait's two copies, neither ever enlarged: the circles' own, and the pop-up's where the picture is larger. */
+export async function shrinkPortrait(file: Blob): Promise<{ image: Blob; large: Blob | null }> {
+  refuseUnfit(file);
+  const picture = await openPicture(file, false);
+  try {
+    const image = await drawn(picture, PORTRAIT_SIZE);
+    const larger = Math.max(picture.width, picture.height) > PORTRAIT_SIZE;
+    // The larger copy is an extra: a device that can't draw it still has the portrait.
+    return { image, large: larger ? await drawn(picture, PORTRAIT_LARGE_SIZE).catch(() => null) : null };
+  } finally {
+    picture.close();
+  }
+}
+
+/** Refuses a file that is no picture, or one too large to open. */
+function refuseUnfit(file: Blob): void {
+  if (!file.type.startsWith('image/')) throw new PhotoError("That isn't a picture. Choose a photo or image file.");
+  if (file.size > MAX_INPUT_BYTES) throw new PhotoError('That picture is too large. Choose one under 25 MB.');
+}
+
+/** An open picture drawn again, no larger than `max` pixels on its longest side. */
+async function drawn(picture: OpenPicture, max: number, as = 'image/jpeg', onWhite = false): Promise<Blob> {
+  const size = fitWithin(picture.width, picture.height, max);
+  const canvas = document.createElement('canvas');
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new PhotoError("Couldn't prepare that picture on this device.");
+  if (onWhite) {
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, size.width, size.height);
+  }
+  context.drawImage(picture.source, 0, 0, size.width, size.height);
+  // A browser that won't hand back what an <img> drew (a "tainted" canvas) throws here: not prepared, never sent.
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, as, 0.85)).catch(() => null);
+  if (!blob) throw new PhotoError("Couldn't prepare that picture on this device.");
+  return blob;
 }
 
 /** A picture opened for drawing, its size, and what lets it go once drawn. */

@@ -418,6 +418,13 @@ export const removeItem = defineCommand({
 });
 
 /**
+ * Take back what the same person just added: the minus of Add item, and the toast's Undo of a new thing (#2690). It does
+ * what removeItem does and reads the same in the log. Its own name lets the GM's note on added things
+ * (private.player_adds) count it, where a drop leaves the note as it is.
+ */
+export const takeBackItem = defineCommand({ ...removeItem, name: 'inventory.takeBack' });
+
+/**
  * The items' taps shown at once (DC6, #891; docs/specs/device-copy.md, The taps, group "Items"): what each tap sets on
  * its line, as src/app/predictions/items.ts shows it on the store. Only what the tap itself writes; nothing the database
  * works out.

@@ -3,12 +3,13 @@
 // whole and left the line identified, where the real rule makes a line that starts unidentified its face at its making
 // (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
 // function-lineage check (#1546):
-// mirrors: private.copy_item_details from 20261225010000_fix_1510_undo_removal_told.sql
+// mirrors: private.copy_item_details from 20270102001380_batch1_2669_1636_unidentified_items.sql
 // mirrors: private.same_face from 20261226021541_fix_2157_link_marks_on_lines.sql
-// mirrors: private.item_face_data from 20261226020620_fix_2047_face_parts.sql
+// mirrors: private.item_face_data from 20270102001380_batch1_2669_1636_unidentified_items.sql
 // mirrors: private.face_keys from 20261226020620_fix_2047_face_parts.sql
 // mirrors: private.late_parts from 20261226020620_fix_2047_face_parts.sql
-// mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
+// mirrors: private.face_category from 20270102001380_batch1_2669_1636_unidentified_items.sql
+// mirrors: private.keep_true_category from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
 // mirrors: private.is_magic from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
 // mirrors: private.visible_part from 20261202150000_af_375_starts_unidentified.sql
 // mirrors: private.starts_unidentified from 20261122100000_k22_unidentified_face.sql
@@ -67,7 +68,7 @@ function itemFaceData(whole: Row): Row {
   for (const block of ['weapon', 'armour']) if (isObject(face[block])) face[block] = without(face[block] as Row, ['magicBonus', 'bonusVs']);
   if (isObject(face.fields)) face.fields = without(face.fields, [...hiddenLabels(whole), ...factFields(whole).map((f) => f.label)]);
   if (isObject(face.charges)) face.charges = {};
-  if (typeof face.category === 'string' && isMagicItem(whole, face.category)) face.category = faceCategory(face.category);
+  if (typeof face.category === 'string' && isMagicItem(whole, face.category)) face.category = faceCategory(face.category, face);
   return face;
 }
 
@@ -226,6 +227,28 @@ export function startsUnidentified(whole: Row, unidentified: ReadonlySet<string>
   return unidentified.has(category);
 }
 
+/** private.kept_true_categories: an item entry's true magic category, by its pack and id, oldest first. The GM's alone. */
+type KeptCategory = { pack_id: unknown; pack_entry_id: unknown; category: string };
+const keptCategories = new WeakMap<object, KeptCategory[]>();
+/** The kept true categories of one stand-in (its `tables`). */
+export const keptTrueCategories = (tables: object): readonly KeptCategory[] => keptCategories.get(tables) ?? [];
+
+/**
+ * Like the trigger library_entries_keep_true_category (…_pack10b_fix3_1034_face_word_and_hidden_lines.sql, #1550): an item
+ * entry in a magic category that is about to be deleted (`next` left out) or given other data keeps its category for the
+ * GM's read of the lines made from it.
+ */
+export function keepTrueCategory(tables: object, entry: Row, next?: unknown): void {
+  const categoryIn = (data: unknown) => (isObject(data) && typeof data.category === 'string' ? data.category.slice(0, 60) : '');
+  const category = categoryIn(entry.data);
+  if (entry.kind !== 'item' || !/(^|-)magic(-|$)/.test(category) || (next !== undefined && categoryIn(next) === category)) return;
+  const kept = keptCategories.get(tables) ?? [];
+  if (!kept.some((k) => k.pack_id === entry.pack_id && k.pack_entry_id === entry.pack_entry_id && k.category === category)) {
+    kept.push({ pack_id: entry.pack_id, pack_entry_id: entry.pack_entry_id, category });
+  }
+  keptCategories.set(tables, kept);
+}
+
 /** private.face_name with private.category_singular: the look, else the category's word, else the category tidied, else "Item". */
 function faceName(appears: string, category: string, categories: Row[]): string {
   if (btrim(appears)) return btrim(appears).slice(0, 200);
@@ -311,8 +334,8 @@ export function copyItemDetails(line: Row, tables: ItemCopyTables): Row | null {
   if (!startsUnidentified(whole, unidentifiedCategories(tables, line.campaign_id))) return { ...copied, identified: true, appears_as: '', noticed: '' };
   const appears = btrim(typeof whole.appearsAs === 'string' ? whole.appearsAs : '').slice(0, 200);
   // MG-4 ⚑ 1 (#1034): "That it's magic" is hidden, so the line carries the face's category, then the face's word as its name.
-  const category = isMagicItem(whole, copied.category as string) ? faceCategory(copied.category as string) : (copied.category as string);
   const face = itemFaceData(whole);
+  const category = isMagicItem(whole, copied.category as string) ? faceCategory(copied.category as string, face) : (copied.category as string);
   return {
     ...copied,
     // private.hide_face_charges (…_fix_1995_face_charges.sql): the count of a line that starts unidentified is the GM's.

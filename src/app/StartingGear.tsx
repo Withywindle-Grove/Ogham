@@ -408,7 +408,7 @@ export function StartingGear({
         const said = [...check.blocked, ...check.warnings.map((w) => w.message || 'Your setting warns about this.'), ...(check.stopsCasting ? [check.stopsCasting.reason] : [])];
         return said.length > 0 ? said.join(' ') : null;
       },
-      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), hands: handsOn, container: hasBackpack !== null },
+      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), shield: mine.some((l) => l.equipped && l.details.slot === 'shield'), hands: handsOn, container: hasBackpack !== null },
     );
   }
   /**

@@ -7,6 +7,7 @@
 // is whatever the ability table gives as a number (none: pick freely).
 import { extraLanguages, findLanguage, languagesRule } from './creationRules.ts';
 import { languageList } from './creationGuide.ts';
+import { isLiteracyFill } from './literacy.ts';
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim()) : []);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -223,11 +224,12 @@ export function picksFromSaved(plan: LanguagesPlan, saved: unknown): LanguagePic
 /**
  * The derived line under the step (mockup creation/07: "Literacy: Reads · from WIT 12"): the layout's fields filled
  * from the same score's row as the extra languages (their `fill` reaches into `abilityModifiers.<ability>`), never a
- * list of the app's own.
+ * list of the app's own. `literacyFrom` names the class where it gives its own literacy (#2594): that row then says
+ * the class (`from`), as the score has no say in it.
  */
-export function languageDerived(fields: readonly { key: string; label: string; fill: string | null; hidden: boolean }[], rows: readonly { key: string; label: string; value: string }[], ability: string): { label: string; value: string }[] {
+export function languageDerived(fields: readonly { key: string; label: string; fill: string | null; hidden: boolean }[], rows: readonly { key: string; label: string; value: string }[], ability: string, literacyFrom: string | null = null): { label: string; value: string; from?: string }[] {
   const prefix = `abilityModifiers.${ability}.`;
-  return fields.filter((f) => !f.hidden && f.fill?.startsWith(prefix) && !f.fill.endsWith('.extraLanguages')).flatMap((f) => rows.filter((r) => r.key === f.key && r.value !== '').map((r) => ({ label: r.label, value: r.value })));
+  return fields.filter((f) => !f.hidden && f.fill?.startsWith(prefix) && !f.fill.endsWith('.extraLanguages')).flatMap((f) => rows.filter((r) => r.key === f.key && r.value !== '').map((r) => ({ label: r.label, value: r.value, ...(literacyFrom && isLiteracyFill(f.fill) ? { from: literacyFrom } : {}) })));
 }
 
 /** The entry pop-up's headings for a language (its blurb, note and where it comes from). */
