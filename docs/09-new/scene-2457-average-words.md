@@ -4,3 +4,4 @@
 - 2026-12-30 — [ui] Over a table to roll on the line says the roll alone, "Roll d6", and "Roll on the table" where the pack names no die; character creation keeps "then tap the row" (#2457, Claude's reading of Francis's rule) — no words explain a screen.
 - 2026-12-30 — [ui] At level up an ability's change goes under its name where the two do not fit, and Read stands in the middle of its row (#2457) — on a phone a name broke in the middle, and Read touched the line over it.
 - 2026-12-30 — [ui] The night's Morning and the overnight card's Got it take part in the page's one main color too; Rest in its pop-up does not; an encounter that is a bar holds nothing back (review of #2457) — two main-color buttons stood on the GM's Scene at night, and none while an encounter was a bar.
+- 2026-12-31 — [ui] On the main-color button a die has the color of the button's words, not its own (#2457) — the d8's red is the button's red, and the die on "Change weather" could not be seen.

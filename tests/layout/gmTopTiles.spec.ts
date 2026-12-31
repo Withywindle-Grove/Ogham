@@ -149,7 +149,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(popUp.getByText('Rolled at the start of the day: 4.')).toBeVisible();
         await shot(page, 'weather-rule');
         await clean(page);
-        await popUp.getByRole('button', { name: 'Change weather' }).click();
+        // The die on the button has the colour of the button's words, so it can be seen on the main colour (#2457).
+        const change = popUp.getByRole('button', { name: 'Change weather' });
+        const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
+        expect(await colour(change.locator('.die-glyph'))).toBe(await colour(change));
+        await change.click();
         await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(1);
         await noTitle(popUp);
         await clean(page);
