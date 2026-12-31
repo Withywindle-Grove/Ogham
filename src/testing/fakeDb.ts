@@ -55,7 +55,7 @@ import { itemTable } from './fakeDb/itemTable.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, keepTrueCategory, keptTrueCategories, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, itemFaceData, keepTrueCategory, keptTrueCategories, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oldIdsIn, oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
@@ -2974,7 +2974,7 @@ export function createFakeDb(): FakeWorld {
     faceOf: (campaign, whole) => {
       const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
       const named = whole.identified !== false && !startsUnidentified(whole, unidentifiedCategories(tables, campaign)) && said(visiblePart(whole).name) !== '';
-      return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category)));
+      return named ? null : said(whole.appearsAs) || singularOf(campaign, faceCategory(said(whole.category), itemFaceData(whole)));
     },
     readerOf: ownCharacterReader,
     whereOf: inTowns.whereOf,

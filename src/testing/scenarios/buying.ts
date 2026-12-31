@@ -54,9 +54,9 @@ const SMITH: Row = {
 };
 
 const PLACES: Row[] = [...heron(), { id: 'market', name: TOWN, type: 'location', settlement: { size: 'Village' } }, { id: 'reed-smithy', name: SMITHY.name, type: 'location', parentId: 'market', offers: 'shop' }];
-/** The pack's other parts; `gone`: the items of these ids are not in it; `smith`: what else the smith's entry says. */
-const partsWithout = (gone: readonly string[] = [], smith: Row = {}): Row => ({
-  items: ITEMS.filter((item) => !gone.includes(String(item.id))),
+/** The pack's other parts; `gone`: the items of these ids are not in it; `smith`: what else the smith's entry says; `more`: more items. */
+const partsWithout = (gone: readonly string[] = [], smith: Row = {}, more: readonly Row[] = []): Row => ({
+  items: [...ITEMS.filter((item) => !gone.includes(String(item.id))), ...more],
   conditions: [{ id: 'bright', name: 'Bright', appliesTo: 'item', notes: 'It shines.' }, { id: 'rook-claimed', name: 'Rook-claimed', appliesTo: 'item', appearsAs: 'Uneasy', gmOnly: ['name'] }],
   shops: [{ ...SMITH, ...smith }],
   rulesSets: [{ id: 'fen-rules', name: 'Fen rules', currency: CURRENCY, settlement: { services: [{ id: 'general', name: STALL.name, kind: 'buy' }] } }],
@@ -70,9 +70,9 @@ export interface Buying extends Market {
   stall: TownShopRef;
 }
 
-/** Everyone in town, Wren at the smith's with these coins; every make but the odd one is open. */
-export async function buying(ctx: ScenarioContext, coins: Coins = { crown: 2, heron: 5 }): Promise<Buying> {
-  const h = await atTheHeron(ctx, PLACES, partsWithout());
+/** Everyone in town, Wren at the smith's with these coins; every make but the odd one is open. `items`: more things of the pack. */
+export async function buying(ctx: ScenarioContext, coins: Coins = { crown: 2, heron: 5 }, items: readonly Row[] = []): Promise<Buying> {
+  const h = await atTheHeron(ctx, PLACES, partsWithout([], {}, items));
   const market = await h.place('market', { settlement: { size: 'Village' } });
   const hut = await h.place('hut');
   await arrive(ctx, market);

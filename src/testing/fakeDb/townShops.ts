@@ -2,10 +2,10 @@
 // readers, so the one table of cases (src/testing/townPriceCases.ts) holds the readers and the database to one answer.
 // Held to the database by townShops.scenario.ts and townShopPlayers.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // mirrors: private.town_price from 20270102000100_town_2257_prices_and_stock.sql
-// mirrors: private.town_items from 20270102000100_town_2257_prices_and_stock.sql
+// mirrors: private.town_items from 20270102001610_town_2669_unidentified_weapons.sql
 // mirrors: private.common_shop from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.setting_sale_share from 20270102000100_town_2257_prices_and_stock.sql
-// mirrors: private.town_shop from 20270102000100_town_2257_prices_and_stock.sql
+// mirrors: private.town_shop from 20270102001610_town_2669_unidentified_weapons.sql
 // mirrors: public.town_shop_for_gm from 20270102000100_town_2257_prices_and_stock.sql
 // mirrors: private.town_seller from 20270102000480_town_2259_buy.sql
 // mirrors: public.town_shop_for_players from 20270102001100_town_2261_orders.sql
