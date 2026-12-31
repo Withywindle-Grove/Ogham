@@ -18,6 +18,7 @@ import { languageList } from '../modules/characters/creationGuide.ts';
 import { type FieldDefinition, loadFieldDefinitions } from '../modules/characters/fields.ts';
 import type { CarriedThing, PrintedCharacter, ThingKind } from '../modules/characters/filledPages.ts';
 import { languageEntries } from '../modules/characters/listEntries.ts';
+import { classLiteracyAt, isLiteracyFill } from '../modules/characters/literacy.ts';
 import { magicOf } from '../modules/characters/magic.ts';
 import { readySpells } from '../modules/characters/magicState.ts';
 import { reversedForm } from '../modules/characters/magicTabView.ts';
@@ -200,14 +201,17 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   say('hpMax', character.hpMax);
 
   const kinds = columnKinds(rulesSets);
+  const ownLiteracy = classLiteracyAt(klass, level);
   for (const key of abilityKeys(rulesSets)) {
     say(`scores.${key}`, scores[key]);
     const row = filled[`abilityModifiers.${key}`];
     say(`abilityModifiers.${key}`, scores[key] === undefined ? '' : scoreModifier(rulesSets, row)?.shown);
     for (const [column, value] of Object.entries(isRecord(row) ? row : {})) {
-      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, columnFigure(value, kinds[column]));
+      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, (column === 'literacy' && ownLiteracy) || columnFigure(value, kinds[column]));
     }
   }
+  // A literacy that the layout has a field for reads as that field does on the sheet: a word typed by hand stays.
+  for (const { key, fill } of fieldDefs) if (fill && isLiteracyFill(fill)) say(fill.trim(), String(values[key] ?? ''));
   for (const { key, value } of savesOf(filled, rulesSets, figures.notes, figures.typed)) say(`saves.${key}`, value);
 
   // The fight: armour class and attack as the Player tab's two tiles (acShown, attackFigures).

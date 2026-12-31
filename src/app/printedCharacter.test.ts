@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { settingInPlay } from '../modules/library/settingInPlay.ts';
 import lowMarsh from '../testing/printSheet/low-marsh.json';
-import { printedSheetOf } from './printedCharacter.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
+import { characterFigures } from './fromSetting.ts';
+import { printedCharacter, printedSheetOf } from './printedCharacter.ts';
 
 const pack = (packId: string, priority: number, more: Partial<CampaignPack> = {}): CampaignPack => ({
   id: `link-${packId}`,
@@ -31,6 +34,68 @@ const layout = (packId: string, data: Record<string, unknown> = { printed: lowMa
 });
 
 const sheetPack = (packs: CampaignPack[], entries: CampaignEntry[]) => printedSheetOf(settingInPlay(packs, entries, {}))?.packId ?? null;
+
+const READS = 'abilityModifiers.WIT.literacy';
+
+/** A character of an invented setting, with the literacy that the paper has and the one that the screen shows. */
+function literacyOf(over: { level?: number; WIT?: number; classId?: string; saved?: string; edited?: string[]; field?: boolean } = {}) {
+  const setting = settingOfEntries([
+    entryOf('rulesSet', {
+      id: 'fen-rules',
+      abilities: [{ key: 'WIT', name: 'Wits' }],
+      abilityModifiers: { WIT: [{ range: '3-7', literacy: 'Cannot read' }, { range: '8-18', literacy: 'Reads and writes' }] },
+    }),
+    entryOf('hook', { id: 'fen-scores', kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers', target: 'abilityModifiers' }),
+    entryOf('class', { id: 'mire-reaver', name: 'Mire Reaver', literacy: { value: 'Cannot read', toLevel: 1 } }),
+    entryOf('class', { id: 'lantern-warden', name: 'Lantern Warden' }),
+  ]);
+  const reading: FieldDefinition = { id: 'f', campaignId: 'c', key: 'reading', label: 'Literacy', type: 'text', choices: [], group: 'Details', order: 0, showOnCard: false, hidden: false, fill: READS, required: false, from: null };
+  const fieldDefs = over.field === false ? [] : [reading];
+  const character = {
+    id: 'a-1',
+    name: 'Wren',
+    level: over.level ?? 1,
+    hpCurrent: 5,
+    hpMax: 5,
+    classRef: over.classId ?? 'mire-reaver',
+    raceRef: null,
+    creation: null,
+    expertise: null,
+    xp: null,
+    spellBook: [],
+    editedFields: over.edited ?? [],
+    portraitAssetId: null,
+    fields: { WIT: over.WIT ?? 14, ...(over.saved === undefined ? {} : { reading: over.saved }) },
+  };
+  const { figures } = printedCharacter({ character, fieldDefs, company: '', setting, play: { prepared: [], spellsCast: {},acOverride: null }, lines: [], mode: 'none', treasureSwitch: null, purse: null, litLineId: null, notes: [] });
+  return { paper: figures[READS], screen: characterFigures(setting, character, fieldDefs).values.reading };
+}
+
+describe('the literacy on the paper', () => {
+  // Purpose: a box that asks for a score's literacy says what the character's sheet says on the screen: the class's own
+  // while it holds, also over the word that creation saved, then the score's; a word typed by hand stays.
+  it.each<[string, Parameters<typeof literacyOf>[0], string]>([
+    ["is the class's own at its level, whatever the score", {}, 'Cannot read'],
+    ["is the class's own over what creation saved", { saved: 'Reads and writes' }, 'Cannot read'],
+    ["is the score's after the class's last level", { level: 2, saved: 'Cannot read' }, 'Reads and writes'],
+    ['is the word typed by hand', { saved: 'Reads and writes', edited: ['reading'] }, 'Reads and writes'],
+    ['is the word saved for a class with none of its own', { classId: 'lantern-warden', saved: 'Knows her own name' }, 'Knows her own name'],
+  ])('%s, as on the screen', (_name, over, words) => {
+    expect(literacyOf(over)).toEqual({ paper: words, screen: words });
+  });
+
+  // Purpose: for a class with no literacy of its own and nothing saved, the box has the score's, as before.
+  it("is the score's for a class with none of its own", () => {
+    expect(literacyOf({ classId: 'lantern-warden' }).paper).toBe('Reads and writes');
+    expect(literacyOf({ classId: 'lantern-warden', WIT: 5 }).paper).toBe('Cannot read');
+  });
+
+  // Purpose: a layout with no visible literacy field still prints the class's own.
+  it("is the class's own where the layout has no field for it", () => {
+    expect(literacyOf({ field: false }).paper).toBe('Cannot read');
+    expect(literacyOf({ field: false, level: 2 }).paper).toBe('Reads and writes');
+  });
+});
 
 describe('the sheet a character is printed on (PRS4)', () => {
   // Purpose: a supplement on top of the setting does not take the setting's own sheet away, whichever way it says that
