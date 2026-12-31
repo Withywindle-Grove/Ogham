@@ -615,7 +615,9 @@ function CreateCharacterSteps({
     const changed: Record<string, string> = {};
     if (chosen && setting) {
       const was = fieldFills(setting, chosen, level, fieldDefs, fieldInputs);
-      for (const [key, value] of Object.entries(fieldFills(setting, chosen, level, fieldDefs, next))) if (value !== was[key] && String(next[key] ?? '') === (filledInputs[key] ?? '')) changed[key] = value;
+      const now = fieldFills(setting, chosen, level, fieldDefs, next);
+      // A figure only the old pick gave is in `was` alone: its field empties.
+      for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) if (now[key] !== was[key] && String(next[key] ?? '') === (filledInputs[key] ?? '')) changed[key] = now[key] ?? '';
     }
     const inputs = { ...next, ...changed };
     const keep = () => {
