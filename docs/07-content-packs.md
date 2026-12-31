@@ -406,7 +406,7 @@ A character layout may carry **`printed`** (spec print-sheets, PRS2; prs-1, `des
 |---|---|
 | `name`, `class`, `race`, `title`, `company`, `level` | The word or the number the Player tab shows |
 | `portrait` | The character's portrait, cut to the box |
-| `scores.<KEY>`, `abilityModifiers.<KEY>`, `abilityModifiers.<KEY>.<column>` | A score, its modifier, or one column's figure: a modifier with its sign ("+2", "+0"), a column marked as a value (`abilityModifierColumns`) without one, a text as written |
+| `scores.<KEY>`, `abilityModifiers.<KEY>`, `abilityModifiers.<KEY>.<column>` | A score, its modifier, or one column's figure: a modifier with its sign ("+2", "+0"), a column marked as a value (`abilityModifierColumns`) without one, a text as written. `literacy` has the word of the sheet's literacy field, so a class's own literacy wins over the score's |
 | `saves.<key>`, `skills.<code>` | The number to roll |
 | `skills`, `traits`, `languages`, `spells`, `spellsReady`, `notes` | A list; the notes are text. A trait whose text holds a table has the rows under it, below |
 | `hp`, `hpMax`, `ac`, `acUnarmoured`, `attack`, `attackAgainst.<ac>` | The figures of the fight |
