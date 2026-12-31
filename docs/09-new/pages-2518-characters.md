@@ -1,0 +1,2 @@
+- 2026-12-29 — [ui] The Party page's row buttons read "Invite" and "Ask to join" with no name (Francis, the card "Which words go on the Party page's two buttons?", "B: Invite, Ask to join"; #2518) — the row shows the name; each button's accessible name still holds it.
+- 2026-12-30 — [ui] The Party page shows each person and party once: no "Invite" for a character who already asks to join, no "Ask to join" for a party that already invited this character (Francis, 00:02 UTC, "Approve, and show each once"; #2518) — Accept and Decline already answer it.

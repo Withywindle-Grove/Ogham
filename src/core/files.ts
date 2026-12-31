@@ -48,12 +48,15 @@ export const UNREADABLE_PICTURE = "Couldn't read that picture. Try a JPEG or PNG
 /** The database works out each file's place: <campaign id>/<asset id>. */
 export const assetPath = (campaignId: string, assetId: string) => `${campaignId}/${assetId}`;
 
+/** A portrait's larger copy, beside its file: the storage rules treat it as the asset's own (private.can_read_file). */
+export const largePath = (campaignId: string, assetId: string) => `${assetPath(campaignId, assetId)}-large`;
+
 /**
- * Removes a picture's file and its asset row. Best effort: returns false if either was refused
- * (for example a portrait the GM uploaded, which only the GM can remove).
+ * Removes a picture's file, a portrait's larger copy with it, and its asset row. Best effort: returns false if
+ * either was refused (for example a portrait the GM uploaded, which only the GM can remove).
  */
 export async function removeAssetFile(db: Db, campaignId: string, assetId: string): Promise<boolean> {
-  const file = await db.storage.from(FILES_BUCKET).remove([assetPath(campaignId, assetId)]);
+  const file = await db.storage.from(FILES_BUCKET).remove([assetPath(campaignId, assetId), largePath(campaignId, assetId)]);
   const row = await db.from('assets').delete().eq('id', assetId).select('id');
   return !file.error && !row.error && (row.data?.length ?? 0) === 1;
 }

@@ -103,6 +103,18 @@ describe("the Magic tab's pack fields (#1738)", () => {
     ]);
   });
 
+  // Purpose (#2287): a mark that counts for more than one heading is named, and so are more or fewer marks than equal
+  // headings; one mark for each, an empty one among them, is right.
+  it('notes a mark that fits more than one heading', () => {
+    const notesOf = (times, ...marks) => magicTabNotes(fen({ rulesSets: [{ id: 'fen-settings', patronKinds: [{ id: 'circle' }], magic: { text: { blocks: Array.from({ length: times }, () => ({ h: 'Casting' })) }, sections: marks.map((castingTypes) => ({ heading: 'Casting', castingTypes })) } }] }));
+    const where = 'rulesSets: "fen-settings", magic.sections';
+    expect(notesOf(2, ['divine'])).toEqual([`${where}: "Casting" stands 2 times in the chapter, and its one mark counts for all of them. To tell them apart, give one mark for each, in the chapter's order; "castingTypes": [] is every caster.`]);
+    expect(notesOf(3, ['divine'], ['arcane'])).toEqual([`${where}: "Casting" stands 3 times in the chapter and has 2 marks; give one for each, in the chapter's order.`]);
+    expect(notesOf(2, [], ['divine'])).toEqual([]);
+    expect(notesOf(1, ['divine'])).toEqual([]);
+    expect(notesOf(1, [])).toEqual([`${where}, entry 1 should be { heading, castingTypes: [words] }.`]);
+  });
+
   // Purpose: a patron's picture with no artist is named.
   it('notes a picture with no artist', () => {
     expect(magicTabNotes(fen({ patrons: [{ id: 'reed-warden', imageId: 'warden' }] }))).toEqual([`patrons: "reed-warden": has a picture (imageId) and no imageCredit; name its artist.`]);

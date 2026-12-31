@@ -119,10 +119,6 @@
 }
 
 /* The number that holds only at times reads before its words. */
-.player-page .stat-tile__at-times {
-  font-size: var(--text-14);
-}
-
 .player-page .stat-tile__at-number {
   font-weight: var(--weight-heading);
 }

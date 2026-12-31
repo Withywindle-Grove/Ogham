@@ -9,7 +9,7 @@
 //   (base: default the merge base with origin/main; a ticket names its
 // integration branch, origin/<spec-name>, so other tickets' screens stay out)
 // A screen is a .tsx file under src/app/ (or a folder in it) whose name ends in Screen, Page, Sheet, Sheets, Tab,
-// Card or Dialog, or a .tsx file the shell (App.tsx, SignedIn.tsx) imports directly: GmCampaign, Characters, TopRow
+// Card or Dialog, or a .tsx file the shell (App.tsx, SignedIn.tsx, campaignScreens.tsx) imports directly: GmCampaign, Characters, TopRow
 // and the like (review of #922: the GM's campaign screen was dropped). A changed screen is listed as it is. From any
 // other changed file the walk goes up through every file that imports it (tests, src/gallery/ and src/testing/ left
 // out), stops at the first screen on each path and never climbs into the shell; a path that ends at a file nothing
@@ -31,7 +31,7 @@ export const SECTION = 'Screens affected';
 
 const SCREEN = /^src\/app\/(?:.+\/)?[^/]+(?:Screen|Page|Sheet|Sheets|Tab|Card|Dialog)\.tsx$/;
 /** The shell: what it imports directly is a screen, and the walk never climbs into it. */
-const SHELL = new Set(['src/app/App.tsx', 'src/app/SignedIn.tsx']);
+const SHELL = new Set(['src/app/App.tsx', 'src/app/SignedIn.tsx', 'src/app/campaignScreens.tsx']);
 const SOURCE = /\.(?:ts|tsx|css)$/;
 const DRAWN = /\.(?:tsx|css)$/;
 const ROOT_LEFT_OUT = 'src/main.tsx';

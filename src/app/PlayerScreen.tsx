@@ -112,6 +112,15 @@ const SHORT = '(max-height: 500px)';
 const gmUserIdsOf = (members: readonly { user_id: unknown; base_role: unknown }[]): Set<string> =>
   new Set(members.flatMap((m) => (m.base_role === 'gm' && typeof m.user_id === 'string' ? [m.user_id] : [])));
 
+/**
+ * The ⋯ of a broken Player tab (#2694): Your characters, and Edit while the GM has not approved the character. An
+ * approved one's Edit is a pop-up of the page itself, which is what broke.
+ */
+const faultMenu = (own: NonNullable<PlayerPageData['own']>, character: { approval: string }) => ({
+  onYourCharacters: own.onYourCharacters,
+  ...(character.approval === 'approved' ? {} : { onEdit: own.onForm }),
+});
+
 // The Player screen: the campaign's tabs for one character. The Player tab is a page of its own, `PlayerPage`
 // (docs/specs/player-tab.md; page 99, approved 2026-12-22); this file reads what its parts and the other tabs share. No
 // party list and no marching order on the Player tab (ps-4). A character with spells has a Magic tab (mp-20; dec-8 B).
@@ -792,7 +801,7 @@ export function PlayerScreen({
 
   if (companyOpen) {
     return (
-      <section className="player">
+      <section className="player book-faces">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
         <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>
@@ -1019,7 +1028,7 @@ export function PlayerScreen({
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
           // A turn while hidden lets its kept draw go (#1187): its parts move between one column and two.
-          <KeptTab shown={current === 'player'} className={current === 'player' ? 'player__tab player__tab--page' : 'player__tab'} drawAgainOn={wide}>
+          <KeptTab shown={current === 'player'} className={current === 'player' ? 'player__tab player__tab--page' : 'player__tab'} drawAgainOn={wide} header={<PlayerPageHeader data={{ ...headerData, header: pageHeader }} {...(own ? { own: faultMenu(own, character) } : {})} />}>
           {/* The GM's flag tops the page in his view only (#329; 56-4's third pair). */}
           {view?.flag}
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the
@@ -1079,7 +1088,7 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {drawn.has('scene') && (
-          <KeptTab shown={current === 'scene' && !lineAlone}>
+          <KeptTab shown={current === 'scene' && !lineAlone} header={<PlayerPageHeader data={{ ...headerData, header: sceneHeader }} />}>
             <ScenePopUpScope.Provider value>
             {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (a request, a message from the
                 GM: the silent card, B3; No light; the weather), the marching order (their own group's after a split), then
@@ -1119,7 +1128,7 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {drawn.has('pack') && (
-          <KeptTab shown={current === 'pack' && !lineAlone} className={current === 'pack' ? 'player__tab player__tab--page' : 'player__tab'}>
+          <KeptTab shown={current === 'pack' && !lineAlone} className={current === 'pack' ? 'player__tab player__tab--page' : 'player__tab'} header={<PlayerPageHeader data={{ ...headerData, header: packHeader }} />}>
             <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
             {/* The find card stands above the page, as on the other tabs. */}
             {tabCard}

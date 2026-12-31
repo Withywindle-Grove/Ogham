@@ -18,7 +18,7 @@ import { lineInPlay, offReasonOf } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { asItem, equippedProblems, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import type { EquipSheet } from './storedPack.ts';
-import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
+import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks, openedForKindred } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow, type PlaceRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
@@ -45,6 +45,8 @@ export interface ModeFigureParts {
   entryId?: string | null;
   /** Whether the class may use it, as the equip check decides (classAllowsWeapon: the form in play, the weapon rules). */
   classOk?: boolean;
+  /** The race that forbids it while the option for restricted weapons opens it (openedForKindred, #2666). */
+  raceNot?: string;
   /** What the conditions on the weapon do to its figures (PKT6; `effectsOnThing`). */
   conditions?: readonly NamedEffects[];
 }
@@ -54,8 +56,8 @@ export interface ModeFigureParts {
  * line's entry id and the class verdict always, so the weapon skill counts wherever the figure shows; and what the
  * conditions on it do, where there are any (PKT6).
  */
-export function lineFigureParts(state: ModeState | null, magic: WeaponMagic | undefined, entryId: string | null, classOk: boolean | undefined, conditions: readonly NamedEffects[] = []): ModeFigureParts {
-  return { ...(modeFigureParts(state) ?? { attack: null, damageSource: null }), ...(magic ? { magic } : {}), entryId, ...(classOk === undefined ? {} : { classOk }), ...(conditions.length > 0 ? { conditions } : {}) };
+export function lineFigureParts(state: ModeState | null, magic: WeaponMagic | undefined, entryId: string | null, classOk: boolean | undefined, conditions: readonly NamedEffects[] = [], raceNot: string | null = null): ModeFigureParts {
+  return { ...(modeFigureParts(state) ?? { attack: null, damageSource: null }), ...(magic ? { magic } : {}), entryId, ...(classOk === undefined ? {} : { classOk }), ...(raceNot ? { raceNot } : {}), ...(conditions.length > 0 ? { conditions } : {}) };
 }
 /**
  * The drawn ammunition as weaponMagic reads it: the stack's item as the campaign makes it now (lineInPlay: patches,
@@ -319,8 +321,9 @@ export function CarrierItems({
           : undefined;
         // The class verdict the equip check reaches (the form in play, the weapon rules), for the weapon skill.
         const classOk = equipContext ? classAllowsWeapon(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null) : undefined;
+        const raceNot = equipContext ? openedForKindred(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null) : null;
         const marked = effectsOnThing(line.conditions, thingConditions);
-        const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk, marked);
+        const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk, marked, raceNot);
         const weapon = weaponLine?.(inMode, now.damageDelta ?? 0, parts) ?? null;
         const weaponRows = weapon ? (weaponBreakdown?.(inMode, now.damageDelta ?? 0, parts) ?? []) : [];
         const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
@@ -338,7 +341,7 @@ export function CarrierItems({
         // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.
         const seen = [{ name: line.name, details: line.details }, ...(stack ? [{ name: stack.name, details: lineInPlay(setting, stack).details }] : [])];
         const gmFacts = gmMagic
-          ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk, marked)) ?? [], seen)
+          ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk, marked, raceNot)) ?? [], seen)
           : [];
         return (
         <ItemRow

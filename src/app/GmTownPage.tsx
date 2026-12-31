@@ -23,11 +23,13 @@ import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '.
 import type { TownRules } from '../modules/expedition/town.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { peopleNamed } from './bookItemTap.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
+import { NO_WAY_YET } from './Exploration.tsx';
 import { EncounterStage } from './EncounterStage.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { GmTownTop } from './GmTownTop.tsx';
@@ -59,6 +61,7 @@ import { TownEncounterSheet, useTownEncounter } from './TownEncounter.tsx';
 import { useTownRead } from './townRead.ts';
 import { useStartFromTown, WayOutTile } from './TownWayOut.tsx';
 import { useGmTownMap } from './useGmTownMap.tsx';
+import { useLinesShown, usePlayersLine } from './usePlayersLine.ts';
 import { useTownPack } from './useTownPack.ts';
 import { usePhone } from './useWide.ts';
 import './PlaceCard.css';
@@ -155,7 +158,8 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
-  const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: setEditing, onChanged });
+  const { linesRef, editPiece } = usePlayersLine(setEditing, () => blocked.explain(NO_WAY_YET.notRead.title, NO_WAY_YET.notRead.why, tappedButton()));
+  const hoards = useHoards({ db, user, campaign, row: own, place: cardEntry?.data ?? null, from: cardEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
   const person = usePersonThings({
     db,
     user,
@@ -166,7 +170,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
     placePack: pack?.packId ?? null,
     turns,
     keyOf: (packId, entryId) => placeAt({ packId, entryId })?.key ?? null,
-    onEdit: setEditing,
+    onEdit: editPiece,
     onChanged,
   });
   const inIt = useTownWho({ db, campaignId: campaign.id, between, people, at: shown && !samePlace(shown, town) ? `place:${shown.entryId}` : null });
@@ -176,6 +180,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const titled = useCallback((personId: string, slot: HTMLElement | null) => setOnSheet(slot && { personId, slot }), []);
   // The Encounter tile's pop-up; Fight on a creature read from its table opens the encounter in its place.
   const [encounterOpen, setEncounterOpen] = useState<'town' | 'start' | null>(null);
+  useLinesShown(linesRef, db, pieces, hoards.isOpen || person.isOpen);
   const taps = useBookTaps({
     db,
     user,

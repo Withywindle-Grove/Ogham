@@ -177,6 +177,25 @@ describe('the GM’s page of a town', () => {
     expect((await eye('Mother Sedge')).getAttribute('aria-checked')).toBe('true');
   });
 
+  // Purpose (#2673): of two hidden lines of one person in a town, the edit row opens the one that players were shown before,
+  // though the other comes first; a tap before that is read says so, and is made again.
+  it('of two hidden lines of one person, the edit row opens the one shown before', async () => {
+    const [here] = made('Reedmouth');
+    const line = { campaign_id: campaign, place_id: here!.id, kind: 'person', lead: null, gm_stat_line: 'NPC: mother-sedge', asset_id: null, undone: false, version: 1 };
+    const [unseen, seen] = ['Mother Sedge counts boats and nets.', 'Mother Sedge waves from the quay.'];
+    world.tables.place_pieces.push({ ...line, id: 'line-new', body: unseen, position: 0 }, { ...line, id: 'line-old', body: seen, position: 1 });
+    world.tables.piece_shows.push({ id: 'show-old', campaign_id: campaign, group_place_id: world.tables.group_places[0]!.id, piece_id: 'line-old', group_number: 1, shown: false, shown_at: '2026-12-01T10:00:00.000Z', undone: false });
+    const user = await openPage();
+    await user.click(await screen.findByRole('button', { name: 'Mother Sedge' }));
+    await user.click(button(/^Open .*Mother Sedge/));
+    const editRow = await within(await screen.findByRole('dialog', { name: 'Mother Sedge' })).findByRole('button', { name: "Edit the piece's words" });
+    await waitFor(async () => {
+      if (!screen.queryByRole('dialog', { name: 'Edit piece' })) await user.click(editRow);
+      expect(screen.getByRole('dialog', { name: 'Edit piece' })).toBeTruthy();
+    });
+    expect(within(await screen.findByRole('dialog', { name: 'Edit piece' })).getByLabelText<HTMLTextAreaElement>('What players will see').value).toBe(seen);
+  });
+
   // Purpose: out of the town the page only reads ahead: an eye there says why it waits, and Relocate moves the party.
   it('reads a place outside the town ahead, and Relocate takes the party there', async () => {
     const user = await openPage();

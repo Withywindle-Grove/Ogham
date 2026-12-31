@@ -159,6 +159,25 @@ export function usePackSlicePurse(db: Db, userId: string | null, campaignId: str
   return useSyncExternalStore(store ? subscribe : nothing, store ? snapshot : noPurse, store ? snapshot : noPurse);
 }
 
+const readNowhere = () => Infinity;
+
+/**
+ * When the older of the two reads that fill a player's Pack tab was sent (the Scene's and the Pack's slices; ms since the
+ * epoch): what the tab shows is as old as that (#2687). Watching it reads nothing; with `userId` null, Infinity.
+ */
+export function usePackReadAt(db: Db, userId: string | null, campaignId: string): number {
+  const store = userId === null ? null : campaignStore(db, userId, campaignId);
+  const subscribe = useCallback(
+    (told: () => void) => {
+      const stops = store ? [SCENE_SLICE, PACK_SLICE].map((screen) => store.watchShown(screen, told)) : [];
+      return () => stops.forEach((stop) => stop());
+    },
+    [store],
+  );
+  const snapshot = useCallback(() => (store ? Math.min(store.readAt(SCENE_SLICE), store.readAt(PACK_SLICE)) : Infinity), [store]);
+  return useSyncExternalStore(subscribe, store ? snapshot : readNowhere, store ? snapshot : readNowhere);
+}
+
 /**
  * The GM's clock (DC4, #887; dc-3) from the store of `userId`: the GM, on his own Scene, whose heading reads it, so the
  * main advance's new time shows at the tap. Null: not on the store (a player, the GM's view as a player, the compact

@@ -38,7 +38,7 @@ export function playerFigures({
   const proficiency = setting && figures.klass ? proficiencyFor(setting.rulesSets, figures.klass, campaignChoices(setting)) : null;
   const picks = weaponSkillsOf(character.weaponSkills);
   const skillFor = (item: Record<string, unknown>, mode: ModeFigureParts | undefined) =>
-    mode?.entryId && figures.klass ? weaponPenalty(picks, { packEntryId: mode.entryId, name: '', data: item }, figures.klass, proficiency, mode.classOk) : null;
+    mode?.entryId && figures.klass ? weaponPenalty(picks, { packEntryId: mode.entryId, name: '', data: item }, figures.klass, proficiency, mode.classOk, mode.raceNot ?? null) : null;
   // At hand's weapon figure and its parts (C3, sq-4), on the Player screen's At hand and the Pack's alike, with a weapon
   // mode's own parts (ah-1: its to-hit, its die's source).
   const weaponLine: WeaponLine = (item, damageDelta, mode) =>

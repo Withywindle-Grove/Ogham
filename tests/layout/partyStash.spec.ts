@@ -8,6 +8,8 @@
 //   3. Long names, 999, coin past ten thousand, a chest past its limit, a dented ewer, an empty stash and larger text keep
 //      inside the pop-up: no sideways scroll, targets of 44 px, axe clean. Each is saved as a picture.
 //   4. The GM's own stash has no plus, and a thing there has Give alone.
+//   5. Offline, "As last seen" stands at the ✕'s left, for the player and the GM (#2687; page 108, 108-2, approved by
+//      Francis 2026-12-30). Nothing moves when it comes or goes.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -173,6 +175,27 @@ for (const scheme of ['light', 'dark'] as const) {
         await save(page, `party-stash-gm-thing-${at}`);
         await clean(page, flasks);
       });
+
+      // Purpose 5: 108-2 (#2687).
+      for (const as of ['player', 'gm'] as const) {
+        test(`offline, as the ${as}`, async ({ page, context }) => {
+          const list = await openStash(page, '1', as);
+          const before = await boxOf(list, '.party-stash');
+          await context.setOffline(true);
+          const words = list.getByText('As last seen');
+          await expect(words).toBeVisible();
+          expect(await boxOf(list, '.party-stash')).toEqual(before);
+          const [said, close] = [await boxOf(list, '.party-stash__last-seen'), await boxOf(list, '.close-button')];
+          expect(Math.abs(said.left - before.left)).toBeLessThanOrEqual(1);
+          expect(said.right).toBeLessThanOrEqual(close.left);
+          expect(said.bottom).toBeLessThanOrEqual(before.top);
+          await save(page, `108-2-party-stash-offline-${as}-${at}`);
+          await clean(page, list);
+          await context.setOffline(false);
+          await expect(words).toHaveCount(0);
+          expect(await boxOf(list, '.party-stash')).toEqual(before);
+        });
+      }
     });
   }
 }

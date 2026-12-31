@@ -116,6 +116,12 @@ describe('inventory lines in the log (M4)', () => {
   it('says what was used up, counted, equipped and moved, by the item’s name', () => {
     expect(line('inventory.remove', { before: { name: 'Hooded lantern', qty: 1, actor_id: 'actor-wren', location_id: null }, after: null })).toBe("Priya dropped Hooded lantern from Wren’s pack.");
     expect(line('inventory.remove', { before: { qty: 6 }, after: { qty: 4 } })).toBe('Priya dropped 2 of Hooded lantern (4 left).');
+    // Taken back (#2690) reads as it did under inventory.remove.
+    expect(line('inventory.takeBack', { before: { qty: 6 }, after: { qty: 4 } })).toBe('Priya dropped 2 of Hooded lantern (4 left).');
+    const undone = (type: string) =>
+      describeEntry(groupEntries([event('event.undo', { targetTable: 'inventory_lines', targetId: 'line-lantern', revertsEventId: 'went', before: null, after: { name: 'Hooded lantern', qty: 6 } })])[0]!, { ...names, eventTypes: new Map([['went', type]]) }, registry);
+    expect(undone('inventory.takeBack')).toContain('undid a drop');
+    expect(undone('inventory.takeBack')).toBe(undone('inventory.remove'));
     expect(line('inventory.setQty', { level: 'verbose', before: { qty: 3 }, after: { qty: 2 } })).toBe('Priya set Hooded lantern to 2 (was 3).');
     expect(line('inventory.equip', { before: { equipped: false }, after: { equipped: true } })).toBe('Priya equipped Hooded lantern.');
     expect(line('inventory.pin', { before: { pinned: false }, after: { pinned: true } })).toBe('Priya pinned Hooded lantern to At hand.');

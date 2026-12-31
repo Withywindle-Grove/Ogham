@@ -674,8 +674,9 @@ jobs:
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-    timeout-minutes: 75
-    # 75, not 40, since the move to GitHub's machines (B11 trial, 21 Nov: shard 1 hit 40 and was cancelled).
+    timeout-minutes: 90
+    # 90, not 75: GitHub's machines differ by about half, and on 30 Dec 2026 a slow one cut a shard off in each of three
+    # runs (#2725); a cut shard costs a whole new run of twelve. 75, not 40, since the move to them (B11 trial, 21 Nov).
     # Each shard has a group of its own and runs at once (cq-1b, Francis 2026-11-18).
     concurrency:
       group: ${{ format('light-{0}-{1}-shard-{2}', github.run_id, github.run_attempt, matrix.shard) }}

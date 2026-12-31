@@ -56,6 +56,104 @@ describe('a mark that is not true or false (an error)', () => {
   });
 });
 
+describe('pack:check on a mark that a patch sets (#684)', () => {
+  const WHO = '"marsh-chaplain" (Marsh Chaplain)';
+  const patch = (change, extra = {}) => ({ byOption: 'fen=on', match: { kind: 'class', ids: ['marsh-chaplain'] }, change, ...extra });
+  const rules = (data = {}) => ({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'fen-rules', name: 'Fen rules', kind: 'setting' }, classes: [{ id: 'marsh-chaplain', name: 'Marsh Chaplain', ...data }] });
+  const withPatches = (file, ...patches) => ({ ...file, options: [{ id: 'fen', name: 'Fen', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }], patches });
+  const supplement = (...patches) => withPatches({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'fen-more', name: 'Fen more', kind: 'rules', requires: [{ packId: 'fen-rules', minVersion: '0' }] } }, ...patches);
+  /** The lines of the command's output on the mark, and its exit code. */
+  const check = (...files) => {
+    const dir = mkdtempSync(join(tmpdir(), 'pack-class-marks-'));
+    try {
+      const paths = files.map((file, i) => join(dir, `${i}-${file.meta.id}.pack.json`));
+      files.forEach((file, i) => writeFileSync(paths[i], JSON.stringify(file)));
+      const { stdout, status } = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), ...paths], { cwd: CHECKOUT, encoding: 'utf8' });
+      return { lines: stdout.split('\n').filter((line) => /creationMethodsOnly (is|should)/.test(line)), status };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  // Purpose: a patch that sets the mark to words is an error with exit code 1, naming the patch, the class and the value.
+  it('faults a value that is not true or false', () => {
+    const { lines, status } = check(withPatches(rules({ creationMethods: ['rolled'] }), patch({ creationMethodsOnly: 'yes' })));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('patches #1, on class "marsh-chaplain": creationMethodsOnly is "yes" and should be true or false');
+    expect(status).toBe(1);
+  }, 30000);
+
+  // Purpose: a patch that marks a class with no method list, and one that empties a marked class's list, leave a mark
+  // that does nothing: a note each, with exit code 0.
+  it('notes a mark that a patch leaves with no method', () => {
+    for (const [data, change] of [[{}, { creationMethodsOnly: true }], [{ creationMethods: ['rolled'], creationMethodsOnly: true }, { creationMethods: [] }]]) {
+      const { lines, status } = check(withPatches(rules(data), patch(change)));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain(`patches #1, on class ${WHO}: with this patch, creationMethodsOnly is true but creationMethods names no method`);
+      expect(status).toBe(0);
+    }
+  }, 30000);
+
+  // Purpose: a patch never gives a list to a class that has none (07, Patches in detail), so a mark and a list set by one
+  // patch on such a class are still a mark that does nothing, and the note says why.
+  it('notes a list the app will not add', () => {
+    const { lines } = check(withPatches(rules(), patch({ creationMethodsOnly: true, creationMethods: ['rolled'] })));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("A patch can change a class's list, but not give one to a class that has none.");
+  }, 30000);
+
+  // Purpose: a mark beside a list earns nothing, whether the list is the class's, or an empty one that the same patch or
+  // another patch of the same choice fills; nor does false, or null, which takes the field off.
+  it('is quiet for a mark that works, for false and for null', () => {
+    const listed = { creationMethods: ['rolled'] };
+    const empty = { creationMethods: [] };
+    for (const file of [
+      withPatches(rules(listed), patch({ creationMethodsOnly: true })),
+      withPatches(rules(empty), patch({ creationMethodsOnly: true, ...listed })),
+      withPatches(rules(empty), patch({ creationMethodsOnly: true }), patch(listed)),
+      withPatches(rules(), patch({ creationMethodsOnly: false })),
+      withPatches(rules({ ...listed, creationMethodsOnly: true }), patch({ creationMethodsOnly: null })),
+    ]) expect(check(file)).toEqual({ lines: [], status: 0 });
+  }, 60000);
+
+  // Purpose: the class is read as the campaign's choice leaves it: its own `byOption` first, then every patch that the
+  // same choice switches on, also one whose `byOption` names more choices.
+  it("counts a list from the class's own byOption and from a patch of several choices", () => {
+    const listed = { creationMethods: ['rolled'] };
+    const mark = patch({ creationMethodsOnly: true });
+    expect(check(withPatches(rules({ creationMethods: [], byOption: { 'fen=on': listed } }), mark)).lines).toEqual([]);
+    expect(check(withPatches(rules({ creationMethods: [] }), mark, patch(listed, { byOption: 'fen=on,fen=off' }))).lines).toEqual([]);
+    expect(check(withPatches(rules({ creationMethods: [], byOption: { 'fen=off': listed } }), mark)).lines).toHaveLength(1);
+  }, 60000);
+
+  // Purpose: a patch whose `byOption` is missing or not in words is never applied, so its bad value is no error here.
+  it('leaves a patch the app never applies', () => {
+    for (const byOption of [undefined, ['fen=on']]) {
+      expect(check(withPatches(rules({ creationMethods: ['rolled'] }), patch({ creationMethodsOnly: 'yes' }, { byOption })))).toEqual({ lines: [], status: 0 });
+    }
+  }, 30000);
+
+  // Purpose: a list set under another choice does not help this one, since the two are never on together.
+  it('does not count a list that another choice sets', () => {
+    const { lines } = check(withPatches(rules({ creationMethods: [] }), patch({ creationMethodsOnly: true }), patch({ creationMethods: ['rolled'] }, { byOption: 'fen=off' })));
+    expect(lines).toHaveLength(1);
+  }, 30000);
+
+  // Purpose: when the class is in a required pack, one file alone names the pack to add; both files together give the
+  // real answer, once.
+  it('names the required pack alone, and reads the class with both files', () => {
+    const more = supplement(patch({ creationMethodsOnly: true }));
+    const alone = check(more);
+    expect(alone.lines).toHaveLength(1);
+    expect(alone.lines[0]).toContain('patches #1: creationMethodsOnly is true on class "marsh-chaplain", which isn\'t in this file');
+    expect(alone.lines[0]).toContain('check this file together with the pack it requires ("fen-rules")');
+    const both = check(rules(), more);
+    expect(both.lines).toHaveLength(1);
+    expect(both.lines[0]).toContain(`on class ${WHO}: with this patch, creationMethodsOnly is true but creationMethods names no method`);
+    expect(check(rules({ creationMethods: ['rolled'] }), more).lines).toEqual([]);
+  }, 60000);
+});
+
 describe('pack:check on the mark', () => {
   const pack = (classes) => ({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'fen-chaplains', name: 'Fen chaplains', kind: 'rules' }, classes });
   const run = (path) => spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), path], { cwd: CHECKOUT, encoding: 'utf8' });

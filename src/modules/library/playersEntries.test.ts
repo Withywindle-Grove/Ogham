@@ -59,6 +59,14 @@ describe('the entries as players read them', () => {
     expect(ids(all).filter((id) => !['stone-kin', 'spear'].includes(id))).toEqual(['plain']);
   });
 
+  // Purpose: an entry whose category has blanks round it is still the one that a change by category names, as the
+  // database reads it (#1267), so the change of its hidden part is left out.
+  it('leaves out a change of a hidden part where the category has blanks round it', () => {
+    const change = (id: string, category: string) => entry('patch', { id, match: { kind: 'race', category }, change: { abilities: [{ name: 'Drowned bargain' }] } });
+    const all = [entry('race', { id: 'stone-kin', category: ' stout ', abilities: [], gmOnly: ['abilities'] }), entry('race', { id: 'reed-kin', category: 'slight', abilities: [] }), change('hidden-part', 'stout'), change('plain', 'slight')];
+    expect(ids(all).filter((id) => !id.endsWith('-kin'))).toEqual(['plain']);
+  });
+
   // Purpose: a table is the GM's unless its pack opens it with the word false; a rumours table is never open.
   it('keeps the tables that the pack opens to players, and no other', () => {
     const table = (id: string, more: Record<string, unknown> = {}) => entry('table', { id, rows: [], ...more });

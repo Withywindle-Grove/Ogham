@@ -1,7 +1,8 @@
 // Two hands (docs/specs/pack-tab.md, PKT5; #1876; pkb-5, pkb-7; before it fx3-11, #822, which counted weapons only): In
 // hand always works. All that is in hand counts, a weapon, a held shield, a light; a worn thing takes no hand. An item's
 // hands are its pack's `hands`, 1 when not given. What is replaced goes to Carried loose; with two things or more in hand
-// and one hand needed, the player says which (`ask`, then `replace`). The equip plan (LR-12, #1083; ap5-8) holds the rule:
+// and one hand needed, the player says which (`ask`, then `replace`). One shield at most (#2686): a new one takes the
+// place of the one in hand, and nothing is asked. The equip plan (LR-12, #1083; ap5-8) holds the rule:
 // `inventory.equip` and `inventory.equipAnyway` work it out from the line and the lines the screen shows, and it feeds
 // their write (what goes out of hand in the same request, so one Undo brings back what was in hand), the change and its
 // prediction, and the toast's words. The screens pass only the line, the lines and the player's pick; none works out what
@@ -40,18 +41,23 @@ export const HANDS_FULL = { title: 'Both hands full.', question: 'Which do you r
  */
 export function equipPlan(line: PutOnLine, lines: readonly InventoryLine[], first: readonly string[] = [], replace: string | null = null): EquipPlan {
   const held = goesInHand(line) ? lines.filter((l) => l.id !== line.id && !first.includes(l.id) && wornText(l) === 'In hand') : [];
-  const { putAway, ask } = handsPlan(handsOf(line), held, replace);
+  const { putAway, ask } = handsPlan(handsOf(line), isShield(line) ? held.filter(isShield) : [], held, replace);
   return { putAway, ask, words: inHandWords(line, putAway) };
 }
 
 /** Whether putting `line` on takes a hand: not what is worn, nor what is in hand already. */
 const goesInHand = (line: PutOnLine) => !line.equipped && !isWornSlot(line.details.slot);
 
+/** Whether a thing is a shield, held in a hand: one strapped on (slot `worn`) is not. */
+const isShield = (line: Pick<InventoryLine, 'details'>) => line.details.slot === 'shield';
+
 /**
- * The spec's table, in its order: all fits, nothing goes; the new thing needs both hands, all goes; one thing is in hand,
- * it goes; else the one picked goes, alone (a pack already past two hands keeps the rest).
+ * The spec's table, in its order: the new thing needs both hands, all goes; a new shield, the `shields` in hand go, alone;
+ * all fits, nothing goes; one thing is in hand, it goes; else the one picked goes, alone (a pack already past two hands
+ * keeps the rest).
  */
-function handsPlan(needs: number, held: InventoryLine[], replace: string | null): Pick<EquipPlan, 'putAway' | 'ask'> {
+function handsPlan(needs: number, shields: InventoryLine[], held: InventoryLine[], replace: string | null): Pick<EquipPlan, 'putAway' | 'ask'> {
+  if (needs < HANDS && shields.length > 0) return { putAway: shields, ask: [] };
   const used = held.reduce((sum, l) => sum + handsOf(l), needs);
   if (used <= HANDS) return { putAway: [], ask: [] };
   if (needs >= HANDS || held.length <= 1) return { putAway: held, ask: [] };

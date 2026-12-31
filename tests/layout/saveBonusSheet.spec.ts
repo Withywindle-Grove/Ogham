@@ -3,8 +3,8 @@
 // (layout.html?as=player&new=player&p1=saves, savesstop, savesmessy; src/testing/layoutSaveBonuses.ts). Purposes, in plain words:
 //   1. 42-26's sheets: Fever opens with the pack's line, its two roll lines, "Modifiers" with the class's number, then
 //      the quiet "Only at times" label over "Vs venom: +2 from Bog folk → 11"; Wisps' counted row ends on the head's 12.
-//      Each row's number sits at the right, on the words' first line, in bold; nothing under 14 px but the Armour class
-//      tile's at-times line; nothing runs past the screen. The tile itself says no situation (#2568).
+//      Each row's number sits at the right, on the words' first line, in bold; nothing under 14 px;
+//      nothing runs past the screen. The tile itself says no situation (#2568).
 //   2. 42-25 and 42-26's fifth sheet: a row the stop held back says "no lower than 1" in quiet 14 px words under its
 //      words; an at-times row past the hard end ends "→ 21".
 //   3. The messy data (42-20): a long condition's row wraps at its spaces, its number kept on the first line, at 375 px.

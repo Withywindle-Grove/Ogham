@@ -135,13 +135,15 @@ export const styledWords = (value: string): string =>
 export const plainLinks = (value: string): string => (value.includes('[[') ? markNodes(value).map(nodeWords).join('') : value);
 
 const START = /\[\[[A-Za-z]+:/;
+/** A start whose id hides behind a stray `]` after a pack's name, a bar straight after the id: it goes first, or the last pass takes the start alone (20270102001300). */
+const HIDDEN_ID = /^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|:\s]*\s*:(?:\s|\](?!\]))*)?(?:[^\][|:\s]*\s*:\s*\](?!\]))(?:\s|\](?!\]))*[^\][|:\s]+(?=\|)/;
 /** A text's plain words; of each start that never closes nothing stays but what stood after its target and the word there. */
 function cutStarts(value: string): string {
   let done = plainLinks(value);
   // The last start first, until none is left: what stood round a piece can meet and make another.
   for (let turns = 1; START.test(done); turns += 1) {
     if (turns > 200) return done.replace(/\[\[[A-Za-z]+:[\s\S]*$/, '');
-    done = done.replace(/^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n]*\||[^\][|:\s]*\s*:)?\s*[^\]\s]*(?:\]\])?/, '$1');
+    done = done.replace(HIDDEN_ID.test(done) ? HIDDEN_ID : /^([\s\S]*)\[\[[A-Za-z]+:(?:\s|\](?!\]))*(?:[^\][|\n]*\||[^\][|:\s]*\s*:)?\s*[^\]\s]*(?:\]\])?/, '$1');
   }
   return done;
 }

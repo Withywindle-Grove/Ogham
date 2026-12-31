@@ -115,7 +115,7 @@ it('the log’s Undo on one flip leaves a later flip of another thing', async ()
       <LogView db={world.db} user={gm()} campaignId={campaign} />
     </ToastHost>,
   );
-  await user.click(await screen.findByRole('checkbox', { name: /Verbose/ }));
+  await user.click(await screen.findByRole('switch', { name: /Verbose/ }));
   // Newest first: the rope's flip is the second line.
   const flips = await screen.findAllByRole('button', { name: /^You changed something/ });
   expect(flips).toHaveLength(2);
