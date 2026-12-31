@@ -40,8 +40,13 @@ export function withFigures(lines: readonly TownLine[], where: readonly (TownLin
 /** A circle's tap area on the map, on each side, and how many stand in one row beside a number. */
 export const CIRCLE_TAP = 44;
 export const CIRCLES_IN_ROW = 4;
-/** Half the room that a number and the ring round it take. */
+/**
+ * Half the room that a number and the ring round it take: 24 px on a picture 700 px wide or more. The printed number gets
+ * smaller with the picture, so on a phone the room does too, or the circles stand away from their number.
+ */
 const NUMBER_ROOM = 24;
+const FULL_ROOM_AT = 700;
+const roomOf = (shownWidth: number) => Math.max(8, Math.min(1, shownWidth / FULL_ROOM_AT) * NUMBER_ROOM);
 
 interface Box {
   x: number;
@@ -61,6 +66,7 @@ export function circleSpots(figures: readonly TownFigure[], pins: readonly TownP
   const out = new Map<string, Point>();
   if (picture.width <= 0 || frame.width <= 0) return out;
   const at = pins.map((pin) => ({ key: pin.key, ...pinPoint(pin, view, picture) }));
+  const room = roomOf(picture.width * view.scale);
   const taken: Box[] = [];
   for (const pin of at) {
     const here = figures.filter((figure) => figure.at === pin.key);
@@ -68,12 +74,12 @@ export function circleSpots(figures: readonly TownFigure[], pins: readonly TownP
     const size = { width: Math.min(here.length, CIRCLES_IN_ROW) * CIRCLE_TAP, height: Math.ceil(here.length / CIRCLES_IN_ROW) * CIRCLE_TAP };
     const [middleX, middleY] = [pin.x - size.width / 2, pin.y - size.height / 2];
     const sides = [
-      { x: pin.x + NUMBER_ROOM, y: middleY },
-      { x: middleX, y: pin.y + NUMBER_ROOM },
-      { x: middleX, y: pin.y - NUMBER_ROOM - size.height },
-      { x: pin.x - NUMBER_ROOM - size.width, y: middleY },
+      { x: pin.x + room, y: middleY },
+      { x: middleX, y: pin.y + room },
+      { x: middleX, y: pin.y - room - size.height },
+      { x: pin.x - room - size.width, y: middleY },
     ].map((side) => ({ x: held(side.x, size.width, frame.width), y: held(side.y, size.height, frame.height), ...size }));
-    const numbers = at.map((other) => ({ x: other.x - NUMBER_ROOM / 2, y: other.y - NUMBER_ROOM / 2, width: NUMBER_ROOM, height: NUMBER_ROOM }));
+    const numbers = at.map((other) => ({ x: other.x - room / 2, y: other.y - room / 2, width: room, height: room }));
     const cost = (box: Box) => 100 * taken.reduce((sum, other) => sum + overlap(box, other), 0) + numbers.reduce((sum, number) => sum + overlap(box, number), 0);
     const box = sides.reduce((best, side) => (cost(side) < cost(best) ? side : best));
     taken.push(box);
@@ -82,13 +88,20 @@ export function circleSpots(figures: readonly TownFigure[], pins: readonly TownP
   return out;
 }
 
-/** The character whose circle a tap at a point of the frame means, or null; of two, the nearer. */
-export function circleAt(spots: ReadonlyMap<string, Point>, at: Point): string | null {
+/** The ring round a picked number, across: it stays inside the number's room, so no circle stands over it. */
+export const ringSize = (view: View, picture: Size) => Math.round(2 * (roomOf(picture.width * view.scale) - 2));
+
+/**
+ * The character whose circle a tap at a point of the frame means, or null; of two, the nearer. `number`: the middle of the
+ * place's number that the tap could mean too; nearer than the circle, it has the tap.
+ */
+export function circleAt(spots: ReadonlyMap<string, Point>, at: Point, number: Point | null = null): string | null {
   let best: { id: string; far: number } | null = null;
   for (const [id, spot] of spots) {
     const [dx, dy] = [Math.abs(at.x - spot.x), Math.abs(at.y - spot.y)];
     const far = Math.hypot(dx, dy);
     if (Math.max(dx, dy) <= CIRCLE_TAP / 2 && (!best || far < best.far)) best = { id, far };
   }
+  if (best && number && Math.hypot(at.x - number.x, at.y - number.y) < best.far) return null;
   return best?.id ?? null;
 }

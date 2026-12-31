@@ -184,27 +184,32 @@ export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T
   return read;
 }
 
-// The truths that the GM's status books on screen hold, by the value of his Scene's slice they were read for. The strip
-// and the marching order mount at different moments of an open, so the second book asked again for the same value: one
-// request more, or two when the campaign's tick came between (the count of scripts/perf-doors.mjs). A book that mounts
-// beside one that holds this value's truths takes them. The last book to leave drops them, a new value or a reload reads
-// again, and a read that failed is not kept.
-type TruthsRead = Promise<Map<string, StatusTruth> | null>;
-const truthsHeld = new WeakMap<object, { key: string; read: TruthsRead; books: number }>();
+// Reads that belong to one value of the campaign store, shared by all who draw from that value. The GM's Scene draws two
+// status books from one value of his slice, and the marching order's can come on screen a moment after the strip's: then
+// the two did not ask in the same moment, and the truths went twice, or not, as the timing fell (the request count's 15
+// where 14 is the target; #2254). The list of statuses
+// is the value here: each answer of the slice brings a new one, so a change is never missed.
+const forValue = new WeakMap<object, Map<string, Promise<unknown>>>();
 
-function holdTruths(db: Db, campaignId: string, statuses: object, key: string): { read: TruthsRead; leave: () => void } {
-  let held = truthsHeld.get(statuses);
-  if (held?.key !== key) {
-    held = { key, read: readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)), books: 0 };
-    truthsHeld.set(statuses, held);
-  }
-  const mine = held;
-  const drop = () => {
-    if (truthsHeld.get(statuses) === mine) truthsHeld.delete(statuses);
-  };
-  mine.books += 1;
-  void mine.read.then((truths) => truths ?? drop());
-  return { read: mine.read, leave: () => void ((mine.books -= 1) === 0 && drop()) };
+/** `load()` once for all asking with this key beside the same store value; an answer of null (a read that failed) is not kept. */
+export function readOnceForValue<T>(value: object, key: string, load: () => Promise<T | null>): Promise<T | null> {
+  const reads = forValue.get(value) ?? new Map<string, Promise<unknown>>();
+  forValue.set(value, reads);
+  const asked = reads.get(key) as Promise<T | null> | undefined;
+  if (asked) return asked;
+  const drop = () => void (reads.get(key) === read && reads.delete(key));
+  const read: Promise<T | null> = load().then(
+    (found) => {
+      if (found === null) drop();
+      return found;
+    },
+    (error: unknown) => {
+      drop();
+      throw error;
+    },
+  );
+  reads.set(key, read);
+  return read;
 }
 
 /** A player's reads hold no truths (KG-5). */
@@ -262,20 +267,18 @@ export function useStatusBook(
     };
   }, [db, user.id, campaignId, refresh, version, gmOnStore, gmSettings, settingsWait, settingsStatuses, settingsNow]);
   // The GM's truths (KG-5) are read beside the book too, once per value of the store: the GM's Scene draws two status
-  // books on his Scene's slice (ST3c, #1203), and both read them in this same moment (readOnceThisMoment), so one
-  // request serves both; read in the book's own effect, which runs again when this read lands, each book's went out on
-  // its own.
+  // books on his Scene's slice (ST3c, #1203), and both take the one read of that value (readOnceForValue), also when one
+  // comes on screen later; read in the book's own effect, which runs again when this read lands, each book's went out on
+  // its own. A reload of one book (`refresh`, `version`) reads afresh.
   const [gmTruths, setGmTruths] = useState<{ truths: Map<string, StatusTruth> | null } | null>(null);
   useEffect(() => {
-    if (!gmOnStore || !storedStatuses) return;
+    if (!gmOnStore || storeUnread || !storedStatuses) return;
     let current = true;
-    const { read, leave } = holdTruths(db, campaignId, storedStatuses, [storedNow, refresh, version].join());
-    void read.then((truths) => current && setGmTruths({ truths }));
+    void readOnceForValue(storedStatuses, `truths:${campaignId}:${refresh}:${version}:${storedNow}`, () => loadStatusTruths(db, campaignId)).then((truths) => current && setGmTruths({ truths }));
     return () => {
       current = false;
-      leave();
     };
-  }, [db, campaignId, gmOnStore, refresh, version, storedStatuses, storedNow]);
+  }, [db, campaignId, gmOnStore, refresh, version, storeUnread, storedStatuses, storedNow]);
   const storeTruths = gm ? gmTruths : NO_TRUTHS;
   const aside = useMemo(() => (rules && storeTruths ? { ...rules, ...storeTruths } : null), [rules, storeTruths]);
   useEffect(() => {

@@ -167,6 +167,7 @@ describe('the GM’s ways into Start expedition', () => {
   }
 
   // Purpose (M63): the road's page has the filled tile, which opens the ⋯ menu's own sheet; the town's page and a house have none.
+  // It is the one filled button there (#2457): "Move all here" is filled in a house and quiet on the road.
   it('stands on a road’s page alone, and opens the one sheet', async () => {
     await endTrip(s.ctx, m);
     await session();
@@ -175,8 +176,11 @@ describe('the GM’s ways into Start expedition', () => {
     expect(button(START), 'the town’s own page').toBeNull();
     await read(user, HEALER);
     expect(button(START), 'a house').toBeNull();
+    expect(button('Move all here')!.className, 'a house').toContain('button-primary');
     await read(user, GATE);
-    await user.click(await within(page()!).findByRole('button', { name: START }));
+    await within(page()!).findByRole('button', { name: START });
+    expect(button('Move all here')!.className, 'a road').toContain('button-secondary');
+    await user.click(button(START)!);
     const sheet = within(await screen.findByRole('dialog', { name: START }));
     await sheet.findByRole('group', { name: 'Who goes' });
     expect(screen.getAllByRole('dialog', { name: START })).toHaveLength(1);

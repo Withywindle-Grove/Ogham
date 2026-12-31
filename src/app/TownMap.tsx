@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { circleAt, circleSpots, type TownLine, type TownPin } from '../modules/expedition/townMap.ts';
+import { circleAt, circleSpots, ringSize, type TownLine, type TownPin } from '../modules/expedition/townMap.ts';
 import { pinAt, pinPoint, type Point } from '../modules/expedition/mapView.ts';
 import { loadTownSpots } from '../modules/expedition/townSpots.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
@@ -138,9 +138,10 @@ function TownMarks({ map, pins, picked, circles }: { map: MapViewState; pins: re
   const ringed = pins.find((pin) => pin.key === picked);
   const ring = ringed && pinPoint(ringed, map.view, map.picture);
   const spots = circleSpots(circles.people, pins, map.view, map.picture, map.frame);
+  const across = ringSize(map.view, map.picture);
   return (
     <>
-      {ring && <span className="town-ring" aria-hidden="true" style={{ insetInlineStart: ring.x, insetBlockStart: ring.y }} />}
+      {ring && <span className="town-ring" aria-hidden="true" style={{ insetInlineStart: ring.x, insetBlockStart: ring.y, inlineSize: across, blockSize: across }} />}
       {circles.people.map((person) => {
         const at = spots.get(person.id);
         return at && <TownCircle key={person.id} circles={circles} person={person} onMap style={{ insetInlineStart: at.x, insetBlockStart: at.y }} />;
@@ -171,10 +172,12 @@ export function TownMapPopup({ source, place, lines, pins, picked, circles, keyE
   onRetry: () => void;
 }) {
   const onTap = (at: Point, map: MapViewState) => {
-    const circle = circles.people.find((person) => person.id === circleAt(circleSpots(circles.people, pins, map.view, map.picture, map.frame), at));
+    const number = pinAt(pins, at, map.view, map.picture);
+    const spots = circleSpots(circles.people, pins, map.view, map.picture, map.frame);
+    const circle = circles.people.find((person) => person.id === circleAt(spots, at, number && pinPoint(number, map.view, map.picture)));
     if (circle && circles.mayPick(circle)) return circles.picks.toggle(circle.id);
     // Another's circle covers its own place's row on the map: the tap means that place.
-    const pin = circle?.at ?? pinAt(pins, at, map.view, map.picture)?.key;
+    const pin = circle?.at ?? number?.key;
     if (pin) onPlace(pin);
     else onElsewhere?.();
   };
@@ -255,9 +258,9 @@ export function TownMoveOn({ moving, onTap, onSuggest = null }: { moving: boolea
 
 /**
  * The GM's row at the top of the page of a place in the town (M139; twn-65): a circle for each character elsewhere, and "Move
- * all here", or "Move 2 here" for those picked. Nobody elsewhere: no row.
+ * all here", or "Move 2 here" for those picked. Nobody elsewhere: no row. `quiet`: the page has another filled button.
  */
-export function MoveHere({ elsewhere, circles, moving, onMove }: { elsewhere: readonly TownPerson[]; circles: TownCircles; moving: boolean; onMove: (who: readonly TownPerson[], button: Element) => void }) {
+export function MoveHere({ elsewhere, circles, moving, quiet, onMove }: { elsewhere: readonly TownPerson[]; circles: TownCircles; moving: boolean; quiet: boolean; onMove: (who: readonly TownPerson[], button: Element) => void }) {
   if (elsewhere.length === 0) return null;
   const goers = goersOf(elsewhere, circles.picks.picked);
   const some = goers.some((person) => circles.mayPick(person) && circles.picks.picked.has(person.id));
@@ -268,7 +271,7 @@ export function MoveHere({ elsewhere, circles, moving, onMove }: { elsewhere: re
           <TownCircle key={person.id} circles={circles} person={person} />
         ))}
       </span>
-      <button type="button" className="button-primary town-here__move" aria-busy={moving || undefined} onClick={(event) => onMove(goers, event.currentTarget)}>
+      <button type="button" className={`${quiet ? 'button-secondary' : 'button-primary'} town-here__move`} aria-busy={moving || undefined} onClick={(event) => onMove(goers, event.currentTarget)}>
         <StepIcon name="travel" size={24} />
         {some ? `Move ${goers.length} here` : 'Move all here'}
       </button>

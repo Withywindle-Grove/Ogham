@@ -12,12 +12,15 @@
 //      another key or another connection reads on its own.
 //   3. The GM's marching order, drawing its status book from his Scene's slice, asks for no read of the slice of its
 //      own after his move: his Scene reads it after any command of this device.
-//   4. As the GM opens a campaign, a status book that comes on screen later takes the truths that the first one holds
-//      for the same answer of the slice: one request, not one per book (scripts/perf-doors.mjs counted the second).
+//   4. Both books take one read of the truths for each value of the slice, also when the marching order comes on screen
+//      after the strip has read: the request count of an open was 14 or 15 as that fell (#2254). Tested on the two books
+//      alone, and on the whole app as the GM opens a campaign (scripts/perf-doors.mjs counted the second request).
+//   5. That read is kept for its value alone, and one that failed is asked again.
 // Invented names only.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
@@ -25,7 +28,7 @@ import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { readOnceThisMoment } from './Statuses.tsx';
+import { readOnceForValue, readOnceThisMoment, useStatusBook } from './Statuses.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -175,9 +178,9 @@ describe("the GM's Scene reads the statuses' truths once per reload, and the sta
     await screen.findByRole('button', { name: 'Edit marching order' }, { timeout: 4000 });
     await settle();
     await settle();
-    // Two values of the slice, one request each: what this device kept of it, then the database's answer. Before the
-    // fix: 3, one more for the marching order's book.
-    expect(requests.get('status_hidden_parts')).toBe(2);
+    // Two values of the slice: what this device kept of it, whose truths were read before he left the campaign, then the
+    // database's answer, which sends the one request. Before the fix: 3, one more for the marching order's book.
+    expect(requests.get('status_hidden_parts')).toBe(1);
   });
 });
 
@@ -220,6 +223,49 @@ describe("the GM's marching order leaves the slice's read to his Scene", () => {
     // the tick's, since this stand-in's live line carries no tick (gmSceneReads.test.tsx gives it as the database
     // does, and there the tick's read is not sent). The order's own retry made it three.
     expect(sent.filter((n) => n === 'scene_for_gm').length).toBe(2);
+  });
+});
+
+describe('two status books on one value of the GM’s slice', () => {
+  // Purpose 4.
+  it('send one read of the truths, also when the second comes on screen later, and one more for a new value', async () => {
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    world.signInAs(gm);
+    const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    const from = vi.spyOn(world.db, 'from');
+    const truths = () => from.mock.calls.filter(([table]) => (table as string) === 'status_hidden_parts').length;
+    const value = () => ({ statuses: [], scene: { clock: { seconds: 0 } }, secrets: new Map() });
+    const [first, second] = [value(), value()];
+    const book = (stored: ReturnType<typeof value>) => renderHook((now: ReturnType<typeof value>) => useStatusBook(world.db, user, campaign, 0, now), { initialProps: stored });
+    const strip = book(first);
+    await waitFor(() => expect(strip.result.current.book).toMatchObject({ statuses: [] }));
+    expect(truths()).toBe(1);
+    const order = book(first);
+    await waitFor(() => expect(order.result.current.book).toMatchObject({ statuses: [] }));
+    expect(truths(), 'the marching order, later').toBe(1);
+    strip.rerender(second);
+    await settle();
+    order.rerender(second);
+    await settle();
+    expect(truths(), 'a new value').toBe(2);
+  });
+});
+
+describe('readOnceForValue', () => {
+  // Purpose 5.
+  it('keeps an answer for its value and key, and never one that failed', async () => {
+    const [one, two] = [{}, {}];
+    const load = vi.fn<() => Promise<number | null>>();
+    load.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('lost')).mockResolvedValue(7);
+    expect(await readOnceForValue(one, 'truths', load)).toBeNull();
+    await expect(readOnceForValue(one, 'truths', load)).rejects.toThrow('lost');
+    expect(await readOnceForValue(one, 'truths', load)).toBe(7);
+    expect(await readOnceForValue(one, 'truths', load)).toBe(7);
+    expect(load).toHaveBeenCalledTimes(3);
+    await readOnceForValue(one, 'truths again', load);
+    await readOnceForValue(two, 'truths', load);
+    expect(load).toHaveBeenCalledTimes(5);
   });
 });
 

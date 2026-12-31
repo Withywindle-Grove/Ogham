@@ -42,6 +42,8 @@ export interface GmTownMapProps {
   people: readonly TownPerson[];
   /** On an expedition the party moves as one: no circle is a tap, and this takes it to the place shown. */
   moveParty: ((to: PackPlace) => Promise<boolean>) | null;
+  /** "Move all here" is not the filled button: the page shown has another (Start expedition on a road, M63; #2457). */
+  quietMove: boolean;
   /** The setting's common shops and services here, for their eyes in the lists (#2256). */
   common: readonly CommonOne[];
   regionalTables?: Record<string, unknown> | undefined;
@@ -56,7 +58,7 @@ export interface GmTownMapProps {
 export const KEY_EYE_LABEL = 'The names in the key shown to the players';
 const TOWN_ROW_UNREAD = { title: 'Couldn’t read this town.', why: 'Check your connection and try again.' };
 
-export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, common, regionalTables, onStart, explain, onRead, onChanged }: GmTownMapProps) {
+export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces, town, shown, people, moveParty, quietMove, common, regionalTables, onStart, explain, onRead, onChanged }: GmTownMapProps) {
   const picks = useTownPicks(user.id, campaignId, townId ?? '');
   const circles: TownCircles = { db, campaignId, people, picks, mayPick: () => moveParty === null, isOwn: () => false };
   const mover = useTownMover({ db, user, campaignId, picks, explain, onMoved: onChanged });
@@ -238,7 +240,7 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
         onClose={() => setListOpen(false)}
       />
     ),
-    moveHere: <MoveHere elsewhere={elsewhere} circles={circles} moving={mover.moving || partyMoving} onMove={(who, button) => shown && picked && void send(who, shown, button)} />,
+    moveHere: <MoveHere elsewhere={elsewhere} circles={circles} moving={mover.moving || partyMoving} quiet={quietMove} onMove={(who, button) => shown && picked && void send(who, shown, button)} />,
     /** For the lists of shops and services (TownTrade.tsx). */
     trade: {
       circles,

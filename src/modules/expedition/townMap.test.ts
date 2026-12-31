@@ -1,6 +1,6 @@
 // The lines of a town's key and the circles on its map (#2250). Invented names only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { CIRCLE_TAP, circleAt, circleSpots, linesFor, withFigures, type TownFigure } from './townMap.ts';
+import { CIRCLE_TAP, circleAt, circleSpots, linesFor, ringSize, withFigures, type TownFigure } from './townMap.ts';
 import type { TownName } from './townNames.ts';
 
 const name = (key: string, mapNumber: string | null, more: Partial<TownName> = {}): TownName => ({ key: `place:${key}`, name: key, mapNumber, inKey: true, listed: true, shop: false, service: false, common: false, ...more });
@@ -68,6 +68,16 @@ describe('the circles on the map', () => {
     expect(beside.get('a')!.y).toBeGreaterThan(200 + CIRCLE_TAP / 2);
   });
 
+  // Purpose (#2250): the printed number is small on a phone's picture, so its circle stands nearer; zoomed in, it stands off again.
+  it('stands nearer to its number on a small picture', () => {
+    const inn = [{ key: 'inn', x: 40, y: 50 }];
+    const phone = { width: 343, height: 229 };
+    const off = (scale: number, x = 0, y = 0) => circleSpots(at('inn', 'a'), inn, { scale, x, y }, phone, phone).get('a')!.x - (0.4 * phone.width * scale + x);
+    expect(off(1)).toBeLessThan(35);
+    expect(off(1)).toBeGreaterThan(CIRCLE_TAP / 2 + 5);
+    expect(off(3, -300, -200)).toBeCloseTo(CIRCLE_TAP / 2 + 24, 0);
+  });
+
   // Purpose: nobody is drawn for a place with no pin, for the town's own page, for a number out of the frame, or with no picture yet.
   it('draws no circle where there is no number to stand at', () => {
     const pins = [{ key: 'inn', x: 40, y: 50 }];
@@ -83,5 +93,23 @@ describe('the circles on the map', () => {
     expect(circleAt(spots, { x: 118, y: 100 })).toBe('b');
     expect(circleAt(spots, { x: 77, y: 100 })).toBeNull();
     expect(circleAt(new Map(), { x: 1, y: 1 })).toBeNull();
+  });
+
+  // Purpose (#2250): on a phone a circle's 44 px reach over its number's; there the tap means the nearer of the two.
+  it('leaves a tap nearer to the number to the number', () => {
+    const [spots, number] = [new Map([['a', { x: 134, y: 100 }]]), { x: 100, y: 100 }];
+    expect(circleAt(spots, { x: 115, y: 100 })).toBe('a');
+    expect(circleAt(spots, { x: 115, y: 100 }, number)).toBeNull();
+    expect(circleAt(spots, { x: 119, y: 100 }, number)).toBe('a');
+  });
+
+  // Purpose (#2250): the ring round a picked number ends before a circle's face (32 px) beside it, on a phone and on a tablet.
+  it('keeps the ring clear of the circle beside it', () => {
+    for (const width of [250, 343, 735]) {
+      const picture = { width, height: 400 };
+      const face = circleSpots(at('inn', 'a'), [{ key: 'inn', x: 40, y: 50 }], WHOLE, picture, picture).get('a')!.x - 0.4 * width - 16;
+      expect(ringSize(WHOLE, picture) / 2 + 2, `${width} px`).toBeLessThan(face);
+    }
+    expect(ringSize(WHOLE, { width: 735, height: 400 })).toBe(CIRCLE_TAP);
   });
 });
