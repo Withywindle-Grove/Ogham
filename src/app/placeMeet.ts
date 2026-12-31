@@ -6,13 +6,14 @@
 //   * the place's own pack entry adds its contents entries that have a stat block, its own pack's or a required pack's
 //     (`statBlockRef`, #2126), and the packs' people whose place it is (`locationId`), where no piece names them already;
 //   * the entries that name one creature are one to meet, with their sum and each one's hit points (#2010, `creaturesOf`),
-//     but for a group the pack marks apart, which is one of its own (#2096);
+//     but for a group the pack marks apart, which is one of its own (#2096), with its line's `note` where two rows would
+//     read the same (#2693);
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
 // And the card made from them (65-7 C): each picked piece's Detail row and the other side's name. All read on the GM's
 // device from the campaign's entries (bookReader), never sent.
 import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { countInLine, idsInFacts, shownLineFirst, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, noteInLine, shownLineFirst, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { creaturesNamed, creaturesOf } from '../modules/expedition/placeCreatures.ts';
 import { creatureLooksOf, creatureWordsOf, pieceFactOf } from '../modules/expedition/placeFromPack.ts';
@@ -28,6 +29,8 @@ export interface Meetable {
   name: string;
   /** How many, as the pack or the piece writes it ("3", "1d4"); null with none. */
   count: string | null;
+  /** The pack's words that tell it from a row of the same name and count, "at night" (ssc-8, #2693). The GM's alone, so never in `meet`; left out where no other row reads the same. */
+  note?: string;
   meet: MeetPiece;
   other: EncounterPiece;
 }
@@ -77,8 +80,8 @@ const names = (c: LineCreature, id: string, byRef: ByRef): boolean => c.entry !=
 
 /**
  * The place's `contents` line each piece was made from (by the piece's id, its place in the list), and the lines as the
- * pieces have them now: where the GM changed the piece's stat line, the line counts as the piece says, with no hit points
- * of its own. Two lines may read the same, so each goes to one piece, or to one for each part of a long appearance.
+ * pieces have them now: where the GM changed the piece's stat line, the line has the piece's count and note, and no hit
+ * points of its own. Two lines may read the same, so each goes to one piece, or to one for each part of a long appearance.
  */
 function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[], home: string | null, byRef: ByRef): { lineOf: ReadonlyMap<string, number>; lines: unknown[] } {
   const lines = [...contents];
@@ -123,7 +126,7 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[], h
       if (!isObject(line)) continue;
       taken.add(`${at}/${partOf(p, at)}`);
       lineOf.set(p.id, at);
-      if (!sameStatLine(p, line)) lines[at] = { ...line, count: countInLine(p.gm.statLine), hp: null };
+      if (!sameStatLine(p, line)) lines[at] = { ...line, count: countInLine(p.gm.statLine), note: noteInLine(p.gm.statLine), hp: null };
     }
   }
   return { lineOf, lines };
@@ -138,14 +141,14 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   const { byRef } = bookReader(read, place?.packId ?? null);
   const keyOf = oneOfEach();
   const found: Meetable[] = [];
-  const add = (kind: MeetKind, entry: AtHandEntry | null, id: string, count: string | null, piece: string | null, hp?: MeetPiece['hp'], keptId = id) => {
+  const add = (kind: MeetKind, entry: AtHandEntry | null, id: string, count: string | null, piece: string | null, hp?: MeetPiece['hp'], keptId = id, note?: string) => {
     const name = entry?.name.trim() ?? '';
     // A name no attached pack has (or one that is only its id) can't be met: there is no Detail row to show.
     if (!entry || !name || name === id) return;
     const ref = `${kind}/${keptId}`;
     const kept = keptCount(count);
     const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: keptId } : { npcId: id }), ...(kept !== undefined ? { count: kept } : {}), ...(hp && { hp }) };
-    found.push({ key: keyOf(piece && kind === 'statBlock' ? `${piece}:${ref}` : ref), name, count, meet, other: { kind, id: keptId, name, data: entry.data } });
+    found.push({ key: keyOf(piece && kind === 'statBlock' ? `${piece}:${ref}` : ref), name, count, ...(note && { note }), meet, other: { kind, id: keptId, name, data: entry.data } });
   };
   // A person, and a creature on a piece that no line of the place made: once each.
   const named = new Set<string>();
@@ -165,7 +168,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   const addCreatures = (c: Creatures, piece: string | null) => {
     if (met.has(c) || (c.group === null && typed.some((id) => names(c, id, byRef)))) return;
     met.add(c);
-    add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId);
+    add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId, c.note);
   };
   /** The line a person is met by, of all that name them here, whatever kind the GM gave it since (their sheet edits only one of kind person). */
   const personLine = (id: string) => shownLineFirst(pieces.filter((p) => !NEVER_MET.has(p.kind) && idsInFacts(p.gm).some((who) => who.kind === 'npc' && who.id === id)), shownBefore);
@@ -194,7 +197,8 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
       if (e.kind === 'npc' && e.packId === place.packId && text(e.data.locationId) === place.entryId) addNamed('npc', e.packEntryId, null, null);
     }
   }
-  return found;
+  // A note stands only where two rows would read the same (ssc-8).
+  return found.map(({ note, ...m }) => (note && found.some((other) => other.key !== m.key && other.name === m.name && other.count === m.count) ? { ...m, note } : m));
 }
 
 type Foe = BookFoe<{ name: string; data: Record<string, unknown> }>;

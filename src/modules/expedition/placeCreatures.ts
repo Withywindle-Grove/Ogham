@@ -32,6 +32,8 @@ export interface PlaceCreatures {
   /** The count, or the lines' counts summed; null when the one line gives none. */
   count: string | null;
   hp?: (number | null)[];
+  /** The one line's `note`, the GM's words that tell it from another group (#2693); left out with none, and for lines met as one. */
+  note?: string;
   /** Where its lines stand in `contents`. */
   lines: number[];
 }
@@ -39,9 +41,10 @@ export interface PlaceCreatures {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const words = (value: unknown): string | null => (typeof value === 'string' ? value.trim() || null : typeof value === 'number' && Number.isFinite(value) ? String(value) : null);
 
-interface Line extends Omit<PlaceCreatures, 'lines' | 'hp'> {
+interface Line extends Omit<PlaceCreatures, 'lines' | 'hp' | 'note'> {
   at: number;
   hp: number | null;
+  note: string | null;
 }
 
 /** How many a line adds to a sum: a whole number, or one with no count; null for dice, 0 and any other words (chp-4). */
@@ -61,6 +64,7 @@ function together(lines: readonly Line[]): PlaceCreatures {
     group: first.group,
     count: lines.length === 1 ? first.count : String(sum),
     ...(hp.some((n) => n !== null) ? { hp } : {}),
+    ...(lines.length === 1 && first.note !== null && { note: first.note }),
     lines: lines.map((line) => line.at),
   };
 }
@@ -81,7 +85,7 @@ export function creaturesOf(contents: unknown): PlaceCreatures[] {
     const mark = typeof raw.id === 'string' ? raw.id.trim() : '';
     const group = MARK_ID.test(mark) && !groups.has(mark) ? mark : null;
     if (group !== null) groups.add(group);
-    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, count: words(raw.count), hp: contentsHpOf(raw) };
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
     const key = JSON.stringify([line.pack, line.id, line.ownId]);
     const joins = group === null && addsUp(line.count) !== null;
     const beside = joins ? summed.get(key) : undefined;

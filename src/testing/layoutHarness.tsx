@@ -3518,13 +3518,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       // eels two groups that the pack marks apart, of one size. `messy`: 31 crabs, each with its number. `mixed` (chp-3,
       // chp-4): the second crab entry has no number, and a third is a dice count with its own.
       const ownHp = new URLSearchParams(window.location.search).get('ownHp');
+      // &groupNotes=1|long|said with &ownHp (#2693; 108-3, 108-3b): each group of eels has a note that tells it from the other;
+      // `said`: and the eel has words of its own.
+      const groupNotes = new URLSearchParams(window.location.search).get('groupNotes');
+      const notes = groupNotes === 'long' ? ['by day, under the jetty', 'at night, in the flooded hold when the tide is out'] : ['by day', 'at night'];
       Object.assign(spots[1]!, {
         contents: [
           { statBlockId: 'reed-ferryman', count: messy ? 999 : 3, appearance: 'Three men sleep under the sailcloth, a boat hook beside them.' },
           { statBlockId: 'reed-mud-crab', count: ownHp ? 1 : 4, appearance: 'Black water to the knee. Something moves in it.', ...(ownHp && { hp: 9 }) },
           ...(ownHp ? [{ statBlockId: 'reed-mud-crab', count: ownHp === 'messy' ? 30 : 2, ...(ownHp !== 'mixed' && { hp: ownHp === 'messy' ? 104 : 4 }) }] : []),
           ...(ownHp === 'mixed' ? [{ statBlockId: 'reed-mud-crab', count: '1d4', hp: 6 }] : []),
-          ...(ownHp ? ['by-day', 'by-night'].map((id) => ({ id, statBlockId: 'reed-eel', count: 2 })) : [{ statBlockId: 'reed-eel', count: 1 }]),
+          ...(ownHp ? ['by-day', 'by-night'].map((id, i) => ({ id, statBlockId: 'reed-eel', count: 2, ...(groupNotes && { note: notes[i] }) })) : [{ statBlockId: 'reed-eel', count: 1 }]),
           ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
         ],
         // The book as the pieces say it, then lines no piece says: the fold keeps every block whole (bk-1), over its rows.
@@ -3555,7 +3559,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       for (const [kind, id, name, data] of [
         ['statBlock', 'reed-ferryman', messy ? longFerry : 'Ferryman', level('1', '9', '1d6', 'Boat hook (+0, 1d6)', '40', '7')],
         ['statBlock', 'reed-mud-crab', 'Mud crab', level('1', '8', '1d8', 'Pinch (+0, 1d4)', '20', '6')],
-        ['statBlock', 'reed-eel', 'Eel', level('2', '7', '2d8', 'Bite (+1, 1d6)', '30', '8')],
+        ['statBlock', 'reed-eel', 'Eel', { ...level('2', '7', '2d8', 'Bite (+1, 1d6)', '30', '8'), ...(groupNotes === 'said' && { description: 'A long grey fish with teeth like needles.' }) }],
         ['statBlock', 'reed-old-harl-stats', 'Old Harl', level('2', '8', '2d6', 'Boat hook (+1, 1d6)', '40', '9')],
         ['item', 'reed-lamp-oil', 'Lamp oil', { description: 'One flask fills a lantern once. Thrown and lit, it burns where it lands.' }],
         ['item', 'reed-bronze-ring', 'Bronze ring', { description: 'A plain band of old bronze.' }],

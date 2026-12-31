@@ -244,6 +244,35 @@ describe('two groups of one creature at a place (#2096)', () => {
     expect(new Set(found.map((m) => m.key)).size).toBe(2);
   });
 
+  // Purpose (108-3, #2693): where two groups would read the same, each has its line's note, so the GM knows which is which.
+  // The note is for the GM's list alone: nothing of what an encounter is given holds it.
+  it('gives each of two alike groups its note, and the encounter none', () => {
+    const found = meetablesAt([], at([crabs({ id: 'by-day', count: 2, note: 'by day' }), crabs({ id: 'by-night', count: 2, note: 'at night' })]), read);
+    expect(found.map((m) => [m.name, m.count, m.note])).toEqual([['Mud crab', '2', 'by day'], ['Mud crab', '2', 'at night']]);
+    expect(JSON.stringify(found.map((m) => [m.meet, m.other]))).not.toMatch(/by day|at night/);
+  });
+
+  // Purpose (ssc-8, #2693): a row that no other reads like has no note, whatever its line says, a group of another count
+  // included; nor has a group whose line has none, while its twin's stands; nor have lines met as one, whose notes speak of
+  // a part of them.
+  it('gives no note to a row that reads like no other, to a line with none, and to lines met as one', () => {
+    const notes = (...contents: unknown[]) => meetablesAt([], at(contents), read).map((m) => m.note);
+    expect(notes(crabs({ id: 'by-day', count: 2, note: 'by day' }), crabs({ id: 'by-night', count: 3, note: 'at night' }))).toEqual([undefined, undefined]);
+    expect(notes(crabs({ id: 'by-day', count: 2, note: 'by day' }), { statBlockId: 'reed-ferryman', count: 1, note: 'asleep' })).toEqual([undefined, undefined]);
+    expect(notes(crabs({ id: 'by-day', count: 2 }), crabs({ id: 'by-night', count: 2, note: 'at night' }))).toEqual([undefined, 'at night']);
+    expect(notes(crabs({ count: 1, note: 'on the bar' }), crabs({ id: 'by-night', count: 2, note: 'at night' }), crabs({ count: 1 }))).toEqual([undefined, 'at night']);
+  });
+
+  // Purpose (#2693): where the groups are pieces and the GM changed one's stat line, its note is the GM's, not the pack's.
+  it('takes the note from the piece where the GM changed it', () => {
+    const made = (statLine: string, text: string) => ({ ...piece('person', statLine), text });
+    const contents = [crabs({ id: 'by-day', count: 2, note: 'by day', appearance: 'Claws.' }), crabs({ id: 'by-night', count: 2, note: 'at night', appearance: 'Eyes.' })];
+    const notes = (night: string) => meetablesAt([made('mud-crab ×2 (by day)', 'Claws.'), made(night, 'Eyes.')], at(contents), read).map((m) => [m.count, m.note]);
+    expect(notes('mud-crab ×2 (at night)')).toEqual([['2', 'by day'], ['2', 'at night']]);
+    expect(notes('mud-crab ×2 (at dusk (or later))')).toEqual([['2', 'by day'], ['2', 'at dusk (or later)']]);
+    expect(notes('mud-crab ×2')).toEqual([['2', 'by day'], ['2', undefined]]);
+  });
+
   // Purpose: with an appearance on each line the groups are pieces of the place, and Location still lists both, in the
   // pieces' order, each with its own line's number: two groups may have the same words and the same count.
   it('lists each marked group when they are pieces of the place', () => {
