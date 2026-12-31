@@ -207,8 +207,10 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
     const row = filled[`abilityModifiers.${key}`];
     say(`abilityModifiers.${key}`, scores[key] === undefined ? '' : scoreModifier(rulesSets, row)?.shown);
     for (const [column, value] of Object.entries(isRecord(row) ? row : {})) {
-      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, (column === 'literacy' && ownLiteracy) || columnFigure(value, kinds[column]));
+      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, columnFigure(value, kinds[column]));
     }
+    // The class's own literacy, whatever the score or with none set, for each score whose table gives a literacy.
+    if (ownLiteracy && rulesSets.some(({ abilityModifiers: tables }) => isRecord(tables) && Array.isArray(tables[key]) && tables[key].some((line) => isRecord(line) && 'literacy' in line))) say(`abilityModifiers.${key}.literacy`, ownLiteracy);
   }
   // A literacy that the layout has a field for reads as that field does on the sheet: a word typed by hand stays.
   for (const { key, fill } of fieldDefs) if (fill && isLiteracyFill(fill)) say(fill.trim(), String(values[key] ?? ''));

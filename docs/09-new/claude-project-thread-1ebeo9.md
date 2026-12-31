@@ -1,1 +1,1 @@
-- 2026-12-31 — [sheet] The printed sheet's box for a score's literacy has the word of the sheet's own literacy field: the class's own while it holds, then the score's; a word typed by hand or saved stays (#2753, technical, Claude's) — the paper said "reads" for a class that cannot.
+- 2026-12-31 — [sheet] The printed sheet's box for a score's literacy has the word of the sheet's own literacy field: the class's own while it holds, then the score's; a word typed by hand or saved stays (#2753) — the paper said "reads" for a class that cannot.

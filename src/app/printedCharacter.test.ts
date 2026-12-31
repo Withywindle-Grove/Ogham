@@ -38,7 +38,7 @@ const sheetPack = (packs: CampaignPack[], entries: CampaignEntry[]) => printedSh
 const READS = 'abilityModifiers.WIT.literacy';
 
 /** A character of an invented setting, with the literacy that the paper has and the one that the screen shows. */
-function literacyOf(over: { level?: number; WIT?: number; classId?: string; saved?: string; edited?: string[]; field?: boolean } = {}) {
+function literacyOf(over: { level?: number; WIT?: number | null;classId?: string; saved?: string; edited?: string[]; field?: boolean } = {}) {
   const setting = settingOfEntries([
     entryOf('rulesSet', {
       id: 'fen-rules',
@@ -65,7 +65,7 @@ function literacyOf(over: { level?: number; WIT?: number; classId?: string; save
     spellBook: [],
     editedFields: over.edited ?? [],
     portraitAssetId: null,
-    fields: { WIT: over.WIT ?? 14, ...(over.saved === undefined ? {} : { reading: over.saved }) },
+    fields: { ...(over.WIT === null ? {} : { WIT: over.WIT ?? 14 }),...(over.saved === undefined ? {} : { reading: over.saved }) },
   };
   const { figures } = printedCharacter({ character, fieldDefs, company: '', setting, play: { prepared: [], spellsCast: {},acOverride: null }, lines: [], mode: 'none', treasureSwitch: null, purse: null, litLineId: null, notes: [] });
   return { paper: figures[READS], screen: characterFigures(setting, character, fieldDefs).values.reading };
@@ -94,6 +94,12 @@ describe('the literacy on the paper', () => {
   it("is the class's own where the layout has no field for it", () => {
     expect(literacyOf({ field: false }).paper).toBe('Cannot read');
     expect(literacyOf({ field: false, level: 2 }).paper).toBe('Reads and writes');
+  });
+
+  // Purpose: the class's own does not wait for the score: with none set, the box still has it, and another class's is empty.
+  it("is the class's own also with no score set", () => {
+    expect(literacyOf({ field: false, WIT: null }).paper).toBe('Cannot read');
+    expect(literacyOf({ field: false, WIT: null, classId: 'lantern-warden' }).paper).toBeUndefined();
   });
 });
 
