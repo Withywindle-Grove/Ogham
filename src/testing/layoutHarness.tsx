@@ -2271,6 +2271,21 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     more(kit, { items: [...(kit.data as { items: unknown[] }).items, { itemId: 'bog-iron-coat', qty: 1 }] });
     more(entryOf('class', 'reed-witch'), { armourAllowed: { types: [], note: 'Iron drowns the whisper.' } });
   }
+  // With &page122=<states, by commas> (page 122; #2611, #2678, #2679): lifespan: the stone kin have a lifespan with dice,
+  // and their height two ways, so Details has four tiles; ageless: a lifespan in a word; rare: a word on two classes;
+  // two: the stone kin have two classes; several: the optional rule for more than one class is on.
+  const page122 = (new URLSearchParams(window.location.search).get('page122') ?? '').split(',');
+  const stone = entryOf('race', 'stone-kin');
+  const usual = (stone.data as { usual: Record<string, unknown> }).usual;
+  if (page122.includes('lifespan')) more(stone, { lifespan: '80 + 2d20 years', usual: { ...usual, lifespan: { base: 80, dice: '2d20', unit: 'years' }, height: { variants: [{ label: 'Tall', base: 64, dice: '2d6' }, { label: 'Short', base: 60, dice: '2d6' }], unit: 'in' } } });
+  if (page122.includes('ageless')) more(stone, { lifespan: 'Immortal' });
+  if (page122.includes('rare')) more(stone, { byOption: undefined, classMaxLevels: { 'lantern-warden': 8, 'reed-witch': { maxLevel: 6, word: 'Rare' }, 'marsh-chaplain': { word: 'Occasional' }, 'fen-cantor': { maxLevel: 5, soft: true } } });
+  if (page122.includes('two')) more(stone, { twoClasses: true });
+  if (page122.includes('several') && fullPack) {
+    const rule = { id: 'fen-two-trades', name: 'Two trades', default: 'off', severalClasses: true, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] };
+    world.tables.library_entries.push({ id: 'entry-full-option-fen-two-trades', pack_id: 'pack-fen-full', kind: 'option', pack_entry_id: rule.id, name: rule.name, data: rule });
+    fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-two-trades': 'on' };
+  }
   // With &ownFields=1|long (#2399, #2483; layoutOwnFields.ts): the campaign asks more of its own on Who they are.
   const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
   const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;

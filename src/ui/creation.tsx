@@ -48,6 +48,8 @@ export { BookTable };
 export interface FitPart {
   text: string;
   strong?: boolean;
+  /** The book's word on a pair of kindred and class ("Rare"; lrs-4): in ink, on a line of its own. */
+  word?: boolean;
   /** A warning (plan final drafts A4): the warning sign and the words, bold in the warning colour, on a line of its own. */
   warn?: boolean;
 }
@@ -92,12 +94,33 @@ export function BookType({ children, popUps = false }: { children: ReactNode; po
   return popUps ? <BookPopUpScope.Provider value>{host}</BookPopUpScope.Provider> : host;
 }
 
+/** What a leave saves first, given by the screen that holds it (`LeaveKeeps`): false when it could not, already said. */
+type KeepOnLeave = () => Promise<boolean>;
+const KeepOnLeaveContext = createContext<(keep: KeepOnLeave) => () => void>(() => () => {});
+
+/** While on screen, `keep` runs before creation is left (#2653): Save and leave waits for it, an item of the app's menu doesn't. */
+export function LeaveKeeps({ keep }: { keep: KeepOnLeave }) {
+  const give = useContext(KeepOnLeaveContext);
+  useEffect(() => give(keep), [give, keep]);
+  return null;
+}
+
 export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () => void; menu?: ReactNode; children: ReactNode }) {
   // "Save and leave" while any step claims something is kept (a draft, or picks on this device); else "Leave". One
   // item, never both (final draft 9).
   const [claims, setClaims] = useState(0);
   const [backWord, setBackWord] = useState<string | null>(null);
   const away = useRef(false);
+  const keeps = useRef<KeepOnLeave | null>(null);
+  const keeping = useRef(false);
+  // A save that failed was said once: the next Save and leave tries again, and leaves either way.
+  const saidOnce = useRef(false);
+  const giveKeep = useCallback((keep: KeepOnLeave) => {
+    keeps.current = keep;
+    return () => {
+      if (keeps.current === keep) keeps.current = null;
+    };
+  }, []);
   const claim = useCallback((on: boolean) => {
     if (!on) return () => {};
     setClaims((n) => n + 1);
@@ -116,12 +139,27 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
   const leave = () => {
     if (away.current) {
       away.current = false;
+      if (!keeping.current) void keeps.current?.().catch(() => false);
       return;
     }
-    onLeave();
+    if (keeping.current) return;
+    if (!keeps.current) return onLeave();
+    keeping.current = true;
+    void keeps
+      .current()
+      .catch(() => false)
+      .then((kept) => {
+        const go = kept || saidOnce.current;
+        saidOnce.current = !go;
+        if (go) onLeave();
+      })
+      .finally(() => {
+        keeping.current = false;
+      });
   };
   return (
     <LeaveContext.Provider value={leave}>
+      <KeepOnLeaveContext.Provider value={giveKeep}>
       <MenuContext.Provider value={{ items: menu, leaveElsewhere }}>
       <LeaveWordContext.Provider value={{ word: claims > 0 ? 'Save and leave' : 'Leave', claim }}>
         <BackWordContext.Provider value={{ word: backWord, setWord: setBackWord }}>
@@ -132,6 +170,7 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
         </BackWordContext.Provider>
       </LeaveWordContext.Provider>
       </MenuContext.Provider>
+      </KeepOnLeaveContext.Provider>
     </LeaveContext.Provider>
   );
 }
@@ -686,6 +725,10 @@ export function FitLine({ parts }: { parts: FitPart[] }) {
         p.warn ? (
           <span key={n} className="pick-row__warn">
             <WarningLine>{p.text}</WarningLine>
+          </span>
+        ) : p.word ? (
+          <span key={n} className="pick-row__word">
+            {p.text}
           </span>
         ) : p.strong ? (
           <strong key={n}>{p.text}</strong>
@@ -2854,10 +2897,13 @@ function rollAction(roll: string | undefined): ReactNode {
   );
 }
 
-/** Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). */
-export function DetailTiles({ label, children }: { label?: string; children: ReactNode }) {
+/**
+ * Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). `four`: the Body
+ * group's four in one row on a tablet, two and two on one held upright (page 122, 122-1).
+ */
+export function DetailTiles({ label, four = false, children }: { label?: string; four?: boolean; children: ReactNode }) {
   return (
-    <div className="detail-tiles" {...(label ? { role: 'group', 'aria-label': label } : {})}>
+    <div className={`detail-tiles${four ? ' detail-tiles--four' : ''}`} {...(label ? { role: 'group', 'aria-label': label } : {})}>
       {children}
     </div>
   );

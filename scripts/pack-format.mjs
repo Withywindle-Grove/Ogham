@@ -385,6 +385,25 @@ function kindredGrantNotes(file) {
   return notes;
 }
 
+/**
+ * What creation reads beside a kindred's class limits (page 122): a kindred of two classes, the optional rule for more
+ * than one class, each true or false, and a usual lifespan, kept in years.
+ */
+function secondClassAndLifespanNotes(file) {
+  const flag = (where, key, value) => (value === undefined || typeof value === 'boolean' ? [] : [`${where}: ${key} should be true or false, not ${JSON.stringify(value)}; it is left out.`]);
+  return [
+    ...entriesOf(file, 'races').flatMap((race) => {
+      const where = `races: "${label(race)}"`;
+      const usual = isObject(race.usual) ? race.usual.lifespan : undefined;
+      return [
+        ...flag(where, 'twoClasses', race.twoClasses),
+        ...(usual === undefined || (isObject(usual) && usual.unit === 'years') ? [] : [`${where}: usual.lifespan should be { base, dice?, times?, "unit": "years" }, as usual.age; a lifespan with no dice is words alone, in lifespan.`]),
+      ];
+    }),
+    ...entriesOf(file, 'options').flatMap((option) => flag(`options: "${label(option)}"`, 'severalClasses', option.severalClasses)),
+  ];
+}
+
 const KINDRED_TABLE_KEYS = ['names', 'trinket', 'details', 'growth'];
 
 /**
@@ -427,7 +446,7 @@ function kindredTableNotes(file) {
         if (short > 0) notes.push(`${where}: ${at} "${id}": ${short} row${short === 1 ? '' : 's'} without one cell per column (${table.columns.length}); the Name roll taps a cell in each column.`);
       }
     }
-    for (const key of ['age', 'height', 'weight']) {
+    for (const key of ['age', 'lifespan', 'height', 'weight']) {
       if (race[key] !== undefined && !isText(race[key])) notes.push(`${where}: ${key} should be words with the dice ("2d6 × 10 years"); the Details step shows it beside the box.`);
     }
   }
@@ -904,6 +923,8 @@ export function formatNotes(file) {
   notes.push(...todayShapeNotes(file, USES_PER), ...monsterOverlayNotes(file));
   // A place's rule kept for the GM (pf-12d), an encounter check's name (rp-6), a coin's unitName and pluralName (pf-17).
   notes.push(...ruledFieldNotes(file), ...thingNotes(file), ...thingReferenceNotes([file]));
+  // A kindred of two classes, the rule for more than one, a usual lifespan (page 122; #2611, #2679).
+  notes.push(...secondClassAndLifespanNotes(file));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
   notes.push(...dungeonTurnNotes(file), ...weatherRowIconNotes(file));
   notes.push(...dungeonMapNotes(file));

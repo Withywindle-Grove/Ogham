@@ -1,7 +1,7 @@
 // The one option reader (of-3, of-9, of-10), on invented entries: always runs (the real packs are checked in
 // optionsAudit.realPacks.test.ts, locally).
 import { describe, expect, it } from 'vitest';
-import { applyByOption, byOptionKeyOn, entriesInPlay, fieldForCharacter, fieldsAddedBy, fieldsFor, fieldsInPlay, fieldsOff, fieldsOffFor, mergeOver, optionGate, optionSpecOn, packChoiceKey, specOptions, specParts } from './optionGate.ts';
+import { applyByOption, byOptionKeyOn, entriesInPlay, fieldForCharacter, fieldsAddedBy, fieldsFor, fieldsInPlay, fieldsOff, fieldsOffFor, fieldUnsure, mergeOver, optionGate, optionSpecOn, packChoiceKey, specOptions, specParts } from './optionGate.ts';
 import { entryOptionOn, resolveRules } from './options.ts';
 
 describe('optionSpecOn: one way to read an option spec', () => {
@@ -175,6 +175,17 @@ describe('fields for some classes or kindreds (cs-3, forClasses, forRaces)', () 
     expect(fieldForCharacter(gate, { classRef: null, raceRef: null })).toBe(true);
     expect(fieldForCharacter(gate, null)).toBe(true);
     expect(fieldForCharacter({ classes: [], races: ['stone-kin'] }, { classRef: 'reed-witch', raceRef: 'bog-folk' })).toBe(false);
+  });
+
+  // Purpose (#2658): a field of some classes or kindreds is unsure while theirs isn't known, and never else.
+  it('says when nothing tells yet whether a field is the character’s', () => {
+    const warden = { classes: ['lantern-warden'], races: [] };
+    const stone = { classes: [], races: ['stone-kin'] };
+    expect(fieldUnsure(warden, { classRef: null, raceRef: 'stone-kin' })).toBe(true);
+    expect(fieldUnsure(warden, { classRef: 'lantern-warden', raceRef: null })).toBe(false);
+    expect(fieldUnsure(stone, { classRef: 'lantern-warden', raceRef: null })).toBe(true);
+    expect(fieldUnsure(stone, { classRef: null, raceRef: 'stone-kin' })).toBe(false);
+    expect(fieldUnsure(undefined, { classRef: null, raceRef: null })).toBe(false);
   });
 
   // Purpose (cl-6): a character with a class and no kindred (a plain class where the class is the race) matches no
