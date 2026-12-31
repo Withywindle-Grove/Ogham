@@ -251,6 +251,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'tick_campaign', timing: 'after' },
       // M2 of the Scene build (#1665): a part split off a magic item's line is the same item (it writes only magic_items).
       { name: 'tie_magic_split', timing: 'after' },
+      // #2280: the town's part of a hide or a tell, for asks and trades; after log_change and names_follow, whose line of the hide it reads.
+      { name: 'town_names_follow', timing: 'after' },
     ]);
     expect((await world.playerA.db.rpc('inventory_line_triggers')).error).not.toBeNull();
   });
