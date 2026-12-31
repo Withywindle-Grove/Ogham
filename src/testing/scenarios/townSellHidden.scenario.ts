@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import { tellItem, untellItem } from '../../modules/inventory/inventory.ts';
 import { sellInShop } from '../../modules/requests/townSell.ts';
 import { setShopBuying } from '../../modules/requests/townShops.ts';
-import { carrierOf, LENS_WORDS, sentences, STALL, type Buying } from './buying.ts';
+import { carrierOf, LENS_WORDS, LONG_NAME, sentences, STALL, type Buying } from './buying.ts';
 import { go } from './inTown.ts';
 import { allOf as townReads, FORGE, giveTo, packsRead, undo } from './orders.ts';
 import { leaksIn, newestLine, partsOf, readText,type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -115,6 +115,26 @@ export const scenarios: Scenario[] = [
       expect([await sales('playerA'), await asked()], `the hide undone (${ctx.side})`).toEqual([before, ['Lens of far fens', 'Odd stone']]);
     },
   })),
+  {
+    says: 'a thing whose true name is longer than a line of the log holds, told, sold, given back and hidden again: its player reads no part of the name in the log (L7)',
+    mirrors: { rule: 'private.town_names_follow in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await toSell(ctx);
+      const horn = await carries(ctx, m, 'long-horn');
+      const line = { id: horn, carrier: carrierOf(m.h.wren) };
+      await ctx.as('gm', tellItem, { line, fact: 'everything' });
+      const ask = await askToSell(ctx, m, horn);
+      await name(ctx, m, ask, { heron: 7 });
+      expect(await takeOffer(ctx, 'playerA', m, ask, { heron: 7 }), ctx.side).toMatchObject({ sold: true });
+      expect(await undoSale(ctx, 'playerA', m, horn), ctx.side).toBeNull();
+      const start = LONG_NAME.slice(0, 40);
+      const read = async () => leaksIn((await allOf(ctx, 'playerA', m)).join('') + (await sentences(ctx, 'playerA', m)).join(' '), [start]);
+      expect(await read(), `told (${ctx.side})`).toEqual([start]);
+      await ctx.as('gm', untellItem, { line, fact: 'everything' });
+      expect(await read(), `hidden again (${ctx.side})`).toEqual([]);
+      expect((await sentences(ctx, 'gm', m)).some((s) => s.includes(start) && /sold/i.test(s)), `the GM (${ctx.side})`).toBe(true);
+    },
+  },
   {
     says: 'nothing another player reads changes when a player sells, asks, is answered, takes the price or keeps the thing, by any Undo of it, or by what is refused, in the same shop too: no coin, no line, no ask and no notice; the pack itself, which every player may open, has the thing no more (L8)',
     mirrors: mirrors('private.do_sale, private.log_audience_requests, private.shop_sales_read'),

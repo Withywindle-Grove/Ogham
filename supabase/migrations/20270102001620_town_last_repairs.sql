@@ -515,7 +515,9 @@ create function private.town_names_follow() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   reverting uuid := nullif(current_setting('grimoire.reverting', true), '')::uuid;
-  pattern text := private.names_pattern(old.name, old.item_data, new.name);
+  -- A line of a trade holds the name plain and cut at 120 letters, so that form is looked for too.
+  pattern text := nullif(concat_ws('|', private.names_pattern(old.name, old.item_data, new.name),
+    private.names_pattern(left(private.plain_link_text(old.name), 120), null, left(private.plain_link_text(new.name), 120))), '');
   this_event uuid;
   after_seq bigint;
 begin

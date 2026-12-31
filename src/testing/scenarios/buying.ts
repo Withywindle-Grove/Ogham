@@ -19,6 +19,8 @@ import { eye, SMITHY, TOWN, type Market } from './stiltMarket.ts';
 export const STALL: TownPlaceRef = { key: commonShop('general'), name: 'General goods', group: 'shop' };
 /** What the unidentified thing is, and the name of the condition that the pack keeps for the GM. */
 export const LENS_WORDS = ['Lens of far fens', 'It sees the far fens', 'Rook-claimed'];
+/** A true name longer than the 120 letters that a line of a trade holds. */
+export const LONG_NAME = `Horn of the ${'low and lonely '.repeat(9)}marsh`;
 
 const thing = (id: string, name: string, value: unknown, extra: Row = {}): Row => ({ id, name, category: 'gear', availability: { chance: 'always' }, ...(value === undefined ? {} : { value }), ...extra });
 const ITEMS: Row[] = [
@@ -29,6 +31,7 @@ const ITEMS: Row[] = [
   thing('sack', 'Eelskin sack', { heron: 1 }, { capacityCoins: 100 }),
   thing('knife', 'Gutting knife', { heron: 4 }),
   thing('far-lens', 'Lens of far fens', { heron: 90 }, { startsUnidentified: true, appearsAs: 'Cloudy lens', description: 'It sees the far fens.' }),
+  thing('long-horn', LONG_NAME, { heron: 9 }, { startsUnidentified: true, appearsAs: 'Dented horn' }),
   thing('skiff', 'Reed skiff', { from: { heron: 2 }, to: { heron: 9 } }),
   thing('mending', 'Net mending', 'by the job'),
   thing('pearl', 'River pearl', { crown: 3 }, { gmOnly: ['value'] }),

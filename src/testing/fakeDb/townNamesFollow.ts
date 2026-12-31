@@ -6,6 +6,7 @@
 // mirrors: private.town_names_follow from 20270102001620_town_last_repairs.sql
 // mirrors: private.name_line_hidden from 20270102001620_town_last_repairs.sql
 import { eventUndone, linesAbsorbing } from './hiddenLines.ts';
+import { playerLinkText } from './playerLinks.ts';
 
 type Row = Record<string, unknown>;
 
@@ -19,6 +20,8 @@ export function asksFollow(tables: { events: Row[]; requests: Row[] }, line: Row
 
 const TRADES = ['purses', 'requests', 'town_left_items', 'inventory_lines'];
 const nameIn = (snap: unknown) => ((snap as Row | null)?.name as string | undefined) ?? null;
+/** A name as a line of a trade holds it: plain, and cut at 120 letters. */
+const saidOf = (name: string | null) => playerLinkText(name ?? '', []).slice(0, 120).trim();
 
 /** Whether a line of a town's trade holds a name of its item that a hide, or the Undo of a tell, keeps from the players. */
 export function tradeLineHidden(tables: { events: Row[]; requests: Row[] }, event: Row): boolean {
@@ -29,7 +32,7 @@ export function tradeLineHidden(tables: { events: Row[]; requests: Row[] }, even
     if (u.campaign_id !== event.campaign_id || u.target_table !== 'inventory_lines' || Number(u.seq) < Number(event.seq) || eventUndone(events, u.id)) return false;
     const told = u.reverts_event_id != null && events.find((o) => o.id === u.reverts_event_id && ['inventory.tell', 'inventory.reveal'].includes(String(o.type)));
     const name = nameIn(u.before);
-    return (u.type === 'inventory.untell' || (!!told && Number(told.seq) < Number(event.seq))) && !!name && name !== nameIn(u.after) && text.includes(name);
+    return (u.type === 'inventory.untell' || (!!told && Number(told.seq) < Number(event.seq))) && !!name && name !== nameIn(u.after) && (text.includes(name) || (saidOf(name) !== saidOf(nameIn(u.after)) && text.includes(saidOf(name))));
   });
   if (hidden.length === 0) return false;
   const leftItem = (e: Row) => ((e.after as Row | null)?.left_item_id ?? (e.before as Row | null)?.left_item_id) as unknown;
