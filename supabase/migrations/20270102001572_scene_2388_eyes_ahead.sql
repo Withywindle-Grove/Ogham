@@ -6,7 +6,7 @@
 --   2. public.ready_place_row (new; place.readyRow, place.unreadyRow) and public.place_rows_ready (new; the eyes), the GM's.
 --   3. private.show_rows_ahead (new), a trigger on public.group_places: at an arrival, however it is made, the rows that wait
 --      become rows of public.place_row_shows, their words copied from the pack then, and the hidden ways they describe are
---      shown. A row the pack no longer has is passed over; nothing here stops an arrival.
+--      shown. A row the pack no longer has is passed over; only a deadlock stops an arrival.
 --   4. private.take_rows_ahead_back (new), a trigger on the same table: an Undo of the arrival takes the rows that it showed
 --      from the players, and they wait again.
 --   5. private.put_place_rows_aside replaced, from its only text: a group number that empties leaves nothing waiting.
@@ -316,7 +316,10 @@ begin
         perform set_config('grimoire.rows_ahead', '', true);
       end if;
       update public.place_rows_ahead a set waiting = false, arrival_id = new.id, show_id = made where a.id = ahead.id;
-    exception when others then
+    -- A deadlock is no fault of the row: it stops the whole call, which is then asked again.
+    exception when deadlock_detected then
+      raise;
+    when others then
       -- The pack no longer has the row, or it can't be shown now: it goes on waiting, and the arrival stands.
       raise warning 'A row read ahead was not shown at the arrival: %', sqlerrm;
       continue;
@@ -324,7 +327,9 @@ begin
     if ahead.table_row is null then
       begin
         perform private.show_ways_of_row(new.campaign_id, here.pack_id, entry_now, ahead.row_id);
-      exception when others then
+      exception when deadlock_detected then
+        raise;
+      when others then
         -- The words stand; the GM shows the way by the eye.
         raise warning 'The way of a row read ahead was not shown at the arrival: %', sqlerrm;
       end;

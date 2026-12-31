@@ -11,7 +11,7 @@ export const scenarios: Scenario[] = [
     // item from the loft; each Undo takes back its own alone. The players read the stick as what it appears to be, and
     // their lines of the sends name no place.
     says: 'a thing that nobody holds is given twice with no row, each give undone by itself, and players read neither its true name nor the place',
-    mirrors: { rule: 'public.give_find with no rows in supabase/migrations/20261226021638_scene_2113_sent_items_written_down.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'public.give_find with no rows in supabase/migrations/20270102001570_items_2285_found_look.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await atTheLoft(ctx);
       const campaignId = m.campaign.id;

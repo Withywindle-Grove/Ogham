@@ -186,6 +186,17 @@ export const scenarios: Scenario[] = [
       expect(await maps(), `the map is up at the den (${ctx.side})`).toHaveLength(1);
       expect((await raw(ctx, m, 'playerA')).filter((r) => r.route_id === null), `the den shown (${ctx.side})`).toEqual([]);
       expect(readText(await raw(ctx, m, 'playerA')), `the den shown (${ctx.side})`).not.toContain(String(SPOT['rm-den']![0]));
+
+      // Back at the camp, the den is the far end of a way of the list, and still has no spot there.
+      await goTo('rm-camp', 'Eel camp');
+      const camp = await placeOf(ctx, m, 'rm-camp');
+      const [at] = await ctx.stored('places', { id: camp.id });
+      await ctx.as('gm', setPlaceMap, { campaignId: m.campaign.id, place: { id: camp.id, version: Number(at!.version) }, assetId: m.assetId });
+      await showHere(ctx, m);
+      const listed = await spots(ctx, m);
+      expect(listed['to-hut'], `the ways have their spots again (${ctx.side})`).toEqual(SPOT['rm-hut']);
+      expect(listed['to-den'], `the way to the den (${ctx.side})`).toBeUndefined();
+      expect(readText(await raw(ctx, m, 'playerA')), `the way to the den (${ctx.side})`).not.toContain(String(SPOT['rm-den']![0]));
     },
   },
   {

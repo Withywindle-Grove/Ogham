@@ -58,6 +58,12 @@ language sql stable security definer set search_path = '' as $$
     order by pin.at
     limit 1
   ) spot
+  -- No spot, the place's own or a way's far end, where the pack keeps for the GM what that place lies in: its spot on this
+  -- map would tell it (hard rule 5).
+  where not exists (
+    select 1 from public.library_entries e join public.library_entry_secrets es on es.id = e.id
+    where e.pack_id = s.pack_id and e.kind = 'location' and es.data ? 'parentId'
+      and e.pack_entry_id in (far.named, (select n.pack_entry_id from private.location_now(s.pack_id, far.named) n)))
   order by s.group_number, far.route_id nulls first;
 $$;
 revoke execute on function public.map_ways_for_players(uuid, uuid) from public, anon;

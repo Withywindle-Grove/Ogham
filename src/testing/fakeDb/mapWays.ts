@@ -29,7 +29,9 @@ export function mapWays(tables: Tables, { shownMaps, waysOn, currentVisit, entry
       const here = map && tables.places.find((p) => p.id === currentVisit(campaign, Number(shown.group_number))?.place_id && p.pack_id === map.pack_id && !p.undone);
       const pins = map && wholeOf(map).pins;
       if (!map || !here || !Array.isArray(pins)) return [];
-      const pinOf = (named: unknown) => (pins as (Row | null)[]).find((p) => !!p && [named, entryNow(map.pack_id, named)].includes(idOf(p.locationId)) && onPicture(p.x) && onPicture(p.y));
+      // No spot where the pack keeps for the GM what the place lies in.
+      const keptIn = (named: unknown) => tables.library_entries.some((e) => e.pack_id === map.pack_id && e.kind === 'location' && [named, entryNow(map.pack_id, named)].includes(e.pack_entry_id) && 'parentId' in ((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row));
+      const pinOf = (named: unknown) => keptIn(named) ? undefined : (pins as (Row | null)[]).find((p) => !!p && [named, entryNow(map.pack_id, named)].includes(idOf(p.locationId)) && onPicture(p.x) && onPicture(p.y));
       const hereNow = entryNow(here.pack_id, here.pack_entry_id);
       const entries = tables.library_entries.filter((e) => e.pack_id === map.pack_id && e.kind === 'location' && [here.pack_entry_id, hereNow].includes(e.pack_entry_id));
       const open = entries.length > 0 && !entries.some((e) => 'parentId' in ((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row));
