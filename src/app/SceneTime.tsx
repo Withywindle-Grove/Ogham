@@ -260,7 +260,17 @@ const STEPS_KEPT = 100;
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const STILL_SAVING = 'Still saving…';
 
-export function SceneTime({
+/** The Scene's time, its pop-ups with it, in the standard look's typeface (#2455); the older pages' strip keeps theirs. */
+export function SceneTime(props: Parameters<typeof SceneTimeNow>[0]) {
+  if (props.compact) return <SceneTimeNow {...props} />;
+  return (
+    <BookFaces>
+      <SceneTimeNow {...props} />
+    </BookFaces>
+  );
+}
+
+function SceneTimeNow({
   db,
   user,
   campaign,
@@ -2594,35 +2604,35 @@ export function SceneTime({
   // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
-    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', unavailable: nightHoldsEnd, onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
+    !!expedition && { id: 'end', icon: 'flag-objective', tone: 'land', words: 'End expedition', unavailable: nightHoldsEnd, onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
     // Only while a session runs (p2p-4), and not over the end's own card.
-    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
+    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', tone: 'land', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
     session
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
-        { id: 'session', icon: 'power-button', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
-      : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !heldBySave(true) && void beginSession() },
+        { id: 'session', icon: 'power-button', tone: 'muted', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
+      : { id: 'session', icon: 'campfire', tone: 'muted', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !heldBySave(true) && void beginSession() },
     // Rest: on an expedition only; its sheet asks how long (SB26, #1805). It waits while the move's read is out (DC4).
-    !!expedition && { id: 'rest', icon: 'night-sleep', words: 'Rest', unavailable: nightHolds, onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
-    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', unavailable: nightHolds, onTap: () => !heldBySave() && campTap() },
+    !!expedition && { id: 'rest', icon: 'night-sleep', tone: 'time', words: 'Rest', unavailable: nightHolds, onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
+    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', tone: 'time', words: 'Camp', unavailable: nightHolds, onTap: () => !heldBySave() && campTap() },
     // The GM's exception (lu-28, LU6).
-    { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: () => setAsking('giveXp') },
+    { id: 'xp', icon: 'crown', tone: 'people', words: 'Grant XP', onTap: () => setAsking('giveXp') },
     // Forward by an amount, or back by whole moves of the clock (#1682); the time diagram's tap opens the same.
-    { id: 'advance', icon: 'hourglass', words: 'Advance time', onTap: () => setAsking('by') },
+    { id: 'advance', icon: 'hourglass', tone: 'time', words: 'Advance time', onTap: () => setAsking('by') },
     // Timers (SB19; #1687).
-    openTimers && { id: 'timers', icon: 'stopwatch', words: 'Timers', onTap: openTimers },
-    !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', unavailable: nightHolds, onTap: () => !heldByNight() && page.split?.() },
+    openTimers && { id: 'timers', icon: 'stopwatch', tone: 'time', words: 'Timers', onTap: openTimers },
+    !!page?.split && { id: 'split', icon: 'marching', tone: 'people', words: 'Split party', unavailable: nightHolds, onTap: () => !heldByNight() && page.split?.() },
     // Hooks and rumours (SB13).
-    { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
+    { id: 'hooks', icon: 'stabbed-note', tone: 'people', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last of the spec's rows: always there (scn-12; 97-G46, #1680).
-    { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: CHOICE_NAMES[choiceNow(page.exploring.way, page.exploring.groupLabel, expedition && { current: expedition.mode, modes: exploration.modes })] } : {}), onTap: () => page?.setExploringOpen(true) },
-    inTown && { id: 'downtime', icon: 'scene', words: 'Start downtime', onTap: () => void beginDowntime() },
-    inDowntime && { id: 'downtime', icon: 'flag-objective', words: 'End downtime', onTap: () => void finishDowntime() },
+    { id: 'exploration', icon: 'leather-boot', tone: 'land', words: 'Exploration', ...(page?.exploring?.way ? { now: CHOICE_NAMES[choiceNow(page.exploring.way, page.exploring.groupLabel, expedition && { current: expedition.mode, modes: exploration.modes })] } : {}), onTap: () => page?.setExploringOpen(true) },
+    inTown && { id: 'downtime', icon: 'scene', tone: 'time', words: 'Start downtime', onTap: () => void beginDowntime() },
+    inDowntime && { id: 'downtime', icon: 'flag-objective', tone: 'time', words: 'End downtime', onTap: () => void finishDowntime() },
     // Downtime's other moves (page 16, T5). Downtime's top is provisional (dw-1).
-    inDowntime && { id: 'week', icon: 'fast-forward-button', words: '+1 week', onTap: () => void downtime(units.week!, '1 week') },
-    inDowntime && { id: 'day', icon: 'calendar', words: 'To day', onTap: () => setAsking('day') },
+    inDowntime && { id: 'week', icon: 'fast-forward-button', tone: 'time', words: '+1 week', onTap: () => void downtime(units.week!, '1 week') },
+    inDowntime && { id: 'day', icon: 'calendar', tone: 'time', words: 'To day', onTap: () => setAsking('day') },
     // The town switches (sw-2) where the page draws no Safety and encounters: one left on is never stuck.
-    switchOffered('outDay') && { id: 'outDay', icon: 'scene', words: `${OUT_DAY}: ${switches?.outDay ? 'On' : 'Off'}`, onTap: () => void flipSwitch('outDay', !switches?.outDay) },
-    switchOffered('activeNight') && { id: 'activeNight', icon: 'darkness', words: `${ACTIVE_NIGHT}: ${switches?.activeNight ? 'On' : 'Off'}`, onTap: () => void flipSwitch('activeNight', !switches?.activeNight) },
+    switchOffered('outDay') && { id: 'outDay', icon: 'scene', tone: 'muted', words: `${OUT_DAY}: ${switches?.outDay ? 'On' : 'Off'}`, onTap: () => void flipSwitch('outDay', !switches?.outDay) },
+    switchOffered('activeNight') && { id: 'activeNight', icon: 'darkness', tone: 'muted', words: `${ACTIVE_NIGHT}: ${switches?.activeNight ? 'On' : 'Off'}`, onTap: () => void flipSwitch('activeNight', !switches?.activeNight) },
   ];
   const menu = gm && (
     <MoreMenu label="Time options">

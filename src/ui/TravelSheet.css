@@ -6,6 +6,10 @@
   gap: var(--space-3);
 }
 
+.dialog > .dialog__head:has(.travel-row) + .travel-sheet__rows {
+  margin-block-start: calc(var(--space-3) - var(--space-2));
+}
+
 .travel-sheet__none {
   margin: 0;
   color: var(--muted);
@@ -35,15 +39,14 @@ button.travel-row:active {
 .travel-row__icon {
   display: flex;
   flex: none;
-  color: var(--accent);
 }
 
-.travel-row__icon--gold {
-  color: var(--light-glow);
+.travel-row__icon--time {
+  color: var(--sky-amber);
 }
 
-.travel-row__icon--brown {
-  color: var(--warning);
+.travel-row__icon--land {
+  color: var(--sky-coral);
 }
 
 .travel-row__text {

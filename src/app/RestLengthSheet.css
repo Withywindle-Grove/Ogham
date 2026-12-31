@@ -34,11 +34,7 @@
 .rest-length__icon {
   display: flex;
   flex: none;
-  color: var(--info);
-}
-
-.rest-length__icon--due {
-  color: var(--light-glow);
+  color: var(--sky-amber);
 }
 
 .rest-length__text {

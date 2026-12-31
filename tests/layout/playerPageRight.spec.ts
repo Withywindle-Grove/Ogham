@@ -3,8 +3,9 @@
 // five widths, in light and dark. What it checks, in plain words:
 //   1. The star line, then the pinned tiles two across, 48 px or more, then the three groups; with nothing pinned the
 //      groups alone.
-//   2. Each group opens its three tiles under the row, whole on the screen, clear of a phone's tab bar; only the groups'
-//      icons have colour, and the open group alone has the picked wash (#2452).
+//   2. Each group opens its three tiles under the row, whole on the screen, clear of a phone's tab bar; the groups'
+//      icons are plum, coral and blue, the small ones in their group's colour (std-24, #2455), and the open group alone
+//      has the picked wash (#2452).
 //   3. An unavailable tile is flat and edged, and its tap says why in the middle of a tablet.
 //   4. Long names, larger text, and each sheet a tile opens keep inside the screen: no sideways scroll, targets of 44 px,
 //      axe clean. Each is saved as a picture.
@@ -101,8 +102,12 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(groups.y).toBeGreaterThanOrEqual(tiles[3]!.y + tiles[3]!.height);
         const tints = [];
         for (const icon of await allOf(page.locator('.page-groups .raised-tile__icon > svg'), { atLeast: 3 })) tints.push(await icon.evaluate((el) => getComputedStyle(el).color));
-        expect(tints).toEqual([await colourOf(page, '--group-gold'), await colourOf(page, '--group-red'), await colourOf(page, '--group-blue')]);
-        for (const name of ['Character', 'Domain', 'Rules']) {
+        expect(tints).toEqual([await colourOf(page, '--sky-plum'), await colourOf(page, '--sky-coral'), await colourOf(page, '--info')]);
+        for (const [name, tint] of [
+          ['Character', '--sky-plum'],
+          ['Domain', '--sky-coral'],
+          ['Rules', '--info'],
+        ] as const) {
           await group(page, name).click();
           const small = page.locator('.page-groups .open-tiles');
           await expect(small).toHaveCount(1);
@@ -115,7 +120,11 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(group(page, name)).toHaveCSS('background-color', await colourOf(page, '--selected'));
           for (const other of ['Character', 'Domain', 'Rules'].filter((n) => n !== name)) await expect(group(page, other)).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
           await expect(page.locator('.pinned-tile').first()).toHaveCSS('background-color', await colourOf(page, '--tile-fill'));
-          for (const icon of await allOf(small.locator('.raised-tile__icon'), { atLeast: 3 })) await expect(icon).toHaveCSS('color', await colourOf(page, '--muted'));
+          // The Purse has its coin's metal, not its group's colour: standardLookPages.spec.ts.
+          for (const small1 of await allOf(small.locator('.raised-tile').filter({ hasNotText: 'Purse' }), { atLeast: 2 })) {
+            const none = (await small1.getAttribute('aria-disabled')) === 'true';
+            await expect(small1.locator('.raised-tile__icon')).toHaveCSS('color', await colourOf(page, none ? '--muted' : tint));
+          }
           await save(page, `player-right-${name.toLowerCase()}-${at}`);
           await clean(page);
         }

@@ -2,8 +2,9 @@
  * a check that is due (ReminderCard.tsx) and the block that fades (EncounterCardReturn.tsx). Tokens only. */
 .waiting-encounter__title {
   margin: 0;
+  color: var(--book-label);
   font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-size: var(--text-24);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
 }

@@ -5,7 +5,7 @@
 // a phone), and a save's pop-up you only read on the Player tab (?as=player&p1=1). At 1180 × 820, 1440 × 900 and
 // 375 × 812, light and dark. Purposes, in plain words:
 //   1. The name is Bitter 700 in its own case, with no letter-spacing, in the book label's colour, 24 px.
-//   2. Sub-headings are 700 at 20 px, in ink in light and the muted colour in dark.
+//   2. Sub-headings are 700 at 20 px, red as the name is (std-23, #2455).
 //   3. Labelled lines sit 8 px apart; 8 px under the head row, also when the name takes two lines, with ✕ level with
 //      the name's first line.
 //   4. No rule over Pick's foot; a pop-up you only read has no foot (onp-5).
@@ -88,20 +88,12 @@ async function nameLook(card: Locator) {
   });
 }
 
-/** Each sub-heading's weight, size and colour, beside ink's and muted's in the card. */
+/** Each sub-heading's weight, size and colour. */
 async function subheadLooks(card: Locator) {
   return card.locator('.book-subhead').evaluateAll((heads) =>
     heads.map((h) => {
-      const token = (t: string) => {
-        const probe = document.createElement('span');
-        probe.style.color = `var(${t})`;
-        h.parentElement!.appendChild(probe);
-        const c = getComputedStyle(probe).color;
-        probe.remove();
-        return c;
-      };
       const s = getComputedStyle(h);
-      return { weight: s.fontWeight, size: parseFloat(s.fontSize), colour: s.color, ink: token('--ink'), muted: token('--muted') };
+      return { weight: s.fontWeight, size: parseFloat(s.fontSize), colour: s.color };
     }),
   );
 }
@@ -157,7 +149,7 @@ for (const size of SIZES) {
       for (const h of heads) {
         expect(h.weight).toBe('700');
         expect(h.size).toBe(20);
-        expect(h.colour).toBe(scheme === 'light' ? h.ink : h.muted);
+        expect(h.colour).toBe(name.label);
       }
       const room = await spacing(entry);
       expect(room.under).toBeCloseTo(8, 0);

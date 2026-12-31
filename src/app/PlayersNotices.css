@@ -32,6 +32,7 @@
   font-weight: var(--weight-book-name);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
+  color: var(--book-label);
 }
 
 .notice-mark {
@@ -40,8 +41,25 @@
   color: var(--accent);
 }
 
-.notice-mark--level {
-  color: var(--light-glow);
+/* The tiles' meanings (std-24, std-33); a trap keeps its red. */
+.notice-mark--people {
+  color: var(--sky-plum);
+}
+
+.notice-mark--time {
+  color: var(--sky-amber);
+}
+
+.notice-mark--land {
+  color: var(--sky-coral);
+}
+
+.notice-mark--muted {
+  color: var(--muted);
+}
+
+.notice-mark--goods {
+  color: var(--sky-green);
 }
 
 .notice-words {
@@ -252,6 +270,17 @@
 }
 
 @media (max-width: 599px) {
+  /* A title that wraps has 16 px over and under it, as a taller notice has (#2455); one line keeps the tile's height. */
+  .notice-tile__open > .notice-tile__title,
+  .notice-tile--trap > .notice-tile__lines {
+    padding-block: var(--space-3);
+  }
+
+  /* Its buttons follow the title: their own space is enough. */
+  .notice-tile__open:has(~ .notice-tile__below) > .notice-tile__title {
+    padding-block-end: 0;
+  }
+
   .notice-tile {
     padding: var(--space-3) var(--space-4);
   }
@@ -266,10 +295,6 @@
 
   .notice-tile__below {
     padding-inline: var(--space-4) var(--space-2);
-  }
-
-  .notice-tile__title {
-    font-size: var(--text-20);
   }
 
   .notice-words {

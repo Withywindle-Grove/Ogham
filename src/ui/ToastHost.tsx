@@ -112,6 +112,12 @@ export function NoticeToast({ message }: { message: string | null | undefined })
   return null;
 }
 
+/**
+ * A toast takes the typeface of the page it opens over (#2455): the standard look's top row (TopRow.tsx, `newLook`) says
+ * which that is. A tab kept behind another is hidden, its row with it.
+ */
+const overNewLook = () => [...document.querySelectorAll('.top-row.book-faces')].some((row) => row.closest('[hidden]') === null);
+
 export function ToastHost({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<(ToastRequest & { id: number }) | null>(null);
   const lastId = useRef(0);
@@ -220,7 +226,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
       {current && (
         <div
           ref={host}
-          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book ? ' book-faces' : ''}`}
+          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book || overNewLook() ? ' book-faces' : ''}`}
           style={
             lift
               ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties)

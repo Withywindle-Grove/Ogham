@@ -70,7 +70,7 @@
   font-weight: var(--weight-book-name);
   font-size: var(--text-16);
   line-height: var(--line-body);
-  color: var(--ink);
+  color: var(--book-label);
   overflow-wrap: anywhere;
 }
 
