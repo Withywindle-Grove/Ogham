@@ -182,7 +182,7 @@ describe('the class form switch (eq-8)', () => {
     expect(already.closest('.button-tip')).toBeTruthy();
     expect(already.closest('.toast')).toBeNull();
     expect(t.play()).toBeNull();
-    // The pop-up closes at the next tap, which does nothing else; the tap after it switches.
+    // Escape closes the pop-up; the next tap switches.
     await user.keyboard('{Escape}');
     await user.click(form.getByRole('button', { name: 'Dusk phase' }));
     await waitFor(() => expect(t.play()?.form_id).toBe('dusk-phase'));

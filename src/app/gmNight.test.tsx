@@ -176,15 +176,16 @@ describe('a sleep (97-G98, 97-G95)', () => {
     expect(await screen.findByText(HELD)).toBeTruthy();
     await act(async () => document.body.appendChild(document.createElement('i')).remove());
     expect(screen.getByText(HELD)).toBeTruthy();
-    await user.click(advance.getByRole('button', { name: /close/i }));
+    // A tap on the same button puts the reason away; it still works: the next one says why again (hard rule 10).
+    await user.click(advance.getByRole('button', { name: /^Advance/ }));
     await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
-    // The button still works: a second tap says why again (hard rule 10).
+    expect(screen.getByRole('dialog', { name: 'Advance time' })).toBeTruthy();
     await user.click(advance.getByRole('button', { name: /^Advance/ }));
     expect(await screen.findByText(HELD)).toBeTruthy();
-    await user.click(advance.getByRole('button', { name: /close/i }));
-    await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    // One tap on the sheet's ✕ closes the reason and the sheet (#2755).
     await user.click(advance.getByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Advance time' })).toBeNull());
+    expect(screen.queryByText(HELD)).toBeNull();
     expect(seconds(t)).toBe(0);
     expect(world.tables.expeditions.every((e) => e.ended_at === null)).toBe(true);
     expect(onSplit).not.toHaveBeenCalled();
@@ -251,8 +252,11 @@ describe('a sleep (97-G98, 97-G95)', () => {
     await taps('Less hours of rest', 1);
     expect(await screen.findByText('1 hour at least.')).toBeTruthy();
     expect(sheet.getByText('01:00')).toBeTruthy();
-    // The first tap only closes the reason.
-    await taps('More hours of rest', 25);
+    // The first tap closes the reason and adds its hour too (#2755).
+    await taps('More hours of rest', 1);
+    expect(screen.queryByText('1 hour at least.')).toBeNull();
+    expect(sheet.getByText('02:00')).toBeTruthy();
+    await taps('More hours of rest', 23);
     expect(await screen.findByText('24 hours at most.')).toBeTruthy();
     expect(sheet.getByRole('radio', { name: /^Sleep 1 day/ })).toBeTruthy();
   });

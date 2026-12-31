@@ -158,8 +158,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(pill.locator('output')).toHaveText('13:00');
         await expect(page.getByText('1 hour at least.')).toBeVisible();
         await checked(page, `2424-an-hour-at-least-${at}`);
-        // The first tap only closes the reason.
-        for (let tap = 0; tap < 9; tap += 1) await sheet.getByRole('button', { name: 'More hours of rest' }).click();
+        // The first tap closes the reason and adds its hour too (#2755).
+        for (let tap = 0; tap < 8; tap += 1) await sheet.getByRole('button', { name: 'More hours of rest' }).click();
         await expect(pill.locator('output')).toHaveText('21:00');
         await rest.click();
         const tile = page.getByRole('group', { name: 'Party rests until 21:00' });
@@ -206,7 +206,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.getByRole('button', { name: /^End expedition/ }).click({ force: true });
         await expect(page.getByText('Group 2 rests until 05:00. End the night there first, or put it away.')).toBeVisible();
         await checked(page, `2424-others-${at}`);
-        // The first tap only closes the words.
+        // Escape closes the words.
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: /^Camp/ }).click();

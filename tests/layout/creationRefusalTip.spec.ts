@@ -5,7 +5,8 @@
 //     first.", and no toast;
 //   * the pop-up is at least 44 px tall, keeps inside the screen's margins, and its pointer stands over Next's middle;
 //     nothing scrolls sideways;
-//   * the next tap closes it and does nothing else: the screen stays on the Method step.
+//   * a tap on Next again closes it and does nothing else: the screen stays on the Method step;
+//   * by a finger, one tap on a method closes it and picks that method (#2755).
 // It saves pictures in test-results/layout-screens for the driver's review, beside 92-8 (tablet) and 92-P3 (phone);
 // not compared pixel by pixel. Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
@@ -34,8 +35,8 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (92-8, 92-T): a refusal known at once is said beside the tapped Next, inside the margins, pointing at
-      // it, 44 px or taller, with no toast; the next tap only closes it.
-      test('Next with no method picked opens the pop-up beside Next, and the next tap only closes it', async ({ page }) => {
+      // it, 44 px or taller, with no toast; a second tap on Next only closes it.
+      test('Next with no method picked opens the pop-up beside Next, and a second tap there only closes it', async ({ page }) => {
         await openMethod(page);
         const next = page.getByRole('button', { name: 'Next', exact: true });
         await next.click();
@@ -65,3 +66,20 @@ for (const size of [
     });
   }
 }
+
+test.describe('a creation refusal, by touch (375 px)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+
+  // Purpose (#2755): a finger's tap on a method's Pick closes the pop-up and picks the method, in that one tap.
+  test('one tap on Pick closes the pop-up and picks', async ({ page }) => {
+    await openMethod(page);
+    await page.getByRole('button', { name: 'Next', exact: true }).tap();
+    const tip = page.locator('body > .button-tip');
+    await expect(tip).toBeVisible();
+    const pick = page.getByRole('group', { name: 'Methods' }).getByRole('checkbox').first();
+    await expect(pick).toHaveAttribute('aria-checked', 'false');
+    await pick.tap();
+    await expect(tip).toHaveCount(0);
+    await expect(pick).toHaveAttribute('aria-checked', 'true');
+  });
+});

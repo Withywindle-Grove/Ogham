@@ -334,7 +334,7 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(within(picker).getByRole('checkbox', { name: /Eel grip/ }));
     expect(await screen.findByText('Already yours: pick another.', { selector: '.button-tip strong' })).toBeTruthy();
     expect(within(picker).getByRole('checkbox', { name: /Eel grip/ }).getAttribute('aria-checked')).toBe('false');
-    // The first tap after a refusal only closes its words.
+    // A tap on empty space after a refusal only closes its words.
     await user.click(picker);
     // Its open entry refuses too, and stays, so the words have their button.
     await user.click(within(picker).getByText('Eel grip'));

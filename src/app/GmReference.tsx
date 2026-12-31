@@ -10,7 +10,7 @@
 // Wide (tf-10, 2026-11-03): a fixed 220 px list at the left under "From the rules" and "The book's GM pages".
 // The standard look (#2516, approved by Francis 2026-12-29): the packs are the shared row of choices, which stands as a
 // list where its names do not fit one or two rows; the lists and the open panel's entries stand on raised tiles.
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { linkedTables, readTable, rowLeadsTo, tableLookup, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
@@ -398,14 +398,8 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
 function PackSwitch({ packs, picked, onPick }: { packs: RefPack[]; picked: RefPack; onPick: (pack: RefPack) => void }) {
   const [open, setOpen] = useState(false);
   const count = `${packs.length} packs`;
-  // Escape closes the list alone: the full screen round it (LogPanel) closes on every Escape it hears.
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!open || event.key !== 'Escape') return;
-    event.stopPropagation();
-    setOpen(false);
-  };
   return (
-    <div className="gm-reference__packs" onKeyDown={onKeyDown}>
+    <div className="gm-reference__packs">
       <ButtonRow label="Packs" options={packs.map((p) => ({ value: p.packId, label: p.name }))} value={picked.packId} onChange={(id) => onPick(packs.find((p) => p.packId === id)!)} />
       <div className="gm-reference__pack">
         <AskTile mark={null} said={`Pack: ${picked.name}, ${count}`} name={picked.name} under={count} onOpen={() => setOpen(true)} />

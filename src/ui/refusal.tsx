@@ -5,7 +5,7 @@
 // words fall back to a toast, as before (a plain one for a refusal, the error toast for a failure).
 import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
-import { onScreen, tappedButton } from './onScreen.ts';
+import { closedInThisTap, onScreen, tappedButton } from './onScreen.ts';
 import { useToast } from './ToastHost.tsx';
 
 export { tappedButton } from './onScreen.ts';
@@ -17,21 +17,25 @@ export { tappedButton } from './onScreen.ts';
  */
 export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: Element | null, why?: string) => void; failed: (text: string, button: Element | null) => void } {
   const toast = useToast();
-  const [open, setOpen] = useState<{ text: string; why?: string; button: Element } | null>(null);
+  const [open, setOpen] = useState<{ text: string; why: string; button: Element } | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  // Not again in the tap that closed it (#2755).
+  const say = useCallback((text: string, button: Element, why = '') => {
+    if (!closedInThisTap(button, text, why)) setOpen({ text, why, button });
+  }, []);
   const refuse = useCallback(
     (text: string, button: Element | null = tappedButton(), why = '') => {
-      if (onScreen(button)) setOpen({ text, why, button });
+      if (onScreen(button)) say(text, button, why);
       else toast({ text: why ? `${text}: ${why}` : text });
     },
-    [toast],
+    [say, toast],
   );
   const failed = useCallback(
     (text: string, button: Element | null) => {
-      if (onScreen(button)) setOpen({ text, button });
+      if (onScreen(button)) say(text, button);
       else toast({ text, error: true });
     },
-    [toast],
+    [say, toast],
   );
-  return { tip: open ? <ButtonTip title={open.text} why={open.why ?? ''} takeFocus={Boolean(open.why)} anchor={open.button} onClose={close} /> : null, refuse, failed };
+  return { tip: open ? <ButtonTip title={open.text} why={open.why} takeFocus={Boolean(open.why)} anchor={open.button} onClose={close} /> : null, refuse, failed };
 }

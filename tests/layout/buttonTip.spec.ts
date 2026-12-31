@@ -3,7 +3,8 @@
 //   * the live Cook (a blocked button: it stays tappable) opens it beside itself, above when there is room, its pointer
 //     aimed at Cook's middle, never past the screen's margins; at 375 it takes the width between the margins;
 //   * it is at least 44 px tall, its words wrap inside it, and nothing scrolls sideways;
-//   * the next tap anywhere closes it, and that tap does nothing else; Escape closes it too.
+//   * a tap on empty space or on Cook again closes it and does nothing else; Escape closes it too. (A tap on another
+//     button also acts, #2755: ButtonTip.test.tsx, and by touch creationRefusalTip.spec.ts.)
 // No app screen gives explain its button yet (the Fewer toasts 7a to 7h tickets sort each refusal), so the picture is
 // the gallery's live part; the app's 92-8 picture comes with the camp's ticket.
 import { expect, type Page } from '@playwright/test';
@@ -64,8 +65,8 @@ for (const size of SIZES) {
         });
       });
 
-      // Purpose: in a real browser, the next tap closes it (that the tap does nothing else is the unit test's,
-      // ButtonTip.test.tsx), a tap on Cook itself included; Escape closes it too.
+      // Purpose: in a real browser, a tap on empty space closes it, and so does a tap on Cook itself, which does not open
+      // it again; Escape closes it too.
       test('closes at the next tap and at Escape', async ({ page }) => {
         const { cook, tip } = await openTip(page, theme);
         await page.mouse.click(2, 2);
@@ -83,7 +84,7 @@ for (const size of SIZES) {
   }
 }
 
-// Purpose (review nit 2): on a touch screen the tap that closes the pop-up does nothing else, though its click comes
+// Purpose (review nit 2): on a touch screen a tap on Cook that closes the pop-up does nothing else, though its click comes
 // after the finger is lifted: a second tap on Cook closes it and does not open it again.
 test.describe('the pop-up from the button, by touch (375 px)', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });

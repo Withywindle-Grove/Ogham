@@ -2,6 +2,7 @@
 // too. Its first row, on one line with the ✕, is the page's to fill (#2506).
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { onTop } from '../ui/Dialog.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import './LogPanel.css';
 
@@ -52,15 +53,19 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
   });
 
   // Once, on opening: focus moves into the panel, Tab stays inside it, Escape closes it, and the page behind
-  // doesn't scroll under a finger.
+  // doesn't scroll under a finger. A pop-up open over it takes both keys (#2566).
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
+    // Asked as the key comes in, before any pop-up hears it: one that closes on this Escape is gone by the time the
+    // panel hears the key, and the panel would close with it.
+    let mine = true;
+    const onKeyIn = () => {
+      mine = onTop(panel.current);
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        // A pop-up over the panel takes its own Escape (review of PR 2534): the panel and its typed words stay.
-        const over = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
-        if (!over || over === panel.current) close.current();
-      } else if (event.key === 'Tab' && panel.current) {
+      if (!mine) return;
+      if (event.key === 'Escape') close.current();
+      else if (event.key === 'Tab' && panel.current) {
         const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
         if (stops.length === 0) return;
         const first = stops[0]!;
@@ -78,10 +83,12 @@ export function LogPanel({ onClose, children, label = 'Log' }: { onClose: () => 
         }
       }
     };
+    window.addEventListener('keydown', onKeyIn, true);
     window.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      window.removeEventListener('keydown', onKeyIn, true);
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
     };

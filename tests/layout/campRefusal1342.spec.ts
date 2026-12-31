@@ -4,7 +4,7 @@
 //      nit 2; never "Pick what to cook first." while there is nothing to pick), stands beside Cook, pointing at it,
 //      inside the margins, 44 px or taller; at 375 it takes the width between the margins; no toast shows; the layout
 //      checks pass. Its picture stands beside frame 92-8 (tablet) and 92-P3's pop-up (phone).
-//   2. The next tap closes it and does nothing else: the sheet stays open.
+//   2. A tap outside the sheet closes it alone, and the sheet stays open; a tap on the sheet's ✕ closes both (#2755).
 // The frame's own words ("Only someone in the camp can cook.") are a player's with none of their characters in the
 // camp; the layout page's camp has only the GM's view of it, where every camper is the GM's to move.
 import { expect, type Page } from '@playwright/test';
@@ -59,12 +59,18 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/1342-92-8-cook-refusal-${size.width}-${theme}.png` });
       });
 
-      // Purpose 2: the next tap closes the pop-up and does nothing else: Cook's sheet stays open.
-      test('the next tap closes it and the sheet stays', async ({ page }) => {
-        const { sheet, tip } = await openCook(page, theme);
-        await sheet.getByRole('button', { name: 'Close' }).click();
+      // Purpose 2: a tap on the dimmed page closes the pop-up alone, and Cook's sheet stays open; one tap on the sheet's
+      // own ✕ closes the pop-up and the sheet (#2755).
+      test('a tap outside closes it alone, and ✕ closes the sheet with it', async ({ page }) => {
+        const { sheet, cook, tip } = await openCook(page, theme);
+        await page.mouse.click(2, 2);
         await expect(tip).toHaveCount(0);
         await expect(sheet).toBeVisible();
+        await cook.click();
+        await expect(tip).toBeVisible();
+        await sheet.getByRole('button', { name: 'Close' }).click();
+        await expect(tip).toHaveCount(0);
+        await expect(sheet).toHaveCount(0);
       });
     });
   }

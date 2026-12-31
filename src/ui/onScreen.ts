@@ -23,6 +23,21 @@ export function sayFailed(explain: (title: string, why: string, button?: Element
 /** What counts as the tapped control: the nearest of these around the click's target, else the target itself. */
 const CONTROL = 'button, a[href], input, select, textarea, label, [role="button"], [role="radio"], [role="checkbox"], [role="switch"], [role="option"], [role="menuitem"], [role="tab"]';
 
+/** The control that a tap at `target` is on, or null where nothing there answers a tap. */
+export const controlAt = (target: EventTarget | null): Element | null => (target instanceof Element ? target.closest(`${CONTROL}, [role="link"], summary`) : null);
+
+/** The pop-ups from a button that the tap being answered closed by their own button (#2755). */
+let justClosed: { button: Element; words: string }[] = [];
+
+/** `ButtonTip` tells that a tap on `button`, the one it points at, closed it while it said `title` and `why`. */
+export function closedByItsButton(button: Element, title: string, why: string): void {
+  justClosed.push({ button, words: `${title}\n${why}` });
+}
+
+/** Whether saying this from `button` would only open again, in the same tap, the pop-up that the tap closed. */
+export const closedInThisTap = (button: Element, title: string, why: string): boolean =>
+  justClosed.some((closed) => closed.button === button && closed.words === `${title}\n${why}`);
+
 let lastTapped: Element | null = null;
 
 function track(e: Event) {
@@ -32,6 +47,7 @@ function track(e: Event) {
   const tapped = lastTapped;
   window.setTimeout(() => {
     if (lastTapped === tapped) lastTapped = null;
+    justClosed = [];
   }, 0);
 }
 
