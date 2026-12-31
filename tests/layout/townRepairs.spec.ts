@@ -101,6 +101,9 @@ for (const width of [1180, 375] as const) {
           await page.evaluate(() => window.__arrive!());
           await expect(page.locator('.arrival').getByText('Couldn’t read the date. Check your connection and try again.')).toBeVisible();
           await page.evaluate(() => document.getAnimations().forEach((a) => Number.isFinite(a.effect?.getComputedTiming().endTime as number) && a.finish()));
+          // In the middle, under the name.
+          const middle = await page.locator('.arrival .not-read > *').evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect()).map((box) => box.x + box.width / 2));
+          for (const x of middle) expect(Math.abs(x - width / 2)).toBeLessThan(2);
           await shot(page, `arrival-${as}`);
           await refuse(page);
           await page.locator('.arrival').getByRole('button', { name: 'Try again' }).click();
@@ -113,6 +116,8 @@ for (const width of [1180, 375] as const) {
         await openTown(page, 'as=gm&session=running&townPage=inn&between=1&asks=two&refused=campaign_rules');
         await page.getByRole('button', { name: /^Wren .* asks at The Drowned Bell for a map copied\.$/ }).click();
         await expect(page.getByRole('dialog', { name: 'A map copied' }).getByText('Couldn’t read the setting. Check your connection and try again.')).toBeVisible();
+        // The words and the button have the standard look's typeface, as its title has (docs/design/look.md, Typeface).
+        for (const part of ['p', 'button']) await expect(page.locator(`.not-read ${part}`)).toHaveCSS('font-family', /^"?Bitter/);
         await shot(page, 'ask-setting');
       });
 

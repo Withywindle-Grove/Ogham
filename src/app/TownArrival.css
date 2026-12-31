@@ -69,6 +69,11 @@
   animation: arrival-in var(--arrival-fade) ease-out both;
 }
 
+/* The date not read: under the name, in the middle as it is. */
+.arrival .not-read > * {
+  align-self: center;
+}
+
 /* The date comes a moment after the name: its line is kept for it, so nothing moves. */
 .arrival__line {
   min-block-size: 1lh;
