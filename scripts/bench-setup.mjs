@@ -18,12 +18,12 @@ import { loadCurrentUser } from '../src/core/currentUser.ts';
 import { applySheetLayout } from '../src/modules/characters/fields.ts';
 import { createCharacter } from '../src/modules/characters/commands.ts';
 import { attachPack, loadCampaignPacks } from '../src/modules/library/campaignPacks.ts';
-import { importPack, loadLibrary, updatePack } from '../src/modules/library/library.ts';
+import { loadLibrary } from '../src/modules/library/library.ts';
 import { campaignPresets } from '../src/modules/library/options.ts';
 import { layoutFields } from '../src/modules/library/sheetLayout.ts';
 import { BENCH_CAMPAIGN, BenchStop, checkBenchProject, loadBenchEnv, readBenchAccount, signInBench } from './bench.mjs';
 import { fieldValuesFor, planFolder } from './seed-plan.mjs';
-import { readPacks, SeedStop } from './seed-test-campaigns.mjs';
+import { putInLibrary, readPacks, SeedStop } from './seed-test-campaigns.mjs';
 
 const stop = (message) => {
   throw new BenchStop(message);
@@ -92,12 +92,11 @@ async function importPacks({ registry, db, user }, packs) {
   const library = (await loadLibrary(db, user.id)) ?? stop("Couldn't read the bench's library.");
   const ids = new Map();
   for (const pack of packs) {
-    const existing = library.find((p) => p.name === pack.meta.name && p.kind === pack.meta.kind);
-    const done = existing
-      ? await runCommand(registry, db, user, updatePack, { packId: existing.id, ownerUserId: user.id, pack })
-      : await runCommand(registry, db, user, importPack, { pack });
-    if (!done.ok) stop(`${pack.meta.name}: ${done.message}`);
-    ids.set(pack, done.value);
+    const save = async (command, input) => {
+      const done = await runCommand(registry, db, user, command, input);
+      return done.ok ? done.value : stop(`${pack.meta.name}: ${done.message}`);
+    };
+    ids.set(pack, await putInLibrary(save, library, user.id, pack));
   }
   return ids;
 }
