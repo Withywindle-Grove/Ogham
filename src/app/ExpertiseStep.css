@@ -1,10 +1,6 @@
 /* The Expertise step (G-208; mockup december/29 X1–X5, approved 2026-11-20). The count's heading over the list, the
    muted line with the die's glyph, then one card per class skill: its name on a line of its own (two lines, so a long
    name never squeezes the buttons at 375 px), under it the points at the left and the figure stepper at the right. */
-.expertise__count {
-  margin-block-end: 0;
-}
-
 .expertise__range {
   display: flex;
   align-items: center;

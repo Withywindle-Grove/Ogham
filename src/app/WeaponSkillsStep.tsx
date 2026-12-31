@@ -15,7 +15,7 @@ import { APP_WHY, blurbOf } from '../modules/characters/creationGuide.ts';
 import type { DamageRule } from '../modules/characters/weaponDamage.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { penaltyWords, picksUsed, weaponLine, type Proficiency, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
-import { CreationStep, FoldedGroup, OtherRow, PickGroup, PickRow } from '../ui/creation.tsx';
+import { CreationStep, FoldedGroup, OtherRow, PickGroup, PickGroupHead, PickRow } from '../ui/creation.tsx';
 import { ItemEntry, itemEntryContent } from './ItemEntry.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
@@ -256,15 +256,7 @@ export function WeaponSkillsStep({
       unchanged={JSON.stringify(picks) === JSON.stringify(openedWith)}
       onNext={() => void next()}
     >
-      <h2 className="pick-group__head weapon-skills__count">
-        <span className="pick-group__title">{count.title}</span>
-        {/* No middle dot (final drafts A9): the meta set apart by space and type; a reader hears a comma. */}
-        {count.meta && (
-          <>
-            <span className="visually-hidden">,</span> <span className="pick-group__meta">{count.meta}</span>
-          </>
-        )}
-      </h2>
+      <PickGroupHead title={count.title} meta={count.meta} />
       {groups.map((group) => (
         <PickGroup key={group.name} title={group.name} meta={group.items.some((w) => carried.includes(w.packEntryId)) ? 'you carry one' : undefined}>
           {group.items.map((weapon) => {
@@ -285,35 +277,37 @@ export function WeaponSkillsStep({
           })}
         </PickGroup>
       ))}
-      {typed.map((pick) => {
-        // A saved pick the list no longer offers (the race may not use it, #2638) keeps its name and says why.
-        const weapon = pick.other ? undefined : unlisted(pick.itemId);
-        const name = weapon?.name ?? pick.itemId;
-        return (
-          <PickRow
-            key={pick.itemId}
-            name={name}
-            blurb={weapon ? weaponLine(weapon) || undefined : 'Typed in by you'}
-            fit={weapon && raceClosed(pick.itemId) ? [{ text: raceWhy(name), warn: true }] : undefined}
-            picked
-            pickedLabel={pickedWords(pick)}
-            onPick={() => tap(pick.itemId, name, !weapon)}
-          />
-        );
-      })}
-      <OtherRow
-        label="A weapon the list doesn't have"
-        blurb="Type its name; it counts as one pick."
-        onAdd={(name) => {
-          const listed = all.find((w) => w.name.toLowerCase() === name.toLowerCase());
-          const refused = raceRefused?.weapons.find((w) => raceClosed(w.packEntryId) && w.name.toLowerCase() === name.toLowerCase());
-          if (refused) return refuse(`${raceWhy(refused.name)}.`);
-          const id = listed?.packEntryId ?? name;
-          if (picks.some((p) => p.itemId.toLowerCase() === id.toLowerCase())) return refuse(`${listed?.name ?? name} is picked already.`);
-          tap(id, listed?.name ?? name, !listed);
-        }}
-        onEmpty={() => refuse('Type a name first, then tap Add.')}
-      />
+      <div className="pick-rows">
+        {typed.map((pick) => {
+          // A saved pick the list no longer offers (the race may not use it, #2638) keeps its name and says why.
+          const weapon = pick.other ? undefined : unlisted(pick.itemId);
+          const name = weapon?.name ?? pick.itemId;
+          return (
+            <PickRow
+              key={pick.itemId}
+              name={name}
+              blurb={weapon ? weaponLine(weapon) || undefined : 'Typed in by you'}
+              fit={weapon && raceClosed(pick.itemId) ? [{ text: raceWhy(name), warn: true }] : undefined}
+              picked
+              pickedLabel={pickedWords(pick)}
+              onPick={() => tap(pick.itemId, name, !weapon)}
+            />
+          );
+        })}
+        <OtherRow
+          label="A weapon the list doesn't have"
+          blurb="Type its name; it counts as one pick."
+          onAdd={(name) => {
+            const listed = all.find((w) => w.name.toLowerCase() === name.toLowerCase());
+            const refused = raceRefused?.weapons.find((w) => raceClosed(w.packEntryId) && w.name.toLowerCase() === name.toLowerCase());
+            if (refused) return refuse(`${raceWhy(refused.name)}.`);
+            const id = listed?.packEntryId ?? name;
+            if (picks.some((p) => p.itemId.toLowerCase() === id.toLowerCase())) return refuse(`${listed?.name ?? name} is picked already.`);
+            tap(id, listed?.name ?? name, !listed);
+          }}
+          onEmpty={() => refuse('Type a name first, then tap Add.')}
+        />
+      </div>
       {raceRefused && raceToRead.length > 0 && (
         <FoldedGroup label={`${raceRefused.name} can't use: ${raceToRead.length}`} note={raceRefused.note || undefined}>
           {raceToRead.map((weapon) => (

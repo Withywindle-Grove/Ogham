@@ -57,7 +57,8 @@ function fenWorld() {
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
 const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
-const counter = () => document.querySelector('.step-counter')?.textContent ?? '';
+// Read aloud only since #2402: the number is not drawn.
+const counter = () => document.querySelector('.creation-step > .visually-hidden')?.textContent ?? '';
 const stepNumber = () => Number(/^Step (\d+)/.exec(counter())?.[1] ?? NaN);
 
 /** Scores (MUS, the warden's prime, as given), Bog folk, then the warden's Pick; returns the class step's number. */

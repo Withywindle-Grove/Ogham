@@ -121,9 +121,9 @@ for (const size of [
   });
 }
 
-// Purpose: the kit's roll sequence is a sheet (the lead, 2026-11-14), so at 375 px its accent (Next or Done) sits at the
-// right at its own width, after Back, never the full width the phone gives other accents.
-test("the roll sequence's foot at 375 px: Next at the right at its own width, after Back", async ({ page }) => {
+// Purpose: the kit's roll sequence is a pop-up with the shared foot (#2401, "The standard look"): at 375 px Back and its
+// accent (Next or Done) are two halves of the foot, one height, the accent at the right.
+test("the roll sequence's foot at 375 px: Back and Next in equal halves, one height, Next at the right", async ({ page }) => {
   await openGallery(page, 375, 812);
   const feet = await page.evaluate(() =>
     [...document.querySelectorAll('#creation-gear .roll-sequence__foot')].map((foot) => {
@@ -137,8 +137,10 @@ test("the roll sequence's foot at 375 px: Next at the right at its own width, af
   );
   expect(feet.length).toBeGreaterThan(0);
   for (const { foot, next, back } of feet) {
-    expect(next.width, 'Next at its own width').toBeLessThan(foot.width / 2);
+    expect(next.width, 'Next is a half').toBeCloseTo((foot.width - 8) / 2, 0);
+    expect(back.width, 'Back is a half').toBeCloseTo(next.width, 0);
+    expect(next.bottom - next.top, 'one height').toBeCloseTo(back.bottom - back.top, 0);
     expect(Math.abs(foot.right - next.right), 'Next at the right').toBeLessThanOrEqual(1);
-    expect(next.left >= back.right || next.top >= back.bottom - 0.5, 'Back before Next').toBe(true);
+    expect(next.left - back.right, '8 px apart').toBeCloseTo(8, 0);
   }
 });

@@ -9,6 +9,7 @@
 //   2. Coin the GM gives reaches the Pack's coin line with the campaign's tick, and the coin line is the purse's own.
 //   3. The GM's own screen never reads the Pack tab's store (⚑ 17).
 //   4. A refused Pack read is the Pack's error (⚑ 6), and the next answer opens it again.
+//   5. The character's portrait shows at the top of a player's own Pack, not the first letter of the name.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -160,6 +161,17 @@ describe('the Pack tab and the stash on the campaign store (P5)', () => {
     expect(stash.getByRole('button', { name: 'Take Silver ewer' })).toBeTruthy();
     await settle();
     expect(sent.tables.slice(openTables).filter((t) => STORE_TABLES.includes(t))).toEqual([]);
+  });
+
+  // Purpose 5.
+  it("shows the character's portrait at the top of a player's own Pack", async () => {
+    world.tables.assets.push({ id: 'asset-wren', campaign_id: campaign, kind: 'portrait', uploaded_by: sam, visibility: 'all' });
+    world.files.set(`${campaign}/asset-wren`, new Blob(['wren']));
+    world.tables.actors.find((a) => a.id === wren)!.portrait_asset_id = 'asset-wren';
+    const user = await openAsSam();
+    await openTab(user, /^Pack\b/);
+    const portrait = await screen.findByRole('button', { name: 'Wren, open the Player tab' });
+    await waitFor(() => expect(portrait.querySelector('img')?.getAttribute('src')).toBe(`https://files.example/${campaign}/asset-wren?signed`));
   });
 
   // Purpose 2.

@@ -20,7 +20,7 @@ import { Root } from './App.tsx';
 import { tableOf, type CharacterDetails, type CreationTable } from '../modules/characters/kindredTables.ts';
 import { CreationLeave } from '../ui/creation.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { DetailsStep, usualCaption, withUsual } from './KindredTables.tsx';
+import { DetailsStep, withUsual } from './KindredTables.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -145,6 +145,8 @@ describe('the Name field’s roll (cs-1)', () => {
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
     expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
+    // The list stays open after a tap (Francis, 2026-12-31): the player opens the next one.
+    await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);
     await user.click(within(sheet).getByRole('radio', { name: /^2 Mudfoot/ }));
     // Marked only: the typed name stays until Use this name.
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tam');
@@ -180,7 +182,7 @@ describe('retest 3 in the walk (R3-7, R3-3)', () => {
     await pick(user, 'Bog folk');
     await pick(user, 'Lantern Warden');
     await user.click(screen.getByRole('button', { name: 'Help me choose' }));
-    const help = screen.getByRole('region', { name: 'Help me choose' });
+    const help = screen.getByRole('dialog', { name: 'Help me choose' });
     // In creation it is the book's table (dec-10 B, 17-B4): the character's band bold, "you" said, not shown.
     const table = within(help).getByRole('table', { name: 'Experience by prime score' });
     expect(within(table).getAllByRole('row')).toHaveLength(6);
@@ -374,8 +376,9 @@ describe('the Details step (cs-1)', () => {
 
   // Purpose: age, height and weight step by the ruled steps from the kindred's usual (age by the formula's × 10, weight
   // by 5), a height typed "5 7" reads 5 ft 7 in once the box is left, and the describing tables sit under "Describe them";
-  // Body's roll line opens from the ⓘ after the Roll row's die (#1133 c, R4-54).
-  it('steps age, height and weight from the usual, reads a typed height, and keeps the roll line behind an ⓘ', async () => {
+  // Body's roll line opens from the ⓘ beside its heading (106-4c). No box says "Average" (std-25): a screen reader hears
+  // that each starts there, until it is touched.
+  it('steps age, height and weight from the usual, says the average only to a screen reader, reads a typed height, and keeps the roll line behind the ⓘ beside "Body"', async () => {
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -384,8 +387,18 @@ describe('the Details step (cs-1)', () => {
     await screen.findByRole('heading', { name: 'Details' });
     const box = (name: string) => (screen.getByRole('textbox', { name }) as HTMLInputElement).value;
     expect(box('Age')).toBe('110');
+    /** What a screen reader reads out after the box's name. */
+    const described = (name: string) =>
+      (screen.getByRole('textbox', { name }).getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' ');
+    expect(document.body.textContent).not.toMatch(/Average/);
+    expect(screen.getAllByText('Starts at the average.').every((line) => line.classList.contains('visually-hidden'))).toBe(true);
+    expect(described('Age')).toBe('Starts at the average. 3d6 × 10');
     await user.click(screen.getByRole('button', { name: 'Raise Age' }));
     expect(box('Age')).toBe('120');
+    expect(described('Age')).toBe('3d6 × 10');
     await user.click(screen.getByRole('button', { name: 'Lower Weight' }));
     expect(box('Weight')).toBe('160');
     await user.clear(screen.getByRole('textbox', { name: 'Height' }));
@@ -395,11 +408,11 @@ describe('the Details step (cs-1)', () => {
     // Body and Looks and manner (final drafts D); each Body card names its dice, from the pack's usual.
     expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Looks and manner' })).toBeTruthy();
-    // #1133 c, R4-54 (the driver's ruling on PR 1446): the roll line is gone from the face; it opens from the ⓘ right
-    // after the die on Body's Roll row, in 06's reading pop-up.
+    // The roll line is not on the face (#1133 c, R4-54); it opens from the ⓘ right after "Body" (106-4c), in 06's
+    // reading pop-up.
     expect(screen.queryByText('Roll for each at the table, or type them.')).toBeNull();
     const roll = screen.getByRole('button', { name: 'Roll for each at the table, or type them.' });
-    expect(roll.closest('.roll-row')).toBeTruthy();
+    expect(roll.closest('.pick-group')?.querySelector('h2')?.textContent).toMatch(/^Body/);
     await user.click(roll);
     const about = await screen.findByRole('dialog', { name: 'Rolling at the table' });
     expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
@@ -435,19 +448,18 @@ describe('the Details step (cs-1)', () => {
     await user.click(within(sheet).getByRole('radio', { name: /^1 Webbed fingers/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
     expect(screen.getByRole('button', { name: 'Looks: Rolled 1: Webbed fingers. Change' })).toBeTruthy();
-    // A roll at a level is a row like the others (D4): its name, then whose, its die and the level, and Open; its Roll row
-    // cut to the act (cs-8), "then mark your row" (cts-5 c, cts-8); its sheet marks, then Take it.
-    expect(screen.getByText('Roll d4, then mark your row.')).toBeTruthy();
+    // A roll at a level is a tile like the others (D4): its name, then whose, its die and the level, and Open. No Roll
+    // row above it: its own tile already says the die (106-4c). Its sheet marks, then Take it.
+    expect(screen.queryByText('Roll d4, then mark your row.')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Open Moss (Stone kin, d4 at level 1. Not rolled yet)' }));
     const moss = await screen.findByRole('dialog', { name: 'Moss' });
     await user.click(within(moss).getByRole('radio', { name: /^2 Lichen along the knuckles/ }));
     await user.click(within(moss).getByRole('button', { name: 'Take it' }));
     // Age, height and weight start at the kindred's usual (3d6 × 10 years → 110; 4 ft + 1d6 in → 4 ft 4 in; 150 + 3d10
     // lb → 165), the pack's words under each; the player types what they rolled over the age.
-    // Untouched, the average stepper's line first (final drafts D): "Average." and the dice with their glyph, the unit
-    // said once, beside the stepper (D4, cs-8).
+    // Under each name only the dice with their glyph (std-25), the unit said once, beside the stepper (D4, cs-8).
     const ageLine = document.querySelector('.physical-row--age .physical-row__caption')!;
-    expect(ageLine.textContent).toBe('Average. 3d6 × 10');
+    expect(ageLine.textContent).toBe('3d6 × 10');
     expect(ageLine.querySelector('.die-glyph')).not.toBeNull();
     expect((screen.getByRole('textbox', { name: 'Height' }) as HTMLInputElement).value).toBe('4 ft 4 in');
     expect((screen.getByRole('textbox', { name: 'Weight' }) as HTMLInputElement).value).toBe('165');
@@ -504,6 +516,7 @@ describe("another pack's creation tables (ct-3 … ct-7)", () => {
     const sheet = await screen.findByRole('dialog', { name: 'Fen names' });
     expect(within(sheet).getByText(/Optional, from Table Kit/)).toBeTruthy();
     await user.click(within(sheet).getByRole('radio', { name: /^1–2 Adder/ }));
+    await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);
     await user.click(within(sheet).getByRole('radio', { name: /^1–2 ley/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Adderley');
@@ -594,13 +607,6 @@ describe('the averages Next saves (cs-11, dec-10 D)', () => {
     expect(out).toEqual({ tables: { face: 'Scarred' } });
     expect(out.averaged).toBeUndefined();
   });
-
-  // Purpose (#759's review): an untouched measure whose usual names no dice still reads as a sentence, "Average.".
-  it('the untouched caption is "Average." with or without dice; stepped, only the dice', () => {
-    expect(usualCaption('', false)).toBe('Average.');
-    expect(usualCaption('3d6 × 10', false)).toBe('Average. 3d6 × 10');
-    expect(usualCaption('3d6 × 10', true)).toBe('3d6 × 10');
-  });
 });
 
 /** Describing tables of one row each (invented names): a d12 each, its one row "<name> worth noting". */
@@ -660,9 +666,9 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
     expect(document.querySelector('details')).toBeNull();
   });
 
-  // Purpose: when Body's measures come only as words (no usual, so no die the app draws), Body's Roll row shows 06's
-  // words alone, never a lone ⓘ (#1133 c, R4-54; the driver's ruling on review 10 of PR 1446).
-  it('Body with no die: the Roll row is its words, with no ⓘ', () => {
+  // Purpose: when Body's measures come only as words (no usual, so no die the app draws), the ⓘ beside "Body" still
+  // says how they are rolled (106-4c), and no Roll row stands empty under the heading.
+  it('Body with no die: the ⓘ beside "Body" says how, with no Roll row', () => {
     render(
       <ToastHost>
         <CreationLeave onLeave={() => {}}>
@@ -670,10 +676,8 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
         </CreationLeave>
       </ToastHost>,
     );
-    const row = screen.getByText('Roll for each at the table, or type them.').closest('.roll-row')!;
-    expect(row).toBeTruthy();
-    expect(row.querySelector('svg')).toBeNull();
-    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Roll for each at the table, or type them.' }).closest('.pick-group')?.querySelector('h2')?.textContent).toMatch(/^Body/);
+    expect(document.querySelector('.roll-row')).toBeNull();
   });
 });
 

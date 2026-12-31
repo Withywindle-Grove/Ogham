@@ -5,16 +5,17 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ICON_SET } from './iconSet.ts';
-import { StackedButton, StackedGroup, StockRow } from './parts.tsx';
+import { StackedButton, StackedGroup, StockRow, StockRows } from './parts.tsx';
 
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
 
 afterEach(cleanup);
 
 describe('the stock row (cs-21)', () => {
-  it('names the thing as a tap to its entry, says what it is and its price, and Buy buys', async () => {
+  it('names the thing as a tap to its entry, says what it is, and the button with its price buys', async () => {
     // Purpose: the name opens the thing's entry (the link style, no ⓘ); the line under it says what it is and its
-    // weight with the price beside it; the two-coins Buy is its own 44 px tap, named for the thing and its price.
+    // weight, and not the price; the button shows the two coins and the price in place of the word "Buy" (106-4b), and
+    // is said as "Buy" with the thing and its price.
     const user = userEvent.setup();
     const onOpen = vi.fn();
     const onBuy = vi.fn();
@@ -25,9 +26,9 @@ describe('the stock row (cs-21)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Waxed coat' }));
     expect(onOpen).toHaveBeenCalledOnce();
-    expect(document.querySelector('.stock-row__line')?.textContent).toBe("10 silverKeeps the wet out and some blows. 150 coins' weight");
+    expect(document.querySelector('.stock-row__line')?.textContent).toBe("Keeps the wet out and some blows. 150 coins' weight");
     const buy = screen.getByRole('button', { name: 'Buy Waxed coat, 10 silver' });
-    expect(buy.textContent).toBe('Buy');
+    expect(buy.textContent).toBe('10 silver');
     expect(buy.querySelector('svg')).not.toBeNull();
     await user.click(buy);
     expect(onBuy).toHaveBeenCalledOnce();
@@ -50,9 +51,21 @@ describe('the stock row (cs-21)', () => {
     expect(onBuy).toHaveBeenCalledOnce();
   });
 
-  it('draws Buy as the shared stacked button, exactly as before', () => {
-    // Purpose: lifting Buy's shape into the shared part changes nothing in the shop: Buy is still the secondary
-    // button, the two coins at the left of the word (#1130), its row's own class kept, named for the thing and its price.
+  it('keeps the word "Buy" on a thing with no price', () => {
+    // Purpose (106-4b): with no price to show, the button says "Buy" beside the coins, and is said as "Buy" and the
+    // thing; an empty line is not drawn.
+    render(
+      <StockRows>
+        <StockRow name="Bog lamp" line="" price="" onOpen={() => {}} onBuy={() => {}} />
+      </StockRows>,
+    );
+    expect(screen.getByRole('button', { name: 'Buy Bog lamp' }).textContent).toBe('Buy');
+    expect(document.querySelector('.stock-row__line')).toBeNull();
+  });
+
+  it('draws the price button as the shared stacked button', () => {
+    // Purpose: the button is the shared secondary one, the two coins at the left of the price (#1130), its row's own
+    // class kept, named for the thing and its price.
     render(
       <ul>
         <StockRow name="Waxed coat" line="Keeps the wet out." price="10 silver" onOpen={() => {}} onBuy={() => {}} />
@@ -63,7 +76,7 @@ describe('the stock row (cs-21)', () => {
     expect([...buy.children].map((child) => child.tagName.toLowerCase())).toEqual(['svg', 'span']);
     expect(buy.querySelector('svg')!.getAttribute('width')).toBe('24');
     expect(buy.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['two-coins'].d);
-    expect(buy.querySelector('span')!.textContent).toBe('Buy');
+    expect(buy.querySelector('span')!.textContent).toBe('10 silver');
   });
 });
 
@@ -169,12 +182,13 @@ describe('the stacked button (stk-1, st-6)', () => {
 
   it('sizes a primary stacked button to its word on a phone, not to the full width', () => {
     // Purpose: the phone's full-width primary button (App.css) must not stretch a primary stacked button to its cap;
-    // a rule of two classes, stronger than App.css's one, gives it its own width back, and the secondary Buy is untouched.
+    // a rule of two classes, stronger than App.css's one, gives it its own width back; the shop's Buy, a secondary one,
+    // takes its width from its list alone.
     const parts = fs.readFileSync('./src/ui/parts.css', 'utf8');
     const app = fs.readFileSync('./src/app/App.css', 'utf8');
     expect(app).toMatch(/\.button-primary \{\s*width: 100%;/);
     expect(/\.button-primary\.stacked-button \{([^}]*)\}/.exec(parts)?.[1]?.trim()).toBe('width: auto;');
     expect(/\.stacked-button \{([^}]*)\}/.exec(parts)?.[1]).not.toContain('width: auto');
-    expect(parts).not.toMatch(/\.stock-row__buy \{/);
+    expect(/\.stock-row__buy \{([^}]*)\}/.exec(parts)?.[1]).not.toMatch(/\bwidth:/);
   });
 });

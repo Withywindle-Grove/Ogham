@@ -16,6 +16,7 @@ import {
   physicalOf,
   pickedNameLine,
   rolledName,
+  tapName,
   readUsual,
   usualBox,
   usualDiceLine,
@@ -34,12 +35,12 @@ import {
   type PhysicalKey,
   type Usual,
 } from '../modules/characters/kindredTables.ts';
-import { AVERAGE_LINE, BookTapHead, CreationStep, rangeWidthOf, DetailRow, LongRows, PickGroup, StepField, TableSheet, type LongTable, type TableSheetRow } from '../ui/creation.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
+import { BookTapHead, CreationStep, rangeWidthOf, DetailRow, DetailTiles, LongRows, PickGroup, StepField, TableSheet, type LongTable, type TableSheetRow } from '../ui/creation.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { DiceWords, DieGlyph, dieOf, RollRow } from '../ui/dice.tsx';
 import { ButtonRow, CloseButton, OptionRow, TypedStepper } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import './KindredTables.css';
 import { useRefusal } from '../ui/refusal.tsx';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -235,8 +236,8 @@ export function filledWords(table: CreationTable, words: string): string {
 /**
  * One name table opened (R2-8; R3-1, mockup creation/final/10): its first line the pack's roll prompt (R3-2, else
  * "Roll d20, then tap the rows."), one tab per part of the name, then that part's rows (a long table of 24 rows or
- * more with the typed roll and the range bar, `LongRows`, as every table sheet; m5b-long-tables round 2). A tapped row only marks ✓ (tapped again, it's taken off) and moves to the next part's tab; the foot
- * says what's picked and what's still to roll; **Use this name** (the sheet's one accent) hands the name up. ← goes
+ * more with the typed roll and the range bar, `LongRows`, as every table sheet; m5b-long-tables round 2). A tapped row only marks ✓ (tapped again, it's taken off) and stays on its tab: the
+ * player opens any part at any time, and one pick is enough (#2741). The foot says what's picked; **Use this name** (the sheet's one accent) hands the name up. ← goes
  * back to the list of tables when there are several. A sheet on a phone; beside the step on a tablet (`asSheet` false).
  */
 export function NameTableSheet({
@@ -264,7 +265,7 @@ export function NameTableSheet({
   const [said, setSaid] = useState<string | null>(null);
   const at = Math.min(tab, parts.length - 1);
   const part = parts[at]!;
-  // Each of this part's cells as a table row: its roll, its words, ✓ when tapped; a tap marks it and moves on a part.
+  // Each of this part's cells as a table row: its roll, its words, ✓ when tapped; a tap marks it.
   const cellRow = (cell: { row: number; text: string }): TableSheetRow => ({
     key: `${at}-${cell.row}`,
     range: rangeOf(table.rows[cell.row]!),
@@ -273,7 +274,6 @@ export function NameTableSheet({
     onPick: () => {
       setSaid(null);
       onTap(at, cell.text);
-      if (tapped[at] !== cell.text && at < parts.length - 1) setTab(at + 1);
     },
   });
   const drawRow = (row: TableSheetRow) => <OptionRow key={row.key} compact range={row.range} name={row.text} summary="" selected={row.picked} onPick={row.onPick} />;
@@ -354,16 +354,12 @@ export function useNameRoll({ tables, name, onName }: { tables: readonly Creatio
   const [came, setCame] = useState<{ name: string; line: string } | null>(null);
   const open = tables.find((t) => t.id === openId) ?? null;
   const several = tables.length > 1;
-  const tap = (t: CreationTable, c: number, cell: string) => {
-    const own = nameColumns(t).map((_, i) => parts[t.id]?.[i]);
-    own[c] = own[c] === cell ? undefined : cell;
-    setParts({ ...parts, [t.id]: own });
-  };
+  const tap = (t: CreationTable, c: number, cell: string) => setParts({ ...parts, [t.id]: tapName(t, parts[t.id] ?? [], c, cell) });
   const use = (t: CreationTable) => {
     const made = rolledName(t, parts[t.id] ?? []);
     if (!made.name) return;
     onName(made.name);
-    setCame({ name: made.name, line: nameFromLine(t.name, made.rolled, made.left) });
+    setCame({ name: made.name, line: nameFromLine(t.name, made.rolled) });
     setOpenId(null);
   };
   const first = tables[0];
@@ -426,16 +422,10 @@ export function NameRoll({ table, tables, name, onName }: { table?: CreationTabl
   );
 }
 
-/** A body measure's caption (D4): its dice once stepped; untouched, "Average." first, a sentence even with no dice. */
-export function usualCaption(diceLine: string, touched: boolean): string {
-  if (touched) return diceLine;
-  return diceLine ? `${AVERAGE_LINE}. ${diceLine}` : `${AVERAGE_LINE}.`;
-}
-
 /**
  * One of age, height and weight with the kindred's usual (Design's answers, 2026-11-06): a typed stepper that starts at
  * the usual and steps by its step; the box takes typing ("5 7", "5'7" or inches for a height). What's kept is the number
- * in the unit; the pack's words are its caption. Below the step the − explains instead of going on.
+ * in the unit; its dice are its caption, and only a screen reader hears that it starts at the average (std-25). Below the step the − explains instead of going on.
  */
 function UsualStepper({ field, value, touched, onChange }: { field: PhysicalField & { usual: Usual }; value: string; touched: boolean; onChange: (text: string) => void }) {
   // The − below the step says why from the button (page 92 part 2, 92-8), not in a toast.
@@ -444,28 +434,29 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
   const kept = readUsual(field.key, value);
   const { step } = field.usual;
   const id = `details-${field.key}`;
-  // The card names its own dice, from the pack's usual (final drafts D); untouched, the average stepper's line first.
+  // The tile names its own dice, from the pack's usual (final drafts D), with their glyph.
   const diceLine = usualDiceLine(field.key, field.usual);
   return (
-    <div className={`physical-row physical-row--${field.key}`}>
-      <span className="physical-row__text">
-        <span className="label" id={`${id}-label`}>
-          {field.label}
-        </span>
+    <div className={`physical-row tile-surface physical-row--${field.key}`}>
+      <SmallName id={`${id}-label`}>{field.label}</SmallName>
+      {diceLine && (
         <span className="physical-row__caption" id={`${id}-hint`}>
-          {/* "Average." and the dice with their glyph (D4); the unit is beside the stepper. */}
-          <DiceWords>{usualCaption(diceLine, touched)}</DiceWords>
+          <DiceWords>{diceLine}</DiceWords>
         </span>
-      </span>
+      )}
+      {!touched && (
+        <span className="visually-hidden" id={`${id}-average`}>
+          Starts at the average.
+        </span>
+      )}
       {/* Back to the number's own words when the box is left (a height typed "5 7" reads "5 ft 7 in"). */}
       <span className="physical-row__control" onBlur={() => setTyping(null)}>
         <TypedStepper
           id={id}
           label={field.label}
-          describedBy={`${id}-hint`}
+          describedBy={[touched ? '' : `${id}-average`, diceLine ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined}
           value={typing ?? (kept === null ? value : usualBox(field.key, kept))}
           wide={field.key === 'height'}
-          average={!touched}
           onChange={(text) => {
             setTyping(text);
             const n = readUsual(field.key, text);
@@ -480,17 +471,15 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
             onChange(String(next));
           }}
         />
-        {/* The unit after the box (a height says its own in the box): one width, so the three steppers line up. */}
-        <span className="physical-row__unit" aria-hidden={field.key === 'height'}>
-          {field.key === 'height' ? '' : field.usual.unit}
-        </span>
+        {/* The unit after the box; a height says its own in the box. */}
+        {field.key !== 'height' && <span className="physical-row__unit">{field.usual.unit}</span>}
       </span>
       {tip}
     </div>
   );
 }
 
-/** The details step's roll line, behind the ⓘ on Body's Roll row (#1133 c, R4-54). */
+/** The details step's roll line, behind the ⓘ beside Body (#1133 c, R4-54; 106-4c). */
 export const KINDRED_TABLES_WORDS = { rollBody: 'Roll for each at the table, or type them.' } as const;
 
 /**
@@ -570,7 +559,6 @@ export function DetailsStep({
   };
   // One Roll row over the tables (final drafts D): their die when they share one.
   const tableDice = [...new Set(tables.details.map((t) => t.die).filter(Boolean))];
-  const bodyDie = physical.flatMap((p) => p.usual?.parts.flatMap((part) => (part.dice ? [part.dice] : [])) ?? [])[0] ?? '';
   // Every describing table, in the pack's order: none folded away (Francis, 2026-11-18).
   const shown = tables.details;
   const openTable = [...tables.details, ...(tables.growth ? [tables.growth] : [])].find((t) => t.id === open) ?? null;
@@ -599,27 +587,16 @@ export function DetailsStep({
       {/* #1133 c, R4-54: "Next goes on." removed; Next says it. */}
       {count.of === 0 && <p className="creation-group__line">Your setting has no detail tables for {kindred.toLowerCase()}.</p>}
       {physical.length > 0 && (
-        <PickGroup title="Body">
-        {/* One Roll row for Body (final drafts D); each card names its own dice. */}
-        {/* #1133 c, R4-54: the roll line opens from an ⓘ right after the Roll row's die (06's ⓘ, variant words; the
-            driver's ruling on PR 1446's flag, a departure from 06's Roll row, whose words stood there). With no die
-            the app draws, 06's words alone (line 625; the driver's ruling, review 10 of PR 1446), never a lone ⓘ. */}
-        {dieOf(bodyDie) ? (
-          <div className="details-roll--info">
-            <RollRow die={dieOf(bodyDie)}>
-              <InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />
-            </RollRow>
-          </div>
-        ) : (
-          <RollRow die={null}>{KINDRED_TABLES_WORDS.rollBody}</RollRow>
-        )}
-        <div className={physical.some((p) => p.usual && !typedBox.has(p.key)) ? 'details-physical details-physical--rows' : 'details-physical'} role="group" aria-label={physical.map((p) => p.label).join(', ')}>
+        // The roll line opens from the ⓘ beside Body (106-4c; #1133 c, R4-54); each tile names its own dice.
+        <PickGroup title="Body" info={<InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />}>
+        <DetailTiles label={physical.map((p) => p.label).join(', ')}>
           {physical.map((p) =>
             p.usual && !typedBox.has(p.key) ? (
               <UsualStepper key={p.key} field={{ ...p, usual: p.usual }} value={draft[p.key] ?? ''} touched={!(draft.averaged ?? []).includes(p.key)} onChange={(text) => touch(p.key, text)} />
             ) : (
-              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's Roll row (or its ⓘ) says to roll.
-              <StepField key={p.key} id={`details-${p.key}`} label={p.label} hint={`${p.dice} at the table`}>
+              // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's ⓘ says to roll.
+              <div key={p.key} className="physical-row tile-surface">
+              <StepField id={`details-${p.key}`} label={p.label} hint={`${p.dice} at the table`}>
                 <input
                   id={`details-${p.key}`}
                   className="field__input"
@@ -631,9 +608,10 @@ export function DetailsStep({
                   aria-describedby={`details-${p.key}-hint`}
                 />
               </StepField>
+              </div>
             ),
           )}
-        </div>
+        </DetailTiles>
         </PickGroup>
       )}
       {(shown.length > 0 || tables.growth) && (
@@ -641,12 +619,11 @@ export function DetailsStep({
           {/* The die's glyph always (retest 4 S1): the shared die, else the first table's; each row names its own. */}
           {/* "then mark your row": each table's sheet marks, then Take it (cts-5 c, frame TS6). */}
           {shown.length > 0 && <RollRow die={tableDice.length > 0 ? dieOf(tableDice[0]!) : null}>{tableDice.length === 1 ? `Roll ${tableDice[0]} for each, then mark your row. Or type your own.` : 'Roll for each at the table, then mark your row. Or type your own.'}</RollRow>}
-          {shown.length > 0 && <div role="group" aria-label="Detail tables">{shown.map(row)}</div>}
-          {tables.growth && (
-            // Growth (rolled at Level 1; at later levels in M7): for this kindred only. Its own Roll row (retest 2's audit).
-            // Cut to the act (cs-8, D4): the row under it names the thing, its die and the level. Its sheet marks too (cts-8).
-            <RollRow die={dieOf(tables.growth.die)}>{`${rollWords(tables.growth)}, then mark your row.`}</RollRow>
-          )}
+          {/* Growth (rolled at Level 1; at later levels in M7): for this kindred only. Its tile names its die, so it has a
+              roll line of its own only where the table has none (106-4c). */}
+          {tables.growth && !tables.growth.die && <RollRow die={null}>{`${rollWords(tables.growth)}, then mark your row.`}</RollRow>}
+          <DetailTiles label="Detail tables">
+          {shown.map(row)}
           {tables.growth && (
             // A roll at a level is a row like the others (D4): whose, its die and the level, then Open; once rolled, Change.
             growthWords ? (
@@ -655,6 +632,7 @@ export function DetailsStep({
               <DetailRow label={shortTableName(tables.growth.name, kindred)} note={`${[kindred, tables.growth.die ? `${tables.growth.die} at level 1` : 'at level 1'].join(', ')}. Not rolled yet`} action="Open" onOpen={() => setOpen(tables.growth!.id)} />
             )
           )}
+          </DetailTiles>
         </PickGroup>
       )}
       {openTable && (

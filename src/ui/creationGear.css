@@ -1,0 +1,250 @@
+/* Gear: the coin, the load, the kits and the shop (106-4a, 106-4b). Loaded by creation.css, in its order. Tokens only. */
+/* The step's tiles, 12 px apart: the coin and the load side by side on a tablet, one over the other on a phone. */
+.gear-step,
+.gear-pair,
+.gear-kits,
+.shop-groups,
+.shop-groups__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.shop-groups,
+.shop-groups__column {
+  align-content: start;
+}
+
+@media (min-width: 700px) {
+  .gear-pair:has(> :nth-child(2)),
+  .gear-kits:has(> :nth-child(2)),
+  .shop-groups:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The page's gap sets its parts apart: 24 px over a heading. */
+.gear-step > .pick-group {
+  margin-block-start: var(--space-3);
+}
+
+/* Odds and ends, Trinket and The shop side by side: their names start at one height, one line under them or none (#2402). */
+@media (min-width: 700px) {
+  .gear-step .detail-tiles > .detail-row:not(:only-child) > :first-child {
+    align-self: flex-start;
+  }
+}
+
+.gear-kits + .detail-tiles,
+.gear-step .creation-fold + :is(.detail-tiles, .creation-fold),
+.detail-tiles + .starting-gear__bought {
+  margin-block-start: var(--space-3);
+}
+
+.gear-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+}
+
+.gear-tile > * {
+  margin: 0;
+}
+
+.gear-tally__money {
+  margin: 0;
+}
+
+.gear-tally__load {
+  min-inline-size: 0;
+}
+
+.gear-tally__load > .pack__load {
+  margin: 0;
+}
+
+.gear-tally__undo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.gear-tally__undo > button {
+  flex: none;
+}
+
+/* What Undo last takes back (caf-10; frame 41-2-fix-gear-undo-last): quiet, beside the button, wrapping there. */
+.gear-tally__last {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--text-14);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The coin's stepper, its coin's name beside it in ink and bold (std-20), and the sum under both. */
+.gear-coin {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gear-coin > .average-stepper {
+  display: contents;
+}
+
+.gear-coin .average-stepper__line {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.gear-coin__unit {
+  grid-row: 1;
+  grid-column: 2;
+  font-weight: 700;
+}
+
+/* Over the coin (cs-44): the sum takes the warning's colour, as the foot's line does; its words say it, and the sign
+   stays in the foot. */
+.gear-coin--over .average-stepper__line {
+  color: var(--warning);
+}
+
+.gear-kit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+/* Kits side by side have one height. */
+.gear-kit {
+  display: flex;
+  flex-direction: column;
+}
+
+.gear-kit > .pick-row {
+  flex: 1 1 auto;
+}
+
+/* A kit row's fit line (cw-11, mockup creation/13): each ▲ thing the class can't use on its own line under the weight. */
+.gear-kit .pick-row__fit {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
+.gear-kit .pick-row__fit strong {
+  flex-basis: 100%;
+}
+
+/* What was bought, in one tile: a line each, 8 px between their buttons (caf-2; frame 41-2-gear-merged). */
+.starting-gear__bought {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  list-style: none;
+}
+
+.starting-gear__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.starting-gear__line:not(:last-child) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* The shop (106-4b): the search sticks to the top of the screen while its groups scroll under it, the coin to spend at
+   its right, under it on a phone. */
+.add-item__search {
+  position: sticky;
+  top: var(--top-row-h, 0px);
+  z-index: 2;
+  display: grid;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+  background: var(--page);
+  /* The page's ground goes on 12 px past each side, over the shadow of a tile that scrolls under it (as a pop-up's head). */
+  box-shadow:
+    var(--space-3) 0 var(--page),
+    calc(0px - var(--space-3)) 0 var(--page);
+}
+
+@media (min-width: 700px) {
+  .add-item__search {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.shop-group {
+  padding: 0 var(--space-3);
+}
+
+.shop-group__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap-hp);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.shop-group__name {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.shop-group > .section-heading {
+  margin: 0;
+}
+
+.shop-group > .stock-rows {
+  padding-block-end: var(--space-1);
+}
+
+.add-item__shop-foot {
+  display: flex;
+  margin-block-start: var(--space-1);
+  justify-content: flex-end;
+}
+
+/* Its one main button is as tall as Done shopping. */
+.shop-count > .button-primary {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-20);
+}
+
+/* How many of a thing that stacks, and where it goes. */
+.shop-count {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.shop-count p,
+.shop-count .section-heading {
+  margin: 0;
+}
+
+/* The kits' buttons have one width, a price of three figures or "Pick". */
+.gear-kits .pick-row__pick {
+  min-inline-size: calc(3 * var(--tap));
+}
