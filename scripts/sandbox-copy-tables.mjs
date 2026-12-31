@@ -151,6 +151,8 @@ export const SKIP_TABLES = [
   'xp_shares',
   // The level-up records (LU7, #830): history; the levels they took are already on the copied characters.
   'level_ups',
+  // The rolls of earlier levels (#2569): history too; the signs and growths they gave are already on the copied characters.
+  'earlier_rolls',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
   // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.

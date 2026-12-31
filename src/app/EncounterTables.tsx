@@ -16,6 +16,7 @@
 //   * TableRollPopUp: "Roll…" on a check that is a roll on its table (sf-5; page 44, EN2, EN4 B, EN7 D to F): the table in
 //     a pop-up, a tap on a row the answer; opened again from "Change…" with the picked row ticked.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { rollWords } from '../modules/characters/kindredTables.ts';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
 import type { ResolvedLoad, ResolvedRow } from '../modules/expedition/encounterPlay.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
@@ -76,7 +77,7 @@ export function TableRoll({
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
-        <button type="submit" className="button-secondary">
+        <button type="submit" className="button-primary">
           Read the row
         </button>
       </div>
@@ -294,7 +295,7 @@ export function TableRows({
               <TableLead table={table} />
             </>
           ) : (
-            <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+            <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>
           )}
           <BookType>
             <BookTapTable
@@ -510,7 +511,7 @@ export function TableRollPopUp({
         {table ? (
           <div ref={body} className={atPlace ? 'roll-pop roll-pop--place book-faces' : 'roll-pop book-faces'}>
             <TableLead table={table} />
-            {!atPlace && <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
+            {!atPlace && <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>}
             {atPlace && columns.length > 0 && (
               <div className="table-rows__chips" role="group" aria-label="Column">
                 {columns.map((c) => (

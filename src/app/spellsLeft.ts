@@ -2,7 +2,7 @@
 // it asks for.
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { stepTitle, toFinishName } from '../modules/characters/creationGuide.ts';
-import { firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
+import { firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, withoutRolled, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
 import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf } from '../modules/characters/spellListPick.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -46,8 +46,9 @@ export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstS
 /** The name of this character's creation step: its line on To finish and its pop-up have the one name (Francis, 2026-12-30). */
 export const spellsLeftName = (setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): string => spellsStepTitle(stepPlan(setting, of), stepTitle(setting.rulesSets, 'spells', toFinishName('spells')));
 
-/** Whether the book holds all that the step asks for: it then leaves To finish. */
-export function spellsDone(setting: CampaignSetting, of: SpellsLeft): boolean {
-  const plan = spellsLeftPlan(setting, of);
-  return !!plan && !firstSpellsProblem(plan, picksFromBook(plan, spellsKnown(of.spellBook)));
+/** Whether the book holds all that the step asks for, `rolled` (what a level's roll gave) not counted: it then leaves To finish. */
+export function spellsDone(setting: CampaignSetting, of: SpellsLeft, rolled: readonly string[]): boolean {
+  const whole = spellsLeftPlan(setting, of);
+  const plan = whole && withoutRolled(whole, rolled);
+  return !!plan && !firstSpellsProblem(plan, picksFromBook(plan, spellsKnown(of.spellBook).filter((id) => !rolled.includes(id))));
 }

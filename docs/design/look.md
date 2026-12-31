@@ -31,7 +31,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Dice in a card's words | The die's icon stands before the dice, for example before "1d4" ◻ (std-35). The words stay as they are |
 | Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
 | ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21, std-34) |
-| Open book | Opens a rule. At the top right, beside the ✕. No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row ◻ (#2432, as approved). In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
+| Open book | Opens a rule. At the top right, beside the ✕; in a list whose rows each have a rule of their own, at the end of the row (#2514, as approved). No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row ◻ (#2432, as approved). In ink, like the ✕, not blue (Claude's reading; so drawn in #2462, which Francis approved) |
 | Line between rows | Thin, solid, `--rule` (lighter in dark ◻, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
 | Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |

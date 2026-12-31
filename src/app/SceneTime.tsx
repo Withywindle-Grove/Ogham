@@ -208,6 +208,7 @@ import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { isShownRevealId } from './predictions/encounters.ts';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
+import { AccentTurns } from './accentTurn.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle } from './ReminderCard.tsx';
 import type { CardRoll } from './cardRoll.ts';
@@ -265,7 +266,9 @@ export function SceneTime(props: Parameters<typeof SceneTimeNow>[0]) {
   if (props.compact) return <SceneTimeNow {...props} />;
   return (
     <BookFaces>
-      <SceneTimeNow {...props} />
+      <AccentTurns>
+        <SceneTimeNow {...props} />
+      </AccentTurns>
     </BookFaces>
   );
 }
@@ -354,9 +357,6 @@ function SceneTimeNow({
   const [sceneHeld, setSceneHeld] = useState<{ after: number; scene: SceneState } | null>(null);
   const [switchesHeld, setSwitchesHeld] = useState<{ after: number; switches: TownSwitches | null } | null>(null);
   const gmScene = gmValue && sceneHeld && gmAnswered <= sceneHeld.after ? sceneHeld.scene : (gmValue?.scene ?? null);
-  // The players' prompt slot holds an accent (one accent a screen; review of PR 1056, finding 2): the page's Move on
-  // goes plain while it does.
-  const [slotAccent, setSlotAccent] = useState(false);
   // On the store: its scene; while its first read is out, loading; refused, or no answer with nothing read, the error.
   const scene: SceneState | null | 'error' = gmOnStore ? (gmScene ? gmScene : fromGm.status === 'refused' || fromGm.failed ? 'error' : null) : !onStore ? ownScene : storeTime ? storeTime.scene : fromStore.status === 'refused' || fromStore.failed || fromStore.value ? 'error' : null;
   // st-11: how many scene reads had begun, and which of them the shown `scene` is (for the band's hold below).
@@ -3208,7 +3208,6 @@ function SceneTimeNow({
         facts: sessionNow === 'none' || !expedition || !mode || isPartOfDay(mode.step.unit) ? bandFacts : playersTopFacts(bandFacts, { dungeon: factGroups.some((g) => skyAt(g) === 'dungeon'), weatherRules }),
         onOpen: openFact,
         claim: setFactsInPage,
-        slotAccent,
       }
     : null;
   const playersPart = (
@@ -3263,7 +3262,7 @@ function SceneTimeNow({
                   (SC-g6-4): the screen's prompts (a request, a message, No light), the weather;
                   what is there when the screen opens keeps that order. A find card comes last, always (K18d, p45-23); a call to
                   adventure is a tile over the place's card (#1689). */}
-              <PromptSlot after={<FindInPromptSlot find={findCard} />} onAccent={setSlotAccent}>
+              <PromptSlot after={<FindInPromptSlot find={findCard} />}>
                 {tableView?.prompts}
                 {/* sf-7b (EN5): a revealed encounter result, under the top; the slot's own order puts a new one on top. */}
                 {revealed.cards.map((reveal) => (

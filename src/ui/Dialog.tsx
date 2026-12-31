@@ -154,8 +154,12 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+const LINE_OVER = 'dialog__actions--line-over';
 /** What the browser's own rounding (1/64 px) can add to a width; words any wider than their part wrap (#2401, Safari). */
 const ROUNDING = 0.05;
+
+/** How many equal parts the foot's row has: each child is one, but a line that stands over the buttons takes none. */
+const partsOf = (foot: HTMLElement, buttons: readonly Element[]) => (foot.classList.contains(LINE_OVER) ? buttons.length : foot.children.length);
 
 /**
  * Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. A foot drawn
@@ -164,7 +168,7 @@ const ROUNDING = 0.05;
  */
 function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
   const style = getComputedStyle(foot);
-  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || foot.children.length;
+  const parts = parseInt(style.getPropertyValue('--foot-columns'), 10) || partsOf(foot, buttons);
   const whole = foot.getBoundingClientRect().width;
   const part = (whole - (parseFloat(style.columnGap) || 0) * (parts - 1)) / parts;
   foot.classList.add(MEASURE);
@@ -190,7 +194,7 @@ export function stackFeet(card: HTMLElement): void {
     if (getComputedStyle(foot).display === 'flex') continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);
-    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    if (partsOf(foot, buttons) < 2 || wordsFit(foot, buttons)) continue;
     foot.classList.replace(LESS, LIST);
   }
 }
@@ -374,7 +378,7 @@ export function Dialog({
    * a tap outside or Escape closes it.
    */
   menu?: boolean;
-  /** A button beside ✕ in the head (the drawer's gear, for the GM). */
+  /** A button beside ✕ in the head (the drawer's gear, for the GM), or in a full screen's bar (level up's open book, #2514). */
   headAction?: ReactNode;
   /**
    * Variant "Title icon" (85-B2; ruling 14 of sitting C on PR 1053): an icon before the title's words, hidden from a
@@ -549,6 +553,7 @@ export function Dialog({
             {onBack && <BackButton to={backTo} onBack={onBack} />}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
             {meta && <span className="dialog__meta">{meta}</span>}
+            {headAction}
             <CloseButton onClose={() => close.current()} />
           </div>
           <div className="dialog__body">{children}</div>

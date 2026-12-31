@@ -80,6 +80,7 @@ import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
 import { BookUses } from './playerPage/abilityUses.tsx';
+import { EarlierRolls } from './playerPage/EarlierRolls.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PackPage } from './packPage/PackPage.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
@@ -593,7 +594,7 @@ export function PlayerScreen({
   const hasExperience = ownXp !== null || lastShare !== null || (partyXp !== null && (partyXp.view.total > 0 || partyXp.view.notCounted.length > 0));
   const experience =
     hasExperience
-      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} partyXp={partyXp} lastShare={lastShare} onClose={onClose} />
+      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} partyXp={partyXp} lastShare={lastShare} earlier={<EarlierRolls db={db} user={user} setting={setting} character={character} version={`${levelVersion}:${readAgain}`} />} onClose={onClose} />
       : undefined;
   const level = useLevelNotice({
     db,

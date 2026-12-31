@@ -22,6 +22,7 @@ import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingP
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
+import { AccentTurns } from './accentTurn.tsx';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { GmMentors } from './GmMentors.tsx';
@@ -270,7 +271,9 @@ function PairButton({ icon, words, unavailable, onClick }: { icon: 'split-arrows
 export function PartyGroups(props: Parameters<typeof PartyGroupsNow>[0]) {
   return (
     <BookFaces>
-      <PartyGroupsNow {...props} />
+      <AccentTurns>
+        <PartyGroupsNow {...props} />
+      </AccentTurns>
     </BookFaces>
   );
 }
@@ -857,8 +860,6 @@ function PartyGroupsNow({
             userId={user.id}
             campaignId={campaign.id}
             initials={callerInitials}
-            // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
-            accent={pageFacts?.slotAccent !== true}
           />
         }
         marching={marchingOf(n, { ownGroup: mine.length === 1, callerApart: true })}
@@ -1044,7 +1045,7 @@ function SplitDialog({
         })}
       </ul>
       <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onClose}>
+        <button type="button" className="button-primary" onClick={onClose}>
           Done
         </button>
       </div>

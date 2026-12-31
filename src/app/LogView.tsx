@@ -20,6 +20,7 @@ import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
 import { takeBackAdded } from '../modules/inventory/addedNotes.ts';
+import { rollEarlier } from '../modules/characters/earlierRoll.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
@@ -75,11 +76,19 @@ const undoStartsReminder = (entry: LogEntry): boolean =>
  */
 const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name, writePlayerNotes.name, sendSceneSuggestion.name, passOnSceneSuggestion.name, putAwaySceneSuggestion.name]);
 
+/** What a level's record, or an earlier roll's, says it brought (`picks.words`). */
+function wordsOf(row: Record<string, unknown>): string[] {
+  const picks = row.picks && typeof row.picks === 'object' ? (row.picks as { words?: unknown }) : {};
+  return Array.isArray(picks.words) ? picks.words.filter((w): w is string => typeof w === 'string') : [];
+}
+
 /**
- * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its
- * Undo, that the level waits again and the training stays done (lu-31). Null on any other line.
+ * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under an earlier
+ * level's roll (#2569), what it gave; under a level's Undo, that the level waits again and the training stays done (lu-31). Null on any other line.
  */
 export function levelLineSub(entry: LogEntry): string | null {
+  const earlier = entry.main.type === rollEarlier.name && entry.events.find((e) => e.targetTable === 'earlier_rolls')?.after;
+  if (earlier) return wordsOf(earlier).join('; ') || null;
   const record = entry.events.find((e) => e.targetTable === 'level_ups');
   if (!record) return null;
   const row = record.after ?? record.before ?? {};
@@ -92,9 +101,7 @@ export function levelLineSub(entry: LogEntry): string | null {
   const actor = entry.events.find((e) => e.targetTable === 'actors');
   const before = typeof actor?.before?.hp_max === 'number' ? actor.before.hp_max : null;
   const after = typeof actor?.after?.hp_max === 'number' ? actor.after.hp_max : null;
-  const picks = row.picks && typeof row.picks === 'object' ? (row.picks as { words?: unknown }) : {};
-  const words = Array.isArray(picks.words) ? picks.words.filter((w): w is string => typeof w === 'string') : [];
-  const parts = [before !== null && after !== null ? `Hit points ${before} → ${after}` : null, ...words].filter((p): p is string => !!p);
+  const parts = [before !== null && after !== null ? `Hit points ${before} → ${after}` : null, ...wordsOf(row)].filter((p): p is string => !!p);
   return parts.length > 0 ? parts.join('; ') : null;
 }
 

@@ -2,7 +2,8 @@
 .give-xp {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  padding-block-start: var(--space-2);
   /* With the foot's own space: as much over the button as under it (#2456). */
   padding-block-end: var(--space-2);
 }
@@ -14,21 +15,32 @@
   padding-block-start: var(--dialog-pad);
 }
 
-/* To (75-G1): a field's look, the chosen circles overlapping at its left, their names, the chevron at its right. */
+/* A field's name (#2515): bold ink, over its box. */
+.give-xp__label {
+  color: var(--ink);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+.give-xp .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
+}
+
+/* To (75-G1; #2515): a raised tile (`tile-surface`), the chosen circles overlapping at its left, their names, the chevron
+   at its right. */
 .give-xp__to {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: var(--tap-step);
+  min-height: var(--tap-hp);
   padding: var(--space-1) var(--pad);
-  border: 1px solid var(--muted);
-  border-radius: var(--radius);
-  background: var(--sheet);
   color: var(--ink);
   font: inherit;
-  font-size: var(--text-item);
-  text-align: left;
+  font-size: var(--text-weather-line);
+  text-align: start;
   cursor: pointer;
 }
 
@@ -56,6 +68,7 @@
 .give-xp__to-words {
   flex: 1;
   min-width: 0;
+  line-height: var(--line-heading);
   overflow-wrap: anywhere;
 }
 
@@ -67,13 +80,8 @@
 .give-xp__hint {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-weather-line);
   line-height: var(--line-body);
-}
-
-.give-xp__missing {
-  margin: 0;
-  color: var(--danger);
 }
 
 /* Give to (75-G2, P5): the circles wrapping, their names and words never cut. */
@@ -86,7 +94,13 @@
 
 .give-xp__failed {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+  .give-xp__to {
+    font-size: var(--text-16);
+  }
 }

@@ -8,6 +8,7 @@
 // the slot (typing an escape roll, say), nothing moves until it leaves.
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTabRef, useTabShown, useTabState } from '../ui/tabShown.ts';
+import { useAccentLook } from './accentTurn.tsx';
 
 /** How long after the slot opens a prompt counts as already there (the screen's pieces load in their own time). */
 const SETTLE_MS = 1000;
@@ -31,17 +32,11 @@ export function PromptSlot({
   children,
   after = null,
   settleMs = SETTLE_MS,
-  onAccent,
 }: {
   children: ReactNode;
   /** Drawn last, always (p7-9). */
   after?: ReactNode;
   settleMs?: number;
-  /**
-   * Told whether a prompt in the slot holds an accent button now (one accent a screen: the players' Move on goes plain
-   * while one does; review of PR 1056, finding 2).
-   */
-  onAccent?: (held: boolean) => void;
 }) {
   const items = Children.toArray(children).filter(isValidElement);
   const keys = items.map((item) => String(item.key));
@@ -100,30 +95,16 @@ export function PromptSlot({
     };
   }, [arrived, settleMs, shown, opened, setArrived]);
 
-  // Whether the slot holds an accent (`.button-primary`, the app's accent class), watched as its prompts come and go.
-  useLayoutEffect(() => {
-    const root = box.current;
-    if (!root || !onAccent) return;
-    let held: boolean | null = null;
-    const look = () => {
-      const now = root.querySelector('.button-primary') !== null;
-      if (now !== held) onAccent((held = now));
-    };
-    look();
-    const watcher = new MutationObserver(look);
-    watcher.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    return () => {
-      watcher.disconnect();
-      onAccent(false);
-    };
-  }, [onAccent]);
-
   // A prompt that went is forgotten, so it comes back on top if it returns.
   useEffect(() => {
     for (const key of [...seen.current.keys()]) if (!keys.includes(key)) seen.current.delete(key);
   });
 
   const order = slotOrder(keys, arrived);
+  // The first card has the main color (std-26): the order moved, so who is first is looked at again.
+  const look = useAccentLook();
+  const inOrder = order.join();
+  useLayoutEffect(() => look?.(), [look, inOrder]);
   const byKey = new Map(items.map((item) => [String(item.key), item]));
   return (
     <div className="prompt-slot" ref={box}>

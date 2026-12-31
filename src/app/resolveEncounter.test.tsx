@@ -87,12 +87,16 @@ describe('the XP tab (97-G20)', () => {
     expect(screen.queryByText(/characters gets/)).toBeNull();
   });
 
-  // Purpose: a dice count opens at its average with the quiet line (dice entry A), which goes once the GM sets it.
-  it('opens a dice count at its average with the quiet line', async () => {
+  // Purpose (std-25, #2457): a dice count opens at its average and nothing on the screen says so; a screen reader hears it
+  // until the GM sets the count. Additional XP has no words under it.
+  it('opens a dice count at its average, said to a screen reader alone until it is set', async () => {
     open({ ask: ask([{ ...lurkers, dice: '1d4' }]) });
-    expect(dialog().getByText('Average of 1d4. Set it to how many.')).toBeTruthy();
+    const count = dialog().getByRole('textbox', { name: 'Defeated Bog lurker' });
+    const said = () => document.getElementById(count.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(said()).toBe('Starts at the average.');
+    expect(screen.queryByText(/Average of|Set it to how many|clever play/)).toBeNull();
     await userEvent.setup().click(dialog().getByRole('button', { name: 'Raise Defeated Bog lurker' }));
-    expect(screen.queryByText('Average of 1d4. Set it to how many.')).toBeNull();
+    expect(said()).toBeUndefined();
     expect(dialog().getByRole('button', { name: 'Add 105 XP' })).toBeTruthy();
   });
 
@@ -397,7 +401,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     const { user, encounter, resolve } = await answered();
     const clock = structuredClone(world.tables.expeditions);
     await resolve();
-    expect(await dialog().findByText('Average of 1d4. Set it to how many.')).toBeTruthy();
+    expect(await dialog().findByText('Starts at the average.')).toBeTruthy();
     await user.click(dialog().getByRole('button', { name: 'Add 70 XP' }));
     await waitFor(() => expect(world.tables.party_xp_lines).toHaveLength(1));
     expect(world.tables.party_xp_lines[0]).toMatchObject({ source: 'foes', amount: 70, what: 'Bog lurker ×2', from_kind: 'encounter', from_ref: encounter.id, undone: false });

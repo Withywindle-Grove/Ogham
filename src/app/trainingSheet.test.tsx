@@ -104,10 +104,13 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(within(sheet).getByRole('button', { name: 'Mentor: Dame Orrin. Change' }).textContent).toContain('Lantern Warden, level 7. The Fenwatch keep');
     expect(within(sheet).getByText('Roll 1d4, then enter it.')).toBeTruthy();
     expect((within(sheet).getByLabelText('Weeks') as HTMLInputElement).value).toBe('2');
-    expect(within(sheet).getByText('Average. Type what you rolled.')).toBeTruthy();
+    // Only a screen reader hears that it is the average, until it is touched (std-25, #2457).
+    expect(within(sheet).queryByText(/^Average|Type what you rolled/)).toBeNull();
+    expect(within(sheet).getByText('Starts at the average.').id).toBe(within(sheet).getByLabelText('Weeks').getAttribute('aria-describedby'));
     expect(within(sheet).getByText('2 weeks at level 3 × 50 herons a week')).toBeTruthy();
     expect(within(sheet).getByText('300 herons')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Raise Weeks' }));
+    expect(within(sheet).queryByText('Starts at the average.')).toBeNull();
     expect(within(sheet).getByText('3 weeks at level 3 × 50 herons a week')).toBeTruthy();
     expect(within(sheet).getByText('450 herons')).toBeTruthy();
     expect(within(sheet).getByText(/From Wren’s purse \(840 herons\), when the GM allows it\./)).toBeTruthy();
@@ -124,14 +127,20 @@ describe('the training sheet (75-D1 to D3)', () => {
     expect(onAsk).toHaveBeenCalledWith({ mentorId: 'm1', weeks: 3, cost: { heron: 450 }, text: 'Wren asks to train for level 4' });
   });
 
-  // Purpose (story 43; the pack's alone factors; #2642, point 3): alone goes straight to the weeks, doubled, and the
-  // whole price is half of the price with a mentor.
+  // Purpose (story 43; the pack's alone factors; #2642, point 3): alone goes straight to the weeks, doubled, and says so
+  // before the number is changed, with "Your roll" only after; with a mentor nothing stands under a number not changed
+  // yet. The whole price is half of the price with a mentor.
   it('trains alone for twice the weeks and half the price', async () => {
     const user = userEvent.setup();
     const onAsk = vi.fn(async () => null);
     render(<TrainingSheet plan={{ ...PLAN, rule: { ...RULE, alone: { weeksTimes: 2, costTimes: 0.5 } } }} onClose={() => {}} onAsk={onAsk} />);
     await user.click(screen.getByRole('button', { name: 'Alone' }));
     expect(screen.queryByRole('dialog', { name: 'Mentors' })).toBeNull();
+    expect(screen.getByText('× 2 alone: 4 weeks.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'With a mentor' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Mentors' })).getAllByRole('button', { name: /^Pick / })[0]!);
+    expect(screen.queryByText(/Your roll|alone:/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Alone' }));
     await user.click(screen.getByRole('button', { name: 'Raise Weeks' }));
     expect(screen.getByText('Your roll, × 2 alone: 6 weeks.')).toBeTruthy();
     expect(screen.getByText('3 weeks at level 3 × 50 herons a week, × 0.5 alone')).toBeTruthy();

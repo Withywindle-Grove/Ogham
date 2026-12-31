@@ -15,6 +15,8 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
@@ -101,11 +103,10 @@ export function GmMentors({ db, user, campaignId, setting }: { db: Db; user: Cur
   const list = Array.isArray(rows) ? mentorRowsOf(setting, rows) : [];
   return (
     <section className="gm-mentors" aria-label="Mentors">
-      <div className="gm-mentors__head">
-        {/* Where mentors come from, behind ⓘ beside the heading (#1133 rule 4, R4-40). */}
-        <h2 className="gm-mentors__title">Mentors</h2>
-        <InfoWords title="Where mentors come from" words={MENTORS_FROM} />
-      </div>
+      {/* Where mentors come from, behind ⓘ after the heading (#1133 rule 4, R4-40). */}
+      <SectionHeading level={2}>
+        <WithInfo info={<InfoWords title="Where mentors come from" words={MENTORS_FROM} />}>Mentors</WithInfo>
+      </SectionHeading>
       {rows === null ? (
         <SkeletonRows rows={2} label="Reading the mentors" />
       ) : rows === 'failed' ? (

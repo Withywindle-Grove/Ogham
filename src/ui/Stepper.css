@@ -142,8 +142,8 @@
   inline-size: 104px;
 }
 
-/* The average stepper, untouched (final drafts A5): the average in the lighter weight, muted; the line under it says so. */
-.typed-stepper__input--average {
+/* A number that does not count now (a small thing's weight): lighter and muted. */
+.typed-stepper__input--quiet {
   color: var(--muted);
   font-weight: var(--weight-book-text);
 }

@@ -11,6 +11,8 @@ import { splitPackPicturePath } from '../core/files.ts';
 import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFacingEntry, type EntryKind } from '../modules/library/packFile.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
+import { levelsDone, levelsOwed } from '../modules/characters/earlierLevels.ts';
+import { DETAILS_KEY, detailsOf } from '../modules/characters/kindredTables.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../modules/inventory/playerFace.ts';
 import { figuresWithBonus } from '../modules/inventory/lineItem.ts';
@@ -68,6 +70,15 @@ import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 import { mayReadPackFile } from './fakeDb/packFiles.ts';
 
 type Row = Record<string, unknown>;
+
+/** Like private.growth_fits (#2569): one level's growth is a list of one text, 1 to 200 letters. */
+const growthFits = (growth: unknown): boolean => Array.isArray(growth) && growth.length === 1 && typeof growth[0] === 'string' && growth[0].trim().length > 0 && growth[0].trim().length <= 200;
+
+/** Like private.with_growth (#2569): the fields with one more growth after those they hold, every other detail kept. */
+const withGrowth = (fields: unknown, [growth]: [string]): Row => {
+  const kept = ((fields as Row | null)?.[DETAILS_KEY] ?? { tables: {} }) as Row;
+  return { ...((fields ?? {}) as Row), [DETAILS_KEY]: { ...kept, growth: [...(detailsOf(fields).growth ?? []), growth.trim()] } };
+};
 
 /** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
 const MAX_ROWS = 1000;
@@ -214,6 +225,7 @@ export interface FakeWorld {
     | 'xp_shares'
     | 'given_levels'
     | 'level_ups'
+    | 'earlier_rolls'
     | 'trainings'
     | 'mentors',
     Row[]
@@ -370,6 +382,8 @@ export function createFakeDb(): FakeWorld {
     mentors: [],
     // The level-up record (LU7; level.confirm writes it, LU12a): read by the GM and the character's owner.
     level_ups: [],
+    // The rolls made later for a level taken before (#2569; level.rollEarlier writes it): read as the level-up record is.
+    earlier_rolls: [],
     // A way's state for the campaign (EB8, …_eb8_805_way_states.sql): a lock left open, a way opened; the GM's alone.
     way_states: [],
     // The dungeon maps (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid, a group's moves on it (its marker and the
@@ -726,7 +740,7 @@ export function createFakeDb(): FakeWorld {
         : // Like the database (LU2, private.log_audience_xp_shares): a share-out record's lines are its character's
           // owner's (the GM reads every line); a character no person owns, the GM's alone. So are a given level's and a
           // training's (LU7, private.log_audience_given_levels and log_audience_trainings).
-          table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups'
+          table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' || table === 'earlier_rolls'
           ? markOwner(row)
             ? 'owner'
             : 'gm'
@@ -863,7 +877,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'spell_books' || table === 'spell_failures' || table === 'spell_risks' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' || table === 'earlier_rolls' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
@@ -1274,7 +1288,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_rows_ahead', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['added_note_marks', 'character_switches', 'sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_rows_ahead', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits', 'trap_changes', 'trap_spring_lines', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups', 'earlier_rolls', 'spell_books', 'spell_failures'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -6210,6 +6224,10 @@ export function createFakeDb(): FakeWorld {
         );
       if (!garbEntries.every(isGarb)) return raised("That item isn't in this campaign's setting rules.");
       const learned = ['spells', 'cantrips'].flatMap((list) => (Array.isArray(chosen[list]) ? (chosen[list] as unknown[]).map(String) : []));
+      // As the database's guard on the spell book says (private.guard_spell_book; #2569).
+      const booked = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
+      if (learned.length > 0 && new Set(booked).size < booked.length) return raised('Each spell goes in the book once.');
+      if (chosen.growth !== undefined && chosen.growth !== null && !growthFits(chosen.growth)) return raised("The level's picks don't fit.");
       const trained = training ? tables.trainings.find((t) => t.id === training) : undefined;
       if (training && (!trained || trained.actor_id !== actor || trained.undone || trained.level !== to_level || trained.state !== 'allowed')) return raised("That training isn't for this level.");
       const before = structuredClone(hero);
@@ -6220,7 +6238,8 @@ export function createFakeDb(): FakeWorld {
       if (typeof hero.hp_max === 'number') hero.hp_max = hero.hp_max + hp_gain;
       if (typeof hero.hp_current === 'number') hero.hp_current = hero.hp_current + hp_gain;
       if (figures && typeof figures === 'object' && Object.keys(figures).length > 0) hero.fields = { ...((hero.fields ?? {}) as Row), ...(figures as Row) };
-      if (learned.length > 0) hero.spell_book = [...(Array.isArray(hero.spell_book) ? hero.spell_book : []), ...learned];
+      if (chosen.growth) hero.fields = withGrowth(hero.fields, chosen.growth as [string]);
+      if (learned.length > 0) hero.spell_book = booked;
       if (chosen.expertise && typeof chosen.expertise === 'object') hero.expertise = chosen.expertise;
       log('actors', before, structuredClone(hero), tag);
       const row: Row = {
@@ -6245,6 +6264,50 @@ export function createFakeDb(): FakeWorld {
       }
       // Training done stays done after the level's Undo (lu-31): the stand-in marks it without a line to undo.
       if (trained) trained.state = 'done';
+      return copy(row);
+    },
+    // Like public.roll_earlier_level (#2569, …_level_2569_earlier_rolls.sql; level.rollEarlier): the owner or the GM keeps
+    // the roll of a level taken before, a miss too, while that level still owes one. A repeat gives back its row. Which
+    // levels owe one is the app's own reader (`levelsOwed`); the real database's is held to the same cases by its test.
+    roll_earlier_level: ({ campaign, actor, kind, class_at, at_level, picks }, tag) => {
+      const made = madeBy('earlier_rolls', tag);
+      if (made) return copy(tables.earlier_rolls.find((r) => r.id === made.target_id));
+      const hero = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
+      if (!isGmOf(campaign) && !(isMemberOf(campaign) && hero?.owner_user_id === me())) return refused("You don't have permission to do that.");
+      if (!hero || hero.approval !== 'approved' || (hero.status ?? 'active') !== 'active') return raised("That character isn't in play in this campaign.");
+      const chosen = (picks ?? {}) as Row;
+      const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
+      const at = Number(class_at);
+      const held = Array.isArray(hero.spell_book) ? hero.spell_book.map(String) : [];
+      let learned: string[] = [];
+      if (kind === 'growth') {
+        if (at !== 0 || !growthFits(chosen.growth) || 'spells' in chosen) return raised("That roll doesn't fit.");
+      } else {
+        if (kind !== 'roll') return raised("That roll doesn't fit.");
+        if (!classes[at]) return raised('That character has no such class.');
+        const copies = tables.library_entries.filter((e) => e.kind === 'class' && e.pack_entry_id === classes[at]!.classRef && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id));
+        if (copies.length > 0 && !copies.some((e) => ((e.data as Row | undefined)?.spellcasting as Row | undefined)?.runeRoll)) return raised('That class makes no roll at each level.');
+        const steps = (chosen.roll as Row | undefined)?.steps;
+        const spells = chosen.spells;
+        if (!Array.isArray(steps) || steps.length === 0 || !Array.isArray(spells) || spells.length > 10 || spells.some((s) => typeof s !== 'string') || 'growth' in chosen) return raised("That roll doesn't fit.");
+        learned = [...new Set(spells as string[])].filter((s) => !held.includes(s));
+        const known = tables.library_entries.filter((e) => e.kind === 'spell' && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id));
+        // As private.entries_named: by its own id, or by an old id that exactly one entry's `replaces` names.
+        const named = (s: string) => known.some((e) => e.pack_entry_id === s) || new Set(known.filter((e) => replacesOf(tables, e).includes(s)).map((e) => e.pack_entry_id)).size === 1;
+        if (known.length > 0 && !learned.every(named)) return raised("That spell isn't in your setting rules.");
+      }
+      const done = { growth: levelsDone('growth', tables.level_ups.filter((l) => l.actor_id === actor), tables.earlier_rolls.filter((r) => r.actor_id === actor)), roll: levelsDone('roll', tables.level_ups.filter((l) => l.actor_id === actor), tables.earlier_rolls.filter((r) => r.actor_id === actor)) };
+      const owed = levelsOwed(kind, { level: Number(hero.level), classLevel: classes[at] ? classLevelOf(hero, classes, at) : Number(hero.level), fields: hero.fields, done });
+      if (!owed.includes(Number(at_level))) return raised('No roll is left for that level.');
+      if (kind === 'growth' || learned.length > 0) {
+        const before = structuredClone(hero);
+        if (kind === 'growth') hero.fields = withGrowth(hero.fields, chosen.growth as [string]);
+        if (learned.length > 0) hero.spell_book = [...held, ...learned];
+        log('actors', before, structuredClone(hero), tag);
+      }
+      const row: Row = { id: newId('earlier-roll'), campaign_id: campaign, actor_id: actor, kind, class_index: at, level: at_level, picks: chosen, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      tables.earlier_rolls.push(row);
+      log('earlier_rolls', null, structuredClone(row), tag);
       return copy(row);
     },
     // Like public.ask_training (LU7, …_lu7_830_training_data.sql; training.ask, lu-17): the owner asks to train for a
@@ -9814,7 +9877,7 @@ class Query implements PromiseLike<Result> {
     // Like the access rule (lu-1): every member reads party XP; it changes only through its functions.
     if (this.table === 'party_xp_lines') rows = rows.filter((row) => this.isMember(row.campaign_id));
     // Like the access rules (LU7): a given level and a training are read by the GM and the character's owner.
-    if (this.table === 'given_levels' || this.table === 'trainings' || this.table === 'level_ups') {
+    if (this.table === 'given_levels' || this.table === 'trainings' || this.table === 'level_ups' || this.table === 'earlier_rolls') {
       rows = rows.filter((row) => {
         const actor = this.tables.actors.find((a) => a.id === row.actor_id);
         return this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && actor?.owner_type === 'user' && actor.owner_user_id === this.me());
@@ -10293,6 +10356,8 @@ const LOGGED = [
   'trainings', 'mentors',
   // LU12a (#1329), LU12b (#834): the level-up record, so level.confirm's Undo marks it undone here too.
   'level_ups',
+  // #2569: the rolls made later for a level taken before.
+  'earlier_rolls',
   'patron_standings',
   'spell_books', 'spell_failures', 'spell_risks',
 ] as const;

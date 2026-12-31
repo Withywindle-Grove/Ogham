@@ -100,6 +100,7 @@ import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules
 import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
 import { addToPartyXp, editPartyXpLine, giveXp, removePartyXpLine, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { rollEarlier, type EarlierPicks } from '../modules/characters/earlierRoll.ts';
 import { allowTraining, askTraining, confirmLevel, giveLevel, hideMentor, markMentor, notYetTraining, showMentor, unmarkMentor, type Mentor, type Training } from '../modules/characters/levelUpData.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
@@ -174,6 +175,9 @@ import { putAddedAway, takeBackAdded, type AddedNote } from '../modules/inventor
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type PurseRef } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
+
+/** A growth rolled for an earlier level (#2569): any character has one to roll at level 1 while its details hold none. */
+const mossGrowth: EarlierPicks = { growth: ['Reeds behind the ears'], words: ['Moss growth: Reeds behind the ears'] };
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
 const redoChoice: RedoChoice = { classRef: 'lantern-warden', raceRef: null, method: null, rolled: { GRT: 9, WIT: 12 }, scores: { GRT: 9, WIT: 12 } };
@@ -2308,4 +2312,10 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can take a level for a character', 'gm', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, hpGain: 3 }), true),
   rule("a player can't take a level for another player's character", 'playerB', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
   rule("an outsider can't take a level", 'outsider', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
+
+  // #2569: a roll for a level taken before is the character's owner's, or the GM's.
+  rule('a player can keep the roll of an earlier level of their own character', 'playerA', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), true),
+  rule('the GM can keep the roll of an earlier level of a character', 'gm', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerB'), level: 1, picks: mossGrowth }), true),
+  rule("a player can't keep the roll of an earlier level of another player's character", 'playerB', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), false),
+  rule("an outsider can't keep the roll of an earlier level", 'outsider', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), false),
 ];

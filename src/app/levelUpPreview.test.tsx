@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // The level-up preview's screen (the level-up loop, LU11, #833; Seam 3; page 75, frames 75-E1, E2, E3 and RA). An
 // invented class and setting only (hard rule 2). In plain words:
-//   1. 75-E1: the sheet for Wren at level 4: the roll on the average and saying so, What changes as a book table with
+//   1. 75-E1: the sheet for Wren at level 4: the roll on the average, said to a screen reader alone, What changes as a book table with
 //      its source, a New ability and a Changed one each with Read, one choice to make, and the foot saying what is
 //      left; Confirm stays tappable and says what is left, in the pop-up from Confirm (#1406, 92-8).
 //   2. 75-E2: the roll typed and the knack picked in creation's picker: the hit points follow the roll, the choice row
 //      keeps the pick and reads Change, the foot says Ready, and Confirm says from itself that it comes next.
 //   3. 75-E3: a set gain (no roll, and why), the score's modifier stopping as a What changes row, nothing to choose.
-//   4. Read on an ability opens its words in a pop-up of its own; Read your class's level rules opens the class.
+//   4. Read on an ability opens its words in a pop-up of its own; the open book beside ✕ opens the class.
 //   5. Two levels waiting give two previews in turn; closing keeps the level waiting (nothing is handed on).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -77,7 +77,9 @@ describe('the level-up preview (75-E1 to E3)', () => {
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
     expect(within(sheet).getByRole('textbox', { name: 'Hit points rolled' })).toHaveProperty('value', '3');
-    expect(within(sheet).getByText(/^Average\. Type what you rolled\./)).toBeTruthy();
+    // Only a screen reader hears that it is the average (std-25, #2457); left alone, the roll is still to be made.
+    expect(within(sheet).queryByText(/^Average|Type what you rolled/)).toBeNull();
+    expect(within(sheet).getByText('Starts at the average.').className).toBe('visually-hidden');
     expect(within(sheet).getByText('Hit points 22 → 25')).toBeTruthy();
     const table = within(sheet).getByRole('table', { name: 'What changes at level 4' });
     expect(within(table).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Hit dice3d64d6', 'Attack23']);
@@ -85,7 +87,10 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(sheet).getByRole('button', { name: 'From your setting: Fen Almanac, p. 20' }).className).toBe('info-button');
     expect(within(sheet).getByRole('button', { name: 'Read Beacon call' })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Read Hark' })).toBeTruthy();
-    expect(within(sheet).getByText('6+ on d6 → 5+ on d6')).toBeTruthy();
+    // Hark's change, with a die beside each roll (Francis: a die icon beside each roll; #2514).
+    const change = within(sheet).getByRole('button', { name: 'Read Hark' }).closest('.list-row')!.querySelector('.list-row__value') as HTMLElement;
+    expect(change.textContent).toBe('6+ on d6 → 5+ on d6');
+    expect(change.querySelectorAll('[data-die="6"]')).toHaveLength(2);
     expect(within(sheet).getByText('0 of 1 made')).toBeTruthy();
     expect(within(sheet).getByText('Pick 1 of 2. You pick at levels 1, 4 and 8')).toBeTruthy();
     expect(within(sheet).getByText('Still to do: your roll and 1 choice')).toBeTruthy();
@@ -103,6 +108,7 @@ describe('the level-up preview (75-E1 to E3)', () => {
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
     await user.click(within(sheet).getByRole('button', { name: 'Lower Hit points rolled' }));
+    expect(within(sheet).queryByText('Starts at the average.')).toBeNull();
     expect(within(sheet).getByText('Hit points 22 → 24')).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Fen knack, choose' }));
     const picker = screen.getByRole('dialog', { name: 'Fen knack' });
@@ -134,8 +140,9 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(sheet).getByText('Ready')).toBeTruthy();
   });
 
-  // Purpose (stories 61, 62; lu-21): Read opens the ability's words; the class's level rules are one tap away.
-  it('opens Read and the class’s level rules in their own pop-ups', async () => {
+  // Purpose (stories 61, 62; lu-21): Read opens the ability's words; the class's level rules are one tap away, on
+  // the open book beside ✕, which a screen reader hears in words (#2514).
+  it('opens Read, and the class’s level rules from the open book, in their own pop-ups', async () => {
     const user = userEvent.setup();
     open();
     const sheet = screen.getByRole('dialog', { name: 'Wren reaches level 4' });
@@ -144,7 +151,7 @@ describe('the level-up preview (75-E1 to E3)', () => {
     expect(within(read).getByText('Your lantern’s light reaches twice as far for a turn.')).toBeTruthy();
     expect(within(read).getByText('1 use, back each day.')).toBeTruthy();
     await user.click(within(read).getByRole('button', { name: /Close/ }));
-    await user.click(within(sheet).getByRole('button', { name: 'Read your class’s level rules ›' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Your class’s level rules' }));
     expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
   });
 

@@ -10,24 +10,6 @@
   background: var(--sheet);
 }
 
-.gm-mentors__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--tap);
-}
-
-/* The card's heading. */
-.gm-mentors__title {
-  margin: 0;
-  color: var(--book-subhead);
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
-  line-height: var(--line-heading);
-}
-
 /* Mark a person as a mentor, and the empty list's ⓘ beside it (#1133 rule 4, R4-41). */
 .gm-mentors__mark-row {
   display: flex;

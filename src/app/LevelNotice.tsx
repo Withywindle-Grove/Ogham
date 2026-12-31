@@ -5,7 +5,7 @@
 //     character has the XP for its next level (a given level raises the XP to it), so a tap on the Player tab of a
 //     character who isn't ready sends no request for it (scripts/perf-count.mjs).
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
-//     empty, with Rules › where the gate has words, the rule's own words and page; in downtime with the training
+//     empty, with the open book where the gate has words, the rule's own words and page; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
 // Level up opens the level-up preview (LU11, #833; `LevelUpPreview`) for the next level; its Confirm closes back here,
 // and the notice reads the gate again for the level after, if one waits (review of #1049, Important 1). Plan training opens the
@@ -26,8 +26,10 @@ import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { levelsWaiting } from '../modules/characters/levelUpPreview.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { DiceWords } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import { levelNoticeOf, waitingLevelOf, type LevelNotice, type NeedRow, type RunningTraining, type WaitingLevel } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
@@ -238,21 +240,23 @@ function LevelNoticeAction({ view, sourceOf, onLevelUp, trainingSheet, experienc
   );
 }
 
-/** One need (75-C1): ticked or empty, its words and where it stands, Rules › where the gate has words. */
+/** One need (75-C1): ticked or empty, its words and where it stands, the open book where the gate has words. */
 function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
   return (
-    <li className="level-need">
+    <li className="level-notice__need level-need">
       <span className={`level-need__mark${need.met ? ' level-need__mark--met' : ''}`} role="img" aria-label={need.met ? 'Done' : 'Still needed'}>
         {need.met && <Icon name="tick" size={16} />}
       </span>
       <span className="level-need__words">
-        <span>{need.words}</span>
-        {need.sub && <span className="level-need__sub">{need.sub}</span>}
+        <b className="level-need__name">{need.words}</b>
+        {need.sub && (
+          <span className="level-need__sub">
+            <DiceWords>{need.sub}</DiceWords>
+          </span>
+        )}
       </span>
       {need.rules ? (
-        <button type="button" className="button-quiet button-quiet--inline level-need__rules" aria-label={`Rules for ${need.rules.title.toLowerCase()}`} onClick={onRules}>
-          Rules ›
-        </button>
+        <RuleBookButton label={`Rules for ${need.rules.title.toLowerCase()}`} onOpen={onRules} />
       ) : (
         <span />
       )}
@@ -263,13 +267,13 @@ function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
 /** The experience's need where its tap opens the Experience pop-up (#1842; ptb-27): the same row, one button, a chevron last. */
 function ExperienceLine({ need, onOpen }: { need: NeedRow; onOpen: () => void }) {
   return (
-    <li>
+    <li className="level-notice__need">
       <button type="button" className="level-need level-need--opens" aria-label={`${need.words}, done, ${need.sub}: open Experience`} onClick={onOpen}>
         <span className="level-need__mark level-need__mark--met">
           <Icon name="tick" size={16} />
         </span>
         <span className="level-need__words">
-          <span>{need.words}</span>
+          <b className="level-need__name">{need.words}</b>
           <span className="level-need__sub">{need.sub}</span>
         </span>
         <span className="list-row__chevron" aria-hidden="true">
@@ -335,7 +339,7 @@ export function LevelPopUp({
         )}
         {view.after && <p className="reading">{view.after}</p>}
         {needs.length > 0 && (
-          <ul className="level-notice__needs" aria-label="What the level needs">
+          <ul className="level-notice__needs tile-surface" aria-label="What the level needs">
             {needs.map((need) =>
               need.key === 'xp' && experience ? (
                 <ExperienceLine key={need.key} need={need} onOpen={() => setExperienceOpen(true)} />
