@@ -459,7 +459,7 @@ describe('Gear (cr-14)', () => {
     expect(await screen.findByText('12 gp short.', { selector: '.button-tip strong' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: '12 gp short.' })).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
-    // The next tap closes it, and does nothing else.
+    // A tap on empty space closes it, and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('3 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));

@@ -5,7 +5,7 @@
 // words fall back to a toast, as before (a plain one for a refusal, the error toast for a failure).
 import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
-import { onScreen, tappedButton } from './onScreen.ts';
+import { closedInThisTap, onScreen, tappedButton } from './onScreen.ts';
 import { useToast } from './ToastHost.tsx';
 
 export { tappedButton } from './onScreen.ts';
@@ -19,19 +19,23 @@ export function useRefusal(): { tip: ReactNode; refuse: (text: string, button?: 
   const toast = useToast();
   const [open, setOpen] = useState<{ text: string; button: Element } | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  // Not again in the tap that closed it (#2755).
+  const say = useCallback((text: string, button: Element) => {
+    if (!closedInThisTap(button, text, '')) setOpen({ text, button });
+  }, []);
   const refuse = useCallback(
     (text: string, button: Element | null = tappedButton()) => {
-      if (onScreen(button)) setOpen({ text, button });
+      if (onScreen(button)) say(text, button);
       else toast({ text });
     },
-    [toast],
+    [say, toast],
   );
   const failed = useCallback(
     (text: string, button: Element | null) => {
-      if (onScreen(button)) setOpen({ text, button });
+      if (onScreen(button)) say(text, button);
       else toast({ text, error: true });
     },
-    [toast],
+    [say, toast],
   );
   return { tip: open ? <ButtonTip title={open.text} why="" anchor={open.button} onClose={close} /> : null, refuse, failed };
 }

@@ -58,8 +58,8 @@ describe('useRefusal', () => {
     expect(screen.getAllByText('Pick one first.')).toHaveLength(1);
   });
 
-  // Purpose: the next tap closes the pop-up and does nothing else (Hide Next does not run).
-  it('closes at the next tap, which does nothing else', async () => {
+  // Purpose (#2755): a tap on another button closes the pop-up and acts too (Hide Next runs).
+  it('closes at a tap on another button, which also acts', async () => {
     render(
       <ToastHost>
         <Screen />
@@ -68,7 +68,7 @@ describe('useRefusal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Hide Next' }));
     expect(screen.queryByText('Pick one first.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Next' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 
   // Purpose: a failure back while the tapped button is still on the page is the pop-up from that button.

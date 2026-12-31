@@ -26,7 +26,7 @@ function draw(props: Partial<Parameters<typeof GiveSheet>[0]> = {}) {
   );
   return calls;
 }
-/** The next tap closes a reason's pop-up and does nothing else (92-8). */
+/** A tap on empty space closes a reason's pop-up and does nothing else (92-8, #2755). */
 const closeReason = () => userEvent.click(screen.getByRole('dialog'));
 const tapGive = () => userEvent.click(screen.getByRole('button', { name: 'Give' }));
 const said = async () => (await screen.findByRole('status')).textContent;

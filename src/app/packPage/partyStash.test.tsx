@@ -370,8 +370,10 @@ describe('a thing in the stash (#1881)', () => {
     expect(words(beads)).toContain('Weight 1 each, 12 in all');
     const [less, more] = ['Less Marsh-glass beads', 'More Marsh-glass beads'].map((name) => within(beads).getByRole('button', { name }));
     await user.click(more!);
-    await user.click(await screen.findByRole('button', { name: /^(OK|Close)$/, hidden: false }));
+    // The first tap on − closes the words that say there are no more, and takes one off too (#2755).
+    expect(document.querySelector('.button-tip')).toBeTruthy();
     await user.click(less!);
+    expect(document.querySelector('.button-tip')).toBeNull();
     await user.click(less!);
     expect(lineOf('beads').qty).toBe(12);
     await user.click(within(beads).getByRole('button', { name: 'Take Marsh-glass beads' }));

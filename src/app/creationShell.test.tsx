@@ -99,7 +99,7 @@ describe('the step shell: titles, counters and which steps exist (cr-1, cr-3, cr
     expect(rowOf('Calling as kindred').querySelector('.warning-line')?.textContent).toBe('3 classes then need the GM’s special approval');
     expect(rowOf('Kindred, then calling').querySelector('.warning-line')).toBeNull();
     await next(user);
-    // Next says it from the button (92-8) and in the foot's hint; the pop-up takes the next tap, so close it first.
+    // Next says it from the button (92-8) and in the foot's hint; Escape closes the pop-up.
     expect(await tipSays('Pick one first.')).toBeTruthy();
     expect((await screen.findAllByText('Pick one first.')).length).toBeGreaterThan(1);
     await closeTip(user);

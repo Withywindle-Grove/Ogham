@@ -103,7 +103,7 @@ describe('the GM’s patron pop-up at its limits (review of PR 1320, finding 5)'
     const before = standingEvents();
     await user.click(within(sheet.getByRole('group', { name: 'Level 1 spells a day' })).getByRole('button', { name: 'More Level 1 spells a day' }));
     expect(await screen.findByText('Level 1 gives 2 a day normally.')).toBeTruthy();
-    // The pop-up from the button takes the next tap to close (ButtonTip); Escape closes it here.
+    // Escape closes the pop-up from the button (ButtonTip).
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByText('Level 1 gives 2 a day normally.')).toBeNull());
     await user.click(within(sheet.getByRole('group', { name: 'Level 2 spells a day' })).getByRole('button', { name: 'Less Level 2 spells a day' }));

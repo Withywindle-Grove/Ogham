@@ -151,7 +151,7 @@ describe('the Modifiers row (100-P33)', () => {
     expect(await screen.findByText('A thing has 20 modifiers at most.')).toBeTruthy();
     expect(pressed()).toHaveLength(20);
     expect(pressed()).not.toContain('Mark 21');
-    await user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+    // One tap on the plus puts the chip's words away and says them from the plus (#2755).
     await user.click(row('Modifiers').getByRole('button', { name: 'Add a modifier' }));
     expect(await screen.findByText('A thing has 20 modifiers at most.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Your own modifier' })).toBeNull();

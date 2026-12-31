@@ -192,7 +192,7 @@ describe('a tap on a door (97-G63)', () => {
     await userEvent.click(door.getByRole('button', { name: 'Lock' }));
     await waitFor(() => expect(said()).toBe('Nobody in the party carries the key to this door.'));
     expect(recorded()).toEqual([['gt-store-way', 'open']]);
-    // The next tap closes the words beside the button, and does nothing else.
+    // Escape closes the words beside the button, and does nothing else.
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(said()).toBeUndefined());
     await userEvent.click((await popUp('open')).getByRole('button', { name: 'Stuck' }));
