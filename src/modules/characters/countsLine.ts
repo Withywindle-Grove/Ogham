@@ -6,9 +6,9 @@
 //
 // The words beyond the lead are the voice guide's (◈); a percentage is written "+10%", as the Experience bonus's
 // Breakdown writes it (C1, sitting C; docs/09-new/pp-626-bonuses-counted.md).
+import { acBonusCounts, acBonusesIn, isOtherwise, saveBonusesOf, type SaveBonus } from './bonuses.ts';
 import { isUntilDawn, restEnd, UNTIL_DAWN } from '../expedition/nightLength.ts';
 import type { BonusHpMarks } from './hp.ts';
-import { acBonusCounts, bonusOf, isOtherwise, saveBonusesOf, type SaveBonus } from './bonuses.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -118,8 +118,7 @@ export function countsSentences(source: CountsSource, ctx: CountsContext): strin
   const saveName = ctx.saveName ?? ((key: string) => key);
   const saveTile = ctx.saveTile ?? saveName;
   const out: string[] = [];
-  const ac = bonusOf(source.acBonus, '');
-  if (ac) {
+  for (const ac of acBonusesIn(source.acBonus, '')) {
     const holds = acBonusCounts(ac, 'none');
     // A `when` the app holds at times is the Armour class tile's at-times line; one about armour counts when it holds.
     if (ac.when === null) out.push(`${signed(ac.value)} to armour class.`);

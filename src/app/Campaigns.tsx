@@ -7,8 +7,11 @@ import { keepOnlyCampaigns } from './packCache.ts';
 import type { Db } from '../core/supabase.ts';
 import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
+import './SignIn.css';
 import './Campaigns.css';
-import { ErrorToast } from '../ui/ToastHost.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { BookToasts, ErrorToast } from '../ui/ToastHost.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoButton } from '../ui/parts.tsx';
@@ -87,9 +90,7 @@ export function CampaignPicker({
       {campaigns === null && <p role="status">Opening…</p>}
       {campaigns === 'error' && (
         <>
-          <p className="form-error" role="alert">
-            Couldn't load your campaigns. Check your connection and try again.
-          </p>
+          <ErrorLine>Couldn't load your campaigns. Check your connection and try again.</ErrorLine>
           <button
             type="button"
             className="button-secondary"
@@ -119,7 +120,7 @@ export function CampaignPicker({
       )}
       {/* #1133 R4-2 (Francis, 2026-12-19): the note on GM and player went behind an ⓘ beside the button. */}
       <div className="picker__new-row">
-        <button type="button" className="picker__new" onClick={onNew}>
+        <button type="button" className="button-secondary picker__start" onClick={onNew}>
           + Start a new campaign (as GM)
         </button>
         <InfoButton label="Start a new campaign" onOpen={() => setAboutNew(true)} />
@@ -141,7 +142,7 @@ function CampaignRows({ db, campaigns, onOpen }: { db: Db; campaigns: CampaignSu
         <li key={campaign.id}>
           <button
             type="button"
-            className="campaign-row"
+            className="campaign-row tile-surface"
             onClick={() =>
               onOpen({ id: campaign.id, name: campaign.name, role: campaign.role, line: roleLine(campaign), retiredAt: campaign.retiredAt })
             }
@@ -190,7 +191,7 @@ export function InviteCodeBox({ onCode, about }: { onCode: (code: string) => voi
     // A standing form: while its box is empty it doesn't hold a new version of the app back (appUpdates.ts).
     <form className="invite-box" data-standing-form="" onSubmit={lookUp} noValidate>
       <span className="invite-box__label-row">
-        <label className="label" htmlFor="invite-code">
+        <label className="field__label" htmlFor="invite-code">
           Have an invite code?
         </label>
         {about && <InfoButton label="Have an invite code?" said="About invite codes" onOpen={() => setShowAbout(true)} />}
@@ -216,9 +217,7 @@ export function InviteCodeBox({ onCode, about }: { onCode: (code: string) => voi
         </button>
       </div>
       {error && (
-        <p id="invite-code-error" className="form-error" role="alert">
-          {error}
-        </p>
+        <ErrorLine id="invite-code-error">{error}</ErrorLine>
       )}
       {showAbout && about && (
         <Dialog label="Have an invite code?" onClose={() => setShowAbout(false)}>
@@ -273,41 +272,31 @@ export function JoinCampaign({
     else setError(result.message);
   }
 
-  const back = (
-    <button type="button" className="button-quiet" aria-busy={busy} onClick={onCancel}>
-      Back to your campaigns
-    </button>
-  );
-
   if (preview === undefined) return <p role="status">Looking up the invite…</p>;
   if (preview === 'error') {
     return (
-      <section className="auth">
-        <p className="form-error" role="alert">
-          Couldn't check the invite code. Check your connection and try again.
-        </p>
+      <section className="auth auth--book">
+        <ErrorLine>Couldn't check the invite code. Check your connection and try again.</ErrorLine>
         <button type="button" className="button-primary" onClick={() => setVersion((v) => v + 1)}>
           Try again
         </button>
-        {back}
       </section>
     );
   }
   if (preview === null) {
     return (
-      <section className="auth">
+      <section className="auth auth--book">
         <h1 className="auth__title">Invite not found</h1>
         <p>
           The code <strong>{code}</strong> isn't valid, was deactivated or has expired. Ask your GM for a new one.
         </p>
-        {back}
       </section>
     );
   }
   return (
-    <section className="auth auth--invite">
+    <section className="auth auth--book">
       <p className="auth__meta">You're invited to join</p>
-      <h1 className="auth__title">{preview.campaignName}</h1>
+      <h1 className="auth__title auth__title--name">{preview.campaignName}</h1>
       <p className="auth__meta">GM: {preview.gmName}</p>
       {preview.alreadyMember ? (
         <>
@@ -326,13 +315,14 @@ export function JoinCampaign({
           >
             Open campaign
           </button>
-          {back}
         </>
       ) : (
         <>
           <p>First, make your character.</p>
-          <ErrorToast message={error} />
-          <div className="footer-buttons">
+          <BookToasts>
+            <ErrorToast message={error} />
+          </BookToasts>
+          <ButtonGroup>
             {/* #1133 R3-1 (Francis, 2026-12-19): icon left of each word. */}
             <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
               <Icon name="cancel" size={20} />
@@ -342,7 +332,7 @@ export function JoinCampaign({
               <Icon name="players" size={20} />
               {busy ? 'Joining…' : 'Join'}
             </button>
-          </div>
+          </ButtonGroup>
         </>
       )}
     </section>

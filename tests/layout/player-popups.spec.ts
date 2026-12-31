@@ -131,8 +131,10 @@ for (const size of [
         headRight: head.right + parseFloat(getComputedStyle(card.querySelector('.dialog__head')!).marginRight),
       };
     });
-    // A phone's pop-up from side to side; on the tablet the 512 px of the copy the app keeps.
-    expect(m.circle.width).toBeCloseTo(size.width < 700 ? m.contentRight - m.contentLeft : 512, 0);
+    // A phone's pop-up from side to side; on the tablet more than the circles' 512 px copy: the pop-up reads the larger one
+    // (Francis, 29 Dec 2026: "Let's size up the copy kept of the image"), up to the screen's height.
+    if (size.width < 700) expect(m.circle.width).toBeCloseTo(m.contentRight - m.contentLeft, 0);
+    else expect(m.circle.width).toBeGreaterThan(530);
     expect(m.circle.height).toBeCloseTo(m.circle.width, 0);
     const middle = (m.contentLeft + m.contentRight) / 2;
     const circleMiddle = (m.circle.left + m.circle.right) / 2;
@@ -146,15 +148,16 @@ for (const size of [
   });
 
   for (const text of ['standard', 'larger'] as const) {
-    test(`the Portrait pop-up keeps every button in view with no scroll, its circle never larger than the picture (${size.name}, ${text} text)`, async ({ page }) => {
-      await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
-      // The screen as it is, then a low one (a phone held sideways, a small window).
-      for (const height of [size.height, 480]) {
-        for (const [width, high, own] of [[900, 900, 512], [900, 600, 341], [90, 120, 90]] as const) {
+    // The screen as it is, then a low one (a phone held sideways, a small window). A test for each picture: the app opened
+    // for all six in one test ran out of its 30 s on a busy machine.
+    for (const height of [size.height, 480]) {
+      for (const [width, high, own] of [[2000, 2000, 1600], [900, 400, 400], [90, 120, 90]] as const) {
+        const what = `a picture of ${width} by ${high}, a screen ${height} px high`;
+        test(`the Portrait pop-up keeps every button in view with no scroll, its circle never larger than the picture (${size.name}, ${text} text, ${what})`, async ({ page }) => {
+          await page.addInitScript((value) => localStorage.setItem('grimoire.textSize', value), text);
           await page.setViewportSize({ width: size.width, height });
           await openPlayer(page);
           const dialog = await openPortrait(page, { width, height: high });
-          const what = `a picture of ${width} by ${high}, a screen ${height} px high`;
           const at = await dialog.evaluate((card) => {
             const circle = card.querySelector('.portrait-picker__chosen > .portrait')!.getBoundingClientRect();
             return { width: circle.width, height: circle.height, down: card.scrollHeight - card.clientHeight, across: card.scrollWidth - card.clientWidth };
@@ -165,10 +168,10 @@ for (const size of [
           expect(at.down, `no scroll: ${what}`).toBeLessThanOrEqual(0);
           expect(at.across, `no sideways scroll: ${what}`).toBeLessThanOrEqual(0);
           for (const name of ['Close', 'Remove portrait', 'Save portrait']) await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
-          if (own !== 341) await page.screenshot({ path: `test-results/layout-screens/player-popup-portrait-${own === 512 ? 'large' : 'small'}-${text}-${size.width}x${height}.png` });
-        }
+          if (own !== 400) await page.screenshot({ path: `test-results/layout-screens/player-popup-portrait-${own === 1600 ? 'large' : 'small'}-${text}-${size.width}x${height}.png` });
+        });
       }
-    });
+    }
   }
 
   // Purpose 2, for a portrait saved before: it opens at the picture's own shorter side or as large as the screen allows;

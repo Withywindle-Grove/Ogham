@@ -393,7 +393,10 @@ describe('the fields ruled 2026-10-29 (abilities, race, XP, spells, HP)', () => 
   it('runs inside npm run pack:check on the invented pack', () => {
     const out = execFileSync(process.execPath, ['scripts/check-pack.mjs', fixture], { encoding: 'utf8' });
     expect(out).toMatch(/exploration modes: 2/);
-    expect(out).not.toMatch(/Format notes/);
+    // The invented pack has no tables, so the five that its rules name are said (#2094), and nothing else is.
+    const notes = out.split('\n').filter((line) => line.startsWith('  - '));
+    expect(notes).toHaveLength(5);
+    for (const note of notes) expect(note).toMatch(/tableId names "[a-z-]+", which isn't a table in this pack/);
   });
 });
 

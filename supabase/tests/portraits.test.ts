@@ -154,3 +154,124 @@ describe('removing pictures', () => {
     expect(await fileExists(world.campaignId, kept.value)).toBe(true);
   });
 });
+
+// The larger copy, "<campaign>/<asset>-large" (migration …000920): whoever may read, replace or delete the portrait may do
+// the same with it, and nobody else.
+describe("a portrait's larger copy", () => {
+  const largePicture = () => new Blob(['an invented picture, larger'], { type: 'image/jpeg' });
+  const reads = async (person: Person, path: string) => {
+    forgetFileLinks();
+    return (await fileLinks(asDb(person), [path])).has(path);
+  };
+  const writes = async (person: Person, path: string) =>
+    (await person.db.storage.from(BUCKET).upload(path, picture(), { upsert: true, contentType: 'image/jpeg' })).error === null;
+  const largeExists = (campaignId: string, assetId: string) => fileExists(campaignId, `${assetId}-large`);
+  /** Player A's character with a portrait and its larger copy. */
+  async function pictured(character?: CharacterRef) {
+    const whose = character ?? (await fresh('approved'));
+    const set = await as(world.playerA, setPortrait, { character: whose, image: picture(), large: largePicture() });
+    if (!set.ok) throw new Error(set.message);
+    const small = `${whose.campaignId}/${set.value}`;
+    return { character: whose, assetId: set.value, small, large: `${small}-large` };
+  }
+
+  // Purpose: every member reads the larger copy as they read the portrait; a player of no campaign here reads neither.
+  it('is read by the members, and not by an outsider', async () => {
+    const face = await pictured();
+    expect(await largeExists(world.campaignId, face.assetId)).toBe(true);
+    for (const path of [face.small, face.large]) {
+      for (const person of [world.gm, world.playerA, world.playerB]) expect(await reads(person, path), path).toBe(true);
+      expect(await reads(world.outsider, path), path).toBe(false);
+    }
+  });
+
+  // Purpose: hard rule 5: a larger copy can hide nothing its portrait shows, as the table refuses a hidden portrait outright
+  // (assets_check); and a hidden picture of another kind can't be read under the larger copy's name, should a file be there.
+  it('never opens a hidden picture', async () => {
+    const face = await pictured();
+    for (const visibility of ['gm', 'users'] as const) {
+      expect((await world.admin.from('assets').update({ visibility }).eq('id', face.assetId).select('id')).error, visibility).not.toBeNull();
+    }
+    const map = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'A sealed vault', visibility: 'gm' }).select('id').single());
+    const path = `${world.campaignId}/${map.id}`;
+    for (const file of [path, `${path}-large`]) {
+      expect((await world.admin.storage.from(BUCKET).upload(file, picture(), { contentType: 'image/jpeg' })).error).toBeNull();
+      for (const person of [world.playerA, world.playerB, world.outsider]) expect(await reads(person, file), file).toBe(false);
+    }
+    expect(await reads(world.gm, path)).toBe(true);
+    expect(await reads(world.gm, `${path}-large`)).toBe(false);
+  });
+
+  // Purpose: another player and an outsider neither replace nor delete it; the uploader and the GM may.
+  it('is written by the uploader and the GM alone', async () => {
+    const face = await pictured();
+    for (const person of [world.playerB, world.outsider]) {
+      expect(await writes(person, face.large)).toBe(false);
+      await person.db.storage.from(BUCKET).remove([face.large]);
+      expect(await largeExists(world.campaignId, face.assetId)).toBe(true);
+    }
+    expect(await writes(world.playerA, face.large)).toBe(true);
+    expect(await writes(world.gm, face.large)).toBe(true);
+  });
+
+  // Purpose: only a portrait has one: a file named "-large" beside any other asset, or beside none, is refused, to the GM too.
+  it('is refused beside any other kind of picture', async () => {
+    for (const kind of ['handout', 'sigil', 'map', 'place', 'mapView'] as const) {
+      const asset = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind, name: 'A letter', visibility: kind === 'mapView' ? 'gm' : 'all' }).select('id').single());
+      expect(await writes(world.gm, `${world.campaignId}/${asset.id}-large`), kind).toBe(false);
+    }
+    expect(await writes(world.gm, `${world.campaignId}/${crypto.randomUUID()}-large`)).toBe(false);
+    const face = await pictured();
+    expect(await writes(world.playerA, `${face.large}-large`)).toBe(false);
+  });
+
+  // Purpose: a player the GM removed reads and changes neither file any more, though they uploaded both.
+  it('is closed to a player removed from the campaign', async () => {
+    const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Reed Ferry', created_by: world.gm.id }).select('id').single());
+    must(
+      await world.admin.from('members').insert([
+        { campaign_id: campaign.id, user_id: world.gm.id, base_role: 'gm' },
+        { campaign_id: campaign.id, user_id: world.playerA.id, base_role: 'player' },
+      ]).select('id'),
+    );
+    const actor = must(
+      await world.admin.from('actors').insert({ campaign_id: campaign.id, kind: 'pc', name: 'Hollis', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved' }).select().single(),
+    );
+    const face = await pictured(toCharacterRef(actor));
+    for (const path of [face.small, face.large]) expect(await reads(world.playerA, path), path).toBe(true);
+    must(await world.gm.db.rpc('remove_player', { campaign: campaign.id, player: world.playerA.id, close_links: true }));
+    for (const path of [face.small, face.large]) {
+      expect(await reads(world.playerA, path), path).toBe(false);
+      expect(await writes(world.playerA, path), path).toBe(false);
+      await world.playerA.db.storage.from(BUCKET).remove([path]);
+      expect(await reads(world.gm, path), path).toBe(true);
+    }
+  });
+
+  // Purpose: an old face never stays: a new small picture takes the last one's larger copy away, and so does Remove.
+  it('goes when the portrait is replaced by a small picture, or removed', async () => {
+    const face = await pictured();
+    expect((await as(world.playerA, setPortrait, { character: face.character, image: picture() })).ok).toBe(true);
+    expect(await fileExists(world.campaignId, face.assetId)).toBe(true);
+    expect(await largeExists(world.campaignId, face.assetId)).toBe(false);
+    // The pop-up asks for both at once: the one that isn't there is left out, and the portrait still opens.
+    forgetFileLinks();
+    expect([...(await fileLinks(asDb(world.playerB), [face.large, face.small])).keys()]).toEqual([face.small]);
+
+    const again = await pictured(face.character);
+    expect((await as(world.playerA, clearPortrait, { character: face.character })).ok).toBe(true);
+    expect(await fileExists(world.campaignId, again.assetId)).toBe(false);
+    expect(await largeExists(world.campaignId, again.assetId)).toBe(false);
+  });
+
+  // Purpose: the GM's new portrait stands in a slot of the GM's own, so the player's slot goes with both its files.
+  it("goes with the player's portrait when the GM sets another", async () => {
+    const face = await pictured();
+    const theirs = await as(world.gm, setPortrait, { character: face.character, image: picture(), large: largePicture() });
+    if (!theirs.ok) throw new Error(theirs.message);
+    expect(theirs.value).not.toBe(face.assetId);
+    expect(await fileExists(world.campaignId, face.assetId)).toBe(false);
+    expect(await largeExists(world.campaignId, face.assetId)).toBe(false);
+    expect(await largeExists(world.campaignId, theirs.value)).toBe(true);
+  });
+});

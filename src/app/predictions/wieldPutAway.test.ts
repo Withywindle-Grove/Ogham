@@ -15,6 +15,8 @@
 //      nothing is refused and only the spear is in hand (#1078).
 //   6. With two things in hand and a third for one hand, both commands refuse until one is picked (#1876), and nothing is
 //      written; with the pick, only that one is put away, in the same request, and one Undo brings it back.
+//   7. One shield at most (#2686): with a weapon and a shield in hand, both commands put a second shield in the first one's
+//      place without a pick, in one request, and one Undo gives back the weapon and the first shield.
 // The reed spear takes two hands (but in 6), so Wield puts away every other weapon in hand (fx3-11).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
@@ -163,6 +165,21 @@ describe('Wield at once with a put-away (#1064)', () => {
     expect(inHand()).toEqual(['knife', 'axe']);
     expect(await runCommand(registry, db(), sam, command as typeof equipItem, { ...input, replace: 'knife' })).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['axe', 'spear']);
+    const made = world.tables.events.slice(before);
+    expect(made).toHaveLength(2);
+    expect(new Set(made.map((e) => e.request_id)).size).toBe(1);
+    const event = made.find((e) => e.type === command.name)!;
+    expect(await runCommand(registry, db(), sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['knife', 'axe']);
+  });
+
+  // Purpose 7: the axe's and the spear's lines stand as two shields.
+  it.each([equipItem, equipAnyway])('$name puts a second shield in the first one’s place, and one Undo gives it back', async (command) => {
+    for (const id of ['axe', 'spear']) stored(id).item_data = { slot: 'shield' };
+    stored('axe').equipped = true;
+    const before = world.tables.events.length;
+    expect(await runCommand(registry, db(), sam, command as typeof equipItem, { line: line('spear', 1), equipped: true, lines: storedLines() })).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['knife', 'spear']);
     const made = world.tables.events.slice(before);
     expect(made).toHaveLength(2);
     expect(new Set(made.map((e) => e.request_id)).size).toBe(1);

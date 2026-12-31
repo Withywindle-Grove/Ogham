@@ -84,7 +84,7 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
   const sold = new Set(items.map((e) => e.packEntryId).filter((id) => !kept.has(id)));
   const itemReadable = (id: string) => known.has(id) || kits.has(id) || sold.has(id);
   const matching = ({ kind, category = '', ids }: { kind: string; category?: string; ids: string[] }) =>
-    entries.filter((e) => e.kind === kind && (ids.length === 0 || ids.includes(e.packEntryId) || (Array.isArray(e.data.replaces) && e.data.replaces.some((id) => ids.includes(String(id))))) && (!category || e.data.category === category));
+    entries.filter((e) => e.kind === kind && (ids.length === 0 || ids.includes(e.packEntryId) || (Array.isArray(e.data.replaces) && e.data.replaces.some((id) => ids.includes(String(id))))) && (!category || (typeof e.data.category === 'string' && e.data.category.trim() === category)));
   const targets = {
     itemReadable,
     hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => matching(match).flatMap(hiddenKeys),

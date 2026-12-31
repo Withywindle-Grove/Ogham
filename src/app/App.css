@@ -18,7 +18,7 @@
   flex-wrap: wrap;
   gap: var(--pad);
   padding: var(--space-5) 0 var(--pad);
-  border-bottom: var(--divider);
+  border-bottom: var(--line-hair) solid var(--rule);
 }
 
 /* The wordmark (brand/01-tome, option A): the app's name in even capitals, letter-spaced, on sign-in, the loading
@@ -59,6 +59,7 @@
   max-inline-size: calc(var(--space-8) * 5);
   margin: 0;
   color: var(--muted);
+  font-family: var(--font-book-text);
   font-size: var(--text-14);
 }
 
@@ -199,7 +200,8 @@
 
 .shell__tagline {
   color: var(--muted);
-  font-size: var(--text-body);
+  font-family: var(--font-book-text);
+  font-size: var(--text-weather-line);
 }
 
 .shell__corner {

@@ -7,7 +7,7 @@
 //   2. The Armour class tile's at-times line is 14 px, and with Larger text it grows with everything else (17.5 px),
 //      inside its tile.
 //   3. Nothing on the page is under 14 px, and nothing runs past the screen; light and dark.
-//   4. The size check still lets the at-times line through by name, never under 12 px (layoutProblems).
+//   4. The size check finds text under 14 px everywhere, the at-times line too (layoutProblems; no exception, #2574).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -74,12 +74,12 @@ test('the Armour class tile’s at-times line is 14 px, and 17.5 px with Larger 
   expect(await layoutProblems(page)).toEqual([]);
 });
 
-test('the size check lets the at-times line through by name, down to 12 px and no further', async ({ page }) => {
-  // Purpose: the check that finds text under 14 px still finds it everywhere else, and the exception has a floor.
+test('the size check finds text under 14 px on a tile’s name and on the at-times line alike', async ({ page }) => {
+  // Purpose: the check that finds text under 14 px finds it everywhere; the at-times line has no exception (#2574).
   await openNewP1(page, 'saves', 1180, 820, 'light');
   await page.locator('.save-tiles .stat-tile__label').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '13px'));
-  await page.locator('.stat-tile__at-times').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '11px'));
+  await page.locator('.stat-tile__at-times').first().evaluate((el) => ((el as HTMLElement).style.fontSize = '12px'));
   const problems = await layoutProblems(page);
   expect(problems.some((p) => p.startsWith('text under 14px (13px)'))).toBe(true);
-  expect(problems.some((p) => p.startsWith('at-times line under 12px (11px)'))).toBe(true);
+  expect(problems.some((p) => p.startsWith('text under 14px (12px)'))).toBe(true);
 });
