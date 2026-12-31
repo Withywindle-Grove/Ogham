@@ -1182,7 +1182,8 @@ export function inventoryOf(
 
 /**
  * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
- * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ * `portraitAssetId` are the Give sheet's, and the portrait the Pack page's too; the campaign store takes it from the
+ * marchers' part, which sends no animal's.
  * `dead`: a dead character keeps its page and its name, but nothing is offered to it (`living`; #1870).
  */
 export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null; dead?: true };
