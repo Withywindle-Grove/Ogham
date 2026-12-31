@@ -29,6 +29,7 @@ import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
+import { startingCoin } from './fakeDb/startingCoin.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
 import { entryInPlay, entryByOldId } from './fakeDb/entriesInPlay.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
@@ -867,6 +868,7 @@ export function createFakeDb(): FakeWorld {
       created_at: new Date().toISOString(),
     };
     tables.events.push(event);
+    if (table === 'actors' && before && after) coinAtStart.follows(before, after, tag, reverting);
     if (table === 'party_group_members' && before && after) carryIntoGroup(after, Number(before.group_number), reverting ? Number(reverting.seq) : null);
     for (const watcher of watchers) {
       if (watcher.timer) {
@@ -1064,6 +1066,7 @@ export function createFakeDb(): FakeWorld {
     // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
     const nightStays = nightUndoRefusal(tables, changes);
     if (nightStays) return { data: null, error: { message: nightStays } };
+    if (coinAtStart.gone(changes)) return { data: null, error: { message: "That's changed since. Undo the later change first." } };
     // Like private.trap_change_rules (#1796): a trap changed since stays as it is.
     const trapStays = gm ? trapUndoRefusal(tables, changes) : null;
     if (trapStays) return { data: null, error: { message: trapStays } };
@@ -7276,12 +7279,19 @@ export function createFakeDb(): FakeWorld {
   /** Like private.coin_counterpart: a move's line keeps the other side ("with:<character id>" or "with:stash"). */
   const movePurse = (p: Row, coins: Row, tag: Tag, other: Row) => writePurse(p, coins, tag, `with:${String(other.actor_id ?? 'stash')}`);
   /** Writes a purse and its line, the line named by the function and carrying the function's own words (never the header's). */
-  const writePurse = (p: Row, coins: Row, tag: Tag, whatFor: string | null) => {
+  const writePurse = (p: Row, coins: Row, tag: Tag, whatFor: string | null, reverting?: Row) => {
     const was = structuredClone(p);
     p.coins = coins;
     p.version = Number(p.version ?? 1) + 1;
-    log('purses', was, structuredClone(p), tag ? { ...tag, whatFor } : null);
+    log('purses', was, structuredClone(p), tag ? { ...tag, whatFor } : null, reverting);
   };
+  const coinAtStart = startingCoin<Tag>({
+    events: () => tables.events,
+    purseOf: (campaign, actor) => purseOf(campaign, actor, null),
+    rulesSets: rulesSetsOf,
+    changed: changedCoins,
+    write: (purse, coins, tag, reverting) => writePurse(purse, coins, tag, null, reverting),
+  });
   /** Like private.may_read_purse: the stash, any member; a character's, its owner, and the GM (not another's draft). */
   const mayReadPurseRow = (p: Row) => {
     if (!p.actor_id) return isMemberOf(p.campaign_id);
