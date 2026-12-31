@@ -10,6 +10,8 @@ import type { FieldDefinition, FieldValues } from '../modules/characters/fields.
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { FinishSpells } from './FinishSpells.tsx';
+import { spellsLeftName, spellsLeftPlan } from './spellsLeft.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
@@ -87,6 +89,7 @@ export function finishSteps({
   const listed = toFinishOf(creation).filter((s) => s !== 'weaponSkills' && s !== 'patron' && s !== 'expertise');
   // Nor a list with set levels (07 `atLevels`) with no pick left to make (#2102).
   const picked = (id: string) => nothingLeftToPick(id, lists, traits, isRecord(fields) ? fields : {});
+  const nameOf = (id: string) => (id === 'spells' && setting ? spellsLeftName(setting, { classRef, raceRef, level, creation }) : (traits.find((t) => t.id === id)?.list.name ?? toFinishName(id)));
   // A list with set levels comes back whenever a pick is owed, as weapon skills do: the character was made at a level
   // where creation did not ask, its level was changed by hand, or the campaign had no field for the list then.
   const due = classRef ? traitPicksDue(traits, isRecord(fields) ? fields : {}).filter((t) => !listed.includes(t.id)) : [];
@@ -95,7 +98,7 @@ export function finishSteps({
       ? listsWithoutField(campaignFields, lists, { layout: layoutHints(setting.all), off: fieldsOffFor(setting, { classRef, raceRef }), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting), taker: { classIds: idsOfRef(setting.all, 'class', classRef), level } })
       : [];
   return [
-    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: traits.find((t) => t.id === id)?.list.name ?? toFinishName(id) })),
+    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: nameOf(id) })),
     ...due.map(({ id, name, count }) => ({ id, name: count > 0 ? `${name}: ${count} to pick` : name })),
     ...homeless.map(({ id, name }) => ({ id, name: `${name}: no field on the sheet` })),
     ...(unspent > 0 ? [{ id: 'weaponSkills', name: `Weapon skills: ${unspent} to pick` }] : []),
@@ -120,6 +123,7 @@ export function FinishCreation({
   weaponSkills,
   expertise,
   campaignFields,
+  spellBook,
   onSaved,
   notice = false,
 }: {
@@ -141,6 +145,8 @@ export function FinishCreation({
   expertise?: unknown;
   /** All the campaign's fields, hidden ones too (`finishSteps`). */
   campaignFields?: readonly FieldDefinition[];
+  /** The spell book as saved. */
+  spellBook?: unknown;
   onSaved: () => void;
   /** In the Player tab's notices sheet (row C1; frame M1e): the card's notice variant, plain rows with chevrons. */
   notice?: boolean;
@@ -228,6 +234,8 @@ export function FinishCreation({
     return done.ok;
   }
 
+  const spellsLeft = { classRef, raceRef, level, creation, spellBook };
+  const spells = setting && steps.some((s) => s.id === 'spells') ? spellsLeftPlan(setting, spellsLeft) : null;
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.
   const scores = Object.fromEntries(Object.entries(values).flatMap(([k, v]) => (typeof v === 'number' ? [[k, v]] : [])));
@@ -256,9 +264,10 @@ export function FinishCreation({
           if (id === 'weaponSkills' && weapons) return setOpen(id);
           if (id === 'expertise' && points) return setOpen(id);
           if (traitOf(id)) return setOpen(id);
+          if (id === 'spells' && spells) return setOpen(id);
           const list = traitListsOf(setting?.all ?? []).find((l) => l.id === id);
           if (list?.levels) return refuse(`The character sheet has no field for ${list.name}. ${gm ? 'In Setting rules, Sheet layout brings back a deleted one.' : 'Ask your GM.'}`);
-          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
+          if (!OPENS.has(id) || id === 'weaponSkills' || (id === 'languages' && (!languagesField || !guide || !plan))) return refuse(`${steps.find((s) => s.id === id)?.name ?? toFinishName(id)} can't be finished on this screen yet. Ask your GM.`);
           setOpen(id);
         }}
       />
@@ -303,6 +312,12 @@ export function FinishCreation({
             onBack={() => setOpen(null)}
           />
         </Dialog>
+      )}
+      {open === 'spells' && spells && setting && (
+        // Its own form, though the card stands in the notices sheet.
+        <SheetScope.Provider value={false}>
+          <FinishSpells db={db} user={user} character={{ ...character, toFinish: toFinishOf(creation) }} name={spellsLeftName(setting, spellsLeft)} plan={spells} left={spellsLeft} tables={setting.all} onClose={() => setOpen(null)} onSaved={onSaved} />
+        </SheetScope.Provider>
       )}
       {open === 'weaponSkills' && weapons && setting && (
         <Dialog label="Weapon skills" onClose={() => setOpen(null)}>
