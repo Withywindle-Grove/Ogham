@@ -113,6 +113,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // After the find card's "Got it" in the prompt slot (K18d), where focus fell to the page: the first notice tile's "Got
   // it" (#1689), a button, never a field.
   '/src/app/CallCard.tsx': 1,
+  // After a pick is added or removed, or Add one opens the list (#2571), where the tapped button goes: Add one, a
+  // button, or the list to choose from; never a text field, and only after a tap.
+  '/src/app/CampaignFields.tsx': 1,
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,

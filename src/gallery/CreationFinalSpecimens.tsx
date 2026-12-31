@@ -82,7 +82,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <GuidedInstruction>
           <b>Your prime is Might</b>, the Lantern Warden’s main score. Lower another score by 2 to raise your prime by 1. Nothing may go under 9.
         </GuidedInstruction>
-        <ScoreTiles adjust>
+        <ScoreTiles>
           <AdjustTile label="Might" long="Might" value={13} prime words="+5% experience now, +10% at 16" raise={control('Raise', 'Might', '+1')} onExplain={none} />
           <AdjustTile label="Wits" long="Wits" value={12} was={14} prime={false} words="+0 now, −1 at 8" lower={control('Lower', 'Wits', '−2')} onExplain={none} />
           <AdjustTile label="Charm" long="Charm" value={9} prime={false} words="+0 now. At the floor: can't go lower" onExplain={none} />
@@ -93,7 +93,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
         <GuidedInstruction>
           <b>Your primes are Might and Wits</b>, the Marsh Chaplain’s main scores. Each prime counts toward experience by this class’s own steps. Lower another score by 2 to raise a prime by 1. Nothing may go under 9.
         </GuidedInstruction>
-        <ScoreTiles adjust>
+        <ScoreTiles>
           <AdjustTile label="Might" long="Might" value={14} was={13} prime words="+5% experience now, +10% at 16" raise={control('Raise', 'Might', '+1')} onExplain={none} />
           <AdjustTile label="Wits" long="Wits" value={11} prime words="+0% experience now, +5% at 13" raise={control('Raise', 'Wits', '+1')} onExplain={none} />
           <AdjustTile label="Lore of the drowned abbey" long="Lore of the drowned abbey" value={999} prime={false} words="+3 now, +2 at 998" lower={control('Lower', 'Lore of the drowned abbey', '−2')} onExplain={none} />

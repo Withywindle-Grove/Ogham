@@ -610,6 +610,22 @@ describe('a class whose later powers are on its roll table', () => {
     expect(tapProblem(plan, later, 'roll', Object.values(rolledOn(plan, 'Mire grip'))[0]!)).toBe('Already yours: roll again.');
   });
 
+  // Purpose (#2404; 106-7; #2402): two powers rolled at one level: too early, the answer is the line over the table, for
+  // the rolls left; a power held from an earlier level is refused even when both are tapped, a third tap says what to do
+  // with no word of picking, and with both rolled nothing is left.
+  it('says to roll, for each roll left, at level up', () => {
+    const full = firstSpellsPlan(caller(), 3, setting)!;
+    const plan = { ...full, rolls: [], cantrips: { ...full.cantrips!, count: 2 }, rollAgain: { table: knownOnTable(full)!, held: ['damp-wick'] } };
+    expect(firstSpellsProblem(plan, NO_PICKS)).toMatch(/^Roll d\d+ 2 times, then tap each row\.$/);
+    expect(firstSpellsProblem(plan, tapped(NO_PICKS, 'cantrips', 'mire-grip'))).toMatch(/^Roll d\d+, then tap the row\.$/);
+    expect(tapProblem(plan, NO_PICKS, 'cantrips', 'damp-wick')).toBe('Already yours: roll again.');
+    const both = tapped(tapped(NO_PICKS, 'cantrips', 'mire-grip'), 'cantrips', 'glimmer');
+    expect(tapProblem(plan, both, 'cantrips', 'damp-wick')).toBe('Already yours: roll again.');
+    expect(tapProblem(plan, both, 'cantrips', 'reed-whisper')).toBe('2 of 2 tapped: take one off to tap another.');
+    expect(firstSpellsProblem(plan, both)).toBeNull();
+    expect(bookOf(plan, both)).toEqual(['mire-grip', 'glimmer']);
+  });
+
   // Purpose: with every power already the character's, a repeat is let through, so Next is never blocked for good.
   it('lets a repeat through when no other power is left', () => {
     const plan = firstSpellsPlan(caller(), 2, setting)!;

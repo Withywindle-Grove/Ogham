@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { assetPath, fileLinks, largePath } from '../core/files.ts';
 import { sigilLetter } from '../core/myCampaigns.ts';
 import type { Db } from '../core/supabase.ts';
@@ -81,6 +82,7 @@ export function PortraitPicker({
   choice,
   onChoice,
   noun = 'portrait',
+  asButton = false,
   opensLarge = false,
 }: {
   db: Db;
@@ -90,6 +92,8 @@ export function PortraitPicker({
   choice: PortraitChoice;
   onChoice: (choice: PortraitChoice) => void;
   noun?: 'portrait' | 'sigil';
+  /** Creation's Who they are (106-3): with no picture, a round button beside Roll for a name, in place of the dashed box. */
+  asButton?: boolean;
   /** The Portrait pop-up's: it shows the larger copy. */
   opensLarge?: boolean;
 }) {
@@ -147,8 +151,9 @@ export function PortraitPicker({
         </div>
       ) : (
         <>
-          <label htmlFor={id} className="portrait-picker__add">
-            {busy ? 'Preparing the picture…' : `Add a ${noun} (optional)`}
+          <label htmlFor={id} className={asButton ? 'button-secondary name-roll__button portrait-picker__button' : 'portrait-picker__add'}>
+            {asButton && <Icon name="plus" size={20} />}
+            {busy ? 'Preparing the picture…' : `Add a ${noun}${asButton ? '' : ' (optional)'}`}
           </label>
           {input}
         </>

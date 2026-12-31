@@ -18,14 +18,30 @@ const reedling = {
 
 describe("a kindred's usual age, height and weight", () => {
   // Purpose: the stepper starts at the base plus the dice's average, rounded to its step, and steps by the ruled step.
-  it('starts at base plus the dice average rounded to the step; a variant kindred starts at the first variant', () => {
+  it('starts at base plus the dice average rounded to the step', () => {
     expect(usualOf(reedling, 'age')).toMatchObject({ start: 26, step: 1, unit: 'years' });
-    expect(usualOf(reedling, 'height')).toMatchObject({ start: 71, step: 1 });
     expect(usualOf(reedling, 'weight')).toMatchObject({ start: 155, step: 5 });
     // "1d100 × 10 years": the step is the times.
     expect(usualOf({ data: { usual: { age: { base: 0, dice: '1d100', times: 10, unit: 'years' } } } }, 'age')).toMatchObject({ start: 510, step: 10 });
     // A base alone (no dice): the base.
     expect(usualOf({ data: { usual: { height: { base: 63, unit: 'in' } } } }, 'height')).toMatchObject({ start: 63 });
+  });
+
+  // Purpose: a pack that gives a value in several rows (by gender, for one) starts halfway between the rows' averages,
+  // whichever row stands first, so the app never presumes one of them; every row stays in what the player reads.
+  it('starts halfway between the averages of the rows, in any order, and still names each row', () => {
+    const wide = { base: 100, dice: '6d10', times: 2 }; // averages 166
+    const narrow = { base: 90, dice: '2d6' }; // averages 97
+    const weight = (variants: Record<string, unknown>[]) => ({ data: { usual: { weight: { variants, unit: 'lb' } } } });
+    // 71 and 67.
+    expect(usualOf(reedling, 'height')).toMatchObject({ start: 69, step: 1 });
+    // 131.5, to the nearest 5.
+    expect(usualOf(weight([wide, narrow]), 'weight')).toMatchObject({ start: 130, step: 5 });
+    expect(usualOf(weight([narrow, wide]), 'weight')).toMatchObject({ start: 130, step: 5 });
+    // Three rows: halfway between the lowest and the highest (97 and 166), not pulled to the side with more rows.
+    expect(usualOf(weight([narrow, narrow, wide]), 'weight')).toMatchObject({ start: 130 });
+    expect(usualOf(weight([wide]), 'weight')).toMatchObject({ start: 165 });
+    expect(usualOf(reedling, 'height')!.parts.map((p) => p.label)).toEqual(['Tall', 'Short']);
   });
 
   // Purpose: no usual, or one the app can't read, gives no stepper (the typed field stays); never a guess from words.

@@ -223,7 +223,7 @@ export function TownStart({ db, campaignId, modes, recent, townId, people, first
               )}
               {!beside && travelTime}
             </div>
-            <div className="dialog__actions dialog__actions--beside">
+            <div className="dialog__actions dialog__actions--switch">
               <div className="town-start__fast">
                 <Switch on={fast} label="Fast travel" onChange={setFast} />
                 {beside && travelTime}

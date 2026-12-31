@@ -1,0 +1,411 @@
+/* The row to pick, its groups, Other, and the derived line (docs/06, Option row). Loaded by creation.css, in its order. Tokens only. */
+/* Option row, pick variant: the row text and its Pick button are two targets, 44 px each, 8 px apart. The ✓ slot (PickTick) is set-up's Pack row lead. */
+/* Option row, pick variant: the ✓ slot and the row body are two targets, 44 px each, 8 px apart. */
+.pick-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.pick-row + .pick-row {
+  margin-block-start: var(--space-2);
+}
+
+.pick-row__tick {
+  flex: none;
+  inline-size: var(--tap);
+  min-block-size: var(--tap);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--text-20);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pick-row--picked .pick-row__tick,
+.pick-row__tick--on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 var(--line-control) var(--ink);
+}
+
+/*
+ * Creation's pick rows (ct-1; 106-1): the text opens the entry, the Pick button at the end picks. Picked: the Selected
+ * wash, one even edge, and the button pressed (Picked ✓): three cues, never colour alone. The button sits
+ * beside the name, on its line (after-test A6); outside creation only a long name (pick-row--long) lets it wrap under the
+ * text; inside creation (`pick-row--lines`) a long name wraps beside Pick and only the takes mark drops Pick under it.
+ */
+.pick-row {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding: var(--space-2);
+  /* A raised tile (`tile-surface`); the unseen line keeps a row's size the same picked or not. */
+  border: var(--line-selected) solid transparent;
+}
+
+.pick-row--long,
+.pick-row--takes {
+  flex-wrap: wrap;
+}
+
+/* Creation's rows (dec-10 A; cs-5): the name and Pick on a line of their own (`pick-row__top`), the short lines under
+   them at the row's full width; a tap on the lines opens the entry, as the name does (cs-3). A long name wraps beside
+   Pick (A6); a row with the takes mark lets Pick drop under the name, at the right, only once its ticks no longer
+   leave the name room (pf-16, as #671 has it). */
+.pick-row.pick-row--lines {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+}
+
+.pick-row__top {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* A tile with its name and Pick alone, taller for a name of two lines, its own or its neighbour's: both stand in the
+   middle. */
+.pick-row--lines > .pick-row__top:only-child {
+  flex: 1 1 auto;
+  align-items: center;
+}
+
+.pick-row--takes .pick-row__top {
+  flex-wrap: wrap;
+}
+
+/* Its name asks only for the room its words take, so a short name keeps the ticks beside it and a long one drops them. */
+.pick-row--takes .pick-row__top .pick-row__body {
+  flex-basis: auto;
+}
+
+/* The name stands in the middle of Pick's height, with a line under it or none, so the names of a row are level. */
+.pick-row--lines .pick-row__body:has(+ .pick-row__picks) {
+  align-self: stretch;
+  justify-content: center;
+}
+
+.pick-row__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-1);
+  cursor: pointer;
+}
+
+/* The book's words on a tile to pick (#2492): under the name, where it starts; the row's own lines stand at the tile's foot
+   under a thin line, so two tiles of a row have theirs at one height. */
+.pick-row__words {
+  padding: var(--space-1) var(--space-2) var(--space-3);
+}
+
+.pick-row__words > :where(.step-words) > * {
+  margin-block: 0;
+}
+
+.pick-row__words > :where(.step-words) > * + * {
+  margin-block-start: var(--space-2);
+}
+
+.pick-row__words > :where(.step-words) > .book-subhead {
+  margin-block-start: var(--space-4);
+  font-size: var(--text-16);
+}
+
+.pick-row__words > :where(.step-words) > .book-subhead + * {
+  margin-block-start: var(--space-2);
+}
+
+.pick-row__words + .pick-row__lines {
+  margin: auto var(--space-2) 0;
+  padding: var(--space-3) 0 var(--space-1);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.pick-row--picked {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+  box-shadow: none;
+}
+
+/* Rows to pick in two columns on a tablet, one while an entry is open beside them (106-1), in a pop-up (but for creation's spell tiles, creationWho.css) and on a phone.
+   What is not a row (the heading, a search, a fold, a line of words) takes the whole width. */
+.pick-rows:has(> :is(.pick-row, .other-row)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.pick-rows:has(> :is(.pick-row, .other-row)) > * {
+  margin-block: 0;
+}
+
+.pick-rows > :not(.pick-row, .other-row) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 700px) {
+  .creation-step:not(.creation-step--split) .pick-rows:has(> :is(.pick-row, .other-row)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The pick's buttons at the row's end: Pick, and in the count variant (R3-8) the − square before it, 8 px apart. */
+.pick-row__picks {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.pick-row__pick {
+  flex: none;
+  min-inline-size: calc(var(--tap) * 2);
+}
+
+.pick-row__less {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+}
+
+.pick-row__pick[aria-checked='true'] {
+  border-color: var(--selected-edge);
+  box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
+  background: var(--selected);
+  color: var(--ink);
+}
+
+.pick-row__body {
+  display: flex;
+  flex: 1 1 calc(var(--tap) * 4);
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pick-row__name {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  overflow-wrap: anywhere;
+}
+
+/* The ⓘ right after the name it opens. It takes no room of its own on the line (its room is kept at the name's end), so it
+   never drops to a line alone after a long name. */
+.pick-row__name:has(> .icon) {
+  padding-inline-end: calc(var(--space-5) + var(--space-1));
+}
+
+.pick-row__name .icon {
+  display: inline-block;
+  margin-inline: var(--space-2) calc(-1 * (var(--space-5) + var(--space-1)));
+  vertical-align: -3px;
+}
+
+/* A row whose entry has nothing more (cef-9): its name is text, not a button, with no ⓘ. */
+.pick-row__body--text {
+  cursor: auto;
+}
+
+.pick-row--lines:has(.pick-row__body--text) .pick-row__lines {
+  cursor: auto;
+}
+
+.pick-row__blurb {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.pick-row__fit,
+.pick-row__source,
+.pick-row__from {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A taken kit's notes (cl-5, cl-14; frame 63-B1): in ink, not muted, and not the book's label colour (4.42 to 1 on the
+   Selected wash in light). */
+.pick-row__note {
+  color: var(--ink);
+  font-size: var(--text-14);
+}
+
+/* Given (final drafts D): the word where the Pick would be, quiet, on the name's line. */
+.pick-row__given {
+  flex: none;
+  align-self: center;
+  margin-inline-start: auto;
+  padding-inline: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 700;
+}
+
+/* A warning on a pick row (A4): the sign and its words on a line of their own. */
+.pick-row__warn {
+  display: block;
+}
+
+.creation-group__line {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* A group of pick rows (First spells, Languages, Weapon skills): a heading with its count, then the rows. */
+.pick-group {
+  margin-block-start: var(--space-4);
+}
+
+/* A pick's second choice, under its row (#2107): clear of the next row. */
+.pick-choice {
+  margin-block-end: var(--space-4);
+}
+
+.pick-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* The book's own heading on a step (#2500) is red, and its words under it stand as the step's line does. */
+.pick-group--book > .section-heading {
+  color: var(--book-label);
+}
+
+.pick-group__words > .step-words > * {
+  margin-block: 0;
+}
+
+.pick-group__words > .step-words > * + * {
+  margin-block-start: var(--space-2);
+}
+
+.pick-group__meta {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.pick-group__search {
+  margin-block-end: var(--space-2);
+}
+
+/* The weapon skills' count (ct-8) takes a first group's place under the step's line, and sits right over that group (picture
+   creation/final 20-E4): not the group's margin as well (the empty band the build had, dec-10 E). */
+.creation-step__content > .section-heading:first-child {
+  margin-block-start: var(--space-4);
+}
+
+.creation-step__content > .section-heading + .pick-group {
+  margin-block-start: 0;
+}
+
+/* The typed picks and Other after the weapon groups: as far from the last tile as the tiles are from each other. */
+.creation-step__content > .pick-rows:not(.pick-group) {
+  margin-block-start: var(--space-1);
+}
+
+/* Other… (cr-15, cr-17; 106-S3): a raised tile after the rows, whose words and round + open the typed entry in it. Its
+   words, and the derived line's, start where a row's name does: the row's line and its two paddings, 18 px. */
+.other-row,
+.derived-line {
+  --words-start: calc(var(--line-selected) + var(--space-4));
+}
+
+.other-row__open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--words-start);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Opened in a pop-up it scrolls into view (OtherRow): it stops above the foot, its button and the space around it. */
+.other-row {
+  align-self: start;
+  scroll-margin-block-end: calc(var(--tap-hp) + var(--space-8));
+}
+
+.other-row__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border: var(--line-hair) solid var(--pill-line);
+  border-radius: 50%;
+  background: var(--button-fill);
+}
+
+.other-row__open > span:first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.other-row__name {
+  font-weight: 700;
+}
+
+.other-row__blurb {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
+}
+
+.other-row__form {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--words-start) var(--space-4);
+}
+
+.other-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A derived line under a step's rows ("Literacy: Reads · from WIT 12 · Derived fields"). */
+.derived-line {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--words-start);
+  color: var(--muted);
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+/* A kit's price in its Pick button (106-4a): the two coins at the left of the price, on one line. */
+.pick-row__price {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}

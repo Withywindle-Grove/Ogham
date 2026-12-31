@@ -7,6 +7,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BookFacesScope, BookTypeScope } from './Dialog.tsx';
 import { useAnchored } from './useAnchored.ts';
+import './bookFaces.css';
 import './ButtonTip.css';
 
 /** The reason in bold and the second line: the pop-up's words, shared by the live part and its still specimen. */
@@ -35,11 +36,12 @@ export function ButtonTipPreview({ title, why }: { title: string; why: string })
 const CLICK_WAIT_MS = 600;
 
 export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
-  // It stands in the body, out of its page's faces, so it takes them along (as `ButtonAsk`; #2250).
+  const card = useRef<HTMLDivElement>(null);
+  // Drawn at the page's end, so it takes its screen's face from the scope, as the question from the button does (ButtonAsk).
   const bookType = useContext(BookTypeScope);
   const faces = useContext(BookFacesScope) || bookType ? ' book-faces' : '';
-  const card = useRef<HTMLDivElement>(null);
-  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`);
+  // On a creation step its sides stay inside the tiles' edges (#2401); on other pages, inside the screen's margins.
+  const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`, anchor.closest('[data-creation]'));
 
   useEffect(() => {
     // The next tap anywhere closes it and does nothing else: its press and its click are taken before the page hears them.

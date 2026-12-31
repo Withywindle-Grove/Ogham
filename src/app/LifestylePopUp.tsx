@@ -84,7 +84,7 @@ export function LifestylePopUp({ db, user, campaignId, character, player, onClos
                   ))}
                 </div>
               </WaysList>
-              <div className="dialog__actions dialog__actions--beside">
+              <div className="dialog__actions dialog__actions--switch">
                 <div className="ways__purse">{read.purse && <PurseLine denominations={read.coins} coins={read.purse} />}</div>
                 <button type="button" className="button-primary" aria-busy={busy !== null || undefined} onClick={(event) => choose(event.currentTarget)}>
                   <Icon name="check-mark" size={24} />

@@ -76,7 +76,6 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'app/GmMentors.tsx': 2,
   'app/GmTurnTile.tsx': 1,
   'app/GmWeatherSheet.tsx': 2,
-  'app/KindredTables.tsx': 1,
   'app/LibraryScreen.tsx': 1,
   'app/LogView.tsx': 1,
   'app/PackPreview.tsx': 1,

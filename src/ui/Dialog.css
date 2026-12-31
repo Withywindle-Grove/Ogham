@@ -276,8 +276,8 @@
   min-inline-size: 0;
 }
 
-/* Variant "Beside": a switch and the button in one row; the switch takes what it needs, the button the rest (#2254). */
-.dialog__actions--beside {
+/* Variant "Switch": a switch and the button in one row; the switch takes what it needs, the button the rest (#2254). */
+.dialog__actions--switch {
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-4);
 }
@@ -296,6 +296,79 @@
 .dialog__actions--measure {
   grid-auto-columns: max-content;
   justify-content: start;
+}
+
+/* Variant "Page" (#2401; `CreationStep`): the foot of a step on a page, Back beside Next. On a tablet it stands at the
+   row's end, each button as wide as the widest one needs; on a phone it is the whole row. */
+.dialog__actions--page {
+  max-inline-size: 100%;
+  margin-block-start: 0;
+  margin-inline-start: auto;
+}
+
+@media (min-width: 700px) {
+  .dialog__actions--page > :is(.button-primary, .button-secondary) {
+    padding-inline: var(--space-5);
+  }
+}
+
+@media (max-width: 699px) {
+  .dialog__actions--page {
+    flex: 1 0 100%;
+  }
+
+  /* A skipped step's hint stands at the left of the pair (L5). */
+  .dialog__actions--page.dialog__actions--beside {
+    flex: none;
+  }
+
+  /* Three on a page (cs-36; the review of character creation): the first two are halves of one row, the main one has the
+     row under them. */
+  .dialog__actions--page:has(> :nth-child(3)) {
+    --foot-columns: 2;
+
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dialog__actions--page > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .dialog__actions--page.dialog__actions--stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column, and each button as wide as its own words, not as the widest. */
+  .dialog__actions--page.dialog__actions--measure {
+    grid-template-columns: max-content;
+    justify-items: start;
+  }
+}
+
+/* Variant "Aside" (#2492; `CreationStep`): the quiet pair of a creation step's foot, Decide later and Help me choose, at
+   the row's left, before the page's own pair: 16 px words, one width. On a phone it is the row above. */
+.dialog__actions--page.dialog__actions--aside {
+  margin-inline-start: 0;
+}
+
+.dialog__actions--aside > .button-secondary {
+  padding-inline: var(--space-4);
+  font-size: var(--text-16);
+}
+
+@media (max-width: 699px) {
+  .dialog__actions--aside > .button-secondary {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* Variant "Rows" (#2492): each pair of the page is a row of its own, in halves, on an upright tablet too: "Back to
+   review" is a long word, and the two pairs do not fit one line. */
+@media (max-width: 899.98px) {
+  .dialog__actions--page.dialog__actions--rows {
+    flex: 1 0 100%;
+  }
 }
 
 /* Variant "Near" (105-R3; Hit points): one gap under the field, with no more space over the buttons. */

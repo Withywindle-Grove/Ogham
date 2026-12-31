@@ -395,7 +395,7 @@
 }
 
 /* The Menu bar (mpd-1, ticket 1167) at the stage's whole width. The gallery also holds creation's app bar, which
-   hides every top row on its page (creation.css, cw-11), so the specimens bring theirs back here. */
+   hides every top row on its page (creationStep.css, cw-11), so the specimens bring theirs back here. */
 .gallery .gallery__stage > .top-row.top-row--menu-bar {
   display: grid;
   align-self: stretch;

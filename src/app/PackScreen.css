@@ -169,18 +169,6 @@
   text-transform: none;
 }
 
-.pack__group-toggle {
-  min-height: var(--tap);
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font-family: var(--font-heading);
-  font-size: var(--text-label);
-  text-align: left;
-  cursor: pointer;
-}
-
 .pack__rows {
   margin: 0;
   padding: 0;
@@ -209,11 +197,6 @@
   font-size: var(--text-meta);
 }
 
-.pack__count .button-quiet {
-  min-width: var(--tap);
-  font-size: var(--text-item);
-}
-
 .pack__sheet {
   display: flex;
   flex-direction: column;
@@ -231,12 +214,6 @@
 .pack__sheet ul {
   margin: 0;
   padding-left: var(--space-5);
-}
-
-.pack__count {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
 }
 
 .pack__actions {
@@ -261,11 +238,6 @@
   box-shadow: inset 0 0 0 calc(var(--line-selected) - var(--line-control)) var(--selected-edge);
   background: var(--selected);
   color: var(--ink);
-}
-
-/* − and + are controls, not links. */
-.pack__count .button-quiet {
-  text-decoration: none;
 }
 
 /* The GM's view of an item's hidden fields, set apart from what players see. */
@@ -299,67 +271,6 @@
 .pack__banner--warn {
   background: var(--warning);
   color: var(--on-accent);
-}
-
-/* Add item: the search sticks to the top of the screen while its results scroll under it. */
-.add-item__search {
-  position: sticky;
-  top: var(--top-row-h, 0px);
-  z-index: 2;
-  padding: var(--gap) 0;
-  background: var(--page);
-}
-
-.add-item__back {
-  align-self: flex-start;
-}
-
-/* The creation variant (the Gear step's shop, m5b-0c slice 5): each row's price and Add beside its words. */
-.add-item__shop-row {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  min-height: var(--tap);
-  padding-block: var(--space-2);
-}
-
-.add-item__shop-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* The shop row's text as the button that opens the item's entry (R3-10): plain text, the whole text the target. */
-.add-item__shop-open {
-  align-items: flex-start;
-  min-block-size: var(--tap);
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.add-item__shop-line {
-  font-size: var(--text-meta);
-}
-
-.add-item__shop-row .pack__amount {
-  white-space: nowrap;
-}
-
-.add-item__shop-add {
-  flex: none;
-}
-
-.add-item__shop-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: var(--space-4);
 }
 
 .pack__check {
@@ -487,26 +398,6 @@
 
 .pack__sheet .list-row--icon .list-row__title {
   font-weight: 400;
-}
-
-/* The shop's category fold (cs-37, picture creation/final 21-F5): its name and count, the chevron at the right edge. */
-.add-item__group-toggle {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  inline-size: 100%;
-}
-
-.add-item__group-name {
-  flex: 1;
-  font-weight: 700;
-  text-align: start;
-}
-
-/* The count screen's cost, over its Buy (21-F5). */
-.add-item__cost {
-  margin: 0;
-  font-weight: 700;
 }
 
 /* The Pack tab's dress (K29; frames PK1 to PK13 of pack/08, approved 2026-11-14): `PackDress` wraps the tab in the

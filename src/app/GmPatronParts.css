@@ -81,7 +81,7 @@
   border-block-end: 0;
 }
 
-/* One size with the switch's name, over creation's larger row title (creation.css). */
+/* One size with the switch's name, over creation's larger row title (creationPick.css). */
 .gm-patron .gm-patron__box .gm-patron__row > .list-row .list-row__title {
   font-size: var(--text-16);
   font-weight: var(--weight-book-name);

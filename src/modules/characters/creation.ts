@@ -5,7 +5,7 @@
 import { holdsAbility } from './scores.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
-import { plainTrimmed } from '../library/linkMarks.ts';
+import { plainTrimmed, styledTrimmed } from '../library/linkMarks.ts';
 
 export interface CreationEntry {
   packEntryId: string;
@@ -330,7 +330,7 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
   for (const rules of [...rulesSets].reverse()) {
     if (!Array.isArray(rules.abilities)) continue;
     const found = rules.abilities.find((a) => isRecord(a) && a.key === key);
-    const said = isRecord(found) ? plainTrimmed(found.description) : '';
+    const said = isRecord(found) ? styledTrimmed(found.description) : '';
     if (said) return said;
   }
   return abilityBlurb(rulesSets, key);
@@ -343,7 +343,7 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
 export function abilityNote(rulesSets: readonly Record<string, unknown>[], key: string): string {
   for (const rules of [...rulesSets].reverse()) {
     const notes = rules.abilityModifierNotes;
-    const said = isRecord(notes) ? plainTrimmed(notes[key]) : '';
+    const said = isRecord(notes) ? styledTrimmed(notes[key]) : '';
     if (said) return said;
   }
   return '';

@@ -78,7 +78,7 @@ export function ShareRoom({ db, campaignId, asPlayer, payerId, sharerIds, beds, 
             <SkeletonRows rows={2} label="Reading who is in this town" />
           )}
           {people && people.length > 0 && (
-            <div className="dialog__actions dialog__actions--beside">
+            <div className="dialog__actions dialog__actions--switch">
               <span className="share-room__quiet">{`${beds} ${beds === 1 ? 'bed' : 'beds'}`}</span>
               <button
                 type="button"
