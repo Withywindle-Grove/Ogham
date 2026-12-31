@@ -29,54 +29,48 @@
   }
 }
 
-.level-up__col,
-.level-up__group {
+.level-up__col {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-5);
   min-inline-size: 0;
 }
 
-.level-up__col {
-  gap: var(--space-5);
+.level-up__group {
+  min-inline-size: 0;
 }
 
-/* A group's head (75-E1 to E3, RA): a small-capitals muted label in the book's face over the double rule; what it says
-   ("0 of 1 made", "none at this level") at the rule's right end, in the ink, as sentence case. */
-.level-up__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  padding-block-end: var(--space-1);
-  border-block-end: var(--divider);
-  color: var(--book-label);
-  font-family: var(--font-book-text);
-  font-size: var(--text-14);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-label);
-  line-height: var(--line-body);
-  text-transform: uppercase;
+/* The page's title stands over it with no line under it (#2514). */
+.dialog__bar:has(+ .dialog__body > .level-up) {
+  border-block-end: 0;
 }
 
-/* The head's double rule is the list's top edge (75-E1): no second rule under it. */
-.level-up__heading + .row-list {
-  border-block-start: none;
-}
-
+/* What a heading says beside its words ("0 of 1 made", "none at this level"). */
 .level-up__say {
-  color: var(--ink);
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-16);
   font-weight: var(--weight-book-text);
-  letter-spacing: normal;
-  text-transform: none;
 }
 
-.level-up__quiet {
+/* Hit points on their tile: the roll, the stepper, what a score adds, and the new total. */
+.level-up__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.level-up__tile .roll-row {
+  margin: 0;
+  font-size: var(--text-weather-line);
+}
+
+.level-up__quiet,
+.level-up__tile .average-stepper__line {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   line-height: var(--line-body);
 }
 
@@ -88,36 +82,61 @@
   display: flex;
 }
 
-/* New or Changed beside an ability's name (75-E1): its word in a hairline box, in the info ink. */
+/* New or Changed after an ability's name: a plain word (#2514). */
 .level-up__tag {
-  display: inline-block;
-  padding-inline: var(--space-1);
-  border: var(--line-hair) solid var(--info);
-  border-radius: var(--radius);
-  color: var(--info);
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-body);
-  vertical-align: middle;
+  margin-inline-start: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
   white-space: nowrap;
 }
 
-.level-up__rules {
-  align-self: flex-start;
-  min-block-size: var(--tap);
+/* What an ability changes to stands at the row's right; where it does not fit beside the words it takes a line of its own
+   under them, so that no name is cut (#2514). */
+.level-up .list-row--action .list-row__body {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
 }
 
-/* The foot (75-E1): what is left at the left, Confirm level N at the right, a hairline above; it stays at the screen's
-   foot while the sheet scrolls. */
+/* The words ask for a share of the row only, so a sentence under the name does not push a short change down. */
+.level-up .list-row--action .list-row__text {
+  flex-basis: 40%;
+}
+
+/* A long change wraps inside its own part and never runs under Read. */
+.level-up .list-row--action .list-row__value {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  text-align: start;
+  white-space: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* The figures' columns stand together at the right; a figure in words ("Lantern-keeper of the far marches") wraps in its
+   own column, so that a phone never loses the last one. */
+.level-up__figures :is(th, td).book-table__figure {
+  padding-inline-start: var(--space-4);
+  overflow-wrap: break-word;
+  text-align: end;
+  white-space: normal;
+}
+
+@media (max-width: 599px) {
+  .level-up__figures :is(th, td).book-table__figure {
+    inline-size: 25%;
+    padding-inline-start: var(--space-1);
+  }
+}
+
+/* The foot: what is left at the left, Confirm level N filling the right half, one under the other on a phone (#2514); it
+   stays at the screen's foot while the sheet scrolls. */
 .level-up__foot {
   position: sticky;
   inset-block-end: calc(-1 * var(--space-6));
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-inline: calc(-1 * var(--gutter));
   margin-block-end: calc(-1 * var(--space-6));
   padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom));
@@ -125,9 +144,37 @@
   background: var(--page);
 }
 
+.level-up__foot > .button-primary {
+  min-block-size: var(--tap-hp);
+}
+
+@media (max-width: 599px) {
+  .level-up__foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* What is left, there and in a choice's pop-up. */
 .level-up__foot-say {
-  flex: 1 1 calc(var(--space-8) * 3);
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   line-height: var(--line-body);
+}
+
+/* Read never touches the row's lines (#2457): in the row's middle, 4 px at least over and under it. */
+.level-up__col .button-secondary.list-row__action {
+  align-self: center;
+  margin-block: var(--space-1);
+}
+
+/* A class's roll at a level (#2569): the roll, the table's own note and the table; a second table stands apart. */
+.level-roll {
+  display: grid;
+  gap: var(--space-3);
+  /* Brought into view whole, over Done: the foot stays in view on top of it. */
+  scroll-margin-block-end: calc(var(--tap-hp) + var(--space-8));
+}
+
+.level-roll + .level-roll {
+  margin-block-start: var(--space-3);
 }

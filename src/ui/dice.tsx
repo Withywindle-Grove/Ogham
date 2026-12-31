@@ -49,7 +49,7 @@ export type DicePart = { kind: 'words'; text: string } | { kind: 'die'; text: st
 
 /**
  * Cuts a line into words and named dice (ds-3): "dN" (with any count before it, "3d6") and "N in M" (a chance on an M-sided
- * die) in the form rule text uses for a chance: at the end of the line or followed by punctuation ("2 in 6.", "2 in 6,
+ * die) in the form rule text uses for a chance: at the end of the line or followed by punctuation or a change's arrow ("2 in 6.", "2 in 6,
  * every turn"), never followed by a word ("1 in 4 doors" is a count, not a die). Only dice the app draws count: an
  * unknown size ("d7", "2 in 3") stays words, and a line that names no die is one piece of words. The pieces join back
  * into the line exactly as it was.
@@ -63,7 +63,7 @@ export function splitDice(line: string): DicePart[] {
     else parts.push({ kind: 'words', text });
   };
   let at = 0;
-  for (const m of line.matchAll(/\b\d+ in (\d+)(?=\s*(?:$|[.,;:!?()[\]—–]))|\b\d*[dD](\d+)\b/g)) {
+  for (const m of line.matchAll(/\b\d+ in (\d+)(?=\s*(?:$|[.,;:!?()[\]—–→]))|\b\d*[dD](\d+)\b/g)) {
     const n = Number(m[1] ?? m[2]);
     if (!isDieSize(n)) continue;
     words(line.slice(at, m.index));

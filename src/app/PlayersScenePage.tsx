@@ -104,11 +104,6 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
-  /**
-   * A prompt in the slot over the page holds the screen's accent (a request): the players' Move on goes
-   * plain (one accent a screen; review of PR 1056, finding 2).
-   */
-  slotAccent?: boolean;
 }
 
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */

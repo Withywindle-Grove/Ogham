@@ -92,7 +92,7 @@ export function ItemDraw({
   }
   return (
     <BookTypeScope.Provider value>
-      <Dialog label={`Draw from ${name}`} firstRow={<p className="item-draw__how">{table.die ? `Roll ${table.die}, then tap the row.` : 'Draw a real card, then tap it here.'}</p>} onClose={onClose}>
+      <Dialog label={`Draw from ${name}`} firstRow={<p className="item-draw__how">{table.die ? `Roll ${table.die}` : 'Draw a real card'}</p>} onClose={onClose}>
         <ul className="item-draw">
           {table.rows.map((row) => {
             const words = rowWords(row, table.die);

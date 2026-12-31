@@ -116,7 +116,7 @@ export function GiveCharacter({
               <p className="gm__meta">No players yet.</p>
               <button
                 type="button"
-                className="button-secondary"
+                className="button-primary"
                 onClick={() => {
                   setOpen(false);
                   onInvite();

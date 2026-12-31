@@ -49,9 +49,11 @@ interface Table {
   stepName?: string;
   /** The caster's class offers two spell lists: Lamp lore picked at creation, or none picked yet. */
   lists?: 'picked' | 'open';
+  /** Spells that a level's roll put in the book, each by its record. */
+  rolled?: { table: 'level_ups' | 'earlier_rolls'; added: string; undone?: boolean }[];
 }
 
-async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false, stepName, lists }: Table = {}) {
+async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false, stepName, lists, rolled = [] }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -88,6 +90,8 @@ async function sedge({ book = ['frog-friend'], as = 'player', later = false, pow
     spell_book: book,
   });
   world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: {}, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false, pins: pins.map((key) => ({ kind: 'spell', key })) });
+  for (const { table, added, undone = false } of rolled)
+    world.tables[table].push({ id: `${table}-${added}`, campaign_id: campaign, actor_id: actor, kind: 'roll', class_index: 0, level: 2, picks: { roll: { steps: [{ table: 'lamp-roll', row: '1' }], added: [added] }, spells: [added] }, undone, version: 1, created_by: me, created_at: '2026-10-18T12:00:00Z' });
   world.addMember(campaign, me, 'player', actor);
   world.signInAs(as === 'gm' ? gm : me);
   const user = userEvent.setup();
@@ -229,6 +233,41 @@ describe('First spells put off, from To finish (#2577)', () => {
     await user.click(screen.getByRole('checkbox', { name: /Marsh light/ }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'marsh-light']));
+  });
+
+  // Purpose: a spell that a level's roll put in the book is no first spell: the step does not count or offer it, still
+  // asks for both picks, and Done keeps it. The result of an undone roll is a spell to pick as any other.
+  it('does not take a spell from a level’s roll as a first spell', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: ['dim-lamp', 'marsh-light'], later: true, rolled: [{ table: 'level_ups', added: 'marsh-light' }, { table: 'earlier_rolls', added: 'fog-bell', undone: true }] });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    expect(await screen.findByRole('checkbox', { name: /Dim lamp/, checked: true })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Marsh light/ })).toBeNull();
+    expect(screen.getByText(/1 of 2 picked/)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Fog bell/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'fog-bell', 'marsh-light']));
+  });
+
+  // Purpose: the Magic tab's pick of a kindred's power leaves First spells to finish while a spell in the book is there by
+  // a level's roll and not by a pick.
+  it('stays to finish on the Magic tab while a rolled spell fills the book', async () => {
+    const user = await magicTab({ caster: true, book: ['dim-lamp', 'marsh-light'], later: true, rolled: [{ table: 'earlier_rolls', added: 'marsh-light' }] });
+    await user.click(list().getByRole('button', { name: 'Pick bog knack' }));
+    await pickRow(user, /Friend of frogs/);
+    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['dim-lamp', 'marsh-light', 'frog-friend']));
+    await waitFor(() => expect(rowNames()).toContain('Friend of frogs, Bog knack'));
+    expect(sedgeRow().creation).toEqual({ toFinish: ['spells'] });
+  });
+
+  // Purpose: when the rolls can't be read the step says so and closes; it never opens on a guess.
+  it('says when the rolls can’t be read', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: ['dim-lamp'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    world.failTable('earlier_rolls', 'offline');
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    expect(await screen.findByText("Couldn't read your spells. Check your connection, then open this again.")).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'First spells' })).toBeNull();
   });
 
   // Purpose: Done with nothing changed writes no book (the log would say that it changed), and still takes the line off.

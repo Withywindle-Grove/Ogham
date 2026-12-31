@@ -8,6 +8,7 @@
 // encounters (the one page that hosts, as the panel did).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { urgencyOf } from '../modules/expedition/waitingModel.ts';
+import { useAccentLook } from './accentTurn.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { CardHost, useWaitingPanel } from './sceneWaiting.tsx';
@@ -52,6 +53,9 @@ export function EncounterStage({ place, name }: { place: ReactNode; name: string
   useLayoutEffect(() => {
     if (openId !== undefined && cardRef.current?.contains(document.activeElement)) panelRef.current?.focus({ preventScroll: true });
   }, [openId]);
+  // The panel that came to the front, or left it, asks for the main color, or no longer does (std-26).
+  const lookAtAccent = useAccentLook();
+  useLayoutEffect(() => lookAtAccent?.(), [openId, inPopUp, lookAtAccent]);
   // The place's card keeps its place in the page's tree, so a swap never loses what is open on it.
   return (
     <>

@@ -94,8 +94,7 @@
   font-size: var(--text-14);
 }
 
-/* Dice in words (ds-3): the glyph before each named die, at the text's size, kept on one line with its words. On an
-   accent fill it takes the text's colour. */
+/* Dice in words (ds-3): the glyph before each named die, at the text's size, kept on one line with its words. */
 .dice-words__roll {
   white-space: nowrap;
 }
@@ -111,6 +110,7 @@
   inline-size: 2em;
 }
 
-.button-primary .dice-words .die-glyph {
+/* On the main button every die has the words' colour: the d8's own red is the button's (#2457). */
+.button-primary .die-glyph {
   color: inherit;
 }

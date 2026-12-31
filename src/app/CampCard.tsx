@@ -12,6 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { showUndo, type StoreChange } from '../core/commandQueue.ts';
 import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
+import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, whyNotUndone } from './undoWords.ts';
 import { campFire, campFlags, mealsOf, mealWords, potOf, talkOf, watchesOf, WATCH_MAX, type CampEntry, type CampEntryKind, type CampStep } from '../modules/expedition/camp.ts';
 import { setHp, splitHpChange } from '../modules/characters/hp.ts';
@@ -258,6 +259,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
         );
       case 'eat': {
         const notEaten = members.filter((m) => !meals.has(m.id));
+        // With one Eat left it is the step's one button; two or more are a list (std-26).
+        const toEat = mine.filter((m) => !meals.has(m.id)).length;
         return (
           <>
             <ul className="camp__eaters">
@@ -269,9 +272,9 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
                     {meal ? (
                       <span className="camp__done">{`✓ ${mealWords(meal)}`}</span>
                     ) : (
-                      <button type="button" className="button-secondary" onClick={() => setSheet({ kind: 'eat', member: m })}>
+                      <TurnButton wants={toEat === 1} onClick={() => setSheet({ kind: 'eat', member: m })}>
                         Eat
-                      </button>
+                      </TurnButton>
                     )}
                   </li>
                 );
@@ -498,7 +501,7 @@ function FuelSheet({ info, mine, carried, loading, onClose, onPut }: { info: Cam
                 atLeast={{ title: '1 bundle at least.', why: 'To add none, close this.' }}
                 atMost={{ title: `${line.qty} ${line.qty === 1 ? 'bundle' : 'bundles'} at most.`, why: "That's the whole stack." }}
               />
-              <button type="button" className="button-secondary" onClick={() => onPut(m, line, qty[line.id] ?? 1)}>
+              <button type="button" className={rows.length === 1 ? 'button-primary' : 'button-secondary'} onClick={() => onPut(m, line, qty[line.id] ?? 1)}>
                 Put on the fire
               </button>
             </div>
@@ -575,7 +578,7 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
         <div className="dialog__actions">
           <button
             type="button"
-            className="button-secondary"
+            className="button-primary"
             onClick={(event) => {
               const button = event.currentTarget;
               if (!cook) return blocked.explain(ONLY_IN_CAMP_COOKS, '', button);

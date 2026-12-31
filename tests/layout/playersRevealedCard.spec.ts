@@ -2,7 +2,7 @@
 // layout page: ?revealed=1 has the GM's reveal of a hit standing, so the player's prompt slot holds its card;
 // ?revealed=long, a reveal of forty-odd words. What it checks, in plain words:
 //   * the card stands in the players' prompt slot, inside the screen, under the top's band; its "Got it" is 44 px and
-//     plain (not the accent); the words keep their column beside "Got it", on a tablet and at 375 px (EN5 A, B);
+//     has the main color, as the card's one end button (std-26, #2457; EN5 drew it plain); the words keep their column beside "Got it", on a tablet and at 375 px (EN5 A, B);
 //   * a long reveal wraps inside the card, with nothing scrolling sideways;
 //   * "Got it" puts the card away, and it stays away when the page opens again on this device;
 //   * no text under 14 px, every tap 44 px, axe finds no serious problem, at 375 and 1024 px, light and dark.
@@ -25,14 +25,14 @@ for (const width of [375, 1024] as const) {
     test.describe(`the revealed card on the players' Scene (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (EN5 A, B; #1670): the card stands in the slot under the header, inside the screen, its words beside a
-      // plain "Got it" a finger can tap.
-      test('stands in the slot under the header, the words beside a plain Got it', async ({ page }) => {
+      // Purpose (EN5 A, B; #1670; std-26, #2457): the card stands in the slot under the header, inside the screen, its
+      // words beside "Got it", in the main color and large enough for a finger.
+      test('stands in the slot under the header, the words beside Got it in the main color', async ({ page }) => {
         await openScene(page);
         await expect(card(page).getByRole('heading', { name: 'An encounter' })).toBeVisible();
         await expect(card(page).getByText('Two grey shapes rise from the weed and reach for the oars.')).toBeVisible();
         const gotIt = card(page).getByRole('button', { name: 'Got it: An encounter' });
-        expect(await gotIt.getAttribute('class')).not.toContain('button-primary');
+        await expect(gotIt).toHaveClass(/button-primary/);
         const [box, button, words, header] = await Promise.all([card(page).boundingBox(), gotIt.boundingBox(), card(page).locator('.call-card__words').boundingBox(), page.locator('.top-row').first().boundingBox()]);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);

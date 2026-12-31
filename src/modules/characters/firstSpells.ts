@@ -412,6 +412,9 @@ function rangeOf(row: Record<string, unknown>): string {
   return max === null || max === min ? String(min) : `${min}–${max}`;
 }
 
+/** A row's range as written ("7-8", "9+"), else by its numbers: a level's roll (#2569) reads both shapes. */
+export const rowRange = (row: Record<string, unknown>): string => (typeof row.roll === 'string' ? row.roll.trim().replace(/\s*-\s*/g, '–') : '') || rangeOf(row);
+
 /** The spells a roll row gives: its `spells` (a list of ids), the only field read (07 tables; fs-2, 2026-11-02). */
 const rowSpells = (row: Record<string, unknown>): string[] => (Array.isArray(row.spells) ? row.spells.map(String).filter((id) => id.trim()) : []);
 
@@ -709,6 +712,19 @@ export function picksFromBook(plan: FirstSpellsPlan, book: readonly string[]): F
   return cleanPicks(plan, { chosen, rolled, cantrips, learned });
 }
 
+/**
+ * The step without the spells a level's roll gave (`loadRolledSpells`): they are the character's already, so the step
+ * neither counts nor offers them, and asks for no more than is left.
+ */
+export function withoutRolled(plan: FirstSpellsPlan, rolled: readonly string[]): FirstSpellsPlan {
+  if (rolled.length === 0) return plan;
+  const less = <T extends PickPlan>(group: T): T => {
+    const options = group.options.filter((o) => !rolled.includes(o.id));
+    return { ...group, options, count: Math.min(group.count, options.length) };
+  };
+  return { ...plan, choose: plan.choose && less(plan.choose), cantrips: plan.cantrips && less(plan.cantrips), learned: plan.learned.map(less) };
+}
+
 /** The spell book the step writes: given, then picked, then learned by level, then each roll's in table order, then the cantrips; each spell once. */
 export function bookOf(plan: FirstSpellsPlan, picks: FirstSpellsPicks): string[] {
   const rolled = tappedRows(plan, picks).flatMap((r) => r.spells.map((s) => s.id));
@@ -824,8 +840,11 @@ export function shortLevelWords(group: PickPlan, what: 'spell' | 'power' | { lev
   return `Only ${many} at this level in your packs (your class gets ${group.wanted}): pick ${n === 1 ? 'it' : 'them'}.`;
 }
 
-/** The line over a roll table: "Roll d6, then tap the row."; with more than one to roll, "Roll d6 2 times, then tap each row." */
-export const rollLine = (die: string | undefined, count = 1): string => (count > 1 ? `Roll ${die || 'the dice'} ${count} times, then tap each row.` : `Roll ${die || 'the dice'}, then tap the row.`);
+/** What to roll over a table, alone (level up, #2457): "Roll d6", "Roll d6 2 times"; with no die, "Roll on the table". */
+export const rollCount = (die: string | undefined, count = 1): string => `Roll ${die || 'on the table'}${count > 1 ? ` ${count} times` : ''}`;
+
+/** Creation's line over a roll table: "Roll d6, then tap the row."; with more than one to roll, "Roll d6 2 times, then tap each row." */
+export const rollLine = (die: string | undefined, count = 1): string => `Roll ${die || 'the dice'}${count > 1 ? ` ${count} times, then tap each row.` : ', then tap the row.'}`;
 
 /** The words the known group's short line counts in (lv-1): the list's own for powers, else the level's. */
 export const knownShortWhat = (plan: FirstSpellsPlan): 'power' | { level: number; name: LevelName | null } =>
@@ -863,7 +882,7 @@ export function firstSpellsProblem(plan: FirstSpellsPlan, picks: FirstSpellsPick
   const { left, spellsLeft, cantripsLeft } = stillLeft(plan, picks);
   if (onlyRolls({ left, spellsLeft, cantripsLeft })) return `Roll ${left[0]!.die || 'the dice'} at the table, then tap what it shows`;
   // At level up a power is rolled: Done tapped too early answers with the words of the line over the table (#2402).
-  if (plan.rollAgain && cantripsLeft > 0) return rollLine(plan.rollAgain.table.die, cantripsLeft);
+  if (plan.rollAgain && cantripsLeft > 0) return rollCount(plan.rollAgain.table.die, cantripsLeft);
   // Powers or runes named by their list (F45; sp-2, 2026-11-10): the foot counts down, "4 to go"; "4 from Kinetic
   // powers" beside spells. A named level counts in the list's word ("1 glimmer to go"), an unnamed one in the
   // fallback's ("2 level 0 spells to go"; lv-1).

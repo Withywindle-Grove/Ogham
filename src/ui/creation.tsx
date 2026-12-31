@@ -606,10 +606,6 @@ export function CreationLoading({ line, delay = LOADING_DELAY_MS }: { line: stri
   );
 }
 
-/** The line under an untouched average stepper (final drafts A5, mockup creation/final/01). */
-/** Under an untouched stepper (ruled 2026-11-12, A3): the one word, the figure muted until the player enters their own. */
-export const AVERAGE_LINE = 'Average';
-
 /**
  * An average stepper's state (final drafts A5): the text in the box, and whether the player has **touched** it. It
  * starts at the average (a value the dice can make) and untouched; any step or typing touches it for good, even back
@@ -635,10 +631,10 @@ export function useAverageField({ average, step = 1, text: startText, touched: s
 }
 
 /**
- * The average stepper (final drafts A5): a typed stepper prefilled with the average; untouched, the number in the
- * lighter weight with the line "Average"; touched, full weight and the field's own
- * caption. The caller keeps the state (`useAverageField`) and the record's touched flag, which the review and the GM's
- * card read ("the average, not rolled").
+ * The average stepper (final drafts A5; std-25): a typed stepper prefilled with the average. Untouched, nothing shows
+ * that it is the average: the number has a typed one's look, and a screen reader hears that it starts there. The caller
+ * keeps the state (`useAverageField`) and the record's touched flag, which the review and the GM's card read ("the
+ * average, not rolled").
  */
 export function AverageStepper({
   id,
@@ -649,29 +645,25 @@ export function AverageStepper({
   onChange,
   onStep,
   wide = false,
-  untouchedLine = AVERAGE_LINE,
-  unsaid = false,
+  untouchedLine = '',
 }: {
   id: string;
   label: string;
   text: string;
   touched: boolean;
-  /** The line while untouched: the average line, with what it gives after it when the field has a sum (hit points). */
+  /** The line while untouched: what the average gives, when the field has a sum (hit points, coin). */
   untouchedLine?: ReactNode;
   /** The field's caption once touched ("+1 to hit and damage up close"); '' for none. */
   caption: ReactNode;
   onChange: (text: string) => void;
   onStep: (by: 1 | -1) => void;
   wide?: boolean;
-  /** Untouched, nothing shows it (std-25): the number has a typed one's look; a screen reader hears that it starts at the average. */
-  unsaid?: boolean;
 }) {
-  const quiet = unsaid && !touched;
   const line = touched ? caption : untouchedLine;
   return (
     <span className="average-stepper">
-      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={[quiet && `${id}-average`, line && `${id}-line`].filter(Boolean).join(' ') || undefined} wide={wide} average={!touched && !unsaid} />
-      {quiet && (
+      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={[!touched && `${id}-average`, line && `${id}-line`].filter(Boolean).join(' ') || undefined} wide={wide} />
+      {!touched && (
         <span className="visually-hidden" id={`${id}-average`}>
           Starts at the average.
         </span>
@@ -1984,7 +1976,7 @@ export function PickTableSheet({
  * Other… (cr-15, cr-17): a row that opens a typed entry the list doesn't have ("A trade the list doesn't have"), with an
  * optional note when `withNote`. Add hands the words up; an empty name explains instead (never disabled).
  */
-export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void; onEmpty: () => void }) {
+export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void | false; onEmpty: () => void }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -1996,7 +1988,8 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
   }, [open]);
   const add = () => {
     if (!name.trim()) return onEmpty();
-    onAdd(name.trim().slice(0, max), note.trim().slice(0, 80));
+    // Refused (`false`): the form stays open with what was typed, and the words stand at its Add.
+    if (onAdd(name.trim().slice(0, max), note.trim().slice(0, 80)) === false) return;
     setName('');
     setNote('');
     setOpen(false);

@@ -5,6 +5,7 @@ import { useContext, useRef, type ReactNode } from 'react';
 import type { SceneVoteChoice } from '../modules/expedition/sceneVotes.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Runes, TimerFigure, useSecondsLeft } from '../ui/RuneTimer.tsx';
+import { useAccentTurn } from './accentTurn.tsx';
 import { useLeftWithFocus } from './leftWithFocus.ts';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext, type PlayersVote, type PlayersVoteView } from './playersVote.ts';
@@ -42,6 +43,8 @@ export function VoteTile({ vote, cast, onGone }: { vote: PlayersVote; cast: Play
   const playerOnly = usePlayerOnly();
   const tile = useRef<HTMLElement>(null);
   useLeftWithFocus(tile, onGone);
+  // The chosen answer shows its color whatever else is on the page, so every other button is plain (std-26).
+  const { turn } = useAccentTurn(vote.choice !== null, true);
   const title = vote.mine ? words.explain : words.calls(vote.caller);
 
   async function tap(choice: SceneVoteChoice) {
@@ -60,7 +63,7 @@ export function VoteTile({ vote, cast, onGone }: { vote: PlayersVote; cast: Play
         <h3 className="notice-tile__title vote-tile__title">{title}</h3>
         <TimerFigure seconds={seconds} paused={clock.overAt === null} />
       </div>
-      <div className="vote-tile__choices" role="group" aria-label={words.answer}>
+      <div ref={turn} className="vote-tile__choices" role="group" aria-label={words.answer}>
         {CHOICES.map(({ choice, word, mark }) => {
           const chosen = vote.choice === choice;
           const closed = vote.mine && !chosen;

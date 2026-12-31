@@ -111,6 +111,24 @@ describe('the camp card (M5b step 4)', () => {
     expect(screen.getByText('A portion also gives: Heal 1')).toBeTruthy();
   });
 
+  // Purpose (std-26, #2457): Eat, Cook in its pop-up and Put on the fire have the main color where the button stands alone;
+  // two characters to feed are a list, and a choice between two answers has none.
+  it('the one clear end button has the main color, and a list has none', async () => {
+    const user = userEvent.setup();
+    const { unmount } = show();
+    const color = () => [...document.querySelectorAll('.button-primary')].map((b) => b.textContent);
+    expect(color()).toEqual(['Eat']);
+    await user.click(screen.getByRole('button', { name: 'Cook' }));
+    expect((await screen.findByRole('dialog', { name: 'Cook' })).querySelector('.button-primary')?.textContent).toBe('Cook');
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Add firewood from packs' }));
+    expect((await within(screen.getByRole('dialog')).findByRole('button', { name: 'Put on the fire' })).className).toBe('button-primary');
+    unmount();
+    show([], gmUser);
+    expect(screen.getAllByRole('button', { name: 'Eat' })).toHaveLength(2);
+    expect(color()).toEqual([]);
+  });
+
   it("puts the player's own firewood on the fire with the light type's burning time", async () => {
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Add firewood from packs' }));

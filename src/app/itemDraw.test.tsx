@@ -82,7 +82,7 @@ describe('Draw on a deck (100-P30 to P32)', () => {
     await user.click(button);
     const list = await screen.findByRole('dialog', { name: `Draw from ${DECK}` });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(list.textContent).toContain('Draw a real card, then tap it here.');
+    expect(list.querySelector('.item-draw__how')?.textContent).toBe('Draw a real card');
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(18);
     expect(rows[1]!.textContent).toBe('The Ferryman Queen of cups');
@@ -119,7 +119,7 @@ it('says which die to roll for a table that has one', async () => {
   expect(left(thing)).toBe('2 rows');
   await user.click(within(thing).getByRole('button', { name: 'Draw from Bog bag' }));
   const list = await screen.findByRole('dialog', { name: 'Draw from Bog bag' });
-  expect(list.textContent).toContain('Roll d4, then tap the row.');
+  expect(list.querySelector('.item-draw__how')?.textContent).toBe('Roll d4');
   expect(within(list).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['A wet boot (left) 1–2', 'A live eel 3–4']);
   await user.click(within(list).getByRole('button', { name: /A live eel/ }));
   const row = await screen.findByRole('dialog', { name: 'A live eel' });
