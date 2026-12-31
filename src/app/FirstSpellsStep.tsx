@@ -57,12 +57,13 @@ export function FirstSpellsStep({
    */
   tables?: Parameters<typeof tablesOf>[0];
 }) {
-  const picker = useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone: onSave, onLater, onReturn, tables });
+  const picker = useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone: onSave, onLater, onReturn, tables, tiles: true });
   return (
     <CreationStep
       title={title}
       counter={counter}
-      why={why}
+      // The class's own words on casting stand in a rules tile in place of the step's line (std-40, #2501).
+      why={plan.rules.length > 0 ? null : why}
       help={help}
       onBack={onBack}
       decideLater={picker.later ? { onPick: picker.later } : undefined}

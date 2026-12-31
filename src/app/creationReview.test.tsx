@@ -82,7 +82,8 @@ function openApp(): User {
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
-const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
+/** A row's Pick; a kit's name ends with its price ("Pick Warden's kit, 22 gp", 106-4a). */
+const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: (said) => said === `Pick ${name}` || said.startsWith(`Pick ${name}, `) }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const tams = () => world.tables.actors.filter((a) => String(a.name).startsWith('Tam'));
 const tam = () => tams()[0]!;
@@ -269,12 +270,12 @@ describe('the creation review (cr-18)', () => {
     expect(lines('Scores').some((l) => l.includes('(rolled'))).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Change Scores' }));
     await screen.findByRole('heading', { name: /^Scores/ });
-    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).toBe('Average');
+    expect(screen.getByRole('group', { name: 'Muscle score' }).textContent).toContain('Starts at the average.');
     const muscle = within(screen.getByRole('group', { name: 'Muscle score' }));
     await user.click(muscle.getByRole('button', { name: 'Raise Muscle' }));
     await user.click(muscle.getByRole('button', { name: 'Lower Muscle' }));
     expect((screen.getByLabelText('Muscle') as HTMLInputElement).value).toBe('9');
-    expect(screen.getByRole('group', { name: 'Muscle score' }).querySelector('.score-tile__words')?.textContent).not.toBe('Average');
+    expect(screen.getByRole('group', { name: 'Muscle score' }).textContent).not.toContain('Starts at the average.');
     await next(user);
     await screen.findByRole('heading', { name: 'Kindred' });
     await next(user);
@@ -382,7 +383,7 @@ describe('the creation review (cr-18)', () => {
     await waitFor(() => expect(tam().hp_max).toBeNull());
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tam');
     // The new class's die: its average again, untouched (final drafts A5, C).
-    expect(screen.getByText(/^Average/)).toBeTruthy();
+    expect(screen.getByText('Starts at the average.')).toBeTruthy();
     await user.clear(screen.getByRole('textbox', { name: 'Hit points' }));
     await user.type(screen.getByRole('textbox', { name: 'Hit points' }), '4');
     await next(user);
@@ -700,7 +701,7 @@ describe('the creation review (cr-18)', () => {
     await user.click(screen.getByRole('button', { name: 'Start over' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Start over?' })).getByRole('button', { name: 'Start over' }));
     await waitFor(() => expect(tams()).toHaveLength(0));
-    expect(await screen.findByRole('heading', { name: 'How do you want to make them?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'New character' })).toBeTruthy();
     expect(screen.queryByText(/Started over/)).toBeNull();
   });
 

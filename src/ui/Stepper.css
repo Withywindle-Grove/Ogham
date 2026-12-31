@@ -62,6 +62,11 @@
   text-align: center;
 }
 
+/* A number with no − or + beside it (a score with no trade, 106-2b): it stands on its tile, with no pill's white. */
+.stepper__value--bare {
+  background: none;
+}
+
 /* The pill cuts its corners: the parts at its ends are round too, and a focus mark stands inside its part. */
 .stepper > :first-child {
   border-end-start-radius: var(--radius-pill);

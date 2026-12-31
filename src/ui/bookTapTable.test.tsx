@@ -52,16 +52,36 @@ describe('the book’s tapped table (dec-10 E)', () => {
     expect(document.querySelector('.book-tap-head__bar')).toBeNull();
   });
 
-  it('is checkboxes when more than one is taken, and an entry is its own 44 px ⓘ beside the row', async () => {
+  it('is checkboxes when more than one is taken, and an entry is its own ⓘ after the name', async () => {
     // Purpose: a list taking two or more says each row is one of several (checkbox), and the ⓘ the build had stays a
     // separate tap named for its row, so picking and reading never share a target.
     const user = userEvent.setup();
     const onOpen = vi.fn();
-    render(<BookTapTable die="d6" column="Language" label="Pick 2 more" rows={rows({ a: { onOpen } })} multiple />);
+    const list = rows({ a: { onOpen } });
+    render(<BookTapTable die="d6" column="Language" label="Pick 2 more" rows={list} multiple />);
     expect(screen.getByRole('group', { name: 'Pick 2 more' })).toBeTruthy();
     expect(screen.getAllByRole('checkbox')).toHaveLength(3);
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Bird Friend: read it' }));
     expect(onOpen).toHaveBeenCalledOnce();
+    expect(list[0]!.onPick).not.toHaveBeenCalled();
+  });
+
+  it('a row with an ⓘ holds it right after its name, and says its number, name, line and reason as its own tap', async () => {
+    // Purpose (std-21, #2404): the ⓘ follows the name's words in the row, no button stands inside another, and a screen
+    // reader hears from the row's tap all that the row shows, its state too; the − square stays outside the row.
+    const user = userEvent.setup();
+    const list = rows({ b: { onOpen: vi.fn(), times: 2, onPutBack: vi.fn() }, c: { onOpen: vi.fn(), line: 'Speech of the fen' } });
+    render(<BookTapTable die="d6" column="Language" label="Pick 2 more" rows={list} multiple />);
+    const tap = screen.getByRole('checkbox', { name: '4 Old Marsh, Speech of the fen, Not open to Stone kin' });
+    const info = screen.getByRole('button', { name: 'Old Marsh: read it' });
+    expect(info.previousElementSibling?.textContent).toBe('Old Marsh');
+    expect(info.parentElement?.className).toBe('option-row__name');
+    expect(document.querySelector('button button')).toBeNull();
+    await user.click(tap);
+    expect(list[2]!.onPick).toHaveBeenCalledOnce();
+    const twice = screen.getByRole('checkbox', { name: '2–3 Lock Singer, picked twice, Sings locks open' });
+    expect(twice.getAttribute('aria-checked')).toBe('true');
+    expect(twice.closest('.option-row')?.contains(screen.getByRole('button', { name: 'Put back one 2–3: Lock Singer' }))).toBe(false);
   });
 });

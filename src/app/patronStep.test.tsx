@@ -128,7 +128,8 @@ function openApp(): User {
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
 const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
-const counter = () => document.querySelector('.step-counter')?.textContent ?? '';
+// Read aloud only since #2402: the number is not drawn.
+const counter = () => document.querySelector('.creation-step > .visually-hidden')?.textContent ?? '';
 const leaningGroup = () => screen.getByRole('group', { name: 'Leaning' });
 const patronList = () => screen.getByRole('group', { name: 'Patrons' });
 const creationOf = (name: string) => world.tables.actors.find((a) => a.name === name)!.creation as Record<string, unknown>;
