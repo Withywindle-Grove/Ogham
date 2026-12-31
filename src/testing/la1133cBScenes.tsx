@@ -8,8 +8,8 @@
 //   names    Roll for a name over two name tables: the list with no "tables give names" line (R4-53)
 //   parts    Roll for a name over one table of four parts and 20 rows, longer than the pop-up: every part's button shows,
 //            and one pick counts of the first three (`oneOf`)
-//   details  creation's Details step: Body's Roll row with its die and its ⓘ, and two describing tables (R4-54)
-//   nodie    the same with Body's measures as words only (no die the app draws): the Roll row's words alone
+//   details  creation's Details step: Body with its ⓘ and its tiles, and two describing tables (R4-54; 106-4c, #2400)
+//   nodie    the same with Body's measures as words only (no die the app draws): the pack's words, no die drawn
 //   nodetail creation's Details step with no describing table and no Body: its one sentence (R4-54)
 import { useState } from 'react';
 import { tableOf, physicalOf, type CreationTable } from '../modules/characters/kindredTables.ts';

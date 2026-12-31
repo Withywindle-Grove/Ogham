@@ -17,9 +17,9 @@
 //   8. The entry editor with words it can't show: a label and its ⓘ with no box, a duration different for each class,
 //      and a row's cell that is only an ⓘ (R4-27).
 //   9. Roll for a name over two tables: the list with no "tables give names" line (R4-53).
-//  10. Creation's Details step: Body's Roll row with its die and the ⓘ right after it, the roll line behind it (R4-54,
-//      the driver's ruling on PR 1446), the ⓘ 44 px and centred on the die's line; with Body's measures as words only
-//      (no die), 06's words alone and no ⓘ; with no describing table its one sentence.
+//  10. Creation's Details step: the ⓘ right after the word Body, the roll line behind it (106-4c, #2400), the ⓘ 44 px and
+//      centred on the word's line; with Body's measures as words only (no die), the pack's words under each name and no
+//      die drawn; with no describing table its one sentence.
 //  11. The Table library with no table: its one sentence (R4-58).
 //  12. Roll for a name over a table of four parts, longer than the pop-up: every part's button is whole, 44 px tall, and
 //      opens its names (Francis, 2026-12-30: the row was squashed to a line, so only the first part's names showed). A
@@ -211,16 +211,20 @@ for (const size of SIZES) {
 
       await page.goto('/layout.html?la1133cB=details');
       await expect(page.getByText('Roll for each at the table, or type them.')).toHaveCount(0);
-      const roll = page.locator('.roll-row').getByRole('button', { name: 'Roll for each at the table, or type them.' });
+      const heading = page.getByRole('heading', { name: /^Body/ });
+      const roll = heading.getByRole('button', { name: 'Roll for each at the table, or type them.' });
       const m = await roll.evaluate((b) => {
-        const die = b.closest('.roll-row')!.querySelector('svg')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(b.closest('h2')!.querySelector('.pick-group__title')!.firstChild!);
+        const word = range.getBoundingClientRect();
         const own = b.getBoundingClientRect();
+        const sign = b.querySelector('span')!.getBoundingClientRect();
         const centre = (r: DOMRect) => r.top + r.height / 2;
-        return { after: own.left >= die.right - 0.5, offCentre: Math.abs(centre(own) - centre(die)), height: own.height, width: own.width };
+        return { gap: sign.left - word.right, offCentre: Math.abs(centre(sign) - centre(word)), height: own.height, width: own.width };
       });
-      expect(m.after, 'the ⓘ right after the die').toBe(true);
-      // The die and the ⓘ on one centre line (review 10 of PR 1446, nit 3).
-      expect(m.offCentre, 'the ⓘ centred on the die’s line').toBeLessThanOrEqual(1);
+      expect(m.gap, 'the ⓘ right after the word Body').toBeGreaterThanOrEqual(0);
+      expect(m.gap, 'the ⓘ right after the word Body').toBeLessThanOrEqual(12);
+      expect(m.offCentre, 'the ⓘ centred on the word’s line').toBeLessThanOrEqual(2);
       expect(Math.min(m.height, m.width)).toBeGreaterThanOrEqual(44);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'details', size.name);
@@ -228,12 +232,13 @@ for (const size of SIZES) {
       await expect(page.getByRole('dialog', { name: 'Rolling at the table' })).toContainText('Roll for each at the table, or type them.');
       await shot(page, 'details-roll', size.name);
 
-      // Body's measures as words only (no die the app draws): 06's words alone on the Roll row, never a lone ⓘ.
+      // Body's measures as words only (no die the app draws): the pack's own words under each name, no die drawn.
       await page.goto('/layout.html?la1133cB=nodie');
-      const body = page.locator('.roll-row', { hasText: 'Roll for each at the table, or type them.' });
-      await expect(body).toBeVisible();
+      const body = page.getByRole('group', { name: /^Body/ });
+      await expect(body.getByText('2d6 + 10 years at the table')).toBeVisible();
+      await expect(body.getByText('90 + 2d10 lb at the table')).toBeVisible();
       await expect(body.locator('svg')).toHaveCount(0);
-      await expect(body.getByRole('button')).toHaveCount(0);
+      await expect(body.getByRole('button', { name: 'Roll for each at the table, or type them.' })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'details-nodie', size.name);
 
