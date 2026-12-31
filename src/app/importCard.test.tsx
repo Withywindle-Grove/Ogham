@@ -9,6 +9,7 @@
 //     it, the one accent; no toast;
 //   * the new pack's row is first in the list, marked, and reads "New, version 1" until the card is closed;
 //   * refused: the card says so with what to do, nothing is listed, and Try again saves it;
+//   * no answer at all: the card says to look in the library first, and the list is read again (#2206);
 //   * Browse it opens the pack.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -219,5 +220,72 @@ describe('a failed import (FX2-15)', () => {
     await user.click(within(failed).getByRole('button', { name: 'Try again' }));
     await doneCard();
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+  });
+
+  // Purpose: a save whose answers were all lost may have been saved, so the card doesn't say that nothing was: it says to
+  // look in the library first, and the pack that was saved stands in the list under it.
+  it('with no answer, says to look in the library first, and lists the pack that was saved', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      const answer = await rpc(name as never, args as never);
+      return name === 'import_pack' ? { data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 } : answer;
+    }) as never);
+    // The app sends it four times, 13 seconds in all.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      await importFile(plain());
+      await vi.advanceTimersByTimeAsync(14_000);
+      const failed = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
+      expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
+      expect(failed.textContent).not.toContain('Nothing was saved');
+      expect(failed.textContent).not.toContain("Couldn't save");
+      expect(within(failed).getByRole('button', { name: 'Try again' })).toBeTruthy();
+      await waitFor(() => expect(rowNames()).toContain('The Sunken Mill'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Purpose: an Update with no answer says the same; while the line is still down the list stays on the screen, and it is
+  // read again when the device is back online, so the version that was saved can be seen.
+  it('an Update with no answer keeps the list while the line is down, and reads it again when it is back', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    const from = world.db.from.bind(world.db);
+    let down = false;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name !== 'import_pack') return rpc(name as never, args as never);
+      if (!down) await rpc(name as never, args as never);
+      down = true;
+      return { data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 };
+    }) as never);
+    const reads = vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (down) throw new TypeError('Failed to fetch');
+      return from(table as never);
+    }) as never);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup();
+      render(
+        <ToastHost>
+          <LibraryScreen db={world.db} user={{ id: gm, roles: {} }} onBack={() => {}} />
+        </ToastHost>,
+      );
+      const alder = JSON.stringify({ ...JSON.parse(mill()), meta: { id: 'alder-cellar', name: 'Alder Cellar', kind: 'adventure', version: '2' }, images: [] });
+      await user.upload(await screen.findByLabelText('Update Alder Cellar from a file'), new File([alder], 'alder-cellar.pack.json'));
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Update' }).length).toBeGreaterThan(0));
+      await user.click(screen.getAllByRole('button', { name: 'Update' }).at(-1)!);
+      await vi.advanceTimersByTimeAsync(14_000);
+      const failed = (await screen.findByRole('heading', { name: "Alder Cellar wasn't updated." })).closest<HTMLElement>('.import-card')!;
+      expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
+      await waitFor(() => expect(reads.mock.results.at(-1)?.type).toBe('throw'));
+      expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar']);
+      expect(screen.queryByText("Couldn't load your library. Check your connection and try again.")).toBeNull();
+      expect(screen.queryByText(/version 2/)).toBeNull();
+      down = false;
+      window.dispatchEvent(new Event('online'));
+      expect(await screen.findByText(/version 2/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

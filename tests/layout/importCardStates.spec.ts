@@ -6,8 +6,11 @@
 //      targets, nothing past the screen, no serious accessibility problem.
 //   2. an Update running: "Updating The Sunken Mill…" with its step line and bar, at the top, with no accent and no ✕;
 //      nothing past the screen, no serious accessibility problem.
-// Saves `test-results/layout-screens/import-card-failed-*.png` and `import-card-updating-*.png`.
-// The world: layout.html?as=gm, with &importFails=1 for 1 (the pack's save comes back as a dropped connection does).
+//   1b. no answer: a save that got no answer after four sends says one line, "Check your connection. Look in your library
+//      before you try again.", in place of 1's two (#2206; Francis, 2026-12-31); Try again the one accent, nothing past
+//      the screen, no serious accessibility problem.
+// Saves `test-results/layout-screens/import-card-failed-*.png`, `import-card-updating-*.png` and `import-card-no-answer-*.png`.
+// The world: layout.html?as=gm, with &importFails=1 for 1 (the pack's save is refused), &importFails=lost for 1b.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { makeZip } from '../../src/testing/makeZip.ts';
@@ -83,6 +86,24 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.library')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/import-card-failed-${size.width}-${scheme}.png` });
+      });
+
+      test('1b. no answer: says to look in the library first, Try again the one accent', async ({ page }) => {
+        await page.clock.install();
+        await importIt(page, '&importFails=lost', await zip('1'));
+        const card = page.locator('.import-card');
+        await expect(card.getByRole('heading', { name: 'Importing The Sunken Mill…' })).toBeVisible();
+        // Past the app's own four sends, 13 seconds in all.
+        await page.clock.runFor(14_000);
+        await expect(card.getByRole('heading', { name: "The Sunken Mill wasn't imported." })).toBeVisible();
+        await expect(card.locator('.import-card__line')).toHaveText(['Check your connection. Look in your library before you try again.']);
+        await atTop(page);
+        await expect(page.locator('.button-primary')).toHaveCount(1);
+        await expect(card.getByRole('button', { name: 'Try again' })).toHaveClass(/button-primary/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page, '.library')).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/import-card-no-answer-${size.width}-${scheme}.png` });
       });
 
       test('2. an Update running: "Updating …", its step and bar, no accent', async ({ page }) => {

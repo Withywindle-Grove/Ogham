@@ -63,7 +63,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; preview: Preview }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer?: boolean; preview: Preview }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -156,6 +156,25 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       current = false;
     };
   }, [db, user.id, version]);
+
+  // A save that got no answer may have been saved, and its card says to look in the library: the list is read again then,
+  // and once more when the device is back online. A read that fails too leaves the list as it stands.
+  const unsure = card?.state === 'failed' && card.noAnswer === true;
+  useEffect(() => {
+    if (!unsure) return;
+    let current = true;
+    const readAgain = () =>
+      void loadLibrary(db, user.id).then(
+        (found) => current && found && setPacks(found),
+        () => undefined,
+      );
+    readAgain();
+    window.addEventListener('online', readAgain);
+    return () => {
+      current = false;
+      window.removeEventListener('online', readAgain);
+    };
+  }, [db, user.id, unsure]);
 
   /** Reads the chosen file; a problem with the file itself shows in plain words. */
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
@@ -361,7 +380,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed.
+   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed. No answer
+   * at all: the pack may be saved, so the card says to look and the list is read again (`unsure`).
    */
   async function save(saving: Preview) {
     const { name } = saving.pack.meta;
@@ -377,13 +397,13 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     let undo: UpdateUndo | null = null;
     if (saving.mode === 'update') {
       const result = await updateWithUndo(registry, db, user, saving.target, saving.pack);
-      if (!result.ok) return refused(result.message);
+      if (!result.ok) return refused(result);
       saved = saving.target;
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
       const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
-      if (!result.ok) return refused(result.message);
+      if (!result.ok) return refused(result);
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
@@ -412,9 +432,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setBundle(null);
     setVersion((v) => v + 1);
 
-    function refused(message: string) {
+    function refused({ message, noAnswer }: { message: string; noAnswer?: boolean }) {
       setBusy(false);
-      setCard({ state: 'failed', name, updated, message, preview: saving });
+      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving });
     }
   }
 

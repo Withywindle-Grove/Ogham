@@ -26,7 +26,7 @@ function overLimit({ message, details }: SaveError, entries: readonly PackEntry[
 
 /**
  * A failed save of a pack, as a command's result. `status` is the answer's: 0 when none came, and then the app can't
- * know whether the save went through, so it doesn't say that nothing was saved. `otherwise`: the save's own words for
+ * know whether the save went through, so it doesn't say that nothing was saved (`noAnswer`). `otherwise`: the save's own words for
  * any other cause.
  */
 export function saveFailed<T>(error: SaveError, status: number | undefined, entries: readonly PackEntry[], otherwise: string): CommandResult<T> {
@@ -34,6 +34,6 @@ export function saveFailed<T>(error: SaveError, status: number | undefined, entr
   if (error.code === TOO_LARGE) return failed(overLimit(error, entries) ?? otherwise);
   if (error.code === TOO_MANY_WRITES) return failed(error.message);
   if (error.code === OUT_OF_TIME) return failed('Saving took too long. Nothing was saved. Wait a minute, then try again.');
-  if (status === 0) return failed("Couldn't save the setting rules. Check your connection and try again.");
+  if (status === 0) return { ok: false, reason: 'failed', noAnswer: true, message: "Couldn't save the setting rules. Check your connection and try again." };
   return failed(otherwise);
 }
