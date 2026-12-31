@@ -26,6 +26,10 @@ vi.mock('./image.ts', async (original) => {
       if (shrink.fail) throw new real.PhotoError(shrink.fail);
       return new Blob(['a shrunk picture'], { type: 'image/jpeg' });
     },
+    shrinkPortrait: async () => {
+      if (shrink.fail) throw new real.PhotoError(shrink.fail);
+      return { image: new Blob(['a shrunk picture'], { type: 'image/jpeg' }), large: new Blob(['its larger copy'], { type: 'image/jpeg' }) };
+    },
   };
 });
 
@@ -2905,6 +2909,8 @@ describe('portraits', () => {
     const hollis = world.tables.actors.find((a) => a.name === 'Hollis')!;
     const path = `${String(hollis.campaign_id)}/${String(hollis.portrait_asset_id)}`;
     expect(world.files.has(path)).toBe(true);
+    // Its larger copy, for the Portrait pop-up, goes with it.
+    expect(world.files.has(`${path}-large`)).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'Back to The Ash Barrows' }));
     const card = (await screen.findByText("Level 1, waiting for your GM's approval.")).closest('.character-card') as HTMLElement;
@@ -3137,7 +3143,7 @@ describe('companies', () => {
     await user.click(screen.getByRole('button', { name: 'Party' }));
     const found = within(await screen.findByRole('form', { name: 'Found a party' }));
     await user.type(found.getByLabelText('Name'), 'The Reed Cutters');
-    await user.click(found.getByRole('checkbox', { name: 'Ash' }));
+    await user.click(found.getByRole('switch', { name: 'Ash' }));
     await user.click(found.getByRole('button', { name: 'Found it' }));
     expect(await screen.findByRole('heading', { name: 'The Reed Cutters' })).toBeTruthy();
     expect(world.tables.company_invitations).toMatchObject([{ kind: 'cofounder', status: 'open' }]);
@@ -3495,7 +3501,7 @@ describe('the Player screen', () => {
     await waitFor(() => expect(document.querySelector('.players-page')).toBeTruthy());
     expect(screen.queryByRole('heading', { name: 'Recently' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Full log/ })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Verbose/ })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Verbose/ })).toBeNull();
     await openTab(user, 'Pack');
     expect(await screen.findByRole('heading', { name: 'Wren’s pack' })).toBeTruthy();
     await openTab(user, 'Player');
@@ -3666,7 +3672,7 @@ describe('the log', () => {
 
     await openLog(user);
     expect(await screen.findByText('The log is blank. What happens at the table is kept here.')).toBeTruthy();
-    await user.click(screen.getByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     expect(await screen.findByText("You set Wren’s HP to 10 (was 11).")).toBeTruthy();
   });
 
@@ -3719,7 +3725,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(10));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     expect(await screen.findByText('Undone.')).toBeTruthy();
@@ -3767,7 +3773,7 @@ describe('undo', () => {
     await vi.waitFor(() => expect(hpOf(wren)).toBe(9));
 
     await tab(user, 'Log');
-    await user.click(await screen.findByLabelText('Verbose: every change, like each HP tick'));
+    await user.click(await screen.findByRole('switch', { name: 'Verbose: every change, like each HP tick' }));
     await openLine(user, "You set Wren’s HP to 10 (was 11).");
     await user.click(await screen.findByRole('button', { name: "Undo: You set Wren’s HP to 10 (was 11)." }));
     // The refusal is the pop-up from the tapped Undo, still on screen (table 92-T).
@@ -4796,7 +4802,7 @@ describe('browsing setting rules', () => {
     expect(detail.getByText('Hit die').nextSibling?.textContent).toBe('d8');
     expect(detail.getByText('XP table').nextSibling?.textContent).toBe('Warden XP');
 
-    await user.click(detail.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.type(screen.getByLabelText('Search these rules'), 'rope');
     expect(groups()).toEqual(['Items: 1']);
     expect(screen.getByRole('button', { name: 'Rope, 50 ft' })).toBeTruthy();
@@ -5099,7 +5105,7 @@ describe('formulas in the browser', () => {
     await user.click(article.getByRole('button', { name: 'Higher level' }));
     expect(article.getByText('Duration').nextSibling?.textContent).toBe('2 + level turns → 6 turns');
 
-    await user.click(article.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' })); // above the entry's tile, not in it (#2516)
     await user.click(screen.getByText('Items: 1'));
     await user.click(screen.getByRole('button', { name: 'Rope' }));
     expect(within(await screen.findByRole('article', { name: 'Rope' })).queryByRole('group', { name: 'Work out at level' })).toBeNull();

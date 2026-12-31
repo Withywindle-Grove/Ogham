@@ -5,7 +5,7 @@
 //   the Hit panel's Message….
 //   MessagesButton, in the top row: ✉ with the unread count (in words for screen readers; a number, never a colour
 //   alone). GM and players.
-//   MessagesScreen: the list (GM: one thread per character in play; a player goes straight to their one thread with
+//   MessagesScreen, in the standard look (#2507; the panel's first row holds its buttons): the list (GM: one thread per character in play; a player goes straight to their one thread with
 //   the GM), a thread (newest at the bottom, the text field never takes focus by itself, A4; Attach, GM only; the
 //   Disappears once read switch; Send, the accent button, Undo 6 s), and New message (the GM picks one or more
 //   characters; a message to several lands in each thread; no Everyone).
@@ -15,7 +15,7 @@
 //   will take this over.
 //   A player's messages and the characters in play come from the campaign store (perf P3b, #727; one read serves every
 //   tab); the GM's are read here, at each log version, as before (⚑ 17: the GM's path does not move in this loop).
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { fileLinks, UNREADABLE_PICTURE } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -38,12 +38,16 @@ import {
   type Draft,
   type Message,
 } from '../modules/messages/messages.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { BackButton, BookFacesScope, Dialog } from '../ui/Dialog.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
+import { WithInfo } from '../ui/WithInfo.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
-import { LogPanel, useLogVersion } from './campaignLog.tsx';
+import { useLogVersion } from './campaignLog.tsx';
+import { LogPanel, PanelFirstRow } from './LogPanel.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MAX_INPUT_BYTES, messagePicture, PhotoError, SHOWN_AS_IS } from './image.ts';
 import { registry } from './services.ts';
@@ -66,6 +70,8 @@ interface MessagingValue {
   campaign: OpenCampaign;
   messages: Message[] | null;
   characters: Character[] | null;
+  /** The read came back without them: the page says so, not "Loading…". */
+  failed: boolean;
   unread: number;
   pending: Pending[];
   reload: () => void;
@@ -90,6 +96,8 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
   const [ownCharacters, setCharacters] = useState<Character[] | null>(null);
   const messages = onStore ? (stored?.messages ?? null) : ownMessages;
   const characters = onStore ? (stored?.characters ?? null) : ownCharacters;
+  const [ownFailed, setOwnFailed] = useState(false);
+  const readFailed = onStore ? fromStore.failed || fromStore.status !== 'unread' : ownFailed;
   const [version, setVersion] = useState(0);
   const [view, setView] = useState<MessagesView | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -104,6 +112,7 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
       if (!current) return;
       setMessages(found);
       setCharacters(people);
+      setOwnFailed(found === null || people === null);
     });
     return () => {
       current = false;
@@ -160,13 +169,14 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
       campaign,
       messages,
       characters,
+      failed: readFailed,
       unread: messages ? unreadCount(messages, user) : 0,
       pending,
       reload,
       open: (next) => setView(next ?? { kind: 'list' }),
       send,
     }),
-    [db, user, campaign, messages, characters, pending, reload, send],
+    [db, user, campaign, messages, characters, readFailed, pending, reload, send],
   );
 
   return (
@@ -175,7 +185,10 @@ export function Messaging({ db, user, campaign, children }: { db: Db; user: Curr
       {tip}
       {view && (
         <LogPanel onClose={() => setView(null)} label="Messages">
-          <MessagesScreen start={view} onClose={() => setView(null)} />
+          {/* What the page opens has its letters too. */}
+          <BookFacesScope.Provider value>
+            <MessagesScreen start={view} onClose={() => setView(null)} />
+          </BookFacesScope.Provider>
         </LogPanel>
       )}
     </Context.Provider>
@@ -233,13 +246,13 @@ export function MessagesScreen({ start, onClose }: { start: MessagesView; onClos
   // A player has one thread, so the list and New message both open it.
   const [view, setView] = useState<MessagesView>(() => (gm ? start : start.kind === 'new' ? start : { kind: 'thread', actorId: null }));
   if (!messaging) return null;
-  const { messages, characters } = messaging;
+  const { messages, characters, failed } = messaging;
 
   if (messages === null || characters === null) {
     return (
       <section className="messages" aria-label="Messages">
-        <h2 className="messages__title">Messages</h2>
-        <p className="messages__note">{messages === null && characters === null ? 'Loading…' : "Couldn't load the messages. Check your connection."}</p>
+        <PanelFirstRow />
+        {failed ? <ErrorLine>{"Couldn't load the messages. Check your connection."}</ErrorLine> : <p className="messages__note">Loading…</p>}
       </section>
     );
   }
@@ -266,23 +279,21 @@ export function MessagesScreen({ start, onClose }: { start: MessagesView; onClos
   const threads = threadsByCharacter(messages, characters, messaging.user);
   return (
     <section className="messages" aria-label="Messages">
-      <div className="messages__bar">
-        <h2 className="messages__title">Messages</h2>
-        <span className="messages__meta">{messaging.campaign.name}</span>
+      <PanelFirstRow>
         <button type="button" className="button-secondary" onClick={() => setView({ kind: 'new', text: '' })}>
           New message
         </button>
-      </div>
+      </PanelFirstRow>
       {threads.length === 0 ? (
         <p className="messages__note">No messages yet. Messages go to a player's character in play; nobody has one yet.</p>
       ) : (
-        <ul className="messages__list">
+        <ul className="messages__list tile-surface">
           {threads.map((t) => (
             <li key={t.character.id}>
               <button type="button" className="messages__row" onClick={() => setView({ kind: 'thread', actorId: t.character.id })}>
                 <span className="messages__row-text">
                   <span className="messages__name">{t.character.name}</span>
-                  {t.latest ? <span className="messages__line">{`${t.latest.fromGm ? 'You' : t.character.name}: ${messageLine(t.latest)}`}</span> : <span className="messages__line messages__line--none">No messages yet</span>}
+                  {t.latest ? <span className="messages__line">{`${t.latest.fromGm ? 'You: ' : ''}${messageLine(t.latest)}`}</span> : <span className="messages__line messages__line--none">No messages yet</span>}
                 </span>
                 {t.unread > 0 && <span className="messages__count">{`${t.unread} unread`}</span>}
                 <span className="messages__chevron" aria-hidden="true">
@@ -321,7 +332,9 @@ function Thread({ title, messages, as, onBack }: { title: string; messages: Mess
   }, [toReadKey, db, user, campaign.id]);
 
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
+    // On the next frame: a player's page opens with the thread, and its first row takes its height only then.
+    const frame = requestAnimationFrame(() => end.current?.scrollIntoView?.({ block: 'end' }));
+    return () => cancelAnimationFrame(frame);
   }, [messages.length, pending.length]);
 
   async function close(message: Message) {
@@ -336,46 +349,53 @@ function Thread({ title, messages, as, onBack }: { title: string; messages: Mess
   return (
     <section className="messages" aria-label={`Messages with ${title}`}>
       {tip}
-      <div className="messages__bar">
-        {gm && (
-          <button type="button" className="button-quiet messages__back" onClick={onBack}>
-            ‹ Messages
-          </button>
-        )}
-        <h2 className="messages__title">{title}</h2>
-      </div>
-      {messages.length === 0 && mine.length === 0 && <p className="messages__note">No messages yet.</p>}
-      <ol className="messages__thread">
-        {messages.map((m) => (
-          <Bubble key={m.id} message={m} name={m.fromGm ? (gm ? 'You' : 'The GM') : gm ? (as.find((c) => c.id === m.actorId)?.name ?? messaging.characters?.find((c) => c.id === m.actorId)?.name ?? 'A character') : 'You'} onClose={() => void close(m)} />
-        ))}
-        {mine.map((p) => (
-          <li key={p.id} className="messages__bubble messages__bubble--mine">
-            <span className="messages__who">You, waiting</span>
-            {p.draft.body && <p className="messages__body">{p.draft.body}</p>}
-            {p.draft.attachment && <p className="messages__attachment-line">{`📎 ${p.draft.attachment.name}`}</p>}
-            <span className="messages__meta">Sends when back online</span>
-          </li>
-        ))}
-        <div ref={end} />
-      </ol>
+      <PanelFirstRow>
+        {gm && <BackButton to="Messages" onBack={onBack} />}
+        <h2 className="dialog__title messages__title">{title}</h2>
+      </PanelFirstRow>
+      {messages.length === 0 && mine.length === 0 ? (
+        <p className="messages__note">No messages yet.</p>
+      ) : (
+        <ol className="messages__thread">
+          {messages.map((m) => (
+            <Bubble key={m.id} message={m} name={m.fromGm ? (gm ? 'You' : 'The GM') : gm ? (as.find((c) => c.id === m.actorId)?.name ?? messaging.characters?.find((c) => c.id === m.actorId)?.name ?? 'A character') : 'You'} onClose={() => void close(m)} />
+          ))}
+          {mine.map((p) => (
+            <li key={p.id} className="messages__bubble messages__bubble--mine tile-surface">
+              <span className="messages__who">You, waiting</span>
+              {p.draft.body && <p className="messages__body">{p.draft.body}</p>}
+              {p.draft.attachment && <p className="messages__attachment-line">{`📎 ${p.draft.attachment.name}`}</p>}
+              <span className="messages__meta">Sends when back online</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {writingAs ? (
-        <>
-          {!gm && as.length > 1 && (
-            <div className="messages__chips" role="group" aria-label="Write as">
-              {as.map((c) => (
-                <Chip key={c.id} pressed={c.id === writingAs.id} onClick={() => setAsId(c.id)}>
-                  {`${c.id === writingAs.id ? '✓ ' : ''}${c.name}`}
-                </Chip>
-              ))}
-            </div>
-          )}
-          <Composer to={[writingAs]} onSent={() => undefined} />
-        </>
+        <Composer to={[writingAs]} onSent={() => undefined}>
+          {!gm && as.length > 1 && <Names label="Write as" characters={as} picked={[writingAs]} onPick={(c) => setAsId(c.id)} />}
+        </Composer>
       ) : (
         <p className="messages__note">{gm ? 'This character is no longer in play.' : 'You can write to the GM once you have a character in play.'}</p>
       )}
+      {/* The page opens on its end: the newest message, and the field under it. */}
+      <div ref={end} />
     </section>
+  );
+}
+
+/** The characters a message goes to, or is written as: one button each, as more than one can be picked. */
+function Names({ label, characters, picked, onPick }: { label: string; characters: Character[]; picked: Character[]; onPick: (character: Character) => void }) {
+  return (
+    <div className="messages__chips" role="group" aria-label={label}>
+      {characters.map((c) => {
+        const on = picked.some((p) => p.id === c.id);
+        return (
+          <Chip key={c.id} pressed={on} onClick={() => onPick(c)}>
+            {`${on ? '✓ ' : ''}${c.name}`}
+          </Chip>
+        );
+      })}
+    </div>
   );
 }
 
@@ -402,7 +422,7 @@ function Bubble({ message, name, onClose }: { message: Message; name: string; on
     mine ? (message.readAt ? 'read' : 'unread') : '',
   ].filter(Boolean);
   return (
-    <li className={mine ? 'messages__bubble messages__bubble--mine' : 'messages__bubble'}>
+    <li className={`messages__bubble${mine ? ' messages__bubble--mine' : ''} tile-surface`}>
       <span className="messages__who">{`${name}, ${when(message.sentAt)}`}</span>
       {message.body && <p className="messages__body">{message.body}</p>}
       {attachment && (
@@ -421,7 +441,7 @@ function Bubble({ message, name, onClose }: { message: Message; name: string; on
         </span>
       )}
       {full && attachment && (
-        <Dialog label={attachment.name} onClose={() => setFull(false)}>
+        <Dialog label={attachment.name} onClose={() => setFull(false)} firstRow={null}>
           {link ? <img className="messages__full" src={link} alt={attachment.name} /> : <p className="messages__note">The picture isn't available right now.</p>}
         </Dialog>
       )}
@@ -444,30 +464,10 @@ function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const own = gm ? characters : characters.filter((c) => c.ownerUserId === messaging.user.id);
   const [to, setTo] = useState<Character[]>(own.length === 1 ? [own[0]!] : []);
-  const picked = (id: string) => to.some((c) => c.id === id);
   const toggle = (c: Character) => setTo((now) => (now.some((x) => x.id === c.id) ? now.filter((x) => x.id !== c.id) : gm ? [...now, c] : [c]));
   return (
     <section className="messages" aria-label="New message">
-      <div className="messages__bar">
-        {gm && (
-          <button type="button" className="button-quiet messages__back" onClick={onBack}>
-            ‹ Messages
-          </button>
-        )}
-        <h2 className="messages__title">New message</h2>
-      </div>
-      {own.length === 0 ? (
-        <p className="messages__note">{gm ? 'Nobody to write to yet: no player has a character in play.' : 'You can write to the GM once you have a character in play.'}</p>
-      ) : (
-        <div className="messages__chips" role="group" aria-label={gm ? 'To' : 'Write as'}>
-          {own.map((c) => (
-            <Chip key={c.id} pressed={picked(c.id)} onClick={() => toggle(c)}>
-              {`${picked(c.id) ? '✓ ' : ''}${c.name}`}
-            </Chip>
-          ))}
-        </div>
-      )}
-      {gm && <p className="messages__note">Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud.</p>}
+      <PanelFirstRow>{gm && <BackButton to="Messages" onBack={onBack} />}</PanelFirstRow>
       {tip}
       <Composer
         to={to}
@@ -481,18 +481,33 @@ function NewMessage({ text, onBack, onSent }: { text: string; onBack: () => void
           }
           return true;
         }}
-      />
+      >
+        {own.length === 0 ? (
+          <p className="messages__note">{gm ? 'Nobody to write to yet: no player has a character in play.' : 'You can write to the GM once you have a character in play.'}</p>
+        ) : (
+          <div className="messages__names">
+            {gm && (
+              <p className="messages__to">
+                <WithInfo info={<InfoWords title="To" words="Pick one or more characters: a message to several lands in each one's thread. What everyone hears, say aloud." />}>
+                  <span aria-hidden="true">To</span>
+                </WithInfo>
+              </p>
+            )}
+            <Names label={gm ? 'To' : 'Write as'} characters={own} picked={to} onPick={toggle} />
+          </div>
+        )}
+      </Composer>
     </section>
   );
 }
 
 // The composer ----------------------------------------------------------------------------------------------------------
 
-function Composer({ to, initial = '', before, onSent }: { to: Character[]; initial?: string; before?: () => boolean; onSent: () => void }) {
+/** The field, its toggle and its buttons, in one tile; `children` stands over the field (who it goes to). */
+function Composer({ to, initial = '', before, onSent, children }: { to: Character[]; initial?: string; before?: () => boolean; onSent: () => void; children?: ReactNode }) {
   const messaging = useContext(Context)!;
   const show = useToast();
   const { tip, refuse } = useRefusal();
-  const field = useId();
   const gm = messaging.user.roles[messaging.campaign.id] === 'gm';
   const [body, setBody] = useState(initial);
   /** The words as they stand, read by a Send that waited for a picture (its own render's are older; review of #475). */
@@ -570,25 +585,10 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
   }
 
   return (
-    <div className="messages__composer">
+    <div className="messages__composer tile-surface">
       {tip}
-      <div className="messages__write">
-        <label className="field messages__field" htmlFor={field}>
-          <span className="label">Message</span>
-          <textarea id={field} className="field__input field__textarea" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message…" value={body} onChange={(e) => write(e.target.value)} />
-        </label>
-        {/* Attach and Send together, their foot on the field's foot, wrapping under it on a phone (tf-9). */}
-        <div className="messages__send">
-          {gm && (
-            <button ref={attachButton} type="button" className="button-secondary" onClick={() => setAttaching(true)}>
-              Attach
-            </button>
-          )}
-          <button type="button" className="button-primary" aria-busy={busy} onClick={() => void send()}>
-            Send
-          </button>
-        </div>
-      </div>
+      {children}
+      <textarea className="field__input field__textarea field__textarea--tile" aria-label="Message" rows={3} maxLength={MESSAGE_MAX} placeholder="Write a message" value={body} onChange={(e) => write(e.target.value)} />
       {attachment && (
         <p className="messages__attachment-line">
           {`📎 ${attachment.name}`}{' '}
@@ -597,29 +597,43 @@ function Composer({ to, initial = '', before, onSent }: { to: Character[]; initi
           </button>
         </p>
       )}
-      <div className="messages__options">
-        <Switch label="Disappears once read" on={disappears} onChange={setDisappears} />
-        <span className="messages__meta">This message disappears once they've read it.</span>
+      <Switch label="Disappears once read" on={disappears} onChange={setDisappears} />
+      <div className="dialog__actions dialog__actions--near">
+        {gm && (
+          <button ref={attachButton} type="button" className="button-secondary" onClick={() => setAttaching(true)}>
+            Attach
+          </button>
+        )}
+        <button type="button" className="button-primary" aria-busy={busy} onClick={() => void send()}>
+          Send
+        </button>
       </div>
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
       {attaching && (
-        <Dialog label="Attach" onClose={() => setAttaching(false)}>
-          <button
-            type="button"
-            className="button-secondary"
-            onClick={(event) => {
-              // Table 92-T: a refusal known at once, the pop-up from Handouts; Attach stays open for A file.
-              refuse('No handouts yet. Attach a file for now.', event.currentTarget);
-            }}
-          >
-            Handouts
-          </button>
-          <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
-            A file
-          </button>
+        <Dialog
+          label="Attach"
+          onClose={() => setAttaching(false)}
+          firstRow={
+            <div className="dialog__line messages__attach">
+              <button type="button" className="button-secondary" onClick={() => picker.current?.click()}>
+                A file
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={(event) => {
+                  // Table 92-T: a refusal known at once, the pop-up from Handouts; Attach stays open for A file.
+                  refuse('No handouts yet. Attach a file for now.', event.currentTarget);
+                }}
+              >
+                Handouts
+              </button>
+            </div>
+          }
+        >
           <p className="messages__note">A picture from this device, up to 10 MB.</p>
           <div className="dialog__actions">
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setAttaching(false)}>
+            <button type="button" className="button-secondary" onClick={() => setAttaching(false)}>
               Cancel
             </button>
           </div>

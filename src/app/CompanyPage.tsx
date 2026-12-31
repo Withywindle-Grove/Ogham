@@ -14,7 +14,12 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import { Icon } from '../ui/icons.tsx';
 import { useLogVersion } from './campaignLog.tsx';
-import './PackScreen.css';
+import { BookFaces } from '../ui/BookFaces.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { Switch } from '../ui/parts.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import './CompanyPage.css';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db; user: CurrentUser; campaign: OpenCampaign; character: MyCharacter; onDone: () => void }) {
@@ -49,9 +54,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   if (board === null) return <p role="status">Opening…</p>;
   if (board === 'error') {
     return (
-      <p className="form-error" role="alert">
-        Couldn’t open the parties. Check your connection and try again.
-      </p>
+      <ErrorLine>Couldn’t open the parties. Check your connection and try again.</ErrorLine>
     );
   }
   const me = board.characters.find((c) => c.id === character.id);
@@ -62,141 +65,153 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
   const companyName = (companyId: string) => board.companies.find((c) => c.id === companyId)?.name ?? 'a party';
   const forMe = board.waiting.filter((w) => w.actorId === character.id && w.kind !== 'ask');
   const myAsks = board.waiting.filter((w) => w.actorId === character.id && w.kind === 'ask');
+  // Each one shows once (Francis, 30 Dec 2026): who already asks to join gets no Invite, and a party that already
+  // invited this character gets no Ask to join.
+  const invitable = free.filter((c) => !board.waiting.some((w) => w.companyId === mine?.id && w.actorId === c.id && w.kind === 'ask'));
+  const joinable = board.companies.filter((co) => myAsks.some((w) => w.companyId === co.id) || !forMe.some((w) => w.companyId === co.id));
   const answer = (invitationId: string, accept: boolean) =>
     void act(() => runCommand(registry, db, user, answerInvitation, { campaignId: campaign.id, invitationId, accept, mine: true }));
   const takeBack = (invitationId: string) => void act(() => runCommand(registry, db, user, cancelInvitation, { campaignId: campaign.id, invitationId, sent: true }));
 
-  return (
-    <section className="pack company" aria-label="Party">
+  const page = (
+    <section className="party-page" aria-label="Party">
       <button type="button" className="button-quiet" onClick={onDone}>
         ‹ {character.name}
       </button>
-      <h1 className="pack__title">{mine ? mine.name : 'Party'}</h1>
+      {/* A party's own name stays black, as a place's does; the page's title is red. */}
+      <h1 className={mine ? 'party-page__name' : 'party-page__title'}>{mine ? mine.name : 'Party'}</h1>
 
       {mine ? (
         <>
-          <section className="pack__group" aria-label="Members">
-            <h2 className="pack__group-title">Members</h2>
-            <ul className="pack__rows">
+          <section className="party-page__part" aria-label="Members">
+            <SectionHeading level={2}>Members</SectionHeading>
+            <ul className="party-page__tile tile-surface">
               {board.characters
                 .filter((c) => c.companyId === mine.id)
                 .map((c) => (
-                  <li key={c.id} className="pack__item">
-                    <p className="pack__name">
+                  <li key={c.id} className="party-page__row">
+                    <span className="party-page__who">
                       {c.name}
-                      {mine.founderIds.includes(c.id) && <span className="auth__meta">, founder</span>}
-                    </p>
+                      {mine.founderIds.includes(c.id) && <span className="party-page__meta">, founder</span>}
+                    </span>
                   </li>
                 ))}
             </ul>
           </section>
           {board.waiting.some((w) => w.companyId === mine.id && w.kind === 'ask') && (
-            <section className="pack__group" aria-label="Asking to join">
-              <h2 className="pack__group-title">Asking to join</h2>
-              {board.waiting
-                .filter((w) => w.companyId === mine.id && w.kind === 'ask')
-                .map((w) => (
-                  <div key={w.id} className="pack__actions" role="group" aria-label={`${nameOf(w.actorId)} asks to join`}>
-                    <span>{nameOf(w.actorId)}</span>
-                    <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
-                      <Icon name="check-mark" size={20} />
-                      Accept
-                    </button>
-                    <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
-                      <Icon name="cancel" size={20} />
-                      Decline
-                    </button>
-                  </div>
-                ))}
+            <section className="party-page__part" aria-label="Asking to join">
+              <SectionHeading level={2}>Asking to join</SectionHeading>
+              <div className="party-page__tile tile-surface">
+                {board.waiting
+                  .filter((w) => w.companyId === mine.id && w.kind === 'ask')
+                  .map((w) => (
+                    <div key={w.id} className="party-page__row" role="group" aria-label={`${nameOf(w.actorId)} asks to join`}>
+                      <span className="party-page__who">{nameOf(w.actorId)}</span>
+                      <ButtonGroup className="party-page__act">
+                        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                          <Icon name="check-mark" size={20} />
+                          Accept
+                        </button>
+                        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                          <Icon name="cancel" size={20} />
+                          Decline
+                        </button>
+                      </ButtonGroup>
+                    </div>
+                  ))}
+              </div>
             </section>
           )}
-          {free.length > 0 && (
-            <section className="pack__group" aria-label="Invite">
-              <h2 className="pack__group-title">Invite</h2>
-              {free.map((c) => {
-                const sent = board.waiting.find((w) => w.companyId === mine.id && w.actorId === c.id && w.kind === 'invite');
-                return (
-                  <div key={c.id} className="pack__actions">
-                    <span>{c.name}</span>
-                    {sent ? (
-                      <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(sent.id)}>
-                        <Icon name="anticlockwise-rotation" size={20} />
-                        Take back the invite
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        aria-busy={busy}
-                        onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
-                      >
-                        <Icon name="players" size={20} />
-                        Invite {c.name}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+          {invitable.length > 0 && (
+            <section className="party-page__part" aria-label="Invite">
+              <SectionHeading level={2}>Invite</SectionHeading>
+              <div className="party-page__tile tile-surface">
+                {invitable.map((c) => {
+                  const sent = board.waiting.find((w) => w.companyId === mine.id && w.actorId === c.id && w.kind === 'invite');
+                  return (
+                    <div key={c.id} className="party-page__row">
+                      <span className="party-page__who">{c.name}</span>
+                      {sent ? (
+                        <button type="button" className="button-secondary party-page__act" aria-busy={busy} onClick={() => takeBack(sent.id)}>
+                          <Icon name="anticlockwise-rotation" size={20} />
+                          Take back the invite
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button-secondary party-page__act"
+                          aria-busy={busy}
+                          // The row shows the name; the label keeps one row's button apart from the next for a screen reader.
+                          aria-label={`Invite ${c.name}`}
+                          onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
+                        >
+                          <Icon name="players" size={20} />
+                          Invite
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           )}
         </>
       ) : (
         <>
           {forMe.length > 0 && (
-            <section className="pack__group" aria-label="Invitations">
-              <h2 className="pack__group-title">Invitations</h2>
-              {forMe.map((w) => (
-                <div key={w.id} className="pack__actions" role="group" aria-label={`Invitation from ${companyName(w.companyId)}`}>
-                  <span>
-                    {companyName(w.companyId)}
-                    {w.kind === 'cofounder' ? ', as a co-founder' : ''}
-                  </span>
-                  <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
-                    <Icon name="check-mark" size={20} />
-                    Accept
-                  </button>
-                  <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
-                    <Icon name="cancel" size={20} />
-                    Decline
-                  </button>
-                </div>
-              ))}
+            <section className="party-page__part" aria-label="Invitations">
+              <SectionHeading level={2}>Invitations</SectionHeading>
+              <div className="party-page__tile tile-surface">
+                {forMe.map((w) => (
+                  <div key={w.id} className="party-page__row" role="group" aria-label={`Invitation from ${companyName(w.companyId)}`}>
+                    <span className="party-page__who">
+                      {companyName(w.companyId)}
+                      {w.kind === 'cofounder' ? <span className="party-page__meta">, as a co-founder</span> : ''}
+                    </span>
+                    <ButtonGroup className="party-page__act">
+                      <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                        <Icon name="check-mark" size={20} />
+                        Accept
+                      </button>
+                      <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                        <Icon name="cancel" size={20} />
+                        Decline
+                      </button>
+                    </ButtonGroup>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
 
           <form
-            className="pack__group"
+            className="party-page__part"
             aria-label="Found a party"
             onSubmit={(event) => {
               event.preventDefault();
               void act(() => runCommand(registry, db, user, foundCompany, { campaignId: campaign.id, character: ref, name, cofounderIds: cofounders }));
             }}
           >
-            <h2 className="pack__group-title">Found a party</h2>
-            <div className="field">
-              <label className="label" htmlFor={`${id}-name`}>
-                Name
-              </label>
-              <input id={`${id}-name`} className="field__input" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-            </div>
-            {free.length > 0 && (
-              <div className="field" role="group" aria-label="Co-founders">
-                <span className="label">Co-founders (optional; each is asked)</span>
-                {free.map((c) => (
-                  <label key={c.id} className="pack__check">
-                    <input
-                      type="checkbox"
-                      checked={cofounders.includes(c.id)}
-                      onChange={(event) => setCofounders(event.target.checked ? [...cofounders, c.id] : cofounders.filter((x) => x !== c.id))}
-                    />
-                    {c.name}
-                  </label>
-                ))}
+            <SectionHeading level={2}>Found a party</SectionHeading>
+            <div className="party-page__tile tile-surface">
+              <div className="field">
+                <label className="party-page__label" htmlFor={`${id}-name`}>
+                  Name
+                </label>
+                <input id={`${id}-name`} className="field__input" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
               </div>
-            )}
+              {free.length > 0 && (
+                <div className="field" role="group" aria-label="Co-founders">
+                  <span className="party-page__label">Co-founders (optional; each is asked)</span>
+                  {free.map((c) => (
+                    <Switch key={c.id} label={c.name} on={cofounders.includes(c.id)} onChange={(on) => setCofounders(on ? [...cofounders, c.id] : cofounders.filter((x) => x !== c.id))} />
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               type="submit"
-              className="button-primary"
+              className="button-primary party-page__found"
               aria-busy={busy}
               onClick={(event) => {
                 if (name.trim()) return;
@@ -209,33 +224,36 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
             {blocked.sheet}
           </form>
 
-          {board.companies.length > 0 && (
-            <section className="pack__group" aria-label="Ask to join">
-              <h2 className="pack__group-title">Ask to join</h2>
-              {board.companies.map((co) => {
-                const asked = myAsks.find((w) => w.companyId === co.id);
-                return (
-                  <div key={co.id} className="pack__actions">
-                    <span>{co.name}</span>
-                    {asked ? (
-                      <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(asked.id)}>
-                        <Icon name="anticlockwise-rotation" size={20} />
-                        Take back the request
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        aria-busy={busy}
-                        onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
-                      >
-                        <Icon name="players" size={20} />
-                        Ask to join {co.name}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+          {joinable.length > 0 && (
+            <section className="party-page__part" aria-label="Ask to join">
+              <SectionHeading level={2}>Ask to join</SectionHeading>
+              <div className="party-page__tile tile-surface">
+                {joinable.map((co) => {
+                  const asked = myAsks.find((w) => w.companyId === co.id);
+                  return (
+                    <div key={co.id} className="party-page__row">
+                      <span className="party-page__who">{co.name}</span>
+                      {asked ? (
+                        <button type="button" className="button-secondary party-page__act" aria-busy={busy} onClick={() => takeBack(asked.id)}>
+                          <Icon name="anticlockwise-rotation" size={20} />
+                          Take back the request
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button-secondary party-page__act"
+                          aria-busy={busy}
+                          aria-label={`Ask to join ${co.name}`}
+                          onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
+                        >
+                          <Icon name="players" size={20} />
+                          Ask to join
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           )}
         </>
@@ -243,4 +261,5 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
       {tip}
     </section>
   );
+  return <BookFaces>{page}</BookFaces>;
 }

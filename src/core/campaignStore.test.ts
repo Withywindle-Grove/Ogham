@@ -2,6 +2,7 @@
 // Seam 2 of docs/specs/performance-store.md (The store): the campaign store in memory, with a stand-in database that
 // only carries the tick channel, and read functions the test answers by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mayBeOld } from './comingBack.ts';
 import type { Db } from './supabase.ts';
 import { CATCHING_UP_AFTER, campaignStore, clearCampaignStores, TICK_SETTLE, type StoreAnswer, type StoreReader } from './campaignStore.ts';
 
@@ -213,6 +214,30 @@ describe('the campaign store (seam 2)', () => {
     // A second wake signal of the same return (focus after visible) adds no read.
     window.dispatchEvent(new Event('focus'));
     expect(read.calls).toHaveLength(2);
+    stop();
+  });
+
+  it('reads once more when the network went for a moment after the wake’s read was sent', async () => {
+    // Purpose: a tablet often wakes, loses the network and gets it back within a second. An answer asked for before the
+    // loss may be old, so one more read follows it, and the content does not stay marked as from before (#2687).
+    vi.useFakeTimers();
+    const { db } = tickingDb();
+    const read = handRead<string>();
+    const store = storeOn(db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 'before the nap', tick: 1 });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(read.calls).toHaveLength(2);
+    vi.advanceTimersByTime(50);
+    window.dispatchEvent(new Event('offline'));
+    vi.advanceTimersByTime(50);
+    window.dispatchEvent(new Event('online'));
+    await read.answer(1, { value: 'asked before the loss', tick: 1 });
+    expect(mayBeOld(store.readAt('scene'))).toBe(true);
+    expect(read.calls).toHaveLength(3);
+    await read.answer(2, { value: 'asked after it', tick: 1 });
+    expect(mayBeOld(store.readAt('scene'))).toBe(false);
+    expect(read.calls).toHaveLength(3);
     stop();
   });
 

@@ -185,7 +185,7 @@ export function planExtras({ setting, choices, character, fieldDefs, baseFields 
 
   // Weapon skills: the first picks the step offers, in its order, one each (the step exists only while its option is on).
   let weaponSkills = null;
-  const weapons = weaponSetup(setting, character.classId, character.level ?? 1);
+  const weapons = weaponSetup(setting, character.classId, character.raceId ?? null, character.level ?? 1);
   if (weapons) {
     weaponSkills = [];
     for (const group of weapons.groups) {

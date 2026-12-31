@@ -103,6 +103,12 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* A row of choices keeps its height in a pop-up longer than the screen: the row cuts what is outside it (ButtonRow.css), so
+   the card's column would squash it to a line, and its choices with it (Francis, 2026-12-30: a name table's parts). */
+.dialog > .button-row {
+  flex-shrink: 0;
+}
+
 .dialog__head .dialog__title {
   flex: 1;
   min-inline-size: 0;

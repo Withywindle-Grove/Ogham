@@ -65,9 +65,9 @@ describe('level.confirm input (lu-26)', () => {
 describe('an undone level reopens with its picks (lu-31)', () => {
   // Purpose: the record's picks come back as the sheet keeps them, so the player redoes the level quickly.
   it('reads the roll, the trait picks and the spells back', () => {
-    const rolled = preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 });
+    const rolled = { ...preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 }), choices: [{ kind: 'spell' as const, key: 'spell', name: 'Learn a spell', count: 1, sub: '' }] };
     const record = { picks: { hp: '3', traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }, 7] }, spells: ['mire-lamp', 9], cantrips: [], words: ['Beacon call'] } };
-    expect(picksOfRecord(record, rolled)).toEqual({
+    expect(picksOfRecord(record, rolled, { spells: ['mire-lamp', 'fog-step'], cantrips: [] })).toEqual({
       hp: { text: '3', touched: true },
       traits: { 'fen-knack': [{ entryId: 'reed-step' }, { other: 'Mud sense', note: 'GM said yes' }] },
       spells: ['mire-lamp'],
@@ -76,9 +76,21 @@ describe('an undone level reopens with its picks (lu-31)', () => {
     });
   });
 
+  // Purpose (#2607): a spell or power the level no longer offers does not come back, nor more than the choice asks for;
+  // with the choice gone, none does. Else it would go into the book with nothing on the sheet to show it.
+  it('leaves out a spell the level no longer offers', () => {
+    const none = preview({ kind: 'none' });
+    const asks = (kind: 'spell' | 'known', count: number) => ({ ...none, choices: [{ kind, key: kind, name: 'Level 0', count, sub: '' }] });
+    const record = { picks: { spells: ['mire-lamp', 'fog-step', 'eel-song'], cantrips: ['dry-boots', 'knot-charm'] } };
+    const offered = { spells: ['fog-step', 'eel-song'], cantrips: ['knot-charm'] };
+    expect(picksOfRecord(record, asks('spell', 1), offered)).toMatchObject({ spells: ['fog-step'], cantrips: [] });
+    expect(picksOfRecord(record, asks('known', 1), offered)).toMatchObject({ spells: [], cantrips: ['knot-charm'] });
+    expect(picksOfRecord(record, none, offered)).toMatchObject({ spells: [], cantrips: [] });
+  });
+
   // Purpose: a record that kept nothing opens as a fresh level does, on the average.
   it('opens on the average when the record kept no roll', () => {
-    expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 })).hp).toEqual({ text: '4', touched: false });
+    expect(picksOfRecord({ picks: {} }, preview({ kind: 'roll', rule: rollRule, average: 4, before: 22 }), { spells: [], cantrips: [] }).hp).toEqual({ text: '4', touched: false });
   });
 });
 

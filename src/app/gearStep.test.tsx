@@ -276,6 +276,41 @@ describe('Gear (cr-14)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Eel dart')).toBe(door === 'the log’s Undo'));
   });
 
+  // Purpose (#2686): one shield at most: a second shield bought In hand takes the first one's place without a question, the
+  // toast names it and its Undo gives it back; a kit taken while a shield is in hand puts its own shield in the bag, and
+  // its spear in the free hand.
+  it('a second shield bought In hand replaces the first, and a kit’s shield is stowed beside it', async () => {
+    fenWorld();
+    // `stack`: the shop's count screen, which offers In hand, opens only for a thing that stacks.
+    for (const [id, name] of [['reed-shield', 'Reed shield'], ['bog-shield', 'Bog shield'], ['oak-shield', 'Oak shield']] as const)
+      world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'armour', slot: 'shield', stack: 2, value: { gp: 1 }, weightCoin: 5, slots: 1 } });
+    const kit = world.tables.library_entries.find((e) => e.pack_entry_id === 'warden-kit')!;
+    const data = kit.data as { items: unknown[] };
+    kit.data = { ...data, items: [...data.items, { itemId: 'oak-shield', qty: 1 }] };
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    const inHand = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id && l.equipped && ['hand', 'shield'].includes(String((l.item_data as { slot?: string }).slot))).map((l) => l.name);
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'shield');
+    const buyInHand = async (name: string) => {
+      await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
+      await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+      await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    };
+    await buyInHand('Reed shield');
+    await waitFor(() => expect(inHand()).toEqual(['Reed shield']));
+    await buyInHand('Bog shield');
+    const said = await screen.findByText('Bought Bog shield for 1 gp. Bog shield in hand; Reed shield put away');
+    await waitFor(() => expect(inHand()).toEqual(['Bog shield']));
+    await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(inHand()).toEqual(['Reed shield']));
+    await user.click(screen.getByRole('button', { name: 'Done shopping' }));
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(mineNames()).toContain('Oak shield'));
+    await waitFor(() => expect(inHand()).toEqual(['Reed shield', 'Reed spear']));
+  });
+
   // Purpose (#1016; review of PR 1711, nit 1): a weapon bought into full hands whose put-on fails is still bought, carried;
   // what was in hand stays there, and the toast left showing says why, not the purchase's.
   it('a buy In hand whose put-on fails keeps the weapon carried and says so last', async () => {
@@ -1607,7 +1642,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 3 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure');
+    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest not carrying treasure');
   });
 
   it("switched off with treasure: the faster move, Not carrying treasure, the GM's call, and what the rules suggest", async () => {
@@ -1619,7 +1654,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 5 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Not carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure');
+    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest carrying treasure');
   });
 
   it('with no switch set, the tally is as it was: the pack decides, and no why is said', async () => {

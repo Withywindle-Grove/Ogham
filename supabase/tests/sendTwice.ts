@@ -15,9 +15,9 @@ export const tagged = (person: Person, type: string, requestId: string) =>
 /**
  * Another session at work: it runs `steps` (plpgsql), then keeps what it locked for six seconds, or until a condition
  * on the sessions, `s` (pg_stat_activity), is true (`until`; it fails when it never is). Comes back once it holds;
- * `ended` is when it is done.
+ * `ended` is when it is done. `last` (plpgsql) runs once `until` is true, with the locks still held.
  */
-export async function holdWhile(steps: string, until?: string): Promise<{ ended: Promise<unknown> }> {
+export async function holdWhile(steps: string, until?: string, last = ''): Promise<{ ended: Promise<unknown> }> {
   const mark = `send-twice hold ${crypto.randomUUID()}`;
   let failed: unknown = null;
   const hold =
@@ -26,7 +26,7 @@ export async function holdWhile(steps: string, until?: string): Promise<{ ended:
       : `for tries in 1..200 loop
            perform pg_sleep(0.1);
            perform pg_stat_clear_snapshot();
-           if (select ${until} from pg_stat_activity s where s.pid <> pg_backend_pid()) then return; end if;
+           if (select ${until} from pg_stat_activity s where s.pid <> pg_backend_pid()) then ${last} return; end if;
          end loop;
          raise exception 'The requests never waited as they should.';`;
   const ended = runSqlLater(sqlTarget(), `do $$ begin /* ${mark} */ ${steps} ${hold} end $$`);

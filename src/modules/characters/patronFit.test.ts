@@ -56,6 +56,16 @@ describe('the words of a closed patron (cp-1)', () => {
     expect(said('Wait…')).toBe('Wait… Reed followers');
   });
 
+  // Purpose (#2698): a patron with no blurb shows its title, and the title gets the same full stop before the followers;
+  // nothing is added where no followers are named, or where there is neither a blurb nor a title.
+  it('puts the same full stop between a title and the followers, where there is no blurb', () => {
+    const said = (title: string, alignments: string[]) => patronRowLine(readPatron({ packEntryId: 'ex-x', name: 'X', data: { title, followers: { alignments } } }));
+    expect(said('Keeper of the Last Light', ['Lantern', 'Reed'])).toBe('Keeper of the Last Light. Lantern or Reed followers');
+    expect(said('Who Keeps the Light?', ['Reed'])).toBe('Who Keeps the Light? Reed followers');
+    expect(said('Keeper of the Last Light', [])).toBe('Keeper of the Last Light');
+    expect(said('', ['Reed'])).toBe('Reed followers');
+  });
+
   // Purpose (cp-1 c): the GM's soft reason ends with a full stop.
   it("the GM's soft reason ends with a full stop", () => {
     const entry: PatronEntry = { packEntryId: 'ex-lamp', name: 'The Sunk Lamp', data: { followers: { classes: ['ex-chaplain'], alignments: ['Mire'] } } };

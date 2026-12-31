@@ -4,7 +4,7 @@
 // other magic item's in each shown row (#2027, …_fix_2027_names_in_shown_rows.sql). Held to the database by magicRows,
 // magicRowsWhere, magicRowsNamed and magicRowsElsewhere.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
-// mirrors: private.magic_key from 20261226021629_scene_2090_encounter_magic.sql
+// mirrors: private.magic_key from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.magic_spot from 20261226021638_scene_2113_sent_items_written_down.sql
 // mirrors: private.magic_item_for from 20261226021638_scene_2113_sent_items_written_down.sql
 // mirrors: private.keep_magic_item from 20261226021638_scene_2113_sent_items_written_down.sql
@@ -18,6 +18,7 @@
 // mirrors: private.place_words_read from 20261226021608_fix_2027_names_in_shown_rows.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
+import { oldIdsIn } from './library.ts';
 import { covered, faceOf, isObject, itemIdOf, list, nameOf, patternOf, says, words, type Named } from './magicWords.ts';
 
 type Row = Record<string, unknown>;
@@ -72,7 +73,7 @@ export function magicPlaceOf(tables: MagicTables, campaign: unknown, placeId: un
   // An encounter's treasure is its table's item (#2090). The stand-in's ids are no uuids, so any id is looked up.
   const met = /^held:([a-z0-9-]+):(\d{1,4})\.(\d{1,4})\.thing\.([a-z0-9][a-z0-9_.-]*)$/.exec(key);
   const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
-  const answering = (kind: string, id: string | undefined) => tables.library_entries.filter((e) => e.kind === kind && attached.has(e.pack_id) && (e.pack_entry_id === id || (isObject(e.data) && list(e.data.replaces).includes(id))));
+  const answering = (kind: string, id: string | undefined) => tables.library_entries.filter((e) => e.kind === kind && attached.has(e.pack_id) && (e.pack_entry_id === id || (id !== undefined && oldIdsIn(e.data).includes(id))));
   /** Whether these lines are one thing, in the item, the words and the magic. */
   const oneThing = (lines: unknown[]) => new Set(lines.map((l) => JSON.stringify(isObject(l) ? [l.itemId, l.itemRef, l.text, l.magicItem] : []))).size === 1;
   if (met && key.split(':')[2]!.length < 80 && tables.waiting_encounters.some((w) => w.id === met[1] && w.campaign_id === campaign)) {
