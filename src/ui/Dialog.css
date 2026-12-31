@@ -297,6 +297,21 @@
   margin-block-start: 0;
 }
 
+/* Variant "Line over" (#2741; Roll for a name): one line of words over one button, which has the whole row. While
+   `stackFeet` measures, the button is as wide as its own words, not as the line. */
+.dialog__actions--line-over {
+  grid-auto-flow: row;
+}
+
+.dialog__actions--line-over > :not(button) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions--line-over.dialog__actions--measure > button {
+  justify-self: start;
+}
+
 /* Variant "Touching" (mgt-58, prt-9; Copy a spell): Failed and Copied stand in one frame, with no space between them. */
 .dialog__actions--touching {
   gap: 0;

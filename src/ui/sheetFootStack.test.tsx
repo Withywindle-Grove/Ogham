@@ -8,6 +8,7 @@
 //   * a foot that fits again after a wider screen goes back to a row at 20 px;
 //   * a button alone is never a list;
 //   * words beside a button take a part of the row but are not measured;
+//   * a line over a button (the variant "Line over") takes no part: the button has the whole row, and is never a list;
 //   * a foot that is not drawn (no width) is left alone;
 //   * every Dialog measures its feet as it opens (the measure is wired to the card);
 //   * a button that comes into a foot without the card changing size is measured too;
@@ -113,6 +114,17 @@ describe("how a foot fits its words (prt-6)", () => {
     const half = cardWith(400, [[220, 176]], true);
     stackFeet(half.card);
     expect(look(half.foot)).toBe('16 px');
+  });
+
+  it('counts no part for a line over the button: the button is judged against the whole row', () => {
+    const fits = cardWith(400, [[220, 176]], true);
+    fits.foot.classList.add('dialog__actions--line-over');
+    stackFeet(fits.card);
+    expect(look(fits.foot)).toBe('20 px');
+    const wide = cardWith(400, [[500, 420]], true);
+    wide.foot.classList.add('dialog__actions--line-over');
+    stackFeet(wide.card);
+    expect(look(wide.foot)).toBe('16 px');
   });
 
   it('leaves a foot that is not drawn alone', () => {

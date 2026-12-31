@@ -299,12 +299,13 @@ export function NameTableSheet({
           </div>
         </>
       )}
-      <p className="creation-group__line name-sheet__picked" aria-live="polite">
-        {/* Another pack's table says so first, before what is picked (ct-6; mockup creation/final/10). */}
-        {fromLabel(table) && `${fromLabel(table)}. `}
-        {said ?? pickedNameLine(table, tapped)}
-      </p>
-      <div className="dialog__actions">
+      {/* What is picked stands in the foot, over the button, so it stays in view while the rows scroll (#2741). */}
+      <div className="dialog__actions dialog__actions--line-over">
+        <p className={`creation-group__line name-sheet__picked${said ? ' name-sheet__picked--whole' : ''}`} aria-live="polite">
+          {/* Another pack's table says so first, before what is picked (ct-6; mockup creation/final/10). */}
+          {fromLabel(table) && `${fromLabel(table)}. `}
+          {said ?? pickedNameLine(table, tapped)}
+        </p>
         <button
           type="button"
           className="button-primary"

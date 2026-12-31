@@ -153,10 +153,14 @@ export function giveFocusBack(openers: readonly HTMLElement[]): void {
 const LESS = 'dialog__actions--less';
 const LIST = 'dialog__actions--stacked';
 const MEASURE = 'dialog__actions--measure';
+const LINE_OVER = 'dialog__actions--line-over';
+
+/** How many equal parts the foot's row has: each child is one, but a line that stands over the buttons takes none. */
+const partsOf = (foot: HTMLElement, buttons: readonly Element[]) => (foot.classList.contains(LINE_OVER) ? buttons.length : foot.children.length);
 
 /** Whether every button's words stand on one line in an equal part of the foot, as its classes now draw it. */
 function wordsFit(foot: HTMLElement, buttons: readonly Element[]): boolean {
-  const parts = foot.children.length;
+  const parts = partsOf(foot, buttons);
   const gaps = (parseFloat(getComputedStyle(foot).columnGap) || 0) * (parts - 1);
   const part = (foot.getBoundingClientRect().width - gaps) / parts;
   foot.classList.add(MEASURE);
@@ -180,7 +184,7 @@ export function stackFeet(card: HTMLElement): void {
     if (buttons.length === 0 || foot.getBoundingClientRect().width === 0) continue;
     if (wordsFit(foot, buttons)) continue;
     foot.classList.add(LESS);
-    if (foot.children.length < 2 || wordsFit(foot, buttons)) continue;
+    if (partsOf(foot, buttons) < 2 || wordsFit(foot, buttons)) continue;
     foot.classList.replace(LESS, LIST);
   }
 }
