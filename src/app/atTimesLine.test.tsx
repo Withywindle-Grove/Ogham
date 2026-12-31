@@ -165,7 +165,7 @@ describe('the Armour class tile with its at-times line (pp-24, pp-31; 64-A1 to A
 
   const user: CurrentUser = { id: 'person-1', roles: {} };
   const acField: FieldDefinition = { id: 'field-ac', campaignId: 'campaign-a', key: 'ac', label: 'Armour class', type: 'number', choices: [], group: 'Combat', order: 0, showOnCard: false, hidden: false, fill: 'ac', required: false, from: null };
-  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', rows: [], toHit: null, ending: '' };
+  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', rows: [], working: [], atTimes: [], toHit: null, ending: '' };
   const bram = {
     id: 'actor-bram', campaignId: 'campaign-a', ownerType: 'user', ownerUserId: user.id, approval: 'approved', name: 'Bram', level: 5, hpCurrent: 22, hpMax: 27,
     backstory: '', reviewNote: '', reviewSections: [], active: true, archived: false, fields: {}, portraitAssetId: null, companyId: null,

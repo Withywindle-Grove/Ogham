@@ -1,6 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
+import { alwaysLines } from "../modules/characters/attackBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -1471,6 +1472,7 @@ function SheetView({
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
+    bonuses: figures.bonuses,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1482,7 +1484,9 @@ function SheetView({
     "explain:attack": {
       title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
       lines:
-        attack.rows.length > 0 ? [] : explainAttack(explaining, attackLabel),
+        attack.rows.length > 0
+          ? []
+          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };

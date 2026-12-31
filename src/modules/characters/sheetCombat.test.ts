@@ -126,6 +126,61 @@ describe("Attack in the campaign's AC style (sr-1, sr-8, A4)", () => {
   });
 });
 
+// The Attack pop-up's rows (#2598; frame situation-attack, approved 2026-12-30). Invented bonuses.
+describe('the attack figure with the bonuses of a kindred and a class (#2598)', () => {
+  const giver = { source: 'Bog folk', from: 'kindred', when: null, with: null } as const;
+  const input = {
+    rulesSets: [], chosenStyle: null, shortName: short, longName: (k: string) => (k === 'MUS' ? 'Muscle' : 'Nimbleness'), klassName: 'Lantern Warden', level: 3, isBonus: true,
+    filled: { attack: 1, 'abilityModifiers.MUS': { melee: 2 }, 'abilityModifiers.NIM': { missile: 1 } },
+    itemName: (id: string) => (id === 'eel-knife' ? 'Eel knife' : null),
+  };
+
+  it('a bonus for every missile weapon is in the missile total alone, with its giver named', () => {
+    // Purpose: the frame's three rows, each with the number it gives, and the tile's small line beside them.
+    const a = attackFigures({ ...input, direction: null, bonuses: [{ ...giver, with: 'missile', attack: 1 }] });
+    expect(a.working).toEqual([
+      { words: 'Lantern Warden at level 3', number: '+1' },
+      { words: 'Melee: +2 from Muscle', number: '+3' },
+      { words: 'Missile: +1 from Nimbleness, +1 from Bog folk', number: '+3' },
+    ]);
+    expect(a.caption).toBe('Melee +2, Missile +2');
+    expect(a.atTimes).toEqual([]);
+  });
+
+  it('a bonus for any weapon counts in both, also where no score changes an attack', () => {
+    // Purpose: a setting whose scores say nothing of attacks still shows the bonus, in the full sheet's rows too.
+    const a = attackFigures({ ...input, filled: { attack: 1 }, direction: 'ascending', bonuses: [{ ...giver, attack: 2 }] });
+    expect(a.caption).toBe('Melee +3, Missile +3');
+    expect(a.rows.slice(1)).toEqual([
+      { label: 'Melee, Bog folk +2', value: '+3' },
+      { label: 'Missile, Bog folk +2', value: '+3' },
+    ]);
+  });
+
+  it('a bonus lowers a target number', () => {
+    // Purpose: where a lower number is the better one, the same bonus helps and never harms.
+    const a = attackFigures({ ...input, filled: { attack: 18 }, direction: 'descending', bonuses: [{ ...giver, with: 'melee', attack: 1 }] });
+    expect(a.caption).toBe('Melee 17');
+  });
+
+  it('a bonus for a situation or for a named weapon is in no total', () => {
+    // Purpose: the tile never shows a number that is wrong most of the time.
+    const a = attackFigures({
+      ...input,
+      direction: null,
+      bonuses: [{ ...giver, when: 'in bright light', attack: -1 }, { ...giver, with: ['eel-knife'], attack: 1 }],
+    });
+    expect(a.caption).toBe('Melee +2, Missile +1');
+    expect(a.atTimes.map((r) => r.words)).toEqual(['In bright light', 'With an eel knife']);
+  });
+
+  it('a target number of a setting that names no AC style is never added to', () => {
+    // Purpose: A4: "19" with +2 is not "+21"; each row says only what it adds.
+    const a = attackFigures({ ...input, isBonus: false, filled: { ...input.filled, attack: 19 }, direction: null });
+    expect(a.working.map((r) => r.number)).toEqual(['19', '+2', '+1']);
+  });
+});
+
 // H1 ("Follow hand-set", Francis, 2026-11-19, plan test-feedback-2026-11-19 section H): the small line follows a
 // figure set by hand. ⚑ 22 and ⚑ 23 are his: until he rules, the pop-up's Melee and Missile rows follow too, the class's
 // row stays under "Set by hand", the last line and the to-hit table stay the class's, and words keep today's line.

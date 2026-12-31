@@ -295,12 +295,15 @@ export function PlayerVitals({
         </Dialog>
       )}
       {open === 'attack' && (
-        // The breakdown sheet (plan m5b-players-screens-standard B): M4b's parts, unchanged, as a Sheet.
+        // The breakdown sheet (plan m5b-players-screens-standard B): its rows as a save's, then what holds only at times (#2598).
         <BreakdownSheet
           title={attackName}
           figure={attackShown ?? undefined}
           figureHead
-          {...(attackFigure.rows.length > 0 ? { rows: attackFigure.rows, toHit: attackFigure.toHit, ...(attackFigure.ending ? { ending: attackFigure.ending } : {}) } : { lines: explainAttack(figures.explaining, attackName) })}
+          {...(attackFigure.working.length > 0
+            ? { working: { counted: attackFigure.working, atTimes: [] }, toHit: attackFigure.toHit, ...(attackFigure.ending ? { ending: attackFigure.ending } : {}) }
+            : { lines: explainAttack(figures.explaining, attackName) })}
+          atTimes={attackFigure.atTimes}
           source={figureSourceOf(setting, 'attack', character.classRef)}
           onClose={() => setOpen(null)}
         />

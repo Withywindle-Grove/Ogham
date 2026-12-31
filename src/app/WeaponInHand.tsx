@@ -3,7 +3,9 @@
 // small muted word ("d20 +2 to hit", "d8 +1 damage"). The sum is the Attack sheet's own (weaponRolls' `adds`), never added
 // again here. The block itself is ItemRow's `inHand` variant ("the weapon in hand", 06's inventory).
 import { Fragment, type ReactNode } from 'react';
+import { capitalised } from '../core/chargeUnit.ts';
 import type { AttackRoll } from '../modules/characters/play.ts';
+import type { AtTimesRow } from '../ui/AtTimes.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { DieGlyph, dieOf, type DieSize } from '../ui/dice.tsx';
@@ -16,6 +18,9 @@ export interface RollFace {
   /** "to hit" or "damage", with the kind when the weapon has both ("to hit, in melee") and what a condition does to the whole damage ("damage, halved"); empty for a to-hit read from a target. */
   label: string;
 }
+
+/** The die without a leading 1, then a sum that isn't nought: "d6", "2d4 −1". */
+const diceAdding = (dice: string, adds: number) => `${dice.replace(/^1(?=d\d)/i, '')}${adds === 0 ? '' : ` ${signed(adds)}`}`;
 
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** What a condition on the weapon does to the whole damage (PKT6): ", halved". */
@@ -112,17 +117,38 @@ export function FaceFigure({ face, size, children }: { face: RollFace; size: num
   );
 }
 
-/** What a pinned thing's quiet line says, with commas between: a weapon's or a spell's rolls ("d20 +3 to hit, d4 damage"; 99-P2), then any words. */
+/**
+ * A weapon's rows "Only at times" (#2598; frames situation-weapon and situation-sling, approved 2026-12-30): each
+ * situation once, with what changes in it and who gives that, and at the right the finished rolls.
+ */
+export function atTimesRows(rolls: readonly AttackRoll[]): AtTimesRow[] {
+  const rows = new Map<string, { when: string; changes: Map<string, Set<string>>; then: ReactNode[] }>();
+  for (const roll of rolls) {
+    for (const at of roll.atTimes) {
+      const key = at.when.toLowerCase();
+      const row = rows.get(key) ?? { when: at.when, changes: new Map<string, Set<string>>(), then: [] };
+      rows.set(key, row);
+      row.changes.set(at.source, (row.changes.get(at.source) ?? new Set<string>()).add(at.change));
+      const dice = roll.roll === 'hit' ? `d20 ${signed(at.adds)}` : diceAdding(at.dice, at.adds);
+      const figure = [dice, at.limits].filter(Boolean).join(', ');
+      row.then.push(<FaceFigure face={{ die: dieOf(at.dice), figure: `${figure}${roll.which ? WHICH[roll.which] : ''}`, label: '' }} size={20} />);
+    }
+  }
+  return [...rows.values()].map((r) => ({ words: capitalised(r.when), from: [...r.changes].map(([source, changes]) => `${[...changes].join(', ')}, from ${source}`).join('; '), then: r.then }));
+}
+
+/** What a pinned thing's quiet line says: a weapon's or a spell's rolls, each with its die ("(die) d20 +3 to hit (die) d4 damage"; frame situation-page), then any words, with commas. */
 export function QuietLine({ faces, words = [] }: { faces: readonly RollFace[]; words?: readonly string[] }) {
   return (
     <>
       {faces.map((face, at) => (
         <Fragment key={at}>
           {at > 0 && ' '}
-          <span className="quiet-roll">
+          <span className={faces[at + 1]?.die ? 'quiet-roll quiet-roll--apart' : 'quiet-roll'}>
             <FaceFigure face={face} size={16} />
             {face.label && ` ${face.label}`}
-            {(at < faces.length - 1 || words.length > 0) && ','}
+            {/* The die parts two rolls for the eye; the comma is for the ear. */}
+            {faces[at + 1]?.die ? <span className="visually-hidden">,</span> : (at < faces.length - 1 || words.length > 0) && ','}
           </span>
         </Fragment>
       ))}

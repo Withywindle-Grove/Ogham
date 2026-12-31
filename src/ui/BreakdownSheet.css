@@ -27,6 +27,11 @@
   gap: var(--space-1);
 }
 
+/* The red heading (#2598, the Attack pop-up): 8 px over the first row, the gap above counted in. */
+.breakdown-sheet__modifiers > .section-heading {
+  margin-block-end: calc(var(--space-2) - var(--space-1));
+}
+
 .breakdown-sheet__heading {
   margin: 0;
   font-size: var(--text-14);
