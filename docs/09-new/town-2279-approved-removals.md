@@ -1,0 +1,1 @@
+- 2026-12-31 — [testing] Twenty whole test files of the old town screens may go, each named in `scripts/approved-test-removals.json`; they go with the town, not before — Why: the new town pages (approved 28 Dec) replace the screens that these files test, and they test nothing else — Francis ("Yes, remove them") — #2279
