@@ -40,32 +40,29 @@
   gap: var(--space-6);
 }
 
+/* The row of packs, as wide as its names, not as the page. */
 .gm-reference__packs {
   position: relative;
-}
-
-/* The row of packs is as wide as its names, not as the page. */
-.gm-reference__pack-row {
   display: flex;
-  min-inline-size: 0;
 }
 
-/* The tile with the open pack, only where the names do not fit one row. */
+/* The tile with the open pack, only where the names do not fit one row. The rules below look from the row to the tile
+   after it, never with `:has()` on the shape: the row tries its shapes while it measures, and each try then made the
+   browser work through the whole page again. */
 .gm-reference__pack {
   display: none;
   inline-size: min(var(--popup-width-min), 100%);
   line-height: var(--line-heading);
 }
 
-.gm-reference__pack-row:has(> :is([data-shape='two'], [data-shape='list'])) + .gm-reference__pack {
+.gm-reference__packs > :is([data-shape='two'], [data-shape='list']) + .gm-reference__pack {
   display: block;
 }
 
-/* The row then takes no room and is not seen, spoken or focused, but keeps the page's width, so it still finds its shape. */
-.gm-reference__pack-row:has(> :is([data-shape='two'], [data-shape='list'])) {
+/* The row then takes no room and is not seen, spoken or focused, but keeps its width, so it still finds its shape. */
+.gm-reference__packs > :is([data-shape='two'], [data-shape='list']) {
   position: absolute;
-  inset-inline: 0;
-  overflow: hidden;
+  inset-inline-start: 0;
   block-size: 0;
   visibility: hidden;
 }

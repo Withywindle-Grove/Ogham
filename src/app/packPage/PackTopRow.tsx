@@ -13,7 +13,7 @@ import { coinsOf } from '../../modules/characters/startingGear.ts';
 import { chargesOf } from '../../modules/inventory/charges.ts';
 import { coinParts, denominationsOf, metalHeld, NO_COIN } from '../../modules/inventory/coinWords.ts';
 import type { CarriedLoad, EncumbranceRules } from '../../modules/inventory/encumbrance.ts';
-import { living, mayChangeCarrier, removeItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { living, mayChangeCarrier, takeBackItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { countWords } from '../../modules/inventory/packView.ts';
 import { coinKey } from '../../modules/inventory/purse.ts';
 import { nextTreasureSwitch, setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
@@ -183,7 +183,7 @@ export function PackTopRow({
 
   /** A new thing's way back (#2229): an add that made a line has no Undo in the log, so the line is taken away again. */
   const takeBack = async (added: InventoryLine) => {
-    const gone = await runCommand(registry, db, user, removeItem, { line: { id: added.id, carrier: mine, version: added.version }, qty: added.qty, of: added.qty });
+    const gone = await runCommand(registry, db, user, takeBackItem, { line: { id: added.id, carrier: mine, version: added.version }, qty: added.qty, of: added.qty });
     left.readAgain();
     onChanged?.();
     if (!gone.ok) show({ text: gone.message, error: true });

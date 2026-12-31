@@ -20,7 +20,11 @@ import './PackScreen.css';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { forSale } from '../modules/library/forSale.ts';
-import { DestinationList, StockRow, type Destination } from '../ui/parts.tsx';
+import { CreationBar } from '../ui/creation.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
+import { SmallName } from '../ui/SmallName.tsx';
+import { DestinationList, StackedButton, StockRow, StockRows, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace, UNTOLD } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
@@ -31,6 +35,9 @@ import { useHandsFull } from './useHandsFull.tsx';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { tappedButton } from '../ui/onScreen.ts';
 import { plainTrimmed } from '../modules/library/linkMarks.ts';
+
+/** The most of one thing bought at once. */
+const MOST = 999;
 
 /** Two taps this close (ms) are one buy. */
 const DOUBLE_TAP = 400;
@@ -96,6 +103,7 @@ export function AddItem({
   const slot = picked && typeof picked.data.slot === 'string' ? picked.data.slot : '';
   const choosing = picked !== null;
   const bundle = picked ? bundleOf(picked) : 1;
+  const cost = picked && shop.price(picked) ? shop.cost(picked, qty) : '';
   const bases = picked ? baseArmourChoices(picked.data.armour) : null;
   const itemName = (id: string) => entryByRef(setting.items, 'item', id)?.name ?? id;
   // A sub-form opens scrolled to its first field (ruled 2026-10-24).
@@ -191,9 +199,8 @@ export function AddItem({
   const row = (entry: ResolvedEntry) => {
     const copy = copyOf(entry);
     const amount = bySlots ? (copy.slots === null ? '' : `${copy.slots} ${copy.slots === 1 ? 'slot' : 'slots'}`) : copy.weightCoin === null ? '' : `${copy.weightCoin} coins`;
-      // The stock row (cs-21, picture creation/final 21-F5): the name opens its entry (R3-10); what it is and its weight,
-      // the price at the right; Buy buys one at once, or opens the count screen for a thing that stacks. The source is
-      // in the entry.
+      // The stock row (cs-21; 106-4b): the name opens its entry (R3-10); what it is and its weight; the price is the button:
+      // it buys one at once, or opens the count screen for a thing that stacks. The source is in the entry.
       const blurb = plainTrimmed(entry.data.blurb).replace(/\.$/, '');
       const weight = amount ? (bySlots ? amount : `${amount}' weight`) : '';
       return (
@@ -208,6 +215,31 @@ export function AddItem({
         />
       );
   };
+
+  /** A category (106-4b): a raised tile, its name and count unfolding its rows. */
+  const groupTile = (group: (typeof groups)[number]) => {
+    // A search opens every category with matches; otherwise they start closed.
+    const open = words !== '' || openGroups.includes(group.id);
+    const entries = matching.filter((e) => (typeof e.data.category === 'string' ? e.data.category : '') === group.id);
+    return (
+      <section key={group.id || 'other'} className="shop-group tile-surface" aria-label={group.name}>
+        <SectionHeading level={2}>
+          <button type="button" className="shop-group__toggle" aria-expanded={open} onClick={() => setOpenGroups(open ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])}>
+            {/* The shop's fold (cs-37, 21-F5): its name and count, the chevron at the right, down folded, up open. */}
+            <span className="shop-group__name">{`${group.name}: ${entries.length}`}</span>
+            <span className={`creation-fold__mark${open ? ' creation-fold__mark--open' : ''}`} aria-hidden="true">
+              <Icon name="chevron" size={20} />
+            </span>
+          </button>
+        </SectionHeading>
+        {open && <StockRows>{entries.map(row)}</StockRows>}
+      </section>
+    );
+  };
+  // Two columns on a tablet, the first groups on the left; one group takes the whole row. A column of its own each, so
+  // a group opened moves only what is under it.
+  const half = Math.max(1, Math.floor(groups.length / 2));
+  const columns = [groups.slice(0, half), groups.slice(half)].filter((column) => column.length > 0);
 
   const readingSheet =
     shop && reading ? (
@@ -229,15 +261,13 @@ export function AddItem({
   return (
     <section className="pack add-item" aria-label="Add an item">
       {readingSheet}
-      <button type="button" className="button-quiet" onClick={shop.onDone}>
-        ‹ Gear
-      </button>
-      <h1 className="pack__title">Shop</h1>
-      {shop.top}
+      {/* Back from the count goes to the list, from the list to Gear. */}
+      <CreationBar title="Shop" backTo={choosing ? 'the list' : 'Gear'} onBack={choosing ? () => show(null) : shop.onDone} />
+      {choosing && shop.top}
       {!choosing && (
         <>
-          {/* The search stays at the top while the list scrolls, so the keyboard never hides it. */}
-          <div className="field add-item__search">
+          {/* The search, with the coin to spend beside it, stays at the top while the list scrolls, so the keyboard never hides it. */}
+          <div className="add-item__search">
             <label className="visually-hidden" htmlFor={searchId}>
               Search items
             </label>
@@ -252,31 +282,19 @@ export function AddItem({
               onChange={(event) => setQuery(event.target.value)}
               onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'start' })}
             />
+            {shop.top}
           </div>
           {offered.length === 0 && <p className="auth__meta">The campaign’s setting rules have no items for sale yet.</p>}
           {words !== '' && matching.length === 0 && offered.length > 0 && <p className="auth__meta">Nothing for sale by that name.</p>}
-          {groups.map((group) => {
-            // A search opens every category with matches; otherwise they start closed.
-            const open = words !== '' || openGroups.includes(group.id);
-            const entries = matching.filter((e) => (typeof e.data.category === 'string' ? e.data.category : '') === group.id);
-            return (
-              <section key={group.id || 'other'} className="pack__group" aria-label={group.name}>
-                <button
-                  type="button"
-                  className="pack__group-toggle add-item__group-toggle"
-                  aria-expanded={open}
-                  onClick={() => setOpenGroups(open ? openGroups.filter((id) => id !== group.id) : [...openGroups, group.id])}
-                >
-                  {/* The shop's fold (cs-37, 21-F5): its name and count, the chevron at the right, down folded, up open. */}
-                  <span className="add-item__group-name">{`${group.name}: ${entries.length}`}</span>
-                  <span className={`creation-fold__mark${open ? ' creation-fold__mark--open' : ''}`} aria-hidden="true">
-                    <Icon name="chevron" size={20} />
-                  </span>
-                </button>
-                {open && <ul className="pack__rows">{entries.map(row)}</ul>}
-              </section>
-            );
-          })}
+          {groups.length > 0 && (
+            <div className="shop-groups">
+              {columns.map((column) => (
+                <div key={column[0]!.id || 'other'} className="shop-groups__column">
+                  {column.map(groupTile)}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="add-item__shop-foot">
             <button type="button" className="button-primary" onClick={shop.onDone}>
               Done shopping
@@ -289,39 +307,22 @@ export function AddItem({
 
       {/* Once an item is picked, its card takes the screen: nothing to scroll for. */}
       {picked && (
-        <form ref={form} className="pack__sheet add-item__form" onSubmit={(event) => void add(event)}>
-          <button
-            type="button"
-            className="button-quiet add-item__back"
-            onClick={() => {
-              show(null);
-            }}
-          >
-            ‹ Back to the list
-          </button>
-          <p className="pack__name">
-            {picked.name}
-            {bundle > 1 && <span className="auth__meta">, {`${bundle} × ${typeof picked.data.unitName === 'string' ? picked.data.unitName : 'unit'} each`}</span>}
-          </p>
-          <p className="pack__count">
-            <button type="button" className="button-quiet" aria-label="One fewer" onClick={(event) => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.', event.currentTarget) : setQty(qty - 1))}>
-              −
-            </button>
-            <span>{qty}</span>
-            {blocked.sheet}
-            {hands.question}
-            <button type="button" className="button-quiet" aria-label="One more" onClick={() => setQty(qty + 1)}>
-              +
-            </button>
-          </p>
+        <form ref={form} className="shop-count tile-surface" onSubmit={(event) => void add(event)}>
+          <div>
+            <SectionHeading level={2}>{picked.name}</SectionHeading>
+            {bundle > 1 && <p className="auth__meta">{`${bundle} × ${typeof picked.data.unitName === 'string' ? picked.data.unitName : 'unit'} each`}</p>}
+          </div>
+          <LimitStepper label="how many" value={qty} min={1} max={MOST} onChange={setQty} atLeast={{ title: "Can't go lower", why: 'One is the fewest you can add.' }} atMost={{ title: `${MOST} at most.`, why: 'Buy these first, then the rest.' }} />
+          {blocked.sheet}
+          {hands.question}
           {bases && (
             <>
-              <span className="label">Which base armour? (or choose later from AC)</span>
+              <SmallName>Which base armour? (or choose later from AC)</SmallName>
               <BaseArmourChoice choices={bases} nameOf={itemName} selected={baseArmour} onPick={setBaseArmour} />
             </>
           )}
           {/* Where it goes: the shared destination list (B19, ruled 2026-10-25), long names never breaking a row. */}
-          <span className="label">Where it goes</span>
+          <SmallName>Where it goes</SmallName>
           <DestinationList
             label="Where it goes"
             destinations={placesFor(slot)}
@@ -339,10 +340,16 @@ export function AddItem({
               onOffer={(first) => putOn(warned.buy, tappedButton(), first)}
             />
           )}
-          <p className="add-item__cost">{shop.cost(picked, qty)}</p>
-          <button type="submit" className="button-primary add-item__add" aria-busy={checking}>
-            {checking ? 'Buying…' : `Buy ${qty}`}
-          </button>
+          {/* The price of them all is the button (Francis, 2026-12-28); a thing with no price keeps "Buy 3". */}
+          <StackedButton
+            submit
+            wide
+            variant="primary"
+            icon="two-coins"
+            label={checking ? 'Buying…' : cost || `Buy ${qty}`}
+            aria-label={checking ? undefined : `Buy ${qty} ${picked.name}${cost ? `, ${cost}` : ''}`}
+            busy={checking}
+          />
         </form>
       )}
     </section>

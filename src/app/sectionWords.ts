@@ -2,7 +2,8 @@
 // (#2373) take their words from here, so a rule reads the same in both.
 import type { ChapterEntry, ChapterSection } from '../modules/library/gearRules.ts';
 import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
-import type { RuleBlock as BookBlock } from '../modules/library/ruleText.ts';
+import type { RuleBlock as BookBlock, RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { leadName, type StepSection } from '../modules/library/stepWords.ts';
 
 /** An entry's words as the open book reads them (`BookBlocks`): links and named tables kept as the pack wrote them. */
 function bookBlocks({ text, tableId }: ChapterEntry): BookBlock[] {
@@ -27,4 +28,18 @@ export function sectionWords(section: ChapterSection): { blocks: BookBlock[]; so
     pages.push(entry.source);
   }
   return { blocks, source: [...new Set(pages.filter(Boolean))].join('; ') };
+}
+
+/**
+ * What the book says of one choice of a creation step, as one text (#2492, #2500): each further block under its small
+ * heading. A block named as the choice has none, nor has one that opens with its own name as a lead. None: undefined.
+ */
+export function choiceWords(sections: readonly StepSection[], name: string): RuleTextBlocks | undefined {
+  const blocks = sections.flatMap((section): BookBlock[] => {
+    const { blocks: said } = sectionWords(section);
+    const [first] = said;
+    const named = section.title.toLowerCase() === name.trim().toLowerCase() || (first?.kind === 'lead' && leadName(first.lead) === section.title);
+    return named ? said : [{ kind: 'h', text: section.title }, ...said];
+  });
+  return blocks.length > 0 ? { blocks } : undefined;
 }

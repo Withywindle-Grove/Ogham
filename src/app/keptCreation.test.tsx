@@ -103,6 +103,9 @@ describe('picks kept on the device after Leave (cw-13)', () => {
     // The quiet line keeps "Kept on this device only." and nothing more (dec-10 B, cs-6).
     expect(sheet.getByText('Kept on this device only.')).toBeTruthy();
     expect(sheet.queryByText(/Nothing has been sent/)).toBeNull();
+    // It opens over the first page (#2402), whose words do not repeat the campaign.
+    expect(heading()).toBe('New character');
+    expect(screen.queryByText(/New character in/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Start again' }).className).not.toContain('button-primary');
     expect(screen.getByRole('button', { name: 'Continue' }).className).toContain('button-primary');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -154,8 +157,11 @@ describe('picks kept on the device after Leave (cw-13)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { name: 'Class' })).toBeTruthy();
     expect(screen.getByText("Old Calling isn't in this campaign's rules any more. Pick again.")).toBeTruthy();
-    // Next can't go on yet: the status line says why, marked.
+    // Next can't go on yet: the status line says what it needs, marked only once Next is tapped (crs-13).
     const status = screen.getByRole('status', { name: 'Step status' });
+    expect(status.textContent).toBe('Pick a class first.');
+    expect(status.className).not.toContain('creation-step__hint--stop');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(status.className).toContain('creation-step__hint--stop');
   });
 

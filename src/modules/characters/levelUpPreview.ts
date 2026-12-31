@@ -32,6 +32,8 @@ export interface LevelUpPreviewInput {
   to: number;
   /** The class and the kindred as the character plays them (`characterFigures`' `klass` and `race`). */
   klass: Record<string, unknown> | null;
+  /** Every id the class goes by (`idsOfRef`): a list may name one from before a rename. Left out, the entry's own. */
+  classIds?: readonly string[];
   race: Record<string, unknown> | null;
   /** The maximum hit points now; null when the sheet has none. */
   hpMax: number | null;
@@ -92,7 +94,8 @@ export type PreviewChoice =
   | { kind: 'trait'; key: string; listId: string; name: string; count: number; sub: string }
   | { kind: 'spell'; key: string; name: string; count: number; sub: string }
   /** New level-0 spells (`known.byLevel`): named "Level 0" here; the sheet names them in the pack's own word (lv-1). */
-  | { kind: 'known'; key: string; name: string; count: number; sub: string }
+  /** `rolled`: its powers are on the class's roll table, so it says "Roll", never "Pick" or "Choose" (#2404; tsr-48). */
+  | { kind: 'known'; key: string; name: string; count: number; sub: string; rolled?: true }
   | { kind: 'expertise'; key: string; name: string; count: number; sub: string };
 
 export interface LevelUpPreview {
@@ -249,13 +252,13 @@ export function choiceFrom(choice: PreviewChoice, left: number): PreviewChoice |
 
 function choicesOf(input: LevelUpPreviewInput): PreviewChoice[] {
   const { klass, from, to } = input;
-  const classId = text(klass?.id);
+  const classIds = input.classIds ?? [text(klass?.id)];
   const out: PreviewChoice[] = [];
   // A trait list's pick at this level, for this class (G-263, lu-23): one pick.
   for (const list of input.traitLists) {
     const at = traitListLevelsOf(list.data);
     if (!at || !at.atLevels.includes(to)) continue;
-    if (at.forClasses.length > 0 && !at.forClasses.includes(classId)) continue;
+    if (at.forClasses.length > 0 && !at.forClasses.some((id) => classIds.includes(id))) continue;
     const option = text(list.data.option);
     if (option && !optionSpecOn(option, input.choices)) continue;
     const size = records(list.data.entries).length;

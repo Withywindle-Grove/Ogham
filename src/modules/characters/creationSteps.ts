@@ -7,6 +7,7 @@ import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry } from '../library/stack.ts';
 import { classLevelCap, methodHides, raceAsPlayed, replacesKindredTraits, type CreationEntry, type CreationMethod } from './creation.ts';
 import { abilitiesByKind, languageNamer, type AdjustmentRule, type ScoresRule } from './creationRules.ts';
+import { aOrAn } from './patrons.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
@@ -148,8 +149,8 @@ export interface Fit {
 }
 
 // Parts of a fit line, joined by commas (no middle dot in creation, final drafts A9).
-// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631).
-const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn ? parts : [{ text: ', ' }, ...parts]));
+// A warning sits on its own line, so no comma runs up to it ("Not with Point buy, 1d8 hp," was the slip; #631) nor starts the line after it (#2396).
+const joinParts = (lists: Fit['parts'][]): Fit['parts'] => lists.flatMap((parts, i) => (i === 0 || parts[0]?.warn || lists[i - 1]?.at(-1)?.warn ? parts : [{ text: ', ' }, ...parts]));
 
 /** The requirement part of a fit line: "Needs CON 9 · you have 11 ✓", the number bold when unmet; "No requirement". */
 export function requirementFit(entry: CreationEntry, scores: Record<string, number>, label: Label): Fit {
@@ -291,11 +292,13 @@ export function closedClassNote(klass: CreationEntry, picked: CreationEntry | nu
 
 /**
  * What Next says on a pick step (cr-2): nothing picked; null when it's ready. A pick whose requirement isn't met is
- * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM.
+ * ready too (ruled 2026-11-02): it carries the special-approval note and is flagged for the GM. `title` is the step's
+ * own title, the pack's word for it ("Kindred" says "Pick a kindred first."; crs-13).
  */
-export function pickProblem(what: string, picked: { fit: Fit } | null, later: boolean): string | null {
+export function pickProblem(title: string, picked: { fit: Fit } | null, later: boolean): string | null {
   // cs-27, cs-50: one sentence ("Pick a class first.").
-  if (!picked) return later ? `Pick a ${what}, or Decide later` : `Pick a ${what} first.`;
+  const what = aOrAn(title.toLowerCase());
+  if (!picked) return later ? `Pick ${what}, or Decide later` : `Pick ${what} first.`;
   // A hard limit (cs-3) is never ready: Next says why.
   return picked.fit.blocked ?? null;
 }
@@ -427,6 +430,9 @@ export type TapAnswer = { ok: true } | { ok: false; why: string; never?: boolean
 /** The class's prime requisites, as the rule's "raise: prime" reads them. */
 export const primesOf = (klass: CreationEntry | null): string[] => (klass ? keysOf(klass.data.primeRequisites) : []);
 
+/** Whether the rule keeps this score for this class. */
+const classKeeps = (rule: AdjustmentRule, key: string, klass: CreationEntry) => rule.classExceptions.some((e) => idsOfEntry(klass).includes(e.classId) && e.cannotLower.includes(key));
+
 /** Whether the rule lets this score be lowered now; `never` marks a score this setting (or class) never trades. */
 export function canLower(rule: AdjustmentRule, key: string, current: number, klass: CreationEntry | null, label: Label): TapAnswer {
   const primes = primesOf(klass);
@@ -434,7 +440,7 @@ export function canLower(rule: AdjustmentRule, key: string, current: number, kla
   // A prime is never lowered, even when the setting's list names it (D2, #563): the rule always raises primes.
   if (primes.includes(key)) return { ok: false, why: `${label(key)} is a prime: it can only be raised.`, never: true };
   // An exception may name the class by an old id (arch2-7; KG-8).
-  if (klass && rule.classExceptions.some((e) => idsOfEntry(klass).includes(e.classId) && e.cannotLower.includes(key))) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
+  if (klass && classKeeps(rule, key, klass)) return { ok: false, why: `${label(key)} can't be lowered as a ${klass.name}.`, never: true };
   // Said against the score as it stands (P11, 2026-11-06): "Nimbleness is 8: already under 9, so it can't be lowered".
   if (current < rule.floor) return { ok: false, why: `${label(key)} is ${current}: already under ${rule.floor}, so it can't be lowered.` };
   if (current - rule.lowerBy < rule.floor) return { ok: false, why: `${label(key)} is ${current}: lowering it by ${rule.lowerBy} would take it under ${rule.floor}, so it can't be lowered.` };
@@ -464,12 +470,17 @@ export function tradeableScores(rule: AdjustmentRule, keys: readonly string[], k
   return { lowerable, raisable, kept };
 }
 
-/** "CON and DEX stay as rolled in these rules" (ct-3); '' when every score trades. */
+/** The kept scores that only this class may not lower, where the rule would let another class (`classExceptions`; #2500). */
+export function keptByClass(rule: AdjustmentRule, kept: readonly string[], klass: CreationEntry): string[] {
+  return kept.filter((key) => (rule.lowerable === 'nonPrime' || rule.lowerable.includes(key)) && classKeeps(rule, key, klass));
+}
+
+/** "CON and DEX stay as rolled in these rules, so they aren't shown here" (ct-3); '' when every score trades. */
 export function keptLine(kept: readonly string[], label: Label): string {
   if (kept.length === 0) return '';
   const names = kept.map(label);
   const listed = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-  return `${listed} ${names.length > 1 ? 'stay' : 'stays'} as rolled in these rules`;
+  return `${listed} ${names.length > 1 ? 'stay as rolled in these rules, so they aren’t' : 'stays as rolled in these rules, so it isn’t'} shown here`;
 }
 
 /**
@@ -565,9 +576,9 @@ export function adjustLead(rule: AdjustmentRule, klass: CreationEntry, rulesSets
  * #544, 2026-11-07: one rule, taken from the controls), from the setting's modifier table: "+1 now, +2 at 16" (`up`, a
  * prime's +), "+0 now, −1 at 8" (`down`, another score's −), "+0 now" (`none`, a tile with no control). The table's
  * first modifier column is the one counted. '' when the setting has no table for the score, no modifier column, or no
- * row for this number: the line is left out rather than guessed.
+ * row for this number: the line is left out rather than guessed. No threshold under `floor`, which no trade reaches (#2500).
  */
-export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key: string, score: number, direction: 'up' | 'down' | 'none'): string {
+export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key: string, score: number, direction: 'up' | 'down' | 'none', floor = 0): string {
   for (const rules of [...rulesSets].reverse()) {
     const rows = isRecord(rules.abilityModifiers) ? rules.abilityModifiers[key] : undefined;
     if (!Array.isArray(rows)) continue;
@@ -584,7 +595,7 @@ export function thresholdLine(rulesSets: readonly Record<string, unknown>[], key
     if (now === null) return '';
     const parts = [`${signedNumber(now)} now`];
     if (direction === 'down') {
-      for (let n = score - 1; n >= Math.max(0, score - 30); n--) {
+      for (let n = score - 1; n >= Math.max(floor, score - 30); n--) {
         const v = at(n);
         if (v === null) break;
         if (v !== now) {
@@ -659,7 +670,7 @@ export function primeXpLine(klass: CreationEntry, key: string, rulesSets: readon
 
 /**
  * The words under an Adjust tile (final draft 1): its line (a prime's experience, another score's thresholds); at the
- * floor, the reason after it ("+0 now, −1 at 8. At the floor: can't go lower"); under it, only the reason, marked with
+ * floor, the reason after it ("+0 now. At the floor: can't go lower"); under it, only the reason, marked with
  * the sign (`warn`). Two primes add nothing of their own (creation follow-up, 2026-11-07): both are tagged Prime and
  * the rules set's `primeRequisiteNote` explains in the lead, as each two-prime class sets its own thresholds.
  */

@@ -75,7 +75,8 @@ function fenWorld(pack: Record<string, Entry[]>) {
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
-const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
+/** A row's Pick; a kit's name ends with its price ("Pick Warden's kit, 22 gp", 106-4a). */
+const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: (said) => said === `Pick ${name}` || said.startsWith(`Pick ${name}, `) }));
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const tam = () => world.tables.actors.find((a) => a.name === 'Tam')!;
 const specials = () => ((tam().creation as { specialApprovals?: { step: string; name: string }[] }).specialApprovals ?? []).filter((s) => s.step === 'gear');
@@ -123,7 +124,7 @@ describe('a class with no kit of its own (after-test A4)', () => {
     }
     await waitFor(() => expect(specials()).toEqual([expect.objectContaining({ step: 'gear', name: "Witch's kit" })]));
     // Picked ✓ takes it off: the special pick goes with it.
-    await user.click(screen.getByRole('checkbox', { name: "Pick Witch's kit" }));
+    await pick(user, "Witch's kit");
     await waitFor(() => expect(specials()).toEqual([]));
   });
 

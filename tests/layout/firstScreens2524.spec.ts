@@ -353,7 +353,8 @@ test.describe('from an invite link to Join (375 px)', () => {
     await shot('4-invite');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByText("You're invited to join")).toHaveCount(0);
-    await expect(page.getByText(/New character in/).or(page.getByRole('button', { name: 'Create your character' })).first()).toBeVisible();
+    // Creation's first page (#2402).
+    await expect(page.getByRole('heading', { name: 'New character', exact: true })).toBeVisible();
   });
 
   // Purpose: Not now leaves the invite for Your campaigns.

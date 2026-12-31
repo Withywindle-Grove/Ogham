@@ -84,7 +84,9 @@ function openApp(): User {
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Next' }));
-const pick = (user: User, name: string) => user.click(screen.getByRole('checkbox', { name: `Pick ${name}` }));
+/** A row's Pick, whose name ends with the price where the pick has one: "Pick Warden's kit, 22 gp" (106-4a). */
+const pickOf = (name: string) => screen.getByRole('checkbox', { name: (said) => said === `Pick ${name}` || said.startsWith(`Pick ${name}, `) });
+const pick = (user: User, name: string) => user.click(pickOf(name));
 const hint = () => screen.getByRole('status', { name: 'Step status' }).textContent ?? '';
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent ?? '';
 const tam = () => world.tables.actors.find((a) => a.name === 'Tam')!;
@@ -129,12 +131,13 @@ describe('Gear (cr-14)', () => {
     await toGear(user);
     // The money roll from the pack, typed; the class's kit as a row with its contents, cost and weight.
     // Purpose (Design's gallery review of #555): the coin is a Roll row with the pack's dice and multiplier and the die's
-    // glyph, the untouched stepper says "Average" as hit points do, and the step never
-    // says "usual".
+    // glyph, and the step never says "usual".
     const coinRoll = screen.getByText('Roll 3d6 × 10, then enter it.').closest('.roll-row');
     expect(coinRoll).not.toBeNull();
     expect(coinRoll!.querySelector('svg')).not.toBeNull();
-    expect(screen.getByText('Average')).toBeTruthy();
+    // The untouched coin has no word under it (std-25, std-30); a screen reader still hears where it starts.
+    expect(document.querySelector('.gear-coin .average-stepper__line')).toBeNull();
+    expect(screen.getByText('Starts at the average.').className).toContain('visually-hidden');
     expect(document.body.textContent).not.toMatch(/usual/i);
     // How many kits may be taken (creation.kits.pick): the fixture doesn't say, so 1.
     expect(screen.getByRole('group', { name: 'To choose (pick 1)' })).toBeTruthy();
@@ -155,18 +158,21 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
     await waitFor(() => expect(shopLeft()).toBe('78 gp to spend'));
     await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
-    // R3-10: the row's text opens the item's full entry, its cost the shop's, Pick at its foot adding it as Add does.
+    // R3-10, std-18: the row's text opens the item's full entry; the button at its foot shows the shop's price in place of
+    // "Pick", adding it as the row's does, and the price stands nowhere else.
     await user.click(screen.getByRole('button', { name: /^Storm lantern$/ }));
     const lantern = await screen.findByRole('dialog', { name: 'Storm lantern' });
-    expect(within(lantern).getByText('Cost')).toBeTruthy();
+    expect(within(lantern).queryByText('Cost')).toBeNull();
     expect(within(lantern).getByText('Weight')).toBeTruthy();
-    await user.click(within(lantern).getByRole('button', { name: 'Pick Storm lantern' }));
+    const buy = within(lantern).getByRole('button', { name: 'Pick Storm lantern, 8 gp' });
+    expect(buy.textContent).toBe('8 gp');
+    expect(lantern.textContent!.match(/8 gp/g)).toHaveLength(1);
+    await user.click(buy);
     await waitFor(() => expect(shopLeft()).toBe('70 gp to spend'));
     // A stackable item asks how many (the existing prompt), then comes off at once.
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'One more' }));
-    expect(screen.getByText('2 gp')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Buy 2' }));
+    await user.click(await screen.findByRole('button', { name: 'More how many'}));
+    await user.click(screen.getByRole('button', { name: 'Buy 2 Dry rations, 2 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('68 gp to spend'));
     // The buy's toast Undo puts the rations back (cs-21: the shop's top says only the coin to spend).
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
@@ -182,29 +188,39 @@ describe('Gear (cr-14)', () => {
   });
 
   // Purpose (cs-22; pictures creation/final 21-F1, 21-F2): the coin under its own sub-heading, its Roll row only the act;
-  // the sum under the stepper is the step's one place for what is left; no boxed tally of the money on the step; a
-  // kit's price at the right of its blurb's first line; the shop a row with Open and no second line.
-  it("Gear swept: the coin and its sum, the kit row's price, the shop row", async () => {
+  // the sum under the stepper is the step's one place for what is left; no boxed tally of the money on the step; the
+  // shop a row with Open and no second line. 106-4a: a kit's price is on its button beside the two coins, in place of
+  // the word "Pick", and nowhere else in its row; the button is still said as "Pick" with the kit and the price.
+  it("Gear swept: the coin and its sum, a kit's price on its button alone, the shop row", async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
     const coinGroup = screen.getByRole('group', { name: 'Starting coin' });
     expect(within(coinGroup).getByText('Roll 3d6 × 10, then enter it.')).toBeTruthy();
-    expect(coin()).toBe('Average');
+    expect(coin()).toBe('');
     expect(screen.queryByRole('status', { name: /to spend$/ })).toBeNull();
     const row = screen.getByRole('button', { name: /^Warden's kit/ }).closest('.pick-row') as HTMLElement;
-    expect(row.querySelector('.pick-row__blurb > .pick-row__price')?.textContent).toBe('22 gp');
+    const button = screen.getByRole('checkbox', { name: "Pick Warden's kit, 22 gp" });
+    expect(button.textContent).toBe('22 gp');
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(row.textContent!.split('22 gp')).toHaveLength(2);
     await pick(user, "Warden's kit");
-    await waitFor(() => expect(coin()).toBe('Average, 22 gp spent: 78 gp left'));
+    await waitFor(() => expect(coin()).toBe('22 gp spent: 78 gp left'));
+    // Taken, the button says so; what it cost is still in its spoken name, and the coin still starts at the average.
+    expect(pickOf("Warden's kit").textContent).toBe('Picked ✓');
+    expect(pickOf("Warden's kit").getAttribute('aria-label')).toBe("Pick Warden's kit, 22 gp");
+    expect(document.body.textContent).not.toMatch(/Average/);
+    expect(screen.getByText('Starts at the average.')).toBeTruthy();
     const shop = screen.getByRole('button', { name: 'Open The shop' });
     expect(shop.closest('.detail-row')?.querySelector('.detail-row__note')).toBeNull();
   });
 
   // Purpose (cs-20, cs-21, cs-37; picture creation/final 21-F5): the shop's top says only the coin to spend (no load);
   // its search shows a placeholder, its label for a screen reader; categories fold with their counts and the chevron;
-  // a row's Buy buys at once, and a thing that stacks opens the count screen, whose one button reads "Buy 2", its cost
-  // above it.
-  it("the shop: the coin to spend, the search, the folds, and the count screen's Buy", async () => {
+  // a row's button buys at once, and a thing that stacks opens the count screen. 106-4b: its one button shows the price of
+  // all of them beside the two coins, following − and +, with no other line for the cost; it is said as "Buy", how many,
+  // the thing and that price. The bar's Back goes from the count to the list, and from the list to Gear.
+  it("the shop: the coin to spend, the search, the folds, the count screen's price that follows − and +, and Back", async () => {
     fenWorld();
     const user = openApp();
     await toGear(user);
@@ -222,11 +238,24 @@ describe('Gear (cr-14)', () => {
     await user.click(fold);
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'One more' }));
-    const buy = screen.getByRole('button', { name: 'Buy 2' });
-    expect(buy.previousElementSibling?.textContent).toBe('2 gp');
-    await user.click(buy);
+    await user.click(await screen.findByRole('button', { name: 'More how many'}));
+    const buy = screen.getByRole('button', { name: 'Buy 2 Dry rations, 2 gp' });
+    expect(buy.textContent).toBe('2 gp');
+    expect(buy.querySelector('svg')).not.toBeNull();
+    expect(screen.getAllByText('2 gp')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'More how many'}));
+    expect(screen.getByRole('button', { name: 'Buy 3 Dry rations, 3 gp' }).textContent).toBe('3 gp');
+    await user.click(screen.getByRole('button', { name: 'Less how many'}));
+    await user.click(screen.getByRole('button', { name: 'Buy 2 Dry rations, 2 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('98 gp to spend'));
+    // Back: the count to the list, buying nothing; the list to Gear.
+    await notTwice();
+    await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to the list' }));
+    expect(screen.getByLabelText('Search items')).toBeTruthy();
+    expect(shopLeft()).toBe('98 gp to spend');
+    await user.click(screen.getByRole('button', { name: 'Back to Gear' }));
+    expect(await screen.findByRole('heading', { name: 'Gear' })).toBeTruthy();
   });
 
   // Purpose (#1016; sc-3, sc-4): the count screen's In hand follows the two-hands rule: a third weapon bought into the
@@ -248,7 +277,7 @@ describe('Gear (cr-14)', () => {
     const buyInHand = async (name: string) => {
       await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
       await user.click(await screen.findByRole('radio', { name: 'In hand' }));
-      await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+      await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     };
     await buyInHand('Bog dart');
     await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
@@ -296,7 +325,7 @@ describe('Gear (cr-14)', () => {
     const buyInHand = async (name: string) => {
       await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
       await user.click(await screen.findByRole('radio', { name: 'In hand' }));
-      await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+      await user.click(screen.getByRole('button', { name: `Buy 1 ${name}, 1 gp` }));
     };
     await buyInHand('Reed shield');
     await waitFor(() => expect(inHand()).toEqual(['Reed shield']));
@@ -334,7 +363,7 @@ describe('Gear (cr-14)', () => {
       if (table === 'inventory_lines') query.update = (values) => (values.equipped === true ? (update(values).failing({ message: 'The connection dropped.' }) as ReturnType<Writes['update']>) : update(values));
       return query;
     }) as never);
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
     // The purchase is saved first (#1715), so its own toast has had its turn before the words are looked for.
     await waitFor(() => expect((tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label)).toContain('Eel dart'));
@@ -366,15 +395,15 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('92 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'Buy 1' }));
+    await user.click(await screen.findByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(shopLeft()).toBe('91 gp to spend'));
     await notTwice();
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('83 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'One more' }));
-    await user.click(screen.getByRole('button', { name: 'One more' }));
-    await user.click(screen.getByRole('button', { name: 'Buy 3' }));
+    await user.click(await screen.findByRole('button', { name: 'More how many'}));
+    await user.click(screen.getByRole('button', { name: 'More how many'}));
+    await user.click(screen.getByRole('button', { name: 'Buy 3 Dry rations, 3 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('80 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     await waitFor(() => expect(rows()).toEqual(['Storm lantern ×2, 16 gp', 'Dry rations ×4, 4 gp']));
@@ -512,7 +541,7 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toGear(user);
     expect((screen.getByRole('textbox', { name: 'Starting coin' }) as HTMLInputElement).value).toBe('100');
-    await waitFor(() => expect(coin()).toBe('Average'));
+    await waitFor(() => expect(coin()).toBe(''));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect(tam().creation).toMatchObject({ startingMoney: 100, moneyTouched: false, gearDone: true });
@@ -578,7 +607,7 @@ describe('Gear (cr-14)', () => {
     await pick(user, 'Mud kit');
     await waitFor(() => expect(hint()).toContain('2 kits, 1 allowed'));
     expect(screen.getByRole('status', { name: 'Step status' }).querySelector('.warning-sign')).not.toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Pick Mud kit' }).getAttribute('aria-checked')).toBe('true');
+    expect(pickOf('Mud kit').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('button', { name: 'Next' }).className).not.toContain('button-primary');
     await next(user);
     expect((await screen.findAllByText('2 kits, 1 allowed. Your GM sees it when you send.')).length).toBeGreaterThan(0);
@@ -851,7 +880,7 @@ describe('Gear (cr-14)', () => {
     expect(mineNames()).toEqual([]);
     expect(coin()).toBe('100 rolled');
     expect(screen.queryByText(/^Took Warden's kit/)).toBeNull();
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).not.toBe('true');
+    expect(pickOf("Warden's kit").getAttribute('aria-checked')).not.toBe('true');
   });
 
   // Purpose (#1986, case 8): two things bought while the line was dead are told in one message with what is back in all.
@@ -1007,7 +1036,7 @@ describe('Gear (cr-14)', () => {
     await next(user);
     await screen.findByRole('heading', { name: 'Gear' });
     await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
-    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(pickOf("Warden's kit").getAttribute('aria-checked')).toBe('true');
     await allDone();
     expect(mineNames()).toEqual(KIT);
   });
@@ -1047,9 +1076,9 @@ describe('Gear (cr-14)', () => {
     await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
     await user.click(await screen.findByRole('radio', { name: 'In hand' }));
     const go = hold('any read');
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     expect(shopLeft()).toBe('99 gp to spend');
-    await user.click(screen.getByRole('button', { name: '‹ Gear' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Gear'}));
     await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
     await screen.findByRole('heading', { name: 'Who they are' });
     go();
@@ -1080,8 +1109,8 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toWarnedDart(user);
     const go = hold('any read');
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
-    await user.click(screen.getByRole('button', { name: 'One more' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
+    await user.click(screen.getByRole('button', { name: 'More how many'}));
     go();
     await user.click(within(await screen.findByRole('dialog', { name: 'Put on Eel dart?' })).getByRole('button', { name: 'Do it anyway' }));
     await waitFor(() => expect(tam().creation).toMatchObject({ spentBase: 10, bought: [{ label: 'Eel dart' }] }));
@@ -1095,16 +1124,16 @@ describe('Gear (cr-14)', () => {
     const user = openApp();
     await toWarnedDart(user);
     const go = hold('any read');
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
-    await user.click(screen.getByRole('button', { name: '‹ Back to the list' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
+    await user.click(screen.getByRole('button', { name: 'Back to the list'}));
     await user.clear(screen.getByLabelText('Search items'));
     await user.type(screen.getByLabelText('Search items'), 'rations');
     await user.click(await screen.findByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    expect(screen.getByRole('button', { name: 'Buy 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Buy 1 / })).toBeTruthy();
     go();
     await new Promise((done) => setTimeout(done, 100));
     expect(screen.queryByRole('dialog', { name: 'Put on Eel dart?' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(mineNames()).toEqual(['Dry rations']));
   });
 
@@ -1146,7 +1175,7 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'Buy 1' }));
+    await user.click(await screen.findByRole('button', { name: /^Buy 1 / }));
     expect(shopLeft()).toBe('83 gp to spend');
     // The second tap of a double tap on the card lands on the list under it: it buys nothing.
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
@@ -1184,14 +1213,14 @@ describe('Gear (cr-14)', () => {
     await user.click(await screen.findByRole('button', { name: /Adventuring gear/ }));
     const go = hold('save');
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(await screen.findByRole('button', { name: 'One more' }));
-    await user.click(screen.getByRole('button', { name: 'Buy 2' }));
+    await user.click(await screen.findByRole('button', { name: 'More how many'}));
+    await user.click(screen.getByRole('button', { name: 'Buy 2 Dry rations, 2 gp' }));
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
-    await user.click(screen.getByRole('button', { name: 'One more' }));
-    await user.click(screen.getByRole('button', { name: 'One more' }));
+    await user.click(screen.getByRole('button', { name: 'More how many'}));
+    await user.click(screen.getByRole('button', { name: 'More how many'}));
     go();
     await allDone();
-    await user.click(await screen.findByRole('button', { name: 'Buy 3' }));
+    await user.click(await screen.findByRole('button', { name: 'Buy 3 Dry rations, 3 gp' }));
     const labels = () => (tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label);
     await waitFor(() => expect(labels()).toEqual(['Dry rations ×2', 'Dry rations ×3']));
   });
@@ -1317,7 +1346,7 @@ describe('Gear (cr-14)', () => {
     await user.type(screen.getByLabelText('Search items'), 'eel dart');
     await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
     await user.click(await screen.findByRole('radio', { name: 'In hand' }));
-    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
     // Only the reads of the pack made once the dart is out of the hand fail.
@@ -1443,7 +1472,7 @@ describe('Gear (cr-14)', () => {
     await user.click(dialog().getByRole('checkbox', { name: 'Pick Eel hooks' }));
     await user.click(dialog().getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: "Dredger's kit" })).toBeNull());
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: "Pick Dredger's kit" }).getAttribute('aria-checked')).toBe('true'));
+    await waitFor(() => expect(pickOf("Dredger's kit").getAttribute('aria-checked')).toBe('true'));
     // What it gave, the rolled parts marked (final drafts D), and one Change.
     expect(screen.getByRole('button', { name: /^Dredger's kit/ }).closest('.pick-row')!.textContent).toContain('5 items: Reed rope, Waxed coat (rolled), Bog sling (rolled), Reed spear (rolled), Eel hooks (rolled)');
     expect(screen.getByRole('button', { name: "Change Dredger's kit" })).toBeTruthy();
@@ -1494,7 +1523,7 @@ describe('Gear (cr-14)', () => {
     await user.click(dialog().getByRole('button', { name: 'Close' }));
     expect((await screen.findAllByText("Dredger's kit put back")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/not taken/)).toBeNull();
-    expect(screen.getByRole('checkbox', { name: "Pick Dredger's kit" }).getAttribute('aria-checked')).toBe('false');
+    expect(pickOf("Dredger's kit").getAttribute('aria-checked')).toBe('false');
     expect(mineNames()).toEqual([]);
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
     expect(line()).toBe('Roll 2 of 3');
@@ -1545,11 +1574,11 @@ describe('Gear (cr-14)', () => {
     await user.click(dialog().getByRole('button', { name: 'Close' }));
     expect(group()).toBeTruthy();
     await user.click(dialog().getByRole('button', { name: 'Close' }));
-    expect(screen.getByRole('checkbox', { name: "Pick Dredger's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(pickOf("Dredger's kit").getAttribute('aria-checked')).toBe('true');
     // Picked ✓ takes it off (the kit's Pick still puts it back).
-    await user.click(screen.getByRole('checkbox', { name: "Pick Dredger's kit" }));
+    await user.click(pickOf("Dredger's kit"));
     await waitFor(() => expect(mineNames()).toEqual([]));
-    expect(screen.getByRole('checkbox', { name: "Pick Dredger's kit" }).getAttribute('aria-checked')).toBe('false');
+    expect(pickOf("Dredger's kit").getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('button', { name: "Change Dredger's kit" })).toBeNull();
   });
 
@@ -1642,7 +1671,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 3 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure');
+    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest not carrying treasure');
   });
 
   it("switched off with treasure: the faster move, Not carrying treasure, the GM's call, and what the rules suggest", async () => {
@@ -1654,7 +1683,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 5 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Not carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure');
+    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest carrying treasure');
   });
 
   it('with no switch set, the tally is as it was: the pack decides, and no why is said', async () => {

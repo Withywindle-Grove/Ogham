@@ -229,6 +229,14 @@ function modifierColumnsNotes(where, rules) {
   return notes;
 }
 
+/** The setting's alignments: the rules sets' `alignments` and a sheet field's alignment choices. */
+export function alignmentNames(file) {
+  return new Set([
+    ...entriesOf(file, 'rulesSets').flatMap((r) => (Array.isArray(r.alignments) ? r.alignments.filter(isText) : [])),
+    ...entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter((f) => isObject(f) && /align/i.test(String(f.key ?? '')) && Array.isArray(f.choices)).flatMap((f) => f.choices.filter(isText)) : [])),
+  ]);
+}
+
 /**
  * `alignmentBlurbs: { <alignment>: "one line" }` (Design's shape, 2026-11-05): each alignment row's one line on Who
  * they are, beside `alignmentNotes`' full text for its entry. Names a blurb that isn't text, and one keyed by a name
@@ -238,10 +246,7 @@ function alignmentBlurbsNotes(where, rules, file) {
   const blurbs = rules.alignmentBlurbs;
   if (blurbs === undefined) return [];
   if (!isObject(blurbs)) return [`${where}: alignmentBlurbs should be { <alignment>: "one line" }.`];
-  const names = new Set([
-    ...entriesOf(file, 'rulesSets').flatMap((r) => (Array.isArray(r.alignments) ? r.alignments.filter(isText) : [])),
-    ...entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter((f) => isObject(f) && /align/i.test(String(f.key ?? '')) && Array.isArray(f.choices)).flatMap((f) => f.choices.filter(isText)) : [])),
-  ]);
+  const names = alignmentNames(file);
   const notes = [];
   for (const [name, line] of Object.entries(blurbs)) {
     if (!isText(line)) notes.push(`${where}: alignmentBlurbs "${name}" should be one line of text.`);

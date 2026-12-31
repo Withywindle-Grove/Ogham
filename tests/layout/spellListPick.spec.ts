@@ -123,8 +123,10 @@ for (const size of SIZES)
       await toFirstSpells(page, 'Magic', true);
       const later = page.getByRole('group', { name: /^Marsh rites: 1 more by level 2/ });
       await expect(page.locator('.book-tap-table')).toHaveCount(2);
-      await page.getByRole('radio', { name: /Fog Hand/ }).first().click();
-      await later.getByRole('radio', { name: /Mend the Net/ }).click();
+      // On the row's number: on a phone the middle of a short row is the ⓘ after its name (#2404).
+      const onNumber = { position: { x: 20, y: 20 } };
+      await page.getByRole('radio', { name: /Fog Hand/ }).first().click(onNumber);
+      await later.getByRole('radio', { name: /Mend the Net/ }).click(onNumber);
       await expect(hint(page)).toHaveText(/^All picked: 2 yours/);
       await later.scrollIntoViewIfNeeded();
       await checked(page, `2379-later-rite-${size.name}-${scheme}`);

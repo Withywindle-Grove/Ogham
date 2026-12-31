@@ -571,7 +571,8 @@ describe('guided creation walks the same steps forward and back (fix-adjust-scor
     await backTo(user, 'Kindred');
     await onTo(user, { kindred: 'Stone kin', until: () => heading() === 'Gear' });
     const toastOf = (words: RegExp) => [...document.querySelectorAll('.toast')].find((t) => words.test(t.textContent ?? ''));
-    const changed = toastOf(/^Race changed/);
+    // In the step's own word (#2397).
+    const changed = toastOf(/^Kindred changed/);
     expect(changed).toBeTruthy();
     await user.click(within(changed as HTMLElement).getByRole('button', { name: 'Undo' }));
     await settle();

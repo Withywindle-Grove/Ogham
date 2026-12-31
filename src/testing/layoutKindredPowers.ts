@@ -1,7 +1,8 @@
 // The powers a kindred gives, for the layout checks (07 `races[].firstSpells`), with &kindred=… beside
 // &magic=1&embers=none&magicTab=1: `held`, a fighter with no magic of its own whose kindred gave it one power; `owed`, the
 // same fighter with none picked yet, approved, so that only the GM may pick; `pick`, the same with First spells left for
-// later, so that its player may; `messy`, two held, one with a long name and a long limit, one with a word that cannot
+// later, so that its player may; `caster`, the same for a class that casts from a book: one spell given, two of
+// fourteen to pick; `messy`, two held, one with a long name and a long limit, one with a word that cannot
 // break. With &powers=… too, the class's own powers stand first. Every word is invented.
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -27,7 +28,7 @@ export function addKindredPowers(world: FakeWorld, flag: string, wren: Record<st
   push('table', 'bog-knack-roll', 'Random bog knack', { gmOnly: false, die: 'd2', columns: ['d2', 'Bog knack'], rows: drawn.map((d, i) => ({ min: i + 1, max: i + 1, result: d.name, spells: [idOf(d.name)] })) });
   push('race', 'bog-knack-folk', 'Bog folk', { firstSpells: { rollTable: 'bog-knack-roll' } });
   wren.race_ref = 'bog-knack-folk';
-  const held = flag === 'owed' || flag === 'pick' ? [] : flag === 'messy' ? drawn : drawn.slice(0, 1);
+  const held = flag === 'owed' || flag === 'pick' || flag === 'caster' ? [] : flag === 'messy' ? drawn : drawn.slice(0, 1);
   const own = new URLSearchParams(window.location.search).get('powers') ? (wren.spell_book as string[]) : [];
   if (own.length === 0) {
     const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting?: unknown; progression: Record<string, unknown>[] };
@@ -35,6 +36,13 @@ export function addKindredPowers(world: FakeWorld, flag: string, wren: Record<st
     warden.progression = warden.progression.map((row) => ({ ...row, spellSlots: [] }));
     Object.assign(world.tables.character_play.find((r) => r.actor_id === wren.id)!, { prepared: [], chosen: null, spells_cast: {}, pins: held.slice(0, 1).map((d) => ({ kind: 'spell', key: idOf(d.name) })) });
   }
-  if (flag === 'pick') wren.creation = { ...(wren.creation as Record<string, unknown> | null), toFinish: ['spells'] };
+  if (flag === 'pick' || flag === 'caster') wren.creation = { ...(wren.creation as Record<string, unknown> | null), toFinish: ['spells'] };
+  if (flag === 'caster') {
+    const names = ['Ash whisper', 'Bell in the fog', 'Cold lantern', 'Drowsy reeds', 'Ember in the palm', 'Fen light', 'Grey veil', 'Heron’s patience', 'Ink that hides', 'Lantern for the drowned and the long forgotten', 'Mire step', 'Quiet water', 'Rust the lock', 'Salt circle'];
+    for (const name of names) push('spell', idOf(name), name, { notes: 'The lamp answers, once.' });
+    push('spellList', 'kp-lamp-lore', 'Lamp lore', { levels: [{ level: 1, spells: names.map(idOf) }] });
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as Record<string, unknown>;
+    warden.spellcasting = { listId: 'kp-lamp-lore', type: 'book', castingType: 'arcane', firstSpells: { given: [idOf('Fen light')], choose: 2 } };
+  }
   wren.spell_book = [...own, ...held.map((d) => idOf(d.name))];
 }

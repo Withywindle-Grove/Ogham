@@ -12,6 +12,7 @@ import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFaci
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
+import { faceCategory } from '../modules/inventory/playerFace.ts';
 import { figuresWithBonus } from '../modules/inventory/lineItem.ts';
 import { weatherIconWord } from '../modules/expedition/modes.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
@@ -29,7 +30,7 @@ import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, 
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
-import { entryInPlay } from './fakeDb/entriesInPlay.ts';
+import { entryInPlay, entryByOldId } from './fakeDb/entriesInPlay.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
@@ -45,9 +46,9 @@ import { itemTable } from './fakeDb/itemTable.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, keepTrueCategory, keptTrueCategories, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
-import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { oldIdsIn, oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
@@ -982,9 +983,9 @@ export function createFakeDb(): FakeWorld {
       const keep = new Set(entries.map((e) => `${String(e.kind)}/${String(e.pack_entry_id)}`));
       // Like the database (#316): an entry the file leaves out that the app names in meta.keep stays, marked removed.
       const spared = new Set((Array.isArray(meta.keep) ? (meta.keep as Row[]) : []).map((k) => `${String(k.kind)}/${String(k.pack_entry_id)}`));
-      tables.library_entries = tables.library_entries.filter(
-        (e) => e.pack_id !== packId || keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`) || spared.has(`${String(e.kind)}/${String(e.pack_entry_id)}`),
-      );
+      const stays = (e: Row) => e.pack_id !== packId || keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`) || spared.has(`${String(e.kind)}/${String(e.pack_entry_id)}`);
+      for (const e of tables.library_entries) if (!stays(e)) keepTrueCategory(tables, e);
+      tables.library_entries = tables.library_entries.filter(stays);
       for (const e of tables.library_entries) {
         if (e.pack_id === packId && !keep.has(`${String(e.kind)}/${String(e.pack_entry_id)}`)) e.removed = true;
       }
@@ -1001,6 +1002,7 @@ export function createFakeDb(): FakeWorld {
       const removed = restored.has(`${String(e.kind)}/${String(e.pack_entry_id)}`);
       const found = tables.library_entries.find((x) => x.pack_id === packId && x.kind === e.kind && x.pack_entry_id === e.pack_entry_id);
       if (found) {
+        keepTrueCategory(tables, found, e.data);
         Object.assign(found, { name: e.name, data: e.data, removed });
         splitHidden(found, true);
       } else {
@@ -4236,19 +4238,26 @@ export function createFakeDb(): FakeWorld {
   // Like private.item_open_in (…_dec_hd2_ways_on_read.sql): the campaign has opened the item to its players: known to
   // the party, for sale by its readable part, listed in a starting kit, or named as a patron's holy garb.
   // mirrors: private.item_open_in from 20261111190000_dec_hd2_ways_on_read.sql
+  // mirrors: private.item_in_kit from 20270102001390_batch3_old_ids_and_camps.sql
+  // mirrors: private.item_in_patron_garb from 20270102001390_batch3_old_ids_and_camps.sql
   const itemOpenIn = (campaign: unknown, item: string): boolean => {
     if (tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === item)) return true;
     const winner = winningItem(campaign, item) ?? winningItem(campaign, item, true);
     if (winner && entryForSale((winner.data ?? {}) as Row)) return true;
     const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((v): v is Row => typeof v === 'object' && v !== null) : []);
-    const names = (value: unknown) => rows(value).some((v) => v.itemId === item);
-    return tables.library_entries
-      .filter((e) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id))
-      .some((e) => {
+    const attached = tables.library_entries.filter((e) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id));
+    const named = (id: string) =>
+      attached.some((e) => {
         const data = (e.data ?? {}) as Row;
+        const names = (value: unknown) => rows(value).some((v) => v.itemId === id);
         if (e.kind === 'startingKit') return names(data.items) || rows(data.rolls).some((roll) => rows(roll.rows).some((row) => names(row.items)));
-        return e.kind === 'patron' && rows(data.holyGarb).some((garb) => Array.isArray(garb.itemIds) && garb.itemIds.includes(item));
+        return e.kind === 'patron' && rows(data.holyGarb).some((garb) => Array.isArray(garb.itemIds) && garb.itemIds.includes(id));
       });
+    if (named(item)) return true;
+    // By an old id that is the item's alone now (#1858), and that no copy of it keeps for the GM.
+    const copies = attached.filter((e) => e.kind === 'item' && !e.removed && e.pack_entry_id === item);
+    const kept = copies.flatMap((e) => oldIdsIn(tables.library_entry_secrets.find((x) => x.id === e.id)?.data));
+    return copies.flatMap((e) => oldIdsIn(e.data)).some((old) => old !== item && !kept.includes(old) && named(old) && entryByOldId(tables, campaign, 'item', old) === item);
   };
   // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
   // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
@@ -4885,19 +4894,22 @@ export function createFakeDb(): FakeWorld {
   // Like private.face_category, private.line_true_category and private.shown_category (MG-4 ⚑ 1, #1034;
   // …_pack10b_1034_1033_category_and_sent_back_word.sql): while "magic" is hidden a line carries its category's face
   // ("magic-ring" → "ring"); its true category is its entry's when the line carries that category's face.
-  // mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
-  // mirrors: private.line_true_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql behind: #1550
-  // mirrors: private.shown_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
+  // A line whose entry is gone, or is in another category now, reads the category kept for it (#1550).
+  // mirrors: private.face_category from 20270102001380_batch1_2669_1636_unidentified_items.sql
+  // mirrors: private.line_true_category from 20270102001380_batch1_2669_1636_unidentified_items.sql
+  // mirrors: private.shown_category from 20270102001380_batch1_2669_1636_unidentified_items.sql
   // Send back's words (MG-3 #1033, B1; private.sent_back_words): kept apart from the line and its log lines.
   const sentBackWords: { event_id: unknown; campaign_id: unknown; owner_user_id: unknown; word: string }[] = [];
-  const faceCategory = (category: string) => category.split('-').filter((w) => w !== '' && w !== 'magic').join('-');
   const wholeOfEntry = (entry: Row | undefined): Row | null =>
     entry ? { ...((entry.data as Row) ?? {}), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) } : null;
   const trueCategoryOf = (l: Row): string => {
     const own = String(l.category ?? '');
     const theirs = wholeOfEntry(entryOfLine(l))?.category;
     const entryCategory = typeof theirs === 'string' ? theirs.slice(0, 60) : null;
-    return entryCategory !== null && entryCategory !== own && faceCategory(entryCategory) === own ? entryCategory : own;
+    const details = isObject(l.item_data) ? l.item_data : {};
+    const wearsFaceOf = (category: string) => faceCategory(category) === own || faceCategory(category, details) === own;
+    if (entryCategory !== null && (entryCategory === own || wearsFaceOf(entryCategory))) return entryCategory;
+    return keptTrueCategories(tables).find((k) => k.pack_id === l.source_pack_id && k.pack_entry_id === l.source_entry_id && k.category !== own && wearsFaceOf(k.category))?.category ?? own;
   };
   const lineFacts = (line: Row, whole: Row | null) =>
     hiddenFacts(
@@ -4906,7 +4918,7 @@ export function createFakeDb(): FakeWorld {
     ).map((f) => f.id as string);
   /** The category the line's copy carries after a change (column and copy alike): the face's while "magic" stays hidden. */
   const shownCategory = (data: Row, trueCategory: string, left: string[]): string => {
-    const category = left.includes('magic') ? faceCategory(trueCategory) : trueCategory;
+    const category = left.includes('magic') ? faceCategory(trueCategory, data) : trueCategory;
     if ('category' in data) data.category = category;
     return category;
   };
@@ -5828,7 +5840,7 @@ export function createFakeDb(): FakeWorld {
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); one that the app draws neither, nor that it was found (#1863); `fresh`:
     // when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20270102001070_maps_1590_1619_1863.sql
+    // mirrors: public.level_for_players from 20270102001350_maps_2619_border_doors.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
@@ -7750,7 +7762,7 @@ export function createFakeDb(): FakeWorld {
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
     // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
-    // mirrors: private.library_read from 20270102000580_text_2505_setting_keeps_marks.sql
+    // mirrors: private.library_read from 20270102001380_batch1_2669_1636_unidentified_items.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
@@ -8363,7 +8375,11 @@ export function createFakeDb(): FakeWorld {
           unread.push(...((await read(messagesRead().is('read_at', null).eq('from_gm', fromGm).order('created_at', { ascending: false }).limit(500))) as Row[]));
         }
         parts.messages = [...newest, ...unread.filter((m) => !newest.some((n) => n.id === m.id))].sort((a, b) => (String(a.created_at) < String(b.created_at) ? -1 : 1));
-        parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
+        // Only the columns the real part sends (private.scene_part_actors): a stand-in row is whole, whatever is selected,
+        // so a reader that wants one more column (the portrait) would pass here and fail on the real database.
+        const actorColumns = ['id', 'campaign_id', 'name', 'kind', 'owner_type', 'owner_user_id', 'approval', 'status'];
+        const actorRows = (await read(db.from('actors').select(actorColumns.join(', ')).eq('campaign_id', id).order('name'))) as Row[];
+        parts.actors = actorRows.map((row) => Object.fromEntries(actorColumns.map((column) => [column, row[column]])));
         parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
         const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
         parts.inventory_lines = lines;
@@ -9885,6 +9901,7 @@ class Query implements PromiseLike<Result> {
     }
     if (this.deleting && this.table === 'library_entries') {
       const gone = new Set(rows.map((row) => row.id));
+      for (const row of rows) keepTrueCategory(this.tables, row);
       this.tables.library_entries = this.tables.library_entries.filter((row) => !gone.has(row.id));
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
@@ -9906,6 +9923,7 @@ class Query implements PromiseLike<Result> {
       const gone = new Set(rows.map((row) => row.id));
       const links = new Set(this.tables.campaign_packs.filter((row) => gone.has(row.pack_id)).map((row) => row.id));
       this.tables.packs = this.tables.packs.filter((row) => !gone.has(row.id));
+      for (const row of this.tables.library_entries) if (gone.has(row.pack_id)) keepTrueCategory(this.tables, row);
       this.tables.library_entries = this.tables.library_entries.filter((row) => !gone.has(row.pack_id));
       this.tables.campaign_packs = this.tables.campaign_packs.filter((row) => !gone.has(row.pack_id));
       this.tables.campaign_pack_secrets = this.tables.campaign_pack_secrets.filter((row) => !links.has(row.id));
@@ -10099,6 +10117,7 @@ class Query implements PromiseLike<Result> {
         const handedOn = this.table === 'inventory_lines' && (('actor_id' in this.patch && this.patch.actor_id !== row.actor_id) || ('location_id' in this.patch && this.patch.location_id !== row.location_id));
         const sending = this.table === 'actors' && row.approval === 'draft' && this.patch.approval === 'pending';
         const wasRow = { ...row };
+        if (this.table === 'library_entries' && 'data' in this.patch) keepTrueCategory(this.tables, row, this.patch.data);
         Object.assign(row, this.patch, this.table === 'actors' ? { updated_at: newStamp() } : {});
         if (this.table === 'inventory_lines') Object.assign(row, this.storedLine(row, wasRow));
         // Like the database: a draft sent joins at once when the campaign says so (ruled 2026-10-26).
