@@ -4,7 +4,7 @@
 // the two while it waits for the other (private.record_load_tier, private.refresh_load_tier_on_treasure,
 // private.settle_campaign_tiers; supabase/migrations/…_db_2183_tick_before_load.sql).
 // TEST project or CI's local database; invented names, coins and load rules.
-//   Purpose (each with no deadlock counted by the database, which can stop a load and tell neither request):
+//   Purpose (each with no deadlock counted by the database):
 //   1. A split of Wren's stack that waits at Wren's load, and a give from Ash to Wren that comes there after it, both go
 //      through, and both characters' load words are right.
 //   2. Two things handed over at once, one each way, leave the right load words on both characters.
@@ -12,9 +12,7 @@
 //   4. A change of the campaign's load rules and the delete of a character at the same moment both go through, and every
 //      character left has its new load words.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { holdWhile, tagged } from './sendTwice.ts';
-import { runSql } from './sqlQuery.mjs';
-import { sqlTarget } from './sqlTarget.ts';
+import { deadlocks, holdWhile, tagged } from './sendTwice.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -62,10 +60,6 @@ const split =
     as(world.playerA, 'inventory.split').rpc('split_inventory_line', { line, how_many: 5 });
 const stacksOf = async (name: string) =>
   (must(await world.admin.from('inventory_lines').select('qty').eq('actor_id', world.wrenId).eq('name', name)) as { qty: number }[]).map((l) => l.qty).sort((a, b) => a - b);
-
-/** How many deadlocks the database has counted: one that stops a load reaches no answer (private.settle_load_tier). */
-const deadlocks = () =>
-  (JSON.parse(runSql(sqlTarget(), 'select deadlocks::int as n from pg_stat_database where datname = current_database()')) as { n: number }[])[0]!.n;
 
 /**
  * Two requests that come to one row, `meeting`, in this order: another session holds the row until both wait, and one

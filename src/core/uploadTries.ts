@@ -1,9 +1,10 @@
 // A picture sent to Storage is tried again when it was lost on the way (ticket #2015): on 23 Dec 2026 a few pictures of
 // an import were lost, different ones each time. The one loss measured (TEST, WebKit on Windows): the browser sent on a
 // connection it already had open, had to send the picture again, and could not wind its body back to do so. Each try
-// here is a whole new request with a new body. Only for a send that is safe to repeat (`upsert`, the same file at the
-// same place). A refusal (not yours, wrong type, too large) is never sent again: it would be refused again. The waits
-// grow, since a busy server or a rate limit needs a pause, and a try at once only adds to the load.
+// here is a whole new request with a new body. Only for a send that is safe to repeat: `upsert`, the same file at the
+// same place; and the save of a pack, whose request the database knows again (#2206). A refusal (not yours, wrong type,
+// too large) is never sent again: it would be refused again. The waits grow, since a busy server or a rate limit needs a
+// pause, and a try at once only adds to the load.
 //
 // The storage client can't cancel an upload, so one past its limit is left to itself while the next is sent. Should
 // both land, they hold the same picture at the same place.
@@ -49,12 +50,15 @@ export function worthAnotherTry(error: SendError): boolean {
   return status >= 500 || [408, 409, 423, 429].includes(status);
 }
 
-/** Sends until it is in, is refused, or has had its tries. Gives back the last error, or null when it is in. */
-export async function sendWithTries<E extends SendError>(send: () => Promise<{ error: E | null }>, bytes: number, options: UploadTriesOptions = {}): Promise<E | SendError | null> {
+/**
+ * Sends until it is in, is refused, or has had its tries. Gives back the last error, or null when it is in. `bytes` sets
+ * each send's time limit; null, none: a send that is only slow is waited for, and never has a second one beside it.
+ */
+export async function sendWithTries<E extends SendError>(send: () => Promise<{ error: E | null }>, bytes: number | null, options: UploadTriesOptions = {}): Promise<E | SendError | null> {
   const { waits = WAITS, wait = sleep, online = isOnline } = options;
   let slow = 0;
   for (let attempt = 0; ; attempt += 1) {
-    const error = await inTime(send, uploadLimit(bytes));
+    const error = await inTime(send, bytes === null ? null : uploadLimit(bytes));
     if (error === null) return null;
     if (error === TOO_SLOW) slow += 1;
     const pause = waits[attempt];
@@ -65,11 +69,11 @@ export async function sendWithTries<E extends SendError>(send: () => Promise<{ e
 
 const TOO_SLOW: SendError = { message: 'The upload took too long.' };
 
-/** One send's error, or `TOO_SLOW` once its limit has passed; a send that throws gave no answer. */
-async function inTime<E extends SendError>(send: () => Promise<{ error: E | null }>, limit: number): Promise<E | SendError | null> {
+/** One send's error, or `TOO_SLOW` once its limit, if it has one, has passed; a send that throws gave no answer. */
+async function inTime<E extends SendError>(send: () => Promise<{ error: E | null }>, limit: number | null): Promise<E | SendError | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<SendError>((done) => {
-    timer = setTimeout(() => done(TOO_SLOW), limit);
+    if (limit !== null) timer = setTimeout(() => done(TOO_SLOW), limit);
   });
   try {
     return await Promise.race([send().then((sent) => sent.error), late]);

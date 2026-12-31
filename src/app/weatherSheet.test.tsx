@@ -144,6 +144,21 @@ describe('the Weather sheet (S10)', () => {
     expect(s.getAllByRole('radio', { checked: true }).map((row) => row.textContent)).toEqual([expect.stringContaining('Drizzle')]);
   });
 
+  // Purpose: a weather whose row holds no table's id reads the same to the GM: Change weather opens the table it came from,
+  // its row marked, also where a special season is on; with no table like it, today's own table opens with none marked.
+  it("Change weather finds the table of a row that holds no table's id", async () => {
+    const kept = { ...drizzle, tableId: '-' };
+    const special = { seasons: [{ id: 'gloam', name: 'Gloam', weatherTableId: 'fen-sky', weatherFrom: null, encounterSwap: null, effects: null }], on: 'gloam' };
+    for (const [weather, more, marked] of [[kept, {}, ['Drizzle']], [kept, { special }, ['Drizzle']], [{ ...kept, result: 'Black rain' }, {}, []]] as const) {
+      const s = sheet(gm, view('in', { ...inDrizzle, weather, ...more }));
+      await userEvent.setup().click(s.getByRole('button', { name: 'Change weather' }));
+      expect(s.getAllByRole('radio')).toHaveLength(4);
+      expect(s.queryAllByRole('radio', { checked: true }).map((row) => row.textContent)).toEqual(marked.map((word) => expect.stringContaining(word)));
+      expect(s.queryByText(/isn't in your setting rules/)).toBeNull();
+      cleanup();
+    }
+  });
+
   // Purpose (#2432): the open book beside the row of seasons has the pack's words on each: when it starts, how long it lasts
   // and what it does; what the pack doesn't say is left out. A pack with no special season has no row and no book.
   it("the open book beside the seasons has the pack's words; without special seasons there is neither", async () => {

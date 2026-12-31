@@ -56,9 +56,10 @@ const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
 /**
  * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
  * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167). What
- * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is.
+ * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is. The starting coin
+ * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back.
  */
-const NO_UNDO: ReadonlySet<string> = new Set(['character.send', takeBackAdded.name]);
+const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', takeBackAdded.name]);
 
 /**
  * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
