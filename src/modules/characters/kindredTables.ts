@@ -221,8 +221,9 @@ export interface UsualPart {
 /**
  * A kindred's usual age, height or weight as the pack gives it (07 `races[].usual.<age|height|weight>`; Design's
  * answers 2026-11-06): `{ base, dice?, times?, unit }`, or `{ variants: [{ label, base, dice }], unit }`. `start` is where
- * the stepper starts (the first variant's base plus its dice's average, rounded to the step); `step` is what − and +
- * move by (age 1, or the formula's `times`; height 1 in; weight 5 lb).
+ * the stepper starts: the base plus its dice's average, or halfway between the variants' averages, never one variant's
+ * (Francis, 2026-12-30: a pack's rows by gender presume none), rounded to the step; `step` is what − and + move by
+ * (age 1, or the formula's `times`; height 1 in; weight 5 lb).
  */
 export interface Usual {
   unit: 'years' | 'in' | 'lb';
@@ -271,7 +272,9 @@ export function usualOf(race: { data: Record<string, unknown> } | null | undefin
   if (listed.length === 0 || listed.some((p) => p === null)) return null;
   const parts = listed as UsualPart[];
   const step = key === 'age' ? (parts[0]!.times ?? 1) : key === 'weight' ? 5 : 1;
-  const start = Math.max(step, Math.round(averageOf(parts[0]!) / step) * step);
+  const averages = parts.map(averageOf);
+  const middle = (Math.min(...averages) + Math.max(...averages)) / 2;
+  const start = Math.max(step, Math.round(middle / step) * step);
   return { unit: UNIT[key], parts, start, step };
 }
 
