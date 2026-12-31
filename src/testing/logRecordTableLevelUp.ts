@@ -28,6 +28,10 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('xp.give', 'actors', 'actor-wren', { classes: [{ xp: 1000 }] }, { classes: [{ xp: 1250 }] }, fiat)),
   row('level.give', playerReads, 'Priya gave Sedge level 3.',
     event('level.give', 'given_levels', 'given-1', null, { actor_id: 'actor-sedge', level: 3 }, fiat)),
+
+  // A roll for a level taken before (#2569).
+  row('level.rollEarlier', playerReads, 'Wren made the roll for level 2.',
+    event('level.rollEarlier', 'earlier_rolls', 'earlier-1', null, { actor_id: 'actor-wren', kind: 'growth', level: 2 })),
 ];
 
 /**

@@ -1,6 +1,6 @@
 // The log's words for the level-up loop's commands, each the command's own sentence (CLAUDE.md, a new command; LW2):
 // level.give and level.confirm (LU9, LU12b), and the Undo of a level (75-F2; review of #1049, nit 7); training.ask,
-// training.allow, training.notYet and the mentor commands (#1353, from #834). A log line of a change keeps only the
+// training.allow, training.notYet and the mentor commands (#1353, from #834); level.rollEarlier (#2569). A log line of a change keeps only the
 // values that changed, so a name or a level is said only where the line holds it (an insert holds the whole row).
 import type { LogEntry, LogNames, LogSentence } from '../../core/events.ts';
 
@@ -36,6 +36,22 @@ export const confirmLevelWords: LogSentence = (entry, { names, named }) => {
 export const confirmLevelUndoWords: LogSentence = (entry, { names, by, named }) => {
   const back = entry.events.find((e) => e.targetTable === 'level_ups' && e.after?.undone === true)?.after;
   return back && typeof back.level === 'number' ? by(`undid a level: ${named(names.characters, back.actor_id, 'a character')} is back at level ${back.level - 1}`) : null;
+};
+
+/**
+ * level.rollEarlier (#2569): "Wren made the roll for level 2."; what it gave stands under it (LogView's line). A reader
+ * who gets the character's change alone, without the roll's record, reads no level.
+ */
+export const rollEarlierWords: LogSentence = (entry, { names, named }) => {
+  const made = entry.events.find((e) => e.targetTable === 'earlier_rolls' && e.after && !e.before)?.after;
+  if (!made) return `${named(names.characters, entry.main.targetId, 'A character')} made a roll for an earlier level.`;
+  return `${named(names.characters, made.actor_id, 'A character')} made the roll for level ${String(made.level)}.`;
+};
+
+/** Its Undo: "You undid a roll: Wren has the roll for level 2 to make again." */
+export const rollEarlierUndoWords: LogSentence = (entry, { names, by, named }) => {
+  const back = entry.events.find((e) => e.targetTable === 'earlier_rolls' && e.after?.undone === true)?.after;
+  return back && typeof back.level === 'number' ? by(`undid a roll: ${named(names.characters, back.actor_id, 'a character')} has the roll for level ${back.level} to make again`) : null;
 };
 
 /** training.ask: "Priya asked for Wren’s training for level 4, with Dame Orrin." (or ", alone") */

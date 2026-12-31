@@ -1208,7 +1208,6 @@ export function StartingGear({
               label="Starting coin"
               text={moneyShown}
               touched={!isUsual || usual === null}
-              unsaid
               untouchedLine={spentWords}
               caption={moneyNow === null ? 'Type what you rolled.' : `${moneyNow} rolled${spentWords ? `, ${spentWords}` : ''}`}
               onChange={setCoin}

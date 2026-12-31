@@ -116,7 +116,8 @@ const PLACES: Place[] = [
   {
     name: 'split',
     infos: 2,
-    open: async (page) => (await shareSheet(page)).getByRole('table', { name: 'The split' }),
+    // Its heading stands over the table since #2515, so the column that holds both is the picture's middle.
+    open: async (page) => (await shareSheet(page)).locator('.share-xp__right'),
     also: async (page) => {
       // The capped ⓘ lies over the row's one tap, and the row still opens where the XP comes from.
       const split = page.getByRole('table', { name: 'The split' });

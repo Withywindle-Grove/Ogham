@@ -15,6 +15,7 @@ import { ROLL_FOR_WEATHER, type Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { useAccentTaken } from './accentTurn.tsx';
 import { ElectCaller, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -184,18 +185,20 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
   const [reading, setReading] = useState(false);
   const session = useGmScenePage()?.now?.session ?? null;
   const mover = useSceneMover();
+  // A card on the page has the one main color (std-26).
+  const taken = useAccentTaken();
   const small = (icon: 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'campfire') => <Icon name={icon} size={TILE_ICON} />;
   return (
     <div className="scene-page__tiles">
       <RaisedTiles label="Where to">
         <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} tone="rules" word="Rules" open={open} onClick={() => setOpen((on) => !on)} />
         {session ? (
-          <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
+          <RaisedTile look={taken ? 'quiet' : 'accent'} wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
         ) : (
           <>
             {step !== null && <RaisedTile icon={small('hourglass')} tone="time" word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
             <RaisedTile
-              look={accent ? 'accent' : 'quiet'}
+              look={accent && !taken ? 'accent' : 'quiet'}
               wide={step === null}
               icon={<StepIcon name="travel" size={TILE_ICON} />}
               word={step !== null && noPlace ? 'Set place' : 'Move on'}

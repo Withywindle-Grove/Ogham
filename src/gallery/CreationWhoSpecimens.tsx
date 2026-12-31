@@ -64,7 +64,6 @@ function HpField({ id, rule, start, heading = true }: { id: string; rule: HpRoll
           touched={touched}
           caption={hpWorkedLine(text, rule)}
           untouchedLine={hpAverageLine(average, rule)}
-          unsaid
           onChange={setHp}
           onStep={(by) => setHp(String((Number(text) || average) + by))}
         />

@@ -69,7 +69,8 @@ for (const size of [
       test('1. failed: says so, the reason, what to do, Try again the one accent', async ({ page }) => {
         await importIt(page, '&importFails=1', await zip('1'));
         const card = page.locator('.import-card');
-        await expect(card.getByRole('heading', { name: 'The Sunken Mill may not be imported.' })).toBeVisible();
+        // The app sends it three times more first, after 1, 3 and 9 seconds (#2206).
+        await expect(card.getByRole('heading', { name: 'The Sunken Mill may not be imported.' })).toBeVisible({ timeout: 20_000 });
         await expect(card.getByText('Check your connection. Look in your library before you try again.')).toBeVisible();
         await expect(card.locator('.import-card__line').first()).toHaveText("Couldn't save the setting rules.");
         await atTop(page);

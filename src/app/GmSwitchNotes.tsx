@@ -1,7 +1,8 @@
 // The GM's note on a player who asks to play another character during an adventure (PLT12, #1847; page 99, 99-G4 and, on a
 // phone, 99-H2, approved 2026-12-22): one tile a request among the GM's notices, with Yes and No beside the words, on a
 // phone under them, and no ✕: it goes with the answer, or when its player takes it back or the expedition ends. Both
-// answers have Undo in the toast. No other player reads a request (hard rule 5: the database's own rule).
+// answers have Undo in the toast, and both are plain: a choice between two answers has no main button (std-26; Francis,
+// 2026-12-30). No other player reads a request (hard rule 5: the database's own rule).
 import { useCallback } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Player } from '../core/gmCampaign.ts';
@@ -70,7 +71,7 @@ export function GmSwitchNotes({ db, user, campaignId, active, players }: { db: D
       onTap: null,
       [phone ? 'below' : 'side']: (
         <div className="switch-note__answers">
-          <button type="button" className="button-primary" aria-label={`Yes: ${words}`} onClick={() => void answer(request, true, who, asked)}>
+          <button type="button" className="button-secondary" aria-label={`Yes: ${words}`} onClick={() => void answer(request, true, who, asked)}>
             Yes
           </button>
           <button type="button" className="button-secondary" aria-label={`No: ${words}`} onClick={() => void answer(request, false, who, asked)}>

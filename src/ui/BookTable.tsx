@@ -19,6 +19,7 @@ export function BookTable({
   wordsColumn,
   titleStart = false,
   bar = true,
+  tile = false,
   stack,
   className,
 }: {
@@ -44,6 +45,12 @@ export function BookTable({
   /** Off: no title bar drawn (the title still names the table for a screen reader): the stock table's folds (TW8). */
   bar?: boolean;
   /**
+   * Variant "tile" (the standard look, std-15; #2515): the table stands on a raised white tile under its page's own
+   * heading (`SectionHeading`), with no bar: thin lines, none under the last row, no shaded rows, the last column at the
+   * right.
+   */
+  tile?: boolean;
+  /**
    * Variant "stacked" (TW8k, ap-13): in a narrow box each row stacks, the first cell on its own line and the others on
    * the line under it, the heads the same way; each column's class (`stack[m]`) lets the caller place it on that line.
    */
@@ -57,9 +64,9 @@ export function BookTable({
     // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
     // The roles are written out: a table that stacks on a phone is laid out as a grid, and a browser may then stop
     // reading it as a table (#2477).
-    <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
+    <div className={['book-table__box', stack ? 'book-table__box--stack' : '', tile ? 'book-table__box--tile tile-surface' : ''].filter(Boolean).join(' ')} role="region" aria-label={title} tabIndex={0}>
       <table role="table" className={tableClass}>
-        <caption role="caption" className={bar ? undefined : 'visually-hidden'}>
+        <caption role="caption" className={bar && !tile ? undefined : 'visually-hidden'}>
           <WithInfo info={titleInfo}>{title}</WithInfo>
         </caption>
         {/* A table a pack gives no heads has no head row. */}

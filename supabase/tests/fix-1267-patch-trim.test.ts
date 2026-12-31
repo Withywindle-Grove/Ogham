@@ -14,15 +14,18 @@
 //   6. As a player, allowed: the stored line of a patch on an open part, of the homebrew or of a pack's update; and no
 //      line's words change.
 //   7. The campaign that uses such a patch, and no other, is told to fetch its copy again.
+//   8. The sheet that the GM prints, and the one a player prints, is worked out from the patches that a player reads, and
+//      from no other.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { attachPack, loadCampaignEntries, loadKnownItems } from '../../src/modules/library/campaignPacks.ts';
 import { saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../src/modules/library/packFile.ts';
+import { entriesAsPlayersRead } from '../../src/modules/library/playersEntries.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -134,6 +137,15 @@ const throughLibrary = async (person: Person) =>
     .filter((row) => row.kind === 'patch' && row.pack_id === packId)
     .map((row) => row.pack_entry_id)
     .sort();
+/** The patches a person's printed sheet is worked out from: the app's own rule, over all that this person reads. */
+const onThePaper = async (person: Person) => {
+  const [db, asPlayer] = [asDb(person), person !== world.gm];
+  const [entries, known] = [await loadCampaignEntries(db, world.campaignId, undefined, async () => {}, asPlayer), await loadKnownItems(db, world.campaignId)];
+  return entriesAsPlayersRead(entries!, known!, asPlayer)
+    .filter((e) => e.kind === 'patch' && e.packId === packId)
+    .map((e) => e.packEntryId)
+    .sort();
+};
 const updateLines = async (person: Person) =>
   JSON.stringify(must(await person.db.from('events').select('before, after').eq('campaign_id', world.campaignId).eq('type', 'library.update')));
 
@@ -206,6 +218,12 @@ describe('a patch is judged by its words as the app reads them (#1267)', () => {
     // Purposes 1 and 3.
     expect(await patchesReadBy(world.playerA)).toEqual(idsOf(OPEN));
     expect(await throughLibrary(world.playerA)).toEqual(idsOf(OPEN));
+  });
+
+  it("the GM's printed sheet and a player's are worked out from the patches that a player reads", async () => {
+    // Purpose 8.
+    expect(await onThePaper(world.gm)).toEqual(idsOf(OPEN));
+    expect(await onThePaper(world.playerA)).toEqual(idsOf(OPEN));
   });
 
   it("a player's line of the pack's update names none of them", async () => {

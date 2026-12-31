@@ -70,7 +70,10 @@ const GEM = { id: 'bog-opal', name: 'Bog opal', category: 'gem', weightCoin: 1, 
 /** A condition for things: the coat has it, and each figure of its armour class counts it. */
 const HOLED = { id: 'holed', name: 'Holed', appliesTo: 'item', effects: { ac: -1 } };
 
-/** The fen setting with a sheet, a caster's slots, a treasure and a magic category, and four things that players are not sent. */
+/** A choice of the fen setting that is on from the start: a change under it is in play. */
+const IN_PLAY = 'fen-second-wind=on';
+
+/** The fen setting with a sheet, a caster's slots, a treasure and a magic category, and the things that players are not sent. */
 function printedPack(): ReadPack {
   const [rules] = fen.rulesSets;
   const witch = fen.classes.find(({ id }) => id === 'reed-witch')!;
@@ -94,7 +97,7 @@ function printedPack(): ReadPack {
         { ...witch, progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [REED_SENSE] },
       ],
       // A hidden trait: the GM's sheet shows it, and the player's does not.
-      races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'] } : race)),
+      races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'], byOption: { ...race.byOption, [IN_PLAY]: { category: 'stout' } } } : race)),
       xpTables: [{ id: 'witch-xp', name: 'Witch XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1200 }, { level: 3, xp: 2400 }, { level: 4, xp: 4800 }] }],
       images: [{ id: 'fen-front', name: 'Fen sheet, front', type: 'sheet', file: 'images/fen-front.png' }],
       fieldTemplates: [{ ...layout!, printed }],
@@ -103,6 +106,8 @@ function printedPack(): ReadPack {
       patches: [
         // It reaches a hidden part: players are not sent it.
         { id: 'bargain-mark', name: 'The bargain', match: { kind: 'race', ids: ['stone-kin'] }, change: { abilities: [{ name: HIDDEN_TRAIT, note: 'Twice the price for the heron king.' }] } },
+        // The same part, by a category that the kindred has only under the choice in play.
+        { id: 'stout-mark', name: 'The stout', byOption: IN_PLAY, match: { kind: 'race', category: 'stout' }, change: { abilities: [{ name: HIDDEN_TRAIT, note: 'Thrice the price for the heron king.' }] } },
         // It names an item that nobody has held.
         { id: 'crown-mark', name: 'The crown', match: { kind: 'item', ids: [CROWN.id] }, change: { weightCoin: 3 } },
         // Players are sent this one.
@@ -252,6 +257,8 @@ export const scenarios: Scenario[] = [
       });
       expect(player.unreached, `which database gives no answer (${ctx.side})`).toEqual([false, true]);
       if (!player.reads) throw new Error(`The player's device could not print (${ctx.side})`);
+      // Each read says who made it: only a player's own is taken as already without what is hidden.
+      expect([online.reads.asPlayer, player.reads.asPlayer, (await print(ctx, 'gm', made)).reads.asPlayer], `read as a player (${ctx.side})`).toEqual([true, true, false]);
       expect(printedCharacter(asItsPlayerReads(player.reads)), `the same words (${ctx.side})`).toEqual(online.character);
       const gm = await withNoConnection(ctx, 'gm', made, (copy) => {
         expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `no notes of a print on the GM's device (${ctx.side})`).toEqual([]);
@@ -339,7 +346,7 @@ export const scenarios: Scenario[] = [
           const entries = await loadCampaignEntries(db, campaignId, undefined, async () => {}, who !== 'gm');
           const known = await loadKnownItems(db, campaignId);
           if (!entries || !known) throw new Error(`${who} could not read the setting (${ctx.side})`);
-          return { entries, asPlayers: entriesAsPlayersRead(entries, known) };
+          return { entries, asPlayers: entriesAsPlayersRead(entries, known, who !== 'gm') };
         });
       const byId = (entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]) => Object.fromEntries(entries.map(({ kind, packEntryId, data }) => [`${kind} ${packEntryId}`, data]));
       const gm = await read('gm');

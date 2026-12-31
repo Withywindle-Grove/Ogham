@@ -1,13 +1,14 @@
 // The pack checker's notes for the level-up loop's shapes (spec level-up-loop, LU1; rulings lu-5 to lu-7, lu-12,
 // lu-14 to lu-19, lu-21, lu-23; 07, "Characters, XP and spells"): `xp.sources`, `xp.treasure.magical`, `xp.shares`,
 // `xp.excess`, `xp.maxOneLevelPerSession`, `levelUp.gates` (and the older `levelUp.when`, mapped), a person's
-// `mentor`, an ability's own `byLevel`, a trait list's `atLevels` without classes
+// `mentor`, the roll a class makes at each level (`spellcasting.runeRoll`) and its languages (`languagesAtLevels`;
+// #2569), an ability's own `byLevel`, a trait list's `atLevels` without classes
 // or with no field to ask or keep it (pack-trait-asks.mjs, #2610), and a progression row's `hpGain`.
 // Every field is optional: these are notes, never refusals. The shapes are read with the app's own reader
 // (src/modules/library/levelUpRules.ts), so the checker and the app agree on what is read.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-level-up.test.mjs with invented packs.
-import { CORE_XP_SOURCES, GATE_KINDS, XP_EXCESS, abilityLevelsOf, hpGainOf, mentorOf, readGate } from '../src/modules/library/levelUpRules.ts';
+import { CORE_XP_SOURCES, GATE_KINDS, XP_EXCESS, abilityLevelsOf, hpGainOf, languageLevelsOf, mentorOf, readGate } from '../src/modules/library/levelUpRules.ts';
 import { traitAskNotes } from './pack-trait-asks.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -157,6 +158,60 @@ function abilityByLevelNotes(file) {
   return notes;
 }
 
+/** A class's roll at each level after the first (`spellcasting.runeRoll`, #2569): its table, and each table a row opens. */
+function runeRollNotes(file) {
+  const notes = [];
+  const tables = new Map(entriesOf(file, 'tables').map((t) => [t.id, t]));
+  for (const klass of entriesOf(file, 'classes')) {
+    const roll = isObject(klass.spellcasting) ? klass.spellcasting.runeRoll : undefined;
+    if (roll === undefined) continue;
+    const at = `classes: "${label(klass)}": spellcasting.runeRoll`;
+    if (!isText(roll)) {
+      notes.push(`${at} should be one table id; no roll is offered at a level.`);
+      continue;
+    }
+    const seen = new Set();
+    let gives = false;
+    const read = (id) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const table = tables.get(id);
+      if (!table) return void notes.push(`${at}: "${id}" isn't a table in this pack (fine if another attached pack has it, marked "gmOnly": false).`);
+      if (table.gmOnly !== false) notes.push(`${at}: "${id}" is a table players can't read; write "gmOnly": false on the table so the level-up page can show it.`);
+      const rows = (Array.isArray(table.rows) ? table.rows : []).filter(isObject);
+      if (rows.length === 0) notes.push(`${at}: "${id}" has no rows; the roll can't be made.`);
+      for (const row of rows) {
+        if (Array.isArray(row.spells) && row.spells.some(isText)) gives = true;
+        else if (isText(row.tableId)) read(row.tableId);
+      }
+    };
+    read(roll);
+    if (!gives && [...seen].every((id) => tables.has(id))) notes.push(`${at}: no row of its tables has "spells"; every roll would give nothing.`);
+  }
+  return notes;
+}
+
+/** A class's languages at set levels (`languagesAtLevels`, #2569): whole levels, and ids the setting's list has. */
+function languageLevelNotes(file) {
+  const notes = [];
+  const listed = entriesOf(file, 'rulesSets').flatMap((r) => (isObject(r.languages) && Array.isArray(r.languages.list) ? r.languages.list.filter(isObject).map((l) => l.id) : []));
+  for (const klass of entriesOf(file, 'classes')) {
+    const raw = klass.languagesAtLevels;
+    if (raw === undefined) continue;
+    const at = `classes: "${label(klass)}": languagesAtLevels`;
+    const read = languageLevelsOf(klass);
+    if (!read) {
+      notes.push(`${at} should be { "levels": [whole levels], "from"?: [language ids], "also"?: [language ids] }; no language is offered at a level.`);
+      continue;
+    }
+    for (const key of ['from', 'also']) {
+      if (raw[key] !== undefined && !(Array.isArray(raw[key]) && raw[key].length > 0 && raw[key].every(isText))) notes.push(`${at}: ${key} should be a list of language ids.`);
+      for (const id of read[key].filter((l) => listed.length > 0 && !listed.includes(l))) notes.push(`${at}: ${key} "${id}" isn't in this pack's languages.list (fine if another attached pack has it).`);
+    }
+  }
+  return notes;
+}
+
 /** A trait list with `atLevels` and no `forClasses` (G-263): every class picks from it (#2621: `forTaker` in traitLists.ts, `choicesOf` in levelUpPreview.ts). */
 function traitLevelNotes(file) {
   return entriesOf(file, 'traitLists')
@@ -185,5 +240,5 @@ export function levelUpNotes(file) {
     const where = `rulesSets: "${label(rules)}"`;
     notes.push(...xpNotes(where, rules.xp), ...gateNotes(where, rules.levelUp));
   }
-  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...traitLevelNotes(file), ...traitAskNotes(file), ...hpGainNotes(file)];
+  return [...notes, ...mentorNotes(file), ...abilityByLevelNotes(file), ...runeRollNotes(file), ...languageLevelNotes(file), ...traitLevelNotes(file), ...traitAskNotes(file), ...hpGainNotes(file)];
 }

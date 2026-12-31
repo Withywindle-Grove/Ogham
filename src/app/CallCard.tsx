@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '../ui/icons.tsx';
 import type { RevealedWords } from '../modules/expedition/reminderPlay.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { useAccentTurn } from './accentTurn.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { withRevealGlow } from './revealGlow.ts';
 import '../ui/bookFaces.css';
@@ -12,19 +13,21 @@ import './CallCard.css';
 
 /**
  * The revealed result on the players' Scene (sf-7b; page 44's EN5, approved 2026-11-26), in the prompt slot: the crossed
- * swords, "An encounter", the words the GM sent (A1's `revealed_words`: the words and nothing of the check) and a plain
- * "Got it", which puts the card away on this device (sf-23). The order read is heading, "Got it", words, at every width,
+ * swords, "An encounter", the words the GM sent (A1's `revealed_words`: the words and nothing of the check) and
+ * "Got it", which puts the card away on this device (sf-23); it has the main color when it is the first
+ * such button on the page (std-26). The order read is heading, "Got it", words, at every width,
  * so a screen reader meets the heading first and once; CallCard.css puts "Got it" where EN5 draws it.
  */
 export function RevealedCard({ reveal, onGotIt }: { reveal: RevealedWords & { /** It arrives now (ST5, spd-4): the reveal glow. */ glow?: boolean }; onGotIt: () => void }) {
+  const { turn, mine } = useAccentTurn();
   return (
-    <div className={withRevealGlow('call-card call-card--encounter book-faces', reveal.glow === true)} data-prompt-id={`reveal-${reveal.id}`}>
+    <div ref={turn} className={withRevealGlow('call-card call-card--encounter book-faces', reveal.glow === true)} data-prompt-id={`reveal-${reveal.id}`}>
       <span className="call-card__mark">
         <Icon name={ENCOUNTER_MARK} size={28} />
       </span>
       <div className="call-card__body">
         <h3 className="call-card__heading">An encounter</h3>
-        <StackedButton icon="check-mark" label="Got it" aria-label="Got it: An encounter" className="call-card__got-it" onClick={onGotIt} />
+        <StackedButton icon="check-mark" label="Got it" variant={mine ? 'primary' : 'secondary'} aria-label="Got it: An encounter" className="call-card__got-it" onClick={onGotIt} />
         <div className="call-card__text">
           <p className="call-card__words">{reveal.words}</p>
         </div>

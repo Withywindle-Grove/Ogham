@@ -12,7 +12,7 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { readWeather } from './modes.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { enterWeather } from './weatherPlay.ts';
-import { currentRollFor, entryForRow, loadWeatherSheet, rowRoll, weatherEffects, weatherEntryWay, weatherTableRows } from './weatherSheet.ts';
+import { currentRollFor, entryForRow, loadWeatherSheet, rowRoll, weatherEffects, weatherEntryWay, weatherTableRows, withItsTable } from './weatherSheet.ts';
 
 const FEN_SKY = {
   id: 'fen-sky',
@@ -106,6 +106,23 @@ describe("the GM's table: the rows and the current one", () => {
     expect(currentRollFor({ tableId: 'fen-sky', roll: '6' }, 'fen-sky')).toBe('6');
     expect(currentRollFor({ tableId: 'spring-sky', roll: '6' }, 'fen-sky')).toBeNull();
     expect(currentRollFor(null, 'fen-sky')).toBeNull();
+  });
+
+  // Purpose: a row that holds no table's id ('-') is matched to today's table with the same words and tags on the same
+  // roll, not to the first in line; with no such table, and for a row that has its id, the row stays as it is.
+  it('finds the table of a row that holds none, by its roll, its words and its tags', () => {
+    const night = readTable('night-sky', 'Night sky', { id: 'night-sky', name: 'Night sky', die: 'd8', rows: [{ roll: '1-6', result: 'Black rain' }, { roll: '7+', result: 'Fog' }] })!;
+    const tables = new Map([['fen-sky', fenSky()], ['night-sky', night]]);
+    const today = [null, 'gone', 'fen-sky', 'night-sky'];
+    const row = { tableId: '-', roll: '3', result: 'Black rain', tags: [] as string[] };
+    expect(withItsTable(row, today, tables)).toEqual({ ...row, tableId: 'night-sky' });
+    expect(withItsTable({ ...row, result: 'Drizzle', tags: ['wet'] }, today, tables).tableId).toBe('fen-sky');
+    // The same words with other tags are another table's row.
+    expect(withItsTable({ ...row, result: 'Drizzle' }, today, tables).tableId).toBe('-');
+    // Fog stands on both tables, on other rolls.
+    expect(withItsTable({ ...row, result: 'Fog' }, today, tables).tableId).toBe('-');
+    expect(withItsTable({ ...row, tableId: 'fen-sky' }, today, tables).tableId).toBe('fen-sky');
+    expect(withItsTable(row, today, undefined).tableId).toBe('-');
   });
 });
 

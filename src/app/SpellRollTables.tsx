@@ -1,7 +1,7 @@
 // The spells step's rolled tables, in the book's tapped table (split from firstSpellsPicker.tsx, cs-10): a roll's group,
 // all of them under whose they are, and the class's powers of later levels on the same table (#2379). No picks here: the picker hands in the rows.
 import { useState, type ReactNode } from 'react';
-import { fromWords, groupCount, rollLine, type FirstSpellsPlan, type GrantSource, type ReadableRoll, type RollGroup, type RollRow } from '../modules/characters/firstSpells.ts';
+import { fromWords, groupCount, rollCount, rollLine, type FirstSpellsPlan, type GrantSource, type ReadableRoll, type RollGroup, type RollRow } from '../modules/characters/firstSpells.ts';
 import { BookTapTable, PickGroup, type BookTapRow } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
@@ -20,11 +20,11 @@ function RolledTable({ group, rows }: { group: ReadableRoll; rows: BookTapRow[] 
   );
 }
 
-/** The powers of later levels on the class's own roll table (#2379): the heading says the level, a tap marks each one rolled. `heading` null (level up, #2404; 106-7): the pop-up's title says it. */
+/** The powers of later levels on the class's own roll table (#2379): the heading says the level, a tap marks each one rolled. `heading` null (level up, #2404; 106-7): the pop-up's title says it, and the line over the table is the roll alone (#2457). */
 export function LaterTable({ heading, group, rows, picked, count }: { heading: string | null; group: ReadableRoll; rows: BookTapRow[]; picked: number; count: number }) {
   const body = (
     <>
-      <DieRoll die={dieOf(group.die)}>{rollLine(group.die, count)}</DieRoll>
+      <DieRoll die={dieOf(group.die)}>{heading ? rollLine(group.die, count) : rollCount(group.die, count)}</DieRoll>
       <BookTapTable title={group.name} die={group.die} column={group.column} label={heading ? `${group.name}, ${heading}` : group.name} rows={rows} multiple={count > 1} />
     </>
   );

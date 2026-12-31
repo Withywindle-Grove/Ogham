@@ -145,4 +145,15 @@ describe('Edit, on a field that holds several picks', () => {
     expect(names.some((n) => n?.includes('Bell founder'))).toBe(false);
     expect(names.some((n) => n?.includes('Salt boiler'))).toBe(true);
   });
+
+  // Purpose (#2675): one the pack lets a character take again (`repeats`) is still offered on such a list.
+  it('offers a second take of one that may repeat', async () => {
+    const entries = [{ id: 'bell-founder', name: 'Bell founder', repeats: true }, { id: 'salt-boiler', name: 'Salt boiler' }, { id: 'two-crafts', name: 'Roll for two crafts', instruction: true }];
+    const { saved, tap } = renderField('bell-founder; salt-boiler', { distinct: true, entries });
+    await tap.click(screen.getByRole('button', { name: 'Add one to Craft' }));
+    const names = within(screen.getByRole('combobox')).getAllByRole('option').map((o) => o.textContent);
+    expect(names.some((n) => n?.includes('Salt boiler'))).toBe(false);
+    await tap.selectOptions(screen.getByRole('combobox'), 'bell-founder');
+    expect(saved).toHaveBeenLastCalledWith('bell-founder; salt-boiler; bell-founder');
+  });
 });

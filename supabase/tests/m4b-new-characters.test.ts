@@ -131,7 +131,13 @@ describe('new characters', () => {
     });
     if (!made.ok) throw new Error(made.message);
     expect(made.value.approval).toBe('approved');
-    const creationOf = async () => must(await world.admin.from('actors').select('creation').eq('id', made.value.id).single()).creation;
+    // The whole record: the database keeps its coin apart while the character is approved, so it is read sent back.
+    const creationOf = async () => {
+      must(await world.admin.from('actors').update({ approval: 'rejected' }).eq('id', made.value.id).select('id').single());
+      const whole = must(await world.admin.from('actors').select('creation').eq('id', made.value.id).single()).creation;
+      must(await world.admin.from('actors').update({ approval: 'approved' }).eq('id', made.value.id).select('id').single());
+      return whole;
+    };
     const spend = { method: 'split', rolled: { STR: 12 }, spentBase: 120, moneyCoin: { key: 'gp', valueInBase: 10 } };
     expect(await as(world.playerA, editCharacter, { character: made.value, changes: { creation: spend } })).toMatchObject({ ok: true });
     expect(await creationOf()).toEqual(spend);

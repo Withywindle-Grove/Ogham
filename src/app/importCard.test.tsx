@@ -202,6 +202,9 @@ describe("the import's card once done (72-H2, H3, B30)", () => {
 });
 
 describe('a failed import (FX2-15)', () => {
+  /** The device is offline: the app then sends a save once, without its three tries after 1, 3 and 9 seconds (uploadTries.ts). */
+  const offline = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
   // Purpose: a save that the database refused says that nothing was saved, because its answer came and that is known.
   it('refused: says that nothing was saved', async () => {
     const rpc = world.db.rpc.bind(world.db);
@@ -217,6 +220,7 @@ describe('a failed import (FX2-15)', () => {
   // Purpose: a save with no answer may be in all the same (#2206), so the card never says that it isn't, and sends its
   // owner to the library first; nothing half-saved is listed; Try again saves it.
   it('no answer: says to look in the library first, lists nothing, and Try again saves it', async () => {
+    offline();
     const rpc = world.db.rpc.bind(world.db);
     let refuse = true;
     vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
@@ -240,6 +244,7 @@ describe('a failed import (FX2-15)', () => {
   // Purpose: when the pack is saved but the answer is lost, the list shows it, and Try again is the same request, which
   // the database answers with the pack it made (#2031; tested on the real database, the stand-in doesn't know it).
   it('an answer lost after the save: the list shows the pack, and Try again is the same request', async () => {
+    offline();
     const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => { setHeader: (name: string, value: string) => unknown };
     const sent: string[] = [];
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {

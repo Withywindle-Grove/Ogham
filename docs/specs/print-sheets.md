@@ -109,7 +109,7 @@ A character layout (`fieldTemplates`, 07) may carry **`printed`**. Players alrea
 |---|---|
 | `name`, `class`, `race`, `title`, `company`, `level` | The word or the number that the Player tab shows. `class` with `with: "race"` or `with: "title"` writes both, with a comma |
 | `portrait` | The character's portrait, cut to the box |
-| `scores.<KEY>`, `abilityModifiers.<KEY>` | A score, and its modifier. A column's own figure: `abilityModifiers.<KEY>.<column>` |
+| `scores.<KEY>`, `abilityModifiers.<KEY>` | A score, and its modifier. A column's own figure: `abilityModifiers.<KEY>.<column>`. The column `literacy` reads as the sheet's own literacy field: a word typed by hand or saved, else the class's own while it holds, else the score's (#2753) |
 | `saves.<key>`, `skills.<code>` | The number to roll |
 | `skills`, `traits`, `languages`, `spells`, `spellsReady`, `notes` | A list; the notes are text. A trait has its name in bold and its text. `except` leaves out the skills that have a box of their own |
 | `hp`, `hpMax`, `ac`, `acUnarmoured`, `attack`, `attackAgainst.<ac>` | The figures of the fight. `ac` and the attack follow the campaign's way of counting armour |

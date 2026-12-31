@@ -7,6 +7,7 @@ import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from './purse.ts';
 import { putAddedAway, takeBackAdded } from './addedNotes.ts';
 import { divideStash } from './stashDivide.ts';
 import { loadTierSentence, showAllSentence } from './itemLog.ts';
+import { startingCoinSentence } from './purseLog.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, takeBackItem, tellItem, untellItem, useItem } from './inventory.ts';
 
 export function registerInventory(registry: CommandRegistry): void {
@@ -52,8 +53,9 @@ export function registerInventory(registry: CommandRegistry): void {
   // KM1 (#1869): conditions on things.
   registry.register(markCondition);
   registry.register(endCondition);
-  // LW8: the kinds no command is named for: a load's tier (the database writes it), and who sees every item in Add item
+  // LW8: the kinds no command is named for: a load's tier and the starting coin (the database writes them), and who sees every item in Add item
   // (retired in M4, kept for the lines already logged).
   registry.registerKind('load.tier', { describe: loadTierSentence });
+  registry.registerKind('character.startingCoin', { describe: startingCoinSentence });
   registry.registerKind('inventory.showAll', { describe: showAllSentence });
 }

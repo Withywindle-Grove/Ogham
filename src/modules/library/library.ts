@@ -5,7 +5,6 @@
 // read before it (`updateWithUndo`).
 import { defineCommand, failed, fromWrite, isGm, notAllowed, ok, requestIdOf, runCommand, stale, type CommandRegistry, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
 import { refreshesOf } from '../expedition/refreshPlaces.ts';
 import { readEntries, rowsOf } from './entryRead.ts';
@@ -16,6 +15,7 @@ import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { packWasUpdated } from './packUpdated.ts';
 import { saveFailed } from './saveFailed.ts';
+import { saveOnce, sendSave } from './sendSave.ts';
 import { optionOrderOf, storedOptionOrder, withStoredLists } from './storedLists.ts';
 import { packDeleteSentence, packUpdateSentence } from './libraryLog.ts';
 
@@ -194,12 +194,6 @@ const toArgs = (
   })),
 });
 
-/**
- * The connection a new pack is saved through: its request carries the command's request id, so one that arrives twice
- * makes one pack (#2031). The commands stay `log: 'none'`: a pack in a library belongs to no campaign's log.
- */
-const saveOnce = (db: Db, type: string, meta: RunMeta | undefined) => taggedDb(db, { type, level: 'simple', requestId: requestIdOf(meta) });
-
 /** Anyone signed in may import into their own library. Returns the new pack's id. */
 export const importPack = defineCommand({
   name: 'library.import',
@@ -207,7 +201,7 @@ export const importPack = defineCommand({
   target: () => ({}),
   allowed: () => true,
   run: async (db, _user, input: { pack: ReadPack }, meta?: RunMeta): Promise<CommandResult<string>> => {
-    const { data, error, status } = await saveOnce(db, 'library.import', meta).rpc('import_pack', toArgs(input.pack));
+    const { data, error, status } = await sendSave(saveOnce(db, 'library.import', meta), toArgs(input.pack));
     if (error) return saveFailed(error, status, input.pack.entries, "Couldn't save the setting rules. Nothing was saved; try again.");
     return ok(data);
   },
@@ -241,7 +235,7 @@ export const copyHomebrewToLibrary = defineCommand({
       warnings: [],
       problems: [],
     };
-    const { data, error, status } = await saveOnce(db, 'library.copyHomebrew', meta).rpc('import_pack', toArgs(copy));
+    const { data, error, status } = await sendSave(saveOnce(db, 'library.copyHomebrew', meta), toArgs(copy));
     if (error) return saveFailed(error, status, entries, "Couldn't copy the homebrew. Nothing was saved; try again.");
     return ok(data);
   },
@@ -259,7 +253,7 @@ export const editPackEntry = defineCommand({
     ownerUserId: input.ownerUserId,
   }),
   allowed: (user, target) => target.ownerUserId === user.id,
-  run: async (db, user, input): Promise<CommandResult<string>> => {
+  run: async (db, user, input, meta?: RunMeta): Promise<CommandResult<string>> => {
     const data: Record<string, unknown> = { ...input.data, id: input.packEntryId };
     const problems = checkEntry(input.kind, data);
     if (problems.length > 0) return failed(problems.join(' '));
@@ -275,7 +269,7 @@ export const editPackEntry = defineCommand({
     const updated: ReadPack = { ...stored, entries };
     const keep = await keepOnSave(db, user, input.packId, entries);
     if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
-    const { error, status } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
+    const { error, status } = await sendSave(saveOnce(db, 'library.editEntry', meta), { ...toArgs(updated, keep), replace_pack_id: input.packId });
     if (error) return saveFailed(error, status, entries, "Couldn't save the change. Nothing was changed; try again.");
     packWasUpdated();
     return ok(input.packEntryId);
@@ -340,7 +334,7 @@ export const updatePack = defineCommand({
       input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, user.id, input.packId, input.pack.entries).then((list) => list && { places: list }),
     ]);
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    const { data, error, status } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
+    const { data, error, status } = await sendSave(db, { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
     if (error) return saveFailed(error, status, [...input.pack.entries, ...(input.kept ?? [])], "Couldn't update the setting rules. Nothing was changed; try again.");
     packWasUpdated();
     return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });

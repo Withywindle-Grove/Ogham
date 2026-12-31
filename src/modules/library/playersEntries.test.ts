@@ -67,6 +67,63 @@ describe('the entries as players read them', () => {
     expect(ids(all).filter((id) => !id.endsWith('-kin'))).toEqual(['plain']);
   });
 
+  // Purpose: an entry that has a category only under an option's choice is one that a change by that category names, as
+  // the database reads it, so the change of its hidden part is left out; by a category that no choice gives, it stays.
+  it("leaves out a change of a hidden part where only an option's choice gives the category", () => {
+    const change = (id: string, category: string) => entry('patch', { id, match: { kind: 'race', category }, change: { abilities: [{ name: 'Drowned bargain' }] } });
+    const kin = entry('race', { id: 'stone-kin', category: 'slight', abilities: [], gmOnly: ['abilities'], byOption: { 'old-ways=off': 'nothing', 'old-ways=on': { category: ' stout ' } } });
+    expect(ids([kin, change('own', 'slight'), change('under-a-choice', 'stout'), change('no-such', 'tall')])).toEqual(['stone-kin', 'no-such']);
+  });
+
+  // Purpose: a change that says more of an unidentified item than its face does is left out, by the item's id, an old id
+  // or its category, and so is a change of whether any item starts unidentified. A change of what the face shows stays,
+  // and so do one on an item that is no face and one on every item, which names none.
+  it('leaves out a change that tells more of an unidentified item than its face', () => {
+    const change = (id: string, match: object, changes: object) => entry('patch', { id, match: { kind: 'item', ...match }, change: changes });
+    const coat = { ids: ['coat-07'] };
+    const all = [
+      entry('rulesSet', RULES),
+      entry('item', { ...COAT, replaces: [' old-coat '] }),
+      entry('item', { id: 'spear', category: 'weapon' }),
+      change('bonus', coat, { 'armour.magicBonus': 4 }),
+      change('bonus-against', coat, { ' armour . bonusVs.bonus': 2 }),
+      change('whole-armour', coat, { armour: { base: 7, magicBonus: 4 } }),
+      change('words', coat, { description: 'It drinks the lake.' }),
+      change('name', coat, { name: 'Coat of the drowned' }),
+      change('charges', coat, { 'charges.max': 3 }),
+      change('field', coat, { 'fields.Maker': 'The heron king' }),
+      change('weapon-bonus', coat, { 'weapon.magicBonus': 1 }),
+      change('member', coat, { 'armour.bonusVs[name=St. Low].bonus': 2 }),
+      change('old-id', { ids: ['old-coat'] }, { cursed: true }),
+      change('category', { category: 'magic-coat' }, { 'armour.magicBonus': 4 }),
+      change('starts', { ids: ['spear'] }, { startsUnidentified: true }),
+      change('weight', coat, { weightCoin: 90, 'armour.base': 6 }),
+      change('spear-words', { ids: ['spear'] }, { description: 'A long reed spear.' }),
+      change('every-item', {}, { description: 'Damp.' }),
+    ];
+    expect(read(all, ['coat-07', 'old-coat']).filter(({ kind }) => kind === 'patch').map((e) => e.packEntryId)).toEqual(['weight', 'spear-words', 'every-item']);
+  });
+
+  // Purpose: a change that names a condition with a secret part is left out whatever it changes, also where another pack
+  // has an open condition of that id; one that names an open condition stays.
+  it('leaves out a change that names a condition with a secret part', () => {
+    const change = (id: string, condition: string) => entry('patch', { id, match: { kind: 'condition', ids: [condition] }, change: { effects: { ac: -2 } } });
+    const thing = (id: string, more: Record<string, unknown> = {}) => entry('condition', { id, appliesTo: 'item', effects: { ac: -1 }, ...more });
+    const all = [thing('holed'), { ...thing('holed', { notes: 'Moths.', gmOnly: ['notes'] }), packId: 'moss' }, thing('bent'), change('secret', 'holed'), change('open', 'bent')];
+    expect(read(all).map((e) => `${e.packId} ${e.packEntryId}`)).toEqual(['fen holed', 'fen bent', 'fen open']);
+  });
+
+  // Purpose: a player's own read loses nothing here that the database sent: an item whose word that it starts identified
+  // was kept back keeps its bonus, and the changes on it and on a face stay.
+  it("takes no bonus and no change from a player's own read", () => {
+    const change = (id: string, item: string) => entry('patch', { id, match: { kind: 'item', ids: [item] }, change: { 'armour.magicBonus': 4 } });
+    const all = [entry('rulesSet', RULES), entry('item', { ...COAT, id: 'coat-08' }), entry('item', { ...COAT, name: undefined }), change('known-coat', 'coat-08'), change('told-coat', 'coat-07')];
+    const [, coat, sentFace, ...changes] = entriesAsPlayersRead(all, new Set(['coat-07', 'coat-08']), true);
+    expect(coat!.data).toMatchObject({ name: COAT.name, armour: COAT.armour });
+    expect(sentFace!.data).toEqual({ id: 'coat-07', armour: { base: 7, type: 'light' } });
+    expect(changes.map((e) => e.packEntryId)).toEqual(['known-coat', 'told-coat']);
+  });
+
   // Purpose: a table is the GM's unless its pack opens it with the word false; a rumours table is never open.
   it('keeps the tables that the pack opens to players, and no other', () => {
     const table = (id: string, more: Record<string, unknown> = {}) => entry('table', { id, rows: [], ...more });

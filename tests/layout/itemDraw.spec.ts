@@ -155,7 +155,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await sound(page, card);
 
           const rows = await tapDraw(page, await openThing(page, 'drawlong', 'Bog bag'));
-          await expect(rows.getByText('Roll d100, then tap the row.')).toBeVisible();
+          await expect(rows.getByText('Roll d100', { exact: true })).toBeVisible();
           await shot(page, `rows-100${end}`);
           await sound(page, rows);
           await allOf(rows.locator('.item-draw__row'), { atLeast: 100 });

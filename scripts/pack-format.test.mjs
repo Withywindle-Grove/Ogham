@@ -119,6 +119,15 @@ describe('the pack format checks (M7 parts)', () => {
     expect(formatNotes(lists('yes'))).toEqual(['traitLists: "gifts": distinct should be true or false (true: rolled more than once, the results differ).']);
   });
 
+  // #2675: an entry's `repeats` is true or false, and does something on a `distinct` list only.
+  it("checks an entry's repeats, and the list it stands on", () => {
+    const lists = (repeats, distinct) => ({ traitLists: [{ id: 'gifts', name: 'Gifts', ...(distinct ? { distinct } : {}), entries: [{ id: 'bane', name: 'Bane', repeats }] }] });
+    expect(formatNotes(lists(true, true))).toEqual([]);
+    expect(formatNotes(lists(false))).toEqual([]);
+    expect(formatNotes(lists('yes', true))).toEqual(['traitLists: "gifts", "bane": repeats should be true or false (true: it may be taken again).']);
+    expect(formatNotes(lists(true))).toEqual(['traitLists: "gifts", "bane": repeats does nothing here, because the list isn\'t distinct: any entry may be taken again.']);
+  });
+
   // pf-16 (ruled 2026-11-13): `rolls` is how many times a character rolls or picks on the list; a whole number of 1 or
   // more is accepted, anything else (0, a word) is named.
   it("accepts a trait list's rolls of 2 and names 0 and \"two\"", () => {

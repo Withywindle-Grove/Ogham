@@ -21,14 +21,14 @@ export function GmRestFirstLine({ flow, waitsFor, split }: { flow: RestFlow; wai
 }
 
 /** One group's answer: who gives it, Push on and Rest, and what the next move does with it. */
-export function GmRestAnswer({ flow, waitsFor, split, headed = true, step, onAnswer }: { flow: RestFlow; waitsFor: (flow: RestFlow) => string; split: boolean; /** False: its first line stands elsewhere. */ headed?: boolean; /** "Next turn", or "Next day". */ step: string; onAnswer: (answer: GroupAnswer) => void }) {
+export function GmRestAnswer({ flow, waitsFor, split, headed = true, inSheet = false, step, onAnswer }: { flow: RestFlow; waitsFor: (flow: RestFlow) => string; split: boolean; /** False: its first line stands elsewhere. */ headed?: boolean; /** In the Rest sheet, not on the page. */ inSheet?: boolean; /** "Next turn", or "Next day". */ step: string; onAnswer: (answer: GroupAnswer) => void }) {
   const who = groupWords(flow, split);
   return (
     <section className="rest-answer" aria-label={`${split ? `${who}: ` : ''}${REST_WORDS.due}`}>
       {headed && <GmRestFirstLine flow={flow} waitsFor={waitsFor} split={split} />}
       {flow.forced && !flow.due && <p className="rest-answer__words">Due after a forced march.</p>}
       {split && <p className="rest-answer__words">{`${waitsFor(flow)} You can answer too.`}</p>}
-      <RestChoice given={flow.answer} onAnswer={(answer) => answer !== flow.answer && onAnswer(answer)} />
+      <RestChoice given={flow.answer} inPopUp={inSheet} onAnswer={(answer) => answer !== flow.answer && onAnswer(answer)} />
       <p className="rest-answer__words" role="status">
         {flow.answer ? `${restAnswerWords(who, flow.answer)} when you tap ${step}.` : `With no answer, ${split ? who : 'the party'} pushes on when you tap ${step}.`}
       </p>
@@ -41,7 +41,7 @@ export function GmRestAnswers({ flows, inSheet = false, rule, waitsFor, split, s
   return (
     <div className="rest-answers">
       {flows.map((flow, i) => (
-        <GmRestAnswer key={flow.group} flow={flow} waitsFor={waitsFor} split={split} headed={!inSheet || i > 0} step={step} onAnswer={(answer) => onAnswer(flow, answer)} />
+        <GmRestAnswer key={flow.group} flow={flow} waitsFor={waitsFor} split={split} headed={!inSheet || i > 0} inSheet={inSheet} step={step} onAnswer={(answer) => onAnswer(flow, answer)} />
       ))}
       {rule && <RestRule rule={rule} />}
     </div>

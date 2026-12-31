@@ -23,7 +23,8 @@
 //  11. The Table library with no table: its one sentence (R4-58).
 //  12. Roll for a name over a table of four parts, longer than the pop-up: every part's button is whole, 44 px tall, and
 //      opens its names (Francis, 2026-12-30: the row was squashed to a line, so only the first part's names showed). A
-//      tapped row is marked, its list stays open, no row moves, and the foot names every pick that counts.
+//      tapped row is marked, its list stays open, no row moves, and the foot names every pick that counts,
+//      always in view over Use this name.
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -259,6 +260,32 @@ for (const size of SIZES) {
       await shot(page, 'table-library-empty', size.name);
     });
 
+    // With the larger text, on a short screen: Use this name keeps the size of a button alone in its foot before and
+    // after a pick, a long line of picks takes three lines at most, and the rows keep room to be seen and tapped.
+    test('12: the name pop-up holds its foot with the larger text on a short screen', async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+      await page.setViewportSize({ width: size.width, height: 560 });
+      await page.goto('/layout.html?la1133cB=parts');
+      await page.getByRole('button', { name: 'Roll for a name' }).click();
+      const names = page.getByRole('dialog', { name: 'Marsh folk names' });
+      const foot = names.locator('.dialog__actions');
+      await expect(names.getByRole('button', { name: 'Use this name' })).toBeInViewport({ ratio: 1 });
+      await expect(foot).not.toHaveClass(/--less|--stacked/);
+      await names.getByRole('radio', { name: /^2 Heron folk 2/ }).click();
+      await expect(names.getByText('Picked: Heron folk 2.', { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect(foot).not.toHaveClass(/--less|--stacked/);
+      // A real table can hold far longer names than the scene's: the line's own words stand in for them.
+      const line = names.locator('.name-sheet__picked');
+      await line.evaluate((p) => (p.firstChild!.textContent = `Picked: ${'Longest of the marsh names, '.repeat(30)}`));
+      const lines = await line.evaluate((p) => p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight));
+      expect(Math.round(lines), 'three lines at most').toBe(3);
+      await expect(foot).not.toHaveClass(/--less|--stacked/);
+      const [bar, end] = [(await names.locator('.table-sheet__bar').boundingBox())!, (await foot.boundingBox())!];
+      expect(end.y - bar.y - bar.height, 'room for two rows between What you rolled and the foot').toBeGreaterThanOrEqual(88);
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'name-long-line', size.name);
+    });
+
     test('12: every part of a long name table can be reached', async ({ page }) => {
       await page.goto('/layout.html?la1133cB=parts');
       await page.getByRole('button', { name: 'Roll for a name' }).click();
@@ -289,12 +316,22 @@ for (const size of SIZES) {
       await expect(names.getByRole('radio', { name: /^2 Otter folk 2/ })).toBeChecked();
       await expect(parts.getByRole('button', { name: 'Otter folk' })).toHaveAttribute('aria-pressed', 'true');
       expect(Math.abs((await third.boundingBox())!.y - before), 'the rows under a marked row stay in place').toBeLessThanOrEqual(0.5);
+      // What is picked stands over Use this name, in view with the list at its top and nothing scrolled.
+      const line = names.getByText('Picked: Otter folk 2.', { exact: true });
+      await expect(line).toBeInViewport({ ratio: 1 });
+      const lineBox = (await line.boundingBox())!;
+      const use = (await names.getByRole('button', { name: 'Use this name' }).boundingBox())!;
+      expect(lineBox.y + lineBox.height, 'the line over the button').toBeLessThanOrEqual(use.y);
+      expect(use.y - lineBox.y - lineBox.height, 'the line close to the button').toBeLessThanOrEqual(16);
+      const row = (await names.locator('.dialog__actions').boundingBox())!;
+      expect(use.width, 'the button fills the foot').toBeGreaterThanOrEqual(row.width - 1);
       await shot(page, 'name-picked', size.name);
       await parts.getByRole('button', { name: 'Surname' }).click();
       await names.getByRole('radio', { name: /^3 Surname 3/ }).click();
       const foot = names.getByText('Picked: Otter folk 2, Surname 3.', { exact: true });
-      await foot.scrollIntoViewIfNeeded();
-      await expect(foot).toBeVisible();
+      await expect(foot).toBeInViewport({ ratio: 1 });
+      await names.getByRole('radio').last().scrollIntoViewIfNeeded();
+      await expect(foot, 'still in view with the list at its end').toBeInViewport({ ratio: 1 });
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'name-foot', size.name);
       // The same pop-up on a tablet held upright: the four lists whole, side by side.

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { readFieldInput, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
 import { isFigureBox } from '../modules/characters/freeform.ts';
-import { holdsSeveral, rolledAgain, takesOf, traitPickWords, traitPicksOf, traitRowName, traitValues, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
+import { holdsSeveral, onceOnly, rolledAgain, takesOf, traitPickWords, traitPicksOf, traitRowName, traitValues, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonRow, InfoButton, ListRow, RowList, Switch, TypedStepper } from '../ui/parts.tsx';
@@ -258,7 +258,7 @@ function SeveralPicks({ id, field, list, value, chevron, onChange }: { id: strin
     moved.current = true;
     setAdding(true);
   };
-  const offered = list.entries.filter((e) => !e.again && !(list.distinct && takesOf(picks, e.id) > 0));
+  const offered = list.entries.filter((e) => !e.again && !(onceOnly(list, e.id) && takesOf(picks, e.id) > 0));
   const open = adding || picks.length === 0;
   return (
     <div className="several-picks">

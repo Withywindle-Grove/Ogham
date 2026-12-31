@@ -24,6 +24,21 @@ const KEY = 'held:sl-marda:sl-rusty-key';
 const FLUTE = tableKey('sl-finds', 1, 1);
 const NAMES = ['Nine Tides', 'NINE', 'Flute of', 'Bead of', 'Sliver of', 'others'];
 
+const everyPack = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001520_names_from_every_pack.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-2027-names-in-shown-rows.test.ts' });
+const thing = (text: string, name: string): Row => ({ text, magicItem: { name, properties: [KEEN] } });
+/** Another pack, with these parts. */
+function otherPack(id: string, parts: Row): ReadPack {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id, name: `The pack ${id}`, version: '1.0.0', kind: 'adventure' }, ...parts }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+/** Another pack that the campaign plays too; its id. */
+async function alsoPlays(ctx: ScenarioContext, m: Loft, id: string, parts: Row): Promise<string> {
+  const packId = await ctx.as('gm', importPack, { pack: otherPack(id, parts) });
+  await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+  return packId;
+}
+
 export const scenarios: Scenario[] = [
   {
     // Purpose: the leak. A property names other magic items: one a person holds, one in a table, one beside it. Players
@@ -109,6 +124,64 @@ export const scenarios: Scenario[] = [
         expect(await readsOf(ctx, 'playerA', m, line), `${face} (${ctx.side})`).toEqual({ name: null, properties: [{ lead: '', text: `The ${face} wakes at dusk.` }] });
       }
       expect(leaksIn(await everything(ctx, 'playerB', m), ['Low Bridge', 'Two Banks']), `no real name (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    // Purpose: names from every pack the campaign plays: in a line of a place's book text, in a row of a
+    // table that is another pack's, and in a property. Each reads as written once that thing's name is shown. A pack
+    // the campaign does not play gives no names.
+    says: 'names from every pack of the campaign are kept until each is shown',
+    mirrors: everyPack('private.magic_names_in'),
+    async run(ctx) {
+      const blocks = [{ id: 'mud', tableRef: 'far-finds' }, { id: 'talk', p: 'They speak of the Horn of Quiet Rain and the Drum of the Far Bank.' }];
+      const m = await atTheLoft(ctx, loftPack([dagger([{ id: 'sl-far', text: 'It wakes for the horn of quiet  rain.' }])], blocks));
+      const finds = { id: 'far-finds', name: 'Far finds', die: '1d2', rows: [{ min: 1, max: 1, result: 'The Horn of Quiet Rain', treasure: [thing('A grey horn', 'Horn of Quiet Rain')] }, { min: 2, max: 2, result: 'Mud' }] };
+      await alsoPlays(ctx, m, 'far-finds', { tables: [finds] });
+      await ctx.as('gm', importPack, { pack: otherPack('far-bank', { npcs: [{ id: 'fb-una', name: 'Una', holds: [thing('A reed drum', 'Drum of the Far Bank')] }] }) });
+      const line = (await ctx.build.item(m.wren, { name: FACE })).id;
+      const row = { campaignId: m.campaign.id, placeId: m.placeId, group: 1 };
+      await ctx.as('gm', showBookRow, { ...row, rowId: 'mud', tableRow: 0 });
+      await ctx.as('gm', showBookRow, { ...row, rowId: 'talk' });
+      await ctx.as('gm', showMagicRow, { ...m.dagger, lineId: line, rowId: 'sl-far' });
+      const talk = (name: string) => `They speak of the ${name} and the Drum of the Far Bank.`;
+      const book = await bookWords(ctx, 'playerA', m);
+      expect(book, `the line (${ctx.side})`).toContain(talk('A grey horn'));
+      expect(book, `the table's row (${ctx.side})`).toContain('The A grey horn');
+      expect((await readsOf(ctx, 'playerA', m, line))?.properties, `the property (${ctx.side})`).toEqual([{ lead: '', text: 'It wakes for the A grey horn.' }]);
+      for (const who of ['playerA', 'playerB'] as const) expect(leaksIn(await everything(ctx, who, m), ['Quiet Rain', 'quiet  rain']), `nowhere for ${who} (${ctx.side})`).toEqual([]);
+
+      await ctx.as('gm', showMagicRow, { ...m.dagger, itemKey: tableKey('far-finds', 0, 0), rowId: '' });
+      const named = await bookWords(ctx, 'playerA', m);
+      expect(named, `the line, named (${ctx.side})`).toContain(talk('Horn of Quiet Rain'));
+      expect(named, `the table's row, named (${ctx.side})`).toContain('The Horn of Quiet Rain');
+      expect((await readsOf(ctx, 'playerA', m, line))?.properties, `the property, named (${ctx.side})`).toEqual([{ lead: '', text: 'It wakes for the horn of quiet  rain.' }]);
+    },
+  },
+  {
+    // Purpose: one name in more than one pack, in any capitals. A thing whose plain name says the name does not open it for
+    // a thing of another pack that keeps it. Of two that keep it, the place's own pack answers, though
+    // its priority is the lowest, and opens it when shown: players know the name then. Without one there, the pack with the
+    // highest priority answers.
+    says: 'a name that more than one pack has is answered by its own pack first, then by the first pack in order, and never by a thing whose plain name says it',
+    mirrors: everyPack('private.magic_names_in'),
+    async run(ctx) {
+      const holds = [thing('The old Flute of the Weir', 'Flute of the Weir')];
+      const m = await atTheLoft(ctx, loftPack(holds, [{ id: 'talk', p: 'A Flute of the Weir, a Flute of the Fen, a Bell of the Reeds.' }]));
+      const others = [
+        await alsoPlays(ctx, m, 'far-one', { npcs: [{ id: 'fo-una', name: 'Una', holds: [thing('A bone flute', 'FLUTE of the Weir'), thing('A clay flute', 'Flute of the FEN'), thing('Bell of the first pack', 'Bell of the Reeds')] }] }),
+        await alsoPlays(ctx, m, 'far-two', { npcs: [{ id: 'ft-una', name: 'Una', holds: [thing('Bell of the second pack', 'Bell of the reeds')] }] }),
+      ];
+      const [first] = (await ctx.stored('campaign_packs', { campaign_id: m.campaign.id })).filter((c) => others.includes(String(c.pack_id))).sort((a, b) => Number(b.priority) - Number(a.priority));
+      const bell = first!.pack_id === others[0] ? 'Bell of the first pack' : 'Bell of the second pack';
+      const read = async () => bookWords(ctx, 'playerA', m);
+      await ctx.as('gm', showBookRow, { campaignId: m.campaign.id, placeId: m.placeId, group: 1, rowId: 'talk' });
+      expect(await read(), `each kept (${ctx.side})`).toContain(`A A bone flute, a A reed flute, a ${bell}.`);
+      await ctx.as('gm', showMagicRow, { ...m.dagger, itemKey: FLUTE, rowId: '' });
+      expect(await read(), `its own pack's flute named (${ctx.side})`).toContain(`A A bone flute, a Flute of the Fen, a ${bell}.`);
+      await ctx.as('gm', showMagicRow, { ...m.dagger, itemKey: '0:thing', rowId: '' });
+      expect(await read(), `the open flute's name shown (${ctx.side})`).toContain(`A A bone flute, a Flute of the Fen, a ${bell}.`);
+      await ctx.as('gm', showMagicRow, { ...m.dagger, itemKey: 'held:fo-una:holds-1', rowId: '' });
+      expect(await read(), `the kept flute's name shown (${ctx.side})`).toContain(`A Flute of the Weir, a Flute of the Fen, a ${bell}.`);
     },
   },
 ];

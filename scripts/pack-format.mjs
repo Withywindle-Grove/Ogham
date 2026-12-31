@@ -110,7 +110,7 @@ export const ARMOUR_TYPES = ['light', 'medium', 'heavy'];
 export const BLURB_MAX_WORDS = 14;
 
 /** Fields named in meta.proposedExtensions that the format now has. */
-const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
+const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|runeRoll|languagesAtLevels|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -208,6 +208,9 @@ function traitListNotes(file) {
         notes.push(`${at}: min and max should be whole numbers, min no more than max.`);
       }
       if (hasRange && raw.die === undefined) notes.push(`${at} has a roll range but the list has no die.`);
+      // #2675: an entry of a `distinct` list that may be taken again; the app reads only `true`.
+      if (entry.repeats !== undefined && typeof entry.repeats !== 'boolean') notes.push(`${at}: repeats should be true or false (true: it may be taken again).`);
+      else if (entry.repeats === true && raw.distinct !== true) notes.push(`${at}: repeats does nothing here, because the list isn't distinct: any entry may be taken again.`);
       notes.push(...blurbNotes(at, entry));
     }
   }
