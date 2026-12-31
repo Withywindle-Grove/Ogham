@@ -145,6 +145,8 @@ describe('the Name field’s roll (cs-1)', () => {
     expect(head.querySelector('.book-tap-head__row')?.textContent).toBe('d6Name');
     expect(within(sheet).getByRole('group', { name: 'Parts of the name' }).className).toBe('button-row');
     await user.click(within(sheet).getByRole('radio', { name: /^1 Bramble/ }));
+    // The list stays open after a tap (Francis, 2026-12-31): the player opens the next one.
+    await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);
     await user.click(within(sheet).getByRole('radio', { name: /^2 Mudfoot/ }));
     // Marked only: the typed name stays until Use this name.
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tam');
@@ -514,6 +516,7 @@ describe("another pack's creation tables (ct-3 … ct-7)", () => {
     const sheet = await screen.findByRole('dialog', { name: 'Fen names' });
     expect(within(sheet).getByText(/Optional, from Table Kit/)).toBeTruthy();
     await user.click(within(sheet).getByRole('radio', { name: /^1–2 Adder/ }));
+    await user.click(within(within(sheet).getByRole('group', { name: 'Parts of the name' })).getAllByRole('button')[1]!);
     await user.click(within(sheet).getByRole('radio', { name: /^1–2 ley/ }));
     await user.click(within(sheet).getByRole('button', { name: 'Use this name' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Adderley');

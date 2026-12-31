@@ -58,6 +58,11 @@ export interface CreationTable {
    * Absent: the app says only "Roll d<N>, then tap the rows." The app never composes one from the parts' names.
    */
   rollPrompt?: string;
+  /**
+   * The columns of a name table of which one pick counts (07 `oneOf`, #2741): a pick in one takes away the pick in the
+   * others. Column indexes, two or more. Absent: every pick adds to the name (two halves need both). Never guessed.
+   */
+  oneOf?: number[];
 }
 
 /** The tables a kindred points at; a missing or unknown one is null (or left out of `details`). */
@@ -97,8 +102,15 @@ export function tableOf(entry: { packEntryId: string; name: string; data: Record
   });
   if (rows.length === 0) return null;
   const rollPrompt = text(data.rollPrompt);
-  return { id: entry.packEntryId, name: entry.name, die: text(data.die), description: text(data.description), source: text(data.source), columns, rows, join: joinOf(data), ...(rollPrompt ? { rollPrompt } : {}) };
+  const oneOf = oneOfColumns(data, columns);
+  return { id: entry.packEntryId, name: entry.name, die: text(data.die), description: text(data.description), source: text(data.source), columns, rows, join: joinOf(data), ...(rollPrompt ? { rollPrompt } : {}), ...(oneOf.length > 1 ? { oneOf } : {}) };
 }
+
+/** A table's `oneOf` as column indexes; a head the table doesn't have is left out (`pack:check` names it). */
+const oneOfColumns = (data: Record<string, unknown>, columns: readonly string[]): number[] => {
+  const heads = Array.isArray(data.oneOf) ? data.oneOf.map(text) : [];
+  return columns.flatMap((c, i) => (heads.includes(c) ? [i] : []));
+};
 
 /** A table's `join` (ct-7): the text put between tapped name columns; a space when it doesn't say (or says something not text). */
 export const joinOf = (data: Record<string, unknown>): string => (typeof data.join === 'string' ? data.join : ' ');
@@ -483,43 +495,48 @@ export function joinName(parts: readonly string[], join: string): string {
   return parts.map((part, i) => part.slice(i > 0 && part.startsWith('-') ? 1 : 0, i < parts.length - 1 && part.endsWith('-') ? -1 : undefined)).join('');
 }
 
-/** A part's heading as words for "still to roll": "House names" → "house name". */
-const partLeft = (heading: string) => heading.trim().toLowerCase().replace(/names$/, 'name');
+/**
+ * A tap on a cell of a name table: it marks the cell, or takes the mark off when it was marked. In a table with `oneOf`
+ * a pick in one of those columns takes away the pick in the others. One entry per column.
+ */
+export function tapName(table: CreationTable, tapped: readonly (string | undefined)[], column: number, cell: string): (string | undefined)[] {
+  const group = table.oneOf?.includes(column) ? table.oneOf : [];
+  return nameColumns(table).map((_, i) => {
+    if (i === column) return tapped[i] === cell ? undefined : cell;
+    return group.includes(i) ? undefined : tapped[i];
+  });
+}
 
 /**
  * What Use this name writes (R3-1): the parts tapped, in the pack's part order, joined by the table's `join`; the rolls
- * they sit on ("3", "14") and the parts not tapped ("house name"), for the line under the field. Never a dangling
+ * they sit on ("3", "14"), for the line under the field. A part not tapped is not owed. Never a dangling
  * hyphen (Design on #564): a printed half ("Reed-") with its other half unpicked loses its seam's hyphen, "Reed".
  * '' and [] when nothing is tapped.
  */
-export function rolledName(table: CreationTable, tapped: readonly (string | undefined)[]): { name: string; rolled: string[]; left: string[] } {
+export function rolledName(table: CreationTable, tapped: readonly (string | undefined)[]): { name: string; rolled: string[] } {
   const parts = nameColumns(table);
   const rolled = parts.flatMap((part, i) => {
     const cell = tapped[i] ? part.cells.find((c) => c.text === tapped[i]) : undefined;
     return cell ? [rangeOf(table.rows[cell.row]!)] : [];
   });
-  const left = parts.flatMap((p, i) => (tapped[i] ? [] : [partLeft(p.heading)]));
   const joined = nameFrom(parts.map((_, i) => tapped[i]), table.join);
-  return { name: table.join === '' ? joined.replace(/^-+|-+$/g, '') : joined, rolled, left };
+  return { name: table.join === '' ? joined.replace(/^-+|-+$/g, '') : joined, rolled };
 }
 
 /**
  * The line under the Name field once a table filled it (R3-1, mockup creation/final/10): "From Fen names, rolled 3 and
- * 14. Edit the field to change it."; with a part not rolled, "From Fen names, rolled 3, house name still to roll. …".
+ * 14. Edit the field to change it."
  */
-export const nameFromLine = (tableName: string, rolled: readonly string[], left: readonly string[] = []): string =>
-  `From ${tableName}${rolled.length > 0 ? `, rolled ${andList(rolled)}` : ''}${left.length > 0 ? `, ${andList(left)} still to roll` : ''}. Edit the field to change it.`;
+export const nameFromLine = (tableName: string, rolled: readonly string[]): string =>
+  `From ${tableName}${rolled.length > 0 ? `, rolled ${andList(rolled)}` : ''}. Edit the field to change it.`;
 
 /**
- * The sheet's foot line (mockup creation/final/10): what's tapped and what's still to roll, "Picked: Caradoc, house
- * name still to roll."; nothing tapped, "Nothing picked yet."
+ * The sheet's foot line (mockup creation/final/10): what's tapped, "Picked: Caradoc, Reedwhistle."; nothing tapped,
+ * "Nothing picked yet."
  */
 export function pickedNameLine(table: CreationTable, tapped: readonly (string | undefined)[]): string {
-  const parts = nameColumns(table);
-  const picked = parts.flatMap((_, i) => (tapped[i] ? [tapped[i]!] : []));
-  if (picked.length === 0) return 'Nothing picked yet.';
-  const left = parts.flatMap((p, i) => (tapped[i] ? [] : [partLeft(p.heading)]));
-  return `Picked: ${picked.join(', ')}${left.length > 0 ? `, ${andList(left)} still to roll` : ''}.`;
+  const picked = nameColumns(table).flatMap((_, i) => (tapped[i] ? [tapped[i]!] : []));
+  return picked.length === 0 ? 'Nothing picked yet.' : `Picked: ${picked.join(', ')}.`;
 }
 
 /** The key the details are kept under on the character's fields: no campaign field uses it. */

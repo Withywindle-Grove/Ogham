@@ -15,6 +15,8 @@
 //   5. #1133 group c: the Not sent sheet's Try again and Save and leave, and Start over?'s Start over, draw their icons
 //      left of the words (R3-9, R3-10); the steppers, the foot, the class pick's Undo toast and the Looks sheet's Take it
 //      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-<375|1180>-light.png).
+//   6. #2741: in the name table that Who they are opens, a tap marks a row and its list stays open; one pick is enough,
+//      and the foot names it alone (pictured as 1133c-c-creation-names-<width>-light.png).
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -46,7 +48,7 @@ async function openSheet(page: Page, button: RegExp, sheet: RegExp) {
 }
 
 /** From the campaign list to the review, through every step; each step's heading checked as it opens. */
-async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'languages' | 'looks') => Promise<void> } = {}) {
+async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'names' | 'languages' | 'looks') => Promise<void> } = {}) {
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -82,6 +84,20 @@ async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean
   await expect(page.getByRole('button', { name: 'Raise Hit points' })).toBeVisible();
   await snap?.('who');
   await openSheet(page, /^Roll for a name$/, /^Stone kin names$/);
+  if (snap) {
+    // #2741: the name table as creation draws it: a tap marks a row and its list stays open.
+    await page.getByRole('button', { name: 'Roll for a name', exact: true }).click();
+    const names = page.getByRole('dialog', { name: 'Stone kin names' });
+    const lists = names.getByRole('group', { name: 'Parts of the name' }).getByRole('button');
+    await lists.nth(1).click();
+    await names.getByRole('radio').first().click();
+    await expect(lists.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(names.getByRole('radio').first()).toBeChecked();
+    await names.getByText(/^Picked: [^,]+\.$/).scrollIntoViewIfNeeded();
+    await snap('names');
+    await names.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(names).toHaveCount(0);
+  }
   await page.getByLabel('Name', { exact: true }).fill('Tam');
   await page.getByRole('checkbox', { name: 'Pick Reed' }).click();
   await next(page);

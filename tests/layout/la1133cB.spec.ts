@@ -22,7 +22,8 @@
 //      (no die), 06's words alone and no ⓘ; with no describing table its one sentence.
 //  11. The Table library with no table: its one sentence (R4-58).
 //  12. Roll for a name over a table of four parts, longer than the pop-up: every part's button is whole, 44 px tall, and
-//      opens its names (Francis, 2026-12-30: the row was squashed to a line, so only the first part's names showed).
+//      opens its names (Francis, 2026-12-30: the row was squashed to a line, so only the first part's names showed). A
+//      tapped row is marked, its list stays open, no row moves, and the foot names every pick that counts.
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -272,6 +273,34 @@ for (const size of SIZES) {
       await parts.getByRole('button', { name: 'Otter folk' }).click();
       await expect(names.getByText('Otter folk 1', { exact: true })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
+      // A tap marks the row and stays on its list (Francis, 2026-12-31), and the pick shows at the foot.
+      // The first three lists hold whole names (`oneOf`): the pick in Heron folk goes when Otter folk gets one.
+      await parts.getByRole('button', { name: 'Heron folk' }).click();
+      await names.getByRole('radio', { name: /^1 Heron folk 1/ }).click();
+      await parts.getByRole('button', { name: 'Otter folk' }).click();
+      const third = names.getByRole('radio', { name: /^3 Otter folk 3/ });
+      const before = (await third.boundingBox())!.y;
+      await names.getByRole('radio', { name: /^2 Otter folk 2/ }).click();
+      await expect(names.getByRole('radio', { name: /^2 Otter folk 2/ })).toBeChecked();
+      await expect(parts.getByRole('button', { name: 'Otter folk' })).toHaveAttribute('aria-pressed', 'true');
+      expect(Math.abs((await third.boundingBox())!.y - before), 'the rows under a marked row stay in place').toBeLessThanOrEqual(0.5);
+      await shot(page, 'name-picked', size.name);
+      await parts.getByRole('button', { name: 'Surname' }).click();
+      await names.getByRole('radio', { name: /^3 Surname 3/ }).click();
+      const foot = names.getByText('Picked: Otter folk 2, Surname 3.', { exact: true });
+      await foot.scrollIntoViewIfNeeded();
+      await expect(foot).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, 'name-foot', size.name);
+      // The same pop-up on a tablet held upright: the four lists whole, side by side.
+      if (size.width === 1180) {
+        await page.setViewportSize({ width: 820, height: 1180 });
+        await parts.scrollIntoViewIfNeeded();
+        const tops = await parts.getByRole('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+        expect(new Set(tops).size, 'the four lists in one row at 820 px').toBe(1);
+        expect(await layoutProblems(page)).toEqual([]);
+        await shot(page, 'name-picked', '820');
+      }
     });
   });
 }
