@@ -4,7 +4,7 @@
 import { expect } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/events.ts';
-import { endTrip, everyTownRead, go, inTown, notAllowed, seen, whereabouts } from './inTown.ts';
+import { endTrip, everyTownRead, go, inTown, leaveWith, notAllowed, seen, whereabouts } from './inTown.ts';
 import { CELLAR, CHAPEL, eye, HEALER, inTheMarket, keyEye, lists, type Market, namesFor, NUMBERS, SMITHY, TOWN, TRADER, SERVICES, wordsOf } from './stiltMarket.ts';
 import { arrive } from './heron.ts';
 import { leaksIn, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -122,6 +122,37 @@ export const scenarios: Scenario[] = [
       for (const wrong of ['place:no-such-house', 'place:gate', TRADER.key, 'lodging:loft']) {
         await expect(go(ctx, 'gm', m, [m.h.wren], wrong), `${wrong} (${ctx.side})`).rejects.toThrow("That place isn't in this town.");
       }
+    },
+  },
+  {
+    says: "a place with its eye shut is named to a player while their own character stands there, and no more after an expedition took the character along and came back; one that the GM's move named stays named",
+    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102001590_town_2245_names_after_a_trip.sql' },
+    async run(ctx) {
+      const m = await inTown(ctx);
+      /** Which of the two shut places this player's page names. */
+      const knows = async (who: Who) => leaksIn(await ctx.read(who, async (db) => JSON.stringify((await db.rpc('scene_for_players', { campaign: m.h.campaign.id })).data)), [SMITHY.name, CHAPEL.name]);
+      await go(ctx, 'gm', m, [m.h.ash], CHAPEL);
+      await eye(ctx, m, SMITHY, true);
+      await go(ctx, 'playerA', m, [m.h.wren], SMITHY);
+      await eye(ctx, m, SMITHY, false);
+      expect(await seen(ctx, 'playerA', m), `where the character stands (${ctx.side})`).toEqual({ wren: SMITHY.name, ash: null });
+      expect([await knows('playerA'), await knows('playerB')], `before the expedition (${ctx.side})`).toEqual([[SMITHY.name], [CHAPEL.name]]);
+      await leaveWith(ctx, m, [m.h.wren, m.h.ash], m.market);
+      await endTrip(ctx, m);
+      expect([await knows('playerA'), await knows('playerB')], `after the return (${ctx.side})`).toEqual([[], [CHAPEL.name]]);
+      await expect(go(ctx, 'playerA', m, [m.h.wren], SMITHY), `no way back by its key (${ctx.side})`).rejects.toThrow("You don't know that place.");
+      expect(await go(ctx, 'playerB', m, [m.h.ash], CHAPEL), `the one that the GM named (${ctx.side})`).toHaveLength(1);
+
+      // A road that the map's key alone names, the same: in every read of the town, its spot on the map with them.
+      const ROAD = 'The Old Weir';
+      const road = async () => leaksIn((await ctx.read('playerA', async (db) => JSON.stringify((await db.rpc('scene_for_players', { campaign: m.h.campaign.id })).data))) + (await everyTownRead(ctx, 'playerA', m)), [ROAD]);
+      await keyEye(ctx, m, true);
+      await go(ctx, 'playerA', m, [m.h.wren], `key:${NUMBERS.weir}:${ROAD.toLowerCase()}`);
+      await keyEye(ctx, m, false);
+      expect(await road(), `on the road (${ctx.side})`).toEqual([ROAD]);
+      await leaveWith(ctx, m, [m.h.wren, m.h.ash], m.market);
+      await endTrip(ctx, m);
+      expect(await road(), `the road, after the return (${ctx.side})`).toEqual([]);
     },
   },
   {

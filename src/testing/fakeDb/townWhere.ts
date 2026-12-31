@@ -8,7 +8,7 @@
 // mirrors: private.town_where from 20270102000480_town_2259_buy.sql
 // mirrors: private.town_key_now from 20270102000180_town_2245_who_is_where.sql
 // mirrors: private.town_with_open from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.town_names_to from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.town_names_to from 20270102001590_town_2245_names_after_a_trip.sql
 // mirrors: private.character_settlement_rules from 20270102000180_town_2245_who_is_where.sql
 // mirrors: public.town_whereabouts from 20270102000270_town_2247_players_read.sql
 // mirrors: public.move_in_town from 20270102000180_town_2245_who_is_where.sql
@@ -112,12 +112,15 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
   const ownerOf = (a: Row | undefined) => (a && (a.owner_type ?? 'user') === 'user' ? a.owner_user_id : null);
   const townOf = (id: unknown) => tables.places!.find((p) => p.id === id && !p.undone);
 
+  /** An expedition took this character along since the row was written: the row stays live until their next move. */
+  const takenAlong = (row: Row, actor: Row): boolean =>
+    tables.expeditions.some((x) => x.campaign_id === actor.campaign_id && x.undone !== true && wentOn(x, actor.id) && ((x.ended_at ?? null) === null || madeAt(tables, x.id) > madeAt(tables, row.id)));
+
   const inTowns = (campaign: unknown): { actor: Row; town: Row; spot: string | null; trip: unknown }[] => {
     const newest = newestTrip(tables, campaign);
     return inPlay(campaign).flatMap((actor) => {
       const row = tables.character_settlements.find((s) => s.actor_id === actor.id && isLive(s));
-      const taken = row && tables.expeditions.some((x) => x.campaign_id === campaign && x.undone !== true && wentOn(x, actor.id) && ((x.ended_at ?? null) === null || madeAt(tables, x.id) > madeAt(tables, row.id)));
-      const town = row && !taken ? townOf(row.place_id) : undefined;
+      const town = row && !takenAlong(row, actor) ?townOf(row.place_id) : undefined;
       if (row && town) return [{ actor, town, spot: (row.spot as string | null) ?? null, trip: row.expedition_id }];
       const ended = newest && (newest.ended_at ?? null) !== null ? parts.townOfGroup(campaign, parts.groupOf(actor.id)) : undefined;
       return ended ? [{ actor, town: ended, spot: null, trip: newest!.id }] : [];
@@ -136,9 +139,11 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
     return { ...town, town: state };
   };
   const namesTo = (town: Row, reader: unknown): Row[] => {
-    const theirs = tables.character_settlements.filter(
-      (s) => s.place_id === town.id && s.spot && s.undone !== true && (s.named_by_move === true || isLive(s)) && reader !== null && ownerOf(tables.actors!.find((a) => a.id === s.actor_id)) === reader,
-    );
+    const theirs = tables.character_settlements.filter((s) => {
+      const actor = tables.actors!.find((a) => a.id === s.actor_id);
+      if (!actor || reader === null || ownerOf(actor) !== reader) return false;
+      return s.place_id === town.id && s.spot && s.undone !== true && (s.named_by_move === true || (isLive(s) && !takenAlong(s, actor)));
+    });
     return parts.namesOf(withOpen(town, [...new Set(theirs.map((s) => keyNow(town, String(s.spot))))]));
   };
   /** The keys `lodging` and `way_out` of private.town_names_in: a place named by its own eye, by the part of its entry that players read. */
