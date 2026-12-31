@@ -400,7 +400,7 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: all 366 markers are found (39 of #1546, 4 of #2453, 1 of #1273, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
+  // Purpose: all 367 markers are found (39 of #1546, 4 of #2453, 1 of #1273, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
   // #1588, 2 of #1591, 7 of #1589, 6 of the audit's rows 70, 82, 83, 87, 90 and 92, 1 each of #1607, #1608 and #1609, 2 of
   // #2030, 1 of #1995, 2 of #2047, 8 of #2103, 4 of #2157, the Magic tab's (6 of #996, 8 of #1002, 6 of #2140, 1 of its review, PR 2182, 2 of a copy with a supplement attached), and the Scene build's: the six of #1657, the four
   // of #1658, the four of #1659, the six of #1660, the nine of #1661, the three of #1662, the six of #1663, the seven of
@@ -413,12 +413,12 @@ describe('the stand-in mirrors check', () => {
   // #1869, the nine of #1870, #1828's one among them, and the two of #2229; the two of #2318 and #2336; the two of #2367;
   // #2429's one; the two of #2505; the fifteen of #2487 and the one after it; #1862's one; #2425's one; #2426's one;
   // #2438's one; #2432's one; #2462's two; the four of #1863; #1977's one; #1550's one; the three of #1858 and #2129;
-  // and #2619's one), so the real-stand-in test above is not passing on fewer; a marker added or taken away changes this
-  // count on purpose.
-  it('finds all 366 of the real stand-in\'s markers', () => {
+  // #2619's one; and #1992's one), so the real-stand-in test above is not passing on fewer; a marker added or taken away
+  // changes this count on purpose.
+  it('finds all 367 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(366);
+    expect(found).toHaveLength(367);
   });
 });

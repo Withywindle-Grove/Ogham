@@ -10,9 +10,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { createDb, type Db } from '../../src/core/supabase.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
-import { holdWhile } from './sendTwice.ts';
-import { runSql } from './sqlQuery.mjs';
-import { sqlTarget } from './sqlTarget.ts';
+import { deadlocks, stopTheNextChange } from './sendTwice.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 let world: World;
@@ -31,20 +29,10 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-/** How many deadlocks the database has counted. */
-const deadlocks = () =>
-  (JSON.parse(runSql(sqlTarget(), 'select deadlocks::int as n from pg_stat_database where datname = current_database()')) as { n: number }[])[0]!.n;
-
 it('a hit point change that the database stops for another save goes through, once', async () => {
   const user = (await loadCurrentUser(app)) as CurrentUser;
   const before = deadlocks();
-  // Another session holds the campaign's tick until the change waits for it at its commit; then it asks for the
-  // character's row, which the change holds. The change has waited longer, so it is the one that the database stops.
-  const other = await holdWhile(
-    `perform 1 from public.campaign_ticks where campaign_id = '${world.campaignId}' and user_id is null for update;`,
-    `count(*) filter (where s.wait_event_type = 'Lock' and s.query = 'COMMIT') >= 1`,
-    `perform pg_sleep(0.3); perform 1 from public.actors where id = '${world.wrenId}' for update;`,
-  );
+  const other = await stopTheNextChange(world.campaignId, `public.actors where id = '${world.wrenId}'`);
   const requestId = crypto.randomUUID();
   const character = { id: world.wrenId, campaignId: world.campaignId, ownerType: 'user', ownerUserId: world.playerA.id, approval: 'approved', archived: false } as const;
   const changed = await runCommand(createAppRegistry(), app, user, setHp, { character, hpCurrent: 4 }, { requestId });
@@ -52,7 +40,6 @@ it('a hit point change that the database stops for another save goes through, on
   expect(changed.ok ? 'saved' : changed.message).toBe('saved');
   expect(must(await world.admin.from('actors').select('hp_current').eq('id', world.wrenId).single())).toEqual({ hp_current: 4 });
   expect(must(await world.admin.from('events').select('type').eq('request_id', requestId))).toEqual([{ type: 'character.setHp' }]);
-  // The proof that the change was stopped (the other session ended well). The database counts late: give it a moment. On
-  // a shared database another run's deadlock counts too, so "at least".
+  // The proof that the change was stopped (the other session ended well).
   await expect.poll(deadlocks, { timeout: 10_000 }).toBeGreaterThan(before);
 }, 90_000);
