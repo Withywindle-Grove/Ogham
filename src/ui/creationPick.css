@@ -113,7 +113,6 @@
 
 .pick-row__words > :where(.step-words) > .book-subhead {
   margin-block-start: var(--space-4);
-  color: var(--ink);
   font-size: var(--text-16);
 }
 
