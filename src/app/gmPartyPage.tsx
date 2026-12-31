@@ -106,7 +106,7 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
     // An older copy on the device has no pieces: it counts as not read, so no eye is drawn shut that may be open.
     if (!place?.time || !place.groupPlaces || !place.meeting) return scene.failed ? 'error' : null;
     if (!answered) return null;
-    const { scene: now, members, marchers, camps, switches } = place.time;
+    const { scene: now, members, marchers, camps } = place.time;
     return {
       members,
       marchers,
@@ -120,7 +120,6 @@ export function useGmPartyPage(db: Db, userId: string | null, campaignId: string
       travel: trip?.travel ?? null,
       camps: trip?.travel ? campsOn(camps, trip.travel.day) : new Map(),
       now: now.clock?.seconds ?? 0,
-      switches,
       townMode: now.expedition?.mode ?? now.lastMode ?? null,
       adventure: now.campaignMode !== 'downtime',
       units: setting ? campaignUnits(settings, setting.rulesSets) : null,

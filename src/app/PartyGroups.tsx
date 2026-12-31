@@ -16,11 +16,10 @@ import type { Db } from '../core/supabase.ts';
 import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
-import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
+import { modeById, readExploration } from '../modules/expedition/modes.ts';
 import { neverSetOut } from '../modules/expedition/sceneTop.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
-import { isComing } from '../modules/expedition/placeTaps.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
@@ -29,9 +28,7 @@ import { GmMentors } from './GmMentors.tsx';
 import { useGmPartyPage } from './gmPartyPage.tsx';
 import { GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
-import { TownLine } from './TownScreen.tsx';
 import { GmTownPage } from './GmTownPage.tsx';
-import { GmTownParts } from './GmTownParts.tsx';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { readTown } from '../modules/expedition/town.ts';
@@ -41,13 +38,10 @@ import { townsAreUsed } from './innWaits.ts';
 import { readStoredPlaces } from '../modules/expedition/townFields.ts';
 import { withoutChanger } from '../modules/expedition/townLists.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
-import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
 import { MAP_UNREAD_WORDS, PlayersMapCard, usePlayersMaps } from './PlaceMap.tsx';
 import type { TownPerson } from './TownMap.tsx';
 import type { Whereabouts } from '../modules/expedition/townWhere.ts';
 import { PlayersDungeonCard, usePlayersDungeons } from './PlayersDungeonMap.tsx';
-import { TownActions } from './TownActions.tsx';
-import { PlacesYouKnow } from './PlayersTown.tsx';
 import { loadTownsHere } from '../modules/expedition/playersTown.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
@@ -81,7 +75,6 @@ import { useLogVersion } from './campaignLog.tsx';
 import type { CharacterLightView } from './LightSection.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { registry } from './services.ts';
-import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { PLAYERS_SCENE_WAITING, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
@@ -133,19 +126,16 @@ export interface Loaded {
   now: number;
   /**
    * The town screen (M5b step 6c, ST3): the GM's view of each group's place between expeditions (the newest
-   * expedition's last places; empty while one is under way), a player's towns (public.scene_town), the town
-   * switches (the GM's), the mode the town's checks come from, and whether the campaign is in Adventure.
+   * expedition's last places; empty while one is under way), a player's towns (public.scene_town), the mode of
+   * the last expedition, and whether the campaign is in Adventure.
    */
   lastPlaces: Map<number, GroupPlace>;
   towns: Map<number, SceneTown>;
   /**
    * A player's groups in a town shown to them (public.scene_town_here, trk-1), with or without a place shown there; when
-   * that read fails, the groups with a place shown (`towns`). "Places you know" and the "In town" tiles read it (l.349),
-   * so a town with nothing shown still has Sell… and Things to do; Ask for… still wants a shop shown. The old one
-   * column's town line keeps to `towns`: with no entry it has nothing to list. The "which page" rule reads neither.
+   * that read fails, the groups with a place shown (`towns`). It says which page a player gets: the town's own.
    */
   townsHere: ReadonlySet<number>;
-  switches: TownSwitches | null;
   townMode: string | null;
   adventure: boolean;
   /** The campaign's time units (M5b step 6e: the overnight card's morning). */
@@ -239,7 +229,6 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         places: new Map<number, GroupPlace>(),
         lastPlaces: new Map<number, GroupPlace>(),
         recent: [],
-        switches: null,
         turnTravellers: new Map<number, Traveller[]>(),
         scene: shown,
         meeting,
@@ -370,7 +359,6 @@ export function PartyGroups({
   const [splitting, setSplitting] = useState(false);
   const [joining, setJoining] = useState(false);
   const [busy, setBusy] = useState(false);
-  const phone = usePhone();
   // A failed read of the players' place rules keeps the last good list (review of #726).
   const placeRules = useLastGoodRules(loaded && loaded !== 'error' ? loaded.placeRules : null);
   // A player's ways on (P2), read beside the page so Move on's sheet comes with it; a failed read keeps the last list.
@@ -507,7 +495,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, townMode, adventure, units, settings, turnTravellers } = loaded;
   // The weather is one for the whole party: the first group's way.
   const travel = !travelRead ? null : gm ? travelAsExplored(travelRead, wayInTheOpen(firstWay(gmWays), firstWay(gmScene.value?.place.time?.skies))) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
@@ -520,38 +508,11 @@ export function PartyGroups({
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
   const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
   const choices = setting ? settledChoices(setting) : {};
-  // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
+  // What the setting says about towns.
   const townRules = readTown(setting?.rulesSets ?? [], choices);
   const waysOfLiving = readLifestyles(setting?.rulesSets ?? [], choices);
-  const townChecks = townMode ? (modeById(exploration.modes, townMode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
-  // A player's town activities (M5b step 6e, ST8): the town mode's own, in the pack's order; a step in its words.
-  const townModeRead = townMode ? modeById(exploration.modes, townMode) : null;
-  const townActivities = (townModeRead?.activities ?? []).filter((a) => !a.secret && optionOn(a.onlyWithOption, choices));
-  const stepWords = (steps: number) =>
-    townModeRead && isPartOfDay(townModeRead.step.unit) ? (steps === 1 ? 'a part of the day' : `${steps} parts of the day`) : `${steps} ${townModeRead?.step.unit ?? 'step'}${steps === 1 ? '' : 's'}`;
   // ⚑ 7: a picked place remembers its region, from the rules sets' regional tables.
   const regionalTables = regionalTablesOfRulesSets(setting);
-  // The town screen (delivery 5, pull request 2): a place its pack marks a settlement, or one marked Safe or Hostile.
-  // Piece F: its Places in town, Things to do and Safety and encounters, inside the GM's place page.
-  const townOf = (row: GroupPlace | null | undefined) =>
-    row?.place && isSettlement(row.place) ? (
-      <GmTownParts
-        key={`town:${row.place.id}`}
-        db={db}
-        user={user}
-        campaign={campaign}
-        place={row.place}
-        visit={{ id: row.id, pieces: row.pieces, picture: row.picture ?? null }}
-        rules={townRules}
-        checks={townChecks}
-        switches={switches}
-        offerSwitches={adventure}
-        underWay={expedition !== null}
-        regionalTables={regionalTables}
-        phone={phone}
-        onChanged={changed}
-      />
-    ) : null;
   // A player's own groups: where their characters are (the first group, if they have none here).
   const mine = groups.filter((g) => g.ids.some((id) => marchers.find((m) => m.id === id)?.ownerUserId === me));
   // The groups this viewer may look at: every one for the GM, their own for a player; the page shows one of them, the
@@ -687,7 +648,7 @@ export function PartyGroups({
     townId === undefined ? [] : suggestPeople.flatMap((p) => (where?.get(p.id)?.townId === townId ? [{ ...p, at: where.get(p.id)!.at?.key ?? null }] : []));
   const callerNow = { people: callerPeople, caller: callerId, onChanged: changed };
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
-  // the party stayed, its town's parts under the card (GmTownParts).
+  // the party stayed: there the town's own page (GmTownPage).
   const groupActions = (
     <>
       {marchers.length > 0 && !(gm && splitInMenu && !split) && (
@@ -783,8 +744,6 @@ export function PartyGroups({
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
-        townRules={townRules}
-        town={isComing(row) ? null : townOf(row)}
         day={controlsOf(n)}
         foot={gmFootOf()}
         dungeon={dungeon}
@@ -918,17 +877,8 @@ export function PartyGroups({
     // attached), as the scene's read names it once something of it is shown.
     const at = scene.get(n);
     const here = placeCards.read?.cards.get(n)?.here ?? (at && placeLineShows(at) ? { placeId: at.placeId ?? '', key: '', name: at.name } : null);
-    const townHere = townsHere.has(n);
-    // Between expeditions the town the party stayed in is the player's town read (ST3), as townsHere is during one.
-    const inTown = expedition ? townHere : towns.has(n);
-    const placeCard = !expedition ? (
-      // The town's shown places, a card of their own; nothing shown to this player, no card.
-      towns.has(n) && (
-        <PlayersSceneCard>
-          <TownLine town={towns.get(n) ?? null} rules={townRules} named />
-        </PlayersSceneCard>
-      )
-    ) : !placeCards.read ? (
+    // Between expeditions no place's card: a town has its own page, above.
+    const placeCard = !expedition ? null : !placeCards.read ? (
       // The GM's view as the player, which reads the card on its own; a player's page waits for the store's first read.
       <PlayersSceneCard label="Where you are">
         {placeCards.failed ? <RefreshFailedRow words={PLACE_UNREAD_WORDS} onRetry={placeCards.retry} /> : <SkeletonRows rows={3} label="Loading where you are" />}
@@ -941,10 +891,7 @@ export function PartyGroups({
         knowledge={placeCards.read.knowledge.filter((k) => k.group === n)}
         rules={placeRules.filter((r) => r.group === n)}
         picture={at?.pictureAssetId ? { db, campaignId: campaign.id, assetId: at.pictureAssetId } : null}
-      >
-        {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the place's words (l5b-3). */}
-        {here && townHere && <PlacesYouKnow key={here.placeId} db={db} campaignId={campaign.id} group={n} townName={here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
-      </PlayersPlaceCard>
+      />
     );
     // The map (P5): the shared map of the last place shown to the group, so it stays through a move to a place not shown
     // yet (mc-39b's rule); in a dungeon, the level it stands on (#959). None shared: nothing. Not read yet: still bars.
@@ -1011,26 +958,6 @@ export function PartyGroups({
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
               </div>
-            )}
-            {/* "In town" (K2, l5b-4; 54-1, 54-7): its three tiles the town's actions. */}
-            {actor && adventure && inTown && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (
-              <PlayersSceneCard>
-                <h3 className="players-page__heading">In town</h3>
-                <TownActions
-                  db={db}
-                  user={user}
-                  campaign={campaign}
-                  // With nothing shown there, the town as scene_town would send it: its name, no places.
-                  town={towns.get(n) ?? { group: n, name: here?.name ?? '', places: [] }}
-                  rules={townRules}
-                  setting={setting}
-                  character={{ id: actor.id, name: actor.name }}
-                  activities={townActivities}
-                  stepWords={stepWords}
-                  now={now}
-                  units={units}
-                />
-              </PlayersSceneCard>
             )}
           </>
         }

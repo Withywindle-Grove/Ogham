@@ -1,120 +1,31 @@
 // @vitest-environment jsdom
-// The town on the GM's place page (loop 5b piece E, TC1; spec docs/specs/town-rest.md, "Piece E" and seam 1; rulings
-// l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, with page 23 LA1 winning). Invented town and words only, on the
-// stand-in database. In plain words:
-//   * in Reedmouth, a town from a pack, the GM gets the place page: no rule's button (pp93-1), the book's words on the
-//     card (#1671), the Calls line and the picture's row (under the card) each once; "Overview" reads Safe and the cost of living; the town's facts
-//     and "About the town" are not on the card (they are in Region, #1742); the watch's box is the card's last part;
-//   * a Tables row carries the table's mark and its name in the regular weight's class;
-//   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
-//   * between expeditions Move on and every eye open their pop-up and write nothing, and Move on is plain;
-//   * on the whole app the GM in a town sees the town's own page (#2246, townPageGm.test.tsx) during an expedition and
-//     after it ends, and a player there gets none of it.
+// The GM in a town, on the whole app (loop 5b piece E, TC1; the town's own page since #2246, townPageGm.test.tsx).
+// Invented town and words only, on the stand-in database. In plain words:
+//   * the GM in a town sees the town's own page during an expedition and after it ends, and a player there gets none
+//     of it;
+//   * a refresh that fails keeps the page, with Try again.
+// The tests of a town drawn on the page of another place went with that page (#2279).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
-import { runCommand } from '../core/commands.ts';
-import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
-import type { TownRules } from '../modules/expedition/town.ts';
+import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
-import { noCaller } from '../testing/noCaller.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { openRegion, regionTile } from '../testing/regionTile.ts';
-import { TEST_UNITS } from '../testing/travel.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { createAppRegistry } from './commandRegistry.ts';
-import { GmPlacePage, NOT_SHOWN_YET, NOT_UNDER_WAY } from './GmPlacePage.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
 });
 
-const registry = createAppRegistry();
 let world: FakeWorld;
 let gmId: string;
 let campaign: string;
-const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
-
-const WATCH_WORDS = 'Six Wardens with poles and nets.';
-const REEDS = 'Reedmouth stands where the river forgets itself among the reeds.';
-const REEDMOUTH = {
-  id: 'reedmouth',
-  name: 'Reedmouth',
-  type: 'area',
-  identity: 'A river town of reed-cutters and ferrymen.',
-  playerView: { text: 'Smoke over reed roofs; a bell at the water gate.', aspects: [{ lead: 'Water gate', text: 'New tar on the Wardens’ boats.' }] },
-  facts: [{ lead: 'Ruler', text: 'Warden Halewyn, for the Heron Wardens.' }],
-  settlement: {
-    size: 'small town',
-    population: 1100,
-    watch: { text: WATCH_WORDS, leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' },
-  },
-  gm: { text: { blocks: [{ p: REEDS, id: 'reeds' }] }, sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
-  rules: [{ id: 'trouble', name: 'Trouble in town', button: 'The watch comes', text: 'A cry raised brings the watch.' }],
-  tableIds: ['locals'],
-};
-const HAMLET = { id: 'otter-holm', name: 'Otter Holm', type: 'area', settlement: { size: 'hamlet' }, playerView: { text: 'Three huts and a jetty.' } };
-const LOCALS = { id: 'locals', name: 'What the locals look like', die: 'd6', rows: [{ min: 1, max: 6, result: 'Mud to the knee' }] };
-const LIVING: TownRules = { services: [], lodgings: [], lifestyles: [{ name: 'Comfortable', rate: '2 herons a day' }] };
-
-function seed() {
-  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
-  world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
-  for (const data of [REEDMOUTH, HAMLET]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
-  world.tables.library_entries.push({ id: 'entry-locals', pack_id: 'pack-reed', kind: 'table', pack_entry_id: LOCALS.id, name: LOCALS.name, data: LOCALS });
-  world.tables.library_entries.push({ id: 'entry-warden', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'heron-warden', name: 'Heron Warden', data: { name: 'Heron Warden' } });
-  world.tables.library_entries.push({ id: 'entry-hook', pack_id: 'pack-reed', kind: 'adventureHook', pack_entry_id: 'ferry', name: 'The unpaid ferrymen', data: { text: 'They will say so to anyone.', pays: '', giver: null, order: 0 } });
-}
-
-/** The party in a town of the pack, during an expedition; the row with a picture when asked. */
-async function inTown(data: typeof REEDMOUTH | typeof HAMLET, safety: 'safe' | null = 'safe', picture = false) {
-  const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
-  const trip = started.data!.id;
-  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
-  if (!moved.ok) throw new Error(moved.message);
-  const placed = world.tables.places.find((p) => p.name === data.name && !p.undone)!;
-  placed.safety = safety;
-  const row = (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
-  return { trip, row: picture ? { ...row, picture: { id: 'picture-1', assetId: 'asset-1', shown: false, shownAt: null } } : row };
-}
-
-function page(trip: string | null, row: GroupPlace | null, rules: TownRules | null = LIVING) {
-  const onChanged = vi.fn();
-  render(
-    <ToastHost>
-      <SceneWaitingProvider>
-        <GmPlacePage
-          db={world.db}
-          user={gm()}
-          campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
-          expeditionId={trip}
-          group={1}
-          groupLabel={null}
-          row={row}
-          recent={[]}
-          townRules={rules}
-          town={<section aria-label="The town: stand-in">Places in town</section>}
-          marching={<section aria-label="Marching order">Marching order</section>}
-          units={TEST_UNITS}
-          callerNow={noCaller}
-          onChanged={onChanged}
-        />
-      </SceneWaitingProvider>
-    </ToastHost>,
-  );
-  return { onChanged };
-}
-
-const card = () => screen.getByRole('region', { name: 'Where the party is' });
 
 beforeEach(() => {
   world = createFakeDb();
@@ -122,142 +33,8 @@ beforeEach(() => {
   campaign = world.addCampaign('The Ash Barrows', gmId);
   world.signInAs(gmId);
   forgetPackPlaces();
-  seed();
 });
 afterEach(cleanup);
-
-describe("the town on the GM's place page (piece E, TC1)", () => {
-  // Purpose (story 3; #1671): in Reedmouth the card is the place's card: the book's words and the Calls line, each once,
-  // and Move on; the picture's row once, under the card; no rule's button (pp93-1: the rule is in Rules).
-  it("draws the place card's parts once each, in a town", async () => {
-    const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
-    page(trip, row);
-    expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
-    expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /^The watch comes/ })).toBeNull();
-    expect(await within(card()).findAllByText(REEDS)).toHaveLength(1);
-    // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
-    expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
-    expect(card().querySelector('.place-page__piece--picture')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Move on' })).toHaveLength(1);
-    // The town's own parts stand under the card, not in it (#1669).
-    expect(within(card()).queryByRole('region', { name: 'The town: stand-in' })).toBeNull();
-    const parts = screen.getByRole('region', { name: 'The town: stand-in' });
-    expect(card().compareDocumentPosition(parts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  // Purpose (story 4, l5b-2): Overview reads Safe and the cost of living; the town's facts and "About the town" are
-  // not on the card; what the book says about the town is in Region, on Knowledge (#1742).
-  it('reads Overview on the card, and keeps About the town in Region’s Knowledge', async () => {
-    const { trip, row } = await inTown(REEDMOUTH);
-    page(trip, row);
-    const overview = await screen.findByRole('group', { name: 'Overview' });
-    expect(overview.textContent).toBe('Overview. Safe. Living: Comfortable, 2 herons a day.');
-    await screen.findByRole('button', { name: /^Calls to adventure/ });
-    expect(within(card()).queryByText(/Warden Halewyn/)).toBeNull();
-    expect(within(card()).queryByText('About the town')).toBeNull();
-    expect(within(card()).queryByText('The Wardens’ grip')).toBeNull();
-    const sheet = await openRegion();
-    expect(within(sheet).getByRole('heading', { name: 'The Wardens’ grip' })).toBeTruthy();
-    expect(within(sheet).getByText('They tax the quay.')).toBeTruthy();
-  });
-
-  // Purpose (trb-1): the watch's box stands on the GM's card, its last part, with Reedmouth's watch and the stat block
-  // it fights as, by name.
-  it("puts the watch's box last on the card", async () => {
-    const { trip, row } = await inTown(REEDMOUTH);
-    page(trip, row);
-    const box = await screen.findByRole('group', { name: 'The watch' });
-    expect(within(box).getByText(WATCH_WORDS)).toBeTruthy();
-    expect(await within(box).findByText('Heron Warden')).toBeTruthy();
-    expect(card().lastElementChild).toBe(box);
-  });
-
-  // Purpose (story 6, the audit): a Tables row carries the table's mark and its name in the regular weight, not bold.
-  it("draws a Tables row with the table's mark and its name in regular weight", async () => {
-    const { trip, row } = await inTown(REEDMOUTH);
-    page(trip, row);
-    const tables = await screen.findByRole('region', { name: 'Tables' });
-    const name = await within(tables).findByText('What the locals look like');
-    expect(name.className).toContain('table-item__name--page');
-    expect(name.closest('button')!.querySelector('.table-item__mark svg')).not.toBeNull();
-    expect(within(tables).getByRole('button', { name: /What the locals look like/ })).toBeTruthy();
-  });
-
-  // Purpose (story 10; trb-1): a hamlet with no watch, no facts, no tables and nothing to say of its safety or living
-  // draws no watch's box, no Tables card and no Overview.
-  it('shows nothing empty for a town with no watch, no facts and no tables', async () => {
-    const { trip, row } = await inTown(HAMLET, null);
-    page(trip, row, null);
-    expect(await screen.findByRole('heading', { name: 'Otter Holm', level: 2 })).toBeTruthy();
-    await regionTile();
-    // The pack's entry is read once its book row can show; give it a turn, then check nothing empty stands.
-    await waitFor(() => expect(screen.queryByText('Still reading the pack…')).toBeNull());
-    expect(screen.queryByRole('group', { name: 'The watch' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Tables' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
-  });
-
-  // Purpose (story 8): between expeditions Move on opens its pop-up and writes nothing, and it is plain (the band's
-  // Depart holds the accent).
-  it('between expeditions, Move on explains in a pop-up, writes nothing and is plain', async () => {
-    const user = userEvent.setup();
-    const { row } = await inTown(REEDMOUTH, 'safe', true);
-    const { onChanged } = page(null, row);
-    const moveOn = await screen.findByRole('button', { name: 'Move on' });
-    expect(moveOn.className).not.toContain('raised-tile--accent');
-    const events = world.tables.events.length;
-    await user.click(moveOn);
-    const why = await screen.findByRole('dialog', { name: NOT_UNDER_WAY.title });
-    expect(within(why).getByText(NOT_UNDER_WAY.why)).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: /Move on/ })).toBeNull();
-    expect(world.tables.events.length).toBe(events);
-    expect(onChanged).not.toHaveBeenCalled();
-    expect(document.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(0);
-  });
-
-  // Purpose (story 8; #1671): between expeditions the eye of a row of the book's text and the picture's eye each open
-  // "Not shown yet" and write nothing.
-  it('between expeditions, an eye opens "Not shown yet" and writes nothing', async () => {
-    const user = userEvent.setup();
-    const { row } = await inTown(REEDMOUTH, 'safe', true);
-    page(null, row);
-    const events = world.tables.events.length;
-    const closeWhy = async () => {
-      const why = await screen.findByRole('dialog', { name: NOT_SHOWN_YET.title });
-      expect(within(why).getByText(NOT_SHOWN_YET.why)).toBeTruthy();
-      await user.click(within(why).getByRole('button', { name: /Close/ }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: NOT_SHOWN_YET.title })).toBeNull());
-    };
-    await user.click(await screen.findByRole('switch', { name: /^Show players: Reedmouth stands/ }));
-    await closeWhy();
-    expect(screen.getByRole('switch', { name: /^Show players: Reedmouth stands/ }).getAttribute('aria-checked')).toBe('false');
-    await user.click(screen.getByRole('button', { name: 'Show players the picture' }));
-    await closeWhy();
-    expect(world.tables.events.length).toBe(events);
-  });
-
-  // Purpose (rgs-2; story 8): between expeditions Region still opens, and the eye on a Knowledge section opens "Not shown
-  // yet" and shares nothing.
-  it("between expeditions, Region's eye on a section explains and shares nothing", async () => {
-    const user = userEvent.setup();
-    const { row } = await inTown(REEDMOUTH, 'safe', true);
-    page(null, row);
-    const sheet = within(await openRegion());
-    await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: The Wardens’ grip' }));
-    expect(await screen.findByRole('dialog', { name: NOT_SHOWN_YET.title })).toBeTruthy();
-    expect(world.tables.knowledge_shares).toEqual([]);
-  });
-
-  // Purpose (story 9): during an expedition in a town, with nothing waiting, Move on is the one accent, as at any place.
-  it('during an expedition in a town, Move on is the accent', async () => {
-    const { trip, row } = await inTown(REEDMOUTH);
-    page(trip, row);
-    expect((await screen.findByRole('button', { name: 'Move on' })).className).toContain('raised-tile--accent');
-    expect(document.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(1);
-  });
-});
 
 describe("the GM's town on the whole Scene (piece E, TC1)", () => {
   // Invented rules: a market town mode and a cost of living, as the town screen's tests use.

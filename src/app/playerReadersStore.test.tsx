@@ -77,7 +77,7 @@ async function answer() {
 }
 
 /** The moved readers' files, which a read sent on their own path starts in (and the finds' shared reader, P3b's). */
-const READER_FILES = ['/RequestCard.tsx', '/MarchingOrder.tsx', '/SceneFinds.tsx', '/packFinds.ts', '/WeatherCard.tsx', '/ActivityButtons.tsx', '/TownActions.tsx', '/WhatWeKnow.tsx', '/PlayersTown.tsx'];
+const READER_FILES = ['/RequestCard.tsx', '/MarchingOrder.tsx', '/SceneFinds.tsx', '/packFinds.ts', '/WeatherCard.tsx', '/ActivityButtons.tsx', '/WhatWeKnow.tsx'];
 
 /**
  * The tables and player functions these readers read that the store now holds. (Not the log, the campaign's settings,

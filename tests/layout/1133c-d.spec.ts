@@ -8,10 +8,10 @@
 //   * XP from the GM: the ⓘ after the form's title, no line (R4-44; std-21);
 //   * the GM's Mentors: the ⓘ beside the heading, no line (R4-40);
 //   * Share party XP with nothing waiting: "Nothing waiting." and its ⓘ (R4-42); the GM's New party form and an empty
-//     party's Rename and Delete (R3-5, R3-4); the player's Invite and Take back the invite (R3-7); the GM's town with
-//     no places, its ⓘ (R4-47) (review of #1436, finding 3);
-//   * the town's Safety and encounters sheet (R4-48, R4-49), the GM's stay and activity cards (R3-48, R4-51), the
-//     player's sale offer (R3-49), and the GM's empty Mentors list (`&mentors=none`, R4-41);
+//     party's Rename and Delete (R3-5, R3-4); the player's Invite and Take back the invite (R3-7) (review of #1436,
+//     finding 3);
+//   * the GM's stay and activity cards (R3-48, R4-51), the player's sale offer (R3-49), and the GM's empty Mentors
+//     list (`&mentors=none`, R4-41);
 //   * each ⓘ tapped opens its pop-up (the capped one is not under the row's tap: review of #1436, finding 1).
 // The scenes this spec adds to the layout page are in src/testing/layoutGroupD.ts.
 // It saves pictures in test-results/layout-screens for Francis; not compared pixel by pixel.
@@ -228,40 +228,6 @@ for (const size of SIZES) {
       await page.evaluate(() => document.fonts.ready);
       await picture(page, 'player-party-invited', size.width);
       await sound(page);
-    });
-
-    // Purpose (R4-47; review of #1436, finding 3): a town with no places says "The setting lists no shops or lodgings."
-    // and an ⓘ; the ⓘ opens "Shops and lodgings" with the second sentence.
-    test('the GM’s town with no places', async ({ page }) => {
-      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=0');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-      await expect(places.getByText('The setting lists no shops or lodgings.')).toBeVisible();
-      await expect(places.getByText(/An adventure's town adds its own/)).toHaveCount(0);
-      await places.scrollIntoViewIfNeeded();
-      await page.evaluate(() => document.fonts.ready);
-      await picture(page, 'gm-town-no-places', size.width);
-      await sound(page);
-      await places.getByRole('button', { name: "An adventure's town adds its own." }).click();
-      await expect(page.getByRole('dialog', { name: 'Shops and lodgings' })).toBeVisible();
-    });
-
-    // Purpose (R4-48, R4-49; review of #1436, finding 3): the town's Safety and encounters sheet, between expeditions,
-    // lists its check with an ⓘ beside Encounters (not the line "They come due only during an expedition.") and has no
-    // "Each change is logged" line; the ⓘ opens "When these checks come due".
-    test('the GM’s town Safety and encounters', async ({ page }) => {
-      await page.goto('/layout.html?as=gm&gmTown=between&townChecks=1');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      await page.getByRole('button', { name: /^Safety and encounters/ }).click();
-      const sheet = page.getByRole('dialog', { name: 'Safety and encounters' });
-      await expect(sheet.getByText(/Street trouble/)).toBeVisible();
-      await expect(sheet.getByText('They come due only during an expedition.')).toHaveCount(0);
-      await expect(sheet.getByText(/Each change is logged/)).toHaveCount(0);
-      await page.evaluate(() => document.fonts.ready);
-      await picture(page, 'gm-town-safety', size.width);
-      await sound(page);
-      await sheet.getByRole('button', { name: 'They come due only during an expedition.' }).click();
-      await expect(page.getByRole('dialog', { name: 'When these checks come due' })).toBeVisible();
     });
 
     // Purpose (R3-48, R4-51; review of #1436, finding 3): the GM's stay and town activity cards draw Yes, Not available

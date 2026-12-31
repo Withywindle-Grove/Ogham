@@ -157,7 +157,7 @@ export function GmTownShopPopUp({ db, user, campaign, townId, shopKey, name = SH
       'shop',
       townEyeOpen(now.town, at.listed),
       async (shown): Promise<CommandResult<unknown>> => {
-        // Players ask at a shop that is a place of the campaign, so it is made first (GmTownParts.tsx).
+        // Players ask at a shop that is a place of the campaign, so it is made first.
         const made = shown && at.place && !around?.placeId ? await makePlace() : null;
         if (made && !made.ok) return made;
         const town = await loadTownNow(db, townId);

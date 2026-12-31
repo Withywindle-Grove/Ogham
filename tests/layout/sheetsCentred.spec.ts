@@ -1,12 +1,11 @@
 // Every sheet opens in the middle (FX3-3, ticket #813; ruling fx3-7; frame 77-E1 of
 // docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), in a real browser on the layout
 // page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give and its sheets
-// (Treasure here, an item, the Give sheet; #1672), a person's sheet, a place in town on the GM's screen and on the
-// players'. (Who do they meet? is the Encounter tile's sheet since #1678: encounterSheet.spec.ts.)
+// (Treasure here, an item, the Give sheet; #1672) and a person's sheet. (Who do they meet? is the Encounter tile's sheet
+// since #1678: encounterSheet.spec.ts. A place in town is a page of its own since #2246.)
 // What it checks, in plain words:
 //   * at 1,180 × 820 and the PC (1,440 × 900) each is the centred card: its middle is the screen's middle, it is
-//     440 to 720 px wide (a place in town the Wide card, 720 px, so a shop's stock table keeps TW3's one row), and the
-//     dimmed page shows on both sides of it;
+//     440 to 720 px wide, and the dimmed page shows on both sides of it;
 //   * at 375 × 812 each rises from the foot: the screen's width, its bottom at the screen's bottom;
 //   * in light and dark, nothing runs past the screen and axe finds no serious problem in the pop-up.
 // Its pictures go to test-results/layout-screens/fx3-3-<pop-up>-<size>-<scheme>.png for sitting C, beside 77-E1.
@@ -14,7 +13,6 @@
 // layout page (only the gallery's specimen), so its screen tests carry it (aboutCredits.test.tsx).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const SIZES = [
@@ -51,7 +49,7 @@ async function expectCentred(page: Page, card: Locator, size: Size, scheme: stri
   await settled(page);
   const box = (await card.boundingBox())!;
   if (size.width >= 700) {
-    // The fitted card (`.dialog--centred`), or Wide for a place in town (720 px, cef-8's cap; a shop's table keeps TW3's row).
+    // The fitted card (`.dialog--centred`), or Wide (720 px, cef-8's cap).
     await expect(card).toHaveClass(/dialog--(centred|wide)/);
     expect(Math.abs(box.x + box.width / 2 - size.width / 2), `${name}: its middle is the screen's`).toBeLessThanOrEqual(1);
     expect(box.width, `${name}: at least 440 px`).toBeGreaterThanOrEqual(440);
@@ -90,29 +88,6 @@ for (const size of SIZES) {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&carries=1');
         await page.getByRole('button', { name: 'Open Mother Sedge' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /Mother Sedge$/ }), size, scheme, 'person');
-      });
-
-      // Purpose (user stories 13 and 14): a place in town on the GM's screen, with its picture, opens in the middle and
-      // keeps the 720 px cap.
-      test("a place in town, the GM's", async ({ page }) => {
-        await openCampaign(page, size, scheme, 'as=gm&gmTown=under&townPlaces=8&placePicture=1');
-        const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-        await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-        await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
-        await expectCentred(page, page.getByRole('dialog', { name: /1\. The Lantern Chapel/ }), size, scheme, 'town-gm');
-      });
-
-      // Purpose (user story 13): a place the players know opens in the middle on their Scene too.
-      test("a place in town, the players'", async ({ page }) => {
-        await page.setViewportSize({ width: size.width, height: size.height });
-        await page.emulateMedia({ colorScheme: scheme });
-        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-        await page.goto('/layout.html?as=player&playersTown=3&placePicture=1');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await openTab(page, 'Scene');
-        const known = page.getByRole('group', { name: 'Places you know' });
-        await known.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
-        await expectCentred(page, page.getByRole('dialog', { name: /1\. The Lantern Chapel/ }), size, scheme, 'town-players');
       });
     });
   }

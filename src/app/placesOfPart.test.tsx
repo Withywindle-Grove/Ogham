@@ -17,7 +17,6 @@ import { childrenOf, countUnder, placesInTown } from '../modules/expedition/plac
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlacePicker } from './PlacePicker.tsx';
-import { TownPlaceSheet } from './TownPlaceSheet.tsx';
 
 let world: FakeWorld;
 let campaign: string;
@@ -273,17 +272,6 @@ describe('a place’s own places', () => {
     // A map's key names the same places.
     expect(mapKeyOf(places, 'pack-fen', 'reedmouth').map((row) => row.name)).toEqual(['Eel Shop']);
     expect(mapKeyOf(places, 'pack-fen', 'chapel').map((row) => row.name)).toEqual(['Drowned Nave', 'Eel Crypt']);
-  });
-
-  // Purpose: the town place's sheet lists the places inside it by the same rule.
-  it('on the town place’s sheet too', async () => {
-    const places = (await loadPackPlaces(db(), campaign))!;
-    render(
-      <TownPlaceSheet db={db()} campaignId={campaign} townName="The Fen Road" packId="pack-fen" packPlaces={places} path={[{ kind: 'town', place: { key: 'place:reedmouth', name: 'Reedmouth', group: 'other', words: '', note: '', mapNumber: '3' } }]} open onOpenToday={() => {}} inn="" onInside={() => {}} onBack={() => {}} onClose={() => {}} />,
-    );
-    const sheet = within(await screen.findByRole('dialog'));
-    expect(await sheet.findByRole('button', { name: /Eel Shop/ })).toBeTruthy();
-    expect(sheet.queryByRole('button', { name: /Relic Stall/ })).toBeNull();
   });
 });
 
