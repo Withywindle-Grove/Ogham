@@ -54,6 +54,8 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('purse.give', priya, 'Wren gave Moss 5 heron',
     event('purse.give', 'purses', 'purse-wren', coins(8), coins(3), { ...bySam, reason: 'with:actor-moss' }),
     event('purse.give', 'purses', 'purse-moss', coins(0), coins(5), { ...bySam, reason: 'with:actor-wren' })),
+  row('character.startingCoin', priya, 'Wren started with 125 heron',
+    event('character.startingCoin', 'purses', 'purse-wren', coins(0), coins(125))),
 
   // Undo, using up, the rules and the load.
   row('event.undo', priya, 'You undid making a reminder.',

@@ -3,7 +3,7 @@
 // whole and left the line identified, where the real rule makes a line that starts unidentified its face at its making
 // (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
 // function-lineage check (#1546):
-// mirrors: private.copy_item_details from 20270102001380_batch1_2669_1636_unidentified_items.sql
+// mirrors: private.copy_item_details from 20270102001474_fix_1992_merged_line_log.sql
 // mirrors: private.same_face from 20261226021541_fix_2157_link_marks_on_lines.sql
 // mirrors: private.item_face_data from 20270102001380_batch1_2669_1636_unidentified_items.sql
 // mirrors: private.face_keys from 20261226020620_fix_2047_face_parts.sql
@@ -18,6 +18,7 @@
 // mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
+import { ITEM_FACE_KEYS } from '../../modules/library/itemFace.ts';
 import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
@@ -50,13 +51,8 @@ function visiblePart(data: Row): Row {
   return out;
 }
 
-/** private.face_keys (…_fix_2047_face_parts.sql): the parts of an item its face may hold. */
-const FACE_KEYS: readonly string[] = [
-  ...['id', 'category', 'weightCoin', 'slots', 'stack', 'bundle', 'container', 'fixedWeightCoin', 'weightEmpty', 'weightFull', 'unencumbering', 'treasure', 'animal', 'vehicle'],
-  ...['looks', 'material', 'slot', 'hands', 'wornKind', 'weapon', 'armour', 'armourType', 'baseId', 'weaponTags', 'tags', 'qualities'],
-  ...['usableBy', 'shareable', 'availability', 'forSale', 'lightTypeId', 'fuelItemId', 'fuel', 'consumed', 'food'],
-  ...['fields', 'charges', 'truthPiece'],
-];
+/** private.face_keys (…_fix_2047_face_parts.sql): the parts of an item its face may hold, as the app lists them. */
+const FACE_KEYS = ITEM_FACE_KEYS;
 
 /** private.late_parts (…_fix_2047_face_parts.sql): the readable parts that come once nothing of the item is hidden. */
 export const lateParts = (data: Row): Row =>
@@ -291,13 +287,13 @@ export function sameFace(a: Row, b: Row): boolean {
 }
 
 /**
- * A line a move merged into a stack, made again by the move's Undo (#1510): as the log kept it, or as the stack stands
- * now where what is told of the stack has changed since.
+ * A line a move merged into a stack, made again by the move's Undo (#1510), a part that was split off included (#1992): as
+ * the log kept it, or as the stack stands now where what is told of the stack has changed since.
  */
 export function backFromStack(line: Row, stack: Row | undefined): Row {
   // Only the stack of the same item: another line the same request changed says nothing about this one.
   const sameItem = !!line.source_entry_id && line.source_entry_id === stack?.source_entry_id && line.source_pack_id === stack?.source_pack_id;
-  if (!line.library_entry_id || !stack || !sameItem || sameFace(line, stack)) return line;
+  if (!stack || !sameItem || sameFace(line, stack)) return line;
   const { name, category, item_data, identified, appears_as, noticed, revealed_fields } = structuredClone(stack);
   return { ...line, name, category, item_data, identified, appears_as, noticed, revealed_fields };
 }

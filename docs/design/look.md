@@ -18,8 +18,8 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 |---|---|
 | Typeface | Bitter. Alegreya Sans SC for the small name on a tile. Never EB Garamond or Atkinson |
 | Page | Raised white tiles. No box in a tile, but for a box that the book prints (std-22) |
-| Section heading | Bitter bold, 20 px, **red**, no line under it ◻ (std-23). A place's own name on its card stays black |
-| Card or notice on the Scene | Title red, 24 px ◻, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber ◻ (std-33) |
+| Section heading | Bitter bold, 20 px, **red**, no line under it (std-23). A place's own name on its card stays black |
+| Card or notice on the Scene | Title red, 24 px, on every one: a vote, a timer, a trap, travel, the night (std-33; Francis: "No need to mock it up"). A place's own name is not such a title. On a night's notice the moon is amber (std-33) |
 | Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
@@ -37,7 +37,7 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
-## Color ◻ (std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
+## Color (◻ in creation, at level up and in a town; std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
 Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. **The three-dots menu** takes the same colors, not red (std-37): amber Rest, Camp, Advance time, Timers · plum Grant XP, Split party, Hooks and rumours · coral End expedition, Exploration · End session muted. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
 
 ## The GM's Scene, right column

@@ -6,7 +6,6 @@
 
 .vote-tile .vote-tile__title {
   flex: 1;
-  font-size: var(--text-30);
 }
 
 .vote-tile__choices {
@@ -35,10 +34,6 @@
 @media (max-width: 599px) {
   .notice-tile.vote-tile {
     gap: var(--space-3);
-  }
-
-  .vote-tile .vote-tile__title {
-    font-size: var(--text-20);
   }
 
   .vote-tile__choices {

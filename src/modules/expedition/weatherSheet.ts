@@ -67,6 +67,22 @@ export const currentRollFor = (weather: Pick<WeatherRoll, 'tableId' | 'roll'> | 
   weather && weather.tableId === tableId ? weather.roll : null;
 
 /**
+ * The GM's weather with its table's id. A row says '-' where its table isn't one that everybody's setting rules name
+ * (private.weather_table_told): it is then the first of today's tables (`ids`) on which the same roll has the same words
+ * and tags. None has (a table that is not one of today's, or one of several columns): the row as it is, and the sheet opens
+ * on today's own table with no row marked.
+ */
+export function withItsTable<W extends Pick<WeatherRoll, 'tableId' | 'roll' | 'result' | 'tags'>>(weather: W, ids: readonly (string | null)[], tables: ReadonlyMap<string, ReadTable> | undefined): W {
+  if (weather.tableId !== '-') return weather;
+  const itsOwn = ids.find((id) => {
+    const table = id === null ? undefined : tables?.get(id);
+    const read = table && rowFor(table, weather.roll);
+    return !!read?.ok && read.result === weather.result && (read.row.tags ?? []).join() === weather.tags.join();
+  });
+  return itsOwn ? { ...weather, tableId: itsOwn } : weather;
+}
+
+/**
  * What a tap on a row enters: today's weather entry with that row's roll, for the existing `enterWeather` as it stands.
  * Null when no roll lands on the row (see `rowRoll`).
  */

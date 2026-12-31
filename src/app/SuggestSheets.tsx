@@ -73,7 +73,7 @@ export function SuggestSheet({
   if (kind === 'wait') {
     const rows = waits.map(({ wait, icon, name, words }) => {
       const marked = asked?.wait === wait;
-      return <TravelRowLine key={wait} icon={<Icon name={icon} size={28} />} tone="gold" name={name} words={words} asked={marked ? asked : null} onTap={() => onSend(marked ? null : { kind: 'wait', wait })} />;
+      return <TravelRowLine key={wait} icon={<Icon name={icon} size={28} />} tone="time" name={name} words={words} asked={marked ? asked : null} onTap={() => onSend(marked ? null : { kind: 'wait', wait })} />;
     });
     sheet = <Rows {...shared} rows={rows} />;
   } else {
@@ -84,7 +84,7 @@ export function SuggestSheet({
       <TravelRowLine
         key={`${way.routeId}|${way.by}`}
         icon={boot}
-        tone="brown"
+        tone="land"
         name={place}
         words={words}
         asked={at === markedAt ? asked : null}
@@ -92,7 +92,7 @@ export function SuggestSheet({
       />
     ));
     // Nothing in the list is what they asked for: a line on the map, or a way that closed since. It can still be passed on.
-    if (asked && markedAt < 0 && ways) rows.unshift(<TravelRowLine key="asked" icon={boot} tone="brown" name={SUGGEST_WORDS.onTheMap} asked={asked} onTap={() => onSend(null)} />);
+    if (asked && markedAt < 0 && ways) rows.unshift(<TravelRowLine key="asked" icon={boot} tone="land" name={SUGGEST_WORDS.onTheMap} asked={asked} onTap={() => onSend(null)} />);
     if (waysFailed) rows.unshift(<div key="failed">{waysFailed}</div>);
     else if (ways === null) rows.push(<SkeletonRows key="loading" rows={2} label="Loading the ways" />);
     if (ways && rows.length === 0) {

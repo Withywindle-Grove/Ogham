@@ -27,10 +27,10 @@ import './PlayersNotices.css';
 
 const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote', trap: 'pit-trap' } as const;
 
-/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold, a trap's pit in red. */
+/** A notice's mark: a call, a rumour, a vote and a level are about people (std-24); a trap's pit is red. */
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
-    <span className={`notice-mark${kind === 'level' || kind === 'trap' ? ` notice-mark--${kind}` : ''}`} aria-hidden="true">
+    <span className={`notice-mark notice-mark--${kind === 'trap' ? 'trap' : 'people'}`} aria-hidden="true">
       <Icon name={MARK[kind]} size={kind === 'vote' || kind === 'trap' ? 36 : 32} />
     </span>
   );

@@ -3,7 +3,7 @@
 // the tap says what opened (Francis, 22 Dec 2026; #1745).
 import { useState } from 'react';
 import { TIMER_MINUTES } from '../modules/expedition/timers.ts';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -41,38 +41,40 @@ export function TimersSheet({ table, failed, onRetry, onStart, onVoteMinutes, on
   );
 
   return (
-    <SheetScope.Provider value>
-      <Dialog
-        label="Timers"
-        preview={preview}
-        onClose={onClose}
-        firstRow={
-          table && (
-            <div className="timers-sheet__start-row" onClickCapture={refusal.heard}>
-              <Minutes of="timer" value={minutes} onChange={setStepped} why="A timer lasts from 1 to 60 minutes." />
-              {!phone && startButton}
+    <BookFacesScope.Provider value>
+      <SheetScope.Provider value>
+        <Dialog
+          label="Timers"
+          preview={preview}
+          onClose={onClose}
+          firstRow={
+            table && (
+              <div className="timers-sheet__start-row" onClickCapture={refusal.heard}>
+                <Minutes of="timer" value={minutes} onChange={setStepped} why="A timer lasts from 1 to 60 minutes." />
+                {!phone && startButton}
+              </div>
+            )
+          }
+        >
+          {table ? (
+            <div className="timers-sheet__body" onClickCapture={refusal.heard}>
+              {/* A phone has no room for it beside the number and the ✕: under them, the whole width. */}
+              {phone && startButton}
+              <div className="timers-sheet__vote">
+                <span>Vote timer</span>
+                <Minutes of="vote" value={table.voteMinutes} onChange={(to) => void onVoteMinutes(to).then((refused) => refused !== null && refusal.failed(refused))} why="A vote lasts from 1 to 60 minutes." />
+              </div>
             </div>
-          )
-        }
-      >
-        {table ? (
-          <div className="timers-sheet__body" onClickCapture={refusal.heard}>
-            {/* A phone has no room for it beside the number and the ✕: under them, the whole width. */}
-            {phone && startButton}
-            <div className="timers-sheet__vote">
-              <span>Vote timer</span>
-              <Minutes of="vote" value={table.voteMinutes} onChange={(to) => void onVoteMinutes(to).then((refused) => refused !== null && refusal.failed(refused))} why="A vote lasts from 1 to 60 minutes." />
-            </div>
-          </div>
-        ) : failed ? (
-          <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: onRetry }} />
-        ) : (
-          <SkeletonRows rows={2} label="Timers" />
-        )}
-        {/* What a tap says stands over the sheet as its own pop-up. */}
-        <SheetScope.Provider value={false}>{refusal.sheet}</SheetScope.Provider>
-      </Dialog>
-    </SheetScope.Provider>
+          ) : failed ? (
+            <PlayerStateLine state={{ kind: 'no-answer', onTryAgain: onRetry }} />
+          ) : (
+            <SkeletonRows rows={2} label="Timers" />
+          )}
+          {/* What a tap says stands over the sheet as its own pop-up. */}
+          <SheetScope.Provider value={false}>{refusal.sheet}</SheetScope.Provider>
+        </Dialog>
+      </SheetScope.Provider>
+    </BookFacesScope.Provider>
   );
 }
 

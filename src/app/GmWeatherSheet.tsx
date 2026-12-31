@@ -13,7 +13,7 @@ import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
-import { currentRollFor, entryForRow, weatherTableRows, withStop } from '../modules/expedition/weatherSheet.ts';
+import { currentRollFor, entryForRow, weatherTableRows, withItsTable, withStop } from '../modules/expedition/weatherSheet.ts';
 import type { SpecialSeason } from '../modules/expedition/modes.ts';
 import { BookTapTable, BookType } from '../ui/creation.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
@@ -122,7 +122,7 @@ export function GmWeatherSheet({
   const [changing, setChanging] = useState(false);
   const live = 'campaignId' in view ? view : null;
   // The weather that stands: a change replaces it.
-  const standing = live?.kind === 'in' ? live.weather : null;
+  const standing = live?.kind === 'in' && live.weather ? withItsTable(live.weather, [live.now.tableId, ...live.now.tableChoices], tables) : null;
 
   // A pick changes the row and the table under it together, once it is saved; a table picked for the other season goes.
   const seasons = live?.special && (
@@ -160,7 +160,7 @@ export function GmWeatherSheet({
         <span className="book-label">{withStop(part.label)}</span> {part.words.map(withStop).join(' ')}
       </p>
     ));
-    const table = tables?.get(at.weather!.tableId);
+    const table = standing ? tables?.get(standing.tableId) : undefined;
     const die = table?.die ? dieOf(table.die) : null;
     return {
       first: effects[0] ?? <p className="book-line">No effect.</p>,
@@ -185,7 +185,7 @@ export function GmWeatherSheet({
   /** The roll, entered by a tap on the table's row (st-3). */
   function roll(at: LiveView) {
     // Where the GM picks the season, the table is the season's, not the one that stands was rolled on.
-    const ids = [...new Set([at.special ? null : standing?.tableId, at.now.tableId, ...at.now.tableChoices].filter((id): id is string => !!id))];
+    const ids = [...new Set([at.special || standing?.tableId === '-' ? null : standing?.tableId, at.now.tableId, ...at.now.tableChoices].filter((id): id is string => !!id))];
     const readable = ids.flatMap((id) => tables?.get(id) ?? []);
     const missing = ids.filter((id) => !tables?.has(id));
     const table = readable.find((t) => t.id === picked) ?? readable[0];

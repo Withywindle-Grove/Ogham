@@ -266,7 +266,16 @@ function PairButton({ icon, words, unavailable, onClick }: { icon: 'split-arrows
   );
 }
 
-export function PartyGroups({
+/** The Scene's page, its pop-ups with it, in the standard look's typeface (#2455). */
+export function PartyGroups(props: Parameters<typeof PartyGroupsNow>[0]) {
+  return (
+    <BookFaces>
+      <PartyGroupsNow {...props} />
+    </BookFaces>
+  );
+}
+
+function PartyGroupsNow({
   db,
   user,
   campaign,

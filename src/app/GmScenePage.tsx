@@ -132,18 +132,18 @@ export function GmTopTiles({ db, user, campaignId, callerNow, notesOn, onNoNotes
   return (
     <div className="scene-page__tiles" onClickCapture={refusal.heard}>
       <RaisedTiles columns={sky ? 3 : 2} label="The party now">
-        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
+        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} tone="people" word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
         {rollDue ? (
           <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<WeatherDice die={sky.die} size={TILE_ICON} />} word={ROLL_FOR_WEATHER} name={ROLL_FOR_WEATHER} onClick={onWeather} />
         ) : sky ? (
           <RaisedTile icon={<WeatherSymbol name={sky.icon} size={TILE_ICON} />} word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : null}
-        <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
+        <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} tone="fight" word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>
       {open && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} word="Elect caller" onClick={() => tap('elect')} />
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} word="Notes" onClick={(event) => (notesOn ? tap('notes') : onNoNotes(event.currentTarget))} />
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="people" word="Elect caller" onClick={() => tap('elect')} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="rules" word="Notes" onClick={(event) => (notesOn ? tap('notes') : onNoNotes(event.currentTarget))} />
         </RaisedTiles>
       )}
       {sheet === 'elect' && <ElectCaller db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setSheet(null)} onChoose={(id) => void choose(id)} />}
@@ -188,12 +188,12 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
   return (
     <div className="scene-page__tiles">
       <RaisedTiles label="Where to">
-        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Rules" open={open} onClick={() => setOpen((on) => !on)} />
+        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} tone="rules" word="Rules" open={open} onClick={() => setOpen((on) => !on)} />
         {session ? (
           <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
         ) : (
           <>
-            {step !== null && <RaisedTile icon={small('hourglass')} word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
+            {step !== null && <RaisedTile icon={small('hourglass')} tone="time" word={step} unavailable={held ?? false} onClick={(event) => onStep(event.currentTarget)} />}
             <RaisedTile
               look={accent ? 'accent' : 'quiet'}
               wide={step === null}
@@ -210,8 +210,8 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
       </RaisedTiles>
       {open && (
         <RaisedTiles columns={2} label="Rules">
-          <RaisedTile icon={small('treasure-map')} word="Region" onClick={(event) => onRegion(event.currentTarget)} />
-          <RaisedTile icon={small('mountain-climbing')} word="Adventure" onClick={() => setReading(true)} />
+          <RaisedTile icon={small('treasure-map')} tone="land" word="Region" onClick={(event) => onRegion(event.currentTarget)} />
+          <RaisedTile icon={small('mountain-climbing')} tone="rules" word="Adventure" onClick={() => setReading(true)} />
         </RaisedTiles>
       )}
       {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm party={party} onClose={() => setReading(false)} />}

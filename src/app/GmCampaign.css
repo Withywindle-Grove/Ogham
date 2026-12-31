@@ -51,6 +51,7 @@
 .gm__section-title {
   margin: 0;
   font-size: var(--text-save);
+  color: var(--book-label);
 }
 
 .gm__panel {

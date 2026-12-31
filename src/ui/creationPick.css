@@ -127,6 +127,8 @@
 }
 
 .pick-row--picked {
+  --book-subhead: var(--accent); /* a red heading that can be read on the wash (4.5 to 1); the brick has 4.4 (#2455) */
+
   border-color: var(--selected-edge);
   background: var(--selected);
   box-shadow: none;

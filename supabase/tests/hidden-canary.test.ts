@@ -107,6 +107,8 @@
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
 //              pack's, and so do an item given out, a status put on, a homebrew spell deleted and a day's weather
 //              (#2103, #2072, #2157);
+//   merge      two lines of one item, told, joined, and what was told of the stack taken back (#1992);
+//   resplit    a told stack split, joined and split again, hidden, and its hand-overs undone (#1992);
 //   trap       a trap's answer, its hazard and its row in the book's text never shown, with a GM's note on its line, read
 //              after Downtime began (#1193, #1668).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
@@ -158,7 +160,7 @@ import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition }
 import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
-import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { correctWeather, enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
@@ -393,7 +395,7 @@ function dayOrNight(): ItemAction[][] {
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 /** The sequences of their own (#1631): their numbers come after the item orders', the patch's after the status orders'. */
-const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, merge: ITEM_ORDERS.length + 6, resplit: ITEM_ORDERS.length + 7, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -702,6 +704,65 @@ async function runUpdate(): Promise<Outcome> {
   return own(OWN.update, 'pack update', damage === '1d6' ? null : `the carried item's damage: ${String(damage)}`);
 }
 
+/** A stackable item of the merges' own, with a power: its pack attached, its entry's id. */
+async function pairEntry(index: number): Promise<string> {
+  const { name, power, description } = itemWords(index);
+  const rod = { id: 'canary-pair', name, category: 'trinket', stack: 20, appearsAs: 'Grey rod', startsUnidentified: true, description, abilities: [{ name: power, note: 'It hums.', uses: { count: 3, per: 'day' } }] };
+  const packId = await attachOwn(ownPack(`Canary Fen Pairs ${index}`, '1', { items: [rod] }));
+  return must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).single()).id as string;
+}
+
+/** Whether every line of a merge's item shows its face now; what they show, when one does not. */
+async function facesOf(entryItem: string[], count: number): Promise<string | null> {
+  const lines = must(await world.admin.from('inventory_lines').select('name, revealed_fields').in('id', entryItem)) as { name: string; revealed_fields: string[] }[];
+  return lines.length === count && lines.every((l) => l.name === 'Grey rod' && l.revealed_fields.length === 0) ? null : `the lines: ${JSON.stringify(lines)}`;
+}
+
+/**
+ * A told stack from which a player splits a part off, which joins it again, and is split once more; the GM hides the
+ * name, and tries to undo the join and each hand-over (#1992): what stays or comes back shows its face.
+ */
+async function runResplit(): Promise<Outcome> {
+  const { campaignId } = world;
+  const entry = await pairEntry(OWN.resplit);
+  const stack = (await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' })).id;
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const split = () => did(world.playerA, moveItem, { line: { id: stack, carrier: carrier('W') }, to: carrier('A'), qty: 2, of: 6 });
+  const first = (await split()).id;
+  await did(world.playerB, moveItem, { line: { id: first, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const second = (await split()).id;
+  const ids = [...new Set([stack, first, second])];
+  for (const [id, at] of [[stack, 'W'], [second, 'A']] as const) await did(world.gm, untellItem, { line: { id, carrier: carrier(at) }, fact: 'everything' });
+  const moves = must(await world.admin.from('events').select('id, actor_user_id').in('target_id', ids).eq('type', 'inventory.move').order('seq', { ascending: false })) as { id: string; actor_user_id: string }[];
+  // The database may refuse any of these; what it lets through is swept like the rest.
+  for (const move of moves) await as(world.gm, undoChange, { campaignId, eventId: move.id, authorUserId: move.actor_user_id }, crypto.randomUUID());
+  const left = must(await world.admin.from('inventory_lines').select('id').in('id', ids)).length;
+  return own(OWN.resplit, 'a told stack split, joined and split > hidden > each hand-over undone', moves.length < 5 ? `${moves.length} lines of hand-overs` : await facesOf(ids, left));
+}
+
+/** Two lines of one item, each told on its own, then one stack: once its tell is undone, both show their face (#1992). */
+async function runMerge(): Promise<Outcome> {
+  const { campaignId } = world;
+  const { name } = itemWords(OWN.merge);
+  const entry = await pairEntry(OWN.merge);
+  const give = async (to: 'W' | 'A', qty: number) =>
+    (await did(world.gm, addItem, { carrier: carrier(to), item: { libraryEntryId: entry, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty, howGot: 'found' })).id;
+  const part = await give('A', 2);
+  const stack = await give('W', 6);
+  await did(world.gm, tellItem, { line: { id: part, carrier: carrier('A') }, fact: 'everything' });
+  await did(world.gm, addToPartyXp, { campaignId, source: 'treasure', amount: 5, what: name, from: { kind: 'inventory_line', ref: part } });
+  await did(world.gm, tellItem, { line: { id: stack, carrier: carrier('W') }, fact: 'everything' });
+  const heard = JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('target_id', part)));
+  await did(world.playerB, moveItem, { line: { id: part, carrier: carrier('A') }, to: carrier('W'), qty: 2, of: 2 });
+  const undo = async (type: string, author: Person) => {
+    const [line] = must(await world.admin.from('events').select('id').eq('target_id', stack).eq('type', type).order('seq', { ascending: false }).limit(1));
+    await did(world.gm, undoChange, { campaignId, eventId: line!.id as string, authorUserId: author.id });
+  };
+  await undo('inventory.tell', world.gm);
+  await undo('inventory.move', world.playerB);
+  return own(OWN.merge, 'two told lines joined > taken back', !heard.includes(name) ? 'the tell reached no player' : await facesOf([part, stack], 2));
+}
+
 /** A homebrew patch on a secret homebrew condition, deleted after it: the last line holds the condition's id (#1725). */
 async function runPatch(): Promise<Outcome> {
   const { id, name, notes } = statusWords(OWN.patch);
@@ -801,13 +862,21 @@ async function runGarb(): Promise<Outcome> {
 async function runLinks(expedition: string): Promise<Outcome> {
   const word = `Q7I${num(OWN.links)}`;
   const mark = `[[npc:${word}|the ferryman]]`;
+  // A weather table that only the kept part of the rules names.
+  const kept = `kept-${word.toLowerCase()}`;
   const packId = await attachOwn(
     ownPack('Canary Fen Marks', '1', {
       npcs: [{ id: word, name: 'The ferryman' }],
       spells: [{ id: 'fen-hush', name: `Hush of ${mark}`, level: 1, description: `Taught by ${mark}.` }],
       calendars: [{ id: 'fen-count', name: 'Fen count', months: [{ name: 'Thawmonth', days: 28 }], notes: `Kept by ${mark}.` }],
-      rulesSets: [{ id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } }],
-      tables: [{ id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] }],
+      rulesSets: [
+        { id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } },
+        { id: 'fen-weather-kept', name: 'Fen weather by night', gmOnly: ['weather'], weather: { tables: { winter: kept } } },
+      ],
+      tables: [
+        { id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] },
+        { id: kept, name: 'Fen night sky', die: '1d6', rows: [{ roll: 2, result: 'Grey drizzle' }] },
+      ],
       items: [{ id: 'marked-lamp', name: `Lamp of ${mark}`, category: 'trinket', notes: `Lost by ${mark}.`, properties: [`Burns for ${mark}`] }],
       conditions: [{ id: 'marked-chill', name: `Chill of ${mark}`, notes: `Cured by ${mark}.` }],
     }),
@@ -820,8 +889,10 @@ async function runLinks(expedition: string): Promise<Outcome> {
   for (const level of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'spell', data: { ...spell, level } });
   await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell.id });
   const weather = await did(world.gm, enterWeather, { campaignId: world.campaignId, expeditionId: expedition, period: 0, startsAt: 0, tableId: 'canary-sky', roll: '1', rolledBy: 'players' });
-  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : null;
-  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather', wrong);
+  // Then the GM changes it to a roll on a table that only the kept part of the rules names: its id is the word.
+  const changed = await did(world.gm, correctWeather, { campaignId: world.campaignId, weather, tableId: kept, roll: '2' });
+  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : changed.result !== 'Grey drizzle' ? `changed weather: ${changed.result}` : null;
+  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather > weather changed', wrong);
 }
 
 /** A trap's answer whose hazard and row the GM never showed, noted, then the expedition's end and Downtime (#1193, #1668). */
@@ -916,7 +987,7 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
-  weather_die: "reads a weather table's die by the table's id; holds no item or status",
+  weather_die: "answers a weather table's die by the table's id, a player's only for a table their rules name (weatherTables.scenario.ts)",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */
@@ -1279,7 +1350,7 @@ beforeAll(async () => {
   );
   seconds.actions = (Date.now() - begun) / 1000;
   const ownBegun = Date.now();
-  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runLinks(started.value.id), await runTrap(started.value));
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runMerge(), await runResplit(), await runLinks(started.value.id), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
   // The trap's sequence moves the party, and a plan stands only for the visit it was drawn on (the GM's read,
   // group_plans_now), so the plan is drawn on a second expedition, after the last move of the party.
@@ -1431,6 +1502,8 @@ describe('the hidden-values canary (#1496)', () => {
       [OWN.clock, ['S', 'T', 'B']],
       [OWN.itemPatch, ['G']],
       [OWN.links, ['I']],
+      [OWN.merge, ['N', 'P', 'D']],
+      [OWN.resplit, ['N', 'P', 'D']],
     ] as const) {
       const outcome = outcomes.find((o) => o.kind === CANARIES[kinds[0]].of && o.index === index);
       expect(outcome?.stoppedAt, outcome?.order).toBeNull();

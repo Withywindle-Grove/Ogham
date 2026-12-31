@@ -141,6 +141,7 @@ Interprets a setting's hooks (fill, warn, factor, remind) through the shared for
 - A request that the database stops as a deadlock's loser (two saves that wait for each other) changed nothing, so the connection sends it again by itself, with the same id and part (`src/core/deadlockFetch.ts`); a tap with a limit, only within 2 seconds, so that its try ends before the limit. No other failed write is sent again.
 - Live sync needs Wi-Fi or internet. Bluetooth sync is out (browsers on iPad/iPhone don't support it).
 - `src/core/commandQueue.ts` is not an offline queue: it shows a tap at once, and a tap with no answer in its limit goes back and is never sent again.
+- One failed write more is sent again than the deadlock's above: the save of a pack (`public.import_pack`) that got no answer, after a pause, four sends at most, with the same id and part (`src/modules/library/sendSave.ts`; #2206). The database answers a second copy with the pack it saved and writes nothing.
 
 **Planned, not built (M9): changing things offline.**
 

@@ -1,17 +1,7 @@
 /* The GM's night (scene-build SB26; #1805; 97-G95 to 97-G99; the phone 97-H45 to 97-H48). Tokens only. */
-/* A notice's title is red, 24 px, and a night's moon amber, as the color of time (std-24, std-33; #2462). Under the last
-   button is as much room as at its sides. */
+/* Under a night's last button is as much room as at its sides (#2462). Its red title and amber moon come from the shared notice (std-24, std-33). */
 .notice-tile--gm:has(.night) {
   padding-block-end: 0;
-}
-
-.notice-tile--gm:has(.night) .notice-tile__title {
-  color: var(--book-label);
-  font-size: var(--text-24);
-}
-
-.notice-tile--gm:has(.night) .notice-mark {
-  color: var(--sky-amber);
 }
 
 .notice-tile--gm > .notice-tile__below:has(> .night) {
@@ -35,7 +25,7 @@
 .night__buttons {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .night__buttons > button,
@@ -145,20 +135,12 @@
 }
 
 @media (max-width: 599px) {
-  .notice-tile--gm:has(.night) {
-    padding-block-start: var(--space-4);
-  }
-
   .notice-tile--gm > .notice-tile__below:has(> .night) {
     padding-block-end: var(--space-4);
   }
 
   .night {
     font-size: var(--text-16);
-  }
-
-  .night__buttons {
-    gap: var(--space-2);
   }
 
   .night__buttons > button {
