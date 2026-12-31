@@ -43,6 +43,8 @@ for (const size of SIZES) {
         if (side === 'above') expect(at.y + at.height).toBeLessThanOrEqual(button.y);
         else expect(at.y).toBeGreaterThanOrEqual(button.y + button.height);
         expect(at.height).toBeGreaterThanOrEqual(44);
+        // Both lines in the standard typeface, though the pop-up hangs outside the screen that opened it (#2544).
+        for (const line of ['.button-tip__title', '.button-tip__why']) expect(await tip.locator(line).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Bitter/);
         const gutter = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')));
         expect(at.x).toBeGreaterThanOrEqual(gutter - 0.5);
         expect(at.x + at.width).toBeLessThanOrEqual(size.width - gutter + 0.5);

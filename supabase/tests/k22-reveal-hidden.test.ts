@@ -167,7 +167,8 @@ describe('K22a: the face, held by the database', () => {
       expect(line).toMatchObject({ name: 'Bronze ring', identified: false, appears_as: 'Bronze ring', noticed: NOTICED, revealed_fields: [] });
       expect(line.item_data).toMatchObject({ slot: 'worn', looks: 'A plain band of old bronze.' });
       expect(reads.lines.find((l) => l.id === blade.id)).toMatchObject({ name: 'Weapon', identified: false, item_data: { weapon: { damage: '1d8' } } });
-      expect(reads.lines.find((l) => l.id === bow.id)).toMatchObject({ name: 'Bow', identified: false });
+      // #2669: a magic thing with attack numbers of its own shows as a weapon, and is named by that word.
+      expect(reads.lines.find((l) => l.id === bow.id)).toMatchObject({ name: 'Weapon', category: 'weapon', identified: false });
       const libraryRing = reads.library.find((e) => e.packEntryId === 'bronze-ring');
       expect(libraryRing).toMatchObject({ name: 'Bronze ring', data: { appearsAs: 'Bronze ring', noticed: NOTICED } });
       // A face's data has no name of its own, and a plain item's has: the app tells a face by it, so that a link never

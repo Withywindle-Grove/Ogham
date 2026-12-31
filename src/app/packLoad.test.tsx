@@ -167,7 +167,7 @@ describe("the full sheet's Pack load (sr-9)", () => {
     const gem = line('Moon opal', { category: 'gem', qty: 4 });
     render(<PackLoad state={stateOf([gem], armourRules, 'armour', false)} rules={armourRules} from={[]} tinyCategories={NONE} />);
     expect(screen.getByText('Not carrying treasure')).toBeTruthy();
-    expect(screen.getByText('Treasure 4 of 500 coins’ weight. The rules suggest Carrying treasure')).toBeTruthy();
+    expect(screen.getByText('Treasure 4 of 500 coins’ weight. The rules suggest carrying treasure')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Switch/ })).toBeNull();
   });
 

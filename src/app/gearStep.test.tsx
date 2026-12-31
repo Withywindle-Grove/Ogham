@@ -1671,7 +1671,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 3 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest Not carrying treasure');
+    expect(tally()).toContain('Treasure 0 of 999 coins’ weight. The rules suggest not carrying treasure');
   });
 
   it("switched off with treasure: the faster move, Not carrying treasure, the GM's call, and what the rules suggest", async () => {
@@ -1683,7 +1683,7 @@ describe("Gear's tally and the GM's Carrying treasure switch (ca-1)", () => {
     await pick(user, "Warden's kit");
     expect(await screen.findByRole('button', { name: /^Encumbrance: Move 5 paces,/ })).toBeTruthy();
     expect(tally()).toContain("Not carrying treasure, the GM's call");
-    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest Carrying treasure');
+    expect(tally()).toContain('Treasure 999 of 999 coins’ weight. The rules suggest carrying treasure');
   });
 
   it('with no switch set, the tally is as it was: the pack decides, and no why is said', async () => {

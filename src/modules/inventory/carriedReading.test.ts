@@ -13,7 +13,7 @@
 // Invented rules, names and numbers only (hard rule 2); weights stay whole numbers (hard rule 8).
 import { describe, expect, it } from 'vitest';
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
-import { bandedSpeed, campaignLoad, characterLoad, readCarried, speedFromTier } from './carriedReading.ts';
+import { bandedSpeed, campaignLoad, carriedSpeed, characterLoad, readCarried, speedFromTier, wordLeavesSpeedOpen } from './carriedReading.ts';
 import { combineEncumbrance } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import { carrierLoad } from './packView.ts';
@@ -182,5 +182,32 @@ describe("travel's speeds from the one reading", () => {
     expect(speedFromTier(rules, 'armour', 'Move 50 paces')).toBe(50);
     expect(speedFromTier(rules, 'coin', null)).toBeNull();
     expect(speedFromTier(rules, 'none', 'Laden')).toBeNull();
+  });
+
+  // Purpose (#1020): the word fits two levels with no name; where their speeds differ it gives none, never the first
+  // level's, and the load tells it; where they are the same, or one level alone has no name, the word is enough.
+  it('a word that fits two levels leaves the speed open, and the load tells it', () => {
+    const levels = (...tiers: [string, number, string][]) => combineEncumbrance([{ mode: 'slot', slot: { tiers: tiers.map(([label, maxSlots, movement]) => ({ label, maxSlots, movement, effect: '' })) } }]);
+    const two = levels(['Spry', 2, '60 paces'], ['', 4, '45 paces'], ['', 9, '20 paces']);
+    expect(wordLeavesSpeedOpen(two, 'slot', '')).toBe(true);
+    expect(wordLeavesSpeedOpen(two, 'slot', 'Spry')).toBe(false);
+    expect(wordLeavesSpeedOpen(two, 'slot', null)).toBe(false);
+    expect(speedFromTier(two, 'slot', '')).toBeNull();
+    expect(speedFromTier(two, 'slot', 'Spry')).toBe(60);
+    const reads = (slots: number) => ({ lines: [line('Tent', { slots })], purses: null, scores: null });
+    expect(carriedSpeed(two, 'slot', reads(4), 'actor-wenna')).toBe(45);
+    expect(carriedSpeed(two, 'slot', reads(7), 'actor-wenna')).toBe(20);
+    expect(carriedSpeed(two, 'slot', { ...reads(7), lines: null }, 'actor-wenna')).toBeNull();
+    expect(speedFromTier(levels(['Spry', 2, '60 paces'], ['', 9, '20 paces']), 'slot', '')).toBe(20);
+    expect(speedFromTier(levels(['', 4, '45 paces'], ['', 9, '45 paces']), 'slot', '')).toBe(45);
+  });
+
+  // Purpose (#1020): by weight coin always counts, so a purse that was not read leaves the speed unknown.
+  it('by weight, a load without its purse is not known', () => {
+    const coin = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 900, tiers: [{ label: '', max: 300, movement: '45 paces' }, { label: '', max: 900, movement: '20 paces' }] } }]);
+    const reads = { lines: [line('Tent', { weightCoin: 200 })], scores: null };
+    expect(carriedSpeed(coin, 'coin', { ...reads, purses: null }, 'actor-wenna')).toBeNull();
+    expect(carriedSpeed(coin, 'coin', { ...reads, purses: new Map([['actor-wenna', {}]]) }, 'actor-wenna')).toBe(45);
+    expect(carriedSpeed(coin, 'coin', { ...reads, purses: new Map([['actor-wenna', { heron: 150 }]]) }, 'actor-wenna')).toBe(20);
   });
 });

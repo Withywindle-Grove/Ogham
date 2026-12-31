@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
 import { asPlayerSees, faceCategory } from './playerFace.ts';
-import { typeHidden } from './packView.ts';
+import { isWeaponByKind, typeHidden } from './packView.ts';
 
 const line = (over: Partial<InventoryLine> = {}): InventoryLine =>
   ({
@@ -26,6 +26,22 @@ describe('what the GM’s view as the player shows of a hidden magic thing', () 
     expect(faceCategory('misc-magic')).toBe('misc');
     expect(faceCategory('magic')).toBe('');
     expect(faceCategory('magical-junk')).toBe('magical-junk');
+  });
+
+  // Purpose: #2669, a magic thing with attack numbers of its own reads as a weapon before its magic is told, as it does
+  // after; ammunition, a thing made on a base, "magic" alone, a plain flask and a thing with no attack numbers do not.
+  it('shows a magic weapon filed under another kind as a weapon', () => {
+    const weapon = { damage: '1d8' };
+    expect(faceCategory('magic-misc', { weapon })).toBe('weapon');
+    expect(faceCategory('magic-weapons', { weapon })).toBe('weapons');
+    expect(faceCategory('magic-arrows', { weapon })).toBe('arrows');
+    expect(faceCategory('magic-misc', { weapon, baseId: 'pike' })).toBe('misc');
+    expect(faceCategory('magic', { weapon })).toBe('');
+    expect(faceCategory('misc', { weapon })).toBe('misc');
+    expect(faceCategory('magic-misc', {})).toBe('misc');
+    const pike = line({ category: 'magic-misc', details: { category: 'magic-misc', weapon } });
+    expect([pike, asPlayerSees(pike)].map(isWeaponByKind)).toEqual([true, true]);
+    expect(asPlayerSees(pike).details.category).toBe('weapon');
   });
 
   // Purpose: with the true name told and the spark shut (B5, B6), the GM's overlay carries "magic-ring", but the player's

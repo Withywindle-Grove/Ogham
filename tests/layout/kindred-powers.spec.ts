@@ -7,6 +7,9 @@
 //      says why.
 //   3. Where it may be picked, Pick opens creation's table in a pop-up in the tab's own typeface.
 //   4. A pinned power stands on the Player tab with its limit and no Cast.
+//   5. First spells, opened from To finish in the notices, is a pop-up of its own with Done whole on the screen, over the
+//      width of the foot.
+//   6. The same for a class that casts from a book: its spells are creation's tiles, level in each row.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -19,7 +22,7 @@ const SIZES = [
 ] as const;
 type Scheme = 'light' | 'dark';
 
-async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'messy') {
+async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'caster' | 'messy') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&kindred=${kindred}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -82,6 +85,44 @@ for (const size of SIZES) {
         await waitForSettled(page, 'the Player tab');
         await sound(page);
         await save(page, 'pinned', scheme);
+      });
+
+      test('5. First spells from To finish', async ({ page }) => {
+        await openMagic(page, scheme, 'pick');
+        await openTab(page, 'Player');
+        await page.getByRole('button', { name: /^Notices/ }).first().click();
+        // The step's line, not the Magic tab.
+        await page.getByRole('region', { name: 'To finish' }).getByText('Magic', { exact: true }).click();
+        const pop = page.getByRole('dialog', { name: 'Magic' });
+        await expect(pop.getByRole('radio')).toHaveCount(2);
+        const done = pop.getByRole('button', { name: 'Done' });
+        await expect(done).toBeInViewport({ ratio: 1 });
+        const [button, foot] = await Promise.all([done.boundingBox(), pop.locator('.dialog__actions').boundingBox()]);
+        expect(button!.width, 'with nothing beside it, Done fills the foot').toBeCloseTo(foot!.width, 0);
+        await waitForSettled(page, 'First spells');
+        expect(await pop.getByRole('radio').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Bitter');
+        await sound(page, '.dialog');
+        await save(page, 'finish', scheme);
+      });
+
+      test('6. First spells from To finish, for a caster', async ({ page }) => {
+        await openMagic(page, scheme, 'caster');
+        await openTab(page, 'Player');
+        await page.getByRole('button', { name: /^Notices/ }).first().click();
+        await page.getByRole('region', { name: 'To finish' }).getByText('Magic', { exact: true }).click();
+        const pop = page.getByRole('dialog', { name: 'Magic' });
+        const tiles = pop.locator('.pick-rows--three > .pick-row');
+        await expect(tiles).toHaveCount(14);
+        await waitForSettled(page, 'First spells');
+        await sound(page, '.dialog');
+        await save(page, 'finish-caster', scheme);
+        // Tiles beside each other are as high as each other.
+        const boxes = (await Promise.all((await tiles.all()).slice(1).map((t) => t.boundingBox()))).map((b) => b!);
+        for (const b of boxes) for (const c of boxes) if (Math.abs(b.y - c.y) < 1) expect(b.height).toBeCloseTo(c.height, 0);
+        const done = pop.getByRole('button', { name: 'Done' });
+        await expect(done, 'the foot stays in view over a long list').toBeInViewport({ ratio: 1 });
+        const [button, foot] = await Promise.all([done.boundingBox(), pop.locator('.dialog__actions').boundingBox()]);
+        expect(button!.width, 'Done fills the foot').toBeCloseTo(foot!.width, 0);
       });
 
       test('3. none held, and the player may pick', async ({ page }) => {

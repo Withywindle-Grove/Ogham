@@ -21,6 +21,8 @@
 //      the driver's ruling on PR 1446), the ⓘ 44 px and centred on the die's line; with Body's measures as words only
 //      (no die), 06's words alone and no ⓘ; with no describing table its one sentence.
 //  11. The Table library with no table: its one sentence (R4-58).
+//  12. Roll for a name over a table of four parts, longer than the pop-up: every part's button is whole, 44 px tall, and
+//      opens its names (Francis, 2026-12-30: the row was squashed to a line, so only the first part's names showed).
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -249,6 +251,27 @@ for (const size of SIZES) {
       await expect(library.getByText(/A pack with tables adds them here/)).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'table-library-empty', size.name);
+    });
+
+    test('12: every part of a long name table can be reached', async ({ page }) => {
+      await page.goto('/layout.html?la1133cB=parts');
+      await page.getByRole('button', { name: 'Roll for a name' }).click();
+      const names = page.getByRole('dialog', { name: 'Marsh folk names' });
+      const parts = names.getByRole('group', { name: 'Parts of the name' });
+      await expect(parts.getByRole('button')).toHaveText(['Heron folk', 'Otter folk', 'Any folk', 'Surname']);
+      expect(await names.evaluate((card) => card.scrollHeight > card.clientHeight), 'the table is longer than the pop-up').toBe(true);
+      const cut = await parts.evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        return [...row.children].filter((part) => {
+          const own = part.getBoundingClientRect();
+          return own.height < 44 || own.top < box.top - 0.5 || own.bottom > box.bottom + 0.5;
+        }).length;
+      });
+      expect(cut, 'parts squashed or cut by their row').toBe(0);
+      await shot(page, 'name-parts', size.name);
+      await parts.getByRole('button', { name: 'Otter folk' }).click();
+      await expect(names.getByText('Otter folk 1', { exact: true })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
     });
   });
 }

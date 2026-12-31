@@ -16,6 +16,7 @@ import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
+import { TabGuard } from './TabGuard.tsx';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { addsHeard, allUp, BY_COUNT_ALONE, FIRST_VERSIONS, ownCounts, peopleHeard, someUp, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
 import { heardShareOf, type HeardShare } from './heardShares.ts';
@@ -295,7 +296,7 @@ export function LogSheet({ onClose, above = null }: { onClose: () => void; /** W
   return (
     <LogPanel onClose={onClose}>
       {above}
-      <LogView db={log.db} user={log.user} campaignId={log.campaignId} onChanged={log.changed} />
+      <TabGuard><LogView db={log.db} user={log.user} campaignId={log.campaignId} onChanged={log.changed} /></TabGuard>
     </LogPanel>
   );
 }

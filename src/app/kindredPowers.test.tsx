@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The powers a kindred gives, on the Magic tab (#2577; pictures approved by Francis 2026-12-30).
+// The powers a kindred gives, on the Magic tab and from To finish (#2577; pictures approved by Francis 2026-12-30).
 // Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): Sedge, a Marsh keeper with
 // no magic of the class, of the Bog folk, who have a bog knack each. Purposes stand over each test.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -45,19 +45,23 @@ interface Table {
   caster?: boolean;
   /** The class stands in for its kindred's traits (cs-4). */
   replaces?: boolean;
+  /** The pack's own name for creation's spells step. */
+  stepName?: string;
+  /** The caster's class offers two spell lists: Lamp lore picked at creation, or none picked yet. */
+  lists?: 'picked' | 'open';
 }
 
-async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false }: Table = {}) {
+async function sedge({ book = ['frog-friend'], as = 'player', later = false, powers = false, pins = [], replaces = false, caster = false, stepName, lists }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z', extra_meta: {} });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
-  entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }] });
+  entry('rulesSet', 'fen-rules', 'Fen rules', { abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }], ...(stepName ? { creationGuide: { spells: { title: stepName } } } : {}) });
   entry('class', 'marsh-keeper', 'Marsh keeper', {
     ...(powers ? { spellcasting: { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 1 }] } } } : {}),
-    ...(caster ? { spellcasting: { listId: 'lamp-lore', type: 'book', firstSpells: { choose: 2 } } } : {}),
+    ...(caster ? { spellcasting: { listId: lists ? ['lamp-lore', 'moss-knacks'] : 'lamp-lore', type: 'book', firstSpells: { choose: 2 } } } : {}),
     ...(replaces ? { race: 'bog-folk', replacesRaceTraits: true } : {}),
     progression: [{ level: 1, hitDice: '1d8', thac0: 19, spellSlots: caster ? [1] : [] }],
   });
@@ -80,7 +84,7 @@ async function sedge({ book = ['frog-friend'], as = 'player', later = false, pow
     race_ref: 'bog-folk',
     fields: { STR: 10 },
     classes: [{ classRef: 'marsh-keeper', level: 1, xp: 0 }],
-    creation: later ? { toFinish: ['spells'] } : {},
+    creation: { ...(later ? { toFinish: ['spells'] } : {}), ...(lists === 'picked' ? { spellList: 'lamp-lore' } : {}) },
     spell_book: book,
   });
   world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], chosen: null, spells_cast: {}, uses_spent: {}, ac_override: null, form_id: null, version: 1, rested_once: false, pins: pins.map((key) => ({ kind: 'spell', key })) });
@@ -194,3 +198,65 @@ describe('a kindred’s power on the Magic tab (#2577)', () => {
   });
 });
 
+describe('First spells put off, from To finish (#2577)', () => {
+  // Purpose: the card's line has the name of the character's creation step, as its pop-up has; it opens creation's
+  // groups, Done writes the book, keeps a spell the step does not offer, and takes the line off.
+  it('opens under the step’s own name, and finishes', async () => {
+    const user = await sedge({ book: ['read-the-mud'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(within(await screen.findByRole('region', { name: 'To finish' })).getByRole('button', { name: 'Magic' }));
+    expect(await screen.findByRole('dialog', { name: 'Magic' })).toBeTruthy();
+    await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(sedgeRow().spell_book).toEqual(['frog-friend', 'read-the-mud']));
+    await waitFor(() => expect((sedgeRow().creation as { toFinish?: string[] }).toFinish ?? []).toEqual([]));
+  });
+
+  // Purpose: a step that the pack names in its own words has that name on the line and on the pop-up.
+  it('has the pack’s own name for the step', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: [], later: true, stepName: 'Lamps you know' });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'Lamps you know' }));
+    expect(await screen.findByRole('dialog', { name: 'Lamps you know' })).toBeTruthy();
+  });
+
+  // Purpose: a spell that stood ticked and is unticked leaves the book, and the one picked in its place comes in.
+  it('changes a spell that stood ticked for another', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: ['dim-lamp', 'fog-bell'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    await user.click(await screen.findByRole('checkbox', { name: /Fog bell/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Marsh light/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'marsh-light']));
+  });
+
+  // Purpose: with a spell list picked at creation its spells are offered, and no list to change: the list is the GM's.
+  it('offers no spell list to change', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: [], later: true, lists: 'picked' });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    expect(await screen.findByRole('checkbox', { name: /Dim lamp/ })).toBeTruthy();
+    expect(screen.queryByText('Your spell list')).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Moss knacks/ })).toBeNull();
+  });
+
+  // Purpose: with no spell list picked yet the step can't be finished here, and the line says so.
+  it('sends a caster with no spell list picked to the GM', async () => {
+    const user = await sedge({ caster: true, replaces: true, book: [], later: true, lists: 'open' });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'First spells' }));
+    expect(await screen.findByText(/First spells can't be finished on this screen yet\. Ask your GM\./)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'First spells' })).toBeNull();
+  });
+
+  // Purpose: a caster whose book holds more of the class's spells than the step asks for loses none of them.
+  it('keeps every spell the book gained since', async () => {
+    const user = await sedge({ caster: true, book: ['dim-lamp', 'fog-bell', 'marsh-light'], later: true });
+    await user.click(await screen.findByRole('button', { name: /^Notices/ }));
+    await user.click(await screen.findByRole('button', { name: 'Magic' }));
+    await user.click(await screen.findByRole('radio', { name: /Friend of frogs/ }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect([...(sedgeRow().spell_book as string[])].sort()).toEqual(['dim-lamp', 'fog-bell', 'frog-friend', 'marsh-light']));
+  });
+});

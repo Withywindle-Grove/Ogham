@@ -151,7 +151,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a level with a hidden door reads exactly as the level with plain wall there, also with a narrow door, a cut one, or one drawn over a wall',
-    mirrors: { rule: 'public.level_for_players and private.wall_edges in supabase/migrations/20270102001070_maps_1590_1619_1863.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'public.level_for_players and private.players_walls in supabase/migrations/20270102001350_maps_2619_border_doors.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const piece = (y0: number, y1: number): GridWall => ({ line: [[6, y0], [6, y1]], squares: [[5, 0], [6, 0]] });
       const cases: [string, GridDoor, GridWall[]][] = [

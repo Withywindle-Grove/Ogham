@@ -44,6 +44,15 @@ describe('the section heading, the small name and the error line', () => {
 });
 
 describe('every error line is spoken', () => {
+  // Purpose: with its button in the band (#2694), the words alone are spoken, and the button stands outside them.
+  it('the error line with a button speaks its words only', () => {
+    render(<ErrorLine action={<button type="button">Try again</button>}>This page couldn’t open.</ErrorLine>);
+    const line = screen.getByRole('alert');
+    expect(line.textContent).toBe('This page couldn’t open.');
+    expect(line.parentElement?.className).toContain('error-line--action');
+    expect(screen.getByRole('button', { name: 'Try again' }).parentElement).toBe(line.parentElement);
+  });
+
   // Purpose: no component writes the error band by hand without the alert role, so none is silent.
   it('no component writes a silent error line', () => {
     const files = Object.keys(import.meta.glob(['/src/**/*.tsx', '!/src/**/*.test.tsx']));
