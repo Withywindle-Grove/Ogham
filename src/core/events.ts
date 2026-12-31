@@ -162,7 +162,7 @@ const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.re
 /** No undo lists: what a join is read against when the caller passes no registry (a test's own words; LW12). */
 const NO_UNDO_KINDS: UndoKinds = { makings: [], deletions: [], split: null };
 
-const PAGE = 60;
+export const LOG_PAGE = 60;
 
 const EVENT_COLUMNS = 'id, seq, type, level, actor_user_id, target_table, target_id, before, after, fiat, reason, reverts_event_id, request_id, created_at, group_number';
 
@@ -187,7 +187,7 @@ type EventRow = {
 const asRecord = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-function toLogEvent(row: EventRow): LogEvent {
+export function toLogEvent(row: EventRow): LogEvent {
   return {
     id: row.id,
     seq: row.seq,
@@ -208,27 +208,33 @@ function toLogEvent(row: EventRow): LogEvent {
 }
 
 /**
- * The newest events this person may see, newest first: simple ones only, or every one with `verbose`.
- * `olderThan` (a seq) loads the page before it. Null if they couldn't be loaded.
+ * The newest events this person may see, newest first: simple ones only, or every one with `verbose`; `count` of them
+ * (one page, LOG_PAGE, when left out), and whether there are more. Null if they couldn't be loaded.
  */
 export async function loadLog(
   db: Db,
   campaignId: string,
-  options: { verbose?: boolean; olderThan?: number } = {},
+  { verbose = false, count = LOG_PAGE }: { verbose?: boolean; count?: number } = {},
 ): Promise<{ events: LogEvent[]; more: boolean } | null> {
-  let query = db
-    .from('events')
-    .select(EVENT_COLUMNS)
-    .eq('campaign_id', campaignId)
-    .in('level', options.verbose ? ['simple', 'verbose'] : ['simple'])
-    // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
-    // grid is named place.addGrid.
-    .neq('type', 'level_grids.insert');
-  if (options.olderThan !== undefined) query = query.lt('seq', options.olderThan);
-  const { data, error } = await query.order('seq', { ascending: false }).limit(PAGE + 1);
-  if (error) return null;
-  const rows = data as EventRow[];
-  return { events: rows.slice(0, PAGE).map(toLogEvent), more: rows.length > PAGE };
+  const events: LogEvent[] = [];
+  for (;;) {
+    let query = db
+      .from('events')
+      .select(EVENT_COLUMNS)
+      .eq('campaign_id', campaignId)
+      .in('level', verbose ? ['simple', 'verbose'] : ['simple'])
+      // A grid the app drew itself (place.drawGrid) is an event with no line: nothing in the game changed. A map file's
+      // grid is named place.addGrid.
+      .neq('type', 'level_grids.insert');
+    const last = events.at(-1);
+    if (last) query = query.lt('seq', last.seq);
+    // One more than asked for tells whether there are more.
+    const limit = Math.min(count + 1 - events.length, MAX_ROWS);
+    const { data, error } = await query.order('seq', { ascending: false }).limit(limit);
+    if (error) return null;
+    events.push(...(data as EventRow[]).map(toLogEvent));
+    if (data.length < limit || events.length > count) return { events: events.slice(0, count), more: events.length > count };
+  }
 }
 
 /** The most rows the database sends for one request (Supabase's max_rows): a longer read goes a page at a time. */

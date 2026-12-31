@@ -6,8 +6,8 @@
 //   2. The page's title is red, 24 px; a heading is 20 px; the picked row has the wash and no frame.
 //   3. A list is one raised tile with thin solid lines, none under its last row; so are an entry's lines.
 //   4. The packs are one row of joined pills while their names fit one row; five, with long names, are one tile with the
-//      open pack, which opens the list: a tap or a key picks a pack and closes it, Escape closes the list alone and the
-//      focus goes back to the tile; on a wider page the row comes back. One pack has neither (2516-pack-list, 2026-12-29).
+//      open pack, which opens the list: a tap or a key picks a pack and closes it, Tab goes round the list and stays in it
+//      (#2566), Escape closes the list alone and the focus goes back to the tile; on a wider page the row comes back. One pack has neither (2516-pack-list, 2026-12-29).
 //   5. An entry's lines in Reference are as wide as the tile's own words.
 //   6. By keyboard: a row opens with Enter, on a phone the focus goes to the entry's name, and Back returns to the list.
 //   7. On a phone "Back to the list" stands above the tile, not in it.
@@ -316,6 +316,10 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       await expect(parts.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
       const left = await parts.evaluateAll((all) => new Set(all.map((el) => el.getBoundingClientRect().left)).size);
       expect(left).toBe(1);
+      for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        await expect(packs(page).locator(':focus')).toHaveCount(1);
+      }
       await page.keyboard.press('Escape');
       await expect(packs(page)).toHaveCount(0);
       await expect(tile).toBeFocused();

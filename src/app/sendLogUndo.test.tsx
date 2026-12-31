@@ -52,8 +52,7 @@ describe("the log's Undo of a character sent to the GM (#2127)", () => {
     expect(undo()).toBeNull();
   });
 
-  // Purpose: only the first sending loses its Undo; a later one keeps it. The database refuses this one until the
-  // migration of #2068 is live.
+  // Purpose: only the first sending loses its Undo; a later one keeps it, and the database accepts it (#2068).
   it('still offers the player Undo on sending it again', async () => {
     await openLine('player', 'character.resubmit');
     expect(undo()).toBeTruthy();
