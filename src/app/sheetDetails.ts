@@ -6,6 +6,7 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterChanges } from '../modules/characters/commands.ts';
 import { fieldInputsFrom, readFieldInput, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
 import { detailLines, detailsOf, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
+import { literacyFollowsRules } from '../modules/characters/literacy.ts';
 import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
@@ -141,9 +142,10 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
   const readers = setting ? saveReaders(setting, character, figures) : null;
   const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
   // Creation stores what the rules filled for a save, a skill or the title: with no mark it is nobody's typing, and the
-  // setting's figure stands (#1846). A hidden field's value is the GM's own.
+  // setting's figure stands (#1846), and so does the literacy of a class with one of its own (#2594). A hidden field's value is the GM's own.
   const followsRules = (f: FieldDefinition) => {
     const fill = f.fill?.trim() ?? '';
+    if (literacyFollowsRules(f, saved[f.key], character.editedFields ?? [], figures.klass, setting?.rulesSets ?? [])) return true;
     return !f.hidden && isTypedOverFill(fill) && figures.filled[fill] !== undefined && !(character.editedFields ?? []).includes(f.key);
   };
   /** A save, a skill or the title as the sheet shows it, typed or not. */
@@ -166,6 +168,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     if (/^movement(\.|$)/.test(fill)) return movementShown(fill, f.key);
     const over = !f.hidden && isTypedOverFill(fill) ? overShown(fill) : '';
     if (over) return over;
+    if (followsRules(f)) return shownField(figures.values[f.key]);
     const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
     if (typed) return typed;
     if (f.key === attackField?.key) return attackWith(saved[f.key]) ?? '';

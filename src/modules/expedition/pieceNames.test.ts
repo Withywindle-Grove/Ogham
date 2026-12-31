@@ -55,6 +55,14 @@ describe('the ids a piece names', () => {
     expect(taken()).toBeNull();
   });
 
+  // Purpose (#2672): a line shown now, else one shown before, else the first.
+  it('takes a line shown before when none is shown now', () => {
+    const line = (id: string, shown = false) => ({ id, shown });
+    expect(shownLineFirst([line('new'), line('old')], new Set(['old']))?.id).toBe('old');
+    expect(shownLineFirst([line('old'), line('now', true)], new Set(['old']))?.id).toBe('now');
+    expect(shownLineFirst([line('new'), line('old')], new Set())?.id).toBe('new');
+  });
+
   // Purpose: only a creature, a character and a thing are named.
   it('names a creature, a character and a thing, and no other kind', () => {
     expect(['statBlock', 'npc', 'item', 'location', 'table', ''].filter(isNamedKind)).toEqual(['statBlock', 'npc', 'item']);

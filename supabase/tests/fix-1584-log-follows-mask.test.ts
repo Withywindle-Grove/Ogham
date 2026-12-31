@@ -23,6 +23,12 @@
 //     that a starting kit or a patron's garb still names (E2); the GM reads it in both.
 //   - As a player, allowed, in the same two reads: a patch on an item they know whose entry is there, in the patch's own
 //     pack or in another the campaign uses; whose entry is kept, marked removed; or that is named by an old id (E2).
+//   - As a player, allowed: a patch on an open spell, saved, changed and deleted while the spell is there, is announced
+//     (#1857).
+//   - The row of a patch that names a spell by an id no entry has: the GM's, until a spell whose `replaces` lists the id
+//     is saved; the players' then, unless that spell hides the field the patch changes (#1857).
+//   - The row of a patch that names a spell held by another pack: the players' while the campaign uses that pack, unless
+//     the spell hides the field the patch changes; the GM's before the pack comes and once it is taken off (#1857).
 //   Pack Updates
 //   - As a player, not allowed: the players' line names no masked item an Update adds, changes or removes; the GM's line
 //     names them all.
@@ -31,6 +37,8 @@
 //   - As a player, allowed: plain items an Update adds, changes and removes are announced.
 //   - #1232: a patch arriving with the secret condition it names is the GM's; one on an open condition is announced, and
 //     so is a patch removed together with the plain item it names, or with the open condition it names.
+//   - As a player, allowed: patches on a plain item that stays in its pack are announced when an Update adds, changes and
+//     removes them (#1857).
 //   - As a player, not allowed: the players' line of an Update that removes, changes or adds a patch whose secret condition
 //     an earlier Update removed.
 //   Deletions
@@ -42,7 +50,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { attachPack, detachPack } from '../../src/modules/library/campaignPacks.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { deletePack, importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -366,6 +374,53 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     await dropEntry('patch', 'mark-of-reed-damp');
     expect((await linesHolding(world.playerA, 'mark-of-reed-damp')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.delete']);
   });
+
+  /** Saves a homebrew spell, or a homebrew patch "<id>-<word>" that names a spell by that id and makes this change. */
+  const saveEntry = (kind: 'spell' | 'patch', data: Fields) => ok(as(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind, data }));
+  const markSpell = (id: string, word: string, change: Fields) => saveEntry('patch', { id: `${id}-${word}`, name: 'A mark', match: { kind: 'spell', ids: [id] }, change });
+
+  // Purpose (#1857): what must stay announced, on an entry that is not a condition: the lines of a patch on an open spell
+  // that is still there, for both players.
+  it('a patch on an open spell, saved, changed and deleted while the spell is there, is announced', async () => {
+    await saveEntry('spell', { id: 'bream-call', name: 'Bream call', notes: 'It calls bream' });
+    await markSpell('bream-call', 'mark', { notes: 'It calls two bream' });
+    await markSpell('bream-call', 'mark', { notes: 'It calls three bream' });
+    await dropEntry('patch', 'bream-call-mark');
+    const mark = (await linesHolding(world.gm, 'bream-call-mark'))[0]!.target_id as string;
+    for (const person of [world.gm, world.playerA, world.playerB]) {
+      expect((await linesHolding(person, mark)).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.save', 'homebrew.delete']);
+    }
+  });
+
+  // Purpose (#1857): the `replaces` link alone changes the answer, both ways. Two patches name a spell by an id no entry
+  // has: both are the GM's. A spell that lists the id as its old one is saved, hiding its notes: the patch on its open
+  // part is the players', the patch on its notes stays the GM's.
+  it('a patch that names an old id is read by the spell that replaces it', async () => {
+    const marks = ['old-roach-call-notes', 'old-roach-call-range'];
+    await markSpell('old-roach-call', 'notes', { notes: 'gillward-secret' });
+    await markSpell('old-roach-call', 'range', { range: '30 ft' });
+    expect(await patchRows(marks)).toEqual(reads(marks, []));
+    const spell = { id: 'roach-call', name: 'Roach call', range: '10 ft', notes: 'It calls roach', gmOnly: ['notes'] };
+    await saveEntry('spell', spell);
+    expect(await patchRows(marks)).toEqual(reads(marks, []));
+    await saveEntry('spell', { ...spell, replaces: ['old-roach-call'] });
+    expect(await patchRows(marks)).toEqual(reads(marks, ['old-roach-call-range']));
+  });
+
+  // Purpose (#1857): another pack of the campaign alone changes the answer, and changes it back. The homebrew patches name
+  // a spell that only that pack holds, its notes hidden: the GM's before the pack comes; while the campaign uses it, the
+  // patch on the open part is the players' and the one on the notes is not; once it is taken off, both are the GM's again.
+  it('a patch whose spell is in another pack is read by that pack, until the pack is taken off the campaign', async () => {
+    const marks = ['dace-call-notes', 'dace-call-range'];
+    await markSpell('dace-call', 'notes', { notes: 'gillward-secret' });
+    await markSpell('dace-call', 'range', { range: '30 ft' });
+    const packId = await ok(as(world.gm, importPack, { pack: packOf('Fen calls', '1', { spells: [{ id: 'dace-call', name: 'Dace call', range: '10 ft', notes: 'It calls dace', gmOnly: ['notes'] }] }) }));
+    expect(await patchRows(marks)).toEqual(reads(marks, []));
+    const link = await ok(as(world.gm, attachPack, { campaignId: world.campaignId, packId }));
+    expect(await patchRows(marks)).toEqual(reads(marks, ['dace-call-range']));
+    await ok(as(world.gm, detachPack, { campaignId: world.campaignId, campaignPackId: link.id }));
+    expect(await patchRows(marks)).toEqual(reads(marks, []));
+  });
 });
 
 // ---- Pack Updates ----------------------------------------------------------------------------------------------------
@@ -483,6 +538,17 @@ describe('a pack Update: the players’ line names no masked item', () => {
     const patch = { id: 'soaked-mark', match: { kind: 'condition', ids: ['fen-soaked'] }, change: { icon: '☂' } };
     await updated('Pack soaked', { items: [rope] }, { items: [rope], conditions: [{ id: 'fen-soaked', name: 'Fen-soaked' }], patches: [patch] });
     expect(JSON.stringify((await updateNames('Pack soaked', 'all')).added)).toContain('condition fen-soaked');
+  });
+
+  // Purpose (#1857): an Update's patches on plain items that stay in the pack are all in the players' line, none in the GM's.
+  it('patches on plain items still in the pack are announced when added, changed and removed', async () => {
+    const items = ['added', 'changed', 'removed'].map((part) => ({ id: `${part}-net`, name: `Net ${part}`, category: 'trinket' }));
+    const patch = (part: string, weightCoin: number) => ({ id: `${part}-net-weight`, match: { kind: 'item', ids: [`${part}-net`] }, change: { weightCoin } });
+    await updated('Pack netted', { items, patches: [patch('changed', 3), patch('removed', 3)] }, { items, patches: [patch('changed', 4), patch('added', 3)] });
+    const names = await updateNames('Pack netted', 'all');
+    for (const part of ['added', 'changed', 'removed'] as const) expect(names[part]).toEqual([expect.stringContaining(`item ${part}-net`)]);
+    expect(await updateNames('Pack netted', 'gm')).toEqual({ added: [], changed: [], removed: [] });
+    expect(await playerReads('item changed-net')).toHaveLength(2);
   });
 
   it('a patch removed together with the plain item it names is announced to players', async () => {

@@ -3,6 +3,8 @@ import type { CurrentUser } from '../core/commands.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { Portrait } from './Portrait.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import './PartyList.css';
 import { useLogVersion } from './campaignLog.tsx';
 
@@ -25,11 +27,11 @@ export function PartyList({ db, user, campaignId }: { db: Db; user: CurrentUser;
 
   return (
     <div className="party">
-      <h2 className="label">The party</h2>
-      {party === 'error' && <p className="auth__meta">Couldn't load the party. Reopen the campaign to try again.</p>}
+      <SectionHeading level={2}>The party</SectionHeading>
+      {party === 'error' && <ErrorLine>Couldn't load the party. Reopen the campaign to try again.</ErrorLine>}
       {Array.isArray(party) && party.length === 0 && <p className="auth__meta">No approved characters yet.</p>}
       {Array.isArray(party) && party.length > 0 && (
-        <ul className="party__list">
+        <ul className="party__list tile-surface">
           {party.map((member) => (
             <li key={member.id} className="party__row">
               <Portrait db={db} campaignId={member.campaignId} assetId={member.portraitAssetId} name={member.name} size="small" />

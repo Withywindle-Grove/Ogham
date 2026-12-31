@@ -198,7 +198,7 @@ describe("the GM reference screen", () => {
       screen.queryByRole("button", { name: "Open the table ›" }),
     ).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "‹ Fen rules" }));
+    await user.click(screen.getByRole("button", { name: "Back to Fen rules" }));
     expect(
       screen.getByRole("button", { name: "Open the table ›" }),
     ).toBeTruthy();

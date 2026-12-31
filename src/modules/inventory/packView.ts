@@ -270,7 +270,7 @@ export { oneUpVerb, USED_WORDS, type UseVerb } from '../../core/useWords.ts';
 /** A weapon (its `weapon` block, 07, or a weapon category): with nothing to count its At hand action is Attack. */
 export const isWeapon = (line: Pick<InventoryLine, 'category' | 'details'>) =>
   !isAmmunition(line.category) &&
-  ((typeof line.details.weapon === 'object' && line.details.weapon !== null) || isWeaponCategory(line.category || ''));
+  ((typeof line.details.weapon === 'object' && line.details.weapon !== null && !Array.isArray(line.details.weapon)) || isWeaponCategory(line.category || ''));
 
 /**
  * A weapon by its kind (Francis, 30 Dec 2026: "it is not a weapon even if it can be thrown"): gear that can be used as

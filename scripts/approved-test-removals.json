@@ -17,5 +17,6 @@
   {"path": "tests/layout/townPlaceSheet.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
   {"path": "tests/layout/townSheetEyes.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
   {"path": "tests/layout/townTiles.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
-  {"path": "tests/layout/townRestAskShops.spec.ts", "ticket": "#2279", "approved": "2026-12-31"}
+  {"path": "tests/layout/townRestAskShops.spec.ts", "ticket": "#2279", "approved": "2026-12-31"},
+  {"path": "supabase/tests/rules-read-lists-once.test.ts", "ticket": "#1267", "approved": "2026-12-30"}
 ]

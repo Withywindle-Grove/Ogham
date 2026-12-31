@@ -1,4 +1,5 @@
-/* Messaging (M5b g4; docs/06 Components "Messages"). Tokens only. The screen opens in the log's full-screen panel. */
+/* Messaging (M5b g4; docs/06 Components "Messages"). Tokens only. The screen opens in the log's full-screen
+   panel, whose first row holds its buttons and gives it its letters (LogPanel.css; #2507). */
 
 .messages-button {
   position: relative;
@@ -23,48 +24,49 @@
 .messages {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
 }
 
-.messages__bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding-bottom: var(--space-3);
-  border-bottom: var(--line-hair) solid var(--rule);
-}
-
+/* Who the messages are with, on the first row: beside Back while its lines wrap; Back and the ✕ stay at its first line. */
 .messages__title {
   flex: 1;
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  font-weight: var(--weight-heading);
-  line-height: var(--line-heading);
-  min-width: 0;
+  align-self: flex-start;
+  min-inline-size: 0;
+  padding-block: calc((var(--tap-step) - var(--line-heading) * var(--text-24)) / 2);
   overflow-wrap: anywhere;
 }
 
-.messages__back {
-  flex: none;
+.log-panel__first > .dialog__back {
+  align-self: flex-start;
 }
 
 .messages__meta,
 .messages__note {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   line-height: var(--line-body);
 }
 
 .messages__list {
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-5) var(--space-5);
   list-style: none;
-  display: flex;
-  flex-direction: column;
+}
+
+.messages__list > li:not(:last-child) {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+/* The space over the first name is the space at the sides, measured to the tops of its letters (as in the log). */
+.messages__list > li:first-child > .messages__row {
+  padding-block-start: calc(var(--space-5) - 0.2 * var(--text-weather-line));
+}
+
+.messages__list > li:last-child > .messages__row {
+  margin-block-end: calc(0px - 0.35 * var(--text-16));
+  padding-block-end: 0;
 }
 
 .messages__row {
@@ -75,7 +77,6 @@
   min-block-size: var(--tap);
   padding: var(--space-3) 0;
   border: 0;
-  border-bottom: var(--row-rule);
   background: none;
   color: inherit;
   font: inherit;
@@ -92,8 +93,7 @@
 }
 
 .messages__name {
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-size: var(--text-weather-line);
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
   overflow-wrap: anywhere;
@@ -112,11 +112,12 @@
 
 .messages__count {
   flex: none;
-  padding: 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
   border: var(--line-hair) solid var(--ink);
   border-radius: var(--radius-pill);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
 }
 
 .messages__chevron {
@@ -132,7 +133,7 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .messages__bubble {
@@ -140,26 +141,23 @@
   flex-direction: column;
   gap: var(--space-1);
   max-inline-size: min(70%, 560px);
-  padding: var(--space-3);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4);
   min-width: 0;
 }
 
 .messages__bubble--mine {
   align-self: flex-end;
-  background: var(--sheet);
 }
 
 .messages__who {
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
 }
 
 .messages__body {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--text-weather-line);
   line-height: var(--line-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -170,10 +168,9 @@
   align-items: center;
   gap: var(--space-2);
   min-block-size: var(--tap);
-  padding: var(--space-2);
-  border: var(--line-control) solid var(--control);
-  border-radius: var(--radius-card);
-  background: var(--sheet);
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: start;
@@ -186,6 +183,7 @@
   block-size: 44px;
   object-fit: cover;
   border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
   background: var(--page);
 }
 
@@ -204,6 +202,10 @@
   object-fit: contain;
 }
 
+.messages__bubble > :is(.messages__attachment, .messages__close):last-child {
+  margin-block-end: var(--space-1);
+}
+
 .messages__close {
   display: flex;
   align-items: center;
@@ -217,61 +219,44 @@
   gap: var(--space-2);
 }
 
+/* 48 px, as the drawing: these are the page's main choice. */
+.messages__chips > .chip {
+  min-block-size: var(--tap-step);
+  font-size: var(--text-weather-line);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .messages__composer {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--line-hair) solid var(--rule);
+  padding: var(--space-5);
 }
 
-.messages__write {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+/* The field stands a little apart from the messages. */
+.messages__thread + .messages__composer {
+  margin-block-start: var(--space-2);
 }
 
-.messages__field {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-/* Attach and Send (tf-9): one group, bottoms level with the field's, at the end of the row; on a phone it wraps under
-   the field and stays inside the screen. */
-.messages__send {
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  gap: var(--space-2);
-  margin-inline-start: auto;
+.messages__composer > .switch {
+  align-self: flex-start;
   max-inline-size: 100%;
+  font-size: var(--text-weather-line);
 }
 
-.messages__send > .button-secondary,
-.messages__send > .button-primary {
-  flex: none;
-  align-self: flex-end;
+/* To and its ⓘ (WithInfo): the tap of the ⓘ reaches over the space above the word, which stays the space at the sides. */
+.messages__to {
+  margin: calc(0px - var(--space-2)) 0 var(--space-3);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
 }
 
-/* A phone (the phone's accent button runs full width, App.css): the group takes its own line under the field, Attach
-   at its start and Send filling the rest, never pushed off the screen. */
-@media (max-width: 599px) {
-  .messages__send {
-    flex: 1 1 100%;
-  }
-
-  .messages__send > .button-primary {
-    flex: 1 1 auto;
-    width: auto;
-  }
-}
-
-.messages__options {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+/* The two in the pop-up behind Attach: equal widths. The note under them is about A file, the first. */
+.messages__attach {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  inline-size: fit-content;
 }
 
 /* The arrival card over Scene: one line and Open. */
@@ -282,4 +267,23 @@
   gap: var(--space-2);
   border-color: var(--control);
   background: var(--sheet);
+}
+
+@media (max-width: 699px) {
+  .messages__list {
+    padding-inline: var(--space-4);
+    padding-block-end: var(--space-4);
+  }
+
+  .messages__list > li:first-child > .messages__row {
+    padding-block-start: calc(var(--space-4) - 0.2 * var(--text-weather-line));
+  }
+
+  .messages__composer {
+    padding: var(--space-4);
+  }
+
+  .log-panel__first > .dialog__back + .messages__title {
+    margin-inline-start: calc(0px - var(--space-4));
+  }
 }

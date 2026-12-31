@@ -125,6 +125,11 @@ export interface LogNames {
    */
   modeNames?: Map<string, string>;
   /**
+   * What the setting calls a character's patron inside a sentence ("circle"), by the character's id, for the characters
+   * whose patron a line on the page names (#2190); without one the line says "patron".
+   */
+  patronWords?: Map<string, string>;
+  /**
    * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
    * close logs only `closed`, so the Next turn line names each character's action from these.
    */
@@ -152,7 +157,7 @@ export function turnLineIds(events: readonly LogEvent[]): string[] {
   return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
-const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
+const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.takeBack': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
 
 /** No undo lists: what a join is read against when the caller passes no registry (a test's own words; LW12). */
 const NO_UNDO_KINDS: UndoKinds = { makings: [], deletions: [], split: null };

@@ -1,40 +1,100 @@
-/* The read-only setting-rules browser: folded groups per kind, an entry's details in plain words. */
+/* The read-only setting-rules browser: folded groups per kind, an entry's details in plain words, in the standard look
+   (#2516): the list and the entry each on a raised tile. Its letters are `.book-faces`'s. Tokens only. */
 
 .rules-browser {
   display: flex;
   flex-direction: column;
-  gap: var(--pad);
+  gap: var(--space-4);
+  font-size: var(--text-weather-line);
+}
+
+/* The browser's and the GM Reference's (GmReference.css) label, small words and field. */
+.book-faces:is(.rules-browser, .gm-reference) .label {
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-variant: normal;
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-weather-line);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:is(.rules-browser, .rules-screen, .gm-reference) .auth__meta {
+  font-size: var(--text-16);
+}
+
+:is(.rules-browser, .gm-reference) .field {
+  gap: var(--space-3);
+}
+
+:is(.rules-browser, .gm-reference) .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
 }
 
 .rules-browser--wide {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: start;
-  gap: calc(var(--gutter) * 2);
+  gap: var(--space-5);
 }
 
 .rules-browser__list {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: var(--space-5);
 }
 
-.rules-browser__group {
-  border-bottom: var(--row-rule);
+.rules-browser__list > .auth__meta {
+  margin: 0;
+}
+
+.rules-browser__groups {
+  padding: var(--space-2) var(--space-4);
+}
+
+.rules-browser__group + .rules-browser__group {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .rules-browser__summary {
   display: flex;
   align-items: center;
-  min-height: var(--tap);
-  font-weight: 700;
+  gap: var(--space-2);
+  min-height: var(--tap-hp);
+  font-weight: var(--weight-book-name);
+  list-style: none;
   cursor: pointer;
 }
 
+.rules-browser__summary::-webkit-details-marker {
+  display: none;
+}
+
+.rules-browser__chevron {
+  display: flex;
+  flex: none;
+}
+
+.rules-browser__group[open] > .rules-browser__summary > .rules-browser__chevron {
+  transform: rotate(90deg);
+}
+
 .rules-browser__entries {
-  margin: 0 0 var(--gap);
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The names under an open group begin where the group's own name does: the arrow's 20 px and its gap. */
+.rules-browser__group > .rules-browser__entries {
+  margin-block-end: var(--space-2);
+}
+
+.rules-browser__group .rules-browser__entry {
+  min-height: var(--tap-step);
+  padding-inline-start: calc(20px + var(--space-2));
 }
 
 .rules-browser__entry {
@@ -45,7 +105,7 @@
   min-height: var(--tap);
   padding: var(--space-1) var(--space-2);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -55,7 +115,6 @@
 
 .rules-browser__entry:active,
 .rules-browser__entry[aria-current='true'] {
-  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
   background: var(--selected);
   color: var(--ink);
 }
@@ -69,26 +128,26 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+  padding: var(--space-4);
+}
+
+.rules-browser__article > .section-heading {
+  margin: 0;
 }
 
 .rules-browser__article p {
   margin: 0;
 }
 
+.rules-browser__versions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .rules-browser__back {
   align-self: flex-start;
-}
-
-.rules-browser__name {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-sheet-title);
-  overflow-wrap: anywhere;
-}
-
-.rules-browser__name:focus {
-  outline: none;
+  font-size: var(--text-weather-line);
 }
 
 .rules-browser__notes {
@@ -104,12 +163,20 @@
   grid-template-columns: minmax(7em, 1fr) minmax(0, 2fr);
   gap: var(--gap);
   padding: var(--space-2) 0;
-  border-bottom: var(--row-rule);
+  border-bottom: var(--line-hair) solid var(--rule);
 }
 
 .rules-browser__line dt {
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+:is(.rules-browser, .gm-reference) .rules-browser__line {
+  align-items: baseline;
+}
+
+:is(.rules-browser, .gm-reference) .rules-browser__line dt {
+  font-size: var(--text-16);
 }
 
 .rules-browser__line dd {
@@ -122,6 +189,20 @@
 .rules-browser__line:has(> dd > dl),
 .rules-browser__line:has(> dd > .rule-text) {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* "Abilities" over a class's abilities is their heading, not a line with nothing in it (approved 2026-12-29,
+   2516-pack-list). Other labels over nested lines ("Progression", "Level 3") stay as drawn in group 5 of #2479. */
+:is(.rules-browser, .gm-reference) .rules-browser__line--heading {
+  gap: var(--space-1);
+  padding-block-start: var(--space-4);
+}
+
+:is(.rules-browser, .gm-reference) .rules-browser__line--heading > dt {
+  color: var(--book-label);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
 }
 
 /* A line's other words before its text in blocks ("From level 3"). */
@@ -153,6 +234,11 @@
   border-bottom: 0;
 }
 
+/* The space under the last line is its tile's, or that of the line that holds it. */
+:is(.rules-browser, .gm-reference) .rules-browser__lines > .rules-browser__line:last-child {
+  padding-block-end: 0;
+}
+
 /* At level − 3 +: the level formulas are worked out at. */
 .rules-browser__level {
   display: flex;
@@ -173,9 +259,15 @@
   margin: 0;
 }
 
+.rules-screen > .rules-browser {
+  margin-block-start: var(--space-2);
+}
+
 .rules-screen__title {
   margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-sheet-title);
+  color: var(--book-label);
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
 }

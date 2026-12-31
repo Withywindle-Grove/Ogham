@@ -92,6 +92,26 @@ describe('the ways to a switched-off part', () => {
     expect(await hiddenAt('road')).toEqual(['Crypt']);
   });
 
+  // Purpose (#2120): where two attached packs have an option of one id, with different choices, the place list and the
+  // ways are the same whatever order the database gives the rows in.
+  it('are the same in any order of the rows, where two packs share an option id', async () => {
+    standIn('road');
+    const { packs, campaign_packs, library_entries } = world.tables;
+    packs.push({ ...packs.find((p) => p.id === 'pack-fen')!, id: 'pack-moor', name: 'High Moor', extra_meta: {} });
+    campaign_packs.push({ ...campaign_packs[0]!, id: 'link-moor', pack_id: 'pack-moor', pack_name: 'High Moor', option_choices: { floods: 'on' }, priority: 2 });
+    const floods = library_entries.find((row) => row.pack_entry_id === 'floods')!;
+    library_entries.push({ ...floods, id: 'entry-option-floods-moor', pack_id: 'pack-moor' });
+    entry('location', 'weir', 'The Weir', { option: 'floods:on' });
+    const lists = async () => {
+      forgetPackPlaces();
+      const places = await loadPackPlaces(db(), campaign);
+      return { off: places?.filter((p) => p.off).map((p) => p.entryId).sort(), ways: await moveOn() };
+    };
+    const first = await lists();
+    library_entries.reverse();
+    expect(await lists()).toEqual(first);
+  });
+
   // Purpose: a place the campaign has already does not disappear from Move on when its part is switched off later, also under an older id; the rooms it never saw do.
   it('stay where they lead to a place the campaign has already', async () => {
     standIn('road');

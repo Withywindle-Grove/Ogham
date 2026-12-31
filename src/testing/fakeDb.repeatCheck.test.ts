@@ -116,6 +116,9 @@ beforeEach(async () => {
   await first('put_picture_away', sam, (c) => ({ campaign: c.campaign, players_copy: c.picture }));
   await first('write_player_notes', sam, (c) => ({ campaign: c.campaign, body: 'Ask the ferrywarden.' }));
   await first('put_notice_away', sam, (c) => ({ campaign: c.campaign, notice_kind: 'rest', notice_about: 'evening' }));
+  const trip = world.tables.expeditions.find((x) => x.campaign_id === home.campaign)!.id;
+  world.tables.group_places.push({ id: 'stands-Ash', campaign_id: home.campaign, expedition_id: trip, group_number: 1, place_id: null, shown: false, moved_on: false, undone: false });
+  await first('set_turn_action', sam, (c) => ({ actor: c.reed, action_id: 'listen', action_name: 'Listen' }), { character: true });
   await first('send_hook', gm, (c) => ({ campaign: c.campaign, pack: c.pack, hook_key: 'drowned-bell', body: 'A bell rings.', pays: '' }));
   await first('give_rumour', gm, (c) => ({ campaign: c.campaign, pack: c.pack, table_key: 'fen-talk', row_min: 1, row_max: 2 }));
   await first('set_shop_stock', gm, (c) => ({ campaign: c.campaign, service: 'chandler', item: 'rope', on_day: 1, answer: 'in' }));

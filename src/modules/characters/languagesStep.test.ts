@@ -158,6 +158,22 @@ describe('the derived line', () => {
     ];
     expect(languageDerived(layout, rows, 'WIT')).toEqual([{ label: 'Literacy', value: 'Reads' }]);
   });
+
+  // Purpose (#2594): where the class gives its own literacy, that row names the class, and no other row does.
+  it('names the class on the literacy row where the class gives it', () => {
+    const layout = [
+      { key: 'literacy', label: 'Literacy', fill: 'abilityModifiers.WIT.literacy', hidden: false },
+      { key: 'riddles', label: 'Riddles', fill: 'abilityModifiers.WIT.riddles', hidden: false },
+    ];
+    const rows = [
+      { key: 'literacy', label: 'Literacy', value: 'Cannot read' },
+      { key: 'riddles', label: 'Riddles', value: '2' },
+    ];
+    expect(languageDerived(layout, rows, 'WIT', 'Mire Reaver')).toEqual([
+      { label: 'Literacy', value: 'Cannot read', from: 'Mire Reaver' },
+      { label: 'Riddles', value: '2' },
+    ]);
+  });
 });
 
 // Creation survey PR 4 (cs-6, G-90, G-93; rc-5). Purposes:

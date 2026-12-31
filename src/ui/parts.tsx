@@ -80,9 +80,9 @@ export function Note({ tone, children }: { tone: 'warning' | 'danger' | 'info'; 
  * ⓘ: opens its explanation (the only place explanations live on play screens). `said`: its spoken name in place of
  * "About <label>", where the line it holds is its name (`InfoWords`; page 75's redraw, D6).
  */
-export function InfoButton({ label, onOpen, said }: { label: string; onOpen: () => void; said?: string }) {
+export function InfoButton({ label, onOpen, said, expanded }: { label: string; onOpen: () => void; said?: string; /** Its words open in place (a note's About): whether they are open. */ expanded?: boolean }) {
   return (
-    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} onClick={onOpen}>
+    <button type="button" className="info-button" aria-label={said ?? `About ${label}`} aria-expanded={expanded} onClick={onOpen}>
       <span aria-hidden="true">ⓘ</span>
     </button>
   );
@@ -638,7 +638,7 @@ export function StatTile({
   value: ReactNode;
   caption?: string;
   /**
-   * The **at-times line** variant of the caption (pp-24; 06, Type's one exception under 14 px): under the figure and
+   * The **at-times line** variant of the caption (pp-24): under the figure and
    * any caption, last, a line a bonus that holds only at times, the number in ink and a no-break space before its
    * muted words ("16 in the dark"); the Armour class tile's (`.stat-tile__at-times`), never a Save tile's.
    */

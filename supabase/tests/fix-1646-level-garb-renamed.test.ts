@@ -1,8 +1,7 @@
 // The app's own path for a level's garb that an Update renamed (#1646; the database's side is #1356). Test database only;
 // invented names (Odo, the Heron Mother, the Eel Father, the Toad Aunt, a heron lamp). In plain words:
 //   1. The player's device reads the campaign's setting rules, finds the garb their patron still names by its old id, and
-//      sends it with the level; the level is taken and the item is on the character. An item this device isn't given
-//      (renamed, and not for sale) is left out, and the level is still taken.
+//      sends it with the level; the level is taken and the item is on the character, for sale or not (#1858).
 //   2. Where the database can't settle the rename (two items claim the old id, and this device is given only one), it
 //      refuses the garb, in one of two ways; the app sends the level once more without that item, and it is taken.
 // The level's preview is written by hand here (its garb line alone), and the pack has no class, so the database doesn't
@@ -119,10 +118,10 @@ afterAll(async () => {
 }, 60_000);
 
 describe('a level’s garb that an Update renamed, from the player’s device (lu-27)', () => {
-  // Purpose (#1646): a player whose patron names the lamp by its old id takes the level, and the renamed lamp is on the
-  // character with the rest of the garb their device can find.
-  it('gives the player the renamed item with the level', async () => {
-    expect(await odoLevels('heron-mother')).toEqual({ answers: ['done'], level: 4, pack: ['Heron lamp', 'Reed mantle'] });
+  // Purpose (#1646, #1858): a player whose patron names the lamp and the hood by their old ids takes the level, and both
+  // renamed items are on the character with the rest of the garb: the lamp is for sale, the hood is not.
+  it('gives the player the renamed items with the level, for sale or not', async () => {
+    expect(await odoLevels('heron-mother')).toEqual({ answers: ['done'], level: 4, pack: ['Heron hood', 'Heron lamp', 'Reed mantle'] });
   });
 
   // Purpose (review of PR 1893, finding 1): an old id two items claim is refused as no garb at all; the level is taken

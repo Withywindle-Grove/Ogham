@@ -9,17 +9,25 @@
 //   3. A name the player may not read stays out of the player's line (the dropped salt's name, whose copy only the GM's
 //      log shows) and is in the GM's.
 //   4. The log offers the party in its note's About chips.
+//   5. Verbose turns by the keyboard, and a screen reader hears whether it is on (#2506).
+//   6. With two note forms open, only the one opened last has the main-color button (#2506; std-26).
+//   7. A line of a patron's favour says the patron by its pack's word ("their circle"), each character by its own (#2190).
 import { StrictMode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { removeItem, useItem, type CarrierRef } from '../modules/inventory/inventory.ts';
+import { setPatronStanding } from '../modules/characters/patronStanding.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { LogView } from './LogView.tsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  forgetCampaignSetting();
+});
 
 /** A campaign with a GM and one player, and the player's database counting each rpc and table read by name. */
 function table() {
@@ -107,6 +115,34 @@ describe('what the log names and offers', () => {
     expect(player.length).toBeGreaterThan(0);
   });
 
+  // Purpose 7.
+  it('names a circle a circle, for the GM and for the character’s player', async () => {
+    const t = table();
+    t.world.tables.packs.push({ id: 'pack-fen', owner_user_id: t.gm, campaign_id: null, name: 'Fen Marches', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-12-23T00:00:00Z', extra_meta: {} });
+    t.world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: t.campaign, pack_id: 'pack-fen', pack_name: 'Fen Marches', option_choices: {}, overrides: {}, priority: 1 });
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      t.world.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data }, removed: false });
+    entry('rulesSet', 'fen-rules', 'Fen rules', { patronKinds: [{ id: 'god', tile: 'Patron' }, { id: 'circle', tile: 'Circle' }] });
+    entry('patron', 'reed-circle', 'The Reed Circle', { kind: 'circle' });
+    entry('patron', 'lantern', 'The Lantern', { kind: 'god' });
+    const ash = t.world.addCharacter(t.campaign, 'Ash', { approval: 'approved' });
+    const follow = (actor: string, id: string) => (t.world.tables.actors.find((a) => a.id === actor)!.creation = { patron: { id, name: id } });
+    follow(t.wren, 'reed-circle');
+    follow(ash, 'lantern');
+    t.world.signInAs(t.gm);
+    for (const id of [t.wren, ash]) {
+      const set = await runCommand(createAppRegistry(), t.world.db, t.gmUser, setPatronStanding, { character: { id, campaignId: t.campaign }, favoured: false, rolls: null, spellsADay: [], other: null, why: null, atone: null });
+      expect(set.ok).toBe(true);
+    }
+    render(<LogView db={t.db} user={t.gmUser} campaignId={t.campaign} />);
+    expect(await screen.findByText(/marked Wren disfavoured by their circle\./)).toBeTruthy();
+    expect(screen.getByText(/marked Ash disfavoured by their patron\./)).toBeTruthy();
+    cleanup();
+    t.world.signInAs(t.sam);
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    expect(await screen.findByText(/marked Wren disfavoured by their circle\./)).toBeTruthy();
+  });
+
   // Purpose 4.
   it('offers the party in a note’s About chips', async () => {
     const t = table();
@@ -116,5 +152,39 @@ describe('what the log names and offers', () => {
     await user.click(await screen.findByRole('button', { name: 'About' }));
     expect(await screen.findByRole('button', { name: 'Wren' })).toBeTruthy();
     expect(t.tables).toContain('actors');
+  });
+
+  // Purpose 5.
+  it('turns Verbose on and off by the keyboard, and says its state', async () => {
+    const t = table();
+    await saltDropped(t);
+    const user = userEvent.setup();
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    await lineWords();
+    const verbose = screen.getByRole('switch', { name: 'Verbose: every change, like each HP tick' });
+    expect(verbose.getAttribute('aria-checked')).toBe('false');
+    verbose.focus();
+    await user.keyboard(' ');
+    expect(verbose.getAttribute('aria-checked')).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(verbose.getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose 6.
+  it('has one main button: the Save of the note form opened last', async () => {
+    const t = table();
+    await saltDropped(t);
+    const user = userEvent.setup();
+    render(<LogView db={t.db} user={t.user} campaignId={t.campaign} />);
+    await lineWords();
+    const main = () => [...document.querySelectorAll('.button-primary')].map((b) => b.textContent);
+    expect(main()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Write a note' }));
+    expect(main()).toEqual(['Save note']);
+    await user.click(document.querySelector<HTMLElement>('.log__line-button')!);
+    await user.click(screen.getByRole('button', { name: /^Add a note to/ }));
+    expect(main()).toEqual(['Add note']);
+    await user.click(screen.getAllByRole('button', { name: 'Cancel' })[1]!);
+    expect(main()).toEqual(['Save note']);
   });
 });

@@ -54,7 +54,7 @@ export const ANSWERS = {
 
 const LOOKS = /private\.(made_by_request|request_targets|repeated_request|request_join_done)\s*\(/i;
 const REFUSES = /errcode\s*=\s*'42501'/i;
-const WHO = /private\.(?:is_gm|is_member|in_my_group|may_play|owns_actor_of|plays_character|owns_purse)\s*\(|\b(?:from|join)\s+public\.members\b/i;
+const WHO = /private\.(?:is_gm|is_member|in_my_group|may_play|owns_actor_of|owns_purse)\s*\(|\b(?:from|join)\s+public\.members\b/i;
 
 /** The lookups themselves, which give nothing to a person. */
 const LOOKUPS = ['private.made_by_request', 'private.request_targets', 'private.repeated_request', 'private.request_join_done'];

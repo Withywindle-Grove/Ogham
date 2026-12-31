@@ -147,12 +147,12 @@ const containerBlock = (line: InventoryLine): Record<string, unknown> | null => 
 
 /**
  * The places an added thing can go: At hand, Carried loose, Worn where the item has a worn slot (armour or worn), In
- * hand for a weapon or a shield while the hands it needs are free, then each container of the character's whose kind
+ * hand for a weapon or a shield while the hands it needs are free (a shield only while none is in hand, #2686), then each container of the character's whose kind
  * takes it, by name. `first` is where it goes by itself (docs/specs/pack-tab.md, PKT10, "Where it goes"; pkb-17), the
  * first that fits:
  *   1. a container made for it (its `holds` names the type) that has room;
  *   2. armour, and no armour is worn: Worn;
- *   3. a weapon or a shield, and the hands it needs are free: In hand;
+ *   3. a weapon or a shield, and the hands it needs are free (for a shield, no shield is in hand): In hand;
  *   4. the first container with room; never for a container, nor for a thing that is not carried (an animal, a cart);
  *   5. Carried loose.
  * It never takes the place of what is worn or in hand: two suits, or more weapons than hands, go on to line 4. For the
@@ -192,7 +192,8 @@ export function addPlaces(
   const own = lines.filter((l) => l.approval === 'approved' && l.equipped);
   const held = own.filter((l) => wornText(l) === 'In hand').reduce((sum, l) => sum + handsOf(l), 0);
   const holdable = item.slot === 'shield' || (isWeapon(thing) && !isWornSlot(item.slot));
-  const inHand: AddPlace | null = character && holdable && held + handsOf(thing) * units <= HANDS ? { kind: 'inHand', ...plain, equipped: true } : null;
+  const secondShield = item.slot === 'shield' && (units > 1 || own.some((l) => l.details.slot === 'shield'));
+  const inHand: AddPlace | null = character && holdable && !secondShield && held + handsOf(thing) * units <= HANDS ? { kind: 'inHand', ...plain, equipped: true } : null;
   // One reader with Move to (F1, `cannotTake`): a container of the wrong kind is no place here; one the thing would
   // overfill, by count or by weight, is listed and full.
   const containers: AddPlace[] = lines
