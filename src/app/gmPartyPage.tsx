@@ -34,14 +34,15 @@ function useReadBeside<T>(read: (() => Promise<T | null>) | null, again: string)
   useEffect(() => {
     if (!read) return;
     const mark = ++marks.current.sent;
-    void read().then((value) => {
+    const settle = (value: T | null) => {
       if (mark < marks.current.taken) return;
       marks.current.taken = mark;
       setHeld((had) => {
         const last = had?.of === read ? had : null;
         return last && (value === null || value === last.value) ? last : { of: read, value };
       });
-    });
+    };
+    void read().then(settle, () => settle(null));
   }, [read, again]);
   const answer = read !== null && held?.of === read ? held : null;
   return { value: answer?.value ?? null, failed: answer?.value === null };

@@ -4,6 +4,8 @@
 --   1. A room by the day that was left with a question, and nobody answered: back in that town, each dawn takes the day's
 --      price again, and dusk takes the room when a night is due. While the character is away it waits, as before. "Keep" pays
 --      for the nights that have no price of their own yet. The Undo of a "Keep" is refused once a night of it was slept.
+--      The time set back to before a "Keep", over a night that was paid before it: the nights kept are still as many as were
+--      paid for, so they end a night sooner.
 --   2. A check's hit that the GM shows by hand, with characters picked for its encounter: only their players and the GM read
 --      the row and its log lines, and only they are told. The encounter that stands says who is in it, not one undone.
 --   3. The XP of a trip's encounter waits for one who stayed in a town, as the answers in it do, and opens after the return.
@@ -14,7 +16,7 @@
 --      payment and set back in two steps give back their sum and no more; a left item's service keeps its id to itself while
 --      its place is not named; the Undo of a start hides no fault; two numbers in a refusal; and a place with no time to name
 --      it by has no name.
--- It replaces thirteen functions (same signatures, settings and rights) and three triggers on public.requests (made again
+-- It replaces fourteen functions (same signatures, settings and rights) and three triggers on public.requests (made again
 -- with one more condition), and adds seven functions, three triggers and one read policy. It drops no data, and changes no
 -- stored row: a hide made before it keeps what it left.
 
@@ -118,6 +120,21 @@ begin
   perform private.end_own_trade(campaign, case when guest.owner_type = 'user' then guest.owner_user_id end);
   return made;
 end;
+$$;
+
+-- As there, but a night with its own price that went back with the clock after the answer is no longer between the nights kept:
+-- slept again it is one of them, so they end a day sooner. (A night that went back stays so: private.town_night_rules.)
+-- builds on: private.room_left from 20270102001190_town_2272_leave.sql
+create or replace function private.room_left(the_room uuid, at bigint, day bigint) returns text
+language sql stable security definer set search_path = '' as $$
+  select case when a.until_seconds is null then 'open'
+    when at / day >= a.until_seconds / day - (
+      select count(*) from public.town_nights n
+      where n.room_id = the_room and n.actor_id = a.actor_id and n.undone and n.at_seconds > a.left_seconds and n.what in ('paid', 'due', 'paidLate', 'counted')
+        and n.created_at < a.created_at and n.updated_at > a.created_at
+    ) then 'over' else 'kept' end
+  from public.town_leavings q left join public.town_leavings a on a.answers = q.id and not a.undone
+  where q.room_id = the_room and q.answers is null and not q.undone and q.left_seconds < at;
 $$;
 
 -- As there, but a question that is open keeps nothing for one who is in the town: the night is paid, and a due one loses the

@@ -10,7 +10,7 @@
 // mirrors: private.town_leaving_slept from 20270102001620_town_last_repairs.sql
 // mirrors: public.town_rooms_left from 20270102001190_town_2272_leave.sql
 // mirrors: public.answer_town_leaving from 20270102001620_town_last_repairs.sql
-// mirrors: private.room_left from 20270102001190_town_2272_leave.sql
+// mirrors: private.room_left from 20270102001620_town_last_repairs.sql
 // mirrors: private.start_undone from 20270102001620_town_last_repairs.sql
 import type { LifestylesIn } from './townLifestyle.ts';
 import type { LineAs } from './townNights.ts';
@@ -138,17 +138,28 @@ export function townLeaving<Tag>(tables: Tables, parts: LeavingParts<Tag>) {
     return { data: row.id, error: null };
   };
 
+  /** Where a row's first line stands in the log. */
+  const wroteAt = (table: string, id: unknown) => Number(tables.events!.find((e) => e.target_table === table && e.target_id === id && !e.before)?.seq ?? -1);
+
   /** private.room_left: how a room stands at a dawn or a dusk; null: no question about it. */
   const leftAs = (room: unknown, at: number, day: number): 'open' | 'kept' | 'over' | null => {
     const question = questionOf(room);
     if (!question || Number(question.left_seconds) >= at) return null;
-    const until = answerTo(question.id)?.until_seconds ?? null;
-    return until === null ? 'open' : Math.floor(at / day) >= Math.floor(Number(until) / day) ? 'over' : 'kept';
+    const answered = answerTo(question.id);
+    const until = answered?.until_seconds ?? null;
+    if (!answered || until === null) return 'open';
+    const said = wroteAt('town_leavings', answered.id);
+    // The nights with their own price that went back with the clock since the answer.
+    const wentBack = tables.town_nights!.filter(
+      (n) =>
+        n.room_id === room && n.actor_id === answered.actor_id && n.undone && Number(n.at_seconds) > Number(answered.left_seconds) && ['paid', 'due', 'paidLate', 'counted'].includes(String(n.what)) &&
+        wroteAt('town_nights', n.id) < said && tables.events!.some((e) => e.target_table === 'town_nights' && e.target_id === n.id && Number(e.seq) > said && (e.after as Row | null)?.undone === true),
+    ).length;
+    return Math.floor(at / day) >= Math.floor(Number(until) / day) - wentBack ? 'over' : 'kept';
   };
 
   /** Why a person's Undo of an answer is refused, if it is: private.town_leaving_rules, and private.town_leaving_slept. */
   const answerUndoRefusal = (madeRows: readonly Row[]): string | null => {
-    const wroteAt = (table: string, id: unknown) => Number(tables.events!.find((e) => e.target_table === table && e.target_id === id && !e.before)?.seq ?? -1);
     const shut = madeRows.some((e) => {
       const row = e.target_table === 'town_leavings' ? rows().find((a) => a.id === e.target_id) : undefined;
       if (!(Number(row?.nights) > 0)) return false;

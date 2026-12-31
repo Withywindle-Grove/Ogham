@@ -135,7 +135,9 @@ export function useGmTownMap({ db, user, campaignId, townId, visitId, packPlaces
   const turn = (change: (place: Place) => Promise<CommandResult<Place>>): Promise<CommandResult<Place>> => {
     const one = async (): Promise<CommandResult<Place>> => {
       let place = newest.current;
-      if (!place || (townId !== null && place.id !== townId)) {
+      // The page may have shown another town before: with no row yet, the last answer counts only if it is this town's.
+      const ofThisTown = townId !== null ? place?.id === townId : !!town && place?.pack?.packId === town.packId && place.pack.entryId === town.entryId;
+      if (!place || !ofThisTown) {
         const made = townId === null ? await townFromPack() : null;
         if (!made?.ok) return made ?? failed(`${TOWN_ROW_UNREAD.title} ${TOWN_ROW_UNREAD.why}`);
         place = made.value;

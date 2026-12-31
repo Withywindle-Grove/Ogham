@@ -14,7 +14,12 @@ type Row = Record<string, unknown>;
 export function asksFollow(tables: { events: Row[]; requests: Row[] }, line: Row, plain: (text: string) => string): void {
   for (const ask of tables.requests) {
     const prompt = ask.prompt as Row | undefined;
-    if (ask.kind === 'shopSell' && ask.campaign_id === line.campaign_id && linesAbsorbing(tables.events, prompt?.line).has(line.id)) ask.prompt = { ...prompt, name: plain(String(line.name)).slice(0, 120) };
+    if (ask.kind === 'shopSell' && ask.campaign_id === line.campaign_id && linesAbsorbing(tables.events, prompt?.line).has(line.id)) {
+      const name = plain(String(line.name)).slice(0, 120);
+      if (name === prompt?.name) continue;
+      ask.prompt = { ...prompt, name };
+      if (ask.version !== undefined) ask.version = Number(ask.version) + 1;
+    }
   }
 }
 

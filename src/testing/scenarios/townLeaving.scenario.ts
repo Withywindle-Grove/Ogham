@@ -144,6 +144,27 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'the GM sets the time back to before the answer, over a night that was paid after the return: its price comes back, and the nights kept are still as many as were paid for, not one more',
+    mirrors: last('private.room_left'),
+    async run(ctx) {
+      const m = await atNoon(ctx, { coins: HERONS });
+      const room = await taken(ctx, 'playerA', await ask(ctx, m, ATTIC));
+      await allLeave(ctx, m);
+      await clockTo(ctx, m, dusk(1));
+      await comeBack(ctx, m);
+      await clockTo(ctx, m, dusk(2));
+      // The night of dawn(2) was paid; the three kept are the one away and the two to come.
+      await answered(ctx, 'playerA', m, 3);
+      expect(await coinsOf(ctx, m.h.wren), ctx.side).toEqual({ heron: 88 });
+      await clockTo(ctx, m, dusk(1));
+      expect(await coinsOf(ctx, m.h.wren), `the time set back (${ctx.side})`).toEqual({ heron: 91 });
+      await clockTo(ctx, m, dusk(2));
+      expect((await standing(ctx, m, room)).slice(0, 3), `the second night (${ctx.side})`).toEqual([{ heron: 91 }, 1, null]);
+      await clockTo(ctx, m, dawn(3));
+      expect(await standing(ctx, m, room), `the third (${ctx.side})`).toEqual([{ heron: 91 }, 2, 'over', dawn(3)]);
+    },
+  },
+  {
     says: 'answered after the return: to give the room up costs nothing for the nights away; to keep it pays for those that have no price yet and those to come; and that answer can not be undone once a night of it was slept, until the time is set back',
     mirrors: last('private.leaving_terms, public.answer_town_leaving, private.town_leaving_slept'),
     async run(ctx) {

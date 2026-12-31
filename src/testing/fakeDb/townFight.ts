@@ -19,7 +19,7 @@ const readersOf = (tables: Tables, card: Row | undefined): string[] | null =>
 /** By the encounter that stands; with none, by the last one undone that had characters picked. */
 export const readersOfHit = (tables: Tables, hit: unknown): string[] | null => {
   const cards = tables.waiting_encounters.filter((w) => w.check_result_id === hit);
-  return readersOf(tables, cards.find((w) => !w.undone) ?? cards.filter((w) => Array.isArray(w.who)).at(-1));
+  return readersOf(tables, cards.filter((w) => !w.undone).at(-1) ?? cards.filter((w) => Array.isArray(w.who)).at(-1));
 };
 
 /** private.check_result_untold_to: with characters picked for its encounter, for all but their players; else, one of a trip that this reader, whose characters all stay, has not heard of yet. */
