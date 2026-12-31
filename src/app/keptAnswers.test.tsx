@@ -60,7 +60,7 @@ async function gmOpens(name: string) {
   render(
     <ToastHost>
       <CampaignLog db={db} user={user} campaignId={m.h.campaign.id}>
-        <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: QUILL.key, name: QUILL.name, place }} onClose={() => undefined} />
+        <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: QUILL.key, name: QUILL.name, place }} makePlace={() => Promise.reject(new Error('No eye is tapped here'))} onClose={() => undefined} />
       </CampaignLog>
     </ToastHost>,
   );
@@ -223,6 +223,51 @@ describe('the answer on the Pack tab', () => {
   });
 });
 
+describe('when the answers are asked for', () => {
+  const FAILED = 'Couldn’t read the answers from services. Check your connection and try again.';
+
+  // Purpose (the last review, 25): a failed read says so with Try again. It says so on every thing alike, also on one with no
+  // answer, so it tells nobody that a service answered.
+  it('says that they could not be read, and reads them again', async () => {
+    const map = await s.ctx.build.item(m.h.wren, { name: 'Torn map' });
+    await s.ctx.build.item(m.h.wren, { name: 'Plain pebble' });
+    const id = await left(s.ctx, 'playerA', m, map.id);
+    await set(s.ctx, m, id, 0, ANSWER);
+    await collect(s.ctx, 'playerA', m, id);
+    const rpc = s.world.db.rpc.bind(s.world.db) as (name: string, args?: unknown) => unknown;
+    let fails = true;
+    Object.assign(s.world.db, { rpc: (name: string, args?: unknown) => (fails && name === 'left_item_answers' ? Promise.resolve({ data: null, error: { message: 'no answer' } }) : rpc(name, args)) });
+    await within(await packOpens('Plain pebble')).findByText(FAILED);
+    cleanup();
+    const opened = within(await packOpens('Torn map'));
+    await opened.findByText(FAILED);
+    fails = false;
+    await userEvent.setup().click(opened.getByRole('button', { name: 'Try again' }));
+    await opened.findByText(/It names a well/);
+    expect(opened.queryByText(FAILED)).toBeNull();
+  });
+
+  // Purpose (the last review, 25): a campaign whose setting says nothing of towns makes no such request; with an adventure
+  // attached it does, for the adventure's own town can have services.
+  it.each([
+    ['none in a campaign with no towns', 'setting', 0],
+    ['them where an adventure is attached', 'adventure', 1],
+  ])('asks for %s', async (_what, kind, times) => {
+    await s.ctx.build.item(m.h.wren, { name: 'Torn map' });
+    for (const pack of s.world.tables.packs) pack.kind = kind;
+    for (const entry of s.world.tables.library_entries.filter((e) => e.kind === 'rulesSet')) {
+      entry.data = Object.fromEntries(Object.entries(entry.data as object).filter(([key]) => !['settlement', 'downtime', 'betweenAdventures'].includes(key)));
+    }
+    forgetCampaignSetting();
+    const read = readsOf();
+    await packOpens('Torn map');
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(asked(read)).toHaveLength(times);
+  });
+});
+
 describe('who reads the answer', () => {
   // Purpose: the GM's view as a player asks for that player's answers, so a clock back before the day hides it there too.
   it('is what the player reads in the GM’s view as that player', async () => {
@@ -269,7 +314,7 @@ describe('who reads the answer', () => {
     const reads = async (who: Who, asPlayer?: Who) => {
       const { db } = await s.signIn(who);
       const read = readsOf();
-      render(<KeptAnswers db={db} campaignId={m.h.campaign.id} lineId={lineId} asPlayer={asPlayer && s.ctx.who(asPlayer).userId} />);
+      render(<KeptAnswers on db={db} campaignId={m.h.campaign.id} lineId={lineId} asPlayer={asPlayer && s.ctx.who(asPlayer).userId} />);
       await settled(read);
       const words = document.body.textContent;
       cleanup();

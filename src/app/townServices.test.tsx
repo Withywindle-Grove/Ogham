@@ -10,7 +10,10 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand } from '../core/commands.ts';
 import { serviceRowId } from '../modules/expedition/bookRowShows.ts';
+import { placeFromPack } from '../modules/expedition/placeFromPack.ts';
+import { readableEntryAtHand } from '../modules/expedition/placePlay.ts';
 import { buyerOf, coinsOf, packOf, type Buying } from '../testing/scenarios/buying.ts';
 import { atTheScribe, HALL, HIDDEN_LINES, NETS, openLine, QUILL, TELLER, TRUE_NAME, update, WHISPER } from '../testing/scenarios/services.ts';
 import { leaksIn } from '../testing/scenarios/scenario.ts';
@@ -19,8 +22,10 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { GmTownServices } from './GmTownServices.tsx';
+import { createAppRegistry } from './commandRegistry.ts';
 import { SERVICE_WORDS } from './serviceWords.ts';
 import { SHOP_WORDS } from './shopRows.ts';
+import type { GmsCounterAt } from './townCounters.tsx';
 import { TownServices } from './TownServices.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -30,6 +35,7 @@ vi.mock('./services.ts', async () => {
 
 let s: StandInWorld;
 let m: Buying;
+let makePlace: GmsCounterAt['makePlace'];
 
 beforeEach(async () => {
   forgetCampaignSetting();
@@ -57,10 +63,15 @@ async function asPlayer(at: At = QUILL) {
 async function asGm(at: At = QUILL) {
   const { db, user } = await s.signIn('gm');
   const place = at.key.startsWith('place:') ? { id: null, packId: m.h.packId, entryId: at.key.slice('place:'.length) } : null;
+  // The page's own way to make its place, which knows the campaign's regional tables.
+  makePlace = vi.fn(async () => {
+    const entry = await readableEntryAtHand(db, { userId: user.id, campaignId: m.h.campaign.id }, m.h.packId, place!.entryId);
+    return runCommand(createAppRegistry(), db, user, placeFromPack, { campaignId: m.h.campaign.id, entry: entry!, regionalTables: {} });
+  });
   render(
     <ToastHost>
       <CampaignLog db={db} user={user} campaignId={m.h.campaign.id}>
-        <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: at.key, name: at.name, place }} onClose={() => undefined} />
+        <GmTownServices db={db} user={user} campaignId={m.h.campaign.id} townId={m.market.id} at={{ key: at.key, name: at.name, place }} makePlace={makePlace} onClose={() => undefined} />
       </CampaignLog>
     </ToastHost>,
   );
@@ -239,6 +250,8 @@ describe('the services, as the GM reads them', () => {
     void user;
     await quill.click(await screen.findByRole('switch'));
     await waitFor(() => expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true'));
+    // The place is made as the town's page makes it, with the campaign's regional tables (the last review, 19).
+    expect(makePlace).toHaveBeenCalledTimes(1);
     await act(async () => {
       await s.signIn('playerA');
     });
@@ -250,6 +263,27 @@ describe('the services, as the GM reads them', () => {
     await waitFor(() => expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true'));
     await again.click(screen.getByRole('switch'));
     await waitFor(() => expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false'));
+  });
+
+  // Purpose (the last review, 19): the campaign's settings hold its units of time. With no answer for them nothing is taken
+  // as read: the pop-up says so, and Try again brings the lines.
+  it('says that it could not be read when the settings get no answer', async () => {
+    const { db: standIn } = await s.signIn('gm');
+    const from = standIn.from.bind(standIn) as (table: string) => { select: (columns: string) => unknown };
+    let fails = true;
+    const answer = Promise.resolve({ data: null, error: { message: 'no answer' } });
+    const none: Record<string, unknown> = { then: answer.then.bind(answer) };
+    for (const step of ['eq', 'maybeSingle', 'single']) none[step] = () => none;
+    const stub = vi.spyOn(standIn, 'from').mockImplementation(((table: string) => {
+      const rows = from(table);
+      return fails && table === 'campaigns' ? { ...rows, select: (columns: string) => (columns === 'settings' ? none : rows.select(columns)) } : rows;
+    }) as never);
+    const user = await asGm();
+    expect(await screen.findByText('Couldn’t read the services. Check your connection and try again.')).toBeTruthy();
+    fails = false;
+    await user.click(await button('Try again'));
+    await rowOf('A letter written');
+    stub.mockRestore();
   });
 
   // Purpose: the hidden lines of a place that is a shop alone stand in the shop's pop-up, so none is drawn here.

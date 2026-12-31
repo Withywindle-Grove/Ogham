@@ -803,7 +803,7 @@ export function ItemSheet(props: ItemSheetProps) {
       price: price ? { ...price, value: price.value && changedBy(price.value, 'value') } : null,
       onEmpty: isContainer(line) && may ? (button) => (busy ? undefined : inside.length === 0 ? blocked.explain('Nothing is in it.', '', button) : emptyIt()) : null,
       // In the GM's view as the player, what that player reads: nothing in the stash, which is nobody's.
-      answers: (!view || carrier.ownerUserId) && <KeptAnswers db={db} campaignId={campaign.id} lineId={line.id} asPlayer={view ? (carrier.ownerUserId ?? undefined) : undefined} />,
+      answers: (!view || carrier.ownerUserId) && <KeptAnswers on={at.towns === true} db={db} campaignId={campaign.id} lineId={line.id} asPlayer={view ? (carrier.ownerUserId ?? undefined) : undefined} />,
       rows: (
         <>
           {gmHere && unidentified && entry && <p className="auth__meta">Players see: {shownName(line.name)}</p>}

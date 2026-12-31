@@ -189,7 +189,9 @@ export function TownEncounterSheet({ checks: town, onRead, onStart, onClose }: {
           ) : (
             checks === null && <p className="town-encounter__none">Still reading the encounter checks.</p>
           )}
-          {missing.length > 0 && <p className="town-encounter__none">{`The encounter table (${missing.map((c) => c.tableId).join(', ')}) isn’t in your setting rules.`}</p>}
+          {missing.map((check) => (
+            <p key={check.id} className="town-encounter__none">{`${check.name}: its table isn’t in your setting rules.`}</p>
+          ))}
           <RowList label="Encounter">
             {rows.map(({ check, table }) => (
               <ListRow

@@ -5,6 +5,7 @@
 //   &goods=none|many|long      nothing for sale; 60 things more; long names;
 //   &read=wait|fail            the shop's read never comes, or fails until `window.__shopReads = true` and Try again;
 //   &read=eyes                 the eyes of its hidden services can't be read;
+//   &coins=none               the setting names no coins (#2280);
 //   &refuse=1                 every change is refused.
 import { useState } from 'react';
 import { CampaignLog } from '../app/campaignLog.tsx';
@@ -29,6 +30,7 @@ export interface GmTownShopSceneProps {
 export async function gmTownShopScene(world: FakeWorld, people: { campaign: string; gm: string; sam: string; jo: string; wren: string }, query: URLSearchParams): Promise<Omit<GmTownShopSceneProps, 'db'>> {
   const goods = query.get('goods');
   const { townId } = await addTownShops(world, people, { forGm: true, empty: goods === 'none', long: goods === 'long', more: goods === 'many' ? 60 : 0 });
+  if (query.get('coins') === 'none') for (const entry of world.tables.library_entries) if (entry.kind === 'rulesSet') entry.data = { ...(entry.data as object), currency: [] };
   world.signInAs(people.gm);
   const read = query.get('read');
   const page = window as unknown as { __shopReads?: boolean };

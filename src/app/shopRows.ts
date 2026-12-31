@@ -8,6 +8,9 @@ import { entryByRef } from '../modules/library/stack.ts';
 import type { NotBought } from '../modules/requests/townShopBuy.ts';
 import type { OpenShop, OpenShopRow } from '../modules/requests/townShops.ts';
 
+/** What a tap in a town says with no connection, where it does not pay (`SHOP_WORDS.offline`). */
+export const OFFLINE_AGAIN = 'You’re offline. Try again when you’re back.';
+
 export const SHOP_WORDS = {
   shop: 'Shop',
   reading: 'Reading the shop',

@@ -18,6 +18,7 @@ import { ItemEntry } from './ItemEntry.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 import './InnPopUp.css';
 
 export const INN_TITLE = 'Lodgings and food';
@@ -75,7 +76,7 @@ export function useInn<T>({ db, user, campaignId, at, load, needsPeople }: {
     instead: held?.inn ? null : held ? (
       <p className="inn__empty">Nothing is offered here now.</p>
     ) : !online ? (
-      <p className="inn__empty">You’re offline. {INN_TITLE} needs a connection.</p>
+      <p className="inn__empty">{OFFLINE_AGAIN}</p>
     ) : failed ? (
       <div className="inn__failed">
         <ErrorLine>Couldn’t read what this inn offers.</ErrorLine>
@@ -99,7 +100,6 @@ export function useInn<T>({ db, user, campaignId, at, load, needsPeople }: {
   };
 }
 
-export const isFree = (price: Coins): boolean => Object.values(price).every((amount) => amount === 0);
 /** The setting's words for a price; "Free" for a price of 0. */
 export const innPrice = (setting: CampaignSetting, price: Coins, times = 1): string => priceWords(denominationsOf(setting.rulesSets), price, times) || 'Free';
 /** The price in a row's own column: it breaks between two coins, never between a number and its coin. */

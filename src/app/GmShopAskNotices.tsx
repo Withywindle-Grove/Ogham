@@ -10,7 +10,8 @@ import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { loadGmShopAsks } from '../modules/requests/townOrders.ts';
 import { loadGmSaleAsks } from '../modules/requests/townSell.ts';
-import { ANSWER_WORDS } from './askWords.ts';
+import { ANSWER_WORDS, askName } from './askWords.ts';
+import { AskWaits } from './AskWaits.tsx';
 import { useVersionOf } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { someone } from './GmLeftItem.tsx';
@@ -22,8 +23,8 @@ import { useLiveRead } from './liveRead.ts';
 
 const asRead = <T,>(read: T) => read;
 
-/** `active`: the GM's Scene shows. */
-export function GmShopAskNotices({ db, user, campaign, active, setting }: { db: Db; user: CurrentUser; campaign: Pick<OpenCampaign, 'id' | 'name'>; active: boolean; setting: CampaignSetting | null }) {
+/** `active`: the GM's Scene shows. `unread`: the setting got no answer; reads it again. */
+export function GmShopAskNotices({ db, user, campaign, active, setting, unread = null }: { db: Db; user: CurrentUser; campaign: Pick<OpenCampaign, 'id' | 'name'>; active: boolean; setting: CampaignSetting | null; unread?: (() => void) | null }) {
   const campaignId = campaign.id;
   const load = useCallback(async () => {
     const [asks, sales, party] = await Promise.all([loadGmShopAsks(db, campaignId), loadGmSaleAsks(db, campaignId), loadParty(db, campaignId)]);
@@ -51,6 +52,7 @@ export function GmShopAskNotices({ db, user, campaign, active, setting }: { db: 
   return (
     <>
       <GmNoticeSource source="shopAsk" notices={notices} />
+      {active && !setting && (ask ?? sale) && <AskWaits title={ask ? askName(ask) : sale!.name} unread={unread} onClose={shared.onClose} />}
       {active && setting && ask && ask.words === null && <GmShopAnswer key={ask.id} {...shared} campaignId={campaignId} ask={ask} who={someone(party, ask.actorId)} coins={coins} />}
       {active && setting && settings && ask && ask.words !== null && <GmMakesAsked key={ask.id} {...shared} campaign={campaign} ask={ask} who={someone(party, ask.actorId)} setting={setting} mode={encumbranceModeOf(settings.value)} />}
       {active && setting && sale && <GmShopAnswer key={sale.id} {...shared} campaignId={campaignId} sale={sale} who={someone(party, sale.actorId)} coins={coins} />}

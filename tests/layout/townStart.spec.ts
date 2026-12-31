@@ -14,7 +14,8 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openTimeOptions, timeOption } from './depart.ts';
 
-const sheet = (page: Page) => page.getByRole('dialog', { name: 'Start expedition' });
+/** The GM's sheet, or the player's; one of them is open. */
+const sheet = (page: Page) => page.getByRole('dialog', { name: /^(Start expedition|Suggest a place)$/ });
 const level = (page: Page, name: string) => sheet(page).getByRole('region', { name, exact: true });
 const box = async (page: Page, name: string) => (await sheet(page).getByRole('button', { name, exact: true }).boundingBox())!;
 
@@ -28,7 +29,7 @@ async function openStart(page: Page, extra = '') {
 }
 async function openSuggest(page: Page, extra = '') {
   await page.goto(`/layout.html?as=gm&townPage=town&between=1&townStart=player${extra}`);
-  await expect(sheet(page)).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Suggest a place' })).toBeVisible();
 }
 async function clean(page: Page) {
   expect(await layoutProblems(page)).toEqual([]);

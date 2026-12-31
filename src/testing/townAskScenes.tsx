@@ -6,7 +6,8 @@
 //   &carries=none|some|asked|many   what Wren has to sell;
 //   &goods=none|long, &coins=few|much   as the shop's own page; &longWords: an ask of 499 characters;
 //   &read=wait|fail   what Sell reads never comes, or fails until Try again (`window.__saleReads = true`);
-//   &refuse=price     a sale finds another price.
+//   &refuse=price     a sale finds another price;
+//   &cheap            one of the first thing brings less than the least coin (#2280).
 import { useState } from 'react';
 import { CampaignLog } from '../app/campaignLog.tsx';
 import { loadCampaignSetting } from '../app/campaignSetting.ts';
@@ -57,10 +58,16 @@ export async function townAskScene(world: FakeWorld, people: { campaign: string;
   const read = query.get('read');
   const page = window as unknown as { __saleReads?: boolean };
   const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+  const cheapSale = async (args: unknown) => {
+    const { data } = (await rpc('shop_sale_for_players', args)) as { data: { rows: { name: string; prices: unknown[] | null }[] } };
+    const rows = data.rows.map((row) => (row.name === 'Hand net' && row.prices ? { ...row, prices: [null, ...row.prices.slice(1)] } : row));
+    return { data: { ...data, rows }, error: null };
+  };
   Object.assign(world.db, {
     rpc: (name: string, args?: unknown) => {
       if (name === 'shop_sale_for_players' && read === 'wait') return new Promise(() => undefined);
       if (name === 'shop_sale_for_players' && read === 'fail' && !page.__saleReads) return Promise.resolve({ data: null, error: { message: 'no answer' } });
+      if (name === 'shop_sale_for_players' && query.has('cheap')) return cheapSale(args);
       return name === 'sell_in_town_shop' && query.has('refuse') ? Promise.resolve({ data: null, error: NEW_PRICE }) : rpc(name, args);
     },
   });

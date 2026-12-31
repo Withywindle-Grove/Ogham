@@ -161,6 +161,27 @@ describe('who closes it', () => {
     expect(answers()).toEqual([false]);
   });
 
+  // Purpose (the last review, 25): a date that could not be read says so; Try again reads it, and closes nothing for a player.
+  it('says that the date could not be read, and Try again does not close it', async () => {
+    await goTo(TOWN);
+    const from = world.db.from.bind(world.db) as unknown as (table: string) => unknown;
+    let broken = true;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (table !== 'campaigns' || !broken) return from(table);
+      const failed = { data: null, error: { message: 'Failed to fetch' } };
+      const chain: unknown = new Proxy(() => undefined, { get: (_, key) => (key === 'then' ? (ok: (v: unknown) => unknown) => Promise.resolve(failed).then(ok) : () => chain), apply: () => chain });
+      return chain;
+    }) as unknown as typeof world.db.from);
+    open(people.sam);
+    const found = await shows(TOLD);
+    expect(await found.findByText('Couldn’t read the date. Check your connection and try again.')).toBeTruthy();
+    broken = false;
+    fireEvent.click(found.getByRole('button', { name: 'Try again' }));
+    expect(await found.findByText(/^Day 1/)).toBeTruthy();
+    expect(found.queryByText(/Couldn’t read/)).toBeNull();
+    expect(arrival()).not.toBeNull();
+  });
+
   // Purpose (TWN6): the GM's Not now ends it on a player's open device, and the expedition goes on.
   it('ends for a player when the GM answers', async () => {
     await goTo(TOWN);

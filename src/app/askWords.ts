@@ -4,6 +4,7 @@ import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { ShopAsk } from '../modules/requests/townOrders.ts';
 import type { SaleAsk } from '../modules/requests/townSell.ts';
 import { daysWords } from './leftItemWords.ts';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 
 /** A name inside a sentence: "A map copied" is written "a map copied"; any other name stays as it is. */
 const within = (name: string) => name.replace(/^(?:An?|Some) /, (first) => first.toLowerCase());
@@ -18,7 +19,7 @@ export const ASK_WORDS = {
   notAvailable: 'Not available',
   ready: 'Ready',
   payLater: 'Pay when you collect it',
-  offline: 'You’re offline. Try again when you’re back.',
+  offline: OFFLINE_AGAIN,
   asked: (name: string, count = 1) => `Asked for ${name ? times(name, count) : 'an item'}`,
   ordered: (name: string) => `Ordered ${name}`,
   /** Letting go: an ask that waits, an answer, or an order. */
@@ -33,6 +34,9 @@ export const SELL_WORDS = {
   youGet: 'You get',
   reading: 'Reading what you carry',
   nothing: 'You carry nothing to sell.',
+  noCoin: 'Nothing',
+  tooFew: 'So few bring nothing.',
+  pickMore: 'Pick more of them.',
   offline: 'You’re offline. Sell when you’re back.',
   sold: (name: string, count: number) => `Sold ${times(name, count)}`,
   asked: (name: string, count: number) => `Asked about ${times(name, count)}`,

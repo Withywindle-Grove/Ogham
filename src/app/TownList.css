@@ -17,6 +17,7 @@
   pointer-events: none;
 }
 
+.town-list .place-row__tap ~ .town-eye,
 .town-list .place-row__tap ~ button {
   position: relative;
 }

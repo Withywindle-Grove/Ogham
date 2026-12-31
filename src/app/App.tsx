@@ -10,6 +10,7 @@ import { keepFirstPlacesOf } from './firstPlace.ts';
 import { ShellMenuItems, ShellMenuProvider } from './shellMenu.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { SignIn } from './SignIn.tsx';
+import { dropOldTownStores, forgetTownStores } from './townStores.ts';
 import './App.css';
 import { BRAND } from '../brand.ts';
 import { MenuItem } from '../ui/MoreMenu.tsx';
@@ -112,6 +113,9 @@ export function Root({ db }: { db: Db }) {
         keepPlaceEntriesOf(id);
         // And the place picked for a new campaign's first Start, which players may not know of (#2381).
         keepFirstPlacesOf(id);
+        // And what the device keeps for a town's page; the lists from before the marks go at once.
+        if (id === null) forgetTownStores();
+        else dropOldTownStores();
         setUserId(id);
       }),
     [db],

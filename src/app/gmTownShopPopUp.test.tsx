@@ -179,6 +179,17 @@ describe('what the GM changes', () => {
     expect(await price('Hand net', 'Free')).toBeTruthy();
   });
 
+  // Purpose (the last review, 27; hard rule 10): with no coins in the setting a price can't be set: the tap says why, and
+  // no form opens that could only fail.
+  it('says that a price needs coins where the setting names none', async () => {
+    await open(NETMAKER, {}, () => {
+      for (const entry of world.tables.library_entries.filter((e) => e.kind === 'rulesSet')) entry.data = { ...(entry.data as object), currency: [] };
+    });
+    await user.click((await screen.findAllByRole('button', { name: /^Price of Hand net: / }))[0]!);
+    expect(await screen.findByText('This setting names no coins.')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Price of Hand net' })).toBeNull();
+  });
+
   // Purpose: the used items: the switch and the share, each with its Undo.
   it('stops buying, and pays another share', async () => {
     await open();

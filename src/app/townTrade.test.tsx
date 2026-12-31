@@ -303,6 +303,70 @@ describe('a player’s lists', () => {
     expect(await screen.findByRole('dialog', { name: 'Stores' })).toBeTruthy();
   });
 
+  /** On an expedition: the place is told to the players, and the party goes there. */
+  const partyAt = async (place: PlaceData) => {
+    await showInTown(world, gm.id, campaign, [{ key: `place:${place.id}`, name: place.name, group: 'other' }]);
+    await asGm(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: place.id, name: place.name, data: place } });
+  };
+
+  // Purpose (TWN3, TWN6; the last review, 6): with the party at a shop or an inn on an expedition, a player has the tiles
+  // of that place, as between expeditions, and a tile opens its pop-up.
+  it.each([
+    ['a shop', LOFT, ['Shop'], 'Shop', 'The Net Loft'],
+    ['an inn', INN, ['Services', 'Lodgings and food'], 'Lodgings and food', 'Lodgings and food'],
+  ] as const)('has the tiles of %s where the party stands on an expedition', async (_what, place, tiles, tap, title) => {
+    await given({ trip: true, places: [LOFT, INN] });
+    await partyAt(place);
+    const user = await open('player');
+    await waitFor(() => expect([...area().querySelectorAll('button')].map((b) => b.textContent)).toEqual(tiles));
+    await user.click(tile(tap));
+    expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
+  });
+
+  // Purpose (TWN1; the last review, 6): the tiles are those of the reader's own place: one who stayed in a shop while the
+  // party is away on an expedition keeps the shop's.
+  it('keeps the tiles of their own place for one who stayed while the party is away', async () => {
+    const hut = { id: 'heron-hut', name: 'Heron Hut', type: 'location', ...block('door', 'The door is tied with reed.') };
+    await given({ places: [LOFT, INN, hut as unknown as PlaceData] });
+    await go(['wren', 'reed'], 'place:net-loft');
+    const stay = world.tables.actors.filter((a) => a.id === people.wren.actor || a.id === people.reed.actor);
+    // As the Start sheet leaves them out: who is not here at the start does not go.
+    for (const one of stay) one.status = 'archived';
+    world.signInAs(gm.id);
+    await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+    await asGm(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: hut.id, name: hut.name, data: hut } });
+    for (const one of stay) one.status = 'active';
+    const user = await open('player');
+    await waitFor(() => expect([...area().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Shop']));
+    await user.click(tile('Shop'));
+    expect(await screen.findByRole('dialog', { name: '3. The Net Loft' })).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Heron Hut');
+  });
+
+  // Purpose: in the town itself on an expedition the tiles are the town's own lists, though its names hold a shop and an inn.
+  it('keeps Shops and Services in the town itself on an expedition', async () => {
+    await given({ trip: true, places: [LOFT, INN] });
+    await showInTown(world, gm.id, campaign, [LOFT, INN].map((place) => ({ key: `place:${place.id}`, name: place.name, group: 'other' as const })));
+    await open('player');
+    await waitFor(() => expect(tile('Shops').getAttribute('aria-disabled')).toBeNull());
+    expect([...area().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Shops', 'Services']);
+  });
+
+  // Purpose (the last review, 6): the read that finds the group's place gets no answer: the page says so, and Try again
+  // brings the tiles.
+  it('says that the place where the party stands could not be read', async () => {
+    await given({ trip: true, places: [INN] });
+    await partyAt(INN);
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    let fails = true;
+    Object.assign(world.db, { rpc: (name: string, args?: unknown) => (fails && name === 'town_inn_for_players' ? Promise.resolve({ data: null, error: { message: 'no answer' } }) : rpc(name, args)) });
+    const user = await open('player');
+    expect(await within(area()).findByText('Couldn’t read this place. Check your connection and try again.')).toBeTruthy();
+    fails = false;
+    await user.click(tile('Try again'));
+    expect(await within(area()).findByRole('button', { name: 'Lodgings and food' })).toBeTruthy();
+  });
+
   // Purpose (M118): on an expedition the names are a read of their own. When it gets no answer the tiles don't say that there
   // is nothing: the list says that it could not be read, and Try again reads it.
   it('says that the shops could not be read, and reads them again', async () => {

@@ -133,7 +133,7 @@ const PEOPLE = [
 /** The setting's encounter checks of a town, and the tables that the town names (#2277). */
 const DAY_CHECK = { id: 'day-crowd', name: 'The day crowd', parts: ['morning', 'afternoon'] };
 const NIGHT_CHECK = { id: 'after-bell', name: 'After the bell', parts: ['night'] };
-const CHECKS: Record<string, object[]> = { both: [DAY_CHECK, NIGHT_CHECK], long: [DAY_CHECK, NIGHT_CHECK], day: [DAY_CHECK], night: [NIGHT_CHECK], whole: [{ id: 'street', name: 'On the street' }], bare: [{ ...DAY_CHECK, chance: { die: 'd6', on: [1] } }] };
+const CHECKS: Record<string, object[]> = { both: [DAY_CHECK, NIGHT_CHECK], long: [DAY_CHECK, NIGHT_CHECK], lost: [DAY_CHECK, NIGHT_CHECK], day: [DAY_CHECK], night: [NIGHT_CHECK], whole: [{ id: 'street', name: 'On the street' }], bare: [{ ...DAY_CHECK, chance: { die: 'd6', on: [1] } }] };
 const DAY_ROWS = [
   { min: 1, max: 2, result: 'A bargeman who swears that you owe him for a [[mark:i|crossing]]' },
   { min: 3, max: 3, result: '[[mark:b|Lamp-eater]], fat with oil and too slow to hide', count: '1d2', statBlockId: 'lamp-eater' },
@@ -164,7 +164,8 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   if (checks) {
     const long = query.get('checks') === 'long';
     entry('rulesSet', { id: 'lake-rules', name: 'Lake rules', betweenAdventures: { checks } });
-    entry('table', { id: 'lake-day', name: long ? 'Who Walks the Landings of Sallowmere Between the First Bell and the Lighting of the Lamps' : 'On the landings', die: long ? 'd20' : 'd6', rows: long ? LONG_ROWS : DAY_ROWS });
+    // `lost`: no pack has the day's table (#2280).
+    if (query.get('checks') !== 'lost') entry('table', { id: 'lake-day', name: long ? 'Who Walks the Landings of Sallowmere Between the First Bell and the Lighting of the Lamps' : 'On the landings', die: long ? 'd20' : 'd6', rows: long ? LONG_ROWS : DAY_ROWS });
     entry('table', { id: 'lake-night', name: 'When the bridges are up', die: 'd6', rows: NIGHT_ROWS });
     entry('statBlock', { id: 'lamp-eater', name: 'Lamp-eater', stats: 'Wick 2, Soot 11', description: 'A pale eel with hands, and a glow in its belly.' });
   }
@@ -275,8 +276,13 @@ async function playersTown(world: FakeWorld, { campaign, signed, registry, place
     }
   }
   if (here !== AT.town) await run(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: AT.town, name: places[1]!.name, data: places[1] } });
-  if (query.get('trip') === '1') {
-    await showInTown(world, signed.id, campaign, [{ key: 'place:lake-inn', name: 'The Drowned Bell', group: 'other' }]);
+  // &trip=here (#2280): the party goes on to the place of the town, on the expedition.
+  const stays = query.get('trip') === 'here';
+  if (query.get('trip') === '1' || stays) {
+    const at = stays ? here : AT.inn;
+    await showInTown(world, signed.id, campaign, [{ key: `place:${at}`, name: places.find((p) => p.id === at)!.name, group: 'other' }]);
+    const data = places.find((p) => p.id === here)!;
+    if (stays) await run(setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: here, name: data.name, data } });
     holdNames(world, query);
     if (query.get('read') === 'fail') {
       const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;

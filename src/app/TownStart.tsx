@@ -26,15 +26,16 @@ import { PartyCircle } from './PartyCircle.tsx';
 import { levelOf, usePlaceTree, WORLD_NAME } from './PlaceTree.tsx';
 import { PlacesNotRead, START_EXPEDITION, useStartWhere, type StartPick } from './StartExpedition.tsx';
 import './TownStart.css';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 import { usePhone } from './useWide.ts';
 
 export const TOWN_START_WORDS = {
   pickPlace: { title: 'Pick a Location first', why: 'An expedition starts at a Location.' },
-  pickWho: { title: 'Pick who goes first.', why: '' },
-  noTown: { title: 'Only a character in a town can stay behind.', why: '' },
+  pickWho: { title: 'Nobody goes yet', why: 'Pick at least one character.' },
+  noTown: { title: 'No town to stay in', why: 'Only a character in a town can stay behind.' },
   cant: "Can't start yet",
   typed: { title: 'Pick a listed place', why: 'Fast travel goes to a place that is there already.' },
-  offline: { title: 'This needs a connection', why: 'Nothing has changed.' },
+  offline: { title: OFFLINE_AGAIN, why: '' },
 } as const;
 
 /** A character in play, as its circle shows it. */

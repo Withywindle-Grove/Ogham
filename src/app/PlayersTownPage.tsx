@@ -77,12 +77,18 @@ export const townKnownFrom = (names: readonly TownName[], ownPage: boolean): Tow
  * The names of the towns where the reader's groups stand on an expedition, by group: the Scene's own read has them between
  * expeditions only. Read with every log line; null until the first answer, and a failed read keeps the last good one.
  * `unread`: the first got no answer; reads again.
+ *
+ * `inTown`: a group stands in a town itself. Else its place may be one of a town's, which nothing but the names tells: with
+ * `places`, where the groups stand, they are read once for each of these, and with every log line only while there are some.
  */
-export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPlayer?: string): { names: ReadonlyMap<number, readonly TownName[]> | null; unread: (() => void) | null } {
+export function useGroupTownNames(db: Db, campaignId: string, inTown: boolean, places: string | null, asPlayer?: string): { names: ReadonlyMap<number, readonly TownName[]> | null; unread: (() => void) | null } {
   const logVersion = useLogVersion();
   const [names, setNames] = useState<ReadonlyMap<number, readonly TownName[]> | null>(null);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
+  const on = inTown || places !== null;
+  const follows = inTown || failed || !!names?.size;
+  const log = follows ? logVersion : 0;
   useEffect(() => {
     if (!on) return;
     let live = true;
@@ -94,7 +100,7 @@ export function useGroupTownNames(db: Db, campaignId: string, on: boolean, asPla
     return () => {
       live = false;
     };
-  }, [db, campaignId, on, asPlayer, logVersion, tries]);
+  }, [db, campaignId, on, asPlayer, places, log, tries]);
   const again = () => {
     setFailed(false);
     setTries((n) => n + 1);
@@ -180,7 +186,7 @@ export interface PlayersTownPageProps extends Pick<PlayersPlaceCardProps, 'bookR
   /** Null: not read yet since a change. */
   known: TownKnown | null;
   /** For Move on (#2250): who signs its command, whose page this is, the town, its names and the characters there. */
-  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; names: readonly TownName[]; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
+  moves: { user: CurrentUser; reader: string; asPlayer?: string | undefined; townId: string | null; /** On an expedition with the party at a place of the town: its name, as this player was sent it. */ stands: string | null; names: readonly TownName[]; people: readonly TownPerson[]; /** They may suggest where to go next (#2255): their character is in the town, and no expedition is under way. */ suggests: boolean };
   /** For the action tiles (#2256): the setting's towns, the character whose page this is, and a new read of names that got no answer. */
   trade: Pick<PlayersTownTradeProps, 'rules' | 'lifestyle' | 'character' | 'unread'>;
   /** Under the card: today's parts of a day's travel. */

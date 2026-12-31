@@ -14,6 +14,7 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import { NotRead } from './NotRead.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { PartyCircle } from './PartyCircle.tsx';
+import { OFFLINE_AGAIN } from './shopRows.ts';
 import './ShareRoom.css';
 import { useOpenRead } from './useOpenRead.tsx';
 
@@ -71,7 +72,7 @@ export function ShareRoom({ db, campaignId, asPlayer, payerId, sharerIds, beds, 
               <p className="share-room__quiet">Nobody else is in this town now.</p>
             )
           ) : !online ? (
-            <p className="share-room__quiet">This needs a connection.</p>
+            <p className="share-room__quiet">{OFFLINE_AGAIN}</p>
           ) : failed ? (
             <NotRead what="who is in this town" onRetry={again} />
           ) : (

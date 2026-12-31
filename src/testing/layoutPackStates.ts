@@ -50,6 +50,9 @@ export function addPackState(world: FakeWorld, flag: string): void {
   }
   const answers = ANSWERS[flag];
   if (answers) {
+    // The setting speaks of towns, or no answer is asked for (KeptAnswers.tsx).
+    const rulesSet = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-rules')!;
+    rulesSet.data = { ...(rulesSet.data as object), settlement: { services: [{ id: 'bones', name: 'Bone reading', kind: 'other' }] } };
     const ring = world.tables.inventory_lines.find((l) => l.id === 'line-pack-still-pool')!;
     for (const [n, { service, answer }] of answers.entries()) {
       const id = `left-ring-${n}`;

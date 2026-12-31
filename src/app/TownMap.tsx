@@ -202,10 +202,11 @@ export function TownMapPopup({ source, place, lines, pins, picked, circles, keyE
 }
 
 /** The list Places (M106 to M108), in the place of a map that is shut or that the pack does not have. */
-export function TownPlacesSheet({ lines, picked, circles, eyeOf, foot, onPlace, onClose }: { lines: readonly TownLine[]; picked: string | null; circles: TownCircles; eyeOf?: (line: TownLine) => ReactNode; foot?: ReactNode; onPlace: (line: TownLine) => void; onClose: () => void }) {
+export function TownPlacesSheet({ lines, picked, circles, eyeOf, note, foot, onPlace, onClose }: { lines: readonly TownLine[]; picked: string | null; circles: TownCircles; eyeOf?: (line: TownLine) => ReactNode; /** Over the rows. */ note?: ReactNode; foot?: ReactNode; onPlace: (line: TownLine) => void; onClose: () => void }) {
   return (
     <SheetScope.Provider value>
       <Dialog label="Places" firstRow={<h2 className="dialog__title">Places</h2>} onClose={onClose}>
+        {note}
         <TownRows lines={lines} picked={picked} circles={circles} eyeOf={eyeOf} onPlace={onPlace} />
         {foot}
       </Dialog>
@@ -281,18 +282,30 @@ export function MoveHere({ elsewhere, circles, moving, quiet, onMove }: { elsewh
 
 /**
  * The spots on a player's map while it stands open (`open`), read again with every line of the log, so that a place named
- * since has its spot, and one shut has none. A failed read keeps the last; none until the first answer (null).
+ * since has its spot, and one shut has none. A failed read keeps the last; none until the first answer (null). `unread`: that
+ * one failed; reads again.
  */
-export function useTownSpots(db: Db, campaignId: string, group: number, open: boolean, asPlayer?: string): readonly TownPin[] | null {
+export function useTownSpots(db: Db, campaignId: string, group: number, open: boolean, asPlayer?: string): { spots: readonly TownPin[] | null; unread: (() => void) | null } {
   const logVersion = useLogVersion();
   const [spots, setSpots] = useState<readonly TownPin[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!open) return;
     let live = true;
-    void loadTownSpots(db, campaignId, group, asPlayer).then((read) => live && read && setSpots(read));
+    const answer = (read: readonly TownPin[] | null) => {
+      if (!live) return;
+      setFailed(read === null);
+      if (read) setSpots(read);
+    };
+    void loadTownSpots(db, campaignId, group, asPlayer).then(answer, () => answer(null));
     return () => {
       live = false;
     };
-  }, [db, campaignId, group, open, asPlayer, logVersion]);
-  return open ? spots : null;
+  }, [db, campaignId, group, open, asPlayer, logVersion, tries]);
+  const again = () => {
+    setFailed(false);
+    setTries((n) => n + 1);
+  };
+  return { spots: open ? spots : null, unread: open && failed && !spots ? again : null };
 }

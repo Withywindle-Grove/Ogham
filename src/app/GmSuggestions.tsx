@@ -15,7 +15,7 @@ import { useSuggestionsRead } from './useSuggestionsRead.tsx';
 
 const NO_WAYS: readonly WayOn[] = [];
 
-export function GmSuggestions({ db, user, campaignId, group, night, onTravel, onRest }: { db: Db; user: CurrentUser; campaignId: string; group: number; /** The group's night is open: what asked for it is answered (#1805). */ night: boolean; /** `place`: the place it asks for (#2255); left out for a way on. */ onTravel: (place?: { id: string; name: string }) => void; onRest: (length: RestLength) => void }) {
+export function GmSuggestions({ db, user, campaignId, group, night, onTravel, onRest }: { db: Db; user: CurrentUser; campaignId: string; group: number; /** The group's night is open: what asked for it is answered (#1805). */ night: boolean; /** `place`: the place it asks for (#2255); left out for a way on. */ onTravel: (place?: { id: string; name: string }) => void; /** Left out where no rest can start: the line is then no tap. */ onRest?: (length: RestLength) => void }) {
   const show = useToast();
   const { standing, drop } = useSuggestionsRead(db, campaignId, true);
   const here = standing.filter((s) => s.to === 'gm' && s.group === group && !(night && s.rest === 'morning'));
@@ -41,7 +41,7 @@ export function GmSuggestions({ db, user, campaignId, group, night, onTravel, on
         id: s.id,
         icon: SUGGEST_ICONS[kind],
         words: suggestionLine(s, named ?? NO_WAYS),
-        onTap: kind === 'travel' ? () => onTravel(s.place) : s.rest ? () => onRest(s.rest!) : null,
+        onTap: kind === 'travel' ? () => onTravel(s.place) : s.rest && onRest ? () => onRest(s.rest!) : null,
         onClose: () => {
           const putBack = drop(s.id);
           void runCommand(registry, db, user, putAwaySceneSuggestion, { suggestion: s, caller: null }).then((result) => {

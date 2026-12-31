@@ -59,7 +59,7 @@ export function InnWaitPopUp({ db, user, wait, open, who, coins, asGm, again, on
       again();
       if (no) {
         const short = no.why === 'coins' && priceWords(coins, no.missing);
-        setRefused(short && asGm ? `${who.name} needs ${short} more.` : no.why === 'coins' ? SHOP_WORDS.missing(words(no.missing)) : no.message);
+        setRefused(short && asGm ? `${who.name} needs ${short} more.` : no.why === 'coins' ? SHOP_WORDS.missing(priceWords(coins, no.missing)) : no.message);
         return null;
       }
       onClose();

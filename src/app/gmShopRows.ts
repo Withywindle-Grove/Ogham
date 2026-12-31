@@ -21,7 +21,7 @@ export const GM_SHOP_WORDS = {
   add: 'Add an item',
   has: 'In this shop',
   hiddenServices: 'Hidden services',
-  offline: ['You’re offline', 'The shop needs a connection. Nothing changed.'],
+  offline: ['You’re offline', 'Try again when you’re back.'],
   noShop: 'This town has no such shop.',
   notSold: 'A town like this doesn’t sell it, unless you put it in stock.',
 } as const;

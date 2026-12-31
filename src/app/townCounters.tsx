@@ -53,7 +53,7 @@ export const PLAYERS_COUNTERS: Partial<Record<CounterKind, (at: PlayersCounterAt
 
 export const GMS_COUNTERS: Partial<Record<CounterKind, (at: GmsCounterAt) => ReactNode>> = {
   shop: ({ db, user, campaign, townId, key, name, onClose }) => <GmTownShopPopUp db={db} user={user} campaign={campaign} townId={townId} shopKey={key} name={name} onClose={onClose} />,
-  service: ({ db, user, campaign, townId, key, name, place, onClose }) => <GmTownServices db={db} user={user} campaignId={campaign.id} townId={townId} at={{ key, name, place }} onClose={onClose} />,
+  service: ({ db, user, campaign, townId, key, name, place, makePlace, onClose }) => <GmTownServices db={db} user={user} campaignId={campaign.id} townId={townId} at={{ key, name, place }} makePlace={makePlace} onClose={onClose} />,
   change: ({ db, user, campaign, townId, key, name, onClose }) => <GmMoneyChangerPopUp db={db} user={user} at={{ campaignId: campaign.id, townId, shop: key }} name={name} onClose={onClose} />,
   lodging: ({ db, user, campaign, townId, key, place, makePlace, onClose }) => <GmInnPopUp db={db} user={user} campaignId={campaign.id} townId={townId} place={{ key, placeId: place?.id ?? null, make: makePlace }} onClose={onClose} />,
   lifestyle: ({ db, user, campaign, onClose }) => <GmLifestylePopUp db={db} user={user} campaignId={campaign.id} onClose={onClose} />,

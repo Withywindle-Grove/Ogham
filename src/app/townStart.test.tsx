@@ -169,11 +169,11 @@ describe('Start expedition from a town', () => {
     await pick('Heron Hut');
     await user.click(sheet.getByRole('button', { name: 'Ash' }));
     await user.click(sheet.getByRole('button', { name: 'Wren' }));
-    await says('Pick who goes first.');
+    await says('Nobody goes yet');
     await user.click(sheet.getByRole('button', { name: 'Wren' }));
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     window.dispatchEvent(new Event('offline'));
-    await says('This needs a connection');
+    await says('You’re offline. Try again when you’re back.');
     expect(trip()).toBeUndefined();
   });
 
@@ -233,7 +233,7 @@ describe('a player’s suggestion of a place', () => {
         />
       </ToastHost>,
     );
-    return { user: userEvent.setup(), onClose, sheet: within(screen.getByRole('dialog', { name: 'Start expedition' })) };
+    return { user: userEvent.setup(), onClose, sheet: within(screen.getByRole('dialog', { name: 'Suggest a place' })) };
   }
 
   // Purpose (L12): what the group has not been at is not in the sheet by any word, and nothing there takes a typed name.

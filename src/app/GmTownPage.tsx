@@ -125,7 +125,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
   const lastRead = useTownRead(user.id, campaign.id, group, row.id);
   const [outside, setOutside] = useState<{ at: PackPlace; from: string } | null>(null);
   const away = outside?.from === row.id && !samePlace(outside.at, current) ? outside.at : null;
-  const kept = placeAt(lastRead.at);
+  const kept = lastRead.among(packPlaces ?? []);
   const reading = coming ? null : (away ?? (kept && isInTown(kept) && !samePlace(kept, current) ? kept : null));
   const shown = reading ?? current;
   const relocating = useRef(false);
@@ -379,7 +379,7 @@ export function GmTownPage({ db, user, campaign, expeditionId, group, groupLabel
           onClose={() => setEditing(null)}
         />
       )}
-      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : blocked.explain('Still reading the pack…', ''))} onRest={(length) => sceneMover()?.rest(group, length)} />}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={() => (trail[0] ? setFinding(trail[0]) : opening ? blocked.explain('Still reading the pack…', '') : unread ? blocked.explain(TOWN_UNREAD, '') : blocked.explain('No place lies around this town.', 'End the expedition here, then start the next one from the town.'))} onRest={(length) => sceneMover()?.rest(group, length)} />}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} onNoTime={moveNoTime} />
       {/* A town lies under the open sky, so its sheet has no Outdoors switch (`outdoors: null`; #2432). */}
       <ExploringOffer now={coming ? null : { placeId: place?.id ?? null, way: between ? null : 'wilderness', outdoors: null, groupLabel, expeditionId, settlement: true }} />

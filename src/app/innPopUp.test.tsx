@@ -187,12 +187,14 @@ describe('food and more', () => {
     await waitFor(async () => expect(await wrens(s)).toEqual(before));
   });
 
-  // Purpose: a price of 0 is the word "Free" with no coins beside it, and as no coin moved there is nothing to undo.
-  it('gives what is free with no coins and no Undo', async () => {
+  // Purpose (twn-64): a price of 0 is the word "Free" in the button that pays, with its two coins, as in the shop; as no coin
+  // moved there is nothing to undo.
+  it('gives what is free at the button that pays, with no Undo', async () => {
     await (await innScreen()).openAsPlayer();
-    const free = await button('Take Well water ×1, free');
+    const free = await button('Buy Well water ×1, Free');
     expect(free.textContent).toBe('Free');
-    expect(free.querySelector('svg')).toBeNull();
+    expect(free.className).toBe((await button('Buy Eel stew ×1, 2 herons')).className);
+    expect(free.querySelector('svg')).not.toBeNull();
     fireEvent.click(free);
     expect(await says('Wren had Well water.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -217,6 +219,17 @@ describe('food and more', () => {
     await tap('Buy Eel stew ×1, 2 herons');
     expect(await says(/^You need .+ more\.$/)).toBeTruthy();
     expect(await wrens(s)).toEqual(before);
+  });
+
+  // Purpose: when the purse as read holds enough and the database still refuses, no sum is missing: it never says "Free".
+  it('says too little coin, with no sum, when the purse as read is enough', async () => {
+    const s = await innScreen();
+    await s.openAsPlayer();
+    await button('Buy Eel stew ×1, 2 herons');
+    s.answer('buy_at_town_inn', () => Promise.resolve({ data: null, error: { code: 'GR425', message: 'You have too little coin.', details: '{"missing":{}}' } }));
+    await tap('Buy Eel stew ×1, 2 herons');
+    expect(await says('You have too little coin.')).toBeTruthy();
+    expect(screen.queryByText(/You need/)).toBeNull();
   });
 
   // Purpose: a price that changed is said, and the row shows the new one without another read.
@@ -284,7 +297,7 @@ describe('the other states', () => {
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const s = await innScreen();
     await s.openAsPlayer();
-    expect(await says('You’re offline. Lodgings and food needs a connection.')).toBeTruthy();
+    expect(await says('You’re offline. Try again when you’re back.')).toBeTruthy();
     expect(s.asked).not.toContain('town_inn_for_players');
     online.mockReturnValue(true);
     act(() => void window.dispatchEvent(new Event('online')));
@@ -292,7 +305,7 @@ describe('the other states', () => {
     online.mockReturnValue(false);
     act(() => void window.dispatchEvent(new Event('offline')));
     await tap('Buy Eel stew ×1, 2 herons');
-    expect(await says('This needs a connection.')).toBeTruthy();
+    expect(await says('You’re offline. Try again when you’re back.')).toBeTruthy();
     expect(s.asked).not.toContain('buy_at_town_inn');
   });
 
