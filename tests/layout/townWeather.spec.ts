@@ -151,7 +151,7 @@ for (const width of [1180, 375] as const) {
         await clean(page);
       });
 
-      // Purpose: the GM's tile opens the Scene's own sheet over the town's page, and so does a player's.
+      // Purpose: the GM's tile opens the Scene's own sheet over the town's page.
       test('the sheet behind the tile', async ({ page }) => {
         await open(page, 'gm', 'town&sky=due');
         await weather(page).click();

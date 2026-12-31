@@ -506,11 +506,13 @@ export function useWeatherNotice(
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
   /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
-  { urgent = false }: { urgent?: boolean } = {},
+  { urgent = false, playsNow }: { urgent?: boolean; /** The character the player plays now: the weather of the town they are in is asked for while a session runs (#2246). */ playsNow?: string } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
-  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (fromStore.value?.time ?? null) : undefined, onStore && !!fromStore.value?.town.here.size);
+  const scene = onStore ? fromStore.value : null;
+  const asksInTown = !!scene?.time?.scene.session && playsNow !== undefined && scene.town.here.has(playsNow);
+  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (scene?.time ?? null) : undefined, asksInTown);
   const storeRetry = fromStore.retry;
   const { enter } = useWeatherActions(db, user, () => {
     reload();

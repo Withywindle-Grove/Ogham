@@ -7,7 +7,7 @@ import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { possessive } from '../core/nameWords.ts';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { onOwnWrite, runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
@@ -128,6 +128,7 @@ import { RestLengthSheet } from './RestLengthSheet.tsx';
 import { useGroupNights } from './useGroupNights.tsx';
 import { GmNoticeSource } from './gmNotices.tsx';
 import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
+import { OwnCharacterContext } from './ownChances.ts';
 import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
 import { NIGHT_WORDS, restAnswerWords, type Sleeping } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
@@ -603,11 +604,13 @@ export function SceneTime({
   // page says it; while it is still being read, the GM's Scene's slice does.
   const townsHere = gmValue?.town?.here;
   const onTownPage = !!page && (page.exploring?.settlement ?? (page.stands && !!townsHere && (page.group === null ? townsHere.size > 0 : townsHere.has(page.group))));
-  // A town's page has the day's weather there (#2421, #2246). A player whose own character is in a town enters it; one whose
-  // group stands in one on an expedition reads it. In the GM's view as a player their page says which (`claimTown`).
+  // A town's page has the day's weather there (#2421, #2246). A player enters it whose character of now is in a town (not
+  // another of theirs who stayed in one); one whose group stands in one on an expedition reads it. The town's page says it
+  // too (`claimTown`): for the GM's view as a player, and where the page is another of the player's characters'.
   const [townInPage, setTownInPage] = useState<WeatherInTown>(false);
-  const ownTown: WeatherInTown = fromStore.value?.town.here.size ? true : storeTime?.scene.expedition && fromStore.value?.townsHere.size ? 'reads' : false;
-  const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined, gm ? onTownPage : onStore ? ownTown : townInPage);
+  const playsNow = useContext(OwnCharacterContext)?.id;
+  const ownTown: WeatherInTown = playsNow !== undefined && fromStore.value?.town.here.has(playsNow) ? true : storeTime?.scene.expedition && fromStore.value?.townsHere.size ? 'reads' : false;
+  const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined, gm ? onTownPage : ownTown === true || townInPage === true || ownTown || townInPage);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
   // K18d: the find card for the player's own active character, last in the slot (p45-3, p45-23). None in the GM's

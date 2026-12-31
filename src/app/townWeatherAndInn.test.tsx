@@ -150,6 +150,7 @@ describe('the Weather tile of a town', () => {
     await open('player');
     await waitFor(() => expect(top()).toHaveLength(2));
     expect(top()[0]).toBe('Weather');
+    expect(screen.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
     expect(document.querySelector('.town-page [data-area="top"] .raised-tile--wide')).toBeTruthy();
     expect(card()).toBeNull();
     cleanup();
@@ -177,8 +178,61 @@ describe('the Weather tile of a town', () => {
     expect(card()).toBeNull();
     await user.click(tile);
     const sheet = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(await sheet.findByText('The GM rolls today\'s weather.')).toBeTruthy();
+    expect(await sheet.findByText('Today’s weather is not rolled yet.')).toBeTruthy();
     expect(sheet.queryByRole('button', { name: 'Enter roll' })).toBeNull();
+    cleanup();
+    // Once it is in, they read it.
+    const now = Number(world.tables.campaign_clocks.find((clock) => clock.campaign_id === campaign)!.seconds);
+    world.tables.weather_rolls.push({ id: 'weather-reed', campaign_id: campaign, expedition_id: null, period: 0, starts_at: now, table_id: 'fen-sky', roll: '1', result: 'Drizzle', tags: ['wet'], entered_by: gmId, entered_at: at, corrected_by: null, undone: false, version: 1 });
+    await open('player');
+    expect(await topTile(/^Weather: Drizzle/)).toBeTruthy();
+  });
+
+  // Purpose (#2246, the review's second point): the question is the page's that has the weather. With Wren in the town and
+  // Pip elsewhere, the player who plays Pip now is not asked for the town's weather, on the Scene or behind the "!"; once
+  // they play Wren they are.
+  it('asks nothing of a player who plays a character elsewhere, while another of theirs is in the town', async () => {
+    await given({ rules: WEATHER, session: true });
+    const pip = world.addCharacter(campaign, 'Pip', { ownerId: sam, approval: 'approved' });
+    const member = world.tables.members.find((one) => one.user_id === sam)!;
+    member.active_actor_id = pip;
+    // Pip goes into a dungeon, which has no weather; Wren stays in the town.
+    const started = await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon', place_name: 'The Low Vault', who: [pip] } as never);
+    expect(started.error).toBeNull();
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    await waitFor(() => expect(document.querySelector('.groups-layout .players-page, .groups-layout .town-page')).toBeTruthy());
+    expect(document.querySelector('.town-page')).toBeNull();
+    expect(card()).toBeNull();
+    // Behind the "!" stands the dark alone.
+    await user.click(await screen.findByRole('button', { name: 'Urgent, 1 waiting' }));
+    const urgent = await screen.findByRole('dialog');
+    expect(urgent.textContent).toMatch(/no light/i);
+    expect(urgent.textContent).not.toContain('Roll for weather');
+    cleanup();
+    member.active_actor_id = wren;
+    await open('player');
+    expect(await screen.findByRole('region', { name: 'Weather' })).toBeTruthy();
+    // The dark, and the weather.
+    expect(await screen.findByRole('button', { name: 'Urgent, 2 waiting' })).toBeTruthy();
+  });
+
+  // Purpose (C15f): the GM's view as the player has the player's row and card. Only the page says there that it is a town's.
+  it('is in the GM’s view as the player', async () => {
+    await given({ rules: WEATHER, session: true });
+    world.signInAs(gmId);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: 'View Wren’s sheet' }));
+    await openTab(user, 'Scene');
+    await waitFor(() => expect(document.querySelector('.town-page--player')).toBeTruthy());
+    expect(await topTile(/^Weather: Roll for weather/)).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Weather' })).toBeTruthy();
   });
 
   // Purpose (twn-59): a setting with no weather has no tile, nothing in its place, and no question.
@@ -246,6 +300,19 @@ describe('what waits about a room or a day of living', () => {
     const user = await open('gm');
     await user.click(await screen.findByRole('button', { name: 'Wren’s lifestyle is not paid.' }));
     expect(await screen.findByRole('dialog', { name: 'Wren’s lifestyle' })).toBeTruthy();
+  });
+
+  // Purpose (TWN11): a room left behind waits while its guest is away, so a setting with rules of towns has the notices
+  // with nobody in a town.
+  it('is read with nobody in a town, where the setting has rules of towns', async () => {
+    await given({ town: false, rules: { settlement: { services: [{ id: 'nets', name: 'Net mender', kind: 'other' }] } } });
+    answering(waiting());
+    world.signInAs(sam);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    expect(await screen.findByRole('button', { name: 'Wren’s lifestyle is not paid.' })).toBeTruthy();
   });
 
   // Purpose (the count of requests, perf:count): a campaign whose setting says nothing of towns, with nobody in one, reads

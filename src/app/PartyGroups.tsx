@@ -36,7 +36,7 @@ import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { readTown } from '../modules/expedition/town.ts';
 import { readLifestyles } from '../modules/expedition/lifestyles.ts';
-import { PlayersInnContext, PlayersInnNotices } from './InnNotices.tsx';
+import { PlayersInn } from './InnNotices.tsx';
 import { townsAreUsed } from './innWaits.ts';
 import { readStoredPlaces } from '../modules/expedition/townFields.ts';
 import { withoutChanger } from '../modules/expedition/townLists.ts';
@@ -1056,7 +1056,9 @@ export function PartyGroups({
               {pageOf(shownFocus)}
             </div>
           ) : (
-            <PlayersInnContext.Provider value={townsAreUsed(setting, !!townScene?.town.here.size) ? <PlayersInnNotices db={db} user={user} campaignId={campaign.id} active asPlayer={readAs} /> : null}>{playersPageOf(shownFocus)}</PlayersInnContext.Provider>
+            <PlayersInn db={db} user={user} campaignId={campaign.id} active={townsAreUsed(setting, !!townScene?.town.here.size)} asPlayer={readAs}>
+              {playersPageOf(shownFocus)}
+            </PlayersInn>
           )}
         </section>
       </div>

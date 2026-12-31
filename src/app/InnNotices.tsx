@@ -1,6 +1,6 @@
 // The notices of a room or a day of living that waits (#2271, #2272, #2275; docs/specs/town.md, TWN11, TWN12, L9; pictures
 // M94 to M96 and M144): a tile for each, whose tap opens its pop-up. None has a ✕: it goes when it is answered, paid or
-// lost. The player's stand among their notices on every page of the Scene (`PlayersInnContext`, given by PartyGroups.tsx),
+// lost. The player's stand among their notices on every page of the Scene (`PlayersInn`, round the pages in PartyGroups.tsx),
 // the GM's among the GM's (GmCampaign.tsx). Each makes its three small reads only in a campaign with towns (`townsAreUsed`).
 import { createContext, useCallback, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
@@ -44,9 +44,33 @@ function useInnWaits({ db, user, campaignId, active, asPlayer }: NoticesProps & 
   return { rows, popUp };
 }
 
-/** A player's, for all of their characters. `asPlayer`: the GM's view as that player. */
-export function PlayersInnNotices(props: NoticesProps & { asPlayer?: string | undefined }) {
+/** The player's notices of an inn, which `PlayersNotices` draws among the others; null where there are none to read. */
+export const PlayersInnContext = createContext<ReactNode>(null);
+
+/**
+ * A player's, for all of their characters, given to the notices of the pages inside. It stands over the pages: another
+ * page or a turned tablet reads nothing again and shuts no pop-up. `asPlayer`: the GM's view as that player.
+ */
+export function PlayersInn({ children, ...props }: NoticesProps & { asPlayer?: string | undefined; children: ReactNode }) {
   const { rows, popUp } = useInnWaits(props, false);
+  return (
+    <PlayersInnContext.Provider value={props.active ? <InnTiles rows={rows} /> : null}>
+      {children}
+      {popUp}
+    </PlayersInnContext.Provider>
+  );
+}
+
+/** The same, alone. */
+export function PlayersInnNotices(props: NoticesProps & { asPlayer?: string | undefined }) {
+  return (
+    <PlayersInn {...props}>
+      <PlayersInnContext.Consumer>{(tiles) => tiles}</PlayersInnContext.Consumer>
+    </PlayersInn>
+  );
+}
+
+function InnTiles({ rows }: Pick<ReturnType<typeof useInnWaits>, 'rows'>) {
   return (
     <>
       {rows.map(({ wait, words, open }) => (
@@ -59,13 +83,9 @@ export function PlayersInnNotices(props: NoticesProps & { asPlayer?: string | un
           </button>
         </div>
       ))}
-      {popUp}
     </>
   );
 }
-
-/** The player's notices of an inn, which `PlayersNotices` draws among the others; null where there are none to read. */
-export const PlayersInnContext = createContext<ReactNode>(null);
 
 /** The GM's on the Scene, whatever group it shows. `active`: the GM's Scene shows. */
 export function GmSceneInnNotices({ setting, ...props }: NoticesProps & { setting: CampaignSetting | null }) {
