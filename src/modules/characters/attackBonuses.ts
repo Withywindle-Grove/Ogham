@@ -92,10 +92,6 @@ function betterOnly(bonuses: readonly Bonus[], roll: 'hit' | 'damage', situation
 
 const has = { hit: (b: Bonus) => b.attack !== undefined, damage: (b: Bonus) => b.damage !== undefined } as const;
 
-/** What always holds for every melee or missile weapon, a line each ("Missile +1 from Bog folk"), as `explainAttack` says a score's. */
-export const alwaysLines = (bonuses: readonly Bonus[]): string[] =>
-  (['melee', 'missile'] as const).flatMap((kind) => bonuses.flatMap((b) => alwaysOn({ bonuses: [b] }, kind).hit.map((p) => `${capitalised(kind)} ${signed(p.value)} from ${b.source}`)));
-
 /** The same roll in each situation that changes it, from the roll as it always is; `withDie`, in `adds`, goes when its die goes. */
 export function atTimesOn({ bonuses = [], weaponIds = [] }: BonusesOnWeapon, kind: AttackKind, roll: { roll: 'hit' | 'damage'; dice: string; adds: number; withDie?: number; limits: string | null }): RollAtTimes[] {
   const held = inOrder(bonuses).filter((b) => b.when !== null && has[roll.roll](b) && fits(b, [kind], weaponIds));

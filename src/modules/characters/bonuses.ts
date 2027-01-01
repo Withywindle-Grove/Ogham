@@ -20,7 +20,6 @@ import { plainTrimmed } from '../library/linkMarks.ts';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
-const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
 /** How heavily a character is armoured, as an AC bonus's condition reads it. */
 export type ArmourState = 'none' | 'light' | 'medium' | 'heavy';
@@ -191,46 +190,6 @@ export function saveBonusesOf(field: unknown): SaveBonus[] {
 
 /** Whether a save bonus's condition is the "otherwise" of its list ("all other", "others"): it always holds. */
 export const isOtherwise = (against: string | null) => against !== null && /^(all )?others?$/i.test(against);
-
-/** "+4 to the roll vs fungal spores", "+2 to the roll" (no condition), "+2 to the roll otherwise" ("vs all other"). */
-function saveWords(b: SaveBonus): string {
-  if (!b.against) return `${signed(b.bonus)} to the roll`;
-  if (isOtherwise(b.against)) return `${signed(b.bonus)} to the roll otherwise`;
-  return `${signed(b.bonus)} to the roll vs ${b.against.replace(/^vs\.? /i, '')}`;
-}
-
-/**
- * What an entry's `saveBonus` says beside each save (cs-7), by fill name ("saves.D" → "+4 to the roll vs poison;
- * +2 to the roll otherwise"): every save in `saveKeys` unless the bonus names its saves.
- */
-export function saveBonusNotes(entry: Record<string, unknown> | null, saveKeys: readonly string[]): Record<string, string> {
-  const notes: Record<string, string> = {};
-  for (const b of saveBonusesOf(entry?.saveBonus)) {
-    for (const key of b.saves ?? saveKeys) {
-      const name = `saves.${key}`;
-      notes[name] = notes[name] ? `${notes[name]}; ${saveWords(b)}` : saveWords(b);
-    }
-  }
-  return notes;
-}
-
-/**
- * An entry's `saveBonus` that reaches one save, as numbers (cs-7; the save's "Modifiers", plan dec-player-figure-sheet,
- * the lead's ruling on ⚑ 1): each non-zero bonus that names this save, or names none (then every save), with what it
- * is against. The same reading as `saveBonusNotes`.
- */
-export function saveBonusesOn(entry: Record<string, unknown> | null, saveKey: string): { bonus: number; against: string | null }[] {
-  return saveBonusesOf(entry?.saveBonus)
-    .filter((b) => !b.saves || b.saves.includes(saveKey))
-    .map((b) => ({ bonus: b.bonus, against: b.against }));
-}
-
-/** What a save bonus is against, as a Modifiers line's lead: "Vs poison", "Otherwise", "To the roll" (none named). */
-export function saveBonusLead(against: string | null): string {
-  if (!against) return 'To the roll';
-  if (isOtherwise(against)) return 'Otherwise';
-  return `Vs ${against.replace(/^vs\.? /i, '')}`;
-}
 
 /** Two note maps as one: the same figure's notes joined with "; ". */
 export function joinNotes(...maps: readonly Readonly<Record<string, string>>[]): Record<string, string> {

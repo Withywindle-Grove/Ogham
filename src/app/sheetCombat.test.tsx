@@ -154,7 +154,8 @@ describe('the full sheet: Combat, Movement, Skills (sr-1, sr-2, sr-8)', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Attack' }));
     expect(dialog.getByText('19', { selector: '.dialog__figure' })).toBeTruthy();
     expect(dialog.getByText('Mire Stalker at level 1')).toBeTruthy();
-    expect(dialog.getByText('Missile, NIM +1')).toBeTruthy();
+    // The Player tab's own rows (#2600): each part with its giver, and the number it gives.
+    expect(dialog.getByText(/^Missile: \+1 from /).closest('.breakdown-sheet__row')!.textContent).toMatch(/18$/);
     // Five ACs to a table, each with its own Roll line (#410's pictures: every column in sight on a phone).
     const [high, low] = dialog.getAllByRole('table') as [HTMLElement, HTMLElement];
     expect(within(high).getByRole('rowheader', { name: 'Roll' })).toBeTruthy();

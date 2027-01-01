@@ -28,7 +28,12 @@ export interface FillCharacter {
    * `skills.points` is in force. Left out, every class skill reads its `base` (ex-8).
    */
   expertise?: Expertise;
+  /** The score columns read some rows higher, always (`columnStepsOf`, characters/scoreBonuses.ts; #2591). */
+  columnSteps?: ColumnSteps;
 }
+
+/** By the score's key, then the column of its table: how many rows higher that column is read. */
+export type ColumnSteps = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -76,16 +81,30 @@ export function scoreRange(rulesSets: readonly Record<string, unknown>[], abilit
   return null;
 }
 
+/**
+ * A score's row of its table, each column in `steps` read that many rows higher (#2591), never past the table's end; a
+ * column the higher row does not give stays its own row's. Undefined for a score outside the table.
+ */
+export function rowForScore(rows: readonly unknown[], score: number, steps: Readonly<Record<string, number>> = {}): Record<string, unknown> | undefined {
+  const row = rows.filter(isRecord).find((r) => inRange(r.range, score));
+  if (!row || Object.keys(steps).length === 0) return row;
+  const from = (r: Record<string, unknown>) => Number(/\d+/.exec(String(r.range))?.[0] ?? 0);
+  // By the scores they are for, whichever way the pack lists them; "3 or lower" is the lowest as it stands.
+  const upward = rows.filter(isRecord).sort((a, b) => from(a) - from(b));
+  const at = (by: number) => upward[Math.min(upward.length - 1, Math.max(0, upward.indexOf(row) + by))]!;
+  return { ...row, ...Object.fromEntries(Object.entries(steps).flatMap(([column, by]) => (row[column] === undefined ? [] : [[column, at(by)[column] ?? row[column]]]))) };
+}
+
 /** Each ability's row in the rules set's abilityModifiers table, without its range. */
-function abilityModifiers(rules: Record<string, unknown>, scores: Record<string, number>): Filled {
+function abilityModifiers(rules: Record<string, unknown>, scores: Record<string, number>, steps: ColumnSteps = {}): Filled {
   const table = rules.abilityModifiers;
   const filled: Filled = {};
   if (!isRecord(table)) return filled;
   for (const [ability, rows] of Object.entries(table)) {
     const score = scores[ability];
     if (score === undefined || !Array.isArray(rows)) continue;
-    const row = rows.find((r) => isRecord(r) && inRange(r.range, score));
-    if (!isRecord(row)) continue;
+    const row = rowForScore(rows, score, steps[ability]);
+    if (!row) continue;
     filled[`abilityModifiers.${ability}`] = Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'range')) as Value;
   }
   return filled;
@@ -173,7 +192,7 @@ export function fillsAtCreation(hooks: readonly Record<string, unknown>[], rules
         }
         if (!holds) continue;
       }
-      if (hook.from === 'abilityModifiers') Object.assign(filled, only(abilityModifiers(merged, character.scores), hook.target));
+      if (hook.from === 'abilityModifiers') Object.assign(filled, only(abilityModifiers(merged, character.scores, character.columnSteps), hook.target));
       else if (hook.from === 'classProgression') Object.assign(filled, only(classProgression(character.klass, character.level, character.acDirection, character.expertise, rules), hook.target));
       else if (typeof hook.value === 'string' || typeof hook.value === 'number') {
         try {

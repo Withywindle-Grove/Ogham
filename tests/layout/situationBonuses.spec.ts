@@ -3,6 +3,7 @@
 //   The rows and tiles, the Attack pop-up, a melee and a missile weapon's page fit a tablet and a 375 px phone, in light
 //   and dark: no sideways scroll, no text too small, no words cut, no serious accessibility problem.
 //   Messy data (a situation of 120 letters, 999 to hit, three named weapons) wraps, and each roll stays at the right.
+//   A score's and a save's pop-up do the same (#2600), and a chance read a step higher shows who gives it.
 //   The full sheet's Attack tile counts the kindred's missile bonus as the Player tab's does, and its pop-up names the giver.
 //   Pictures of each go to test-results/layout-screens.
 import { expect, type Page } from '@playwright/test';
@@ -19,6 +20,9 @@ const PARTS = [
   { name: 'attack', dialog: 'Attack', open: '.vitals .stat-tile:has-text("Attack")', rows: 3 },
   { name: 'weapon', dialog: 'Eel knife', open: '.hand-row__open:has-text("Eel knife")', rows: 3 },
   { name: 'sling', dialog: 'Eel dart', open: '.hand-row__open:has-text("Eel dart")', rows: 2 },
+  // Scores and saves (#2600; frame situation-score, approved 2026-12-30).
+  { name: 'score', dialog: 'Charm', open: '.stat-tile:has-text("Charm")', rows: 2 },
+  { name: 'save', dialog: 'Fever', open: '.save-tiles .stat-tile:has-text("Fever")', rows: 2 },
 ] as const;
 
 async function check(page: Page, picture: string, scope: string) {
@@ -70,8 +74,15 @@ for (const scheme of ['light', 'dark'] as const) {
       await tile.scrollIntoViewIfNeeded();
       await check(page, `situation-fullsheet-${size.name}-${scheme}`, '.sheet__vitals');
       await tile.click();
-      await expect(page.getByRole('dialog', { name: 'Attack' })).toContainText('Missile +1 from Bog folk');
+      await expect(page.getByRole('dialog', { name: 'Attack' })).toContainText('Missile: +1 from Nimbleness, +1 from Bog folk');
       await check(page, `situation-fullsheet-attack-${size.name}-${scheme}`, '[role="dialog"]');
+    });
+
+    test(`a chance read a step higher (${size.name}, ${scheme})`, async ({ page }) => {
+      await openNewP1(page, 'situations', size.width, size.height, scheme);
+      await page.locator('.stat-tile:has-text("Grit")').first().click();
+      await expect(page.getByRole('dialog', { name: 'Grit' })).toContainText('one step higher from Bog folk');
+      await check(page, `situation-step-${size.name}-${scheme}`, '[role="dialog"]');
     });
 
     for (const part of PARTS) {

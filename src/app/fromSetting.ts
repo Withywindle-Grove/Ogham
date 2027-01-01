@@ -7,8 +7,10 @@ import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } fr
 import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
 import { storedScore } from '../modules/characters/scores.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
-import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
+import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
 import { bonusListOf, type Bonus } from '../modules/characters/bonusList.ts';
+import { saveBonusNotes } from '../modules/characters/saveBonuses.ts';
+import { columnStepsOf } from '../modules/characters/scoreBonuses.ts';
 import { literacyFills, literacyFollowsRules } from '../modules/characters/literacy.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
@@ -50,6 +52,8 @@ export interface SettingFilled {
   bests: Record<string, BestFill>;
   /** The picked trait whose chance is the one a skill of everyone's has, by the skill's id (#2662). */
   skillTraits: Record<string, string>;
+  /** Every bonus of the kindred, the class and the picked traits, one entry a situation (#2597; bonusList.ts). */
+  bonuses: Bonus[];
 }
 
 /**
@@ -65,16 +69,17 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const race = raceDataAsPlayed(entry('race', character.raceRef), raceIds, klass);
   // The attack figure follows the campaign's AC style (A4, bq3-13), only when the setting says which way AC runs.
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
-  const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
+  const bonuses = bonusListOf({ race, klass, level: character.level, scores: character.scores, picked: character.picked ?? [] });
+  const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { columnSteps: columnStepsOf(bonuses), level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
   // Movement, skills and save modifiers from the race and rules set (ct3-10, ct3-12a); the level for a chance by level (A-D3).
   const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level, picked: character.picked ?? [] };
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked), ...literacyFills(fieldDefs, hooked, klass, character.level) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const scaleOf = situationScale(setting.rulesSets, klass);
   const targets = skillTargetsBySource(scaleOf, race, klass, filled, character.picked);
-  const ofRace = joinNotes(raceNotes(race, character.scores, targets.ofRace, scaleOf), saveBonusNotes(race, saveKeys));
-  const ofClass = joinNotes(saveBonusNotes(klass, saveKeys), targetNotes(targets.ofClass, scaleOf));
-  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass, targetNotes(targets.ofTraits, scaleOf)), raceNotes: ofRace, classNotes: ofClass, skillTargets: targets.all, bests: skillBests(setting.rulesSets, skillsFor, hooked), skillTraits: skillTraits(setting.rulesSets, skillsFor, hooked) };
+  const ofRace = joinNotes(raceNotes(race, character.scores, targets.ofRace, scaleOf), saveBonusNotes(race, saveKeys, character.level));
+  const ofClass = joinNotes(saveBonusNotes(klass, saveKeys, character.level), targetNotes(targets.ofClass, scaleOf));
+  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass, targetNotes(targets.ofTraits, scaleOf)), raceNotes: ofRace, classNotes: ofClass, skillTargets: targets.all, bests: skillBests(setting.rulesSets, skillsFor, hooked), skillTraits: skillTraits(setting.rulesSets, skillsFor, hooked), bonuses };
 }
 
 /**
@@ -152,8 +157,7 @@ export interface CharacterFigures {
   skillTraits: Record<string, string>;
   /** The same, by the campaign field that shows the figure (its `fill`). */
   fieldNotes: Record<string, string>;
-  /** Every bonus of the kindred, the class and the picked traits, one entry a situation (#2597; bonusList.ts). */
-  bonuses: Bonus[];
+  bonuses: SettingFilled['bonuses'];
   /** The kindred's and class's own AC bonuses (cs-7), counted in `ac` when their condition holds. */
   acBonuses: AcBonus[];
   /** The class's armour class by level (pp-8): `ac`'s base with no armour worn; null when the class gives none. */
@@ -270,10 +274,7 @@ export function characterFigures(
   // The picked trait-list entries' bonuses (pp-14) and better chances (#2662), counted beside the kindred's.
   const pickedTraits = setting ? pickedBonuses(setting, character, fieldDefs) : [];
   const scores = setting ? scoresOf(setting, character.fields, character.creation) : {};
-  const fills =
-    setting && character.classRef
-      ? settingFills(setting, { level: character.level, scores, classRef: character.classRef, raceRef: character.raceRef, expertise: readExpertise(character.expertise), picked: pickedTraits }, fieldDefs)
-      : null;
+  const fills = setting && character.classRef ? settingFills(setting, { level: character.level, scores, classRef: character.classRef, raceRef: character.raceRef, expertise: readExpertise(character.expertise), picked: pickedTraits }, fieldDefs) : null;
   const empty = (v: unknown) => v === undefined || v === null || v === '';
   const values: Record<string, unknown> = { ...(isRecord(character.fields) ? character.fields : {}) };
   // A class with no race chosen (the class is the race): the race the class names, or none (ruled 2026-10-29, B10).
@@ -311,7 +312,7 @@ export function characterFigures(
     skillTraits: fills?.skillTraits ?? {},
     fieldNotes,
     // As the armour class bonuses: a character with no class has none.
-    bonuses: setting && character.classRef ? bonusListOf({ race, klass, level: character.level, scores, picked: pickedTraits }) : [],
+    bonuses: fills?.bonuses ?? [],
     acBonuses,
     classAc,
     pickedTraits,

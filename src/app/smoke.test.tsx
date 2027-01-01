@@ -2283,7 +2283,7 @@ describe('invites', () => {
     // A score tile: the full name, the score, the modifier under it (a screen reader hears what it modifies); its
     // sheet has the full name and, under "Modifiers", each thing it changes with what it gives (plan D; sv-2a).
     await user.click(screen.getByRole('button', { name: /^Strength 5, −1 melee: where it comes from$/ }));
-    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee: −1.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Strength' })).getByText('Melee').closest('.breakdown-sheet__row')!.textContent).toBe('Melee−1');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getAllByRole('button', { name: 'Close' })[0]!);
 
     // Tap Level for how it's worked out (ruled 2026-10-26); HP's tap types a value now (hit points in place).
@@ -2417,7 +2417,7 @@ describe('invites', () => {
     // The ability's pop-up: "Modifiers" first (sv-2a), then the setting's words, the blurb before the note (ruled 2026-10-29).
     await user.click(tile);
     const brawn = await screen.findByRole('dialog', { name: 'Brawn' });
-    expect([...brawn.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: −1.', 'AC: −1.']);
+    expect([...brawn.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Melee−1', 'AC−1']);
     const lines = [...brawn.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
     expect(lines.slice(0, 2)).toEqual(['Lifting, shoving and hitting hard.', 'Adds to melee hits and to AC.']);
   });
@@ -2449,7 +2449,7 @@ describe('invites', () => {
       await user.click(await screen.findByRole('button', { name: /^(Muscle|Strength) 12(, [^:]+)?: where it comes from$/ }));
       const dialog = await screen.findByRole('dialog', { name: /Muscle|Strength/ });
       // Its effects are under "Modifiers", said once there: a 12 is in the 9–18 row, which gives melee nothing (sv-2a).
-      expect([...dialog.querySelectorAll('.breakdown-sheet__modifiers p.reading')].map((p) => p.textContent)).toEqual(['Melee: no change.']);
+      expect([...dialog.querySelectorAll('.breakdown-sheet__row')].map((p) => p.textContent)).toEqual(['Meleeno change']);
       // The setting's words on the score (the rule's lines, sv-2).
       const shown = [...dialog.querySelectorAll('.breakdown-sheet__rule p.reading')].map((p) => p.textContent);
       cleanup();

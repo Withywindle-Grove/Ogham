@@ -20,23 +20,16 @@
   font-weight: 700;
 }
 
-/* "Modifiers" (sv-2a): a quiet heading over what a score changes, the lines 4 px under it and 4 px apart. */
+/* "Modifiers" (sv-2a): the heading over what a score changes, the lines 4 px under it and 4 px apart. */
 .breakdown-sheet__modifiers {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-/* The red heading (#2598, the Attack pop-up): 8 px over the first row, the gap above counted in. */
+/* The red heading (#2598, #2600): 8 px over the first row, the gap above counted in. */
 .breakdown-sheet__modifiers > .section-heading {
   margin-block-end: calc(var(--space-2) - var(--space-1));
-}
-
-.breakdown-sheet__heading {
-  margin: 0;
-  font-size: var(--text-14);
-  font-weight: 700;
-  color: var(--muted);
 }
 
 /* The rule's lines on the sheet itself (sv-2): no heading, set apart from what is above by the sheet's own gap. */
@@ -47,8 +40,7 @@
 }
 
 /* The working rows variant (pp-30; frames 42-26 and 42-25 of december/42): the words at the left, the number it gives
-   at the right in bold, on one baseline; the quiet words under the words; the quiet small-caps label "Only at times"
-   over the rows that hold at times, 12 px above it and 4 px below. */
+   at the right in bold, on one baseline; the quiet words under the words. */
 .breakdown-sheet__row {
   display: flex;
   justify-content: space-between;
@@ -61,22 +53,16 @@
   overflow-wrap: anywhere;
 }
 
+/* A number keeps its width; the pack's own words (a score's literacy) wrap in their half of the row. */
 .breakdown-sheet__row-number {
   flex: none;
-  white-space: nowrap;
+  max-inline-size: 50%;
+  overflow-wrap: anywhere;
+  text-align: end;
 }
 
 .breakdown-sheet__quiet {
   display: block;
   font-size: var(--text-14);
-  color: var(--muted);
-}
-
-/* A small uppercase label over a block of the sheet: 8 px above it (--space-2), none below. */
-.breakdown-sheet__label {
-  margin-block-start: var(--space-2);
-  font-size: var(--text-14);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-label);
   color: var(--muted);
 }

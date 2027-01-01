@@ -57,6 +57,7 @@ const input = (race: Record<string, unknown> | null, klass: Record<string, unkno
   raceName: 'Bog folk',
   klass,
   className: 'Lantern Warden',
+  level: 3,
   scores: {},
   label: (k) => k,
 });
@@ -83,8 +84,7 @@ describe('a Save tile says no bonus that holds at times (#2568)', () => {
     for (const [name, then] of [['Fever', 9], ['Wisps', 8], ['Mire', 6]] as const) {
       await user.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
       const sheet = screen.getByRole('dialog', { name });
-      expect(within(sheet).getByText(`Vs venom: ${then} or higher succeeds.`)).toBeTruthy();
-      expect(within(sheet).getByText('Vs venom: +4 from Bog folk')).toBeTruthy();
+      expect(sheet.querySelector('.at-times__row')!.textContent).toBe(`Vs venom+4 from Bog folk${then} or higher`);
       await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     }
   });
@@ -128,7 +128,7 @@ describe('a Save tile says no bonus that holds at times (#2568)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Fever 15: where it comes from' }));
     const sheet = screen.getByRole('dialog', { name: 'Fever' });
     // The sheet's working row (pp-30, #635) names the condition whole.
-    expect(within(sheet).getByText('Vs marsh-rot fever: +5 from Bog folk')).toBeTruthy();
+    expect(within(sheet).getByText('Vs marsh-rot fever')).toBeTruthy();
     expect(sheet.textContent).not.toContain('vs rot');
     expect(sheet.textContent).not.toMatch(/Vs rot\b/);
   });
@@ -165,7 +165,7 @@ describe('the Armour class tile with its at-times line (pp-24, pp-31; 64-A1 to A
 
   const user: CurrentUser = { id: 'person-1', roles: {} };
   const acField: FieldDefinition = { id: 'field-ac', campaignId: 'campaign-a', key: 'ac', label: 'Armour class', type: 'number', choices: [], group: 'Combat', order: 0, showOnCard: false, hidden: false, fill: 'ac', required: false, from: null };
-  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', rows: [], working: [], atTimes: [], toHit: null, ending: '' };
+  const attack: AttackFigures = { direction: 'ascending', label: 'Attack', value: '+1', caption: '', working: [], atTimes: [], toHit: null, ending: '' };
   const bram = {
     id: 'actor-bram', campaignId: 'campaign-a', ownerType: 'user', ownerUserId: user.id, approval: 'approved', name: 'Bram', level: 5, hpCurrent: 22, hpMax: 27,
     backstory: '', reviewNote: '', reviewSections: [], active: true, archived: false, fields: {}, portraitAssetId: null, companyId: null,

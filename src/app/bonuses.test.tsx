@@ -8,7 +8,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
-import { acBonusesOf, acBonusCounts, readArmourWhen, saveBonusNotes, traitsOf } from '../modules/characters/bonuses.ts';
+import { acBonusesOf, acBonusCounts, readArmourWhen, traitsOf } from '../modules/characters/bonuses.ts';
+import { saveBonusNotes } from '../modules/characters/saveBonuses.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { explainFigure } from '../modules/characters/explain.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
@@ -151,12 +152,26 @@ describe('AC bonuses from the kindred and the class (cs-7)', () => {
 describe('save bonuses beside the saves (cs-7, as bq-8)', () => {
   // Purpose: a bonus against something reads "vs …", "all other" reads "otherwise", and one naming its saves stays on them.
   it('words each bonus and puts it on the saves it names', () => {
-    expect(saveBonusNotes(thistleKin, ['R', 'M'])).toEqual({
+    expect(saveBonusNotes(thistleKin, ['R', 'M'], 1)).toEqual({
       'saves.R': '+4 to the roll vs spores or poison; +2 to the roll otherwise',
       'saves.M': '+4 to the roll vs spores or poison; +2 to the roll otherwise',
     });
-    expect(saveBonusNotes(hedgeAbbot, ['R', 'M'])).toEqual({ 'saves.M': '+1 to the roll' });
-    expect(saveBonusNotes({ saveBonus: 0 }, ['R'])).toEqual({});
+    expect(saveBonusNotes(hedgeAbbot, ['R', 'M'], 1)).toEqual({ 'saves.M': '+1 to the roll' });
+    expect(saveBonusNotes({ saveBonus: 0 }, ['R'], 1)).toEqual({});
+  });
+
+  // Purpose: a bonus of the newer field reads the same beside the save, and its situation keeps its own words, never
+  // "vs while …" (#2586); one of an ability the level has not reached says nothing.
+  it('words a situation in its own words, beside what the save is against or alone', () => {
+    const warded = {
+      bonuses: [{ when: 'while the lantern ward burns', saves: { R: 2 } }, { when: 'while the ward burns', vs: 'mire gas', saves: -1 }],
+      abilities: [{ name: 'Deep lungs', fromLevel: 4, bonuses: [{ saves: { M: 1 } }] }],
+    };
+    expect(saveBonusNotes(warded, ['R', 'M'], 1)).toEqual({
+      'saves.R': '+2 to the roll while the lantern ward burns; −1 to the roll vs mire gas, while the ward burns',
+      'saves.M': '−1 to the roll vs mire gas, while the ward burns',
+    });
+    expect(saveBonusNotes(warded, ['M'], 4)['saves.M']).toBe('−1 to the roll vs mire gas, while the ward burns; +1 to the roll');
   });
 
   // Purpose: the saves keep the class's numbers, with the kindred's and class's words beside them, and the breakdown names who says each.
