@@ -412,7 +412,8 @@ const SCENES: Scene[] = [
   },
   {
     // The end card just after End expedition, answered Yes (S19; page 16, T11b, T11d): the two-sided switch at the
-    // row's right, Staying a while? with Start downtime and Not yet, Full rest the accent, Done; Undo in the card's head.
+    // row's right, Full rest the accent, Done; Undo in the card's head. The party stands at a place now, and a town's page
+    // offers no downtime (#2276); `src/app/endInSafety.test.tsx` holds the card that asks Staying a while?.
     name: 'gm-scene-end-card-staying',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -422,8 +423,10 @@ const SCENES: Scene[] = [
       await openDepart(page);
       await departStart(page);
       const card = await endExpeditionAway(page);
-      await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
-      await expect(card.getByRole('button', { name: 'Not yet' })).toBeVisible();
+      const yes = card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' });
+      await yes.click();
+      await expect(yes).toHaveAttribute('aria-pressed', 'true');
+      await expect(card.getByText('Staying a while?')).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Undo ending the expedition' })).toBeVisible();
     },
   },

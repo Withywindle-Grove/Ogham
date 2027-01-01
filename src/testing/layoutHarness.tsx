@@ -5232,9 +5232,9 @@ if (lr9 === '1' || lr9 === 'messy' || lr9 === 'types') {
 const madeFlag = new URLSearchParams(window.location.search).get('made');
 if (madeFlag) (await import('./layoutMadeThings.ts')).addMadeThings(world, madeFlag);
 
-// &oneButton=camp|give|answer|night (#2457; layoutOneButton.ts): the states where one end button has the main color.
+// &oneButton=camp|give|answer (#2457; layoutOneButton.ts): the states where one end button has the main color.
 const oneButtonFlag = new URLSearchParams(window.location.search).get('oneButton');
-if (oneButtonFlag) await (await import('./layoutOneButton.ts')).addOneButton(world, oneButtonFlag, { gm, player: sam, campaign, character: wren, camp: reedCamp });
+if (oneButtonFlag) (await import('./layoutOneButton.ts')).addOneButton(world, oneButtonFlag, { gm, player: sam, campaign, character: wren, camp: reedCamp });
 
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
