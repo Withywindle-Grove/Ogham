@@ -17,6 +17,11 @@
   margin: 0;
 }
 
+/* Amber is time (std-24). */
+.dawn-and-dusk__name svg {
+  color: var(--sky-amber);
+}
+
 @media (max-width: 699px) {
   .dawn-and-dusk__one > * {
     flex: 1 0 100%;
