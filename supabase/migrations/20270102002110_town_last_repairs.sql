@@ -124,17 +124,20 @@ $$;
 
 -- As there, but a night with its own price that went back with the clock after the answer is no longer between the nights kept:
 -- slept again it is one of them, so they end a day sooner. (A night that went back stays so: private.town_night_rules.)
+-- In plpgsql, so that its plan is kept: each dawn asks it for each room, and a long step asks it thousands of times.
 -- builds on: private.room_left from 20270102001950_town_2272_leave.sql
 create or replace function private.room_left(the_room uuid, at bigint, day bigint) returns text
-language sql stable security definer set search_path = '' as $$
-  select case when a.until_seconds is null then 'open'
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (select case when a.until_seconds is null then 'open'
     when at / day >= a.until_seconds / day - (
       select count(*) from public.town_nights n
       where n.room_id = the_room and n.actor_id = a.actor_id and n.undone and n.at_seconds > a.left_seconds and n.what in ('paid', 'due', 'paidLate', 'counted')
         and n.created_at < a.created_at and n.updated_at > a.created_at
     ) then 'over' else 'kept' end
   from public.town_leavings q left join public.town_leavings a on a.answers = q.id and not a.undone
-  where q.room_id = the_room and q.answers is null and not q.undone and q.left_seconds < at;
+  where q.room_id = the_room and q.answers is null and not q.undone and q.left_seconds < at);
+end;
 $$;
 
 -- As there, but a question that is open keeps nothing for one who is in the town: the night is paid, and a due one loses the
@@ -866,3 +869,12 @@ comment on function private.close_own_trade(text) is 'Ends the mark of an own tr
 -- private.close_own_trade). No command of the app does a second, public thing after one of these.
 comment on function private.town_fight_quiet() is 'Marks what a fight in a town changes as an own trade, until the end of the command: its lines come after the row. A new command that writes public rows after it calls private.close_own_trade first.';
 comment on function private.encounters_switch_quiet() is 'Marks the switch of a place''s encounters as an own trade, until the end of the command. A new command that writes public rows after it calls private.close_own_trade first.';
+
+-- A long step of the clock in a town writes each dawn's nights, one line in the log for each. With six rooms and six paid ways
+-- of living, 365 days take most of the 8 seconds that a request may take, and the Undo of such a step takes more than that. So
+-- these four may take longer. The time is read by the API before it calls the function (a hoisted setting).
+-- A later file that makes one of them again repeats this line: `create or replace` takes it off.
+alter function public.advance_clock(uuid, bigint, integer, jsonb, jsonb) set statement_timeout = '30s';
+alter function public.set_clock(uuid, bigint, integer) set statement_timeout = '30s';
+alter function public.undo_request(uuid) set statement_timeout = '30s';
+alter function public.undo_request_said(uuid) set statement_timeout = '30s';
