@@ -46,7 +46,7 @@ import { RetiredBanner } from './Retired.tsx';
 import { aClass, GuidedCreation, guidedStepCount, kindredAsked, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
+import { characterAcBonuses, characterClassAc, characterFigures, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
 import { pickedBonuses } from './pickedBonuses.ts';
 import { classByBookRule } from './spellsLeft.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
@@ -2820,7 +2820,8 @@ export function PlayerCampaign({
   const [withCompanies, setWithCompanies] = useState(false);
   // The setting's trait lists, so a card's trait field shows the entry's name, not its id (M5b step 0b).
   const [lists, setLists] = useState<TraitList[]>([]);
-  const [entries, setEntries] = useState<CampaignSetting['all']>([]);
+  const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  const entries = setting?.all ?? [];
   const lookup = traitLookup(lists);
   const toast = useToast();
   // Statuses on the cards (M5 step 9): the symbols, read only (tap the character to see them in play). On the store
@@ -2833,7 +2834,7 @@ export function PlayerCampaign({
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => {
       if (!current) return;
       setLists(found ? traitListsOf(found.all) : []);
-      setEntries(found?.all ?? []);
+      setSetting(found);
       setGates(found ? { fieldsOff: found.fieldsOff, fieldsFor: found.fieldsFor } : null);
     });
     return () => {
@@ -2859,7 +2860,11 @@ export function PlayerCampaign({
   const companyOf = (character: MyCharacter) => companies.find((c) => c.id === character.companyId)?.name ?? null;
 
   const onCard = (character: MyCharacter) => {
-    const summary = fieldSummary(fieldDefsFor(character), character.fields, { onlyCard: true, lookup });
+    const defs = fieldDefsFor(character);
+    // The figures as the sheet shows them: one that creation saved follows the class (#2629).
+    const { values, byRules } = characterFigures(setting, character, defs);
+    const fields = { ...(character.fields as Record<string, unknown>), ...Object.fromEntries([...byRules].map((key) => [key, values[key]])) };
+    const summary = fieldSummary(defs, fields, { onlyCard: true, lookup });
     return summary ? <p className="auth__meta">{summary}</p> : null;
   };
 

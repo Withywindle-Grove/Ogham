@@ -7,6 +7,7 @@ import { shortLabel, type FieldDefinition } from '../modules/characters/fields.t
 import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { attackIsBonus, combatFields, skillsOf } from '../modules/characters/play.ts';
+import { typedFigureOf } from '../modules/characters/savedFigures.ts';
 import { BookFacesScope, SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, noPlayRow, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
@@ -90,7 +91,7 @@ import { MessagesItem, PlayerPageHeader } from './playerPage/PlayerPageHeader.ts
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { showSavedSheet, useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { useTakenBackToast } from './takenBackToast.tsx';
 import { findsCount } from '../modules/characters/findsSeen.ts';
@@ -670,7 +671,8 @@ export function PlayerScreen({
       tabRetry();
       storeRetry();
     };
-    if (tabFailed) return { sheet: null, fields: [], companies: [], changes: [], play: readPlay(null), lines: [], treasureSwitch: null, retry };
+    const show: StoredSheet['show'] = (saved) => showSavedSheet(db, user.id, campaign.id, character.id, saved);
+    if (tabFailed) return { sheet: null, fields: [], companies: [], changes: [], play: readPlay(null), lines: [], treasureSwitch: null, retry, show };
     if (!playerTab || !shared || !storePlay) return null;
     return {
       answer: storeTime,
@@ -684,8 +686,9 @@ export function PlayerScreen({
       // Their coin for Movement's load (FB-11): the Pack tab's slice, watched with no read of its own.
       purse: slicePurse,
       retry,
+      show,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storeTime, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
+  }, [db, user.id, campaign.id, onTab, tab, tabFailed, playerTab, shared, storeTime, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
   // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
   // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
   // the equip checks' sheet (as the casting status's, P3f).
@@ -848,15 +851,13 @@ export function PlayerScreen({
   const skills = skillsOf(figures.filled, figures.klass, figures.skillTargets, setting?.rulesSets ?? [], { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits });
   // The attack figure in the campaign's AC style (A4, bq3-13), with the sheet's breakdown (sr-8).
   const attackField = combatFields(fieldDefs).attack;
-  const typedFields = character.fields && typeof character.fields === 'object' && !Array.isArray(character.fields) ? (character.fields as Record<string, unknown>) : {};
-  const typedAttack = attackField ? typedFields[attackField.key] : undefined;
   const attack = attackFigures({
     filled: figures.filled,
     direction: figures.acDirectionStated,
     rulesSets: setting?.rulesSets ?? [],
     chosenStyle: setting ? acStyleOf(setting) : null,
     fieldLabel: attackField ? shortLabel(attackField.label) : null,
-    typed: typeof typedAttack === 'string' || typeof typedAttack === 'number' ? String(typedAttack) : null,
+    typed: typedFigureOf(attackField, character.fields, figures.byRules),
     shortName: (k) => figures.abilityName(k).short,
     klassName: figures.className,
     level: character.level,

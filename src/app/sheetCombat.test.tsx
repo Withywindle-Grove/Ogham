@@ -6,7 +6,7 @@
 //   A stalker's skills appear in the Skills list after everyone's (plan m5b-sheet-revised: no groups, no fold).
 //   With descending AC, Attack's breakdown has the to-hit row; with ascending, it doesn't (and the figure is the bonus).
 //   The Player screen names everyone's skills as the pack does ("Hark", not "hark").
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openMenuItem } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,7 +64,7 @@ function fenWorld(style: string) {
   for (const r of pack.races!) entry('race', r);
   for (const c of pack.classes!) {
     // The stalker gives both figures: the target number and the bonus (A4 picks one by the style).
-    const progression = c.id === 'mire-stalker' ? [{ level: 1, hitDice: '1d6', thac0: 19, attackBonus: 1, saves: { mire: 13 } }] : c.progression;
+    const progression = c.id === 'mire-stalker' ? [{ level: 1, hitDice: '1d6', thac0: 19, attackBonus: 1, saves: { mire: 13 } }, { level: 3, hitDice: '3d6', thac0: 18, attackBonus: 2, saves: { mire: 12 } }] : c.progression;
     entry('class', c.id === 'mire-stalker' ? { ...c, progression, skills: stalkerSkills } : c);
   }
   // The level fill reaches the class's skills too, as the real packs' do.
@@ -202,6 +202,43 @@ describe("the Player tab's Attack box (test feedback of 19 Nov 2026, A3 and B3)"
     expect(line).toMatch(/^Melee [+−]\d+, Missile [+−]\d+$/);
     expect(rows.map(([label]) => label)).not.toContain('Written on the sheet');
     expect(rows.map(([label]) => label)).not.toContain('Set by hand');
+  });
+
+  it.each([['ascending', 1, '+2'], ['descending-sum', 19, '18']] as const)('follows the class after a level up, on the Player tab and the full sheet: %s', async (way, saved, now) => {
+    // Purpose (#2629): creation's copy of the level 1 figure is nobody's typing: at level 3 both screens show the class's
+    // figure there, and the pop-up does not say "Set by hand".
+    fenWorld(way);
+    const tam = world.tables.actors.find((a) => a.name === 'Tam')!;
+    Object.assign(tam, { level: 3, fields: { ...(tam.fields as Record<string, unknown>), attack: saved }, classes: [{ classRef: 'mire-stalker', level: 3, xp: 0 }] });
+    render(<Root db={world.db} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    const vitals = within(await screen.findByRole('region', { name: 'Vitals' }));
+    await user.click(vitals.getByRole('button', { name: (name) => name.startsWith(`Attack ${now}`) }));
+    const sheet = await screen.findByRole('dialog', { name: 'Attack' });
+    expect(sheet.querySelector('.breakdown-sheet__row')!.textContent).toBe(`Mire Stalker at level 3${now}`);
+    await user.click(within(sheet).getByRole('button', { name: /close/i }));
+    await openMenuItem(user, 'Full character sheet');
+    await screen.findByRole('region', { name: 'Level' });
+    expect(within(document.querySelector('.sheet__vitals') as HTMLElement).getByRole('button', { name: `Attack ${now}: how it's worked out` })).toBeTruthy();
+  });
+
+  it.each<[string, string[], RegExp]>([
+    ['creation saved it', [], /Attack:? 2(,|$| )/],
+    ['a person typed it', ['attack'], /Attack:? 1(,|$| )/],
+  ])('the character\'s card shows the same attack as the sheet after a level up: %s', async (_name, edited, words) => {
+    // Purpose (#2629): a GM may put Attack on the cards; at level 3 the card shows the class's figure there, not the
+    // level 1 figure that creation saved, and a figure a person typed stays.
+    fenWorld('ascending');
+    const tam = world.tables.actors.find((a) => a.name === 'Tam')!;
+    Object.assign(tam, { level: 3, edited_fields: edited, fields: { ...(tam.fields as Record<string, unknown>), attack: 1 }, classes: [{ classRef: 'mire-stalker', level: 3, xp: 0 }] });
+    world.tables.field_definitions.find((f) => f.key === 'attack')!.show_on_card = true;
+    for (const m of world.tables.members) m.active_actor_id = null;
+    render(<Root db={world.db} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await waitFor(() => expect(document.querySelector('.character-card')?.textContent).toContain('level 3'));
+    await waitFor(() => expect([...document.querySelectorAll('.character-card p.auth__meta')].map((p) => p.textContent).join('|')).toMatch(words));
   });
 
   it('follows a figure set by hand, on the Player tab and on the full sheet\'s tile (H1)', async () => {

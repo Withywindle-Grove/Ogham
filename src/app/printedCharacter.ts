@@ -26,6 +26,7 @@ import { reversedForm } from '../modules/characters/magicTabView.ts';
 import { columnFigure, columnKinds, scoreModifier } from '../modules/characters/modifierColumns.ts';
 import { movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFields, everySkill, savesOf, skillsOf } from '../modules/characters/play.ts';
+import { typedFigureOf } from '../modules/characters/savedFigures.ts';
 import { type CharacterPlay, loadCharacterPlay, slotsOf } from '../modules/characters/playState.ts';
 import { attackFigures, nextLevelXp } from '../modules/characters/sheetCombat.ts';
 import { spellsKnown } from '../modules/characters/spellBook.ts';
@@ -224,7 +225,6 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
 
   // The fight: armour class and attack as the Player tab's two tiles (acShown, attackFigures).
   const combat = combatFields(fieldDefs);
-  const typed = (key: string | undefined) => (key !== undefined && (typeof fields[key] === 'string' || typeof fields[key] === 'number') ? String(fields[key]) : null);
   const acValue = combat.ac && values[combat.ac.key] !== undefined && values[combat.ac.key] !== '' ? String(values[combat.ac.key]) : null;
   const worn = wornGearOf(lines.filter((line) => line.equipped), setting);
   say('ac', acShown(acValue, figures.ac(worn), play.acOverride));
@@ -235,7 +235,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
     rulesSets,
     chosenStyle: acStyleOf(setting),
     fieldLabel: null,
-    typed: typed(combat.attack?.key),
+    typed: typedFigureOf(combat.attack, fields, figures.byRules),
     shortName,
     klassName: figures.className,
     level,

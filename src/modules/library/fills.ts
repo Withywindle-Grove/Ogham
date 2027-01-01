@@ -153,6 +153,16 @@ function classProgression(
   return filled;
 }
 
+/**
+ * Every figure the class's rows up to a level give for the attack (in either armour class style) or the hit dice: what
+ * creation may have saved on the sheet (`classProgression` picks the one in force).
+ */
+export function classFiguresTo(klass: Record<string, unknown> | null, level: number, target: 'attack' | 'hitDice'): unknown[] {
+  const rows = (Array.isArray(klass?.progression) ? klass.progression : []).filter(isRecord).filter((r) => typeof r.level === 'number' && r.level <= level);
+  const figures = target === 'hitDice' ? rows.map((r) => r.hitDice) : rows.flatMap((r) => [r.attackBonus, r.thac0, r.attack]);
+  return figures.filter((figure) => figure !== undefined && figure !== null);
+}
+
 /** Keeps only what the hook's target asks for ("saves" keeps saves.*, "attack" keeps attack). */
 function only(filled: Filled, target: unknown): Filled {
   const targets = (Array.isArray(target) ? target : [target]).filter((t): t is string => typeof t === 'string');
