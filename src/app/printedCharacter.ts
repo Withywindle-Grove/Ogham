@@ -44,7 +44,7 @@ import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { type Coins, readPurse } from '../modules/inventory/purse.ts';
 import { readTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadKnownItems } from '../modules/library/campaignPacks.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
+import { plainLinks, playersWords } from '../modules/library/linkMarks.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { entriesAsPlayersRead } from '../modules/library/playersEntries.ts';
 import { type PrintedSheet, readPrintedSheet } from '../modules/library/printedSheet.ts';
@@ -143,7 +143,9 @@ export function asItsPlayerReads(reads: PrintReads): PlayersCharacter {
       spellBook: character.spellBook,
       editedFields: character.editedFields ?? [],
       portraitAssetId: character.portraitAssetId,
-      fields: Object.fromEntries(fieldDefs.flatMap(({ key }) => (Object.hasOwn(fields, key) ? [[key, fields[key]]] : []))),
+      // A name picked from the setting is kept as the pack wrote it: in plain words it is still the setting's name
+      // (#2718). Not so for a name with a broken link round one that players may open: that one prints as it is kept, without the id.
+      fields: Object.fromEntries(fieldDefs.flatMap(({ key }) => (Object.hasOwn(fields, key) ? [[key, typeof fields[key] === 'string' ? playersWords(fields[key], { name: true }) : fields[key]]] : []))),
     },
     fieldDefs,
     company: reads.company,

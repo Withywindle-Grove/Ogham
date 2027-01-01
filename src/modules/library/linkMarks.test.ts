@@ -1,7 +1,8 @@
 // A pack's link marks (pf-5, dec-pack-formats-2026-11-11): never shown raw. Invented text only.
 import { describe, expect, it } from 'vitest';
-import { OLD_TOM, TEXT_CASES } from '../../testing/textMarkCases.ts';
-import { linkParts, linksIn, plainLinks, textRuns, withoutBrokenMarks } from './linkMarks.ts';
+import { playerLinkText, playerMarkedText } from '../../testing/fakeDb/playerLinks.ts';
+import { OLD_TOM, OPEN_CASES, OPEN_LINKS, TEXT_CASES } from '../../testing/textMarkCases.ts';
+import { linkParts, linksIn, plainLinks, playersWords, textRuns } from './linkMarks.ts';
 
 describe('link marks', () => {
   // Purpose: a mark reads as its label wherever a link isn't a tap; text without marks is untouched.
@@ -94,18 +95,53 @@ describe("the book's bold, italic and underlined words (#2365)", () => {
   });
 });
 
-describe('a text without the marks that its pack wrote wrong', () => {
+describe("a text in a player's plain words", () => {
+  const opens = ({ kind, id }: { kind: string; id: string }) => OPEN_LINKS.includes(`${kind}:${id}`);
+
   // Purpose: the app cuts a broken mark as the database does for a player, so the GM's print and the player's have the
   // same words, and no id is left (the cases are the database's own).
   it.each(TEXT_CASES)('has the words that a player reads: $says', ({ text, read }) => {
-    const said = plainLinks(withoutBrokenMarks(text));
+    const said = playersWords(text);
     expect(said).toBe(plainLinks(read));
     expect(said).not.toContain(OLD_TOM);
   });
 
-  // Purpose: a text whose marks are all whole keeps them, its bold words and links too.
-  it('leaves whole marks alone', () => {
-    const text = '[[mark:b|Low hall]] by [[npc:hamo|Hamo]]';
-    expect(withoutBrokenMarks(text)).toBe(text);
+  // Purpose: a broken link round a link that the player may open keeps that link's words, as the database does (#2718).
+  it.each(OPEN_CASES)('has the words of a link that the player may open: $says', ({ text, read }) => {
+    const said = playersWords(text, { opens });
+    expect(said).toBe(plainLinks(read));
+    expect(said).not.toContain(OLD_TOM);
+  });
+
+  // Purpose: the word after the start of a broken link goes, unless it is the start of a link that the player may open.
+  it('keeps the first words of a broken link only where they are an open link', () => {
+    const text = '[[npc:[[item:silver-key|Silver key]] opens] the door';
+    expect(playersWords(text, { opens })).toBe('Silver key opens] the door');
+    expect(playersWords(text)).toBe(' key opens] the door');
+  });
+
+  // Purpose: a broken link round an open link ends at the same place for the GM's paper and the player's, also where a
+  // bar follows the open link.
+  it('ends a broken link at the open link inside it', () => {
+    const text = '[[npc:[[item:silver-key|k]]|a man]] waits';
+    expect(playersWords(text, { opens })).toBe(plainLinks(playerMarkedText(text, OPEN_LINKS)));
+    expect(playersWords(text, { opens })).toBe('k]]|a man waits');
+  });
+
+  // Purpose: a name reads as the database reads one, whatever is broken in it (private.player_link_text).
+  it.each([...TEXT_CASES, ...OPEN_CASES])('in a name has the words that a player reads: $says', ({ text }) => {
+    const said = playersWords(text, { opens, name: true });
+    // The signs that the database sets links aside with are in no name that it sends: a pack never holds them.
+    // eslint-disable-next-line no-control-regex
+    expect(said).toBe(plainLinks(playerLinkText(text, OPEN_LINKS)).replace(/[\u0001-\u0007]/g, ''));
+    expect(said).not.toContain(OLD_TOM);
+  });
+
+  // Purpose: a bold mark that nobody closed keeps its words in a text, and loses the first in a name, as the database
+  // reads each (private.player_marked_text, private.player_link_text).
+  it('reads a bold mark that nobody closed in a name as the database does', () => {
+    expect(playersWords('[[mark:b|Low hall')).toBe('Low hall');
+    expect(playersWords('[[mark:b|Low hall', { name: true })).toBe(playerLinkText('[[mark:b|Low hall', []));
+    expect(playerLinkText('[[mark:b|Low hall', [])).toBe(' hall');
   });
 });

@@ -2,7 +2,7 @@
 // character (printFromDevice.ts): on the stand-in database and the invented Low Marsh sheet, with the drawing itself left
 // out (a canvas is the browser's: tests/layout/printSheet.spec.ts). What a page would say is what the drawing was handed.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PACK_FILES_BUCKET } from '../core/files.ts';
+import { forgetFileLinks, PACK_FILES_BUCKET } from '../core/files.ts';
 import type { FilledPage } from '../modules/characters/filledPages.ts';
 import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStore.ts';
 import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
@@ -14,8 +14,8 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { makePrint, pdfName } from './makePrint.ts';
 import { releaseDevice, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
 
-/** Each page handed to the drawing: its words, and the empty page under them. */
-let drawn: { words: string[]; under: string | null }[];
+/** Each page handed to the drawing: its words, the empty page under them, and the portrait. */
+let drawn: { words: string[]; under: string | null; portrait: string | null }[];
 let drawingFails: boolean;
 let lettersFail: boolean;
 
@@ -24,9 +24,9 @@ vi.mock('./drawFilledPages.ts', () => ({
     if (lettersFail) throw new Error('no letters');
   },
   letterMeasure: () => (text: string, size: number) => text.length * size * 0.5,
-  drawFilledPage: async (page: FilledPage, sheet: { blob: Blob } | null) => {
+  drawFilledPage: async (page: FilledPage, sheet: { blob: Blob } | null, portrait: { blob: Blob } | null) => {
     if (drawingFails) throw new Error('no memory');
-    drawn.push({ words: page.words.map(({ text }) => text), under: sheet && (await sheet.blob.text()) });
+    drawn.push({ words: page.words.map(({ text }) => text), under: sheet && (await sheet.blob.text()), portrait: portrait && (await portrait.blob.text()) });
     return { jpeg: new Uint8Array([255, 216]), width: 10, height: 14, paper: page.paper };
   },
 }));
@@ -100,6 +100,7 @@ async function print(who: 'sam' | 'gm' = 'sam') {
 
 beforeEach(() => {
   forgetCampaignSetting();
+  forgetFileLinks();
   packStore = memoryPackStore();
   copyStore = memoryStoreCopy();
   usePackStore(packStore);
@@ -191,6 +192,37 @@ describe('a print', () => {
       return Object.assign(rows, { select: (columns?: string) => (columns === 'carrying_treasure' ? refusal() : select(columns)) });
     }) as never);
     expect((await print()).made).toEqual({ kind: 'not-loaded' });
+  });
+
+  // Purpose: the portrait is drawn from its larger copy where it has one (#2736); from the small one without it, or when
+  // the larger one can't be fetched or opened; and with neither its frame is empty and the page still prints.
+  it.each<[string, { kept: ('large' | 'small')[]; lost?: string; unreadable?: string }, string | null]>([
+    ['the larger copy', { kept: ['large', 'small'] }, 'large'],
+    ['the small copy when there is no larger one', { kept: ['small'] }, 'small'],
+    ['the small copy when the larger one is gone', { kept: ['large', 'small'], lost: 'large' }, 'small'],
+    ['the small copy when the larger one can not be opened', { kept: ['large', 'small'], unreadable: 'large' }, 'small'],
+    ['nothing when there is neither', { kept: [] }, null],
+  ])('draws the portrait from %s', async (_what, { kept, lost, unreadable }, from) => {
+    await start();
+    const asset = low.world.tables.assets.find((a) => a.id === low.world.tables.actors.find(({ id }) => id === low.character.id)!.portrait_asset_id)!;
+    asset.kind = 'portrait';
+    const small = `${low.character.campaignId}/${String(asset.id)}`;
+    low.world.files.delete(small);
+    for (const copy of kept) low.world.files.set(copy === 'large' ? `${small}-large` : small, page(copy));
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (address: string) => {
+      const copy = address.includes('-large') ? 'large' : 'small';
+      asked.push(copy);
+      return copy === lost ? new Response(null, { status: 404 }) : new Response(page(copy));
+    });
+    vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
+      if ((await blob.text()) === unreadable) throw new Error('no picture');
+      return { blob, close: () => {} };
+    });
+    const { made } = await print();
+    expect([made.kind, drawn[0]!.portrait]).toEqual(['made', from]);
+    // No time is spent on a copy that is not there, or on the small one once the larger is here.
+    expect(asked).toEqual(from === 'large' ? ['large'] : kept);
   });
 
   // Purpose: a pop-up that was closed gets no more pages drawn.

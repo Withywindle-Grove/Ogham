@@ -5,9 +5,9 @@
 // src/testing/scenarios/printedSheet.scenario.ts compares the two on the stand-in and on the real database. From a
 // player's own entries it takes away no item, change or hidden part: the database did. A face is cut down for both.
 import { forSale } from './forSale.ts';
-import { withoutBrokenMarks } from './linkMarks.ts';
+import { type LinkMark, playersWords } from './linkMarks.ts';
 import { isRumoursTable } from './rumours.ts';
-import { type EntryKind, patchHeads, patchIds, patchPaths, playerFacingEntry } from './packFile.ts';
+import { type EntryKind, panelOpenToPlayers, patchHeads, patchIds, patchPaths, playerFacingEntry } from './packFile.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import { readablePart } from './entryRead.ts';
 import { isItemFace, ITEM_FACE_KEYS } from './itemFace.ts';
@@ -78,13 +78,29 @@ function kitItems(entries: readonly CampaignEntry[]): string[] {
   return entries.filter((e) => e.kind === 'startingKit').flatMap(({ data }) => [...itemsOf(data), ...listOf(data, 'rolls').flatMap((roll) => listOf(roll, 'rows').flatMap(itemsOf))]);
 }
 
-/** A value with no mark in it that its pack wrote wrong: the database cuts those from what it sends players, and the GM's own read has them whole. */
-function unbroken(value: unknown): unknown {
-  if (typeof value === 'string') return withoutBrokenMarks(value);
-  if (Array.isArray(value)) return value.map(unbroken);
-  return isRecord(value) ? unbrokenRecord(value) : value;
+/** What the database reads as a name, whatever a pack wrote in it (private.player_marked_data). */
+const NAME_KEYS = ['id', 'name', 'title', 'h', 'heading', 'lead', 'group', 'source', 'columns', 'die', 'tableRef', 'statBlockId'];
+
+/**
+ * An entry's data in plain words, its keys too: on paper nobody opens a link, so none is left, and none of an id that a
+ * player is not told. Names are then the same wherever they stand, so one that is found by its name still is.
+ */
+function inPlainWords(data: Record<string, unknown>, opens: (link: Pick<LinkMark, 'kind' | 'id'>) => boolean, inName = false): Record<string, unknown> {
+  const plain = (value: unknown, name: boolean): unknown => {
+    if (typeof value === 'string') return playersWords(value, { opens, name });
+    if (Array.isArray(value)) return value.map((held) => plain(held, name));
+    return isRecord(value) ? inPlainWords(value, opens, name) : value;
+  };
+  return Object.fromEntries(Object.entries(data).map(([key, held]) => [playersWords(key, { opens, name: true }), plain(held, inName || NAME_KEYS.includes(key))]));
 }
-const unbrokenRecord = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).map(([key, held]) => [withoutBrokenMarks(key), unbroken(held)]));
+
+/** The reference panels of an entry, each with whether players are sent it. */
+function panelsOf({ kind, packEntryId, data }: CampaignEntry): { id: string; sent: boolean }[] {
+  if (kind === 'gmReferencePanel') return [{ id: packEntryId, sent: panelOpenToPlayers(data) }];
+  if (kind !== 'rulesSet' || !Array.isArray(data.gmReference)) return [];
+  const closed = Array.isArray(data.gmOnly) && data.gmOnly.includes('gmReference');
+  return data.gmReference.filter(isRecord).map((panel) => ({ id: String(panel.id ?? '').trim(), sent: !closed && panelOpenToPlayers(panel) }));
+}
 
 /** Every category an entry can have: its own, and those its options' choices give it (private.patch_hides_target_field reads both). */
 function categoriesOf(data: Record<string, unknown>): string[] {
@@ -124,9 +140,15 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
     if (patchHeads(data.change).includes('startsUnidentified')) return true;
     return (named.length > 0 || category !== '') && changesMoreThanFace(data.change) && matching({ kind: 'item', category, ids: named }).some(masked);
   };
+  // The links that a player may open (private.links_open_to_players): each entry of that id is one that players read.
+  const opens = ({ kind, id }: Pick<LinkMark, 'kind' | 'id'>): boolean => {
+    const all = (sent: readonly boolean[]) => sent.length > 0 && sent.every(Boolean);
+    if (kind === 'rule') return all(entries.flatMap(panelsOf).filter((panel) => panel.id === id).map(({ sent }) => sent));
+    return all(entries.filter((e) => e.kind === kind && e.packEntryId === id).map((e) => kind === 'spell' || (kind === 'item' && itemReadable(id) && !masked(e))));
+  };
   return entries
     .filter((e) => ownRead || !namesSecret(e))
     .filter((e) => isOpenTable(e) || ((PRINTED_FROM.includes(e.kind) || isThingCondition(e)) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets))))
     .map((e) => (masked(e) ? faceOf(e) : openPart(e)))
-    .map((e) => ({ ...e, name: withoutBrokenMarks(e.name), data: unbrokenRecord(e.data) }));
+    .map((e) => ({ ...e, name: playersWords(e.name, { name: true }), data: inPlainWords(e.data, opens) }));
 }
