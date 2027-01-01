@@ -1,4 +1,0 @@
-- 2026-12-30 — [expedition] A campaign that is in Downtime in a town leaves it by Start expedition: End downtime is not offered there, and the commands stay — Why: the ruling takes the three taps off a town's screens, and Start expedition already ends Downtime — Claude (technical; the rows are r72's) — #2276
-- 2026-12-30 — [expedition] Start and End downtime, +1 week, To day and Next part of day stay at a place that is no town and at no place — Why: the ruling is for a town, and those places have no other way to rest a week — Claude — #2276
-- 2026-12-30 — [ui] A town's Advance time opens with nothing picked, the number at 0 — Why: M75 shows a choice clearing the number to 0, and a start at 1 turn would be a choice nobody made — Claude — #2276
-- 2026-12-30 — [ui] In a town the folded bar names the session and has no step — Why: a town has no turns (twn-8), and the approved whole bar (M58) reads "Session 1" — Claude — #2276
