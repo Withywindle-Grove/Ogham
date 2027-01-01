@@ -535,7 +535,7 @@ function SceneTimeNow({
     const were = stepsNow.current;
     const left = backTo === undefined ? were.slice(0, -1) : were.filter((step) => step.at <= backTo);
     const taking = were.filter((step) => !left.includes(step)).flatMap((step) => step.lines);
-    setCard((c) => stepsOffCard(c, taking, left.flatMap((step) => step.lines)));
+    setCard((c) => stepsOffCard(c, taking));
     keepSteps(left);
     // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));

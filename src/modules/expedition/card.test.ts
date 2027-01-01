@@ -7,7 +7,7 @@
 //   A check already run this period comes as the optional "Check again", never as a second count (ruled 2026-10-29).
 //   Check now never adds a line already on the card (M5 gate fix); its Undo takes off only what it added.
 import { describe, expect, it } from 'vitest';
-import { addCheckNow, addHandModifier, allDone, cardFrom, cardView, checkAgain, checkedWords, mergeCard, modifierWords, perGroup, takeOne, withoutLines, type CardLine } from './card.ts';
+import { addCheckNow, addHandModifier, allDone, cardFrom, cardView, checkAgain, checkedWords, markHexEntered, mergeCard, modifierWords, perGroup, stepOnCard, stepsOffCard, takeOne, withoutLines, type CardLine } from './card.ts';
 import { fenRules } from './fixtures.ts';
 import { elapsedSteps } from './clock.ts';
 import { checkPrompt } from './checks.ts';
@@ -209,6 +209,36 @@ describe('Check now on the card (M5 gate fix)', () => {
     const other = line('gm-a', 'gm');
     const { card, added } = addCheckNow([other], [now]);
     expect(withoutLines(card, added)).toEqual([other]);
+  });
+});
+
+describe('a waiting check that moves into other hexes raise again (#2805)', () => {
+  const check = readCheck({ id: 'lurk', name: 'Lurkers', chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } })!;
+  const raised = (regionTable: string, move: boolean): CardLine => {
+    const planned = checkPrompt(check, 'encounter', null);
+    const prompt = { ...planned, hit: { ...planned.hit, regionTable }, kind: 'check' as const, stepId: null, count: 1, again: false, source: 'mode' as const };
+    const lines = cardFrom({ prompts: [prompt], rest: null, reminders: [], to: 0 });
+    return (move ? markHexEntered(lines) : lines)[0]!;
+  };
+  const tableOn = (card: readonly CardLine[]) => card.map((l) => [l.count, l.check!.hit.regionTable]);
+
+  // Purpose: each Undo gives back what the line held just before that move, also when no step brought the line.
+  it('takes each hex’s table, and each Undo gives the one before it back', () => {
+    const [hills, tarn] = [raised('hills', true), raised('tarn', true)];
+    const first = stepOnCard([raised('marsh', false)], [hills]);
+    const second = stepOnCard(first, [tarn]);
+    expect(tableOn(second)).toEqual([[3, 'tarn']]);
+    expect(tableOn(stepsOffCard(second, [tarn]))).toEqual([[2, 'hills']]);
+    expect(tableOn(stepsOffCard(second, [hills, tarn]))).toEqual([[1, 'marsh']]);
+    expect(stepsOffCard(stepOnCard([], [hills]), [hills])).toEqual([]);
+  });
+
+  // Purpose: a step that enters no other hex only counts the line up.
+  it('keeps its table when the step entered no hex', () => {
+    const again = raised('marsh', false);
+    const card = stepOnCard([raised('hills', true)], [again]);
+    expect(tableOn(card)).toEqual([[2, 'hills']]);
+    expect(tableOn(stepsOffCard(card, [again]))).toEqual([[1, 'hills']]);
   });
 });
 

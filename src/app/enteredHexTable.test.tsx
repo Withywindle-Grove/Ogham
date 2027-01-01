@@ -197,4 +197,16 @@ describe('An encounter check raised by a move into another hex (#2805)', () => {
     }
     expect(await regionTablesOn(user, 'Lurkers, now')).toEqual(tables);
   }, 30000);
+
+  // Purpose: the same Undo when no move brought the waiting check, but the GM's own Encounter check did.
+  it('a check the GM put on the card gets its table back with the move’s Undo', async () => {
+    const user = draw(await table());
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
+    await screen.findByRole('button', { name: 'Hit, Lurkers, now' });
+    await travelTo(user, '0102. Ridge hex');
+    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    await waitFor(() => expect(moves()).toBe(0));
+    expect(await regionTablesOn(user, 'Lurkers, now')).toEqual([MARSH]);
+  }, 30000);
 });

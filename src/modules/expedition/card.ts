@@ -40,6 +40,8 @@ export interface CheckLine {
   now?: boolean;
   /** Raised by a move into another hex: `hit` has the entered hex's tables (#2805). */
   hexEntered?: true;
+  /** What `hit` was before each such move took this waiting line over, oldest first: its Undo gives the last back. */
+  hitsBefore?: HitPlan[];
 }
 
 export interface CardLine {
@@ -248,25 +250,32 @@ export function markHexEntered(lines: readonly CardLine[]): CardLine[] {
   return lines.map((l) => (l.check?.hit.regionTables ? { ...l, check: { ...l.check, hexEntered: true as const } } : l));
 }
 
-const withHit = (line: CardLine, from: CardLine | undefined): CardLine => (line.check && from?.check ? { ...line, check: { ...line.check, hit: from.check.hit } } : line);
-
 /**
  * A step's fresh lines join the card (`mergeCard`). One that a move into another hex raised again while it still waited
- * takes the tables of the hex entered (#2805).
+ * takes the tables of the hex entered (#2805), and keeps those it had for the move's Undo.
  */
 export function stepOnCard(card: readonly CardLine[], fresh: readonly CardLine[]): CardLine[] {
-  return mergeCard(card, fresh).map((l) => withHit(l, fresh.find((f) => f.key === l.key && f.check?.hexEntered)));
+  return mergeCard(card, fresh).map((line) => {
+    const waited = card.find((l) => l.key === line.key)?.check;
+    const entered = fresh.find((f) => f.key === line.key)?.check;
+    if (!waited || !entered?.hexEntered) return line;
+    return { ...line, check: { ...waited, hit: entered.hit, hitsBefore: [...(waited.hitsBefore ?? []), waited.hit] } };
+  });
 }
 
-/**
- * What steps brought comes off the card (their Undo), each by its count. A line left there that had taken an entered
- * hex's tables gets back those of the newest step that still stands (`standing`, oldest first).
- */
-export function stepsOffCard(card: readonly CardLine[], taken: readonly CardLine[], standing: readonly CardLine[]): CardLine[] {
+/** What steps brought comes off the card (their Undo), each by its count; a line left there gets back the tables it had before. */
+export function stepsOffCard(card: readonly CardLine[], taken: readonly CardLine[]): CardLine[] {
   let left = [...card];
-  for (const line of taken) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
-  const newest = [...standing].reverse();
-  return left.map((l) => (taken.some((t) => t.key === l.key && t.check?.hexEntered) ? withHit(l, newest.find((s) => s.key === l.key)) : l));
+  for (const line of taken) {
+    for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
+    if (line.check?.hexEntered) left = left.map((l) => (l.key === line.key ? hitBefore(l) : l));
+  }
+  return left;
+}
+
+function hitBefore(line: CardLine): CardLine {
+  const hit = line.check?.hitsBefore?.at(-1);
+  return line.check && hit ? { ...line, check: { ...line.check, hit, hitsBefore: line.check.hitsBefore!.slice(0, -1) } } : line;
 }
 
 /**
