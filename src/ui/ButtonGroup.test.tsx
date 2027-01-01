@@ -8,7 +8,9 @@
 //   4. The list goes back to the row once the words change and fit.
 //   5. The track (pt-38; page 85, 85-J) stays for the six types of Make an item alone, in rows of three (prt-9; #2322);
 //      a row of actions keeps la-4's look.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+//   6. A list chosen while a stand-in font drew wider words goes back to the row once the real font is in, also where
+//      the browser never said that a font was loading (#2770). A load that changes no word leaves the list.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ButtonGroup } from './ButtonGroup.tsx';
 
@@ -76,6 +78,44 @@ describe('the button group', () => {
     rerender(<ButtonGroup>{short}<button type="button" className="button-secondary">Leave</button></ButtonGroup>);
     expect(group().classList.contains('button-group--list')).toBe(false);
     expect(names(group())).toEqual(['Ask again', 'Leave']);
+  });
+
+  it.fails('goes back to the row when a late font draws the words narrower, though the browser said "loaded"', async () => {
+    let arrive = () => {};
+    let letter = 30;
+    const fonts = Object.assign(new EventTarget(), { status: 'loaded', ready: Promise.resolve() });
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    // jsdom draws no words, so it has no box for them.
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      value(this: Range) {
+        return { width: this.toString().length * letter };
+      },
+      configurable: true,
+    });
+    overflowing((b) => (b.textContent ?? '').length * letter > 80);
+    try {
+      const { container } = render(
+        <ButtonGroup>
+          <button type="button" className="button-secondary">Refuse</button>
+          <button type="button" className="button-secondary">Approve</button>
+        </ButtonGroup>,
+      );
+      await act(async () => {});
+      const isList = () => container.querySelector('.button-group')!.classList.contains('button-group--list');
+      expect(isList()).toBe(true);
+      // A load that changes no word leaves the list as it is.
+      await act(async () => fonts.dispatchEvent(new Event('loading')));
+      expect(isList()).toBe(true);
+      fonts.ready = new Promise<void>((done) => (arrive = done));
+      fonts.dispatchEvent(new Event('loading'));
+      letter = 10;
+      await act(async () => arrive());
+      expect(isList()).toBe(false);
+    } finally {
+      cleanup();
+      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect');
+      Reflect.deleteProperty(document, 'fonts');
+    }
   });
 });
 
