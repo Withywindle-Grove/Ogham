@@ -11,12 +11,13 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
 import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { baseArmourChoices, type WornGear } from '../modules/characters/play.ts';
-import { armourStoodFor } from '../modules/inventory/armourSubstitutes.ts';
+import type { WornGear } from '../modules/characters/play.ts';
+import { disallowedGearOf } from '../modules/inventory/disallowedGear.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { EquipSheet } from './storedPack.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { proficiencyFor } from '../modules/characters/weaponSkills.ts';
+import { asItem, handsFor, type EquipContext, type EquipLine } from './equipAsItem.ts';
 import { wornGearOf } from './wornGear.ts';
 import { scoresOf } from './fromSetting.ts';
 import { raceDataAsPlayed } from '../modules/characters/creation.ts';
@@ -35,49 +36,6 @@ export interface EquipCheck {
   skipped: string[];
   /** What's worn or held now, by where (armour, shield, hand): what an offer takes off first. */
   equipped: Record<string, InventoryLine>;
-}
-
-/**
- * A line as the equip checks read it. With the context's item lookup, magic armour whose base is picked when it's
- * found also carries its `chosenBase` (the base item) or, before one is chosen, its `baseOptions` (the bases it
- * offers), so allows() checks the class against the base (area 3 re-check, 2026-11-03). Armour also carries `standsFor`,
- * the armours it replaces on the character's kindred (#2676).
- */
-/** What the equip checks read of a line: a line carried, or one about to be put on (Add item), built without a cast (cs-14). */
-export type EquipLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'sourceEntryId' | 'baseArmourId' | 'equipped'>;
-
-export const asItem = (line: EquipLine, context?: EquipContext | null): Value => {
-  const details = line.details as Record<string, Value>;
-  // The category the equip check reads (pp-5): the item's own, else the line's copy of it.
-  const category = typeof details.category === 'string' ? details.category : (line.category ?? '');
-  const lookup = context?.item;
-  // An item with a base is read through it (pp-6, eq-1): the setting's base entry rides along; a base the setting lacks, none.
-  const base = lookup && typeof details.baseId === 'string' && details.baseId ? lookup(details.baseId) : null;
-  const item: Record<string, Value> = { ...details, category, id: line.sourceEntryId ?? line.id, name: line.name, ...(base ? { base } : {}) };
-  const choices = lookup ? baseArmourChoices(line.details.armour) : null;
-  const chosenId = lookup && choices ? line.baseArmourId : null;
-  const chosen = lookup && chosenId ? lookup(chosenId) : null;
-  // The armours it stands for on this kindred (#2676), by its own id and its bases': the one chosen, else each it offers.
-  // Only the setting's lists say it: a `standsFor` in the line's own details never counts.
-  delete item.standsFor;
-  if (lookup && details.slot === 'armour') {
-    const bases = chosen && chosenId ? [chosenId] : (choices ?? []);
-    const standsFor = armourStoodFor(context.character, [line.sourceEntryId ?? line.id, ...(typeof details.baseId === 'string' ? [details.baseId] : []), ...bases], lookup);
-    if (standsFor.length > 0) item.standsFor = standsFor;
-  }
-  if (!lookup || !choices) return item;
-  return chosen ? { ...item, chosenBase: chosen } : { ...item, baseOptions: choices.map(lookup).filter((b): b is Value => b !== null) };
-};
-
-/** What's needed to check a character's gear: the setting's hooks and the character, read once. */
-export interface EquipContext {
-  hooks: Record<string, unknown>[];
-  /** The character, with its class, kindred and current class form (`formId`, eq-8). */
-  character: Value;
-  /** The setting's item by its pack id (magic armour's bases, an item's `baseId`), or null; without it a base isn't checked. */
-  item?: (id: string) => Value | null;
-  /** The rules sets' weapon rules (07 `weaponRules`, eq-7), the pack on top first; null without any. */
-  weaponRules?: Value;
 }
 
 /** Reads what equip checks need for one character; null when the setting or the sheet can't be read. */
@@ -100,8 +58,11 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   const played = race ? raceDataAsPlayed(race as Record<string, unknown>, idsOfRef(setting.all, 'race', sheet.raceRef), klass as Record<string, unknown> | null) : null;
   // The option for restricted weapons opens what the class and the race forbid, at its penalty (#2666).
   const proficiency = klass ? proficiencyFor(setting.rulesSets, klass as Record<string, unknown>, settledChoices(setting)) : null;
+  // The option for disallowed gear opens the same, and armour too, at its two penalties (#2643).
+  const disallowed = disallowedGearOf(setting.rulesSets, settledChoices(setting)) !== null;
   const character: Value = {
-    restrictedOpen: proficiency?.restricted != null,
+    restrictedOpen: disallowed || proficiency?.restricted != null,
+    armourOpen: disallowed,
     name: sheet.name,
     level: sheet.level,
     ...scoresOf(setting, sheet.fields, sheet.creation),
@@ -112,6 +73,12 @@ export async function loadEquipContext(db: Db, userId: string, campaignId: strin
   };
   return { hooks: setting.all.filter((e) => e.kind === 'hook').map((e) => e.data), character, item: (id) => entry('item', id), weaponRules: weaponRulesIn(setting) };
 }
+
+/** A line as the setting's hooks read it, its `hands` those this character needs for it (#2651). */
+const withHands = (context: EquipContext, line: EquipLine): Value => {
+  const hands = handsFor(context, line);
+  return hands === null ? asItem(line) : { ...(asItem(line) as Record<string, Value>), hands };
+};
 
 /** The equip checks for putting a line on, given what else the character has. */
 export function equipCheckWith(context: EquipContext | null, line: EquipLine, lines: readonly InventoryLine[]): EquipCheck {
@@ -128,8 +95,8 @@ export function equipCheckWith(context: EquipContext | null, line: EquipLine, li
   const stopsCasting = castingStoppedBy(context.character, asItem(line));
   const found = equipWarnings(context.hooks, {
     character: context.character,
-    item: asItem(line),
-    equipped: { armour: null, shield: null, hand: null, ...Object.fromEntries(Object.entries(equipped).map(([slot, l]) => [slot, asItem(l)])) },
+    item: withHands(context, line),
+    equipped: { armour: null, shield: null, hand: null, ...Object.fromEntries(Object.entries(equipped).map(([slot, l]) => [slot, withHands(context, l)])) },
   });
   // Class rules are checked above; a hook repeating them (allows(…)) would only say it again.
   return { blocked, blocks, stopsCasting, warnings: found.warnings.filter((w) => !hookUsesAllows(context.hooks, w.id)), skipped: found.skipped, equipped };

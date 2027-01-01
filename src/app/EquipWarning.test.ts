@@ -7,7 +7,8 @@ import { raceDataAsPlayed } from '../modules/characters/creation.ts';
 import { workOutAc } from '../modules/characters/play.ts';
 import { blankMake, checkMake, madeEdits, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { arrivingMarks, NO_OWN_EFFECTS, type OwnEffects } from '../modules/inventory/thingConditions.ts';
-import { asItem, equipCheckWith, type EquipContext } from './EquipWarning.tsx';
+import { asItem, type EquipContext } from './equipAsItem.ts';
+import { equipCheckWith } from './EquipWarning.tsx';
 import { wornGearOf } from './wornGear.ts';
 
 const items: Record<string, Value> = {
@@ -231,5 +232,31 @@ describe('armour a kindred wears in place of another (#2676)', () => {
     const check = equipCheckWith(contextOf(mireKin, kindler), plain('reed-mail'), []);
     expect(check.blocked).toEqual([]);
     expect(check.stopsCasting).not.toBeNull();
+  });
+});
+
+// Gear rules that depend on the user (#2651, #2643); the rest of them: gearByUser.test.ts. Invented setting.
+describe('the equip check and the character’s own rules', () => {
+  const held = (id: string, details: Record<string, unknown>, equipped = false) =>
+    ({ id: `line-${id}`, name: id, category: String(details.category), details, sourceEntryId: id, baseArmourId: null, equipped }) as unknown as InventoryLine;
+
+  // Purpose: a warning of the setting that counts hands reads the character's own number, so it does not warn for nothing.
+  it('gives a setting’s warning the hands the kindred needs', () => {
+    const maul = held('great-maul', { slot: 'hand', hands: 2, category: 'weapon', weapon: { damage: '1d10' } });
+    const shield = held('reed-shield', { slot: 'shield', category: 'armour' }, true);
+    const hooks = [{ id: 'shield-hand', kind: 'warn', when: 'equip', test: 'item.hands == 2 and equipped.shield != null', message: 'No hand left.' }];
+    const warned = (race: Value) => equipCheckWith({ hooks, character: { class: {}, race } }, maul, [shield]).warnings.length;
+    expect([warned({}), warned({ id: 'hill-folk', handsAllowed: [{ items: ['great-maul'], hands: 1 }] })]).toEqual([1, 0]);
+  });
+
+  // Purpose: with the option on the equip check lets the armour on; off, or against a form's own limit, it still refuses.
+  it('opens armour the class does not allow, never a form’s own limit', () => {
+    const warden = { name: 'Lantern Warden', armourAllowed: { types: ['light'], shields: false } };
+    const coat = held('bog-iron-coat', { slot: 'armour', category: 'armour', armourType: 'heavy', armour: { ac: 5 } });
+    const blocked = (character: Record<string, Value>) => equipCheckWith({ hooks: [], character: { class: warden, race: null, ...character } }, coat, []).blocked.length;
+    expect(blocked({})).toBe(1);
+    expect(blocked({ armourOpen: true })).toBe(0);
+    const heron = { ...warden, forms: [{ id: 'heron', name: 'Heron', armourAllowed: { types: [], shields: false } }] };
+    expect(blocked({ class: heron, formId: 'heron', armourOpen: true })).toBe(1);
   });
 });

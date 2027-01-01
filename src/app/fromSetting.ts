@@ -14,6 +14,7 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import { armourPenalty } from './disallowedArmour.ts';
 import { pickedBonuses } from './pickedBonuses.ts';
 import { typedFigures, type TypedFigures } from '../modules/characters/typedFigures.ts';
 
@@ -329,7 +330,7 @@ export function characterFigures(
         abilityName: (k) => abilityName(k).long,
         seesHidden,
         bonuses: acBonuses,
-        classAc,
+        ...{ classAc, penalty: armourPenalty(setting, { klass, race }, worn) },
       }),
     baseArmour,
     acDirection: acDirection(setting?.rulesSets ?? [], setting ? acStyleOf(setting) : null),

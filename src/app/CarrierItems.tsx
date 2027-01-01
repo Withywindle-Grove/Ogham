@@ -16,7 +16,8 @@ import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { lineInPlay, offReasonOf } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { asItem, equippedProblems, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import { asItem, withHandsFor, type EquipContext } from './equipAsItem.ts';
+import { equippedProblems, loadEquipContext } from './EquipWarning.tsx';
 import type { EquipSheet } from './storedPack.ts';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks, openedForKindred } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow, type PlaceRow } from './ItemRow.tsx';
@@ -142,8 +143,8 @@ export function CarrierItems({
   user,
   campaign,
   carrier,
-  lines,
-  allLines = lines,
+  lines: given,
+  allLines: allGiven = given,
   mode,
   rules,
   others,
@@ -251,6 +252,9 @@ export function CarrierItems({
       live = false;
     };
   }, [db, user.id, campaign.id, carrier.actorId, equip]);
+  // Each with the hands it takes for this character (#2651).
+  const lines = withHandsFor(equipContext, given);
+  const allLines = allGiven === given ? lines : withHandsFor(equipContext, allGiven);
   const problems = equippedProblems(equipContext, lines);
   // A weapon the class's list lacks but a rules set's weapon rule allows (eq-7, mb-4): the row names the rule.
   const ruleNotes = new Map(

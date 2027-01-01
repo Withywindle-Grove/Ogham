@@ -69,7 +69,7 @@ function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted 
   entry('rulesSet', 'fen-rules', 'Fen rules', {
     abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }],
     abilityModifiers: { STR: [{ range: '3-8', melee: -1 }, { range: '9-18', melee: 0 }] },
-    itemCategories: [{ id: 'polearms', name: 'Polearms', order: 1 }, { id: 'blades', name: 'Blades', order: 2 }, { id: 'missiles', name: 'Missiles', order: 3 }],
+    itemCategories: [{ id: 'pole-weapons', name: 'Polearms', order: 1 }, { id: 'blade-weapons', name: 'Blades', order: 2 }, { id: 'missile-weapons', name: 'Missiles', order: 3 }],
     weaponProficiency: {
       option: 'weapon-skills',
       byCategory: { martial: { start, gainEvery, penalty: -2 } },
@@ -89,17 +89,17 @@ function weaponWorld({ start = 2, gainEvery = 3, specialise = false, restricted 
   });
   if (offWeapon) {
     entry('option', 'thunder-arms', 'Thunder arms', { default: 'off', changeLater: 'allow', choices });
-    entry('item', 'thunder-tube', 'Thunder tube', { category: 'polearms', weapon: { damage: 'd8' }, weaponTags: ['Melee'], hands: 2, option: 'thunder-arms' });
+    entry('item', 'thunder-tube', 'Thunder tube', { category: 'pole-weapons', weapon: { damage: 'd8' }, weaponTags: ['Melee'], hands: 2, option: 'thunder-arms' });
   }
   if (race) {
     entry('race', 'stone-kin', 'Stone kin', { weaponsAllowed: { mode: 'any', exclude: ['reed-cleaver', 'marsh-bow'], note: 'Too short for a cleaver.' } });
     entry('item', 'marsh-bow', 'Marsh bow', { category: 'weapon', weapon: { damage: 'd6' }, weaponTags: ['Missile'], hands: 2 });
     entry('item', 'reed-cleaver', 'Reed cleaver', { category: 'weapon', weapon: { damage: 'd10' }, weaponTags: ['Melee'], hands: 2 });
   }
-  entry('item', 'reed-spear', 'Reed spear', { category: 'polearms', weapon: { damage: 'd6' }, weaponTags: ['Melee'], hands: 2 });
-  entry('item', 'eel-knife', 'Eel knife', { category: 'blades', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
-  entry('item', 'marsh-club', 'Marsh club', { category: 'blades', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
-  entry('item', 'bog-sling', 'Bog sling', { category: 'missiles', weapon: { damage: 'd4' }, weaponTags: ['Missile'] });
+  entry('item', 'reed-spear', 'Reed spear', { category: 'pole-weapons', weapon: { damage: 'd6' }, weaponTags: ['Melee'], hands: 2 });
+  entry('item', 'eel-knife', 'Eel knife', { category: 'blade-weapons', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
+  entry('item', 'marsh-club', 'Marsh club', { category: 'blade-weapons', weapon: { damage: 'd4' }, weaponTags: ['Melee'], hands: 1 });
+  entry('item', 'bog-sling', 'Bog sling', { category: 'missile-weapons', weapon: { damage: 'd4' }, weaponTags: ['Missile'] });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   world.tables.field_definitions.push({ id: 'field-STR', campaign_id: campaign, applies_to: 'pc', key: 'STR', label: 'Strength', type: 'number', choices: [], field_group: 'Abilities', sort_order: 0, show_on_card: false, hidden: false, fill: null, required: false, created_at: '2026-10-18T12:00:00Z' });
   if (proficiencyField)
