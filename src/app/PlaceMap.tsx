@@ -14,7 +14,7 @@ import type { Db } from '../core/supabase.ts';
 import { COULD_NOT_UNDO, findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
-import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
+import { levelFileGrid, levelFileLines, levelFileShows, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
@@ -25,12 +25,14 @@ import type { Place } from '../modules/expedition/placePlay.ts';
 import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, SquareFeet, type MapSource } from '../ui/MapParts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
+import { DrawnTile } from '../ui/DrawnTile.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
+import type { DrawnTileHere } from './useDrawnTile.ts';
 import { useMapRings } from './PlayersMapRings.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
@@ -186,7 +188,8 @@ export const MAP_EYE_LABEL = 'The map shown to the players';
  *   wanted: the row with "+ Map" (AddPlaceMap);
  *   added: the map tile, the picture alone (#1669; 97-G1; no locate: the party has no position on a map, so it opens
  *     whole, ruling (c)); a tap opens the pop-up with the eye beside the ✕;
- *   on a dungeon level whose pack has a picture of its own for the GM (#2044): the tile and the pop-up show that one.
+ *   on a dungeon level whose pack has a picture of its own for the GM (#2044): the tile and the pop-up show that one;
+ *   on a level that the app draws (`drawn`, #1864): the tile shows that, and a tap opens the GM's big map.
  * The eye shows players the place's own map, never one with labels: such a map has an eye only while players see it.
  * `upTrail` lets a spot show the map of the place it is in; `nameOf` names that place over the pop-up's title.
  * `keyOf` gives the key of the map of a pack place, by its entry id (FX3-6, fx3-6): the pop-up lists it beside the map.
@@ -205,6 +208,7 @@ export function PlaceMapPart({
   onKey,
   town,
   onOpen,
+  drawn: drawnNow = null,
   held = false,
   onRead,
 }: {
@@ -216,6 +220,8 @@ export function PlaceMapPart({
   onRead?: (stands: boolean) => void;
   /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
+  /** The tile of a level that the app draws (#1864), which stands where the level's own picture would; 'wait': not known yet. */
+  drawn?: DrawnTileHere | 'wait' | null;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
@@ -328,10 +334,11 @@ export function PlaceMapPart({
     });
   const { glow, glowClass } = useTapGlow();
 
-  // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file, and the level keeps no grid yet,
-  // or keeps one whose size the pack doesn't give (#2429: the GM changes it there).
-  // Read again with the place's map (`key`); a read that fails counts as no file (the map shows as before).
+  // A level's map file (DM-D #956; frame 82-7): the pack names the level's VTT file, and the level keeps no grid of
+  // it yet, or the level keeps one whose size the pack doesn't give (#2429, #1864: the GM changes it there).
+  // Read again with the place's map (`key`) and once the app keeps its own grid of the level (#1864); a read that fails counts as no file (the map shows as before).
   const gm = isGm(user, campaignId);
+  const drawnGrid = drawnNow && drawnNow !== 'wait' ? drawnNow.gridId : '';
   const [levelRead, setLevelRead] = useState<{ key: string; placeKey: string; file: LevelFile | 'none' | null } | null>(null);
   useEffect(() => {
     if (!gm) return;
@@ -341,28 +348,40 @@ export function PlaceMapPart({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the place, its pack entry and the round
-  }, [db, gm, key]);
+  }, [db, gm, key, drawnGrid]);
   const levelHere = levelRead?.placeKey === placeKey ? levelRead.file : undefined;
-  const levelFile = levelHere && levelHere !== 'none' && (!levelHere.grid || !levelHere.squareFeet) ? levelHere : null;
+  const levelFile = levelHere && levelHere !== 'none' && levelFileShows(levelHere) ? levelHere : null;
 
   // The pack's own picture of the level (#2044); the map above stands in where the pack's files don't hold it.
   const levelPicture = usePackPicture(db, state?.level?.source ?? null, null);
   const level = state?.level && levelPicture.read?.state !== 'missing' ? { ...state.level, read: levelPicture.read } : null;
 
+  // The app's own drawing of the level, unless the place shows the map of a place inside the level. The last one stays
+  // while the next is read, and while the party has left.
+  const [drawnKept, setDrawnKept] = useState(drawnNow === 'wait' ? null : drawnNow);
+  if (drawnNow !== 'wait' && !held && drawnNow !== drawnKept) setDrawnKept(drawnNow);
+  const trail = place.pack && upTrail ? upTrail(place.pack.entryId) : [];
+  const mapFrom = state && state.kind !== 'none' ? (state.from ?? place.pack?.entryId) : undefined;
+  const mapInside = mapFrom !== undefined && !!drawnKept && trail.includes(mapFrom) && trail.indexOf(mapFrom) < trail.indexOf(drawnKept.entryId);
+  const drawn = onOpen && !mapInside ? drawnKept : null;
+  const drawnToRead = drawnNow === 'wait' && !held && !drawn && state !== null && state.kind !== 'added' && !level;
+
   // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
-  const levelToRead = state?.kind === 'wanted' && !level && !tying && gm && levelHere === undefined;
-  const allRead = read?.placeKey === placeKey && !levelToRead;
+  const levelToRead = state?.kind === 'wanted' && !level && !drawn && !tying && gm && levelHere === undefined;
+  const allRead = read?.placeKey === placeKey && !levelToRead && !drawnToRead;
   useLayoutEffect(() => {
-    if (allRead) onRead?.(state !== null && (state.kind !== 'none' || level !== null || levelFile !== null));
+    if (allRead) onRead?.(state !== null && (state.kind !== 'none' || level !== null || drawn !== null || levelFile !== null));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each place read
   }, [allRead, placeKey]);
 
-  if (!state) return null;
+  if (!state || drawnToRead) return null;
   const levelSource: MapSource | null = level && { src: level.read?.state === 'ready' ? level.read.src : null, alt: level.alt, failed: level.read?.state === 'failed' };
   // The numbers that are taps: those of places the page knows by name, as the key lists no others.
   const tappable = (pins: readonly MapPin[] | undefined) => pins?.filter((pin) => !nameOf || nameOf(pin.locationId) !== null);
   const levelMap = (eyeButton?: ReactNode) =>
-    level && levelSource ? (
+    drawn && onOpen ? (
+      <DrawnTile level={drawn} onOpen={onOpen} />
+    ) : level && levelSource ? (
       <>
         <MapTile source={levelSource} onOpen={onOpen ?? (() => setOpen(true))} onRetry={levelPicture.again} opensFailed={!!town} />
         {open && (town ? town({ source: levelSource, place: level.name, eye: eyeButton, pins: tappable(level.pins), onClose: () => setOpen(false), onRetry: levelPicture.again }) : <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onKey={onKeyRow} pins={tappable(level.pins)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />)}
@@ -377,7 +396,7 @@ export function PlaceMapPart({
         {addLevelFile('', null)}
       </>
     );
-  if (state.kind === 'wanted' && level)
+  if (state.kind === 'wanted' && (level || drawn))
     return (
       <>
         {levelMap()}
@@ -783,14 +802,14 @@ export function AddLevelFile({
         file={level.file}
         sending={sending !== null}
         sendingWords={sending ?? undefined}
-        feet={level.grid && <LevelSquareFeet key={level.grid.id} db={db} user={user} campaignId={campaignId} grid={level.grid} onChanged={onChanged} />}
+        feet={level.grid && !level.squareFeet && <LevelSquareFeet key={level.grid.id} db={db} user={user} campaignId={campaignId} grid={level.grid} onChanged={onChanged} />}
         onAdd={() => picker.current?.click()}
       />
       <input
         ref={picker}
         type="file"
         hidden
-        aria-label={`Choose the level's map file: ${level.file}`}
+        aria-label={`Choose the level's map file: ${level.file ?? ''}`}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';

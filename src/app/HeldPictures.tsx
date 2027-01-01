@@ -15,14 +15,14 @@ import { loadRouteIds } from '../modules/expedition/renamedWays.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
 import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, onMapSent, sendIsWrong } from './copySends.ts';
 import { usePlayersCopies, type CopyRead } from './usePlayersCopies.ts';
+import { HELD_RETRY_MS } from './heldRetry.ts';
+
+export { HELD_RETRY_MS };
 
 /** What the copies are made from, read together after the doors went. */
 interface HeldRead extends CopyRead {
   held: { copies: ReadonlySet<string>; since: number };
 }
-
-/** The wait before a held picture that failed is tried again: nobody watches it here, and each try fetches the map. */
-export const HELD_RETRY_MS = 30_000;
 
 const NONE_HELD: HeldRead['held'] = { copies: new Set(), since: 0 };
 

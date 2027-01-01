@@ -221,21 +221,26 @@ export function secretDoorsOn(levelId: string, places: readonly LevelPlace[], ro
 
 /** A level's map file as the GM's place page reads it. */
 export interface LevelFile {
-  /** The file's name, as the pack writes its path's last part ("gull-ground.uvtt"). */
-  file: string;
+  /** The file's name, as the pack writes its path's last part ("gull-ground.uvtt"); null on a level that the app draws
+   *  and whose pack names none (#1864). */
+  file: string | null;
   /** Feet a square from the pack, when it gives one. */
   squareFeet: number | null;
   /** The pack's secret doors on this level. */
   secrets: SquarePoint[];
   /** The pack writes room outlines on this level. */
   rooms: boolean;
-  /** The grid the level keeps (place.addGrid, not undone) and its feet a square; null when it keeps none. */
-  grid: { id: string; feet: number } | null;
+  /** The grid the level keeps (place.addGrid or place.drawGrid, not undone) and its feet a square; null when it keeps
+   *  none. `drawn`: the app's own, so a map file can still be added. */
+  grid: { id: string; feet: number; drawn: boolean } | null;
 }
 
+/** Whether the level's page has the tile: for a map file still to add, or for a map whose size the pack doesn't give. */
+export const levelFileShows = ({ file, grid, squareFeet }: LevelFile): boolean => (file !== null && (!grid || grid.drawn)) || (!!grid && !squareFeet);
+
 /**
- * The level's map file: 'none' when the place is not a level with a `vtt` block, or its level names no file (there is
- * none to add; crosshatch-maps CM1); null when it couldn't be read. The GM's
+ * The level's map file: 'none' when the place is not a level with a `vtt` block, or its level names no file and
+ * keeps no grid (there is nothing to add; crosshatch-maps CM1); null when it couldn't be read. The GM's
  * alone (a place entry, its routes and the level's grid are the GM's to read).
  */
 export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId: string; entryId: string } | null }): Promise<LevelFile | 'none' | null> {
@@ -245,7 +250,7 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    db.from('level_grids').select('id, feet').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
+    db.from('level_grids').select('id, feet, asset_id').eq('place_id', place.id).eq('replaced', false).eq('undone', false).limit(1),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || grids.error) return null;
   const now = idNow(locations);
@@ -254,18 +259,18 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
   const levelId = now(entryId);
   const own = locations.find((row) => row.packEntryId === levelId && row.packId === packId);
   const level = own ? readLevelMap(own.data) : null;
-  if (!own || !level?.file) return 'none';
+  if (!own || !level || (!level.file && !kept)) return 'none';
   const places = locations.map((row) => ({
     id: row.packEntryId,
     parentId: now(row.data.parentId),
     vtt: readLevelMap(row.data) !== null,
   }));
   return {
-    file: level.file.split('/').pop() || level.file,
+    file: level.file ? level.file.split('/').pop() || level.file : null,
     squareFeet: level.squareFeet,
     secrets: secretDoorsOn(own.packEntryId, places, keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now))),
     rooms: level.rooms.length > 0,
-    grid: kept ? { id: String(kept.id), feet: Number(kept.feet) } : null,
+    grid: kept ? { id: String(kept.id), feet: Number(kept.feet), drawn: kept.asset_id === null } : null,
   };
 }
 

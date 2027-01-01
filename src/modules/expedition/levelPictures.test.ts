@@ -86,6 +86,17 @@ describe('where each side’s picture comes from (#2044)', () => {
     expect(levelSources('pack-gull', { playersPicture: BLANK }, false)).toEqual({ gm: blank, players: blank });
   });
 
+  // Purpose (#1864): a level whose squares are complete is drawn for a side with no picture of its own; a picture of the
+  // pack still wins, and so does the map file that the campaign keeps, whose squares need not be the pack's.
+  it('gives the app’s drawing where the squares are complete and there is no picture', () => {
+    const drawing = { from: 'drawing' };
+    expect(levelSources('pack-gull', {}, false, true)).toEqual({ gm: drawing, players: drawing });
+    expect(levelSources('pack-gull', { file: FILE }, false, true)).toEqual({ gm: drawing, players: drawing });
+    expect(levelSources('pack-gull', { gmPicture: LABELS }, false, true).players).toEqual(drawing);
+    expect(levelSources('pack-gull', { playersPicture: BLANK }, false, true)).toEqual({ gm: blank, players: blank });
+    expect(levelSources('pack-gull', { file: FILE }, true, true)).toEqual({ gm: kept, players: kept });
+  });
+
   // Purpose: a copy is made again when the picture, or only its rectangle, changes, and not for anything else.
   it('has a key that changes with the picture and its rectangle', () => {
     const key = (playersPicture: unknown) => sourceKey(levelSources('pack-gull', { playersPicture }, true).players);

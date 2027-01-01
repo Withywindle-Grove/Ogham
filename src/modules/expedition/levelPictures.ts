@@ -6,8 +6,7 @@
 // (scripts/pack-level-pictures.mjs). A place entry is the GM's, so the GM's device asks, also for the copy it makes for
 // the players.
 //
-// `levelSources` turns that into where the app takes each side's picture from now (#2044). The app draws no level by itself
-// yet (#1864): until it does, a level that players would get the app's drawing of gives them no picture.
+// `levelSources` turns that into where the app takes each side's picture from now (#2044, #1864).
 import { packPicturePath } from '../../core/files.ts';
 
 /** A rectangle on a picture, each side a percentage of the picture from 0 (left, top) to 100. */
@@ -71,9 +70,9 @@ export function levelGrounds(vtt: unknown, complete: boolean): { gm: LevelGround
 /**
  * Where one side's picture of a level comes from: the pack's own picture (`path` in the pack's files, and the part of it
  * the squares cover; `labelled`: it is the one with the names of the rooms), the picture kept with the level's grid (its
- * map file's), or nowhere.
+ * map file's), the app's own drawing, or nowhere.
  */
-export type LevelSource = { from: 'pack'; path: string; part: PictureGrid; labelled: boolean } | { from: 'kept' } | { from: 'nothing' };
+export type LevelSource = { from: 'pack'; path: string; part: PictureGrid; labelled: boolean } | { from: 'kept' } | { from: 'drawing' } | { from: 'nothing' };
 
 /** Both sides' pictures of a level. */
 export interface LevelSources {
@@ -84,15 +83,17 @@ export interface LevelSources {
 /** A level whose pack names no picture: both sides have the one kept with its grid. */
 export const KEPT_SOURCES: LevelSources = { gm: { from: 'kept' }, players: { from: 'kept' } };
 
-/** Where both sides' pictures of a level come from. `kept`: the campaign holds a picture of the level itself. */
-export function levelSources(packId: string, vtt: unknown, kept: boolean): LevelSources {
+/** Where both sides' pictures of a level come from. `kept`: the campaign holds a picture of the level itself. `complete`:
+ *  the level has a grid made from the pack's squares, so the app draws it. A level that keeps its map file's grid is not
+ *  drawn, whatever its pack says: that choice is #1866's. */
+export function levelSources(packId: string, vtt: unknown, kept: boolean, complete = false): LevelSources {
   const block = isObject(vtt) ? vtt : {};
   // The picture kept stands for the file's, also where an Update of the pack no longer names the file.
-  const { gm, players } = levelGrounds({ ...block, file: kept ? words(block.file) || 'kept' : undefined }, false);
+  const { gm, players } = levelGrounds({ ...block, file: kept ? words(block.file) || 'kept' : undefined }, complete && !kept);
   const labelled = readLevelPicture(block.gmPicture)?.image;
   const source = (ground: LevelGround): LevelSource => {
     if (ground.from === 'picture') return { from: 'pack', path: packPicturePath(packId, ground.picture.image), part: ground.picture.grid, labelled: ground.picture.image === labelled };
-    return { from: ground.from === 'file' ? 'kept' : 'nothing' };
+    return { from: ground.from === 'file' ? 'kept' : ground.from };
   };
   return { gm: source(gm), players: source(players) };
 }

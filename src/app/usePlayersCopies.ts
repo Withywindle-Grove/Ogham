@@ -40,7 +40,8 @@ function fogColour(): string | null {
  * replaced by the kept one (hard rule 5).
  */
 export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound, rooms, source) => {
-  if (source.from === 'nothing') return 'none';
+  // A level that the app draws has no picture to paint: its players' drawing goes another way (#1865).
+  if (source.from === 'nothing' || source.from === 'drawing') return 'none';
   const fill = fogColour();
   if (source.from === 'pack') {
     const blank = await readPackPicture(db, source.path);

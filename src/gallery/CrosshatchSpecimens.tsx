@@ -1,10 +1,10 @@
 // The maps the app draws (crosshatch-maps CM2, #1861; page 98) in the component gallery and on the layout page
-// (`layout.html?crosshatch=…`, src/testing/layoutHarness.tsx), on invented levels (crosshatchLevels.ts). No screen draws
-// one yet: the GM's map is #1864, the players' #1865. The app will open them in the dungeon map's own frame, which has no
-// doors, numbers or marker of this part's making.
+// (`layout.html?crosshatch=…`, src/testing/layoutHarness.tsx), on invented levels (crosshatchLevels.ts): the drawing
+// alone. The GM's dungeon map opens it in its own frame, with its doors, numbers and marker (#1864); the players' is #1865.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import type { LevelDrawing } from '../modules/expedition/levelDrawing.ts';
-import { CrosshatchMap, type CrosshatchViewer } from '../ui/CrosshatchMap.tsx';
+import type { CrosshatchViewer } from '../modules/expedition/drawnViews.ts';
+import { CrosshatchMap } from '../ui/CrosshatchMap.tsx';
 import { CELLAR, CELLAR_ROOM_2, CELLAR_START, CELLAR_WHOLE, HUNDRED, ONE_ROOM, THREE_WAYS } from './crosshatchLevels.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;

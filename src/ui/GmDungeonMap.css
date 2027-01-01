@@ -201,15 +201,29 @@
   min-block-size: 0;
 }
 
-/* What scrolls keeps room at its edge for an eye's glow. */
-.gm-map__key,
+/* What scrolls keeps room at its edge for an eye's glow, and the key for its tile's shadow. */
 .gm-map__scroll {
   margin-inline-end: calc(-1 * var(--space-2));
   padding-inline-end: var(--space-2);
 }
 
+.gm-map__key {
+  margin-inline: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+
+/* The key is one raised tile (approved 29 Dec 2026). */
+.gm-map__key .place-rows {
+  padding: var(--space-1) var(--space-3);
+}
+
 .gm-map__key .place-row {
   padding: var(--space-1) 0;
+  font-size: var(--text-weather-line);
+}
+
+.gm-map__key .place-rows > :last-child > .place-row {
+  border-block-end: 0;
 }
 
 .gm-map__eye {
@@ -228,7 +242,7 @@
   min-block-size: var(--tap-step);
   color: var(--ink);
   font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-size: var(--text-weather-line);
 }
 
 /* Familiar ground: the words, their ⓘ, and the switch at the right, under Players' view's own. */
@@ -238,7 +252,7 @@
   min-block-size: var(--tap-step);
   color: var(--ink);
   font-family: var(--font-heading);
-  font-size: var(--text-20);
+  font-size: var(--text-weather-line);
 }
 
 .gm-map__familiar > .switch {
@@ -295,9 +309,10 @@
 .gm-map__acts > button {
   flex: 1 0 calc(50% - var(--space-1));
   max-inline-size: 100%;
-  min-block-size: var(--tap-step);
+  min-block-size: var(--tap-hp);
   align-self: stretch;
   padding-inline: var(--space-3);
+  font-size: var(--text-weather-line);
 }
 
 .gm-map__acts > button:only-child {
@@ -375,6 +390,7 @@
 
   .gm-map__key {
     flex: none;
+    padding-block-start: var(--space-2);
     overflow: visible;
   }
 

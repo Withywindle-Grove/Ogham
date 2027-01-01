@@ -11,7 +11,7 @@ import type { SquarePoint } from '../modules/expedition/vttReader.ts';
 type Rect = [number, number, number, number];
 type Runs = readonly SquareRun[];
 
-interface Written {
+export interface Written {
   vtt: Record<string, unknown> & { columns: number; rows: number };
   secrets?: SquarePoint[];
   ways?: WayOnLevel[];
@@ -37,7 +37,7 @@ function level({ vtt, secrets = [], ways = [] }: Written) {
 }
 
 /** Page 98's cellar: six rooms, room 5 behind a secret door, room 4 a cave, room 6 a round room with a well. */
-const CELLAR_WRITTEN = {
+export const CELLAR_WRITTEN = {
   vtt: {
     columns: 24,
     rows: 16,
@@ -94,10 +94,11 @@ export const CELLAR_ROOM_2: Runs = [...CELLAR_START, ...rect([11, 6, 12, 10]), .
 export const CELLAR_WHOLE: Runs = [...CELLAR_ROOM_2, [14, 10, 2], [15, 3, 3], ...rect([18, 1, 22, 5]), ...rect([20, 5, 21, 8]), ...rect([16, 8, 23, 13]), [8, 11, 1], ...rect([7, 12, 11, 16])];
 
 /** One small room, with nothing else. */
-export const ONE_ROOM = level({ vtt: { columns: 6, rows: 5, rooms: [{ key: '1', squares: [[1, 1, 5, 4]] }], doors: [] } });
+export const ONE_ROOM_WRITTEN = { vtt: { columns: 6, rows: 5, rooms: [{ key: '1', squares: [[1, 1, 5, 4]] }], doors: [] } } satisfies Written;
+export const ONE_ROOM = level(ONE_ROOM_WRITTEN);
 
 /** A cave with three ways in, one of them two squares wide, and a round room with a wide way in. */
-export const THREE_WAYS = level({
+export const THREE_WAYS_WRITTEN = {
   vtt: {
     columns: 20,
     rows: 12,
@@ -118,12 +119,13 @@ export const THREE_WAYS = level({
     ],
     features: [{ kind: 'pillar', squares: [7, 6, 8, 7], seen: true }, { kind: 'pit', at: [16.5, 5.5], seen: true }],
   },
-});
+} satisfies Written;
+export const THREE_WAYS = level(THREE_WAYS_WRITTEN);
 
 /** The largest level the grid allows in practice: 100 by 100 squares, a hundred rooms, corridors both ways. */
-export const HUNDRED = () => {
+export const hundredWritten = (): Written => {
   const tens = Array.from({ length: 10 }, (_, i) => i * 10);
-  return level({
+  return {
     vtt: {
       columns: 100,
       rows: 100,
@@ -131,5 +133,6 @@ export const HUNDRED = () => {
       corridors: tens.flatMap((y) => tens.flatMap((x): Rect[] => [...(x < 90 ? [[x + 7, y + 3, x + 11, y + 4] as Rect] : []), ...(y < 90 ? [[x + 3, y + 6, x + 4, y + 11] as Rect] : [])])),
       doors: tens.flatMap((y) => tens.flatMap((x) => [...(x < 90 ? [{ x: x + 7, y: y + 3.5 }, { x: x + 11, y: y + 3.5 }] : []), ...(y < 90 ? [{ x: x + 3.5, y: y + 6 }, { x: x + 3.5, y: y + 11 }] : [])])),
     },
-  });
+  };
 };
+export const HUNDRED = () => level(hundredWritten());

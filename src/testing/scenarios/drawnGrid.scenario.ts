@@ -8,6 +8,8 @@ import { loadLevelForPlayers, revealGrid, type GridWall } from '../../modules/ex
 import { revealWay } from '../../modules/expedition/dungeonTurn.ts';
 import { readLevelMap } from '../../modules/expedition/levelMap.ts';
 import { packGrid, type PackGrid } from '../../modules/expedition/packGrid.ts';
+import { readablePlaceEntry } from '../../modules/expedition/placeFromPack.ts';
+import { loadPackPlaceEntry } from '../../modules/expedition/placePlay.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, ROAD, sendTies, STORE_DOOR, STORE_WAY, tower, upright, walkIn, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
@@ -85,7 +87,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "the GM's map reads a drawn grid with no picture for either side, and a map file's with its own",
+    says: "the GM's map reads a drawn grid with the app's drawing for both sides, and a map file's with its own picture",
     mirrors,
     async run(ctx) {
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
@@ -95,9 +97,28 @@ export const scenarios: Scenario[] = [
         return { picture: grid?.assetId === null ? 'none' : typeof grid?.assetId, pictures };
       };
       await draw(ctx, t);
-      expect(await ground(), `drawn (${ctx.side})`).toEqual({ picture: 'none', pictures: { gm: { from: 'nothing' }, players: { from: 'nothing' } } });
+      expect(await ground(), `drawn (${ctx.side})`).toEqual({ picture: 'none', pictures: { gm: { from: 'drawing' }, players: { from: 'drawing' } } });
       await keepMap(ctx, t, [STORE_DOOR]);
       expect(await ground(), `the file's (${ctx.side})`).toEqual({ picture: 'string', pictures: { gm: { from: 'kept' }, players: { from: 'kept' } } });
+    },
+  },
+  {
+    says: 'a level nobody has been to gets its place with its grid, once, with no line of the log and nothing for the players',
+    mirrors: { ...mirrors, rule: `public.draw_level_grid in ${MIGRATION}, in one request with public.make_place_from_pack` },
+    async run(ctx) {
+      const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
+      const whole = await ctx.read('gm', (db) => loadPackPlaceEntry(db, t.packId, 'gt-cellar'));
+      const entry = readablePlaceEntry(whole!);
+      const first = await ctx.as('gm', drawLevelGrid, { campaignId: t.campaign.id, entry, ...GROUND });
+      expect((await ctx.as('gm', drawLevelGrid, { campaignId: t.campaign.id, entry, ...GROUND })).id, `asked again (${ctx.side})`).toBe(first.id);
+      const cellars = await ctx.stored('places', { campaign_id: t.campaign.id, pack_entry_id: 'gt-cellar' });
+      expect(cellars, ctx.side).toHaveLength(1);
+      expect(await ctx.stored('level_grids', { place_id: cellars[0]!.id }), ctx.side).toMatchObject([{ id: first.id, asset_id: null }]);
+      const lines = await ctx.read('gm', (db) => loadLog(db, t.campaign.id));
+      expect(lines?.events.filter((e) => e.targetId === cellars[0]!.id || e.targetId === first.id), ctx.side).toEqual([]);
+      const seen = await ctx.read('playerA', async (db) => (await db.from('places').select('id').eq('campaign_id', t.campaign.id)).data ?? []);
+      expect(seen, `a player's places (${ctx.side})`).toEqual([]);
+      expect(await ctx.read('playerA', (db) => loadLevelForPlayers(db, first.id)), `a player's level (${ctx.side})`).toBeNull();
     },
   },
   {

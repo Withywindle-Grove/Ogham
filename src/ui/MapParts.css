@@ -380,6 +380,11 @@
   font-size: var(--text-20);
 }
 
+/* Under the level's own tile, the column's gap is enough. */
+.map-tile + .level-file {
+  margin-block-start: 0;
+}
+
 .level-file .square-feet {
   margin-block: var(--space-2);
 }

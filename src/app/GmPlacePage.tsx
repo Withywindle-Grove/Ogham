@@ -441,7 +441,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const here = coming || shownBefore.reading ? null : meetable;
   const inDungeon = dungeon !== null && !between && inTheDark;
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
-  const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
+  const { opens: bigHere, doorsSent, tile: drawnTile } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId, { group, regionalTables, mayDraw: !campaign.retiredAt });
   const [bigOpen, setBigOpen] = useState(false);
   // Travel's list, read ahead of the tap (#2314), where Travel opens the list and not the big map.
   const travel = useTravelAhead({ db, userId: user.id, campaignId: campaign.id, expeditionId, placeId: visited && place?.pack && !bigHere ? place.id : null, entries: cardLines?.read ?? null });
@@ -481,7 +481,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // is in. While a move is saved, the last place's map keeps its room (#2345).
   const mapRoom = useMapRoom(place, coming ? 'wait' : !place?.pack || packPlaces ? 'read' : packPlacesTried ? 'never' : 'wait');
   const mapPart = mapRoom.maps.map(({ place: at, held }) => (
-    <PlaceMapPart key={at.id} db={db} user={user} campaignId={campaign.id} place={at} held={held} onRead={() => mapRoom.onRead(at)} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} onKey={readFromKey} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
+    <PlaceMapPart key={at.id} db={db} user={user} campaignId={campaign.id} place={at} held={held} onRead={() => mapRoom.onRead(at)} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} onKey={readFromKey} drawn={at.id === place?.id ? drawnTile : 'wait'} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
   ));
 
   const spotsCard = spots.length > 0 && (
@@ -536,7 +536,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // After a move onto a dungeon level with a grid, the marker stands at the room's number (#960; 82-9).
   const markRoom = (p: PickedPlace) => {
     const pack = p.kind === 'pack' ? { packId: p.place.packId, entryId: p.place.entryId } : p.kind === 'place' ? p.place.pack : null;
-    return pack ? markAtRoom(db, user, campaign.id, group, pack) : Promise.resolve(null);
+    return pack ? markAtRoom(db, user, campaign.id, group, pack, regionalTables) : Promise.resolve(null);
   };
 
   // Reading ahead (97-G37, as #2387 changed it; mbm-2 to mbm-4): the way back, and Relocate, the GM's quickest way to put
