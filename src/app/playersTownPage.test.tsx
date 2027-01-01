@@ -24,6 +24,7 @@ import { forgetPackPlaces, setPlace, toPlace } from '../modules/expedition/place
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { goOnline } from '../testing/goOnline.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { showInTown } from '../testing/showInTown.ts';
 import { Root } from './App.tsx';
@@ -351,10 +352,10 @@ describe('a player’s page of a town', () => {
     await openAs('sam');
     const mark = () => page()!.querySelector('.offline-mark');
     expect(mark()).toBeNull();
-    act(() => void window.dispatchEvent(new Event('offline')));
+    act(() => goOnline(false));
     expect(mark()?.textContent).toContain('Offline');
     expect(within(page()!).getByText(/Mud streets/)).toBeTruthy();
-    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => goOnline(true));
     expect(mark()).toBeNull();
   });
 });
