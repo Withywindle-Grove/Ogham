@@ -5,18 +5,20 @@
 // reading order (B19). A choice is not a group: it is the row of choices (`ButtonRow`). One choice still stands on this
 // group's track, the six types of Make an item, until its own drawing (prt-9; `rowsOfThree`).
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { onFonts, wordWidths } from './wordWidths.ts';
 import './ButtonGroup.css';
 
 /**
  * Whether the group stands as the list: a button whose words overflow it turns the row into the list. Measured after
- * each draw, on a resize and once the webfonts are in. The list goes back to the row only when the group gets wider
- * than where it gave up, or its words change (so the two never flip each other).
+ * each draw, on a resize and after each load of a webfont. The list goes back to the row only when the group gets wider
+ * than where it gave up, its words change, or a webfont changes how wide they are drawn (so the two never flip each
+ * other).
  */
 function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
   const ref = useRef<HTMLDivElement>(null);
   const [list, setList] = useState(false);
-  // Where the row gave up: its width, its words and whether the webfonts were still loading.
-  const gaveUp = useRef<{ width: number; words: string; loading: boolean } | null>(null);
+  // Where the row gave up: its width and its words; and how wide the list then drew them, read once the list stands.
+  const gaveUp = useRef<{ width: number; words: string; drawn?: string } | null>(null);
   const measure = useRef(() => {});
   // After every draw (the words may have changed): the measure as this draw sees it, then the measure.
   useLayoutEffect(() => {
@@ -30,12 +32,12 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
         if (!at || at.words !== words || width > at.width + 0.5) {
           gaveUp.current = null;
           setList(false);
-        }
+        } else at.drawn ??= wordWidths(el.children);
         return;
       }
       // A word overflows by a whole pixel or more: WebKit rounds the two widths apart by one where a word fits.
       if ([...el.children].some((b) => b.scrollWidth > b.clientWidth + 1)) {
-        gaveUp.current = { width, words, loading: typeof document !== 'undefined' && document.fonts?.status === 'loading' };
+        gaveUp.current = { width, words };
         setList(true);
       }
     };
@@ -55,14 +57,18 @@ function useGroupList(): [RefObject<HTMLDivElement | null>, boolean] {
           })
         : null;
     size?.observe(el);
-    // A list chosen while a fallback font's wider words were drawn tries the row again once the webfonts are in.
-    void (typeof document !== 'undefined' ? document.fonts?.ready : undefined)?.then(() => {
+    // A webfont that came in after the measure: a list whose words it draws at another width tries the row again. The
+    // browser can say "loaded" before it has asked for a font, so the widths tell, not the fonts' state (#2770).
+    const fontsDone = onFonts(() => {
       if (!open) return;
-      if (gaveUp.current?.loading) gaveUp.current = { ...gaveUp.current, width: -1 };
+      const at = gaveUp.current;
+      // A list that is not drawn (a hidden tab) has no widths to compare.
+      if (at?.drawn !== undefined && el.clientWidth > 0 && wordWidths(el.children) !== at.drawn) at.width = -1;
       measure.current();
     });
     return () => {
       open = false;
+      fontsDone();
       cancelAnimationFrame(frame);
       size?.disconnect();
     };

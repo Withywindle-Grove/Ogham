@@ -5,7 +5,8 @@
 //   * an icon stands beside its word, on the same line, never over it;
 //   * a count stands outside the group, after it, and overlaps no button;
 //   * no button's words are cut; on a phone, words that don't fit one row turn the group into the list, one button
-//     under another, the row's whole width, in reading order.
+//     under another, the row's whole width, in reading order;
+//   * a font that comes late does not leave a group in the list when its words fit the row.
 // The whole gallery's pictures and accessibility checks are gallery.spec.ts's.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -19,6 +20,43 @@ const boxes = async (page: Page, caption: string) => {
   await expect(group).toBeVisible();
   return Promise.all((await group.locator('button').all()).map(async (b) => (await b.boundingBox())!));
 };
+
+// Purpose: the order in which the fonts come does not choose the shape (#2770). Each group is first drawn in a wide
+// stand-in font; once the real font is in, a group is the list only where its words do not fit its row.
+test.describe('the button group when the font comes late (phone)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  // The two faces that the groups' words are drawn in, `size` times as wide. The last faces added are the ones drawn.
+  const faces = (as: string, size: string) =>
+    [
+      ['EB Garamond', 600, 'eb-garamond/files/eb-garamond-latin-600-normal'],
+      ['Bitter', 700, 'bitter/files/bitter-latin-700-normal'],
+    ]
+      .map(([family, weight, file]) => `@font-face { font-family: '${family}'; font-weight: ${weight}; src: url('/node_modules/@fontsource/${file}.woff2?${as}'); size-adjust: ${size}; }`)
+      .join('\n');
+
+  test('a group that gave up on its row in the stand-in font tries it again in the real one', async ({ page }) => {
+    await page.goto('/gallery.html?theme=light');
+    const first = specimen(page, 'G2: three small buttons, one height, equal widths').locator('.button-group');
+    await expect(first).not.toHaveClass(/button-group--list/);
+    await page.addStyleTag({ content: faces('stand-in', '200%') });
+    await expect(first).toHaveClass(/button-group--list/);
+    await page.addStyleTag({ content: faces('late', '100%') });
+    // Every group whose shape is not the one its words ask for, in the font that is drawn now.
+    const wrong = () =>
+      page.locator('.button-group').evaluateAll((all) =>
+        all.flatMap((group) => {
+          const listed = group.classList.contains('button-group--list');
+          group.classList.remove('button-group--list');
+          const cut = [...group.children].some((button) => button.scrollWidth > button.clientWidth + 1);
+          group.classList.toggle('button-group--list', listed);
+          return listed === cut ? [] : [`${group.textContent}: ${listed ? 'list' : 'row'}`];
+        }),
+      );
+    await expect(first).not.toHaveClass(/button-group--list/);
+    await expect.poll(wrong).toEqual([]);
+  });
+});
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },

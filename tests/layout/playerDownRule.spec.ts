@@ -95,6 +95,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose 3.
       test('a long rule, no words, and larger text', async ({ page }) => {
+        test.slow(); // the app opens three times, with three axe checks: over 30 s on a slow GitHub machine
         await openPage(page, 'p1=messy&down=long&away=long', 'gm');
         await ring(page).click();
         await expect(rule(page)).toContainText('pp. 52–999');

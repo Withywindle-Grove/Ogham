@@ -2,9 +2,8 @@
 // character's list, and what a change of list puts back. Every class, list and spell is invented.
 import { describe, expect, it } from 'vitest';
 import { classAsCast, characterListId, listChangeWords, listChoicesOf, listTapped, pickedListOf, withSpellList } from './spellListPick.ts';
-import { firstSpellsPlan, firstSpellsProblem, firstSpellsHint, cleanPicks, picksFromBook, NO_PICKS, type SpellEntry } from './firstSpells.ts';
+import { classSpellList, firstSpellsPlan, firstSpellsProblem, firstSpellsHint, cleanPicks, picksFromBook, NO_PICKS, type SpellEntry } from './firstSpells.ts';
 import { magicOf } from './magic.ts';
-import { spellListOf } from './playState.ts';
 
 const spell = (id: string, name: string, lists: Record<string, number>): SpellEntry => ({ packEntryId: id, name, data: { lists } });
 const SPELLS = [
@@ -57,13 +56,14 @@ describe("the one reader of a character's list (cl-4)", () => {
     expect(magic.tabs.map((t) => t.id)).not.toContain('list:lamp-lore');
   });
 
-  it('Prepare and the play state read the picked list’s spells by level', () => {
-    const cast = classAsCast(caller(), withSpellList({}, 'lamp-lore'))!;
-    expect(spellListOf(cast.data, LISTS, SPELLS).size).toBe(0); // the lists here keep their spells on each spell
+  it('Prepare’s reader gives the picked list’s spells by level, whichever way the pack names them', () => {
+    const read = (creation: Record<string, unknown>, lists: SpellEntry[]) => classSpellList('fen-caller', (classAsCast(caller(), creation)!.data.spellcasting as { listId: string }).listId, lists, SPELLS);
+    const picked = withSpellList({}, 'lamp-lore');
+    expect([...read(picked, LISTS)]).toEqual([[1, ['glimmer', 'smoke']], [2, ['ember']]]); // the lists here keep their spells on each spell
     const withLevels = LISTS.map((l) => ({ ...l, data: { ...l.data, levels: l.packEntryId === 'lamp-lore' ? [{ level: 1, spells: ['glimmer', 'smoke'] }] : [{ level: 1, spells: ['mend-net'] }] } }));
-    expect(spellListOf(cast.data, withLevels, SPELLS).get(1)).toEqual(['glimmer', 'smoke']);
+    expect(read(picked, withLevels).get(1)).toEqual(['glimmer', 'smoke']);
     // Nothing picked: no list to read.
-    expect(spellListOf(classAsCast(caller(), {})!.data, withLevels, SPELLS).size).toBe(0);
+    expect(read({}, withLevels).size).toBe(0);
   });
 });
 

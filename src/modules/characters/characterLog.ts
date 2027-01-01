@@ -8,7 +8,7 @@ import { castOn } from '../expedition/castLog.ts';
 import { readSource, sameSource } from './hpParts.ts';
 import type { PinKind } from './playState.ts';
 
-/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
+/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin". */
 export const ALLOWED_PREFIX = 'Allowed: ';
 
 // Finds seen: the character's own line, by name (never the player's).
