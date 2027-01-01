@@ -90,6 +90,7 @@ import { addKindredPowers } from './layoutKindredPowers.ts';
 import { addPowers } from './layoutPowers.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addLevelLists, addMagicLists } from './layoutSpellLists.ts';
+import { addPatronPick } from './layoutPatronPick.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -869,6 +870,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         // The patron's page (#2136), with &patronPage=1, long or empty too: layoutPatronPage.ts.
         const patronPageFlag = new URLSearchParams(window.location.search).get('patronPage');
         if (patronPageFlag) addPatronPage(world, patronPageFlag, wrenRow);
+        // A circle still to pick in play (#2681; page 123), with &circle=1 or long too: layoutPatronPick.ts.
+        const circleFlag = new URLSearchParams(window.location.search).get('circle');
+        if (circleFlag) addPatronPick(world, circleFlag, wrenRow);
       }
       world.tables.library_entries.push({ id: 'entry-fen-glow-tab', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', warnAt: 1 } });
       const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);

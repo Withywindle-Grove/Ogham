@@ -38,6 +38,7 @@ import {
   type CampaignSetting,
 } from "../modules/library/settingInPlay.ts";
 import { characterFigures } from "./fromSetting.ts";
+import { replacedSpells } from "./patronGarb.ts";
 import "./NightRest.css";
 
 /** One character as the rest prompt reads them: who (for the commands), their name, and the rest's facts. */
@@ -90,6 +91,8 @@ export async function loadRestCharacters(
           // nothing of a lost book (#2204).
           limits: {
             cut: standingCut(a.standing),
+            // The spells the patron replaced are ready until this rest (pcp-6).
+            ...(setting ? { replaced: replacedSpells(setting, a) } : {}),
             ...(casting?.type === "book"
               ? { lost: lostBooksOf(a.spellBooks, spells).lost }
               : {}),

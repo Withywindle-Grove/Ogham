@@ -3,6 +3,7 @@ import type { LogEntry } from '../core/events.ts';
 import type { UndoKinds } from '../core/commands.ts';
 import { mayUndo, undoOffered } from '../core/undo.ts';
 import { takeBackAdded } from '../modules/inventory/addedNotes.ts';
+import { patronPickOf, undoPickPatron } from '../modules/characters/patronPick.ts';
 import { runOfEntry } from '../modules/expedition/activityPlay.ts';
 
 /**
@@ -16,10 +17,11 @@ const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm', 'character
  * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
  * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167). What
  * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is. The starting coin
- * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back. A company's
+ * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back. A pick
+ * in play taken back (#2681): one picks again. A company's
  * invitation answered or taken back, and a message read, stay so.
  */
-const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', takeBackAdded.name, 'company.answer', 'company.cancel', 'message.read']);
+const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', undoPickPatron.name, takeBackAdded.name, 'company.answer', 'company.cancel', 'message.read']);
 
 /**
  * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
@@ -91,4 +93,4 @@ export const logOffersUndo = (entry: LogEntry, viewer: { gm: boolean; userId: st
   !NO_UNDO.has(entry.main.type) &&
   !undoStartsReminder(entry) &&
   !undoStays(entry) &&
-  (mayUndo(entry.main.type, entry.events, kinds) || activityRunOf(entry) !== null);
+  (mayUndo(entry.main.type, entry.events, kinds) || activityRunOf(entry) !== null || patronPickOf(entry) !== null);

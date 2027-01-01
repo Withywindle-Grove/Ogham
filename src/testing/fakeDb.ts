@@ -40,6 +40,7 @@ import { playerRemoval } from './fakeDb/removePlayer.ts';
 import { startingCoin } from './fakeDb/startingCoin.ts';
 import { characterSwitchReadable, characterSwitchRpcs, characterSwitchUndoRefusal, endSwitchOfCharacter, switchAtTripEnd, switchGivenBack, switchRefusedOnTrip, type ChangeSwitchRow } from './fakeDb/characterSwitches.ts';
 import { entryInPlay, entryByOldId } from './fakeDb/entriesInPlay.ts';
+import { patronPickIn } from './fakeDb/patronPick.ts';
 import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
@@ -1941,6 +1942,20 @@ export function createFakeDb(): FakeWorld {
 
   /** An item line as the database's last trigger leaves it (#2157): src/testing/fakeDb/lineWords.ts. */
   const storedLine = (row: Row, was: Row | null): Row => lineWords(row, was, tables, itemOpenIn);
+  /** A free line of one of this library entry on a character: a garb item, as a level or a pick in play brings it. */
+  const garbLine = (entry: Row, campaign: unknown, actor: unknown): Row => {
+    const data = (entry.data ?? {}) as Row;
+    const line: Row = {
+      id: newId('line'), campaign_id: campaign, location_id: null, actor_id: actor, library_entry_id: entry.id, name: String(entry.name),
+      category: typeof data.category === 'string' ? data.category : '', weight_coin: typeof data.weightCoin === 'number' ? data.weightCoin : null, slots: typeof data.slots === 'number' ? data.slots : null,
+      stack: Math.max(1, Number(data.stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: data,
+      source_pack_id: entry.pack_id, source_entry_id: entry.pack_entry_id, charges_left: null, charges_hidden: false, charges_used: 0,
+      spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
+      created_at: new Date().toISOString(), version: 1,
+    };
+    Object.assign(line, storedLine(line, null));
+    return line;
+  };
 
   // Like the database (supabase/migrations/…_m5_clock.sql): the clock, sessions and expeditions, the GM's alone.
   // A save from an old copy is refused; the same request sent again changes nothing.
@@ -7059,16 +7074,7 @@ export function createFakeDb(): FakeWorld {
       tables.level_ups.push(row);
       log('level_ups', null, structuredClone(row), tag);
       for (const entry of garbEntries as Row[]) {
-        const data = (entry.data ?? {}) as Row;
-        const line: Row = {
-          id: newId('line'), campaign_id: campaign, location_id: null, actor_id: actor, library_entry_id: entry.id, name: String(entry.name),
-          category: typeof data.category === 'string' ? data.category : '', weight_coin: typeof data.weightCoin === 'number' ? data.weightCoin : null, slots: typeof data.slots === 'number' ? data.slots : null,
-          stack: Math.max(1, Number(data.stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: data,
-          source_pack_id: entry.pack_id, source_entry_id: entry.pack_entry_id, charges_left: null, charges_hidden: false, charges_used: 0,
-          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
-          created_at: new Date().toISOString(), version: 1,
-        };
-        Object.assign(line, storedLine(line, null));
+        const line = garbLine(entry, campaign, actor);
         tables.inventory_lines.push(line);
         log('inventory_lines', null, structuredClone(line), tag);
       }
@@ -7076,6 +7082,8 @@ export function createFakeDb(): FakeWorld {
       if (trained) trained.state = 'done';
       return copy(row);
     },
+    // character.pickPatron and its Undo (#2681; fakeDb/patronPick.ts).
+    ...patronPickIn({ tables, me, isGm: isGmOf, isMember: isMemberOf, repeated, log, garbLine }),
     // Like public.roll_earlier_level (#2569, …_level_2569_earlier_rolls.sql; level.rollEarlier): the owner or the GM keeps
     // the roll of a level taken before, a miss too, while that level still owes one. A repeat gives back its row. Which
     // levels owe one is the app's own reader (`levelsOwed`); the real database's is held to the same cases by its test.

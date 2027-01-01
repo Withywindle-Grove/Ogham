@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: patrons under the optional rule (#2681)
-absorbed-into: none yet; `docs/05-features.md` (Patron) and `docs/06-screens-and-design.md` change with the build
+absorbed-into: `docs/05-features.md` (Creation, A patron picked in play), `docs/06-screens-and-design.md` (Components, Patron page, in play)
 supersedes: pt-14 (`dec-patrons-2026-11-12.md`)
 ---
 
