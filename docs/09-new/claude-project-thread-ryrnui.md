@@ -1,0 +1,1 @@
+- 2027-01-01 — [expedition] After an encounter in a camp's night, the GM marks Slept well or Slept badly also for one whose sleep needs no roll (csw-1 to csw-6; #2793; Francis, card, 16:17 UTC: "Yes, as drawn") — without a mark such a character gets no spells back at Next day; only the GM has the buttons, because the night check is hidden from players; page 125.
