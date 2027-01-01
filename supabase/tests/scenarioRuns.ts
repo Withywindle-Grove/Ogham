@@ -1,18 +1,17 @@
-// What the two files that run the shared scenarios on the real database have in common (scenarios.test.ts, and the town's in
-// town-scenarios.test.ts): one test world a file (its GM, Player A, Player B, outsider and newcomer, each with their own
-// signed-in client); each scenario makes its own campaign through the builder, whose rows the secret key writes (so the
-// default rows are proved a shape the database takes). Two files, because the database job splits its tests by file, and one
-// file of every scenario took nearly all of a part's 30 minutes. TEST project or a local stack only.
+// What the four files that run the shared scenarios on the real database have in common
+// (src/testing/scenarios/databaseFiles.ts names them and says why there are four): one test world a file (its GM, Player A,
+// Player B, outsider and newcomer, each with their own signed-in client); each scenario makes its own campaign through the
+// builder, whose rows the secret key writes (so the default rows are proved a shape the database takes). TEST project or a
+// local stack only.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/core/supabase.ts';
 import type { Who } from '../../src/testing/permissionCases.ts';
+import { scenariosOf, type DatabaseFile } from '../../src/testing/scenarios/databaseFiles.ts';
 import { collectScenarios, scenarioContext, type ScenarioContext, type ScenarioFile } from '../../src/testing/scenarios/scenario.ts';
 import { sceneBuilder, type Row, type SceneWriter } from '../../src/testing/scenarios/sceneBuilder.ts';
 import { BUCKET, buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 const all = collectScenarios(import.meta.glob<ScenarioFile>('../../src/testing/scenarios/*.scenario.ts', { eager: true }));
-/** A town's scenario: its file's name starts with "town". Every other one is in scenarios.test.ts. */
-const ofTown = ([says]: (typeof all)[number]) => says.startsWith('town');
 
 /** Makes the file's world, and gives its context, and the world itself, to the tests that follow. */
 export function databaseContext(): { ctx: () => ScenarioContext; world: () => World } {
@@ -56,8 +55,8 @@ export function databaseContext(): { ctx: () => ScenarioContext; world: () => Wo
 }
 
 /** Makes the file's world, runs its scenarios there, and gives its context to the tests that follow. */
-export function runScenarios(which: 'town' | 'others'): () => ScenarioContext {
-  const scenarios = all.filter((s) => ofTown(s) === (which === 'town'));
+export function runScenarios(file: DatabaseFile): () => ScenarioContext {
+  const scenarios = scenariosOf(file, all);
   const { ctx } = databaseContext();
 
   describe('the shared scenarios, on the real database', () => {
