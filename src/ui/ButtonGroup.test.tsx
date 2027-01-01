@@ -80,7 +80,7 @@ describe('the button group', () => {
     expect(names(group())).toEqual(['Ask again', 'Leave']);
   });
 
-  it.fails('goes back to the row when a late font draws the words narrower, though the browser said "loaded"', async () => {
+  it('goes back to the row when a late font draws the words narrower, though the browser said "loaded"', async () => {
     let arrive = () => {};
     let letter = 30;
     const fonts = Object.assign(new EventTarget(), { status: 'loaded', ready: Promise.resolve() });

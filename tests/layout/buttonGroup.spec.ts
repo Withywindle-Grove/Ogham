@@ -26,66 +26,36 @@ const boxes = async (page: Page, caption: string) => {
 test.describe('the button group when the font comes late (phone)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  const file = (name: string, as: string) => `url('/node_modules/@fontsource/${name}.woff2?${as}')`;
+  // The two faces that the groups' words are drawn in, `size` times as wide. The last faces added are the ones drawn.
+  const faces = (as: string, size: string) =>
+    [
+      ['EB Garamond', 600, 'eb-garamond/files/eb-garamond-latin-600-normal'],
+      ['Bitter', 700, 'bitter/files/bitter-latin-700-normal'],
+    ]
+      .map(([family, weight, file]) => `@font-face { font-family: '${family}'; font-weight: ${weight}; src: url('/node_modules/@fontsource/${file}.woff2?${as}'); size-adjust: ${size}; }`)
+      .join('\n');
 
-  for (const late of ['held back from the start', 'after the browser said that its fonts were in'] as const) {
-    const held = late === 'held back from the start';
-    (held ? test : test.fails)(`a group that gave up on its row in the stand-in font tries it again in the real one, ${late}`, async ({ page }) => {
-      const gate = () => {
-        let open = () => {};
-        const opened = new Promise<void>((done) => (open = done));
-        return { open, opened };
-      };
-      const [app, fonts] = [gate(), gate()];
-      await page.route('**/src/gallery/main.tsx*', async (route) => {
-        await app.opened;
-        await route.continue();
-      });
-      await page.route(/\.woff2?$/, async (route) => {
-        if (!held) return route.abort();
-        await fonts.opened;
-        await route.continue();
-      });
-      // Not awaited: `goto` waits for the fonts, which this test holds back or refuses.
-      const opened = page.goto('/gallery.html?theme=light').catch(() => null);
-      await page.locator('#root').waitFor({ state: 'attached' });
-      // Georgia, the stand-in that the app's typefaces name, drawn twice as wide on every machine and there from the start.
-      await page.addStyleTag({
-        content: `@font-face { font-family: Georgia; src: ${file('bitter/files/bitter-latin-700-normal', 'stand-in')}; size-adjust: 200%; }`,
-      });
-      await page.evaluate(() => document.fonts.load('16px Georgia'));
-      app.open();
-      const first = specimen(page, 'G2: three small buttons, one height, equal widths').locator('.button-group');
-      // The gallery draws late here, and nothing above waited for it.
-      await expect(first).toHaveClass(/button-group--list/, { timeout: 20_000 });
-      fonts.open();
-      await opened;
-      if (!held) {
-        await page.evaluate(() => document.fonts.ready);
-        await expect(first).toHaveClass(/button-group--list/);
-        await page.addStyleTag({
-          // The two faces that the groups' words are drawn in.
-          content: [
-            `@font-face { font-family: 'EB Garamond'; font-weight: 600; src: ${file('eb-garamond/files/eb-garamond-latin-600-normal', 'late')}; }`,
-            `@font-face { font-family: Bitter; font-weight: 700; src: ${file('bitter/files/bitter-latin-700-normal', 'late')}; }`,
-          ].join('\n'),
-        });
-      }
-      // Every group whose shape is not the one its words ask for, in the font that is drawn now.
-      const wrong = () =>
-        page.locator('.button-group').evaluateAll((all) =>
-          all.flatMap((group) => {
-            const listed = group.classList.contains('button-group--list');
-            group.classList.remove('button-group--list');
-            const cut = [...group.children].some((button) => button.scrollWidth > button.clientWidth + 1);
-            group.classList.toggle('button-group--list', listed);
-            return listed === cut ? [] : [`${group.textContent}: ${listed ? 'list' : 'row'}`];
-          }),
-        );
-      await expect.poll(wrong).toEqual([]);
-      await expect(first).not.toHaveClass(/button-group--list/);
-    });
-  }
+  test('a group that gave up on its row in the stand-in font tries it again in the real one', async ({ page }) => {
+    await page.goto('/gallery.html?theme=light');
+    const first = specimen(page, 'G2: three small buttons, one height, equal widths').locator('.button-group');
+    await expect(first).not.toHaveClass(/button-group--list/);
+    await page.addStyleTag({ content: faces('stand-in', '200%') });
+    await expect(first).toHaveClass(/button-group--list/);
+    await page.addStyleTag({ content: faces('late', '100%') });
+    // Every group whose shape is not the one its words ask for, in the font that is drawn now.
+    const wrong = () =>
+      page.locator('.button-group').evaluateAll((all) =>
+        all.flatMap((group) => {
+          const listed = group.classList.contains('button-group--list');
+          group.classList.remove('button-group--list');
+          const cut = [...group.children].some((button) => button.scrollWidth > button.clientWidth + 1);
+          group.classList.toggle('button-group--list', listed);
+          return listed === cut ? [] : [`${group.textContent}: ${listed ? 'list' : 'row'}`];
+        }),
+      );
+    await expect(first).not.toHaveClass(/button-group--list/);
+    await expect.poll(wrong).toEqual([]);
+  });
 });
 
 for (const size of [

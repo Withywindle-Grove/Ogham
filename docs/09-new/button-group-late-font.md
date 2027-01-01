@@ -1,0 +1,1 @@
+- 2027-01-01 — [ui] The button group tries its row again when a webfont changes its words' widths, as the row of choices does — Why: on a phone, Refuse and Approve stood side by side or one under the other, as the font arrived — Claude (technical) — #2770
