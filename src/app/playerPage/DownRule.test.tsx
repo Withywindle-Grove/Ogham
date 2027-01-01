@@ -173,11 +173,17 @@ describe('the Down ring and its rule (#1841)', () => {
     const user = await asGm();
     await user.click(await screen.findByRole('button', RING));
     const dies = within(await rule()).getByRole('button', { name: 'Dies' });
-    // Marked dead from elsewhere, before this screen has heard of it.
-    Object.assign(row(), { status: 'dead' });
+    // Marked dead from elsewhere, before this screen has heard of it: as the command arrives, and not before the tap.
+    // The screen reads the character again by itself, and a dead character has no Dies to tap (#2729).
+    const rpc = world.db!.rpc.bind(world.db);
+    const sent = vi.spyOn(world.db!, 'rpc').mockImplementation(((name: string, args?: Record<string, unknown>) => {
+      if (name === 'character_dies') Object.assign(row(), { status: 'dead' });
+      return rpc(name as never, args as never);
+    }) as never);
     await user.click(dies);
     expect(await screen.findByText(`${P1_CHARACTER} is dead already.`)).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Down' })).toBeTruthy();
+    expect(sent).toHaveBeenCalledWith('character_dies', expect.anything());
   });
 });
 
