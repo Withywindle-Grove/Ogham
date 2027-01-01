@@ -241,7 +241,7 @@ export function prepareView(
   packSpells?: ReadonlySet<string>,
   /**
    * `wholeList`: the candidates are the whole class list (a caster who chooses from it, mp-1: "chosen first, the rest
-   * folded"), not a spell book. The caller knows which, as it chose the candidates (`spellListOf`, or the book).
+   * folded"), not a spell book. The caller knows which, as it chose the candidates (`classSpellList`, or the book).
    */
   /** `cantrips`: the class's cantrip group (`cantripGroupOf`); a prepared one is chosen in its own group, first (MG1). */
   { wholeList = false, cantrips = null }: { wholeList?: boolean; cantrips?: CantripGroup | null } = {},
