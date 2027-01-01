@@ -15,6 +15,7 @@ const input = (over: Partial<SaveWorkingInput> = {}): SaveWorkingInput => ({
   raceName: 'Bog folk',
   klass: warden,
   className: 'Lantern Warden',
+  level: 3,
   scores: {},
   label: (k) => (k === 'LOR' ? 'Lore' : k),
   ...over,
@@ -36,14 +37,14 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
     const w = saveWorking('F', input({ race: { saveBonus: { bonus: 4, vs: 'venom' } } }))!;
     expect(w.counted).toEqual([]);
     expect(w.figure).toBe(15);
-    expect(w.atTimes).toEqual([{ condition: 'venom', parts: [{ bonus: 4, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 4, number: 11, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'venom', when: null, parts: [{ bonus: 4, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 4, number: 11, held: null }]);
   });
 
   it('the "otherwise" part of a list is counted and its conditional part gives the difference', () => {
     const w = saveWorking('F', input({ race: { saveBonus: [{ bonus: 4, vs: 'venom' }, { bonus: 2, vs: 'all other' }] } }))!;
     expect(w.counted.map((r) => [r.bonus, r.number])).toEqual([[2, 13]]);
     expect(w.figure).toBe(13);
-    expect(w.atTimes).toEqual([{ condition: 'venom', parts: [{ bonus: 2, from: 'Bog folk', kind: 'kindred', more: true }], bonus: 2, number: 11, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'venom', when: null, parts: [{ bonus: 2, from: 'Bog folk', kind: 'kindred', more: true }], bonus: 2, number: 11, held: null }]);
   });
 
   it('a by-Constitution entry that names a whole save is counted; one written for part of a save holds at times', () => {
@@ -148,6 +149,7 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
     expect(w.atTimes).toEqual([
       {
         condition: 'venom',
+        when: null,
         parts: [
           { bonus: 2, from: 'Bog folk', kind: 'kindred', more: false },
           { bonus: 1, from: 'Lantern Warden', kind: 'class', more: false },
@@ -223,7 +225,7 @@ describe("a save's working: the counting (plan dec-15-save-bonus, row 1)", () =>
 describe("a save's working: an older pack's short word for a condition is ignored (#2574)", () => {
   it("a saveBonus with a short word gives its row with the condition's whole words alone", () => {
     const w = saveWorking('F', input({ race: { saveBonus: { bonus: 5, vs: 'marsh-rot fever', short: ' rot ' } } }))!;
-    expect(w.atTimes).toEqual([{ condition: 'marsh-rot fever', parts: [{ bonus: 5, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 5, number: 10, held: null }]);
+    expect(w.atTimes).toEqual([{ condition: 'marsh-rot fever', when: null, parts: [{ bonus: 5, from: 'Bog folk', kind: 'kindred', more: false }], bonus: 5, number: 10, held: null }]);
   });
 
   it('a condition with no short word and one with an empty one give rows of the same shape', () => {
@@ -319,6 +321,34 @@ describe("a save's working: the stops without a pack flag (plan dec-15-save-bonu
     expect(w.figure).toBe(21);
     expect(w.atTimes.map((r) => [r.number, r.held])).toEqual([[20, 20]]);
     expect(w.shared.map((r) => [r.number, r.held])).toEqual([[20, 20]]);
+  });
+
+  // Purpose (#2600): the newer field counts as the older does, and one with a situation never joins the figure.
+  it("a class's or a kindred's `bonuses` are read beside the older `saveBonus`, a situation at times alone", () => {
+    const w = saveWorking('F', input({ race: { saveBonus: 1, bonuses: [{ saves: { F: 1, W: 5 } }, { when: 'while the ward burns', saves: 2 }] }, klass: { ...warden, bonuses: [{ when: 'While the ward burns', saves: -1 }] } }))!;
+    expect(w.counted.map((r) => [r.from, r.number])).toEqual([
+      ['Bog folk', 14],
+      ['Bog folk', 13],
+    ]);
+    // One situation, two givers: one row, as with "vs" (ruling 6).
+    expect(w.atTimes).toMatchObject([{ condition: null, when: 'while the ward burns', bonus: 1, number: 12 }]);
+    expect(w.atTimes[0]!.parts.map((p) => p.from)).toEqual(['Bog folk', 'Lantern Warden']);
+  });
+
+  // Purpose (#2600): "vs venom" and "vs venom while the ward burns" are two situations, so two rows.
+  it('keeps what a save is against with a situation apart from the same words alone', () => {
+    const w = saveWorking('F', input({ race: { bonuses: [{ vs: 'venom', saves: 1 }, { vs: 'venom', when: 'in deep water', saves: 3 }] } }))!;
+    expect(w.atTimes.map((r) => [r.condition, r.when, r.number])).toEqual([
+      ['venom', null, 14],
+      ['venom', 'in deep water', 12],
+    ]);
+  });
+
+  // Purpose (#2600): an ability's bonus waits for the ability's level.
+  it("counts an ability's bonus from the ability's level on", () => {
+    const klass = { ...warden, abilities: [{ name: 'Deep lungs', fromLevel: 4, bonuses: [{ saves: 2 }] }] };
+    expect(saveWorking('F', input({ klass, level: 3 }))!.figure).toBe(15);
+    expect(saveWorking('F', input({ klass, level: 4 }))!.figure).toBe(13);
   });
 
   it("a die other than twenty-sided stops at its own face", () => {

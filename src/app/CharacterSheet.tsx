@@ -1,7 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
-import { alwaysLines } from "../modules/characters/attackBonuses.ts";
+import { scoreWorking } from "../modules/characters/scoreBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -23,6 +23,7 @@ import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
+import { AttackSheet } from "./AttackSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
 import type { SheetEditing } from "./playerPage/EditBook.tsx";
 import {
@@ -89,7 +90,6 @@ import {
   raceAsPlayed,
 } from "../modules/characters/creation.ts";
 import {
-  explainAttack,
   explainLevel,
   skillRollOf,
 } from "../modules/characters/explain.ts";
@@ -139,6 +139,7 @@ import {
   skillsOf,
   type Skill,
   type WornGear,
+  attackIsBonus,
 } from "../modules/characters/play.ts";
 import {
   acTileCaption,
@@ -147,7 +148,6 @@ import {
 } from "../modules/characters/sheetCombat.ts";
 import {
   columnWords,
-  modifierEffects,
 } from "../modules/characters/creationSteps.ts";
 import { movementOf, withCommas } from "../modules/characters/movement.ts";
 import {
@@ -1472,6 +1472,9 @@ function SheetView({
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
     bonuses: figures.bonuses,
+    isBonus: attackIsBonus(figures.klass, character.level, figures.acDirectionStated),
+    longName: (k) => abilityName(k).long,
+    itemName: (id) => entryByRef(setting?.all, "item", id)?.name ?? null,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1479,13 +1482,6 @@ function SheetView({
     "explain:ac": {
       title: "Armour class",
       lines: acLines(acTyped, acWorked, acOverride),
-    },
-    "explain:attack": {
-      title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
-      lines:
-        attack.rows.length > 0
-          ? []
-          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -2608,43 +2604,18 @@ function SheetView({
     return figureSourceOf(setting, fill, character.classRef);
   };
   const breakdown = (key: string) => {
-    if (key === "explain:attack" && attack.rows.length > 0) {
-      // Attack's breakdown (sr-8): the class figure, melee and missile, the to-hit row under descending AC.
-      return (
-        <BreakdownSheet
-          title={attackLabel}
-          figure={attackValue}
-          figureHead
-          rows={attack.rows.map((r) => ({
-            label: commas(r.label),
-            value: r.value,
-          }))}
-          toHit={attack.toHit}
-          {...(attack.ending ? { ending: commas(attack.ending) } : {})}
-          source={figureSource(key)}
-          onClose={() => setOpen(null)}
-        />
-      );
-    }
+    if (key === "explain:attack") return <AttackSheet attack={attack} figure={attackValue} explaining={explaining} source={figureSource(key)} onClose={() => setOpen(null)} />;
     if (explained[key]) {
-      // Armour class and attack are figure sheets: the number in the head (the Figure head), so the title is the name
+      // Armour class is a figure sheet, as attack is (AttackSheet.tsx): the number in the head (the Figure head), so the title is the name
       // alone. A figure that is not a roll (Level, the Experience bonus, a movement speed, a field's figure, the title)
       // is not repeated: its pop-up starts with its sentence, "Level 2 Warden." (tfb-3, 2026-11-19; plan
       // test-feedback-2026-11-19 row C4; mockup december/26 frame M2e).
-      const figure =
-        key === "explain:ac"
-          ? acValue
-          : key === "explain:attack"
-            ? attackValue
-            : undefined;
-      const figureHead = key === "explain:ac" || key === "explain:attack";
-      const title =
-        key === "explain:attack" ? attackLabel : explained[key].title;
+      const figure = key === "explain:ac" ? acValue : undefined;
       return (
         <BreakdownSheet
-          title={title}
+          title={explained[key].title}
           figure={figure}
-          figureHead={figureHead}
+          figureHead={key === "explain:ac"}
           {...(key === titleKey && titleRows ? { rows: titleRows } : { lines: explained[key].lines.map(commas) })}
           source={figureSource(key)}
           onClose={() => setOpen(null)}
@@ -2675,27 +2646,30 @@ function SheetView({
       );
     }
     // A score (sv-2a; plan dec-player-figure-sheet piece 2, mockup 14 frame P7b): under "Modifiers", each thing its row
-    // changes, once, with what it gives, one that gives nothing still listed ("Open doors: no change."); then, with no
+    // changes, once, with what it gives, one that gives nothing still listed ("Open doors", "no change"), then what holds only at times (scoreBonuses.ts, #2600); then, with no
     // heading, the setting's words on the ability (its blurb, its note). What it affects ("Melee, doors") would name
     // the effects twice, so it shows only where the setting has no modifier table for the score.
     const blurb = abilityBlurb(rulesSets, key);
     const row = figures.filled[`abilityModifiers.${key}`];
     const score = scores[key];
     const ownLiteracy = classLiteracyAt(figures.klass, character.level);
-    const effects = modifierEffects(
+    const sheet = scoreWorking({
       rulesSets,
       key,
-      typeof score === "number" ? score : null,
+      name: abilityName(key).long,
+      score: typeof score === "number" ? score : null,
       row,
-      ownLiteracy === null
-        ? {}
-        : {
-            literacy: `${ownLiteracy}, ${ownLiteracyWords(figures.className, character.level)}`,
-          },
-    );
-    const affects = effects.length === 0 ? captionOf(key) : undefined;
+      own:
+        ownLiteracy === null
+          ? {}
+          : {
+              literacy: { gives: ownLiteracy, from: ownLiteracyWords(figures.className, character.level) },
+            },
+      bonuses: figures.bonuses,
+    });
+    const affects = sheet.counted.length === 0 ? captionOf(key) : undefined;
     const others =
-      effects.length === 0 && row === undefined
+      sheet.counted.length === 0 && row === undefined
         ? filledRows.filter((r) => r.label === key).map((r) => r.value)
         : [];
     const rule = withoutRepeats([
@@ -2723,7 +2697,8 @@ function SheetView({
         title={abilityName(key).long}
         figure={scoreValue(key)}
         figureHead
-        modifiers={effects.map(commas)}
+        working={sheet.counted.map((r) => ({ words: r.words, number: commas(r.number) }))}
+        atTimes={sheet.atTimes}
         rule={rule.map(commas)}
         source={scoreSource}
         onClose={() => setOpen(null)}

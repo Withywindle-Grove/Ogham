@@ -153,7 +153,7 @@ export interface FigureContext {
   raceRef: string | null;
   /** What the race says beside a figure, by fill name (fills.ts raceNotes): "+3 to the roll vs poison". */
   notes?: Readonly<Record<string, string>>;
-  /** What the class says beside a figure (its `saveBonus`, cs-7; bonuses.ts saveBonusNotes). */
+  /** What the class says beside a figure (its `saveBonus`, cs-7; saveBonuses.ts saveBonusNotes). */
   classNotes?: Readonly<Record<string, string>>;
   /** The figure's name in the setting's words ("Hark", "Save vs mire"). */
   label: (name: string) => string;

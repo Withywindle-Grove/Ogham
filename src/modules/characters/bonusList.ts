@@ -144,7 +144,7 @@ type Giver = Pick<Bonus, 'source' | 'from'>;
 const older = (giver: Giver, when: string | null = null) => ({ ...giver, when, with: null });
 
 /** One entry of `bonuses` at a level; none when the format doesn't allow it, or when it changes nothing yet. */
-function bonusAt(raw: unknown, giver: Giver, level: number): Bonus[] {
+function bonusAt(raw: unknown, level: number): Omit<Bonus, keyof Giver>[] {
   if (!isRecord(raw) || bonusProblems(raw).length > 0) return [];
   const [attack, reaction, loyalty] = [raw.attack, raw.reaction, raw.loyalty].map((v) => amountAt(v, level));
   // A face, not a change to one: 0 is never surprised.
@@ -167,14 +167,15 @@ function bonusAt(raw: unknown, giver: Giver, level: number): Bonus[] {
   };
   if (Object.keys(numbers).length === 0) return [];
   const weapons = raw.with === 'melee' || raw.with === 'missile' ? raw.with : Array.isArray(raw.with) ? raw.with.map((id) => plainTrimmed(id)) : null;
-  return [{ ...giver, when: plainTrimmed(raw.when) || null, with: weapons, ...numbers }];
+  return [{ when: plainTrimmed(raw.when) || null, with: weapons, ...numbers }];
 }
 
-/** An owner's own `bonuses`, then those of each of its abilities the character's level has reached. */
-function newBonuses(owner: { bonuses?: unknown; abilities?: unknown }, giver: Giver, level: number): Bonus[] {
+/** An owner's own `bonuses`, then those of each of its abilities the character's level has reached; the giver is the caller's to name. */
+export function ownBonuses(owner: { bonuses?: unknown; abilities?: unknown }, level: number): Omit<Bonus, keyof Giver>[] {
   const reached = (Array.isArray(owner.abilities) ? owner.abilities : []).filter(isRecord).filter((a) => !isWhole(a.fromLevel) || a.fromLevel <= level);
-  return [owner, ...reached].flatMap((from) => (Array.isArray(from.bonuses) ? from.bonuses : [])).flatMap((raw: unknown) => bonusAt(raw, giver, level));
+  return [owner, ...reached].flatMap((from) => (Array.isArray(from.bonuses) ? from.bonuses : [])).flatMap((raw: unknown) => bonusAt(raw, level));
 }
+const newBonuses = (owner: { bonuses?: unknown; abilities?: unknown }, giver: Giver, level: number): Bonus[] => ownBonuses(owner, level).map((b) => ({ ...giver, ...b }));
 
 /** A `saveBonus`: its own condition is what the save is against. */
 const oldSaves = (field: unknown, giver: Giver): Bonus[] =>

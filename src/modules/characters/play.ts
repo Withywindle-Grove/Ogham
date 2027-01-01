@@ -6,7 +6,8 @@ import { situationScale, targetAdds, type TargetAtTimes } from '../library/skill
 import { successChance, type SkillChance } from '../library/skillChance.ts';
 import type { FieldDefinition } from './fields.ts';
 import { AC_KEY, signed } from './explain.ts';
-import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
+import { acBonusCounts, armourStateOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses } from './bonuses.ts';
+import { saveBonusesOn, saveBonusLead } from './saveBonuses.ts';
 import { ruleDieFor } from './weaponDamage.ts';
 import { alwaysOn, atTimesOn, type BonusesOnWeapon, type RollAtTimes } from './attackBonuses.ts';
 import { adjustDice } from '../library/patches.ts';
@@ -834,8 +835,10 @@ export interface SaveModifierInput {
   scores: Record<string, number>;
   /** A score's long name ("Lore"). */
   label: (key: string) => string;
-  /** The picked trait-list entries' `saveBonus`, each named by its entry (pp-14; bonuses.ts PickedBonuses). */
-  traits?: readonly { name: string; saveBonus?: unknown }[];
+  /** The picked trait-list entries' bonuses to saves, each named by its entry (pp-14, #2600; bonuses.ts PickedBonuses). */
+  traits?: readonly Pick<PickedBonuses, 'name' | 'saveBonus' | 'bonuses' | 'abilities'>[];
+  /** The character's level, for a bonus by level and an ability that comes at one. */
+  level: number;
 }
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) ? value : null);
@@ -919,9 +922,8 @@ export function saveModifierLines(saveKey: string, input: SaveModifierInput): st
       if (key === saveKey) lines.push(`${saveBonusLead(against)}: ${signed(byCon)} from ${kindred}.`);
     }
   }
-  for (const b of saveBonusesOn(input.race, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${kindred}.`);
-  for (const b of saveBonusesOn(input.klass, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${klass}.`);
-  for (const t of input.traits ?? []) for (const b of saveBonusesOn({ saveBonus: t.saveBonus }, saveKey)) lines.push(`${saveBonusLead(b.against)}: ${signed(b.bonus)} from ${t.name}.`);
+  const owners = [[input.race, kindred], [input.klass, klass], ...(input.traits ?? []).map((t) => [t, t.name] as const)] as const;
+  for (const [owner, from] of owners) for (const b of saveBonusesOn(owner, saveKey, input.level)) lines.push(`${saveBonusLead(b.against, b.when)}: ${signed(b.bonus)} from ${from}.`);
   return lines;
 }
 

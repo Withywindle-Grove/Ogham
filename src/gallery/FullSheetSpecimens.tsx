@@ -91,7 +91,7 @@ export function FullSheetSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         </div>
       </Specimen>
       <Specimen name="A score's breakdown sheet: the full name and the score in the head (the Figure head), Modifiers (each effect once, one that gives nothing still listed), the setting's words on the score, the source">
-        <BreakdownSheet preview title="Muscle" figure="13" figureHead modifiers={['Melee: +1.', 'AC: −1.', 'Open doors: 2-in-6.', 'Carrying: no change.']} rule={['Lifting, hitting and holding a line.']} source="Fen sample" onClose={none} />
+        <BreakdownSheet preview title="Muscle" figure="13" figureHead working={[{ words: 'Melee', number: '+1' }, { words: 'AC', number: '−1' }, { words: 'Open doors', number: '2-in-6' }, { words: 'Carrying', number: 'no change' }]} rule={['Lifting, hitting and holding a line.']} source="Fen sample" onClose={none} />
       </Specimen>
       <Specimen name="The foot: up to date, with Back and Edit (plain); offline">
         <div className="gallery__col">
