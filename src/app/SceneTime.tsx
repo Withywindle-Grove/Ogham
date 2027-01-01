@@ -157,6 +157,7 @@ import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
 import { useTimersDoor } from './gmTimers.tsx';
 import { GiveXp } from './GiveXp.tsx';
 import { HooksAndRumours } from './HooksAndRumours.tsx';
+import { campMorning } from './campMorning.ts';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -258,6 +259,8 @@ interface CardStep {
 }
 /** The most steps whose lines are kept for a clock that goes back. */
 const STEPS_KEPT = 100;
+/** Next day, when who slept in camp can't be read: nothing happened. */
+const CAMP_UNREAD = "Couldn't read who slept. Check your connection and try again.";
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const STILL_SAVING = 'Still saving…';
 
@@ -1412,6 +1415,8 @@ function SceneTimeNow({
       handedIn: {
         travelMorning,
         count: countTreasureOnArrival,
+        campMorning: async (camps) => (setting ? campMorning(db, campaign.id, { setting, info: campRule, rule: nightRuleFor({ setting, mode, modes: exploration.modes, choices }), now }, camps) : null),
+        campUnread: CAMP_UNREAD,
         stepUnread: STEP_UNREAD,
       },
       sending: () => {

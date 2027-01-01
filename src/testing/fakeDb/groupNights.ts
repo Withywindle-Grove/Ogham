@@ -11,7 +11,9 @@
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_result_ok from 20270102000970_scene_2426_spell_risk.sql
-// mirrors: public.end_night from 20270102000970_scene_2426_spell_risk.sql
+// mirrors: public.end_night from 20270102002160_camp_gives_spells_back.sql
+// mirrors: private.give_night_results from 20270102002160_camp_gives_spells_back.sql
+// mirrors: public.apply_camps from 20270102002160_camp_gives_spells_back.sql
 // mirrors: private.set_spell_risk from 20270102000970_scene_2426_spell_risk.sql
 // mirrors: private.night_marks from 20270102000940_scene_2425_until_good_rest.sql
 // mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
@@ -36,7 +38,7 @@ export interface GroupNightTables {
   spell_risks: Row[];
 }
 
-type Changed = 'group_nights' | 'character_play' | 'actors' | 'character_statuses' | 'spell_risks';
+type Changed = 'camps' | 'group_nights' | 'character_play' | 'actors' | 'character_statuses' | 'spell_risks';
 
 /** What the stand-in gives the functions below: who asks, the built functions a morning calls, and the log. */
 export interface GroupNightParts<Tag> {
@@ -176,7 +178,7 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       return sum + ['stacks', 'level'].reduce((more, key) => more + (key in now && was[key] !== null && key in was ? Number(now[key]) - Number(was[key]) : 0), 0);
     }, 0));
 
-  /** What one character got; the first refusal, or null. */
+  /** private.give_night_results, one character's part: the first refusal, or null. */
   const give = (campaign: unknown, part: Row, tag: Tag): Result | null => {
     const actor = tables.actors.find((a) => a.id === part.actor)!;
     let play = tables.character_play.find((p) => p.actor_id === actor.id);
@@ -261,6 +263,25 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       tables.group_nights.push(row);
       parts.logMade(row, tag);
       return copy(row);
+    },
+    // Next day closes tonight's camps at the clock's time, in the move's own request, and gives what their night gave.
+    apply_camps: ({ campaign, camps, results = [] }, tag) => {
+      if (!parts.isGm(campaign)) return denied;
+      const sent = JSON.parse(JSON.stringify(results)) as unknown;
+      const notHere = ['heal', 'conditions', 'stays', 'bonusStays'];
+      if (!Array.isArray(sent) || !sent.every((part) => resultOk(part) && !notHere.some((key) => key in part)) || new Set((sent as Row[]).map((part) => part.actor)).size < sent.length) return plain(UNREAD);
+      const trip = tripOf(campaign);
+      const named = Array.isArray(camps) ? (camps as unknown[]) : [];
+      const closed = tables.camps.filter((c) => named.includes(c.id) && c.campaign_id === campaign && c.expedition_id === trip?.id && !c.undone && (c.applied_at ?? null) === null);
+      return parts.allOrNothing(() => {
+        for (const camp of closed) parts.change('camps', camp, { applied_at: Number(clockOf(campaign)?.seconds ?? 0) }, tag);
+        for (const part of sent as Row[]) {
+          if (!closed.some((c) => parts.members(campaign, Number(c.group_number)).some((a) => a.id === part.actor))) continue;
+          const refused = give(campaign, part, parts.named(tag, 'night.slept'));
+          if (refused) return refused;
+        }
+        return { data: closed.map((c) => ({ ...c })), error: null };
+      });
     },
     break_night: ({ campaign, night }, tag) => change(campaign, night, true, null, tag),
     put_night_away: ({ campaign, night }, tag) => change(campaign, night, false, 'putAway', tag),

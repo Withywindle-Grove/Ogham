@@ -10029,7 +10029,7 @@ export type Database = {
         }
       }
       apply_camps: {
-        Args: { campaign: string; camps: string[] }
+        Args: { campaign: string; camps: string[]; results?: Json }
         Returns: {
           applied_at: number | null
           campaign_id: string

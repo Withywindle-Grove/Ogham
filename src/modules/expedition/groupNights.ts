@@ -10,12 +10,13 @@
 //     player and the GM, so the sentence below says only what its reader's own events hold.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { statusRowName, type LogEntry, type LogSentence, type LogWords } from '../../core/events.ts';
+import type { LogEntry, LogSentence } from '../../core/events.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { SpellsBack } from '../characters/nightRest.ts';
 import type { SpellRisk } from './modes.ts';
 import { afterMove, readyDays, toClock, type Clock, type StepExtras } from './play.ts';
+import { gaveWords } from './nightLog.ts';
 import { ranOutWords } from './ranOutLog.ts';
 import type { NextDue, RestApply } from './restFlow.ts';
 
@@ -129,45 +130,15 @@ export const putNightAway = defineCommand({
   run: (db, _user, input) => nightOf(db.rpc('put_night_away', { campaign: input.campaignId, night: input.nightId })),
 });
 
-/** A good night took a bad night's marks off a status that the GM's own mark keeps on (#2425): no news to the table. */
-const stillOn = ({ before, after }: LogEntry['events'][number]): boolean =>
-  !!before && !!after && ['stacks', 'level'].some((key) => key in after && Number(after[key]) < Number(before[key]));
-
-/** What each character got, as this reader's own events of the entry hold it: "Wren: spells ready, 1 HP back, Weary". */
-const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
-  const got = new Map<string, string[]>();
-  const add = (who: string, what: string) => got.set(who, [...(got.get(who) ?? []), what]);
-  for (const e of entry.events.filter((x) => x.type === 'night.slept')) {
-    const nameOf = (id: unknown) => (typeof id === 'string' ? names.characters.get(id) : undefined) ?? 'someone';
-    if (e.targetTable === 'character_play') {
-      if (e.after && ['prepared', 'chosen', 'spells_cast'].some((key) => key in e.after!)) add(nameOf(e.targetId), 'spells ready');
-      const [was, now] = [e.before?.uses_spent, e.after?.uses_spent].map((v) => (isRecord(v) ? v : {}));
-      const back = Object.keys(was!).filter((name) => !(name in now!));
-      if (back.length > 0) add(nameOf(e.targetId), `${back.join(', ')} back`);
-    } else if (e.targetTable === 'actors') {
-      add(nameOf(e.targetId), `${Number(e.after?.hp_current ?? 0) - Number(e.before?.hp_current ?? 0)} HP back`);
-    } else if (e.targetTable === 'character_statuses' && !stillOn(e)) {
-      const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
-      const made = e.before === null && e.after ? e.after : null;
-      const name = (made ? statusRowName(made) : '') || known?.name || 'a status';
-      add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), e.after?.ended_at != null ? `${name} ended` : name);
-    }
-  }
-  // By name: the lines come in the order of the characters' ids, which says nothing to a reader.
-  return [...got].sort(([a], [b]) => a.localeCompare(b)).map(([who, what]) => `${who}: ${what.join(', ')}`);
-};
-
 /**
  * The morning's one line. Where no clock moved (a second group's morning) a player's entry is led by the rests, or by a
  * result of their own character's, so every kind of the request says the same (index.ts registers the other two).
  */
-export const morningSentence: LogSentence = (entry, words) => {
-  const results = resultWords(entry, words);
-  return `The party slept.${ranOutWords(entry, words)}${results.length > 0 ? ` ${results.join('. ')}.` : ''}`;
-};
+export const morningSentence: LogSentence = (entry, words) =>
+  `The party slept.${ranOutWords(entry, words)}${gaveWords(entry, words)}`;
 
 /** `days`, `resetTown`: as every step that reaches a new day takes them (`StepExtras`, play.ts). */
-export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
+export type EndNight = OneNight & Omit<StepExtras, 'camps' | 'gave'> & {
   clock: Clock;
   /** One for each character the night gave something; a character is named once. */
   results: readonly NightResult[];
