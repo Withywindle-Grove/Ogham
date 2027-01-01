@@ -4826,8 +4826,9 @@ const changerScene = new URLSearchParams(window.location.search).has('changer') 
 await changerScene?.addMoneyChanger(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
 if (new URLSearchParams(window.location.search).get('townStart') === 'gm') (await import('./townStartScenes.tsx')).holdPlaces(world, new URLSearchParams(window.location.search).get('places'));
 if (new URLSearchParams(window.location.search).get('townStart') === 'gm' && new URLSearchParams(window.location.search).has('visited')) await (await import('./townStartScenes.tsx')).addVisited(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search).get('visited') === 'asked');
-// ?arrival=art|skyline|…: the arrival in a town (#2252; layoutTownArrival.ts).
-if (new URLSearchParams(window.location.search).has('arrival')) await (await import('./layoutTownArrival.ts')).addTownArrival(world, { campaign, gm }, new URLSearchParams(window.location.search));
+// ?arrival=art|skyline|…: the arrival in a town (#2252; layoutTownArrival.ts); &arrival=1 is another flag (the harbour's arrival place, above).
+const townArrival = new URLSearchParams(window.location.search).get('arrival');
+if (townArrival !== null && townArrival !== '1') await (await import('./layoutTownArrival.ts')).addTownArrival(world, { campaign, gm }, new URLSearchParams(window.location.search));
 // #1133 group d's pictures (reviews of PR 1436): their scenes are in layoutGroupD.ts.
 if ((await import('./layoutGroupD.ts')).wantsGroupD(new URLSearchParams(window.location.search))) {
   (await import('./layoutGroupD.ts')).addGroupDScenes(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
@@ -5890,7 +5891,7 @@ if (print) {
 {
 // A town the party already stands in was arrived at before the page opened: its arrival (#2252) is answered, or it would
 // lie over the scene that a check opens. The stand-in notes an arrival as the GM's Scene is read.
-if (!new URLSearchParams(window.location.search).has('arrival') && world.tables.expeditions.length > 0) {
+if ((townArrival === null || townArrival === '1') && world.tables.expeditions.length > 0) {
   const reader = (await world.db.auth.getUser()).data.user?.id;
   for (const { campaign_id, user_id } of world.tables.members.filter((m) => m.base_role === 'gm')) {
     world.signInAs(String(user_id));
