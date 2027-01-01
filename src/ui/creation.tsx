@@ -632,6 +632,9 @@ export function useOnline(): boolean {
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
+    // A connection that went or came between the first draw and this line sent its event to nobody: look once more. It
+    // follows the browser's own state, and draws nothing again when nothing happened.
+    (navigator.onLine === false ? off : on)();
     return () => {
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);

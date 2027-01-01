@@ -19,6 +19,7 @@ import { forgetPackPlaces, setPlace, toPlace } from '../modules/expedition/place
 import { showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { moveInTown } from '../modules/expedition/townWhere.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { goOnline } from '../testing/goOnline.ts';
 import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { showInTown } from '../testing/showInTown.ts';
@@ -255,12 +256,12 @@ describe('a player’s lists', () => {
     await eye(LOFT, true);
     const user = await open('player');
     const list = await openList(user, 'Shops', ['The Net Loft', 'Stores']);
-    act(() => void window.dispatchEvent(new Event('offline')));
+    act(() => goOnline(false));
     await user.click(list.getByRole('button', { name: 'Move on: The Net Loft' }));
     expect(await screen.findByText('You’re offline. Move on when you’re back.')).toBeTruthy();
     expect(names()).toEqual(['The Net Loft', 'Stores']);
     expect(await where()).toEqual({ wren: null, reed: null, ash: null });
-    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => goOnline(true));
   });
 
   // Purpose (TWN7): a common one opens its pop-up at once, from the town's own page, and nobody moves.
@@ -419,11 +420,11 @@ describe('the GM’s lists', () => {
     await given({ trip: true });
     const user = await open('gm');
     const offline = await openList(user, 'Services', ['The Scribe’s Stair', 'Lens reader']);
-    act(() => void window.dispatchEvent(new Event('offline')));
+    act(() => goOnline(false));
     await user.click(offline.getByRole('button', { name: 'Move on: The Scribe’s Stair' }));
     expect(await screen.findByText('You’re offline. Move on when you’re back.')).toBeTruthy();
     expect(placeRow('ink-stair')).toBeUndefined();
-    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => goOnline(true));
     await user.keyboard('{Escape}{Escape}');
     await user.click((await openList(user, 'Services', ['The Scribe’s Stair', 'Lens reader'])).getByRole('button', { name: 'Move on: The Scribe’s Stair' }));
     await waitFor(() => expect(world.tables.group_places.some((visit) => visit.place_id === placeRow('ink-stair')?.id && !visit.undone)).toBe(true));
