@@ -402,6 +402,13 @@
   --top-row-h: initial;
 }
 
+/* And the page keeps no room for that row where it scrolls to (base.css): none stands at its top. With the room, each
+   picture of a section taller than the window moved the page by the row's height in Safari's engine, and a picture
+   taken during the move was wrong (#2770). */
+html {
+  scroll-padding-top: 0;
+}
+
 /* The Scene's raised tiles and its time diagram (#1654): on the page's own ground, where the Scene draws them, over the
    specimen's padding so a phone gives them the width the page does, and no wider than the drawn column (97-G1). */
 .gallery__scene {
