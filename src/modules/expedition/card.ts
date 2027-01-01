@@ -254,9 +254,9 @@ export function markHexEntered(lines: readonly CardLine[]): CardLine[] {
 const followsHex = (check: CheckLine | null | undefined): check is CheckLine => !!check && (check.hexEntered === true || check.hit.regionTables);
 
 /**
- * Whether the hit raised now is of another region than the one that waits. One with no region's table is not: a hut in a
- * hex names none, and the party has not left the hex. The second region's table counts once both hits have read it
- * (`regionsUnread`).
+ * Whether the hit raised now is of another region than the one that waits. One with no region's table is not: a hut in the
+ * hex names none. Nor can the card tell that hut from a place elsewhere that names none, so the waiting check stays there
+ * too. The second region's table counts once both hits have read it (`regionsUnread`).
  */
 function otherRegions(raised: HitPlan, waited: HitPlan): boolean {
   if (raised.regionTable === null) return false;

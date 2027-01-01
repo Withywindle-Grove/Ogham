@@ -14,7 +14,8 @@ import { levelNow, loadDoorsKept, type LevelNow } from '../modules/expedition/do
 import { doorsInSight, roomsEntered } from '../modules/expedition/doorSights.ts';
 import { placeParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { fogCleared, sightRadius } from '../modules/expedition/gridFog.ts';
-import { readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.ts';
+import { groundEntered } from '../modules/expedition/hexGround.ts';
+import { loadGroupPlaces, loadPackPlaces, readableEntryAtHand, setPlace } from '../modules/expedition/placePlay.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { registry } from './services.ts';
@@ -68,6 +69,7 @@ export function usePutDown({
   busyRef,
   changed,
   regionalTables,
+  expeditionId,
 }: {
   db: Db;
   user: CurrentUser;
@@ -86,6 +88,8 @@ export function usePutDown({
   changed: () => void;
   /** The setting's regional tables: the place made there keeps its region (#2085). */
   regionalTables: Record<string, unknown> | undefined;
+  /** The expedition under way, if one is. */
+  expeditionId: string | null;
 }): (g: number, to: Square) => Promise<void> {
   const show = useToast();
 
@@ -98,6 +102,13 @@ export function usePutDown({
       }
     }
     changed();
+  }
+
+  /** The ground another group enters when it is put down here (#2808); the page's own group is in the dungeon's hex. */
+  async function groundOf(g: number, to: { packId: string; entryId: string }) {
+    if (!expeditionId || g === group) return null;
+    const [standing, places] = await Promise.all([loadGroupPlaces(db, campaignId, expeditionId), loadPackPlaces(db, campaignId)]);
+    return standing && places ? groundEntered(places, standing.get(g)?.place?.pack ?? null, to, expeditionId) : null;
   }
 
   return async (g, to) => {
@@ -116,7 +127,7 @@ export function usePutDown({
     const wasIn = before && !other ? roomAt(level.rooms, before.at) : null;
     const entryId = roomAt(level.rooms, to)?.entryId ?? (other || wasIn ? level.entryId : null);
     const entry = entryId ? await readableEntryAtHand(db, { userId: user.id, campaignId }, levels.packId, entryId) : null;
-    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables }) : null;
+    const moved = entry && entryId ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables, ground: await groundOf(g, { packId: levels.packId, entryId }) }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });
     groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);

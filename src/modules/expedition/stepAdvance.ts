@@ -260,8 +260,9 @@ async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promi
   const day = { ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) };
   if (a.step === 'advance') return a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) });
   if (typeof a.step === 'string') return a.run(CLOCK_COMMANDS[a.step], { ...both, ...day });
-  const { placeId, makes, place, turns, way, method, opens, ask } = a.step.moveOn;
-  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask });
+  const { placeId, makes, place, turns, way, hexTables, method, opens, ask } = a.step.moveOn;
+  const ground = hexTables && a.expedition ? { expeditionId: a.expedition.id, terrainId: hexTables.terrainId } : null;
+  return a.run(moveOn, { ...both, placeId, makes, place, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask, ground });
 }
 
 /** What the morning brought each group: the day's points, what went unused, an arrival or what's owed. */

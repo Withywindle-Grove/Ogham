@@ -83,7 +83,8 @@ async function table(ground: Partial<typeof GROUND> = {}) {
   at('waste', 'Waste hex', '0104', { tableRef: 'fen:waste-things' });
   entry('location', 'hut', 'The Reed Hut', { type: 'location', parentId: 'reeds' });
   for (const to of ['ridge', 'shore', 'waste', 'hut']) entry('route', `reeds-${to}`, `reeds-${to}`, { from: 'reeds', to, travel: { value: 1, unit: 'turn' } });
-  entry('route', 'ridge-shore', 'ridge-shore', { from: 'ridge', to: 'shore', travel: { value: 1, unit: 'turn' } });
+  entry('location', 'cave', 'The Ridge Cave', { type: 'location', parentId: 'ridge' });
+  for (const to of ['shore', 'cave']) entry('route', `ridge-${to}`, `ridge-${to}`, { from: 'ridge', to, travel: { value: 1, unit: 'turn' } });
   world.signInAs(gm);
   const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' });
   if (started.error) throw new Error(started.error.message);
@@ -248,6 +249,48 @@ describe('An encounter check raised by a move into another hex (#2805)', () => {
     expect(list.getByRole('button', { name: new RegExp(`^${CRAG}, likely`) })).toBeTruthy();
     // Nowhere as a table of this hit: the bog's stands only in the list of all tables, with no reason beside it.
     expect(list.queryByRole('button', { name: new RegExp(`^${BOG}, .*(likely|terrain)`) })).toBeNull();
+  }, 30000);
+
+  // Purpose (#2808): the turns after the move go by the entered hex's terrain too: the move stores it, so the next turn's
+  // check does not fall back on the ground the party left.
+  it('the next turn’s check goes by the entered hex’s terrain', async () => {
+    const user = draw(await table(GROUND));
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await travelTo(user, '0102. Ridge hex');
+    // The move's own checks are answered, so the next turn's is a new one.
+    for (const name of ['Miss, Lurkers, now', 'Miss, Lurkers']) await user.click(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Lurkers' })).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(Number(world.tables.campaign_clocks[0]!.seconds)).toBe(1200));
+    await user.click(await screen.findByRole('button', { name: 'Hit, Lurkers' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Lurkers, Hit' }));
+    expect(list.getByRole('button', { name: new RegExp(`^${CRAG}, likely`) })).toBeTruthy();
+    expect(list.queryByRole('button', { name: new RegExp(`^${BOG}, likely`) })).toBeNull();
+  }, 30000);
+
+  // Purpose (#2807): a place in the hex names no region of its own, so a check raised there again must not take the hex's
+  // table and ground away from the one that waits.
+  it('a check left waiting keeps the hex’s tables at a turn in a cave of that hex', async () => {
+    const user = draw(await table(GROUND));
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await travelTo(user, '0102. Ridge hex');
+    await travelTo(user, 'The Ridge Cave');
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(Number(world.tables.campaign_clocks[0]!.seconds)).toBe(1800));
+    await user.click(await screen.findByRole('button', { name: 'Hit, Lurkers' }));
+    const list = within(await screen.findByRole('dialog', { name: 'Lurkers, Hit' }));
+    expect(list.getByRole('button', { name: new RegExp(`^${HILLS}, (likely, )?this region`) })).toBeTruthy();
+    expect(list.getByRole('button', { name: new RegExp(`^${CRAG}, likely`) })).toBeTruthy();
+  }, 30000);
+
+  // Purpose (#2808): the strip's one Undo of the move gives the ground the party is on again back with it.
+  it('the move’s Undo gives the old terrain back', async () => {
+    const user = draw(await table(GROUND));
+    await travelTo(user, '0102. Ridge hex');
+    expect(world.tables.travel_groups[0]!.terrain_id).toBe('crag');
+    await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+    await waitFor(() => expect(moves()).toBe(0));
+    expect(world.tables.travel_groups[0]!.terrain_id).toBe('bog');
   }, 30000);
 
   // Purpose: a move with no time raises nothing, so the waiting checks stay; the next turn raises the turn's own again,
