@@ -8,7 +8,7 @@
 //   * the page opens again on the place last read;
 //   * two tiles or more start minimized; the device keeps what was opened;
 //   * a person's sheet has their name as its title and the eye of their row, the same eye as on the page;
-//   * a place outside the town is read ahead: its eyes wait, and Relocate moves the party there;
+//   * a place outside the town is read ahead: its eyes wait, and Relocate asks the turns and moves the party there;
 //   * a place that can't be read says so, and Try again reads it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -97,6 +97,11 @@ async function readLoft(user: User) {
 const eye = (name: string) => screen.findByRole('switch', { name: `Show players: ${name}` });
 const made = (name: string) => world.tables.places.filter((p) => p.name === name && !p.undone);
 const visits = () => world.tables.group_places.map((v) => [v.place_id, v.undone, v.moved_on]);
+const clock = () => world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds;
+async function askTurns(user: User) {
+  await user.click(button('Relocate party'));
+  return within(await screen.findByRole('dialog', { name: 'Turns of travel' }));
+}
 
 describe('the GM’s page of a town', () => {
   // Purpose: what stands on the page, and what a town leaves out (twn-2, twn-5, twn-7, twn-8, twn-16).
@@ -210,13 +215,43 @@ describe('the GM’s page of a town', () => {
     // While the page reads ahead, Relocate is its one main button (mbm-2).
     expect(button('Relocate party').className).toContain('button-primary');
     expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
-    await user.click(button('Relocate party'));
+    // It asks the turns first (mbm-3). No way leads there, so it opens on 0; with 0 no time passes.
+    const before = [visits(), clock()];
+    const turns = await askTurns(user);
+    expect(turns.getByRole('group', { name: 'turns of travel' }).textContent).toBe('0');
+    expect([visits(), clock()]).toEqual(before);
+    await user.dblClick(turns.getByRole('button', { name: 'Relocate party' }));
     await waitFor(() => expect(made('Heron Hut')).toHaveLength(1));
+    expect(clock()).toBe(before[1]);
     await waitFor(() => expect(world.tables.place_row_shows.map((row) => [row.place_id, row.shown])).toEqual([[made('Heron Hut')[0]!.id, true]]));
     // The Scene's own page is there again.
     expect(await screen.findByRole('button', { name: 'Rules' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Heron Hut' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
+  });
+
+  // Purpose (#2387; mbm-3, mbm-4): the pop-up suggests the turns of the pack's way out of the town; ✕ moves nobody; with
+  // the turns picked, the party and the clock move together, once, however fast the button is tapped twice.
+  it('Relocate suggests the turns of the way out of the town, and moves the clock with the party', async () => {
+    entry('route', { id: 'town-hut', name: 'town-hut', from: 'reedmouth', to: 'heron-hut', travel: { value: 3, unit: 'turn' } });
+    await world.db.rpc('start_session' as never, { campaign } as never);
+    const user = await openPage();
+    await user.click(button(/The Low Marsh/));
+    await user.click(await screen.findByRole('button', { name: /Heron Hut/ }));
+    await screen.findByText('The door is tied with reed.');
+    const before = [visits(), clock()];
+    await user.click((await askTurns(user)).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Turns of travel' })).toBeNull();
+    expect(button('Back to the Scene')).toBeTruthy();
+    expect([visits(), clock()]).toEqual(before);
+    const turns = await askTurns(user);
+    expect(turns.getByRole('group', { name: 'turns of travel' }).textContent).toBe('3');
+    await user.dblClick(turns.getByRole('button', { name: 'Relocate party' }));
+    await waitFor(() => expect(made('Heron Hut')).toHaveLength(1));
+    expect(await screen.findByRole('button', { name: 'Rules' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Turns of travel' })).toBeNull();
+    expect(clock()).toBe(Number(before[1]) + 3 * 600);
+    expect(visits()).toHaveLength(2);
   });
 
   // Purpose (the last review, 27): a town that lies in no region and holds no place has no list to open: a tap on what a

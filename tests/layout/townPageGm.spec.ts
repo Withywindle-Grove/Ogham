@@ -194,6 +194,26 @@ for (const width of [1180, 820, 375] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
+      // Purpose (mbm-3): on an expedition Relocate asks the turns first, on the turns of the pack's road; then the party and
+      // the clock move, and the place's own page opens.
+      test('Relocate at a place outside the town asks the turns', async ({ page }) => {
+        await openTown(page, 'town&road=1');
+        await page.locator('.town-page').getByRole('button', { name: 'The Pale Shore' }).click();
+        await page.getByRole('button', { name: /The Leaning Light/ }).click();
+        await expect(page.getByText('A tower on the shore, one floor of it under water.')).toBeVisible();
+        const relocate = page.getByRole('button', { name: 'Relocate party' });
+        await expect(page.locator('.town-page .button-primary')).toHaveText(['Relocate party']);
+        await shot(page, 'read-ahead');
+        await relocate.click();
+        const sheet = page.getByRole('dialog', { name: 'Turns of travel' });
+        await expect(sheet.locator('output')).toHaveText('3');
+        await shot(page, 'relocate-turns', false);
+        await clean(page);
+        await sheet.getByRole('button', { name: 'Relocate party' }).click();
+        await expect(page.getByRole('region', { name: 'Where the party is' }).getByRole('heading', { name: 'The Leaning Light' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+
       // Purpose: a watch whose stat block can't be read keeps its words and offers Try again.
       test("the watch's stat block, not read", async ({ page }) => {
         await openTown(page, 'town&read=watch');

@@ -9,6 +9,7 @@
 //   &refuse=1|undo    an eye is refused, or an Undo is;
 //   &name=long       the town's name of 72 characters;
 //   &between=1        after the expedition ended;
+//   &road=1           a road of three turns leads from the town to the tower on the shore, for Relocate's question;
 //   &wants=1          the inn's keeper has what only the GM reads: what she wants;
 //   &clock=22         the hour of the day it is (#2276);
 //   &meet=1           two creatures of the checks' tables are at the inn (#2278), with &checks;
@@ -157,6 +158,7 @@ export async function addTownPage(world: FakeWorld, { campaign, gm }: { campaign
   world.tables.campaign_packs.push({ id: `campaign-${PACK}`, campaign_id: campaign, pack_id: PACK, option_choices: {}, overrides: {}, priority: 20 });
   const entry = (kind: string, data: Record<string, unknown> & { id: string; name: string }) => world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: PACK, kind, pack_entry_id: data.id, name: data.name, data });
   for (const place of places) entry('location', place);
+  if (query.get('road') === '1') entry('route', { id: 'town-tower', name: 'town-tower', from: 'lake-town', to: 'lake-tower', travel: { value: 3, unit: 'turn' } });
   const trade = tradeRules(query);
   if (trade) entry('rulesSet', trade);
   if (query.get('asks')) entry('rulesSet', LAKE_COINS);
