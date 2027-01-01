@@ -33,6 +33,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { loadAcStyle } from './campaignSetting.ts';
 import { useGiveToasts } from './giveToasts.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useMagicEyes } from './magicEyes.tsx';
@@ -60,6 +61,8 @@ interface Setting {
   entries: Map<string, CampaignEntry>;
   /** The setting's rules sets, for the item's fields. */
   rulesSets: Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
   carriers: NamedCarrier[];
 }
 
@@ -183,15 +186,15 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
+    void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null), loadAcStyle(db, user.id, campaign.id)]).then(([entries, carriers, packs, acStyle]) => {
       if (!live) return;
       // With no packs read, nothing says which rules sets are switched off: all of them as read, until the next read.
-      setSetting(hoardSettingOf(packs ? withRulesSetsInForce(packs, entries ?? []) : (entries ?? []), carriers ?? [], packs ?? []));
+      setSetting({ ...hoardSettingOf(packs ? withRulesSetsInForce(packs, entries ?? []) : (entries ?? []), carriers ?? [], packs ?? []), acStyle });
     });
     return () => {
       live = false;
     };
-  }, [db, campaign.id, hasTreasure]);
+  }, [db, user.id, campaign.id, hasTreasure]);
 
   // The GM's send lines: what was sent from here, and where a found thing is now.
   useEffect(() => {
@@ -340,7 +343,7 @@ export function useHoards({
   const back = () => setOpen((was) => (was?.piece ? { piece: was.piece } : null));
   const item = open?.item && (open.piece || open.at === placeId) ? stacks.find((s) => s.id === open.item) : undefined;
   const itemEntry = item && entryOf(item);
-  const itemRead = itemEntry && itemFields(itemEntry, { rulesSets: setting?.rulesSets ?? [] });
+  const itemRead = itemEntry && itemFields(itemEntry, { rulesSets: setting?.rulesSets ?? [], acStyle: setting?.acStyle ?? null });
   const line = item ? magicLine(item) : null;
   const { rows: magicRows, words: itemWords } = (line && magicOnSheet(line)) ?? { rows: null, words: '' };
   const itemEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: magicRows && item && placeId ? { placeId, itemKey: rowKey(item.row) } : null, explain: blocked.explain });

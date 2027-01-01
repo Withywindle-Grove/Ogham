@@ -28,7 +28,8 @@ import { runCommand } from '../core/commands.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { carriesUnreadWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { forgetPackPlaces,loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
@@ -671,6 +672,23 @@ describe('3. from her box on the place page, through the stand-in database', () 
     expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
     const line = world.tables.inventory_lines.find((l) => l.name === 'A shell comb')!;
     expect(world.tables.magic_items.map((i) => [i.name, i.line_ids])).toEqual([['Comb of the Tides', [line.id]]]);
+  });
+
+  // Purpose (#2036): the sheet of a magic coat she carries reads its armour class in the style the campaign chose.
+  it('reads a magic coat’s armour class in the style the campaign chose', async () => {
+    const user = userEvent.setup();
+    carrying([{ itemId: 'iron-key', text: 'A scaled coat', magicItem: { name: 'Coat of the Deep', properties: [{ id: 'dry', lead: 'Dry', text: 'It never soaks.' }] } }]);
+    const both = ['ascending', 'descending'].map((id) => ({ id, name: id }));
+    world.tables.library_entries.push({ id: 'entry-ac', pack_id: 'pack-reed', kind: 'option', pack_entry_id: 'reed-ac', name: 'Armour class', data: { id: 'reed-ac', name: 'Armour class', default: 'ascending', ruleKey: 'ac-style', choices: both } });
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'iron-key')!.data = { category: 'armour', armour: { ac: 5, aac: 14 } };
+    world.tables.packs[0]!.kind = 'setting';
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'reed-ac': 'descending' } });
+    forgetCampaignSetting();
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByText('A scaled coat'));
+    const item = await screen.findByRole('dialog', { name: 'Coat of the Deep' });
+    await waitFor(() => expect(item.textContent).toMatch(/Armour class\s*5/));
   });
 
   // Purpose (#2384): of three combs she holds, how many is picked on their own sheet, which has no Destroy: Give opens at

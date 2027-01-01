@@ -15,7 +15,8 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
-import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { forgetPackPlaces,loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -58,7 +59,7 @@ const SHED = {
   ],
 };
 
-async function atShed(extra: { text: string; coins: Record<string, number>; hoard: string }[] = []): Promise<{ trip: string; row: GroupPlace }> {
+async function atShed(extra: { text: string; coins?: Record<string, number>; itemId?: string; hoard: string }[] = []): Promise<{ trip: string; row: GroupPlace }> {
   const shed = { ...SHED, treasure: [...SHED.treasure, ...extra] };
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
@@ -107,6 +108,7 @@ beforeEach(() => {
   campaign = world.addCampaign('The Ash Barrows', gmId);
   world.signInAs(gmId);
   forgetPackPlaces();
+  forgetCampaignSetting();
 });
 afterEach(cleanup);
 
@@ -125,8 +127,7 @@ describe('found treasure (sf-8)', () => {
 
   // Purpose (#1543): a row's words open the item itself: its name and its words, and Give, which opens the Give sheet; ✕
   // on either goes back to the list.
-  it('a row opens its item, which can be given from there', async () => {
-    await page();
+  it('a row opens its item, which can be given from there', async () => {    await page();
     await openList();
     await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
     const item = sheet('Bronze ring');
@@ -138,6 +139,21 @@ describe('found treasure (sf-8)', () => {
     await userEvent.click(within(sheet('Bronze ring')).getByRole('button', { name: 'Close' }));
     expect(listed()).toHaveLength(4);
     expect(held()).toEqual([]);
+  });
+
+  // Purpose (#2036): a coat of the setting found in a hoard reads its armour class in the style the campaign chose.
+  it('reads a found coat’s armour class in the style the campaign chose', async () => {
+    const both = ['ascending', 'descending'].map((id) => ({ id, name: id }));
+    const fen = (kind: string, id: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name: String(data.name), data: { id, ...data } });
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gmId, campaign_id: null, name: 'Fen Rules', kind: 'setting', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
+    world.tables.campaign_packs.push({ id: 'cp-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: { 'fen-ac': 'descending' }, priority: 2 });
+    fen('option', 'fen-ac', { name: 'Armour class', default: 'ascending', ruleKey: 'ac-style', choices: both });
+    fen('item', 'scaled-coat', { name: 'Scaled coat', category: 'armour', armour: { ac: 5, aac: 14 } });
+    const { row } = await atShed([{ text: 'Scaled coat', itemId: 'scaled-coat', hoard: 'Crate' }]);
+    drawn(row, null);
+    await openList();
+    await userEvent.click(within(sheet()).getByRole('button', { name: /^Scaled coat/ }));
+    await waitFor(() => expect(sheet('Scaled coat').textContent).toMatch(/Armour class\s*5/));
   });
 
   // Purpose (#1659): part of a stack goes; the list and the next Give count what is left; the toast's Undo and the log's

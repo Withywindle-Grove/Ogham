@@ -457,7 +457,7 @@ describe('5. a person’s sheet', () => {
     add('npc', 'mother-sedge', 'Mother Sedge of the Marsh', { holds: [{ itemId: 'marsh-bell' }] });
     add('item', 'marsh-bell', 'Marsh bell', {});
     const opened = { packId: 'pack-marsh', entryId: 'mother-sedge' };
-    const { result } = renderHook(() => usePersonSetting({ db: world.db, userId: gmId, campaignId: campaign, here: ['mother-sedge'], opened, placePack: 'pack-reed', version: 0 }));
+    const { result } = renderHook(() => usePersonSetting({ db: world.db, userId: gmId, readerId: gmId, campaignId: campaign, here: ['mother-sedge'], opened, placePack: 'pack-reed', version: 0 }));
     await waitFor(() => expect(result.current.known).toBe(true));
     const thingsOf = (key: string) => result.current.setting!.holds.get(key)!.holds.things.map((t) => t.name);
     expect(thingsOf('mother-sedge')).toEqual(['Iron key', 'Reed lamp']);

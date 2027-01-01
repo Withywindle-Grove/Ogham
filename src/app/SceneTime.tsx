@@ -5,6 +5,7 @@
 // `compact` is the Compact time strip (DG2), on the GM's other screens; it shares the card with Scene (useSticky).
 import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
+import { lightRuleWords } from '../modules/library/lightRule.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
@@ -2724,7 +2725,7 @@ function SceneTimeNow({
   const restWaiting = followingLate && bandRest !== null && MOVE_BRINGS.has('rest');
   const lightRules = lightRuleLines(lightGroups, (id) => {
     const entry = entryByRef(setting?.all, 'lightType', id);
-    return entry ? { name: entry.name, notes: entry.data.notes, packId: entry.packId } : undefined;
+    return entry ? { name: entry.name, notes: lightRuleWords(entry.data), packId: entry.packId } : undefined;
   });
   // Whether the current mode has a check that reads this town switch (onlyWhen), for the ⋯ items (sw-2).
   const usesSwitch = (which: keyof TownSwitches) => !!mode?.checks.some((c) => c.onlyWhen === which);

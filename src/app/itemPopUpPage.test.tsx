@@ -298,6 +298,80 @@ describe('an item in the one pop-up (99-P21, 100-P26)', () => {
     await waitFor(() => expect(lineOf('line-p1-oil')!.qty).toBe(oil - 1));
   });
 
+  /** The burning lantern's pop-up, and its buttons at the top right. */
+  const openLantern = async (user: User) => {
+    await user.click(within(document.querySelector<HTMLElement>('.player-tiles__light')!).getByRole('button', { name: /^Storm lantern/ }));
+    return screen.findByRole('dialog', { name: 'Storm lantern' });
+  };
+  const head = (dialog: HTMLElement) => [...dialog.querySelectorAll('.dialog__head button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
+  const lanternType = () => world.tables.library_entries.find((e) => e.kind === 'lightType' && e.pack_entry_id === 'storm-lantern')!;
+
+  // Purpose (#2463): the open book stands between the star and the ✕, and opens the book's words over the light's pop-up:
+  // bold, a list, the page, and no link; its ✕ goes back to the light's pop-up, with the focus on the book.
+  it('opens the book’s words on a light, and closes back to it', async () => {
+    const user = await open({ left: 'rule' });
+    const dialog = await openLantern(user);
+    expect(head(dialog)).toEqual(['Pin to top', 'Storm lantern rule', 'Close']);
+    expect(foot(dialog)).toEqual(['Give', 'Drop']);
+    expect(dialog.textContent).not.toContain('circle of 30 ft');
+    await user.click(within(dialog).getByRole('button', { name: 'Storm lantern rule' }));
+    await waitFor(() => expect(screen.getAllByRole('dialog', { name: 'Storm lantern' })).toHaveLength(2));
+    const rule = screen.getAllByRole('dialog', { name: 'Storm lantern' }).at(-1)!;
+    expect(rule.textContent).toContain('circle of 30 ft');
+    expect([...rule.querySelectorAll('b, strong')].map((b) => b.textContent)).toEqual(expect.arrayContaining(['still burns']));
+    expect(within(rule).getAllByRole('listitem')).toHaveLength(3);
+    expect(rule.textContent).toMatch(/Lantern road extras, p\. 41$/);
+    expect(rule.textContent).toContain('One flask of lamp oil burns');
+    expect(rule.textContent).not.toMatch(/\[\[|It lights 30 ft/);
+    expect(rule.querySelectorAll('a')).toHaveLength(0);
+    expect(within(rule).getAllByRole('button')).toHaveLength(1);
+    await user.click(within(rule).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+    expect(document.activeElement).toBe(within(screen.getByRole('dialog', { name: 'Storm lantern' })).getByRole('button', { name: 'Storm lantern rule' }));
+  });
+
+  // Purpose (#2463): a light that does not burn, with a name of its own, opens the words of its kind of light too; a thing
+  // that is no light has no book.
+  it('opens the same words on a light in the pack', async () => {
+    const user = await open({ head: 'unlit', left: 'notes', change: () => void (lanternType().data = { ...(lanternType().data as object), rule: { text: 'It lights 30 ft.', source: 'p. 41' } }) });
+    const dialog = await openThing(user, 'Wicker lantern');
+    await user.click(within(dialog).getByRole('button', { name: 'Storm lantern rule' }));
+    expect((await screen.findByRole('dialog', { name: 'Storm lantern' })).textContent).toContain('It lights 30 ft.Lantern road extras, p. 41');
+    await user.keyboard('{Escape}{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(head(await openThing(user, 'Waxed coat'))).toEqual(['Unpin', 'Close']);
+  });
+
+  // Purpose (#2463): a pack with no words for the light gives no book.
+  it('has no book on a light with no words', async () => {
+    const user = await open({ left: null });
+    expect(head(await openLantern(user))).toEqual(['Pin to top', 'Close']);
+  });
+
+  // Purpose (#2463): a pack with only `notes` shows them as plain words.
+  it('opens the notes alone as plain words', async () => {
+    const user = await open({ left: null, change: () => void (lanternType().data = { ...(lanternType().data as object), notes: 'It lights 30 ft.' }) });
+    await user.click(within(await openLantern(user)).getByRole('button', { name: 'Storm lantern rule' }));
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2));
+    expect(screen.getAllByRole('dialog').at(-1)!.querySelector('p')?.textContent).toBe('It lights 30 ft.');
+  });
+
+  // Purpose (#2036): where the setting names both ways, a worn coat's pop-up reads its armour class in the style the
+  // campaign chose.
+  it('reads a coat’s armour class in the style the campaign chose', async () => {
+    const user = await open({
+      change: () => {
+        for (const e of world.tables.library_entries.filter((row) => row.kind === 'rulesSet')) e.data = { ...(e.data as object), attack: { unarmouredAC: { ascending: 10, descending: 9 } } };
+        const both = ['ascending', 'descending'].map((id) => ({ id, name: id }));
+        world.tables.library_entries.push({ id: 'entry-ac', pack_id: 'pack-p1-fen', kind: 'option', pack_entry_id: 'fen-ac', name: 'Armour class', data: { id: 'fen-ac', name: 'Armour class', default: 'ascending', ruleKey: 'ac-style', choices: both } });
+        world.tables.campaign_packs.find((p) => p.pack_id === 'pack-p1-fen')!.option_choices = { 'fen-ac': 'descending' };
+        Object.assign(lineOf('line-p1-coat')!, { name: 'Bog-iron coat', pinned: true, source_entry_id: null, source_pack_id: null, item_data: { slot: 'armour', armour: { ac: 5, aac: 14, type: 'light' } } });
+      },
+    });
+    const dialog = await openThing(user, 'Bog-iron coat');
+    expect([...dialog.querySelectorAll('.item-popup__line')].map((l) => l.textContent)).toContain('Armour class 5');
+  });
+
   // Purpose: the GM who opens a character's page has the same pop-up.
   it('is the same for the GM', async () => {
     const user = await open({ as: 'gm' });

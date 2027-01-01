@@ -310,6 +310,13 @@ describe('the equipment lists', () => {
     expect(weapons!.rows[0]!.cells.Qualities).toBe('Melee, Tide bane');
   });
 
+  // Purpose (#2036): the lists' armour class is the one of the style the campaign chose.
+  it('gives the armour class in the style the campaign chose', () => {
+    const coat = item('fen', 'reed-coat', 'Reed coat', { category: 'armour', armour: { ac: 6, aac: 13 } });
+    const cell = (acStyle?: string) => equipmentLists([pack('fen', 'Setting')], [coat], acStyle)[0]!.rows[0]!.cells['Armour class'];
+    expect([cell('descending'), cell('ascending'), cell()]).toEqual(['6', '13', '13']);
+  });
+
   // Purpose: each type's columns come from the fields its items carry: Cost and Weight, the kind's own figures,
   // Qualities as written, then the pack's own columns; a cell an item has no value for is empty.
   it("gives each type the columns its items carry", () => {

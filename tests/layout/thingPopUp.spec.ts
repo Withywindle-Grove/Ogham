@@ -12,6 +12,8 @@
 //   7. What a rule or the GM says of a thing is in it (`p1=unlit&left=notes|noteslong`): a weapon the class may not use
 //      says so with the warning sign, what it inflicts, and each roll's own note under that roll; a thing not identified
 //      says what the character notices, and nothing of what it is.
+//   8. A burning light with words in the book has the open book between its star and its ✕ (`left=rule|rulelong`, #2463):
+//      the words open as a card over it, and closing them goes back to it, with the focus on the book.
 //   Each: 44 px targets, no sideways scroll, nothing cut, axe clean. Pictures go to test-results/layout-screens (1836-*).
 // The spell's and the ability's (99-P19, P20) are playerPageLeft.spec.ts's and spell-sheet.spec.ts's.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -27,11 +29,12 @@ const SIZES = [
   { width: 375, height: 812 },
 ] as const;
 
-async function openPage(page: Page, left: 'popup' | 'popuplong' | 'notes' | 'noteslong') {
+async function openPage(page: Page, left: 'popup' | 'popuplong' | 'notes' | 'noteslong' | 'rule' | 'rulelong') {
   const noted = left === 'notes' || left === 'noteslong';
+  const ruled = left === 'rule' || left === 'rulelong';
   await page.goto(`/layout.html?as=player&new=player&p1=${noted ? 'unlit' : 'spells'}&left=${left}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.locator('.player-page .hand-row').filter({ hasText: noted ? NOTED[left].ring : 'Bog spikes' })).toBeVisible();
+  await expect(ruled ? page.locator('.player-tiles__light') : page.locator('.player-page .hand-row').filter({ hasText: noted ? NOTED[left].ring : 'Bog spikes' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -207,6 +210,44 @@ for (const scheme of ['light', 'dark'] as const) {
             await sound(page, popup);
             await close(page);
           }
+        });
+      }
+
+      // Purpose 8: the open book of a burning light, between the star and the ✕, and the words it opens: a card over the
+      // pop-up on every screen, a phone's too; then with a long name, at the app's normal and larger text.
+      for (const [left, larger] of [['rule', false], ['rulelong', false], ['rulelong', true]] as const) {
+        test(`the book’s words on a light (${left}${larger ? ', larger text' : ''})`, async ({ page }) => {
+          if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
+          await openPage(page, left);
+          await page.locator('.player-tiles__light').getByRole('button', { name: /^Storm lantern/ }).click();
+          const light = page.getByRole('dialog');
+          await expect(light).toBeVisible();
+          await waitForSettled(page, 'the light’s pop-up');
+          const file = `2463-${left}${larger ? '-larger' : ''}`;
+          const [star, book, close] = [await box(light.getByRole('button', { name: 'Pin to top' })), await box(light.getByRole('button', { name: /^Storm lantern.* rule$/ })), await box(light.getByRole('button', { name: 'Close' }))];
+          expect(star.right).toBeLessThanOrEqual(book.x);
+          expect(book.right).toBeLessThanOrEqual(close.x);
+          expect(Math.abs(book.y + book.height / 2 - (close.y + close.height / 2)), 'the book and the ✕ on one line').toBeLessThanOrEqual(2);
+          const shots = (name: string) => page.screenshot({ path: `test-results/layout-screens/${file}-${name}-${at}.png` });
+          await shots('light');
+          await sound(page, light);
+          await light.getByRole('button', { name: /rule$/ }).click();
+          await expect(page.getByRole('dialog')).toHaveCount(2);
+          const rule = page.getByRole('dialog').last();
+          await waitForSettled(page, 'the rule');
+          await expect(rule).not.toHaveClass(/dialog--sheet/);
+          await expect(rule.locator('.auth__meta')).toHaveText('Lantern road extras, p. 41');
+          await shots('rule');
+          const edge = await box(rule);
+          expect(edge.x).toBeGreaterThan(0);
+          expect(edge.right).toBeLessThan(size.width);
+          expect(edge.bottom).toBeLessThan(size.height);
+          expect(await rule.evaluate((el) => el.scrollWidth - el.clientWidth), 'nothing spills in the rule').toBeLessThanOrEqual(0);
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+          await rule.getByRole('button', { name: 'Close' }).click();
+          await expect(light).toHaveCount(1);
+          await expect(light.getByRole('button', { name: /rule$/ })).toBeFocused();
         });
       }
 

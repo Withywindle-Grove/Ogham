@@ -198,7 +198,7 @@ export function titleOf({ filled, typed }: Pick<CharacterFigures, 'filled' | 'ty
 }
 
 /** The campaign's choice for the "ac-style" ruleKey group (one choice per group, 07; its default when not chosen), or null. */
-export function acStyleOf(setting: CampaignSetting): string | null {
+export function acStyleOf(setting: Pick<CampaignSetting, 'ruleGroups'>): string | null {
   return groupChoice(setting, 'ac-style')?.choiceId ?? null;
 }
 

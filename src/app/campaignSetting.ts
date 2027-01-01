@@ -12,6 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadCampaignRules, loadRulesStamps, needsCalendarRows, withCalendarRows, type CalendarRow, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { claimedPacks, readStoredCampaign, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
@@ -369,3 +370,7 @@ onPackUpdated(() => {
   forgetPackPlaces();
   for (const key of new Set([...kept.keys(), ...keptRows.keys()])) forgetCampaignSetting(key.slice(key.indexOf(':') + 1));
 });
+
+/** The campaign's armour class style (`acStyleOf`) for a reader with no setting of its own in hand (a hoard's, a person's): the kept setting; null while it can't be read. */
+export const loadAcStyle = (db: Db, userId: string, campaignId: string): Promise<string | null> =>
+  loadCampaignSetting(db, userId, campaignId).then((setting) => setting && acStyleOf(setting), () => null);
