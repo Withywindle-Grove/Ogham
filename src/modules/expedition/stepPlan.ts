@@ -12,7 +12,7 @@ import { morningLines, type CampEntry } from './camp.ts';
 import type { CampRow } from './campPlay.ts';
 import { isPartOfDay, morningStarts, partOfDay, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
-import { nightAnswers, nightBroke, nightPlan, type NightAsked } from './nightCheck.ts';
+import { checksOf, nightAnswers, nightBroke, nightPlan, type NightAsked } from './nightCheck.ts';
 import { clockWords, stepUnit, stepsFromOf, type Expedition, type ProcedureSummary } from './play.ts';
 import { stepSeconds } from './procedure.ts';
 import type { CheckResult } from './reminderPlay.ts';
@@ -254,8 +254,8 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
   // asks Which watch?; the next Next day moves on (clock, camps and morning, one Undo) without the night check again.
   // A night check recorded at this time (on any GM device, or before a reload) counts as answered; one recorded with
   // Encounter check (⋯) counts only after the camp was made (a midday one isn't the night's).
-  const recorded = scene.nightResults.filter((r) => r.expeditionId === expedition.id && r.atSeconds === from);
-  const answered = nightAnswers(recorded, campsNow.map((c) => c.camp));
+  const recorded = checksOf(scene.nightResults, expedition.id);
+  const answered = nightAnswers(recorded.filter((r) => r.atSeconds === from), campsNow.map((c) => c.camp));
   const night = nightPlan({ lines: step.lines, nightChecks: scene.nightChecks, camps: campsNow.map((c) => c.camp.id), from, asked: scene.nightAsked, answered });
   if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance time' : step.title} again` };
   // A move into a new day starts each group's travel day with it (fix F86/F87); Move on and Next part of day don't.

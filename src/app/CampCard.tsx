@@ -35,6 +35,7 @@ import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePartRefusal } from './refusal.tsx';
+import { useCampBroken } from './campBroken.tsx';
 import type { CampInfo } from './campView.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
@@ -124,6 +125,8 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
       current = false;
     };
   }, [db, campaign.id, linesKey]);
+
+  const night = useCampBroken({ db, gm, info, camp });
 
   const mine = members.filter((m) => gm || m.ownerUserId === me);
   const actorOf = (m: CampMember): CampActor => ({ campaignId: campaign.id, id: m.id, ownerUserId: m.ownerUserId });
@@ -319,6 +322,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
             fire={fire.burning}
             flags={campFlags(entries)}
             forcedMarch={forcedMarch}
+            broken={night.broken}
             onSleep={(m, change) =>
               void write(campSleep, { campId: camp.id, actor: actorOf(m), ...change }, null)
             }
@@ -396,6 +400,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
           ))}
         </ol>
       )}
+      {night.failed && <Note tone="warning">Couldn't read the night's check. Check your connection and try again.</Note>}
       {lines === 'error' && <Note tone="warning">Couldn't load what's in the packs. Check your connection and try again.</Note>}
       {sheet?.kind === 'fuel' && (
         <FuelSheet

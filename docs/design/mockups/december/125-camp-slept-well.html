@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 125, camp: Slept well for one whose sleep needs no roll (#2793). Approved by Francis 2027-01-01.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on page 103. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 125: camp, Slept well after an encounter</h1>
+<div class="note"><p><b>Approved by Francis, card, 1 January 2027, 16:17 UTC: "Yes, as drawn".</b> It is not a word to merge. The phone is approved by Claude. Ticket #2793; the rulings: <code>docs/design/rulings/camp-slept-well-2027-01-01.md</code>. Nothing is built.</p>
+<p><b>How it was drawn.</b> The running app at f2b88bd9 (main), with an invented world and the change put in by hand. The rest of the Camp card keeps its look of today: it has no redraw yet. The night rule of PR 2792 (spells come back at Next day) is not on main yet.</p></div>
+<div class="note"><p><b>When the two new buttons show:</b> all four must be true.</p><ol><li>The reader is the GM.</li><li>An encounter of the night check was recorded after the camp was made.</li><li>The Sleep step asks no roll of this person.</li><li>This person is not marked yet.</li></ol></div>
+<table><tr><th>Open point</th><th>Drawn (Claude's advice)</th><th>The other choice, and what it changes</th></tr>
+<tr><td>1. Does a player see the two buttons?</td><td>No, the GM only (125-4)</td><td>Yes, for their own character. Then each player decides whether they get spells back. The player's device must also be told that the night was broken, which it does not know today. That shows hidden data.</td></tr>
+<tr><td>2. Does "A good rest, no roll" stay beside the buttons?</td><td>No (125-1)</td><td>Yes. One more line for each person, and it says the opposite of what Next day does. (A player still reads it, until the GM marks: 125-4.)</td></tr>
+<tr><td>3. Does Heal wait for the GM's mark?</td><td>Yes, on the GM's card (125-1, 125-2)</td><td>No. Heal stays as in 125-0, and can go to one whom the GM then marks Slept badly.</td></tr>
+<tr><td>Leave it as it is</td><td>125-0</td><td>The GM picks a difficulty with a roll and then taps Slept well, or gives the spells with Memorise.</td></tr></table>
+
+<h2>125-0 · Today, after an encounter in the night</h2>
+<div class="note"><ul><li>Bryn needs a roll, so Bryn has the two buttons. Moss and Wren need no roll, so they have none.</li><li><b>The fault:</b> the card says "A good rest" and offers Heal. With PR 2792, Next day gives spells back after an encounter only to those marked Slept well. The GM cannot mark Moss and Wren.</li></ul></div>
+<div class="row" data-frame="125-0"><div class="frame half"><p class="cap">125-0 · tablet 1180, light</p><img src="png/125-0-1180-light.png" alt="Today, after an encounter in the night, tablet 1180, light"></div><div class="frame half"><p class="cap">125-0 · tablet 1180, dark</p><img src="png/125-0-1180-dark.png" alt="Today, after an encounter in the night, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-0 · phone 375, light</p><img src="png/125-0-375-light.png" alt="Today, after an encounter in the night, phone 375, light"></div><div class="frame phone"><p class="cap">125-0 · phone 375, dark</p><img src="png/125-0-375-dark.png" alt="Today, after an encounter in the night, phone 375, dark"></div></div>
+
+<h2>125-1 · New: the GM marks who slept well, after an encounter</h2>
+<div class="note"><ul><li><b>Comes:</b> Slept well and Slept badly, for each one who needs no roll and is not marked. The same two buttons as for a roll.</li><li><b>Goes, while nothing is marked:</b> the line "A good rest, no roll". It is not true after an encounter. The picked difficulty stays.</li><li><b>Waits:</b> Heal. It comes when the GM marks somebody Slept well.</li><li><b>Changes in look only:</b> the two buttons of a roll get equal widths too (on a phone the box for the roll stands on its own line), and there is 16 px between two people and before Heal.</li><li>Nobody has to be marked. With PR 2792, Next day counts an unmarked person as one who slept badly, as Sleep does.</li></ul></div>
+<div class="row" data-frame="125-1"><div class="frame half"><p class="cap">125-1 · tablet 1180, light</p><img src="png/125-1-1180-light.png" alt="New: the GM marks who slept well, after an encounter, tablet 1180, light"></div><div class="frame half"><p class="cap">125-1 · tablet 1180, dark</p><img src="png/125-1-1180-dark.png" alt="New: the GM marks who slept well, after an encounter, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-1 · phone 375, light</p><img src="png/125-1-375-light.png" alt="New: the GM marks who slept well, after an encounter, phone 375, light"></div><div class="frame phone"><p class="cap">125-1 · phone 375, dark</p><img src="png/125-1-375-dark.png" alt="New: the GM marks who slept well, after an encounter, phone 375, dark"></div></div>
+
+<h2>125-2 · New: after the GM marked Moss and Wren</h2>
+<div class="note"><ul><li>The words of today: "✓ Slept well", "✓ Slept badly". A wrong tap is undone in the log, as today.</li><li>Heal offers Moss only.</li></ul></div>
+<div class="row" data-frame="125-2"><div class="frame half"><p class="cap">125-2 · tablet 1180, light</p><img src="png/125-2-1180-light.png" alt="New: after the GM marked Moss and Wren, tablet 1180, light"></div><div class="frame half"><p class="cap">125-2 · tablet 1180, dark</p><img src="png/125-2-1180-dark.png" alt="New: after the GM marked Moss and Wren, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-2 · phone 375, light</p><img src="png/125-2-375-light.png" alt="New: after the GM marked Moss and Wren, phone 375, light"></div><div class="frame phone"><p class="cap">125-2 · phone 375, dark</p><img src="png/125-2-375-dark.png" alt="New: after the GM marked Moss and Wren, phone 375, dark"></div></div>
+
+<h2>125-3 · A quiet night: no new buttons</h2>
+<div class="note"><ul><li>No encounter in this night, so nothing new shows. Heal is offered at once, as today.</li></ul></div>
+<div class="row" data-frame="125-3"><div class="frame half"><p class="cap">125-3 · tablet 1180, light</p><img src="png/125-3-1180-light.png" alt="A quiet night: no new buttons, tablet 1180, light"></div><div class="frame half"><p class="cap">125-3 · tablet 1180, dark</p><img src="png/125-3-1180-dark.png" alt="A quiet night: no new buttons, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-3 · phone 375, light</p><img src="png/125-3-375-light.png" alt="A quiet night: no new buttons, phone 375, light"></div><div class="frame phone"><p class="cap">125-3 · phone 375, dark</p><img src="png/125-3-375-dark.png" alt="A quiet night: no new buttons, phone 375, dark"></div></div>
+
+<h2>125-4 · A player, after an encounter: no new buttons</h2>
+<div class="note"><ul><li>A player sees the same card as today. After the GM's mark it says "✓ Slept well" or "✓ Slept badly".</li><li>The GM's encounter check is hidden from players during the night. New buttons here would tell the player about it.</li><li><b>A weak point:</b> until the GM's mark, the player still reads "A good rest, no roll" and can tap Heal. The GM's mark Slept badly takes Heal away, but not a heal that is already done. The card also does not remember a heal, so the GM can be offered it again. Both are so today.</li></ul></div>
+<div class="row" data-frame="125-4"><div class="frame half"><p class="cap">125-4 · tablet 1180, light</p><img src="png/125-4-1180-light.png" alt="A player, after an encounter: no new buttons, tablet 1180, light"></div><div class="frame half"><p class="cap">125-4 · tablet 1180, dark</p><img src="png/125-4-1180-dark.png" alt="A player, after an encounter: no new buttons, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-4 · phone 375, light</p><img src="png/125-4-375-light.png" alt="A player, after an encounter: no new buttons, phone 375, light"></div><div class="frame phone"><p class="cap">125-4 · phone 375, dark</p><img src="png/125-4-375-dark.png" alt="A player, after an encounter: no new buttons, phone 375, dark"></div></div>
+
+<h2>125-5 · A bad rest with no roll, after an encounter</h2>
+<div class="note"><ul><li>Bryn has the same two buttons, so the GM can still give Bryn a good night.</li><li>"A bad rest, no roll" stays: it is still true. A setting's own condition after a bad rest is offered as today, until the GM marks Slept well.</li></ul></div>
+<div class="row" data-frame="125-5"><div class="frame half"><p class="cap">125-5 · tablet 1180, light</p><img src="png/125-5-1180-light.png" alt="A bad rest with no roll, after an encounter, tablet 1180, light"></div><div class="frame half"><p class="cap">125-5 · tablet 1180, dark</p><img src="png/125-5-1180-dark.png" alt="A bad rest with no roll, after an encounter, tablet 1180, dark"></div><div class="frame phone"><p class="cap">125-5 · phone 375, light</p><img src="png/125-5-375-light.png" alt="A bad rest with no roll, after an encounter, phone 375, light"></div><div class="frame phone"><p class="cap">125-5 · phone 375, dark</p><img src="png/125-5-375-dark.png" alt="A bad rest with no roll, after an encounter, phone 375, dark"></div></div>
+</body>
+</html>
