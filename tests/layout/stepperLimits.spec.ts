@@ -3,7 +3,7 @@
 // app's own parts drawn alone, src/testing/stepperLimitScenes.tsx), on a tablet held sideways (1180 × 820) and a phone
 // (375 × 812). Purposes, in plain words:
 //   At a limit the pop-up opens from the tapped button with the approved words, whole inside the screen, over the
-//   sheet or page it was opened from; the count does not move; the next tap closes the pop-up only, and a sheet stays.
+//   sheet or page it was opened from; the count does not move; a tap on the same button closes the pop-up only, and a sheet stays.
 //   The pill is as wide as its parts wherever it stands: no page stretches the number's box (#2323).
 //   Nothing scrolls sideways, no tap target is under 44 px and no text under 14 px; axe finds no serious problem.
 // Pictures: test-results/layout-screens/stepper-limit-<screen>-<width>-<scheme>.png. Every name is invented.
@@ -154,7 +154,7 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/stepper-limit-${screen.name}-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        // The next tap, on the same button, closes the pop-up and does nothing else.
+        // A tap on the same button closes the pop-up; the same words do not open again in that tap (#2755).
         await button.click({ force: true });
         await expect(tip).toHaveCount(0);
         if (screen.sheet) await expect(page.getByRole('dialog', { name: screen.sheet })).toBeVisible();

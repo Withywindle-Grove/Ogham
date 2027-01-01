@@ -242,9 +242,9 @@ describe('Relocate party, with its turns', () => {
     await user.click(sheet.getByRole('button', { name: 'Less turns of travel' }));
     await user.click(sheet.getByRole('button', { name: 'Less turns of travel' }));
     expect(await screen.findByText('With 0 turns the party is there at once and no time passes.')).toBeTruthy();
-    // The next tap closes what was said; then the number goes up.
+    // One tap on + closes what was said and puts the number up (#2755).
     await user.click(sheet.getByRole('button', { name: 'More turns of travel' }));
-    await user.click(sheet.getByRole('button', { name: 'More turns of travel' }));
+    expect(number(sheet)).toBe('1');
     await user.click(sheet.getByRole('button', { name: 'Relocate party' }));
     expect(await screen.findByText(MOVE_ON_NO_STRIP)).toBeTruthy();
   }, 30000);
