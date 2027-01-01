@@ -1,6 +1,6 @@
 // The encounter run's sheets (the encounter loop, EN3a and EN3b; redrawn for the new Scene, scene-build SB7, #1678: page 97,
 // frames 97-G14 to 97-G18, approved by Francis 2026-12-21), in a real browser on the layout page's run
-// (`?encounterRun=1|yards|surprised|noroll|b|wordy`, src/gallery/EncounterRunSpecimens.tsx; invented words and names). The
+// (`?encounterRun=1|yards|surprised|noroll|b|wordy|bonuses|bonusesmessy|unread`, src/gallery/EncounterRunSpecimens.tsx; invented words and names). The
 // run in the app's own screen: encounterSheet.spec.ts and meetAtPlace.spec.ts. What it checks, in plain words:
 //   * Surprise and Initiative as drawn: the pack's heading in the book's red, the roll beside its die, the answers one
 //     joined row of equal buttons; no step count, no Back;
@@ -18,7 +18,7 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
 
-async function open(page: Page, state: '1' | 'yards' | 'surprised' | 'noroll' | 'b' | 'wordy') {
+async function open(page: Page, state: '1' | 'yards' | 'surprised' | 'noroll' | 'b' | 'wordy' | 'bonuses' | 'bonusesmessy' | 'unread') {
   await page.goto(`/layout.html?encounterRun=${state}`);
   await expect(sheet(page, 'Surprise')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -189,7 +189,70 @@ for (const { width, height } of [
         expect((await drawn(page, 'Reaction', 'reaction-b')).answers).toHaveLength(3);
       });
 
+      // Purpose (#2599; drawings situation-surprise-*, -initiative-* and -reaction-*, approved 2026-12-30): on each of the
+      // three sheets the box is as wide as the answers and stands over them, each line's words beside its circle; with
+      // long words and many who share a line too, where the words may stand under the circles but never outside the box.
+      for (const state of ['bonuses', 'bonusesmessy'] as const) {
+        test(`Kindred or class on three sheets (${state})`, async ({ page }) => {
+          await open(page, state);
+          const check = async (name: string, count: number) => {
+            await drawn(page, name, `${state}-${name.toLowerCase()}`);
+            const box = sheet(page, name).locator('.encounter-run__box', { hasText: 'Modifier (Kindred or class)' });
+            await expect(box.locator('.encounter-run__who')).toHaveCount(count);
+            const m = await box.evaluate((el) => {
+              const own = el.getBoundingClientRect();
+              const answers = el.parentElement!.querySelector('.button-row')!.getBoundingClientRect();
+              const lines = [...el.querySelectorAll('.encounter-run__who')].map((line) => {
+                const circles = [...line.querySelectorAll('.encounter-run__initials')].map((c) => c.getBoundingClientRect());
+                const words = line.lastElementChild!.getBoundingClientRect();
+                return { inside: words.left >= own.left && words.right <= own.right + 0.5, beside: words.left >= circles.at(-1)!.right && words.top < circles.at(-1)!.bottom, circles: circles.length };
+              });
+              const tops = [...el.querySelectorAll('.encounter-run__who')].map((line) => line.getBoundingClientRect());
+              return { width: own.width, wide: Math.abs(own.width - answers.width), lines, gaps: tops.slice(1).map((r, i) => r.top - tops[i]!.bottom) };
+            });
+            for (const gap of m.gaps) expect(gap).toBeGreaterThanOrEqual(7.5);
+            expect(m.width).toBeGreaterThan(phone ? 340 : 760);
+            expect(m.wide).toBeLessThan(1.5);
+            for (const line of m.lines) {
+              expect(line.inside).toBe(true);
+              if (line.circles === 1) expect(line.beside).toBe(true);
+            }
+          };
+          const messy = state === 'bonusesmessy';
+          await check('Surprise', messy ? 3 : 1);
+          await toInitiative(page);
+          await check('Initiative', messy ? 2 : 1);
+          await sheet(page, 'Initiative').getByRole('button', { name: 'Party' }).click();
+          await expect(sheet(page, 'Reaction')).toBeVisible();
+          await check('Reaction', 2);
+        });
+      }
+
+      // Purpose (#2599, cs-55): characters that can't be read are said in the shared error band over the answers; Try again
+      // brings the boxes, with nothing else moved off the sheet.
+      test('The characters can’t be read', async ({ page }) => {
+        await open(page, 'unread');
+        await drawn(page, 'Surprise', 'unread-surprise');
+        await toReaction(page);
+        await drawn(page, 'Reaction', 'unread-reaction');
+        await sheet(page, 'Reaction').getByRole('button', { name: 'Try again' }).click();
+        await expect(sheet(page, 'Reaction').getByRole('button', { name: /^Modifier \(Caller\)/ })).toBeVisible();
+        await expect(sheet(page, 'Reaction').getByRole('alert')).toHaveCount(0);
+      });
+
       if (phone) {
+        // Purpose (#2599): on a phone too short for three boxes over the pinned rows, the rows scroll with the words, so
+        // the box is never under them.
+        test('Kindred or class on a shorter phone: the rows are not over the box', async ({ page }) => {
+          await page.setViewportSize({ width, height: 740 });
+          await open(page, 'bonusesmessy');
+          await toReaction(page);
+          const box = (await sheet(page, 'Reaction').locator('.encounter-run__box', { hasText: 'Modifier (Kindred or class)' }).boundingBox())!;
+          const rows = (await sheet(page, 'Reaction').locator('.button-row').boundingBox())!;
+          expect(box.height).toBeGreaterThan(100);
+          expect(rows.y).toBeGreaterThanOrEqual(box.y + box.height);
+        });
+
         // Purpose (65-12 D; 97-G18): with long words every row stays in view on the sheet, which holds the roll alone; the
         // modifiers' pop-up stays on the screen and scrolls to its last line.
         test('Reaction with long words: the rows stay in view, the pop-up scrolls', async ({ page }) => {
