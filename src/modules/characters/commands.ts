@@ -359,8 +359,15 @@ export type Review =
   /** "Ask for a different level" (ruled 2026-10-25): sent back at that level, HP to be entered again. */
   | { character: CharacterRef; decision: 'level'; level: number; note?: string; sections?: string[] };
 
-/** "Croak and Starting coin 190": the exceptions an approval allowed, in words. */
-const allowedWords = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`);
+/**
+ * "Croak and Starting coin": the exceptions an approval allowed, in words. Everyone reads them, so a starting coin loses
+ * the number the player typed (StartingGear.tsx names it "Starting coin 190"; hard rule 5; Francis, 2026-12-31). The
+ * database does the same (private.clear_send_back_note), for a page opened before this.
+ */
+const allowedWords = (named: string[]) => {
+  const names = named.map((name) => name.replace(/^Starting coin \d+$/, 'Starting coin'));
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
+};
 
 const ticked = (sections: string[] | undefined) => [...new Set((sections ?? []).map((s) => s.trim()).filter((s) => s && s.length <= 20))].slice(0, 12);
 

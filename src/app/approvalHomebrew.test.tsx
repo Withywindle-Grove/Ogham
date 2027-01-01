@@ -198,6 +198,20 @@ describe('exceptions first on the approval card (final drafts D)', () => {
     expect(hollis().review_note).toBe('Allowed: Old lantern');
   });
 
+  // Purpose (hard rule 5; Francis, 2026-12-31): the GM reads on the card the coin the player typed, and the approval's
+  // words, which every player reads, name the starting coin without it.
+  it('a starting coin allowed shows its number on the card and not in the words everyone reads', async () => {
+    waitingGuided({ languages: 'Fen common' });
+    const record = hollis();
+    record.creation = { ...(record.creation as Record<string, unknown>), specialApprovals: [{ step: 'gear', entryId: 'starting-coin', name: 'Starting coin 190', requirement: '3d6 × 10 gives 30 to 180' }] };
+    const user = await openCard();
+    const card = within(screen.getByRole('group', { name: 'Needs your special approval: Starting coin 190' }));
+    await user.click(card.getByRole('button', { name: 'Allow it' }));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(hollis().approval).toBe('approved'));
+    expect(hollis().review_note).toBe('Allowed: Starting coin');
+  });
+
   it('Take it off removes the language and the exception', async () => {
     waitingGuided({ languages: 'Fen common, Deep croak, Old lantern' });
     flagged(hollis());

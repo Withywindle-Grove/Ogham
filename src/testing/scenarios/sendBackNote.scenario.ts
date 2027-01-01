@@ -1,18 +1,21 @@
 // #1591 (hard rule 5; whole-app audit, row 50): the GM's note on a sent-back character is for its player and the GM, before
 // and after approval, in the character's row and in the log. Both directions: another player's reads hold none of its
-// words, its player and the GM read them while it waits, and everyone reads the "Allowed: ..." words of an approval. The
-// parts the GM ticked at the send-back follow the note.
+// words, its player and the GM read them while it waits, and everyone reads the "Allowed: ..." words of an approval, but
+// never the number of a starting coin the GM allowed (Francis, 2026-12-31). The parts the GM ticked at the send-back
+// follow the note.
 import { expect } from 'vitest';
 import { resubmitCharacter, reviewCharacter, toCharacterRef, type CharacterRef } from '../../modules/characters/commands.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.clear_send_back_note and private.log_change, in supabase/migrations/20261225040000_fix_1591_send_back_note.sql',
+  rule: 'private.clear_send_back_note, in supabase/migrations/20270102001640_fix_allowed_coin_without_number.sql, and private.log_change, in supabase/migrations/20261225040000_fix_1591_send_back_note.sql',
   test: 'supabase/tests/fix-1591-send-back-note.test.ts',
 };
 
 const NOTE = 'Your brother betrays you later, so give him a name.';
-const ALLOWED = 'Allowed: Croak and Starting coin 190';
+/** The exception as the GM's card names it, with what the player typed; and the approval's words, without it. */
+const TYPED = 'Starting coin 190';
+const ALLOWED = 'Allowed: Croak and Starting coin';
 /** A part the GM ticks at the send-back: it follows the note. */
 const TICK = 'tick-of-the-reeve';
 
@@ -41,7 +44,7 @@ async function sentBack(ctx: ScenarioContext): Promise<Wren> {
 async function wordsRead(ctx: ScenarioContext, who: Who, wren: Wren) {
   const row = await ctx.read(who, async (db) => (await db.from('actors').select('*').eq('id', wren.id)).data);
   const { events } = await logRead(ctx, who, wren.campaignId);
-  const words = [NOTE, TICK, ALLOWED];
+  const words = [NOTE, TICK, ALLOWED, TYPED];
   return { inRow: leaksIn(readText(row), words), inLog: leaksIn(readText(events), words) };
 }
 
@@ -67,11 +70,11 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'an approval that allows an exception gives everyone its "Allowed: ..." words and another player no note, also when the character is sent back again and that is undone',
+    says: 'an approval that allows an exception gives everyone its "Allowed: ..." words without the number of an allowed starting coin, and another player no note, also when the character is sent back again and that is undone',
     mirrors,
     async run(ctx) {
       const wren = await sentBack(ctx);
-      await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'approved', allowed: ['Croak', 'Starting coin 190'] });
+      await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'approved', allowed: ['Croak', TYPED] });
       expect(await wordsRead(ctx, 'playerB', wren), `playerB, once approved (${ctx.side})`).toEqual({ inRow: [ALLOWED], inLog: [ALLOWED] });
 
       await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'rejected', note: NOTE, sections: [TICK] });
@@ -80,6 +83,24 @@ export const scenarios: Scenario[] = [
 
       await undoReview(ctx, wren);
       expect(await wordsRead(ctx, 'playerB', wren), `playerB, after that Undo (${ctx.side})`).toEqual({ inRow: [ALLOWED], inLog: [ALLOWED] });
+    },
+  },
+  {
+    says: "an approval from a GM's page opened before the app left the number out keeps it from everyone too, wherever the coin stands among the words, and leaves every other name whole",
+    mirrors,
+    async run(ctx) {
+      for (const [sent, kept] of [
+        [`Allowed: ${TYPED}`, 'Allowed: Starting coin'],
+        [`Allowed: ${TYPED}, Croak 7 and Old lantern`, 'Allowed: Starting coin, Croak 7 and Old lantern'],
+        [`Allowed: Croak 7, ${TYPED} and Starting coin cant`, 'Allowed: Croak 7, Starting coin and Starting coin cant'],
+        [`Allowed: Croak 7 and ${TYPED}`, 'Allowed: Croak 7 and Starting coin'],
+      ] as const) {
+        const wren = await sentBack(ctx);
+        await ctx.read('gm', async (db) => (await db.from('actors').update({ approval: 'approved', review_note: sent }).eq('id', wren.id).select('id')).data);
+        expect((await ctx.stored('actors', { id: wren.id }))[0], `${sent} (${ctx.side})`).toMatchObject({ approval: 'approved', review_note: kept });
+        const { events } = await logRead(ctx, 'playerB', wren.campaignId);
+        expect(leaksIn(readText(events), [kept, TYPED]), `the log of ${sent} (${ctx.side})`).toEqual([kept]);
+      }
     },
   },
 ];
