@@ -87,12 +87,15 @@ export function readPeak(text) {
   return match ? { live: Number(match[1]), rss: Number(match[2]) } : null;
 }
 
-/** The line printed after a group: how it ended, its time and memory, and a warning when its live heap passes WARN_MB. */
-export function groupLine(name, ok, secs, peak) {
+/**
+ * The line printed after a group: how it ended, its time and memory, and a warning when its live heap passes WARN_MB.
+ * The type check prints the same line under its own `tool` name and group `list` (scripts/typecheck.mjs).
+ */
+export function groupLine(name, ok, secs, peak, { tool = 'lint', list = 'LINT_GROUPS (scripts/lint.mjs)' } = {}) {
   const memory = peak ? `, live heap ${peak.live} MB, peak memory ${peak.rss} MB` : ', memory not read';
-  const line = `lint: ${name}: ${ok ? 'passed' : 'FAILED'} after ${secs} s${memory} (heap cap ${HEAP_MB} MB)`;
+  const line = `${tool}: ${name}: ${ok ? 'passed' : 'FAILED'} after ${secs} s${memory} (heap cap ${HEAP_MB} MB)`;
   if (!peak || peak.live <= WARN_MB) return line;
-  return `${line}\nlint: WARNING: ${name}'s live heap passed ${WARN_MB} MB, near the cap: split it in LINT_GROUPS (scripts/lint.mjs).`;
+  return `${line}\n${tool}: WARNING: ${name}'s live heap passed ${WARN_MB} MB, near the cap: split it in ${list}.`;
 }
 
 /**

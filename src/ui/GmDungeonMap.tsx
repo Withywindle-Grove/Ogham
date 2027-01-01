@@ -16,7 +16,7 @@ import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 import type { Point } from '../modules/expedition/mapView.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
-import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
+import { BIG_MAP_WORDS, type MapFoot } from '../modules/expedition/bigMapWords.ts';
 import { Dialog } from './Dialog.tsx';
 import { lookOf, MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 import { Icon } from './icons.tsx';
@@ -128,10 +128,11 @@ export function GmDungeonMap({
   doors?: MapDoors | null;
   /** A tap goes to `onTap` at Fit too (the group has no marker here to drag). */
   tapAnyZoom?: boolean;
-  keyRows: readonly { number: string | null; name: string; eye: MapEye | null }[];
+  keyRows: readonly { number: string | null; name: string; eye: MapEye | null; /** The row's tap: its place read ahead (#2387). */ onOpen?: () => void }[];
   /** Players' view and Familiar ground, at the foot of the key's column. */
   switches?: ReactNode;
-  foot: string | null;
+  /** The feet left this turn, or why there is no figure; null: the level keeps no grid. */
+  foot: MapFoot | null;
   /** Quiet lines under it. */
   notes?: readonly string[];
   /** Absent: there is nothing to clear, and no button. */
@@ -270,7 +271,7 @@ export function GmDungeonMap({
             <section className="map-key gm-map__key" aria-label="Key" tabIndex={0}>
               <PlaceRows>
                 {keyRows.map((row, at) => (
-                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
+                  <PlaceRow key={`${row.number}:${at}`} number={row.number} name={row.name} onOpen={row.onOpen} end={row.eye ? <EyeButton eye={row.eye} /> : undefined} />
                 ))}
               </PlaceRows>
             </section>
@@ -279,9 +280,10 @@ export function GmDungeonMap({
         </div>
         <div className="gm-map__foot">
           <div className="gm-map__words">
-            {foot && (
+            {foot && (foot.figure || foot.beside) && (
               <p className="gm-map__feet" role="status">
-                {foot}
+                {foot.figure && <span>{foot.figure}</span>}
+                {foot.beside && <span className="gm-map__beside"> {foot.beside}</span>}
               </p>
             )}
             {notes.map((note) => (

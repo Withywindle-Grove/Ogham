@@ -92,17 +92,32 @@ describe('a burst begun on the device copy', () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
-  it('goes back unsent when it took bonus hit points and the refresh moved the bonus, though the figure did not', async () => {
+  it('goes back unsent when it took temporary hit points and the refresh moved the bonus, though the figure did not', async () => {
     // Purpose: second review of 12 Dec, finding 1: the burst's send writes the bonus left, so a bonus the GM changed
     // since the copy (3 on the copy, 1 now) must not be overwritten by the copy's 3 less one.
     vi.useFakeTimers();
     const { db, calls } = recordingDb();
     const view = render(box(db, 11, 3));
     act(() => screen.getByRole('button', { name: /^Take 1 damage/ }).click());
-    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 2 bonus/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 2 temporary/ })).toBeTruthy();
     view.rerender(box(db, 11, 1));
     expect(screen.getByText(STALE_WORDS)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 1 bonus/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Hit points 11 of 12, and 1 temporary/ })).toBeTruthy();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
+    expect(calls).toEqual([]);
+  });
+
+  it('goes back unsent when it added temporary hit points and the refresh moved them, though the figure did not', async () => {
+    // Purpose (#2380): a + at the most writes the amount held after it, so points the GM changed since the copy (3 on the
+    // copy, 1 now) must not be overwritten by the copy's 3 and one more.
+    vi.useFakeTimers();
+    const { db, calls } = recordingDb();
+    const view = render(box(db, 12, 3));
+    act(() => screen.getByRole('button', { name: 'Add 1 temporary' }).click());
+    expect(screen.getByRole('button', { name: /^Hit points 12 of 12, and 4 temporary/ })).toBeTruthy();
+    view.rerender(box(db, 12, 1));
+    expect(screen.getByText(STALE_WORDS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Hit points 12 of 12, and 1 temporary/ })).toBeTruthy();
     await act(async () => void (await vi.advanceTimersByTimeAsync(3000)));
     expect(calls).toEqual([]);
   });

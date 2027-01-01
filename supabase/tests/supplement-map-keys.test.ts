@@ -30,12 +30,13 @@ const KEYS = [
   { n: 2, x: 48, y: 22, label: 'The keeper’s hut', players: true },
   { n: 3, x: 80, y: 64, label: 'The drowned shrine of the Reedwife', players: false },
 ];
+const PINS = [{ locationId: 'ew-weirs', x: 37.125, y: 61.875 }];
 const packFile = JSON.stringify({
   format: 'tabletop-pack',
   formatVersion: 3,
   meta: { name: 'Eel Weirs', version: '0.1', kind: 'adventure' },
   locations: [{ id: 'ew-weirs', name: 'The eel weirs', type: 'site' }],
-  images: [{ id: 'ew-map-weirs', file: 'maps/ew-weirs.webp', type: 'map', title: 'The eel weirs', alt: 'A river bend with three weirs', locationIds: ['ew-weirs'], keys: KEYS }],
+  images: [{ id: 'ew-map-weirs', file: 'maps/ew-weirs.webp', type: 'map', title: 'The eel weirs', alt: 'A river bend with three weirs', locationIds: ['ew-weirs'], keys: KEYS, pins: PINS }],
 });
 const ANY_KEY = /The upper weir|The keeper’s hut|The drowned shrine of the Reedwife/;
 
@@ -73,6 +74,23 @@ describe("who reads a map's keys", () => {
     expect(data.file).toBe('maps/ew-weirs.webp');
     const [secret] = must(await world.admin.from('library_entry_secrets').select('data').eq('id', entry!.id));
     expect((secret!.data as Record<string, unknown>).keys).toEqual(KEYS);
+  });
+
+  // Purpose: where a place stands on the GM's map is kept from players too, though the pack marks no pin as hidden (#2389).
+  it("a player reads no pin by any way of asking; the hidden part holds it, and the GM's merged read gives it", async () => {
+    const reads = [
+      must(await world.playerA.db.from('library_entries').select('data').eq('pack_id', packId)),
+      must(await world.playerA.db.rpc('campaign_library', { campaign: world.campaignId, packs: [packId] })),
+      must(await world.playerA.db.from('library_entry_secrets').select('data').eq('pack_id', packId)),
+      must(await world.playerA.db.rpc('map_for_players', { campaign: world.campaignId })),
+    ];
+    for (const read of reads) expect(JSON.stringify(read)).not.toMatch(/37\.125|61\.875/);
+    const [entry] = must(await world.admin.from('library_entries').select('id, data').eq('pack_id', packId).eq('pack_entry_id', 'ew-map-weirs'));
+    expect((entry!.data as Record<string, unknown>).pins).toBeUndefined();
+    const [secret] = must(await world.admin.from('library_entry_secrets').select('data').eq('id', entry!.id));
+    expect((secret!.data as Record<string, unknown>).pins).toEqual(PINS);
+    const map = (await loadPackEntries(asDb(world.gm), packId))?.find((e) => e.packEntryId === 'ew-map-weirs');
+    expect((map?.data as Record<string, unknown>).pins).toEqual(PINS);
   });
 
   it('the GM reads all three keys through the merged read, the hidden one marked', async () => {

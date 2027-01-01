@@ -61,12 +61,12 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
     { kind: 'thing', entry: 3, text: 'A silver hook', itemId: null, worth: { heron: 5 }, valuedAs: 'lot', qty: 1, magic: null, noticed: null },
   ];
 
-  // Purpose: the rows chosen become one send: a known item by its library entry, a one-off by its words, every coin
-  // row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key with all
+  // Purpose: the rows chosen become one send: a known item by its library entry with the book's words for its look
+  // (#2285), a one-off by its words, every coin row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key with all
   // of its units (M5 of the Scene build).
   it('turns chosen rows into things, coins and rows with their units', () => {
     expect(sendOf(rows, new Map([['moon-opal', 'entry-opal']]))).toEqual({
-      things: [{ libraryEntryId: 'entry-opal', qty: 1 }, { name: 'A silver hook', qty: 1 }],
+      things: [{ libraryEntryId: 'entry-opal', look: 'Two moon opals', qty: 1 }, { name: 'A silver hook', qty: 1 }],
       coins: { heron: 240 },
       rows: [{ key: '0:coin', coin: 'heron', qty: 40, of: 40 }, { key: '1:coin', coin: 'heron', qty: 200, of: 200 }, { key: '2:thing', qty: 1, of: 1 }, { key: '3:thing', qty: 1, of: 1 }],
     });
@@ -74,11 +74,17 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
   });
 
   // Purpose (#2075): a magic item that is one of the setting's goes with the plain name the book gives it, cut to what a
-  // line holds, and never its real name; an ordinary one goes by its item alone, and one the setting lacks by its words.
-  it('sends a magic item of the setting under the book’s plain name', () => {
+  // line holds, and never its real name; an ordinary one goes by its item, the book's words beside it as its look, cut the
+  // same way (#2285: its own words where the row says the item's name, none when it has none), and one the setting lacks
+  // by its words.
+  it('sends a magic item of the setting under the book’s plain name, and any other with its look', () => {
     const opals = rows[2] as Extract<HoardRow, { kind: 'thing' }>;
     const things = (text: string, items = new Map([['moon-opal', 'entry-opal']])) => sendOf([{ ...opals, text, magic: 'Tears of the Ebb' }, { ...opals, entry: 5 }], items).things;
-    expect(things('Two milky stones')).toEqual([{ libraryEntryId: 'entry-opal', name: 'Two milky stones', qty: 1 }, { libraryEntryId: 'entry-opal', qty: 1 }]);
+    expect(things('Two milky stones')).toEqual([{ libraryEntryId: 'entry-opal', name: 'Two milky stones', qty: 1 }, { libraryEntryId: 'entry-opal', look: 'Two moon opals', qty: 1 }]);
+    const looks = (more: Partial<typeof opals>) => sendOf([{ ...opals, ...more }], new Map([['moon-opal', 'entry-opal']])).things;
+    expect(looks({ text: 'm'.repeat(999) })).toEqual([{ libraryEntryId: 'entry-opal', look: 'm'.repeat(200), qty: 1 }]);
+    expect(looks({ look: 'Pale beads' })).toEqual([{ libraryEntryId: 'entry-opal', look: 'Pale beads', qty: 1 }]);
+    expect(looks({ look: '' })).toEqual([{ libraryEntryId: 'entry-opal', qty: 1 }]);
     expect(things('m'.repeat(999))[0]).toEqual({ libraryEntryId: 'entry-opal', name: 'm'.repeat(200), qty: 1 });
     expect(things('Two milky stones', new Map())[0]).toEqual({ name: 'Two milky stones', qty: 1 });
   });

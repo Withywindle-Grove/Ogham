@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
+import { useBeside } from './useBeside.ts';
 import { WithInfo } from './WithInfo.tsx';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import './Dialog.css';
@@ -307,6 +308,7 @@ export function Dialog({
   full = false,
   wide = false,
   foot = false,
+  beside,
   meta,
   onBack,
   onEscape,
@@ -344,6 +346,11 @@ export function Dialog({
    * dimmed again, so the map it was opened from stays bright. With `wide`.
    */
   foot?: boolean;
+  /**
+   * Variant "Beside" (#2390, mbm-6): a small card beside the spot it was opened from, which it never covers
+   * (`useBeside`), and what is under it is not dimmed again. On a phone it is a sheet at the foot, in a `SheetScope`.
+   */
+  beside?: Element;
   meta?: string;
   /**
    * A step back inside it (Back ‹ at the left of the bar or the head): full screen, or a sheet opened from a list in
@@ -443,6 +450,7 @@ export function Dialog({
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
+  const besideStyle = useBeside(card, beside, SHEET_PHONE);
   const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
   const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !menu;
@@ -451,7 +459,7 @@ export function Dialog({
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
   // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
   // panel at the right is retired (fx3-7, #813): what opened there opens here.
-  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu;
+  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu && !beside;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): a card, never the navigation drawer or a full screen.
@@ -561,7 +569,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${foot ? ' dialog__backdrop--foot' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${foot || beside ? ' dialog__backdrop--foot' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -584,7 +592,8 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${beside ? ' dialog--beside' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        style={besideStyle}
         role="dialog"
         aria-modal="true"
         aria-label={`${over ? `${over}: ${label}` : label}${said ? `, ${said}` : ''}`}

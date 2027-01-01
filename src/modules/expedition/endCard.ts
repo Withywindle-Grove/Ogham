@@ -3,7 +3,7 @@
 // half) and the full-rest panel SceneTime shares with Start downtime. Its words are data: the hit-points line ("x of y",
 // "—") here; the rest's line from fullRestWords (characters/nightRest.ts), the healing rule from the setting
 // (healingText, play.ts) with its source worded here, and the time taken from timeWords (core/timeWords.ts).
-import { bonusHpNow, type BonusHpColumns } from '../characters/hp.ts';
+import { bonusHpNow, bonusWords, type BonusHpColumns } from '../characters/hp.ts';
 import { fullRestWords } from '../characters/nightRest.ts';
 import { hpSegments } from '../characters/play.ts';
 import { healingText } from './play.ts';
@@ -29,7 +29,7 @@ export interface EndCardRow {
   /** The bar's segments, each 0 to 1 (hpSegments), for the hit points the line shows; none when unset. */
   fills: number[];
   hurt: boolean;
-  /** "+4 bonus" under the hit points while the character holds bonus hit points now (#716; 72-E2); null with none. */
+  /** "+4 temporary" under the hit points while the character holds bonus hit points now (#716; 72-E2); null with none. */
   bonus: string | null;
 }
 
@@ -42,7 +42,7 @@ export interface EndCardRow {
 export function endCardRows(went: readonly EndCardCharacter[], clockNow: number | null = null): { rows: EndCardRow[]; everyoneFull: boolean } {
   const rows = went.map((w): EndCardRow => {
     const held = w.bonusHp ? bonusHpNow(w.bonusHp, clockNow) : null;
-    const bonus = held ? `+${held.amount} bonus` : null;
+    const bonus = held ? bonusWords(held.amount) : null;
     if (w.hpMax === null) return { id: w.ref.id, name: w.name, hpLine: '—', hp: null, fills: [], hurt: false, bonus };
     const now = w.hpCurrent ?? w.hpMax;
     return { id: w.ref.id, name: w.name, hpLine: `${now} of ${w.hpMax}`, hp: { now, max: w.hpMax }, fills: hpSegments(now, w.hpMax).fills, hurt: now < w.hpMax, bonus };

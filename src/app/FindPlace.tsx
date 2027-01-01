@@ -82,10 +82,11 @@ const BACK = 'Back to the Scene'; // words: names
 
 /**
  * Over a place read ahead (97-G37). `partyAt`: said to a screen reader alone, for the two buttons show it. `relocate`:
- * the second button's words, which name the group when the party is split, and its tap. A player reads a place visited
+ * the second button's words, which name the group when the party is split, its tap, and
+ * whether it is the page's one red button (#2387; mbm-2). A player reads a place visited
  * again and moves nobody (97-P22): the way back alone, the row's width.
  */
-export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; relocate?: { words: string; onTap: () => void }; onBack: () => void }) {
+export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; relocate?: { words: string; accent: boolean; onTap: () => void }; onBack: () => void }) {
   return (
     <>
       <p className="visually-hidden" role="status">{`Reading ${relocate ? 'ahead' : 'again'}. The party is at ${partyAt}.`}</p>
@@ -95,7 +96,7 @@ export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; r
           {BACK}
         </button>
         {relocate && (
-          <button type="button" className="button-secondary" onClick={relocate.onTap}>
+          <button type="button" className={relocate.accent ? 'button-primary' : 'button-secondary'} onClick={relocate.onTap}>
             <StepIcon name="travel" size={24} />
             {relocate.words}
           </button>

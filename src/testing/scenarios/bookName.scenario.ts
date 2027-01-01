@@ -108,20 +108,21 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    // Purpose: a cursed stick starts unidentified, so it arrives as what it appears to be; the name the book gives it is
-    // the GM's, in no read of a player's and in no line of the log, also once it was dropped and put back.
-    says: 'an item that starts unidentified keeps its safe name, whatever the send calls it',
+    // Purpose: a cursed stick starts unidentified, and the name the book gives it here holds its true one, so it arrives as
+    // what it appears to be (words that tell nothing are its look: foundLook.scenario.ts, #2285); the book's name is the
+    // GM's, in no read of a player's and in no line of the log, also once it was dropped and put back.
+    says: 'an item that starts unidentified keeps its safe name when the send calls it by its true one',
     mirrors: mirrors('private.keep_book_name'),
     async run(ctx) {
-      const m = await atTheLoft(ctx, loftPack([{ text: 'Stick of the drowned', itemId: 'sl-stick', magicItem: { name: 'Grief of the Weir', properties: [KEEN] } }]));
-      const id = await send(ctx, m, m.wren, 'sl-stick', 'Stick of the drowned');
+      const m = await atTheLoft(ctx, loftPack([{ text: 'Weeping stick of the drowned', itemId: 'sl-stick', magicItem: { name: 'Grief of the Weir', properties: [KEEN] } }]));
+      const id = await send(ctx, m, m.wren, 'sl-stick', 'Weeping stick of the drowned');
       const face = [{ name: 'A wet stick', identified: false }];
       expect(await ctx.stored('inventory_lines', { id }), `its look (${ctx.side})`).toMatchObject(face);
       const { version } = await lineOf(ctx, 'playerA', m, id);
       await ctx.as('playerA', removeItem, { line: { id, carrier: carrier(m.wren), version }, qty: 1, of: 1 });
       await ctx.undo('gm', { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table: 'inventory_lines', id }, 'inventory.remove') });
       expect(await ctx.stored('inventory_lines', { id }), `put back (${ctx.side})`).toMatchObject(face);
-      for (const who of ['playerA', 'playerB'] as const) expect(await everything(ctx, who, m), `${who} (${ctx.side})`).not.toMatch(/drowned|Grief/i);
+      for (const who of ['playerA', 'playerB'] as const) expect(await everything(ctx, who, m), `${who} (${ctx.side})`).not.toMatch(/weeping|drowned|Grief/i);
     },
   },
   {

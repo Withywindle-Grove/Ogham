@@ -2,9 +2,9 @@
 // …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
-// mirrors: private.book_block from 20270102000320_text_2367_marks_for_players.sql
+// mirrors: private.book_block from 20270102001571_scene_2415_small_arrow_rows.sql
 // mirrors: private.place_row_words from 20270102001390_batch3_old_ids_and_camps.sql
-// mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
+// mirrors: private.put_place_rows_aside from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: private.carry_place_rows from 20261226021613_fix_1956_split_shows.sql
 // mirrors: public.show_place_row from 20261226021613_fix_1956_split_shows.sql
 // mirrors: public.scene_place_rows from 20261226021613_fix_1956_split_shows.sql
@@ -23,6 +23,7 @@ export interface BookRowTables {
   library_entry_secrets: Row[];
   campaign_packs: Row[];
   place_row_shows: Row[];
+  place_rows_ahead: Row[];
 }
 
 /** What decides which visits count for a group at a place. */
@@ -87,7 +88,7 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
   const mark = (words: string) => markedText(words).trim();
   switch (block.kind) {
     case 'p':
-      return { p: mark(block.text) };
+      return { p: mark(block.text), ...(block.sub ? { sub: true } : {}) };
     case 'h':
     case 'source':
     case 'statLine':
@@ -95,7 +96,7 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
     case 'tableRef':
       return { tableRef: say(block.tableId) };
     case 'lead':
-      return { lead: say(block.lead), text: mark(block.text) };
+      return { lead: say(block.lead), text: mark(block.text), ...(block.sub ? { sub: true } : {}), ...(block.asPrinted ? { asPrinted: true } : {}) };
     case 'list':
       return { list: block.items.map(mark), ...(block.numbered ? { numbered: true } : {}) };
     case 'table':
@@ -213,9 +214,10 @@ export const liveShow = (tables: BookRowTables, place: Row, group: number, rowId
 /** A moment as the stand-in tells it for these rows: the log's newest line number, so a row and a line can be set side by side. */
 export const rowMoment = (seq: number): string => new Date(seq).toISOString();
 
-/** private.put_place_rows_aside: whoever has the group number next may be others. */
+/** private.put_place_rows_aside: whoever has the group number next may be others, so nothing waits for it either (#2388). */
 export function putBookRowsAside(tables: BookRowTables, campaign: unknown, group: number, now: number): void {
   for (const s of tables.place_row_shows) if (s.campaign_id === campaign && Number(s.group_number) === group && live(s)) Object.assign(s, { replaced: true, replaced_at: rowMoment(now) });
+  for (const a of tables.place_rows_ahead) if (a.campaign_id === campaign && a.group_number === group && live(a)) a.replaced = true;
 }
 
 /**

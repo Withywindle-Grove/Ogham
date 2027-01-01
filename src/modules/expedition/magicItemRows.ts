@@ -211,7 +211,7 @@ export function readShownMagicRows(rows: readonly { line_id: unknown; name: unkn
 }
 
 /** A property's lead as it opens a sentence: "Keen." */
-export const leadWords = (lead: string): string => `${lead}${/[.:!?]$/.test(lead) ? '' : '.'}`;
+export { leadWords } from '../library/ruleText.ts';
 
 /**
  * The lines as the reader knows them: one that is a magic item with something shown carries its shown properties (the

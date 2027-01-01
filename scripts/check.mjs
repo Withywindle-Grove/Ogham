@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
  * Step 1. The build part is `npm run build` without its type check, which the types part already does. Lint keeps to
  * one thread: each more (eslint --concurrency) takes about 2.7 GB, and the PC's seats share its memory. One `eslint .`
  * outgrew Node's usual 4 GB heap (19 Dec 2026), so `npm run lint` (scripts/lint.mjs) lints in groups, one process at a
- * time, each under 4 GB, and prints each group's memory.
+ * time, each under 4 GB, and prints each group's memory. The type check does the same (scripts/typecheck.mjs).
  */
 export const STATIC_PARTS = [
   { name: 'types', command: 'npm run typecheck' },
@@ -34,8 +34,8 @@ const seconds = (since) => Math.round((Date.now() - since) / 1000);
 
 /**
  * Runs every part at once, prints each one's output as it ends, and resolves the names of those that failed. Lines
- * that start `lint: WARNING` (scripts/lint.mjs: a lint group near its heap cap) are also added to `warnings`, for the
- * check to repeat by its last line.
+ * that start `lint: WARNING` or `types: WARNING` (a group near its heap cap) are also added to `warnings`, for the check
+ * to repeat by its last line.
  */
 export async function runTogether(parts, print = (text) => process.stdout.write(text), warnings = []) {
   const results = await Promise.all(
@@ -49,7 +49,7 @@ export async function runTogether(parts, print = (text) => process.stdout.write(
             if (ended) return;
             ended = true;
             const text = Buffer.concat(output).toString();
-            warnings.push(...text.split(/\r?\n/).filter((line) => line.startsWith('lint: WARNING')));
+            warnings.push(...text.split(/\r?\n/).filter((line) => /^(lint|types): WARNING/.test(line)));
             print(`\n== ${name}: ${ok ? 'passed' : `FAILED (${why})`} after ${seconds(started)} s\n${text}`);
             resolve(ok ? null : name);
           };
@@ -77,7 +77,7 @@ function runAlone(command) {
 async function main(args) {
   const started = Date.now();
   const warnings = [];
-  // A lint group near its heap cap, repeated by the last line so it is read on a passing check too (lint prints it
+  // A lint or type check group near its heap cap, repeated by the last line so it is read on a passing check too (lint prints it
   // twice).
   const repeatWarnings = () => {
     for (const warning of new Set(warnings)) console.log(`\n${warning}`);

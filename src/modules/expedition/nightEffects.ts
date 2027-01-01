@@ -60,7 +60,7 @@ export function nightEffects(group: readonly { id: string; bonusHp?: BonusHpColu
         const { night, words } = endOf(s, book);
         return night === 'ends' ? [] : [{ id: s.id, characterId, name: shownName(s), bonus: false, words }];
       }),
-      ...(bonus?.untilRest && !bonus.source.restEnds ? [{ id: `bonus:${characterId}`, characterId, name: bonus.source.name || 'Bonus HP', bonus: true, words: bonus.source.words ?? null }] : []),
+      ...(bonus?.untilRest && !bonus.source.restEnds ? [{ id: `bonus:${characterId}`, characterId, name: bonus.source.name || 'Temporary HP', bonus: true, words: bonus.source.words ?? null }] : []),
     ];
   });
 }

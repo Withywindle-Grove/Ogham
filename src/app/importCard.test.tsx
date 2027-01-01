@@ -230,7 +230,7 @@ describe('a failed import (FX2-15)', () => {
       return rpc(name as never, args as never);
     }) as never);
     const user = await importFile(plain());
-    const failed = (await screen.findByRole('heading', { name: 'The Sunken Mill may not have been imported.' })).closest<HTMLElement>('.import-card')!;
+    const failed =(await screen.findByRole('heading', { name: 'The Sunken Mill may not have been imported.' })).closest<HTMLElement>('.import-card')!;
     expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
     expect(failed.textContent).not.toMatch(/Nothing was saved|wasn't imported|Couldn't save/);
     expect(within(failed).getByRole('button', { name: 'Try again' }).className).toContain('button-primary');
@@ -327,5 +327,31 @@ describe('a failed import (FX2-15)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Purpose: with the connection gone the list can't be read again either, and the card sends its owner to the list: so
+  // the list that was there stays, with no "Couldn't load your library.".
+  it('no answer and no connection: the list stays', async () => {
+    offline();
+    const from = world.db.from.bind(world.db);
+    const rpc = world.db.rpc.bind(world.db);
+    let gone = false;
+    let readsAfter = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name !== 'import_pack') return rpc(name as never, args as never);
+      gone = true;
+      return { data: null, error: { message: 'offline' }, status: 0 };
+    }) as never);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (!gone) return from(table as never);
+      readsAfter += 1;
+      throw new Error('offline');
+    }) as never);
+    await importFile(plain());
+    await screen.findByRole('heading', { name: 'The Sunken Mill may not have been imported.' });
+    await waitFor(() => expect(readsAfter).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // the failed read has come back
+    expect(screen.queryByText(/Couldn't load your library/)).toBeNull();
+    expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar']);
   });
 });

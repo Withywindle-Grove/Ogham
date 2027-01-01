@@ -61,8 +61,9 @@ const byHand = (text: string) =>
   [...text.matchAll(/<Info(?:Button|Words)\b/g)].filter((m) => !/(?:\b(?:info|titleInfo)=\{|\b\w*[iI]nfo = |\binfo: )[^<>]*$/.test(text.slice(0, m.index))).length;
 
 // Drawn by hand before #2456, each one beside its words already or named by another ticket: the shared rows of the Rules
-// (`ruleRows`, `settingGroup`, `RuleHeading`) hold the ⓘ after the name; `GmTurnTile` is #2454's and
-// `MapParts` #2429's. `LogView`'s stands right after About, a button and not words (#2506, built beside #2456).
+// (`ruleRows`, `settingGroup`, `RuleHeading`) hold the ⓘ after the name; `FamiliarGround` holds the one that #2454
+// moved with its words from the turn tile, and `MapParts` is #2429's. `LogView`'s stands right after About, a button
+// and not words (#2506, built beside #2456).
 const DRAWN_BY_HAND: Record<string, number> = {
   'app/CampCard.tsx': 2,
   'app/CampNight.tsx': 1,
@@ -70,13 +71,13 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'app/CampaignSetupSteps.tsx': 2,
   'app/Campaigns.tsx': 2,
   'app/EntryEditor.tsx': 1,
+  'app/FamiliarGround.tsx': 1,
   'app/FieldForm.tsx': 1,
   'app/FieldsEditor.tsx': 2,
   'app/FinishCreation.tsx': 1,
   'app/GmMentors.tsx': 1,
   'app/GmTownParts.tsx': 1,
   'app/GmTownSafety.tsx': 1,
-  'app/GmTurnTile.tsx': 1,
   'app/GmWeatherSheet.tsx': 2,
   'app/LibraryScreen.tsx': 1,
   'app/LogView.tsx': 1,

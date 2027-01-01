@@ -3,7 +3,7 @@
 // database holds the same rule for the eye (private.labelled_map_stays_gm). Pure; the read is placeMap.ts's.
 import { samePath } from '../library/packBundle.ts';
 import { packPicturePath } from '../../core/files.ts';
-import type { PackMap } from '../library/packMaps.ts';
+import type { MapPin, PackMap } from '../library/packMaps.ts';
 import { levelOf } from './levelFile.ts';
 import { levelSources, readLevelPicture, type LevelSource } from './levelPictures.ts';
 import { idNow } from './packWays.ts';
@@ -14,6 +14,8 @@ export interface LevelTile {
   name: string;
   source: LevelSource;
   alt: string;
+  /** Where the numbers stand on that picture (#2389); absent with none. */
+  pins?: readonly MapPin[];
 }
 
 /** A place entry of the pack, with its hidden part. */
@@ -72,9 +74,10 @@ export function levelTile(packId: string, entryId: string, rows: readonly PlaceR
   const { gm } = levelSources(packId, vtt, own !== null);
   const inside = own !== null && now(own.from) !== level.packEntryId && levelOf(now(own.from) ?? '', byId) === level.packEntryId;
   const image = isObject(vtt) ? [vtt.gmPicture, vtt.playersPicture].map(readLevelPicture).find((picture) => picture && gm.from === 'pack' && gm.path.endsWith(`/${picture.image}`))?.image : undefined;
-  const alt = maps.find((map) => map.id === image)?.alt || `${level.name}, the map`;
+  const pictured = maps.find((map) => map.id === image);
+  const alt = pictured?.alt || `${level.name}, the map`;
   return {
-    tile: gm.from === 'pack' && !inside ? { entryId: level.packEntryId, name: level.name, source: gm, alt } : null,
+    tile: gm.from === 'pack' && !inside ? { entryId: level.packEntryId, name: level.name, source: gm, alt, ...(pictured?.pins ? { pins: pictured.pins } : {}) } : null,
     gmOnly,
   };
 }

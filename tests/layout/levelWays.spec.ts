@@ -33,7 +33,7 @@ for (const size of SIZES) {
       test('a plan drawn to the stairs picks its level at the stair', async ({ page }) => {
         const sheet = await openGmMap(page, 'stair');
         await sheet.getByRole('button', { name: 'Clear' }).click();
-        await expect(sheet.getByText('No move yet, up to 60 ft this turn')).toBeVisible();
+        await expect(sheet.locator('.gm-map__feet')).toHaveText('60 of 60 ft left');
         await expect(sheet.getByRole('group', { name: 'Ways from here' })).toHaveCount(0);
         const before = await box(partyMarker(page));
         await dragMarker(page, TO_STAIR);
@@ -42,7 +42,7 @@ for (const size of SIZES) {
         for (const way of [up, down]) await expect(way).toHaveAttribute('aria-pressed', 'false');
         await up.click();
         await expect(up).toHaveAttribute('aria-pressed', 'true');
-        await expect(sheet.getByText('60 ft this turn, 70 ft next turn')).toBeVisible();
+        await expect(sheet.locator('.gm-map__feet')).toHaveText('0 of 60 ft left 70 ft next turn');
         await expect(page.getByRole('dialog')).toHaveCount(1);
         expect(await box(partyMarker(page))).toEqual(before);
         await page.screenshot({ path: `test-results/layout-screens/1792-stair-picked-${size.name}-${scheme}.png` });

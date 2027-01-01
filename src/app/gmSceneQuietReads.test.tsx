@@ -8,7 +8,7 @@
 //   2. A line about a read's own table brings it, from another device: the marching order, the settings, the name.
 //   3. Coming back to the app brings each of them.
 //   4. A change of the caller on the page shows at once: the settings do not wait for the line.
-// The feet walked this turn on the big map (the turn tile) are in gmTurnTile.test.tsx, and what waits for him, with who
+// The feet walked this turn on the big map (its foot) are in mapFeet.test.tsx, and what waits for him, with who
 // carries it, in waitingFeeders.test.tsx and pickBase.test.tsx. Invented names only.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

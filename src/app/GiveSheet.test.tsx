@@ -147,6 +147,15 @@ describe('how many', () => {
     expect(onStash).toHaveBeenCalledWith(11);
   });
 
+  // Purpose (#2384): the sheet can begin at the number picked on the thing's own sheet, and it can still be changed.
+  it('begins at the number it was given', async () => {
+    const { onStash } = draw({ of: 12, startAt: 3 });
+    expect(count().value).toBe('3');
+    await userEvent.click(screen.getByRole('button', { name: 'Raise How many' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send to party stash' }));
+    expect(onStash).toHaveBeenCalledWith(4);
+  });
+
   // Purpose: a heap can be typed (20 of 240), not only stepped 220 times.
   it('takes a typed count', async () => {
     const { onStash } = draw({ of: 240 });

@@ -128,6 +128,10 @@ describe('the lint in groups', () => {
       "lint: WARNING: src/modules's live heap passed 3072 MB, near the cap",
     );
     expect(groupLine('the rest', false, 5, null)).toBe('lint: the rest: FAILED after 5 s, memory not read (heap cap 4096 MB)');
+    // The type check prints the same lines under its own name, and names its own list.
+    expect(groupLine('the code', true, 5, { live: WARN_MB + 1, rss: 4000 }, { tool: 'types', list: 'TYPE_GROUPS' })).toContain(
+      "\ntypes: WARNING: the code's live heap passed 3072 MB, near the cap: split it in TYPE_GROUPS.",
+    );
   });
 
   // Purpose: a process started with lint-peak.mjs prints a memory line that readPeak reads.

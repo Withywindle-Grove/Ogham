@@ -673,6 +673,28 @@ describe('3. from her box on the place page, through the stand-in database', () 
     expect(world.tables.magic_items.map((i) => [i.name, i.line_ids])).toEqual([['Comb of the Tides', [line.id]]]);
   });
 
+  // Purpose (#2384): of three combs she holds, how many is picked on their own sheet, which has no Destroy: Give opens at
+  // that number, one goes to Wren, and she keeps two.
+  it('gives the number picked of a stack she holds', async () => {
+    const user = userEvent.setup();
+    carrying([{ ...COMB, qty: 3 }]);
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByText(/^A shell comb/));
+    const item = within(await screen.findByRole('dialog', { name: 'Comb of the Tides ×3' }));
+    await user.clear(item.getByLabelText('How many'));
+    await user.type(item.getByLabelText('How many'), '1');
+    expect(item.queryByRole('button', { name: /^Destroy/ })).toBeNull();
+    await user.click(item.getByRole('button', { name: 'Give 1' }));
+    const give = await screen.findByRole('dialog', { name: /^Give a shell comb/i });
+    expect(within(give).getByLabelText<HTMLInputElement>('How many').value).toBe('1');
+    await user.click(within(give).getByRole('radio', { name: 'Wren' }));
+    await user.click(within(give).getByRole('button', { name: 'Give' }));
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'A shell comb').map((l) => l.qty)).toEqual([1]));
+    await user.click(await within(await shedSheet()).findByText(/^A shell comb ×2/));
+    expect(within(await screen.findByRole('dialog', { name: 'Comb of the Tides ×2' })).getByRole('button', { name: 'Give 2' })).toBeTruthy();
+  });
+
   // Purpose (N13): the open hand of a magic thing's row still gives it at once, with no sheet between; once it is sent, its
   // line opens where it went.
   it('gives a magic thing at once from its open hand', async () => {
@@ -754,8 +776,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
 
   // Purpose (#2356; Francis, 28 Dec 2026: the details first, with Give at the foot): the row of a thing with no magic of its
   // own opens its details, Give its one accent; the ✕ of the Give sheet goes back to them. Once given nothing stays open,
-  // her sheet no longer lists it to give, and the same row opens the details with no Give.
-  it('gives a plain thing she holds from its details, which then have no Give', async () => {
+  // her sheet no longer lists it to give, and the same row opens the details, which say where it went and give one more (#2385).
+  it('gives a plain thing she holds from its details, which then say who has it', async () => {
     const user = userEvent.setup();
     carrying([{ itemId: COMB.itemId, text: COMB.text, qty: 2 }]);
     render(drawn(await combRow(), null));
@@ -779,7 +801,8 @@ describe('3. from her box on the place page, through the stand-in database', () 
     // The row says that it is given (#2383).
     await user.click(screen.getByRole('button', { name: `${COMB_ROW}, given` }));
     expect(await details()).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give' })).toBeNull();
+    expect(await screen.findByText('Given to Wren')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Give' })).toBeTruthy();
   });
 
   // Purpose (#2356): a thing two people here hold is no one's to guess, and a person's things that can't be read say nothing
