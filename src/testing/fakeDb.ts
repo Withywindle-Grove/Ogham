@@ -9535,7 +9535,8 @@ class Query implements PromiseLike<Result> {
   /** A column, or one key of a JSON column as PostgREST's `column->>key` reads it. */
   eq(column: string, value: unknown) {
     const [json, key] = column.split('->>');
-    this.filters.push((row) => (key === undefined ? row[column] : (row[json!] as Row | null)?.[key]) === value);
+    const read = (row: Row) => (row[json!] as Row | null)?.[key!] ?? null;
+    this.filters.push((row) => (key === undefined ? row[column] === value : read(row) !== null && String(read(row)) === value));
     return this;
   }
   neq(column: string, value: unknown) {

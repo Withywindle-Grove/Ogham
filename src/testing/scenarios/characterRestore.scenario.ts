@@ -47,6 +47,8 @@ export const scenarios: Scenario[] = [
         await archive(ctx, camp);
         await restore(ctx, camp);
         expect(await statusOf(ctx, camp), `${status}, then dead (${ctx.side})`).toBe('dead');
+        await undo(ctx, camp, 'character.die', 'log');
+        expect(await statusOf(ctx, camp), `the death undone after the restore (${ctx.side})`).toBe(status);
       }
     },
   },

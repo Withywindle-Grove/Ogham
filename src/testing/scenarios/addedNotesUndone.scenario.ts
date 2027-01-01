@@ -78,6 +78,36 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Purpose (#2708): what an Undo of a newer add takes beyond that add comes off an older one, also when the stack grew
+    // by the GM's hand in between.
+    says: 'a newer add undone after a take-back takes the rest from the older add',
+    mirrors: walked,
+    async run(ctx) {
+      const { m, arrows, addThen, undoAdd } = await fiveArrows(ctx);
+      await addThen(3);
+      const second = await addThen(2);
+      await less(ctx, 'playerA', arrows, on(m.wren), 2, 10);
+      await add(ctx, 'gm', on(m.wren), 'Reed arrow', { qty: 2, arrow: m.arrow });
+      await undoAdd(second);
+      expect([said(await notes(ctx, m)), await holds(ctx, m.wren)], `(${ctx.side})`).toEqual([[[['item', 'Reed arrow', 1]]], [['Reed arrow', 8]]]);
+    },
+  },
+  {
+    // Purpose (#2708): the same when the GM took the older add back with the note's own Undo: none of it is left for the
+    // player's Undo, which takes the newer add.
+    says: "an older add the GM took back with the note's Undo, undone after a newer add, takes the newer add",
+    mirrors: walked,
+    async run(ctx) {
+      const { m, addThen, undoAdd } = await fiveArrows(ctx);
+      const first = await addThen(3);
+      await ctx.as('gm', takeBackAdded, await at(ctx, m));
+      await addThen(2);
+      expect([said(await notes(ctx, m)), await holds(ctx, m.wren)], `before (${ctx.side})`).toEqual([[[['item', 'Reed arrow', 2]]], [['Reed arrow', 7]]]);
+      await undoAdd(first);
+      expect([said(await notes(ctx, m)), await holds(ctx, m.wren)], `(${ctx.side})`).toEqual([[], [['Reed arrow', 5]]]);
+    },
+  },
+  {
     // Purpose (#2708): of an add that was undone nothing is left, also when some of it was used before, so a take-back
     // after the Undo comes off the add that still stands.
     says: 'a take-back after an add was undone comes off the add that stands',

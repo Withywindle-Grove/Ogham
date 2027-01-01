@@ -3,7 +3,8 @@
 // src/testing/fakeDb/addedNotes.ts). Test database only. The note itself: src/testing/scenarios/addedNotes*.scenario.ts.
 //   Purpose:
 //   1. Over many made-up orders of adds, take-backs and their Undos the database and the stand-in give the same counts.
-//   2. The counts are true: where the stack never held less than it had at first, just what it holds over that is noted.
+//   2. The counts are true: where the stack never held less than it had at first, and each Undo of an add took at least
+//      what was left of it, just what the stack holds over what it had is noted.
 import { expect, it } from 'vitest';
 import { addsLeft, type AddStep } from '../../src/testing/fakeDb/addedNotes.ts';
 import { runSql } from './sqlQuery.mjs';
@@ -20,7 +21,7 @@ function numbers(seed: number) {
 
 /**
  * One stack's life, its Undos as the app's (private.joined_left): the steps, what the stack holds over what it had, and
- * whether it ever held less than that (`past`).
+ * whether it ever held less than that, or an Undo took less than was left of its add (`past`).
  */
 function life(seed: number): { steps: AddStep[]; over: number; past: boolean } {
   const pick = numbers(seed);
@@ -41,6 +42,7 @@ function life(seed: number): { steps: AddStep[]; over: number; past: boolean } {
       const add = adds[pick(adds.length)]!;
       const n = Math.min(add.n, holds - before.get(add.seq)!);
       if (n <= 0) continue;
+      past ||= addsLeft(steps).find((a) => a.seq === add.seq)!.left > n;
       steps.push({ seq, kind: 'undo', n, other: add.seq });
       holds -= n;
     } else if (does === 4 && takes.length > 0) {

@@ -48,11 +48,11 @@ export interface AddStep {
 
 /**
  * private.adds_left: what is left of each add, from a walk through the steps in order. A take-back takes from the newest
- * add before it. An add's Undo takes what was left of that add then, and the rest of its count from the newest add down.
+ * add before it. Of an add that was undone nothing is left; what its Undo took beyond that comes off the newest add down.
  * A take-back undone since counts as never made; `seen` counts it all the same, as a GM read it before its Undo.
  */
 export function addsLeft(given: readonly AddStep[]): { seq: number; left: number; seen: number; undoSeq: number }[] {
-  const steps = [...given].sort((a, b) => a.seq - b.seq);
+  const steps = [...given].sort((a, b) => a.seq - b.seq || Number(a.kind === 'take') - Number(b.kind === 'take'));
   /** Of each Undo of an add, by its place in the steps: what it took of which add. */
   const gone = new Map<number, [number, number][]>();
   const walk = (upTo: number, undoneBefore: number): number[] => {
@@ -61,7 +61,7 @@ export function addsLeft(given: readonly AddStep[]): { seq: number; left: number
       if (step.kind === 'add') left[i] = step.n;
       if (step.kind === 'undo') for (const [of, n] of gone.get(i)!) left[of] = Math.max(0, left[of]! - n);
       if (step.kind !== 'take' || (step.other !== null && step.other < undoneBefore)) continue;
-      takeNewest(left, i, 0, step.n);
+      takeNewest(left, i, step.n);
     }
     return left;
   };
@@ -69,7 +69,9 @@ export function addsLeft(given: readonly AddStep[]): { seq: number; left: number
     if (step.kind !== 'undo') continue;
     const left = walk(i, step.seq);
     const of = steps.findIndex((s) => s.kind === 'add' && s.seq === step.other);
-    gone.set(i, [[of, left[of]!], ...takeNewest(left, i, of + 1, step.n - left[of]!)]);
+    const own = left[of]!;
+    left[of] = 0;
+    gone.set(i, [[of, own], ...takeNewest(left, i, step.n - own)]);
   }
   const [left, seen] = [walk(steps.length, Infinity), walk(steps.length, 0)];
   return steps.flatMap((step, i) => {
@@ -79,10 +81,10 @@ export function addsLeft(given: readonly AddStep[]): { seq: number; left: number
   });
 }
 
-/** Takes `n` from the adds before place `end`, the newest first, none before place `from`; says what it took of which. */
-function takeNewest(left: number[], end: number, from: number, n: number): [number, number][] {
+/** Takes `n` from the adds before place `end`, the newest first; says what it took of which. */
+function takeNewest(left: number[], end: number, n: number): [number, number][] {
   const took: [number, number][] = [];
-  for (let i = end - 1; i >= from && n > 0; i--) {
+  for (let i = end - 1; i >= 0 && n > 0; i--) {
     const part = Math.min(n, left[i]!);
     if (part === 0) continue;
     left[i]! -= part;
@@ -169,6 +171,15 @@ export function playerAdds(tables: AddedNoteTables, campaign: unknown, player: u
         ...(undo && reopens ? [{ line: e.target_id, ...heldAt(undo), seq: Number(undo.seq), kind: 'add' as const, n, other: null }] : []),
       ];
     });
+  // What the GM took back with the note's own Undo, on those lines: of the adds up to the last line that note held.
+  for (const e of tables.events.filter((x) => x.campaign_id === campaign && x.type === 'added.takeBack' && x.target_table === 'inventory_lines' && !x.reverts_event_id && !undone(tables, x))) {
+    const line = (JSON.parse(String(e.reason)) as { of: unknown }).of;
+    const made = tables.events.find((x) => x.request_id === e.request_id && x.target_table === 'added_note_marks' && !x.before);
+    const mark = tables.added_note_marks.find((k) => k.id === made?.target_id && k.player_user_id === player && Number(k.through_seq) <= since && !k.undone);
+    if (!mark || !fromStart.has(line) || !('qty' in ((e.before as Row | null) ?? {}))) continue;
+    const seq = Number(mark.through_seq);
+    steps.push({ line, ...heldAt({ campaign_id: campaign, target_id: line, seq, after: {} }), seq, kind: 'take', n: -change(e), other: null });
+  }
   const places = new Map<string, typeof steps>();
   for (const step of steps) {
     const key = JSON.stringify([step.line, step.actorId, step.locationId]);

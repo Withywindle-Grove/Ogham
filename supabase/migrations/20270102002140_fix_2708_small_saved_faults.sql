@@ -221,7 +221,7 @@ $$;
 -- What is left of each add of a line, from a walk through the steps in the order of the log. Of each step: its line of the
 -- log, what it does ('add', 'take', 'undo'), its count, and `others`: of a take-back, the line of its Undo, when it was
 -- undone; of an Undo, the line of the add it undid. A take-back takes from the newest add before it, as the minus of Add
--- item does. An add's Undo takes what was left of that add then, and the rest of its count from the newest add down. A
+-- item does. Of an add that was undone nothing is left; what its Undo took beyond that comes off the newest add down. A
 -- take-back undone since counts as never made; `seen_of_it` counts it all the same, as a GM read it before its Undo.
 create function private.adds_left(seqs bigint[], does text[], counts bigint[], others bigint[])
 returns table (seq bigint, left_of_it bigint, seen_of_it bigint, undo_seq bigint)
@@ -275,10 +275,10 @@ begin
       gone_of := gone_of || of_add;
       gone_n := gone_n || now_left[of_add];
       still := counts[stops[w]] - now_left[of_add];
-      for k in reverse stops[w] - 1 .. of_add + 1 loop
+      for k in reverse stops[w] - 1 .. 1 loop
         exit when still <= 0;
         part := least(still, now_left[k]);
-        continue when part = 0;
+        continue when part = 0 or k = of_add;
         gone_by := gone_by || stops[w];
         gone_of := gone_of || k;
         gone_n := gone_n || part;
@@ -375,6 +375,19 @@ language sql stable security definer set search_path = '' as $$
     where t.campaign_id = player_adds.campaign and t.type = 'inventory.takeBack' and t.target_table = 'inventory_lines'
       and t.actor_user_id = player_adds.player and t.reverts_event_id is null and t.before ? 'qty'
       and (t.seq > player_adds.since or u.seq > player_adds.since or t.target_id in (select f.target_id from from_start f))
+  ), gm_took as materialized (
+    -- On those lines, what the GM took back with the note's own Undo: of the adds up to the last line that note held.
+    select k.through_seq as seq, b.campaign_id, (b.reason::jsonb ->> 'of')::uuid as target_id,
+      sum((b.before ->> 'qty')::bigint - coalesce((b.after ->> 'qty')::bigint, 0))::bigint as n
+    from public.events b
+    join public.events made on made.campaign_id = b.campaign_id and made.request_id = b.request_id
+      and made.target_table = 'added_note_marks' and made.before is null
+    join public.added_note_marks k on k.id = made.target_id and k.player_user_id = player_adds.player
+      and k.through_seq <= player_adds.since and not k.undone
+    where exists (select 1 from from_start) and b.campaign_id = player_adds.campaign and b.type = 'added.takeBack'
+      and b.target_table = 'inventory_lines' and b.before ? 'qty' and b.reverts_event_id is null and not private.event_undone(b.id)
+      and (b.reason::jsonb ->> 'of')::uuid in (select f.target_id from from_start f)
+    group by k.through_seq, b.campaign_id, b.reason::jsonb ->> 'of'
   ), steps as (
     -- Each add and take-back of a line, as private.adds_left walks them. `other`: the line of a take-back's Undo.
     select e.seq, e.campaign_id, e.target_id, 'add' as does, e.n, null::bigint as other, e.undo_seq, e.undo_took from line_adds e
@@ -383,6 +396,8 @@ language sql stable security definer set search_path = '' as $$
     from taken t where t.seq > player_adds.since or t.target_id in (select f.target_id from from_start f)
     union all
     select t.undo_seq, t.campaign_id, t.target_id, 'add', t.n, null, null, null from taken t where t.reopens
+    union all
+    select g.seq, g.campaign_id, g.target_id, 'take', g.n, null, null, null from gm_took g
   ), placed as (
     select s.seq, s.campaign_id, s.target_id as line_id, line.whole ->> 'name' as name, s.does, s.n, s.other, s.undo_seq, s.undo_took, held.actor_id,
       case when held.actor_id is null then coalesce(moved.was ->> 'location_id', line.whole ->> 'location_id')::uuid end as location_id
@@ -407,10 +422,10 @@ language sql stable security definer set search_path = '' as $$
       select (case when moved.was is null then line.whole ->> 'actor_id' else moved.was ->> 'actor_id' end)::uuid as actor_id
     ) held
   ), walked as (
-    -- An add's Undo is a step of its own, where the add lies.
+    -- An add's Undo is a step of its own, where the add lies. What the GM took stands after the line that note ended with.
     select p.campaign_id, p.line_id, p.name, p.actor_id, p.location_id,
-      array_agg(s.seq order by s.seq) as seqs, array_agg(s.does order by s.seq) as does,
-      array_agg(s.n order by s.seq) as counts, array_agg(s.other order by s.seq) as others
+      array_agg(s.seq order by s.seq, s.does = 'take') as seqs, array_agg(s.does order by s.seq, s.does = 'take') as does,
+      array_agg(s.n order by s.seq, s.does = 'take') as counts, array_agg(s.other order by s.seq, s.does = 'take') as others
     from placed p
     cross join lateral (
       select p.seq, p.does, p.n, p.other
