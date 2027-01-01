@@ -233,6 +233,25 @@ describe('2. a creature’s sheet', () => {
     await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([pieces]));
   });
 
+  // Purpose (#2446): a creature met only by chance is not in Location, so its own sheet still starts it with its number.
+  it('Fight starts a creature met only by chance with its number', async () => {
+    const reeds = {
+      id: 'the-reeds',
+      name: 'The Reeds',
+      key: '6',
+      type: 'location',
+      parentId: 'the-weirs',
+      contents: [{ statBlockId: 'bog-lurker', count: '4d6', ifMet: true }],
+      gm: { text: { blocks: [{ title: 'Tracks', box: [{ p: 'Claws.' }, { statLine: LURKER_LINE, statBlockId: 'bog-lurker' }] }] } },
+    };
+    const { trip } = await atShed();
+    world.tables.library_entries.push({ id: 'entry-the-reeds', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'the-reeds', name: reeds.name, data: reeds });
+    const user = page({ trip, row: await moveTo(trip, reeds) });
+    await user.click(await screen.findByRole('button', { name: LURKER_LINE }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Bog lurker' })).getByRole('button', { name: 'Fight' }));
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[{ statBlockId: 'bog-lurker', count: '4d6' }]]));
+  });
+
   // Purpose (hard rule 10): between expeditions Fight still answers, starts nothing, and the sheet stays to be read.
   it('between expeditions, Fight says why it starts nothing', async () => {
     const user = page(await atShed(), true);
