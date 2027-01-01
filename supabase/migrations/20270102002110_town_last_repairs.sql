@@ -872,9 +872,16 @@ comment on function private.encounters_switch_quiet() is 'Marks the switch of a 
 
 -- A long step of the clock in a town writes each dawn's nights, one line in the log for each. With six rooms and six paid ways
 -- of living, 365 days take most of the 8 seconds that a request may take, and the Undo of such a step takes more than that. So
--- these four may take longer. The time is read by the API before it calls the function (a hoisted setting).
+-- these may take longer: the two that write the clock, the six that move it through them, and the two that undo. The API reads
+-- the time of the function that it calls, before it calls it (a hoisted setting), so each needs its own line.
 -- A later file that makes one of them again repeats this line: `create or replace` takes it off.
 alter function public.advance_clock(uuid, bigint, integer, jsonb, jsonb) set statement_timeout = '30s';
 alter function public.set_clock(uuid, bigint, integer) set statement_timeout = '30s';
+alter function public.answer_request(uuid, jsonb, text, bigint, integer) set statement_timeout = '30s';
+alter function public.move_between_places(uuid, uuid, integer, bigint, text, text, integer, jsonb, text, text, text) set statement_timeout = '30s';
+alter function public.take_turn(uuid, bigint, jsonb, integer, jsonb, jsonb) set statement_timeout = '30s';
+alter function public.end_night(uuid, uuid, integer, jsonb, jsonb, jsonb) set statement_timeout = '30s';
+alter function public.end_expedition_at(uuid, uuid, text, bigint, integer) set statement_timeout = '30s';
+alter function public.fast_travel(uuid, text, uuid, bigint, uuid[]) set statement_timeout = '30s';
 alter function public.undo_request(uuid) set statement_timeout = '30s';
 alter function public.undo_request_said(uuid) set statement_timeout = '30s';
