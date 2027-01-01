@@ -103,9 +103,10 @@ def simplify(points, tol):
     return simplify(points[:idx + 1], tol)[:-1] + simplify(points[idx:], tol)
 
 
-def walls(grid):
+def walls(grid, open_edges=frozenset()):
+    """The wall lines, in squares. open_edges: the mouths of the ways out, which get no wall."""
     out = []
-    for line in chain(boundary_edges(grid)):
+    for line in chain(boundary_edges(grid) - open_edges):
         pts = [(x / SUB, y / SUB) for x, y in line]
         if pts[0] == pts[-1] and len(pts) > 3:
             # a closed loop: split it at its farthest point so both halves simplify well

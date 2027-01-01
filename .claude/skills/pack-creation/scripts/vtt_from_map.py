@@ -24,7 +24,8 @@ anything darker is taken for a mark. The colours chosen are printed.
 Out: OUT (the .uvtt, one JSON: format, resolution, line_of_sight, portals, lights,
 environment, image as base64 PNG), and OUT's name with ".doors.json": the scale, each
 door (index as in the file's portals, the rooms either side, secret or not, cut or not),
-each window and flight of stairs with its room, each room mark, the colours, the page
+each window (a slit, or a gap with a thin line across it), each way out left open and each
+flight of stairs with its room, each room mark, the colours, the page
 (--source), and anything the script could not read.
 
 The format: field names and units checked against the published sample file
@@ -162,6 +163,8 @@ def run(args):
     for d in side["doors"]:
         if d["cut"]:
             print(f"  door {d['door']} ({' / '.join(d['rooms'])}): secret, cut through the wall (no door drawn)")
+    for gap in side["openings"]:
+        print(f"  opening {gap['opening']} (room {gap['room']}): a way out, left open (no line across it)")
     for line in side["unread"]:
         print("  could not read:", line)
 
@@ -180,8 +183,9 @@ def main():
                         "(with --offset-x and --offset-y)")
     parser.add_argument("--offset-x", type=float, help="pixels from the left edge to a grid line")
     parser.add_argument("--offset-y", type=float, help="pixels from the top edge to a grid line")
-    parser.add_argument("--window", type=float, default=1.5,
-                        help="the widest gap in an outer wall, in squares, that is a window and stays shut")
+    parser.add_argument("--window", type=float,
+                        help="the widest bare gap in an outer wall, in squares, that is a window and stays "
+                        "shut; left out, only a slit or a gap with a thin line across it is")
     parser.add_argument("--source", help="the printed page, for the side file (e.g. 'p. 17')")
     parser.add_argument("--out")
     parser.add_argument("--overlay", nargs=2, metavar=("VTT", "PNG"))

@@ -317,5 +317,5 @@ def close_pockets(grid, keep):
         else:
             x, y = min(cells)
             unread.append(f"a floor of {len(cells) / SUB / SUB:.0f} squares at ({x / SUB:.1f}, {y / SUB:.1f}) "
-                          "squares, with no room mark, touches the outside: kept as a room, walled off")
+                          "squares, with no room mark, touches the outside: kept as a room")
     return unread

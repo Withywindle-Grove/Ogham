@@ -19,8 +19,8 @@ def read_vtt(path):
 def overlay(path, out):
     """Draw the file's grid (thin grey), walls (red), doors (green), secret doors (magenta;
     a cut one, where no door was drawn, in dark purple), and from the side file the windows
-    (light blue), stairs (orange boxes) and room marks (blue rings), over its own picture:
-    read from the written file, so it shows what a VTT will load."""
+    (light blue), ways out left open (dark yellow), stairs (orange boxes) and room marks (blue
+    rings), over its own picture: read from the written file, so it shows what a VTT will load."""
     from PIL import Image, ImageDraw
     vtt = read_vtt(path)
     side_path = os.path.splitext(path)[0] + ".doors.json"
@@ -48,6 +48,8 @@ def overlay(path, out):
         draw.text((cx + 4, cy + 4), ("S" if i in secret else "D") + str(i), fill=colour)
     for win in side.get("windows", []):
         draw.line([at(win["from"]), at(win["to"])], fill=(0, 150, 220), width=width * 2)
+    for gap in side.get("openings", []):
+        draw.line([(x * ppg, y * ppg) for x, y in gap["line"]], fill=(190, 150, 0), width=width)
     for flight in side.get("stairs", []):
         x0, y0, x1, y1 = flight["squares"]
         draw.rectangle([x0 * ppg, y0 * ppg, x1 * ppg, y1 * ppg], outline=(230, 140, 0), width=width)
@@ -68,12 +70,13 @@ def check(path, scale=16):
         raise MapError(f"No side file {side_path}: the sealed check fills from its room marks")
     side = read_vtt(side_path)
     nx, ny = vtt["resolution"]["map_size"]["x"], vtt["resolution"]["map_size"]["y"]
-    return sealed(vtt, side["rooms"], nx, ny, scale)
+    return sealed(vtt, side["rooms"], nx, ny, scale, side.get("openings", []))
 
 
-def sealed(vtt, rooms, nx, ny, scale=16):
-    """Problems, as plain lines; none means every room is shut in. At 16 a square, a gap of one
-    part (an eighth of a square) is two pixels wide, so the fill finds it."""
+def sealed(vtt, rooms, nx, ny, scale=16, openings=()):
+    """Problems, as plain lines; none means every room is shut in. The side file's ways out are
+    shut for the check, as the doors are. At 16 a square, a gap of one part (an eighth of a square)
+    is two pixels wide, so the fill finds it."""
     w, h = nx * scale + 1, ny * scale + 1
     block = [[False] * w for _ in range(h)]
 
@@ -94,6 +97,9 @@ def sealed(vtt, rooms, nx, ny, scale=16):
             line(a, b)
     for portal in vtt["portals"]:
         line(*portal["bounds"])
+    for opening in openings:
+        for a, b in zip(opening["line"], opening["line"][1:]):
+            line({"x": a[0], "y": a[1]}, {"x": b[0], "y": b[1]})
     if not rooms:
         return ["no room marks to fill from"]
     problems = []
