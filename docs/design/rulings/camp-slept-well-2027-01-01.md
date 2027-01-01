@@ -7,7 +7,7 @@ supersedes: none
 
 # Camp: Slept well for one whose sleep needs no roll (2027-01-01)
 
-Page 125, `docs/design/mockups/december/125-camp-slept-well.html`, draws it. Ticket #2793. **Francis approved it on a card on 1 January 2027, 16:17 UTC: "Yes, as drawn".** It is not a word to merge. Nothing is built. The build needs PR 2792 first.
+Page 125, `docs/design/mockups/december/125-camp-slept-well.html`, draws it. Ticket #2793. **Francis approved it on a card on 1 January 2027, 16:17 UTC: "Yes, as drawn".** It is not a word to merge. Built on PR 2792's branch, in PR 2796.
 
 | Id | Ruling | Frame |
 |---|---|---|
@@ -17,6 +17,9 @@ Page 125, `docs/design/mockups/december/125-camp-slept-well.html`, draws it. Tic
 | csw-4 | On the GM's card, Heal waits for the mark Slept well. | 125-1, 125-2 |
 | csw-5 | "A bad rest, no roll" stays above the buttons, and the condition after a bad rest is offered as today (Claude's reading, in the approved drawing). | 125-5 |
 | csw-6 | The two buttons have equal widths, also beside a roll; on a phone the roll's box stands on its own line; 16 px between two people and before Heal (Claude's reading, in the approved drawing). | 125-1, 125-2 |
+| csw-7 | A quick camp has no Sleep step, so nobody can be marked: its night counts as quiet, also after an encounter, and everyone gets what a quiet night gives. Francis, card, 17:18 UTC: "Everyone". | none: nothing on the screen changes |
+
+An encounter of the night counts wherever the clock stands after it: the GM may move it for the encounter (the review of the build; Claude's reading of csw-1).
 
 Known and not changed: until the GM's mark, a player still reads "A good rest, no roll" and can tap Heal, and the card does not remember a heal.
 

@@ -5191,6 +5191,10 @@ if (madeFlag) (await import('./layoutMadeThings.ts')).addMadeThings(world, madeF
 const oneButtonFlag = new URLSearchParams(window.location.search).get('oneButton');
 if (oneButtonFlag) await (await import('./layoutOneButton.ts')).addOneButton(world, oneButtonFlag, { gm, player: sam, campaign, character: wren, camp: reedCamp });
 
+// &campSlept=hit|marked|miss|bad|unread|roll (#2793; layoutCampSlept.ts): the Sleep step of The Reed Camp after its night check.
+const campSleptFlag = new URLSearchParams(window.location.search).get('campSlept');
+if (campSleptFlag) (await import('./layoutCampSlept.ts')).addCampSlept(world, campSleptFlag, { gm, rulesSets: fenPack.rulesSets ?? [], camp: reedCamp });
+
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
 // place and ways.

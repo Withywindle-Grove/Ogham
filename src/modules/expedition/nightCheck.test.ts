@@ -1,7 +1,7 @@
 // The night check comes before the camp is applied (SC-5-1, ruled B by Francis, 2026-11-03).
 import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
-import { nightBroke, nightPlan } from './nightCheck.ts';
+import { checksOf,nightBroke, nightPlan } from './nightCheck.ts';
 
 const line = (checkId: string | null, name = checkId ?? 'Weather'): CardLine => ({
   key: checkId ? `check:mode:${checkId}` : `weather:${name}`,
@@ -37,6 +37,13 @@ describe('nightBroke', () => {
   it('a hit counts only after the camp was made', () => {
     const noon = { createdAt: '2027-01-01T12:00:00Z' };
     expect([hit('now:check:mode:bog-prowl@group2'), hit('now:check:mode:bog-prowl@group2', noon), hit('check:mode:bog-prowl', noon)]).toEqual([true, false, false]);
+  });
+});
+
+describe('checksOf', () => {
+  // Purpose: a check of another expedition, or of none, is never this night's.
+  it('keeps only the checks of this expedition', () => {
+    expect(checksOf([{ expeditionId: 'fen' }, { expeditionId: 'barrow' }, { expeditionId: null }], 'fen')).toEqual([{ expeditionId: 'fen' }]);
   });
 });
 

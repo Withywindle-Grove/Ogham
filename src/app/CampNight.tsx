@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { offWatch, ordinal, putOnWatch, sleepRecords, splitEvenly, watchBoxCount, watchCountRange, watchNumberOf, watchTimeWords, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
 import { sleptIn } from '../modules/expedition/sleep.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
@@ -161,7 +162,24 @@ export function WatchesStep({ info, members, mine, watches, casters, order, onSe
   );
 }
 
-export function SleepStep({ info, step, gm, members, mine, entries, carried, fire, flags, forcedMarch = false, onSleep, onHeal, onCondition }: {
+/** Slept well and Slept badly, of one width (csw-6). Slept well takes the sleeper (#1133 C-4); Slept badly has no icon of the app's for its act. */
+function SleptButtons({ name, onSlept }: { name: string; onSlept: (outcome: 'good' | 'bad') => void }) {
+  return (
+    <div className="camp__slept" role="group" aria-label={`How did ${name} sleep?`}>
+      <ButtonGroup>
+        <button type="button" className="button-secondary" onClick={() => onSlept('good')}>
+          <Icon name="night-sleep" size={24} />
+          Slept well
+        </button>
+        <button type="button" className="button-secondary" onClick={() => onSlept('bad')}>
+          Slept badly
+        </button>
+      </ButtonGroup>
+    </div>
+  );
+}
+
+export function SleepStep({ info, step, gm, members, mine, entries, carried, fire, flags, forcedMarch = false, broken, onSleep, onHeal, onCondition }: {
   info: CampInfo;
   step: CampStep;
   gm: boolean;
@@ -177,6 +195,11 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
    * Rest or Push on; Next day applies it). Ruled 2026-11-03, SC-4-3 A: the march no longer opens the flow at once.
    */
   forcedMarch?: boolean;
+  /**
+   * An encounter broke this night, as the GM knows it (csw-1; #2793); null: not read yet. Then only a mark counts as a
+   * good night, so the GM marks also one whose sleep needs no roll, and Heal waits for it. Always false for a player.
+   */
+  broken: boolean | null;
   onSleep: (member: CampMember, change: { difficulty?: string; roll?: string; outcome?: 'good' | 'bad' }) => void;
   onHeal: (members: CampMember[], amount: number) => void;
   onCondition: (members: CampMember[], conditionId: string) => void;
@@ -192,7 +215,8 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
   const heal = step.step?.onGoodRest.find((e) => typeof e.heal === 'number');
   const healAmount = heal ? Number(heal.heal) : 0;
   // Offered to whoever a heal would raise (FX3-13): below their most, or with no maximum and hit points kept.
-  const goodToHeal = mine.filter((m) => outcomeOf(m.id) === 'good' && (m.hpMax === null || m.hpMax === undefined ? m.hpCurrent !== null && m.hpCurrent !== undefined : (m.hpCurrent ?? 0) < m.hpMax));
+  const sleptWell = (id: string) => (broken === false ? outcomeOf(id) : records.get(id)?.outcome) === 'good';
+  const goodToHeal = mine.filter((m) => sleptWell(m.id) && (m.hpMax === null || m.hpMax === undefined ? m.hpCurrent !== null && m.hpCurrent !== undefined : (m.hpCurrent ?? 0) < m.hpMax));
   const badCondition = step.step?.onBadRest[0]?.condition ?? null;
   const condition = badCondition ? (info.conditions.find((c) => c.id === badCondition) ?? null) : null;
   const badOnes = gm ? members.filter((m) => outcomeOf(m.id) === 'bad') : [];
@@ -201,7 +225,7 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
   return (
     <>
       {forcedMarch && <Note tone="info">Rest due (forced march)</Note>}
-      <ul className="camp__eaters">
+      <ul className={gm ? 'camp__eaters camp__sleepers' : 'camp__eaters'}>
         {shown.map((m) => {
           const s = looked.find((l) => l.characterId === m.id) ?? null;
           const recorded = records.get(m.id)?.outcome ?? null;
@@ -223,20 +247,17 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
               {recorded ? (
                 <p className="camp__done">{recorded === 'good' ? '✓ Slept well' : '✓ Slept badly'}</p>
               ) : !roll ? (
-                <p className="camp__state">{s?.outcome === 'good' ? 'A good rest, no roll' : 'A bad rest, no roll'}</p>
+                <>
+                  {/* "A good rest" is said only of a night known to be quiet; a bad one stays true (csw-3, csw-5). */}
+                  {(broken === false || s?.outcome !== 'good') && <p className="camp__state">{s?.outcome === 'good' ? 'A good rest, no roll' : 'A bad rest, no roll'}</p>}
+                  {broken && <SleptButtons name={m.name} onSlept={(outcome) => onSleep(m, { outcome })} />}
+                </>
               ) : (
                 <>
                   <p className="camp__note">{`${ability ? `Roll ${ability}` : 'Roll to sleep'}${mods ? `, ${mods}` : ''}`}</p>
-                  <div className="camp__buttons">
+                  <div className="camp__buttons camp__roll">
                     <input className="travel__roll-input" inputMode="numeric" aria-label={`${possessive(m.name)} roll`} value={rolls[m.id] ?? ''} onChange={(e) => setRolls({ ...rolls, [m.id]: e.target.value })} />
-                    {/* Slept well takes the sleeper (#1133 C-4); Slept badly has no icon of the app's for its act. */}
-                    <button type="button" className="button-secondary" onClick={() => onSleep(m, { roll: rolls[m.id], outcome: 'good' })}>
-                      <Icon name="night-sleep" size={24} />
-                      Slept well
-                    </button>
-                    <button type="button" className="button-secondary" onClick={() => onSleep(m, { roll: rolls[m.id], outcome: 'bad' })}>
-                      Slept badly
-                    </button>
+                    <SleptButtons name={m.name} onSlept={(outcome) => onSleep(m, { roll: rolls[m.id], outcome })} />
                   </div>
                 </>
               )}
