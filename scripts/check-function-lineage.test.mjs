@@ -414,12 +414,12 @@ describe('the stand-in mirrors check', () => {
   // #2429's one; the two of #2505; the fifteen of #2487 and the one after it; #1862's one; #2425's one; #2426's one;
   // #2438's one; #2432's one; #2462's two; the four of #1863; #1977's one; #2390's one; the two of #2285; the seven
   // of #2388; #1550's one; the three of #1858 and #2129; #2619's one; #1992's one; the one of names from every pack; the
-  // two of #2628; and the two of the weather rolls' small repair), so the real-stand-in test above is not passing on
-  // fewer; a marker added or taken away changes this count on purpose.
-  it('finds all 382 of the real stand-in\'s markers', () => {
+  // two of #2628; the two of the weather rolls' small repair; and the one of #461), so the real-stand-in test above is not
+  // passing on fewer; a marker added or taken away changes this count on purpose.
+  it('finds all 383 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(382);
+    expect(found).toHaveLength(383);
   });
 });

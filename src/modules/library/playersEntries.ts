@@ -7,7 +7,7 @@
 import { forSale } from './forSale.ts';
 import { withoutBrokenMarks } from './linkMarks.ts';
 import { isRumoursTable } from './rumours.ts';
-import { type EntryKind, patchHeads, patchIds, patchPaths, playerFacingEntry } from './packFile.ts';
+import { type EntryKind, patchHeads, patchIds, patchNamesNoId, patchPaths, playerFacingEntry } from './packFile.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import { readablePart } from './entryRead.ts';
 import { isItemFace, ITEM_FACE_KEYS } from './itemFace.ts';
@@ -71,6 +71,32 @@ const changesMoreThanFace = (change: unknown): boolean =>
     return (head === 'weapon' || head === 'armour') && (part === undefined || part === 'magicBonus' || part === 'bonusVs');
   });
 
+/** An item as a patch on its category meets it: each pack's copy is one. */
+export interface PatchedItem {
+  id: string;
+  categories: readonly string[];
+  /** Those of them in the part that players are sent: one that its pack hides is never told by an id. */
+  shown: readonly string[];
+  /** A player reads the item, as itself or as its face. */
+  readable: boolean;
+  /** It is unidentified, and not told. */
+  masked: boolean;
+}
+
+/**
+ * A patch on a category of items, as players are sent it (#461, private.patches_by_item): with the ids of the items it
+ * may be read for. Null: there is none. Undefined: no such patch, or one that changes only what a face shows.
+ */
+export function patchByItem(data: unknown, items: readonly PatchedItem[]): Record<string, unknown> | null | undefined {
+  if (!isRecord(data) || !isRecord(data.match) || data.match.kind !== 'item' || typeof data.match.category !== 'string') return undefined;
+  const category = data.match.category.trim();
+  if (!category || !patchNamesNoId(data.match) || !changesMoreThanFace(data.change)) return undefined;
+  const meets = items.filter((item) => item.categories.includes(category));
+  const kept = new Set(meets.filter((item) => item.masked).map((item) => item.id));
+  const ids = [...new Set(meets.filter((item) => item.readable && item.shown.includes(category) && !kept.has(item.id)).map((item) => item.id))].sort();
+  return ids.length > 0 ? { ...data, match: { ...data.match, ids } } : null;
+}
+
 /** The items that a starting kit gives: every player reads those. */
 function kitItems(entries: readonly CampaignEntry[]): string[] {
   const itemsOf = (from: unknown) => (isRecord(from) && Array.isArray(from.items) ? from.items : []).flatMap((item: unknown) => (isRecord(item) && typeof item.itemId === 'string' ? [item.itemId] : []));
@@ -87,7 +113,7 @@ function unbroken(value: unknown): unknown {
 const unbrokenRecord = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).map(([key, held]) => [withoutBrokenMarks(key), unbroken(held)]));
 
 /** Every category an entry can have: its own, and those its options' choices give it (private.patch_hides_target_field reads both). */
-function categoriesOf(data: Record<string, unknown>): string[] {
+export function categoriesOf(data: Record<string, unknown>): string[] {
   const overs = isRecord(data.byOption) ? Object.values(data.byOption) : [];
   return [data, ...overs].flatMap((from) => (isRecord(from) && typeof from.category === 'string' ? [from.category.trim()] : []));
 }
@@ -108,12 +134,14 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
   const targets = {
     itemReadable,
     hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => matching(match).flatMap(hiddenKeys),
-    namesUnknownTarget: ({ kind, ids }: { kind: string; ids: string[] }) => ids.some((id) => matching({ kind, ids: [id] }).length === 0 && !(kind === 'item' && known.has(id))),
+    namesUnknownTarget: ({ kind, category, ids }: { kind: string; category: string; ids: string[] }) =>
+      // A player's own read has each face without its choices, so what a category still meets is the database's word there.
+      ids.length === 0 ? !ownRead && matching({ kind, category, ids }).length === 0 : ids.some((id) => matching({ kind, ids: [id] }).length === 0 && !(kind === 'item' && known.has(id))),
   };
   const rulesSets = entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
   const masked = (e: CampaignEntry) => (ownRead ? isItemFace(e) : isMasked(e, rulesSets));
   // The patches that private.patch_hides_target_field keeps from players for what they name: one on an item that players
-  // read as its face, by an id or by a category, that says more than the face; one that changes whether an item starts
+  // read as its face, by an id, that says more than the face (by a category: `byItem`); one that changes whether an item starts
   // unidentified; and one that names a condition with a secret part. One that the GM has told in play is left out too:
   // the entries alone do not say so.
   const namesSecret = ({ kind, data }: CampaignEntry): boolean => {
@@ -122,10 +150,24 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
     if (data.match.kind === 'condition') return named.length > 0 && matching({ kind: 'condition', ids: named }).some((e) => Array.isArray(e.data.gmOnly) && e.data.gmOnly.length > 0);
     if (data.match.kind !== 'item') return false;
     if (patchHeads(data.change).includes('startsUnidentified')) return true;
-    return (named.length > 0 || category !== '') && changesMoreThanFace(data.change) && matching({ kind: 'item', category, ids: named }).some(masked);
+    return named.length > 0 && changesMoreThanFace(data.change) && matching({ kind: 'item', category, ids: named }).some(masked);
+  };
+  const patchedItems = ownRead ? [] : items.map((e) => ({ id: e.packEntryId, categories: categoriesOf(e.data), shown: categoriesOf(openPart(e).data), readable: itemReadable(e.packEntryId), masked: masked(e) }));
+  // A patch on a category of items, for the items that players may read it for (#461). A player's own read has the ids from
+  // the database: of those, the ones that are on the paper.
+  const byItem = (e: CampaignEntry): CampaignEntry[] => {
+    if (e.kind !== 'patch' || !isRecord(e.data.match)) return [e];
+    if (ownRead) {
+      const [named, ids] = [patchIds(e.data.match), patchIds(e.data.match).filter(itemReadable)];
+      return e.data.match.kind === 'item' && ids.length > 0 && ids.length < named.length ? [{ ...e, data: { ...e.data, match: { ...e.data.match, ids } } }] : [e];
+    }
+    const split = patchByItem(e.data, patchedItems);
+    // Asked of the patch as it is written first: one item that hides the changed part closes it for the whole category.
+    return split === undefined ? [e] : split === null || !playerFacingEntry(e.kind, e.data, targets) ? [] : [{ ...e, data: split }];
   };
   return entries
     .filter((e) => ownRead || !namesSecret(e))
+    .flatMap(byItem)
     .filter((e) => isOpenTable(e) || ((PRINTED_FROM.includes(e.kind) || isThingCondition(e)) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets))))
     .map((e) => (masked(e) ? faceOf(e) : openPart(e)))
     .map((e) => ({ ...e, name: withoutBrokenMarks(e.name), data: unbrokenRecord(e.data) }));

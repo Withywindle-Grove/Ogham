@@ -68,11 +68,48 @@ describe('the entries as players read them', () => {
   });
 
   // Purpose: an entry that has a category only under an option's choice is one that a change by that category names, as
-  // the database reads it, so the change of its hidden part is left out; by a category that no choice gives, it stays.
+  // the database reads it, so the change of its hidden part is left out; by the category of another entry alone, it stays.
   it("leaves out a change of a hidden part where only an option's choice gives the category", () => {
     const change = (id: string, category: string) => entry('patch', { id, match: { kind: 'race', category }, change: { abilities: [{ name: 'Drowned bargain' }] } });
     const kin = entry('race', { id: 'stone-kin', category: 'slight', abilities: [], gmOnly: ['abilities'], byOption: { 'old-ways=off': 'nothing', 'old-ways=on': { category: ' stout ' } } });
-    expect(ids([kin, change('own', 'slight'), change('under-a-choice', 'stout'), change('no-such', 'tall')])).toEqual(['stone-kin', 'no-such']);
+    const reedKin = entry('race', { id: 'reed-kin', category: 'tall', abilities: [] });
+    expect(ids([kin, reedKin, change('own', 'slight'), change('under-a-choice', 'stout'), change('other-kin', 'tall')])).toEqual(['stone-kin', 'reed-kin', 'other-kin']);
+  });
+
+  // Purpose (#1777): a change that names no id is left out when no entry has its kind and category, also under a choice;
+  // one that an entry still meets stays.
+  it('leaves out a change by kind or category that no entry is left to meet', () => {
+    const change = (id: string, match: Record<string, unknown>) => entry('patch', { id, match, change: { notes: 'Damp.' } });
+    const kin = entry('race', { id: 'stone-kin', category: 'slight', byOption: { 'old-ways=on': { category: 'stout' } } });
+    const changes = [change('gone', { kind: 'race', category: 'tall' }), change('no-kind', { kind: 'spell' }), change('own', { kind: 'race', category: 'slight' }), change('chosen', { kind: 'race', category: 'stout' }), change('whole-kind', { kind: 'race' })];
+    expect(ids([kin, ...changes])).toEqual(['stone-kin', 'own', 'chosen', 'whole-kind']);
+  });
+
+  // Purpose (#461): a change on a category of items that tells more than a face is kept for the items that players read
+  // and that are identified, by their ids; the unidentified one and the one nobody knows are not among them. A change of
+  // what a face shows keeps its words.
+  it('keeps a change on a category for the identified items alone', () => {
+    const change = (id: string, changes: object) => entry('patch', { id, match: { kind: 'item', category: 'weapon' }, change: changes });
+    const blade = (id: string, more: Record<string, unknown> = {}) => entry('item', { id, name: id, category: 'weapon', ...more });
+    const all = [blade('spear', { forSale: true }), blade('weeping-blade', { cursed: true }), blade('eel-knife', { forSale: false }), change('price', { value: 9 }), change('weight', { weightCoin: 90 })];
+    const matches = (known: string[]) => read(all, known).filter((e) => e.kind === 'patch').map((e) => e.data.match);
+    expect(matches(['spear', 'weeping-blade'])).toEqual([{ kind: 'item', category: 'weapon', ids: ['spear'] }, { kind: 'item', category: 'weapon' }]);
+  });
+
+  // Purpose (#461): a change on a category is left out whole while one item of it, known or not, keeps the changed part for
+  // the GM; and an item whose category its pack hides is never among the ids.
+  it('leaves out a change on a category where one item hides the changed part, and names no item of a hidden category', () => {
+    const lamp = (id: string, more: Record<string, unknown> = {}) => entry('item', { id, name: id, category: 'lamp', ...more });
+    const change = (id: string, changes: object) => entry('patch', { id, match: { kind: 'item', category: 'lamp' }, change: changes });
+    const all = [lamp('eel-lamp'), lamp('deep-lamp', { forSale: false, notes: 'Under the jetty', gmOnly: ['notes'] }), lamp('odd-lamp', { gmOnly: ['category'] }), change('words', { notes: 'In the well' }), change('price', { value: 9 })];
+    expect(read(all, ['eel-lamp', 'odd-lamp']).filter((e) => e.kind === 'patch').map((e) => [e.packEntryId, e.data.match])).toEqual([['price', { kind: 'item', category: 'lamp', ids: ['eel-lamp'] }]]);
+  });
+
+  // Purpose (#461): a player's own read has the ids from the database; one that is not on the paper (a garb's item) goes
+  // from the list, and the change stays for the others.
+  it("keeps a change from a player's own read for the items that are on the paper", () => {
+    const all = [entry('item', { id: 'spear', name: 'Spear', category: 'weapon' }), entry('patch', { id: 'price', match: { kind: 'item', category: 'weapon', ids: ['garb-staff', 'spear'] }, change: { value: 9 } })];
+    expect(entriesAsPlayersRead(all, new Set(['spear']), true).find((e) => e.kind === 'patch')?.data.match).toEqual({ kind: 'item', category: 'weapon', ids: ['spear'] });
   });
 
   // Purpose: a change that says more of an unidentified item than its face does is left out, by the item's id, an old id
