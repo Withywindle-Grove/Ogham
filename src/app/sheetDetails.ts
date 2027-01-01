@@ -5,7 +5,7 @@ import { ALIGNMENT_KEY } from '../core/alignments.ts';
 import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterChanges } from '../modules/characters/commands.ts';
 import { fieldInputsFrom, readFieldInput, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
-import { detailLines, detailsOf, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
+import { detailLines, detailsOf, growthsTyped, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
 import { literacyFollowsRules } from '../modules/characters/literacy.ts';
 import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
@@ -238,8 +238,8 @@ export function wordsChange(character: SheetCharacter, edits: readonly { row: De
     else {
       details ??= { ...saved, tables: { ...saved.tables } };
       if (row.kind === 'detail') details.tables[row.id] = text;
-      // The sheet reads the growths, joined by commas, from their own list.
-      else if (row.kind === 'growth') details.growth = text.split(',').map((g) => g.trim());
+      // The sheet reads the growths, in one line, from their own list.
+      else if (row.kind === 'growth') details.growth = growthsTyped(text, saved.growth ?? []);
       else {
         details[row.id as PhysicalKey] = text;
         // Typed, it is no longer the average, which the sheet leaves out (FB-2).

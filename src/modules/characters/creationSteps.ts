@@ -11,6 +11,7 @@ import { aOrAn } from './patrons.ts';
 import { columnKinds, modifierCells, signedNumber } from './modifierColumns.ts';
 import { possessive, withThe } from '../../core/nameWords.ts';
 import { percent } from '../library/percent.ts';
+import { magicWords } from './powerWords.ts';
 import { castingTypeOf } from '../library/minorCaster.ts';
 import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 
@@ -238,12 +239,12 @@ export function methodLeavesOut(method: CreationMethod, classes: readonly Creati
 
 /**
  * A class row's fit line (cr-10): the prime requisite and the XP bonus it earns, the hit die, the level cap for the
- * chosen race, "casts" for a caster; an unmet requirement first, in bold; "Not open to <race>" when the race's hard
+ * chosen race, "casts" for a caster ("has mental powers" for a class of powers, clw-11); an unmet requirement first, in bold; "Not open to <race>" when the race's hard
  * limit rules it out (then it can't be picked: `blocked`), and the special-approval note when a soft limit allows it
  * (cs-3) or the method leaves it out (ruled 2026-11-02). The book's word on the pair ("Rare") stands first, on its own
  * line, and asks no approval (lrs-4, lrs-5).
  */
-export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label): Fit {
+export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label, /** The setting's spell lists, for a class's own word for its powers (#2657). */ spellLists: readonly CreationEntry[] = []): Fit {
   // A kindred-class on its own kindred (cs-4): the kindred's class limits don't apply to it, and the row says it replaces the traits.
   const race = raceAsPlayed(picked, klass);
   const replaces = !!picked && replacesKindredTraits(klass.data, idsOfEntry(picked));
@@ -265,7 +266,7 @@ export function classFit(klass: CreationEntry, picked: CreationEntry | null, met
   if (bonus !== null) lists.push([{ text: `${percent(bonus === 0 ? '+0' : signed(bonus))} experience` }]);
   const cap = classLevelCap(klass, race);
   if (cap !== null) lists.push([{ text: `to level ${cap}${race && limit.maxLevel === cap ? ` as ${race.name}` : ''}` }]);
-  if (isRecord(klass.data.spellcasting)) lists.push([{ text: 'casts' }]);
+  if (isRecord(klass.data.spellcasting)) lists.push([{ text: magicWords(klass.data.spellcasting, spellLists) }]);
   if (replaces) lists.push([{ text: 'replaces your kindred’s traits' }]);
   if (hard) {
     const blocked = `${klass.name} isn't open to ${raceWord}${limit.closedBy === 'npc-only' ? ' (only the GM’s characters)' : ''}. Pick another class, or go back.`;

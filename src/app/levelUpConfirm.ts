@@ -215,6 +215,8 @@ export function languageField(key: string | undefined, fields: unknown, language
 /** The spells, known powers and languages a level offers (the pickers' plans, `levelUpFor`). */
 export interface OfferedSpells {
   spells: readonly string[];
+  /** The spells of each spell level and how many the level gives of it, where the class's book counts so (clw-1); left out, one count for all. */
+  eachLevel?: readonly { ids: readonly string[]; count: number }[];
   cantrips: readonly string[];
   /** The languages to pick from; none: the level asks for none. */
   languages?: TraitList | null;
@@ -257,7 +259,7 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
   return {
     hp: preview.hp.kind === 'roll' ? (hpText ? { text: hpText, touched: true } : { text: String(preview.hp.average), touched: false }) : { text: '', touched: false },
     traits,
-    spells: still('spell', strings(picks.spells).filter((id) => !roll?.added.includes(id)), offered.spells),
+    spells: still('spell', keptOfEach(strings(picks.spells).filter((id) => !roll?.added.includes(id)), offered.eachLevel), offered.spells),
     cantrips: still('known', picks.cantrips, offered.cantrips),
     expertise: isRecord(picks.expertise) ? (picks.expertise as unknown as Expertise) : null,
     ...(roll ? { roll: roll.steps } : {}),
@@ -265,6 +267,9 @@ export function picksOfRecord(record: Pick<LevelUpRecord, 'picks'>, preview: Lev
     ...(growth ? { growth } : {}),
   };
 }
+
+/** The spells kept of each spell level: no more than the level gives of it (clw-1), so a record from before the count falls short and asks again. */
+const keptOfEach = (kept: string[], eachLevel: OfferedSpells['eachLevel']): string[] => (eachLevel ? eachLevel.flatMap((g) => kept.filter((id) => g.ids.includes(id)).slice(0, g.count)) : kept);
 
 /** The toast after Confirm (75-F1): "Wren reached level 4. Hit points 22 → 25, Beacon call, Reed-step." */
 export function levelToastWords(name: string, level: number, hpChange: string | null, gains: readonly string[]): string {

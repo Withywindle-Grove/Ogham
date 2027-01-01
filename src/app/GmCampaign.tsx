@@ -78,6 +78,7 @@ import { CastingStatus } from './EquipWarning.tsx';
 import { ReviewScreen } from '../ui/organisms.tsx';
 import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { GmException } from './GmException.tsx';
+import { creationAcOf, creationMagicOf } from './reviewMagic.ts';
 import { reviewSections } from './reviewSections.ts';
 import { abilityNames } from '../modules/characters/creation.ts';
 import { NoticeToast, useToast } from '../ui/ToastHost.tsx';
@@ -86,6 +87,7 @@ import { SkeletonRows } from '../ui/parts.tsx';
 import { ViewBand } from '../ui/ViewBand.tsx';
 import { loadCharacter, type MyCharacter } from '../core/myCharacters.ts';
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
+import { attackNamed } from './attackNamed.ts';
 import { characterFigures } from './fromSetting.ts';
 import { kindredGives, runesHeld } from './listLevelGroup.ts';
 import { hasSpells } from './MagicTab.tsx';
@@ -1376,7 +1378,7 @@ function ApprovalRow({
     hpMax: character.hpMax,
     backstory: character.backstory,
     fields: character.fields,
-    fieldDefs,
+    fieldDefs: attackNamed(setting, fieldDefs),
     editedFields: character.editedFields,
     // A patron switched off by its option is hidden here, kept on the record (pt-9).
     creation: creationShown(setting, character.creation),
@@ -1391,6 +1393,8 @@ function ApprovalRow({
     coins: coinsOf(setting?.rulesSets ?? []),
     // The list picked from the class's choice, a line Approve confirms (cl-18, a5-6).
     spellList: pickedSpellListName(setting, character),
+    armourClass: creationAcOf(setting, character, fieldDefs),
+    magic: creationMagicOf(setting, character),
   });
   // The name and the level stand on the card's first line: Who they are goes when it says no more (#2461).
   const shownSections = sections.filter((s) => s.id !== 'who' || s.flagged || s.lines.length > 2);
@@ -1536,7 +1540,7 @@ function ApprovalRow({
           <div className="field" role="group" aria-labelledby={`needs-${character.id}`}>
             <SmallName id={`needs-${character.id}`}>What needs work (optional)</SmallName>
             <div className="gm__ticks">
-              {sections.map((s) => (
+              {sections.filter((s) => !s.readOnly).map((s) => (
                 <Chip key={s.id} pressed={ticked.includes(s.id)} onClick={() => setTicked((was) => (was.includes(s.id) ? was.filter((t) => t !== s.id) : [...was, s.id]))}>
                   {ticked.includes(s.id) && <span aria-hidden="true">✓ </span>}
                   {s.title}

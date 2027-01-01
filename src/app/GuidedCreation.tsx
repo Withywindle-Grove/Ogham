@@ -497,7 +497,7 @@ export function GuidedCreation({
   const specials = (): SpecialApproval[] =>
     [
       race && specialApprovalOf('race', race, requirementFit(race, rolled, fullName)),
-      klass && specialApprovalOf('class', klass, classFit(klass, race, method, afterRace, setting.rulesSets, fullName)),
+      klass && specialApprovalOf('class', klass, classFit(klass, race, method, afterRace, setting.rulesSets, fullName, spellLists)),
       // A patron marked for the GM (`approval: "gm"`), or outside a soft alignment limit (fix-patron-class-alignment): flagged, from the Patron step (pt-10).
       klass && offeredPatronApproval(patronsOffered(setting, klass.packEntryId, alignmentNames).find((o) => o.patron.id === patronId), patronFitOf(setting, klass.packEntryId, alignmentNames), klass.name.toLowerCase()),
     ].filter((s): s is SpecialApproval => !!s);
@@ -869,7 +869,7 @@ export function GuidedCreation({
     const listed = classes.filter((c) => offeredToKindred(c, race) && !hiddenHere(c));
     const open = classesFor(listed, method, race, afterRace).map((o) => o.entry);
     const closed = listed.filter((c) => !open.some((o) => o.packEntryId === c.packEntryId));
-    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName);
+    const fitOf = (c: ResolvedEntry) => classFit(c, race, method, raceMode === 'none' ? scoresWith(c) : afterRace, setting.rulesSets, fullName, spellLists);
     // Open rows first; the ones needing the GM's special approval (closed, or open with an unmet need) fold after them
     // (Francis, retest 2, 2026-11-07).
     // Alphabetical within each place, the closed ones still last (cs-38).

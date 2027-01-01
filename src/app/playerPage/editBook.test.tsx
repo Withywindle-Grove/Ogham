@@ -501,11 +501,11 @@ describe('Edit, the parts saved at once (#1845)', () => {
     const edit = await openEdit(user);
     await user.click(edit.getByRole('button', { name: 'Looks' }));
     const boxes = within(edit.getByRole('article')).getAllByRole('textbox') as HTMLInputElement[];
-    expect(boxes.map((b) => b.value)).toEqual(['Webbed fingers', '110', '52', 'Lichen, Moss']);
+    expect(boxes.map((b) => b.value)).toEqual(['Webbed fingers', '110', '52', 'Lichen; Moss']);
     await user.clear(boxes[1]!);
     await user.type(boxes[1]!, '140');
     await user.clear(boxes[3]!);
-    await user.type(boxes[3]!, 'Lichen, Fern');
+    await user.type(boxes[3]!, 'Lichen; Fern');
     await done(user);
     expect(fields()._details).toEqual({ tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '140', height: '52', averaged: ['height'], growth: ['Lichen', 'Fern'] });
   });
