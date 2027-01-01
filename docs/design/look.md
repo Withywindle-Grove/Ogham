@@ -10,8 +10,8 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 ## Before you start
 1. **Base.** Draw on `main`, or on a branch that has every look commit above. Then put the ◻ lines into the drawing by hand.
 2. **Name what goes.** List what the page of today shows and does. Say what goes or moves ([docs/06](../06-screens-and-design.md), The standard look, Before a redraw).
-3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides. One exception: a page where a player makes a choice does not show the book's optional rules, unless the GM has switched one on ◻ (std-39).
-4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes ◻ (std-34). One exception: the GM's list of ways keeps the title "Move on" (tsr-55). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
+3. **The book's words come whole,** with their bold, italics, lists, tables and boxes. The app adds no rule, estimate or number of its own beside them. When the book is silent, the GM decides. One exception: a page where a player makes a choice does not show the book's optional rules, unless the GM has switched one on (std-39; ◻ outside character creation).
+4. **Fewer things.** No control where the GM just decides. No title that repeats what was tapped, unless its ⓘ has no other words to stand after: Notes (std-34). One exception: the GM's list of ways keeps the title "Move on" (tsr-55). No words that explain the screen. Character creation is the exception (Francis, 29 Dec 02:50 UTC): there "Type what you rolled." stays.
 
 ## The parts
 | Part | The look |
@@ -23,31 +23,31 @@ In force since 29 Dec 2026 (Francis). At most 70 lines and 9,000 characters: a n
 | Pop-up | Title red, 24 px, or none (4 above). ✕ at the top right; only the first row makes room for it. Back at the left of the first row |
 | Button | Round ends. Icon left of the words. Side by side: one height, equal widths, 8 px apart |
 | Foot of a pop-up | The buttons fill the row, 56 px high. The main one is at the right |
-| Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right ◻ (std-36). A card or pop-up with one clear end button has it there ◻; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
-| Tiles of character creation | A book's rule or note is a pale blue tile ◻, its name in ink, no icon, no button. A thing to pick (an alignment, a spell) is a white tile with its name and Pick. A tap on either opens the book's whole text; neither has an ⓘ, on these steps only (std-40). The ⓘ stays where it is itself the button |
+| Main color | One main-color button on a screen. Alone on a Scene card, it stands at the right (std-36; ◻ on some cards). A card or pop-up with one clear end button has it; Move on is then quiet (std-26). Two such cards at once: not ruled, ask. A choice between two answers, a list of requests and Urgent stay plain |
+| Tiles of character creation | A book's rule or note is a pale blue tile, its name in ink, no icon, no button. A thing to pick (an alignment, a spell) is a white tile with its name and Pick. A tap on either opens the book's whole text; neither has an ⓘ, on these steps only (std-40). The ⓘ stays where it is itself the button |
 | Row of choices | One joined pill. Picked = `--selected` wash, `--selected-edge` line, bold. Never black. On/off = the toggle |
 | A number that a person sets | − and + in one pill; the word beside it is bold (std-20; hit points keep small capitals). A box for a dice result has none, because it also takes "3/7" (std-19); Roll for weather is the exception. Nor has a long number, four digits or more: a plain box to type in ◻ (std-38) |
-| A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and + ◻. The word "Average" stands nowhere ◻, except "The average, not rolled" on the review of character creation (std-25) |
-| Dice in a card's words | The die's icon stands before the dice, for example before "1d4" ◻ (std-35). The words stay as they are |
-| Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay" ◻. The price stands nowhere else beside it. Ask keeps its word (std-18) |
-| ⓘ | Immediately after the words it explains. Never alone, never at the end of the row ◻ (std-21, std-34) |
-| Open book | Opens a rule. At the top right, beside the ✕; in a list whose rows each have a rule of their own, at the end of the row (#2514, as approved). No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row ◻ (#2432, as approved). In ink, like the ✕, not blue (#2462) |
-| Line between rows | Thin, solid, `--rule` (lighter in dark ◻, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
+| A roll to type | The die's icon and the dice in words ("2d6"). On Roll for weather the number starts at the average, with − and +. The word "Average" stands nowhere, except "The average, not rolled" on the review of character creation (std-25) |
+| Dice in a card's words | The die's icon stands before the dice, for example before "1d4" (std-35). The words stay as they are |
+| Price | A button that takes coins shows two coins and the price, not "Buy" or "Pay". The price stands nowhere else beside it. Ask keeps its word (std-18) |
+| ⓘ | Immediately after the words it explains. Never alone, never at the end of the row (std-21, std-34) |
+| Open book | Opens a rule. At the top right, beside the ✕; in a list whose rows each have a rule of their own, at the end of the row (#2514, as approved). No box, no word. One exception: in the pop-up of the date and weather, the book of the special seasons stands beside their row (#2432, as approved). In ink, like the ✕, not blue (#2462) |
+| Line between rows | Thin, solid, `--rule` (lighter in dark, std-30). No line under the last row. The dotted line under words that open something stays (pw-5, ff-9) |
 | Error, empty | Error: the grey band with a line at the left. Empty: muted words, 16 px |
-| Must be done first | The card has the red edge and the glow ◻ (std-28). It locks nothing |
+| Must be done first | The card has the red edge and the glow (std-28). It locks nothing |
 | Motion ◻ | Only the nine moves of page 125 (std-41 to std-50): short, from the thing tapped. None holds a tap back. With Reduce Motion on, the change is at once |
 | Search ◻ | An icon that opens into the field on a tap, everywhere (std-44) |
 | Toasts ◻ | A stack of up to three; a tap spreads it (std-49) |
 | Cannot be used now | The inactive look, only where Francis approved it (std-31). A tap says why. Never `disabled` |
 
-## Color (◻ in creation, at level up and in a town; std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
+## Color (◻ for the icons of a town's lists, Places and rest; std-24, std-27, std-29; icons only; headings and titles are red, other words stay black, tiles stay white but for std-40)
 Plum people · rose a fight · amber time · coral the land · blue things to read · green goods and trades, and a caster's spell books · a coin its metal · weather its own weather. The marching order's arrow goes from plum to coral. **The three-dots menu** takes the same colors, not red (std-37): amber Rest, Camp, Advance time, Timers · plum Grant XP, Split party, Hooks and rumours · coral End expedition, Exploration · End session muted. Memorise, the caster's glow and the embers keep their own colors. Use the shared part; set no color of your own.
 
 ## The GM's Scene, right column
-Top: Caller, Weather (outdoors, with weather rules), Encounter. **No Light tile** ◻ (tsr-54, in place of tsr-42 for the GM; Francis: "no need for the light tile. we have light shown in the marching order"; players keep theirs). Then the map and the marching order. Then **Rules, Next turn, Move on**: three tiles, Next turn is not joined to Move on ◻. Feet left and Familiar ground stand on the map only ◻ (tsr-55). Treasure has the open hand alone, no silver border ◻ (tsr-57, in place of tsr-13's outline).
-Weather card after the roll ◻ (std-32): the weather's words as the red title, 20 px as approved (not 24), no "Today's weather"; the icon 65 px in a 96 px circle at the right, 48 px of space at its right. On a phone: circle 72 px, icon 49 px, at the top right.
+Top: Caller, Weather (outdoors, with weather rules), Encounter. **No Light tile** (tsr-54, in place of tsr-42 for the GM; Francis: "no need for the light tile. we have light shown in the marching order"; players keep theirs). Then the map and the marching order. Then **Rules, Next turn, Move on**: three tiles, Next turn is not joined to Move on. Feet left and Familiar ground stand on the map only (tsr-55). Treasure has the open hand alone, no silver border (tsr-57, in place of tsr-13's outline).
+Weather card after the roll (std-32): the weather's words as the red title, 20 px as approved (not 24), no "Today's weather"; the icon 65 px in a 96 px circle at the right, 48 px of space at its right. On a phone: circle 72 px, icon 49 px, at the top right.
 
-## In a town ◻ (the rest of this page holds here too)
+## In a town (the rest of this page holds here too)
 - **Top row.** GM: Weather, Encounter, Map. Player: Weather and a Map of double width (twn-5). No weather rules: no Weather tile, nothing in its place (tsr-22). No map: a Places tile in the place of Map (twn-16).
 - **Not in a town:** Caller, marching order, Light, Move on as a tile (twn-2, twn-5, twn-8); nor Rules and Next turn, which the town's drawings do not have.
 - **Action tiles** (Shops, Services, a trade, Lodgings and food) are filled in the main color, with a white icon and word. They share the row's width (twn-6). They do not count as the one main-color button. Shops or Services with nothing in it: flat and grey, a tap says why (twn-18).
