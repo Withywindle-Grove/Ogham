@@ -268,7 +268,7 @@ async function main({ merge = false } = {}) {
     process.exit(1);
   };
 
-  if (!step('type check (tsc --noEmit)', 'npx', ['tsc', '--noEmit'])) fail('the type check');
+  if (!step('type check (npm run typecheck)', 'npm', ['run', 'typecheck'])) fail('the type check');
   console.log('\ncheck:quick: migration stamp order (scripts/migration-stamp-order.mjs)');
   if (stampOrder() !== 0) fail('the migration stamp order');
   console.log('\ncheck:quick: migration writes to realtime tables (scripts/migration-realtime-writes.mjs)');

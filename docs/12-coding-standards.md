@@ -129,7 +129,7 @@ Ruled 2026-11-27 (lp-9, `design/rulings/process-loop-2026-11-27.md`). The source
 
 ## Speed of the checks
 
-Today, from the repository's own notes, not measured for this file: the full check takes 3 to 6 minutes on the PC and 12 to 18 minutes on GitHub; the type check takes about 7 seconds; the build runs the type check a second time.
+Today, from the repository's own notes, not measured for this file: the full check takes 3 to 6 minutes on the PC and 12 to 18 minutes on GitHub; the type check takes about 3 minutes, in five groups (1 Jan 2027); the build runs the type check a second time.
 
 1. Measure first: the runner's `Duration` line and `vitest doctor`.
 2. Then set a budget for the unit suite in this section, and fail the check past it.

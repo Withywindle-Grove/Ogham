@@ -113,7 +113,10 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
   const landed = useRef<{ id: string } | null>(null);
   const screenRef = useRef<HTMLElement>(null);
   const [packs, setPacks] = useState<LibraryPack[] | null | 'error'>(null);
-  const [version, setVersion] = useState(0);
+  // A new object reads the list again. With `keepList`, a read that fails leaves the list that is there: after a save
+  // with no answer the connection is likely gone, and the import card sends its owner to the list.
+  const [reading, setReading] = useState({ keepList: false });
+  const readAgain = ({ keepList } = { keepList: false }) => setReading({ keepList });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, showBusy] = useState(false);
   // Busy as a ref too: an Undo tapped from the toast, even after leaving this screen, reads it as it is now.
@@ -160,14 +163,15 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
 
   useEffect(() => {
     let current = true;
+    const failed = () => setPacks((listed) => (reading.keepList && Array.isArray(listed) ? listed : 'error'));
     loadLibrary(db, user.id).then(
-      (found) => current && setPacks(found ?? 'error'),
-      () => current && setPacks('error'),
+      (found) => current && (found ? setPacks(found) : failed()),
+      () => current && failed(),
     );
     return () => {
       current = false;
     };
-  }, [db, user.id, version]);
+  }, [db, user.id, reading]);
 
   /** Reads the chosen file; a problem with the file itself shows in plain words. */
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
@@ -337,7 +341,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     const entries = await loadPackEntries(db, pack.id);
     setBrowsing({ ...browsing, entries: entries ?? browsing.entries, editing: undefined, shown: `${entry.kind}/${entry.packEntryId}` });
     setNotice(`Saved. ${usedBy(browsing.uses ?? [], true)}`);
-    setVersion((v) => v + 1);
+    readAgain();
     return null;
   }
 
@@ -350,14 +354,14 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     if (!result.ok) return setProblem(result.message);
     setDeleting(null);
     setNotice(`${pack.name} was deleted.`);
-    setVersion((v) => v + 1);
+    readAgain();
   }
 
   /** After an Update's Undo: the list reads again, and an open preview closes (it compared with the undone version). */
   function undone(result: CommandResult<string>) {
     if (result.ok) setPreview(null);
     else toast({ text: result.message, error: true }); // not `problem`: seen after leaving this screen too
-    if (result.ok || result.reason === 'stale') setVersion((v) => v + 1);
+    if (result.ok || result.reason === 'stale') readAgain();
   }
 
   /** An Update's Undo as a toast's (#317): tapped, even after leaving this screen, it waits for a save under way. */
@@ -423,13 +427,13 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     setBusy(false);
     setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
-    setVersion((v) => v + 1);
+    readAgain();
 
     function refused(message: string, sent?: string) {
       setBusy(false);
       const noAnswer = message === NO_ANSWER;
       setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving, ...(sent ? { requestId: sent } : {}) });
-      if (noAnswer) setVersion((v) => v + 1);
+      if (noAnswer) readAgain({ keepList: true });
     }
   }
 

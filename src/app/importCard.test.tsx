@@ -241,6 +241,32 @@ describe('a failed import (FX2-15)', () => {
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
   });
 
+  // Purpose: with the connection gone the list can't be read again either, and the card sends its owner to the list: so
+  // the list that was there stays, with no "Couldn't load your library.".
+  it('no answer and no connection: the list stays', async () => {
+    offline();
+    const from = world.db.from.bind(world.db);
+    const rpc = world.db.rpc.bind(world.db);
+    let gone = false;
+    let readsAfter = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name !== 'import_pack') return rpc(name as never, args as never);
+      gone = true;
+      return { data: null, error: { message: 'offline' }, status: 0 };
+    }) as never);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (!gone) return from(table as never);
+      readsAfter += 1;
+      throw new Error('offline');
+    }) as never);
+    await importFile(plain());
+    await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' });
+    await waitFor(() => expect(readsAfter).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // the failed read has come back
+    expect(screen.queryByText(/Couldn't load your library/)).toBeNull();
+    expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar']);
+  });
+
   // Purpose: when the pack is saved but the answer is lost, the list shows it, and Try again is the same request, which
   // the database answers with the pack it made (#2031; tested on the real database, the stand-in doesn't know it).
   it('an answer lost after the save: the list shows the pack, and Try again is the same request', async () => {

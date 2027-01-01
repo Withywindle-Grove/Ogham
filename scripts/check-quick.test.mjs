@@ -200,7 +200,7 @@ afterEach(() => root && rmSync(root, { recursive: true, force: true }));
 
 /**
  * A throwaway repository where src/a.ts is changed (a test imports it, and so does a database test), and a fake npx
- * that logs each call to npx.log; with SLOW set, its `vitest related` writes progress (5 files, 1 done) and hangs.
+ * and npm that log each call to npx.log; with SLOW set, its `vitest related` writes progress (5 files, 1 done) and hangs.
  */
 function runQuickCheck(extraEnv = {}, setup = () => {}, args = []) {
   root = mkdtempSync(join(tmpdir(), 'check-quick-'));
@@ -237,6 +237,8 @@ function runQuickCheck(extraEnv = {}, setup = () => {}, args = []) {
     ].join('\n'),
   );
   chmodSync(join(bin, 'npx'), 0o755);
+  writeFileSync(join(bin, 'npm'), '#!/bin/sh\necho "npm $*" >> "$NPX_LOG"\n');
+  chmodSync(join(bin, 'npm'), 0o755);
   const result = spawnSync('node', [script, ...args], {
     cwd: repo,
     encoding: 'utf8',
@@ -338,7 +340,7 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('20261110000000_mossy_tower.sql: its stamp 20261110000000 is not newer than 20261120000000');
     expect(last).toMatch(/^check:quick: FAILED at the migration stamp order/);
-    expect(calls).toEqual(['tsc --noEmit']);
+    expect(calls).toEqual(['npm run typecheck']);
   });
 
   // A long list of paths goes to eslint in parts, so Windows' command line is never too long. Each part runs under the
