@@ -6210,7 +6210,7 @@ export function createFakeDb(): FakeWorld {
       if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
       const chosen = (picks ?? {}) as Row;
       const garb = chosen.garb;
-      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
+      if (garb !== undefined && garb !== null && (!Array.isArray(garb) || garb.length > 20 || new Set(garb).size < garb.length || garb.some((g) => typeof g !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g)))) return raised("The level's picks don't fit.");
       const garbEntries = ((garb ?? []) as string[]).map((id) => tables.library_entries.find((e) => e.id === id));
       const isGarb = (entry: Row | undefined) =>
         !!entry &&
@@ -9532,8 +9532,10 @@ class Query implements PromiseLike<Result> {
     this.patch = patch;
     return this;
   }
+  /** A column, or one key of a JSON column as PostgREST's `column->>key` reads it. */
   eq(column: string, value: unknown) {
-    this.filters.push((row) => row[column] === value);
+    const [json, key] = column.split('->>');
+    this.filters.push((row) => (key === undefined ? row[column] : (row[json!] as Row | null)?.[key]) === value);
     return this;
   }
   neq(column: string, value: unknown) {
