@@ -146,50 +146,6 @@ div.review__section--change:not(.review__section--flagged) {
   color: var(--muted);
 }
 
-.campaign-rules {
-  display: flex;
-  flex-direction: column;
-  border-top: var(--divider);
-}
-
-.campaign-rules__group {
-  border-bottom: var(--row-rule);
-}
-
-.campaign-rules__rule {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 0 var(--space-4) var(--space-5);
-}
-
-.campaign-rules__rule-name {
-  margin: 0;
-  font-weight: 700;
-}
-
-/* The same look in both themes: an outline, no fill. */
-.campaign-rules__source {
-  padding: 0 var(--space-1);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-}
-
-.campaign-rules__changed {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.campaign-rules__meaning {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
 .review__head {
   display: flex;
   flex-wrap: wrap;
@@ -209,17 +165,34 @@ div.review__section--change:not(.review__section--flagged) {
 }
 
 
-.campaign-rules__rule {
-  padding-inline-start: var(--space-5);
-}
-
-/* Rules for this campaign's foot (lr-8): Reset to the books' defaults, then Retire campaign…. */
+/* The buttons under Rules for this campaign's tile (lr-8; #2509): Copy the set-up, Reset to the books' defaults, Retire
+   campaign, in one row of equal widths that fills it, 56 px high; one under another on a phone. */
 .campaign-rules__foot {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  padding-block: var(--space-3) var(--space-5);
+  margin-block-start: var(--space-4);
+}
+
+.campaign-rules__foot > .button-secondary,
+.campaign-rules__foot > .retire > .button-secondary {
+  flex: 1 1 0;
+  align-self: stretch;
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+@media (max-width: 699px) {
+  .campaign-rules__foot > .button-secondary,
+  .campaign-rules__foot > .retire > .button-secondary {
+    flex-basis: 100%;
+  }
+}
+
+/* The page's heading, with the quiet "Saved" at its side. */
+.campaign-rules__screen .quiet-saved {
+  font-size: var(--text-16);
 }
 
 .campaign-rules__foot:empty {
@@ -234,10 +207,6 @@ div.review__section--change:not(.review__section--flagged) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
-}
-
-.campaign-rules__foot > .retire {
-  align-self: stretch;
 }
 
 /* An optional-rules group (RuleSourceGroup) inside the list: its rows indent like the topic groups' rows. */

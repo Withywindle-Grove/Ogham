@@ -10,7 +10,8 @@ import { registry } from './services.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { tappedButton } from '../ui/refusal.tsx';
-import { InfoButton } from '../ui/parts.tsx';
+import { InfoButton, Switch } from '../ui/parts.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 /** The Type's ⓘ (#1133 c, R4-23, R4-24; Francis's pick of 2026-12-19): why a made field's type stays, what a number holds. */
 export const FIELD_FORM_WORDS = {
@@ -73,7 +74,7 @@ export function FieldForm({
   }
 
   return (
-    <form className="gm__panel" onSubmit={(event) => void save(event)} noValidate>
+    <form className="fields__form" onSubmit={(event) => void save(event)} noValidate>
       <p className="gm__row-name">{field ? `Edit ${field.label}` : 'New field'}</p>
       <div className="field">
         <label className="label" htmlFor={`${id}-label`}>
@@ -169,21 +170,20 @@ export function FieldForm({
           />
         </div>
       )}
-      <label className="check">
-        <input type="checkbox" checked={onCard} onChange={(event) => setOnCard(event.target.checked)} />
-        <span>Show on the character card</span>
-      </label>
+      <div className="fields__on-card">
+        <Switch label="Show on the character card" on={onCard} onChange={setOnCard} />
+      </div>
       {blocked.sheet}
-      <div className="gm__actions">
+      <ButtonGroup className="fields__form-foot">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={() => onDone()}>
+          <Icon name="cancel" size={20} />
+          Cancel
+        </button>
         <button type="submit" className="button-primary" aria-busy={busy}>
           <Icon name={field ? 'check-mark' : 'plus'} size={20} />
           {busy ? 'Saving…' : field ? 'Save' : 'Add field'}
         </button>
-        <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => onDone()}>
-          <Icon name="cancel" size={20} />
-          Cancel
-        </button>
-      </div>
+      </ButtonGroup>
     </form>
   );
 }

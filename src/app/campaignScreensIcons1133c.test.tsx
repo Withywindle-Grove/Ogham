@@ -181,15 +181,17 @@ describe('#1133 group c: how-to lines behind an ⓘ (rule 4)', () => {
     expect(screen.getByText(START_WORDS.season)).toBeTruthy();
   });
 
-  // Purpose: the start time's how-to, before and after the clock moved, opens from the ⓘ after its heading (R4-7, R4-8;
-  // std-21, #2456); the form under it has no ⓘ of its own, and with no clock read yet the heading stands alone.
-  it('the start time: its how-to opens from the ⓘ after the heading, moved or not', async () => {
+  // Purpose: the start time's how-to, before and after the clock moved, opens from the ⓘ after its words (R4-7, R4-8;
+  // std-21, #2456); the form under them has no ⓘ of its own, and with no clock read yet the words stand alone. They are
+  // plain words, not a heading, on the tile (#2509).
+  it('the start time: its how-to opens from the ⓘ after the words, moved or not', async () => {
     const user = userEvent.setup();
     const form = render(<StartTimeForm start={{ hour: 6, minute: 0 }} moved={false} hoursInDay={24} minutesInHour={60} onSave={noop} />);
     expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
     form.unmount();
     const unread = render(<StartTimeHeading moved={null} />);
-    expect(screen.getByRole('heading', { name: 'Start time' })).toBeTruthy();
+    expect(screen.getByText('Start time')).toBeTruthy();
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.queryByRole('button', { name: 'About Start time' })).toBeNull();
     unread.unmount();
     const { unmount } = render(<StartTimeHeading moved={false} />);

@@ -21,6 +21,9 @@ const READS: Record<string, { table: keyof FakeWorld['tables']; popUp: string; s
 export function addUnread(world: FakeWorld, flag: string) {
   // `invites` (#2461): the GM's Players page cannot read its invites.
   if (flag === 'invites') return world.failTable('invites', FAILED);
+  // `clock`, `fields` (#2509): the GM's Rules page cannot read the clock, or the character fields.
+  if (flag === 'clock') return world.failTable('campaign_clocks', FAILED);
+  if (flag === 'fields') return world.failTable('field_definitions', FAILED);
   if (flag === 'standing' || flag === 'standingLight') {
     const ward = world.tables.library_entries.find((e) => e.kind === 'spell' && e.name === 'Ward of the fen');
     if (flag === 'standingLight' && ward) ward.data = { ...(ward.data as object), lightTypeId: 'fen-glow' };

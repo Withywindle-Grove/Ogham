@@ -35,13 +35,30 @@ export function ButtonTipPreview({ title, why }: { title: string; why: string })
 /** How long after a press ends a late click (a touch screen's) is still taken by the tap that closed the pop-up. */
 const CLICK_WAIT_MS = 600;
 
-export function ButtonTip({ title, why, anchor, onClose }: { title: string; why: string; anchor: Element; onClose: () => void }) {
+export function ButtonTip({ title, why, anchor, onClose, takeFocus = false }: {
+  title: string;
+  why: string;
+  anchor: Element;
+  onClose: () => void;
+  /** The pop-up takes the focus, so a list in it is read (page 107); it goes back to the button when it closes. */
+  takeFocus?: boolean;
+}) {
   const card = useRef<HTMLDivElement>(null);
   // Drawn at the page's end, so it takes its screen's face from the scope, as the question from the button does (ButtonAsk).
   const bookType = useContext(BookTypeScope);
   const faces = useContext(BookFacesScope) || bookType ? ' book-faces' : '';
   // On a creation step its sides stay inside the tiles' edges (#2401); on other pages, inside the screen's margins.
   const { side, style } = useAnchored(card, anchor, onClose, `${title} ${why}`, anchor.closest('[data-creation]'));
+  const placed = style.visibility !== 'hidden';
+
+  useEffect(() => {
+    // Hidden until it has its place (`useAnchored`), and a hidden card can't take the focus.
+    if (!takeFocus || !placed) return;
+    card.current?.focus({ preventScroll: true });
+    return () => {
+      if (anchor.isConnected && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
+    };
+  }, [takeFocus, placed, anchor]);
 
   useEffect(() => {
     // The next tap anywhere closes it and does nothing else: its press and its click are taken before the page hears them.
@@ -108,6 +125,7 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
       className={`button-tip${faces}`}
       data-side={side}
       style={style}
+      tabIndex={takeFocus ? -1 : undefined}
     >
       <TipWords title={title} why={why} />
     </div>,

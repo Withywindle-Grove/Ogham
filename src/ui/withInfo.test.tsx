@@ -61,8 +61,9 @@ const byHand = (text: string) =>
   [...text.matchAll(/<Info(?:Button|Words)\b/g)].filter((m) => !/(?:\b(?:info|titleInfo)=\{|\b\w*[iI]nfo = |\binfo: )[^<>]*$/.test(text.slice(0, m.index))).length;
 
 // Drawn by hand before #2456, each one beside its words already or named by another ticket: the shared rows of the Rules
-// (`ruleRows`, `settingGroup`, `organisms`, `RuleHeading`) hold the ⓘ after the name; `FamiliarGround` holds the one
-// that #2454 moved with its words from the turn tile, and `MapParts` is #2429's. `LogView`'s stands right after About, a button and not words (#2506, built beside #2456).
+// (`ruleRows`, `settingGroup`, `RuleHeading`) hold the ⓘ after the name; `FamiliarGround` holds the one that #2454
+// moved with its words from the turn tile, and `MapParts` is #2429's. `LogView`'s stands right after About, a button
+// and not words (#2506, built beside #2456).
 const DRAWN_BY_HAND: Record<string, number> = {
   'app/CampCard.tsx': 2,
   'app/CampNight.tsx': 1,
@@ -95,8 +96,7 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'ui/InfoWords.tsx': 1,
   'ui/MapParts.tsx': 3,
   'ui/RuleHeading.tsx': 1,
-  'ui/organisms.tsx': 1,
-  'ui/ruleRows.tsx': 5,
+  'ui/ruleRows.tsx': 4,
   'ui/settingGroup.tsx': 1,
 };
 

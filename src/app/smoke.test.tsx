@@ -2550,9 +2550,9 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    const approval = within(await screen.findByRole('group', { name: 'New characters need approval' }));
-    expect(approval.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(approval.getByRole('button', { name: 'No' }));
+    const approval = await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(approval.getAttribute('aria-checked')).toBe('true');
+    await user.click(approval);
     const start = within(screen.getByRole('radiogroup', { name: 'New characters start at' }));
     expect(start.getByRole('radio', { name: /^Player proposes, GM approves/ }).getAttribute('aria-checked')).toBe('true');
     await user.click(start.getByRole('radio', { name: /^Party's lowest/ }));
@@ -2792,18 +2792,18 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: 'Character fields, None yet' }));
     expect(await screen.findByText(/No fields yet/)).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Path');
     await user.selectOptions(screen.getByLabelText('Type'), 'List');
     await user.type(screen.getByLabelText('Choices, one per line'), 'Lantern Warden{Enter}Reedblade');
     // A category is picked from those in use, or "New category…" to type one (ruled 2026-10-26).
     await user.selectOptions(screen.getByLabelText('Category (optional)'), 'New category…');
     await user.type(screen.getByLabelText('New category'), 'Calling');
-    await user.click(screen.getByLabelText('Show on the character card'));
+    await user.click(screen.getByRole('switch', { name: 'Show on the character card' }));
     await user.click(screen.getByRole('button', { name: 'Add field' }));
     expect(await screen.findByText('List: Lantern Warden, Reedblade, Calling, on the card')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Might');
     await user.selectOptions(screen.getByLabelText('Type'), 'Number');
     expect(within(screen.getByLabelText('Category (optional)')).getByRole('option', { name: 'Calling' })).toBeTruthy();
@@ -6151,11 +6151,11 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Rules');
     // Rules for this campaign, in topic groups (B15): this one is under Items and treasure.
     await user.click(await screen.findByRole('button', { name: /^Items and treasure/ }));
-    const recharge = within(await screen.findByRole('group', { name: 'Charged items can be recharged' }));
-    expect(recharge.getByRole('button', { name: 'No' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(recharge.getByRole('button', { name: 'Yes' }));
+    const recharge = await screen.findByRole('switch', { name: 'Charged items can be recharged' });
+    expect(recharge.getAttribute('aria-checked')).toBe('false');
+    await user.click(recharge);
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' }, rechargeDefault: true }));
-    expect(recharge.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Charged items can be recharged' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('Rules for this campaign no longer has "Any class can take any kit" (cw-9); the other Characters rules stay', async () => {
@@ -6165,8 +6165,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    await screen.findByRole('group', { name: 'New characters need approval' });
-    expect(screen.queryByRole('group', { name: 'Any class can take any kit' })).toBeNull();
+    await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(screen.queryByText('Any class can take any kit')).toBeNull();
     expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' } });
   });
 

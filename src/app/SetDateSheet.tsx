@@ -12,24 +12,11 @@ import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { SmallName } from '../ui/SmallName.tsx';
 import { TypedStepper } from '../ui/Stepper.tsx';
 import { checkStart, checkStartTime } from './CalendarStart.tsx';
+import { numberIn, roundTheClock, twoDigits } from './clockSteps.ts';
 import './SceneTime.css';
 
 const DATE = ['Day', 'Month'] as const;
 const TIME = ['Hour', 'Minute'] as const;
-
-/** A tap on − or + of a box that can hold any text: from what it holds, else from 0. */
-const numberIn = (text: string) => (/^\d{1,3}$/.test(text.trim()) ? Number(text.trim()) : 0);
-
-/** An hour or a minute as the clock says it: 06. */
-const twoDigits = (n: number) => String(n).padStart(2, '0');
-
-/** The next number round a clock's face: past the last comes 0. Minutes go five at a time, to a multiple of five. */
-function roundTheClock(text: string, by: 1 | -1, each: number, size: number): number {
-  const now = numberIn(text);
-  const next = by > 0 ? (Math.floor(now / each) + 1) * each : (Math.ceil(now / each) - 1) * each;
-  if (next >= size) return 0;
-  return next < 0 ? (Math.ceil(size / each) - 1) * each : next;
-}
 
 /** A pair of controls side by side, one under the other on the narrowest phone: the day and its month, the hour and its minute. */
 function DatePair({ names, first = false, children }: { names: readonly [string, string]; /** Its names stand on the ✕'s line (`DateNames`). */ first?: boolean; children: readonly [ReactNode, ReactNode] }) {

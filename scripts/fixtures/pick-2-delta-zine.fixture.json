@@ -1,0 +1,46 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": {
+    "id": "fixture-delta-zine",
+    "name": "Invented delta zine",
+    "shortName": "Delta",
+    "version": "0.1",
+    "kind": "setting",
+    "author": "Invented for the app's tests",
+    "description": "An invented second pack with a rule of its own on two of the River pack's shared topics (PB1); its book has a default for both."
+  },
+  "rulesSets": [
+    {
+      "id": "delta-rules",
+      "name": "Delta rules",
+      "abilities": [{ "key": "MUS", "name": "Muscle" }, { "key": "WIT", "name": "Wit" }]
+    }
+  ],
+  "options": [
+    {
+      "id": "delta-hold",
+      "name": "Loading a raft",
+      "ruleKey": "hold",
+      "default": "logs",
+      "category": "Items and treasure",
+      "choices": [
+        { "id": "logs", "name": "By the log", "notes": "Each log carries one thing." },
+        { "id": "free", "name": "Not counted", "notes": "A raft carries what the crew can tie down." }
+      ],
+      "notes": "How much a raft carries."
+    },
+    {
+      "id": "delta-boarding",
+      "name": "Stepping onto the raft",
+      "ruleKey": "boarding",
+      "default": "captain",
+      "category": "Adventuring",
+      "choices": [
+        { "id": "captain", "name": "Captain first", "notes": "The captain steps aboard first." },
+        { "id": "together", "name": "All together", "notes": "The crew steps aboard at one word." }
+      ],
+      "notes": "Who steps onto the raft first."
+    }
+  ]
+}

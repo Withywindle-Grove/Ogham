@@ -1,9 +1,9 @@
 // The import's card, the two states with no frame (FX2-15; the #764 review, V3): built from the ruled words, so Francis
 // approves them from these pictures at sitting C. In a real browser on the layout page's Rules library, at the tablet
 // held sideways (1180 × 820), the PC (1440) and the phone (375), light and dark. Purposes, each a plain sentence:
-//   1. failed: a save that does not go through leaves the card at the top saying "The Sunken Mill wasn't imported.", the
-//      reason, "Nothing was saved. Check your connection, then try again.", Try again the one accent and the ✕; 44 px
-//      targets, nothing past the screen, no serious accessibility problem.
+//   1. failed: a save with no answer leaves the card at the top saying "The Sunken Mill may not be imported.", "Couldn't
+//      save the setting rules.", "Check your connection. Look in your library before you try again." (Francis, 30 Dec
+//      2026), Try again the one accent and the ✕; 44 px targets, nothing past the screen, no serious accessibility problem.
 //   2. an Update running: "Updating The Sunken Mill…" with its step line and bar, at the top, with no accent and no ✕;
 //      nothing past the screen, no serious accessibility problem.
 // Saves `test-results/layout-screens/import-card-failed-*.png` and `import-card-updating-*.png`.
@@ -69,9 +69,10 @@ for (const size of [
       test('1. failed: says so, the reason, what to do, Try again the one accent', async ({ page }) => {
         await importIt(page, '&importFails=1', await zip('1'));
         const card = page.locator('.import-card');
-        await expect(card.getByRole('heading', { name: "The Sunken Mill wasn't imported." })).toBeVisible();
-        await expect(card.getByText('Nothing was saved. Check your connection, then try again.')).toBeVisible();
-        await expect(card.locator('.import-card__line').first()).not.toBeEmpty();
+        // The app sends it three times more first, after 1, 3 and 9 seconds (#2206).
+        await expect(card.getByRole('heading', { name: 'The Sunken Mill may not be imported.' })).toBeVisible({ timeout: 20_000 });
+        await expect(card.getByText('Check your connection. Look in your library before you try again.')).toBeVisible();
+        await expect(card.locator('.import-card__line').first()).toHaveText("Couldn't save the setting rules.");
         await atTop(page);
         await expect(page.locator('.button-primary')).toHaveCount(1);
         await expect(card.getByRole('button', { name: 'Try again' })).toHaveClass(/button-primary/);

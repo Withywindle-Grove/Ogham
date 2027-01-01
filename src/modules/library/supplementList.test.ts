@@ -11,6 +11,7 @@ import {
   settingNameFor,
   storedPrefers,
   supplementLayout,
+  supplementRow,
   supplementSourceLine,
   writtenForWords,
   type SupplementItem,
@@ -101,6 +102,21 @@ describe('a supplement on the Optional rules list', () => {
     expect(layout.rules?.count).toBe('7, 2 on');
     expect(layout.toolkit?.count).toBe('2, 1 allowed');
     expect(layout.rules?.topics.map((t) => t.count)).toEqual(['3 rules, 1 on', '3 rules, 1 on', '1 rule, none on']);
+  });
+
+  // Purpose: a rule its book leaves open (`noDefault`) counts as on only when its switch is on; a pick among named ways never
+  // counts, because the book has no way it could differ from. An adventure's own open rule has no book's default either.
+  it('counts an open rule by its switch, never by a default', () => {
+    const pack = JSON.parse(zine()) as { options: { id: string }[] };
+    const open = ['cantrips', 'zine-casting', 'rising-water'];
+    const text = JSON.stringify({ ...pack, options: pack.options.map((o) => (open.includes(o.id) ? { ...o, noDefault: true, ...(o.id === 'cantrips' ? { default: 'on' } : {}) } : o)) });
+    const count = (choices: Record<string, string>) => supplementLayout(zineSource(choices, text))!.rules!.count;
+    expect(count({ cantrips: 'off', 'zine-casting': 'wild' })).toBe('7, none on');
+    expect(count({ cantrips: 'on' })).toBe('7, 1 on');
+    const source = zineSource({}, text);
+    const rising = { kind: 'rule' as const, rule: source.rules.find((r) => r.id === 'rising-water')!, pickOne: false, on: false, when: '', from: 'The Drowned Abbey' };
+    expect(supplementRow(rising, source, [source]).defaultChoice).toBeUndefined();
+    expect(supplementRow({ ...rising, rule: { ...rising.rule, noDefault: undefined } }, source, [source]).defaultChoice).toBe('on');
   });
 
   // Purpose: the rules sit under their topics in the pack's order, one indent at most: a pick list and a pick-one sit

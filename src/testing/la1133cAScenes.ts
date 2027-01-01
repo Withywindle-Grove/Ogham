@@ -19,6 +19,8 @@
 //   loadTopic the almanac, deciding, and The Marsh Ledger answer one topic for load, and the campaign counts slots: a
 //             tap on the ledger's choice on the topic's card moves the pick and the load method (#2100);
 //             loadTopicUnmet, the same in a campaign that counts coins, for which the almanac has no choice
+//   adventure an adventure, The Gull Stair, in the campaign: its row in the list (#2510)
+//   unread    the campaign's packs cannot be read, as on a dropped link: the list's error line (#2510)
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
@@ -66,6 +68,17 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
     tables.campaign_packs.length = 0;
     tables.library_entries.length = 0;
     tables.packs.length = 0;
+    return;
+  }
+  if (scene === 'unread') {
+    world.failTable('campaign_packs', 'Failed to fetch');
+    return;
+  }
+  if (scene === 'adventure') {
+    const STAIR = 'pack-la2510-stair';
+    tables.packs.push({ ...pack(gm, STAIR, 'The Gull Stair', null), kind: 'adventure' });
+    tables.campaign_packs.push(link(campaign, STAIR, 'The Gull Stair', 3));
+    tables.library_entries.push({ id: 'entry-la2510-landing', pack_id: STAIR, kind: 'location', pack_entry_id: 'landing', name: 'The landing', data: { id: 'landing', name: 'The landing' } });
     return;
   }
   const homeName = 'The Drowned Marches homebrew';

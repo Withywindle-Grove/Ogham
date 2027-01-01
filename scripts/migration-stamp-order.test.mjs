@@ -119,7 +119,7 @@ describe('the problems it prints', () => {
   });
 
   // Purpose: the list holds exactly the files Francis ruled on, and each reason names the ruling.
-  it('names only the migrations Francis let through: KG-2 on 2026-12-11, #2469 on 2026-12-29, the book text files, #1862 and the larger portrait copy on 2026-12-30, the two weather rolls files and the four Place page files on 2026-12-31', () => {
+  it('names only the migrations Francis let through: KG-2 on 2026-12-11, #2469 on 2026-12-29, the book text files, #1862 and the larger portrait copy on 2026-12-30, the two weather rolls files, the creation record and the four Place page files on 2026-12-31', () => {
     expect([...APPLIED_EXCEPTIONS.keys()]).toEqual([
       '20261211080000',
       '20261211090000',
@@ -133,6 +133,7 @@ describe('the problems it prints', () => {
       '20270102000920',
       '20270102001540',
       '20270102001550',
+      '20270102001560',
       '20270102001570',
       '20270102001571',
       '20270102001572',

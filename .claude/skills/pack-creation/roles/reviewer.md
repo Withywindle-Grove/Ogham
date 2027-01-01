@@ -37,6 +37,7 @@ For a new pack, or one on a new format version, the whole pack; for an update, t
    - **Names tables:** each table with two or more lists of whole names has `oneOf`, with those lists' heads and no other; a table of two halves of one name has none.
    - **The weather's icons:** every row of every weather table has an `icon`, the one that shows the row's own words, and no tag stands on a row only for its icon.
    - **A place outdoors:** each place explored as `"dungeon"` that the book describes under the open sky has `outdoors: true`, on it or above it; each roofed place inside such a place has `false`; and no mark stands where the book does not say.
+   - **Rules the book leaves open:** each option with `noDefault: true` against its page: the book gives two or more ways and prefers none. Also the other way: an option whose book prefers none has the mark.
    - **A place in two regions:** its check names both regions' tables, the first in `tableRef` and the others in `alsoTableRefs`, in the book's order; no other place has `alsoTableRefs`.
    - **A class's powers:** each power picked from a list has the limit its page gives, as a count, as `usage.text` in the book's words, or both; one with no `usage` has no limit in the book either. A class that learns runes beside them names their list in `runesListId`.
    - **Things and coin:** a coin's `metal` by what the book says it is made of; each condition for things in the book's words, with `effects` only where the book gives a figure.

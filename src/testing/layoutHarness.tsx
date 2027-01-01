@@ -24,6 +24,7 @@
 //   &send=refuse   the send command (Send to the GM) comes back refused while online
 //   &send=offline  the send fails as offline: the device reads offline and the request errors, for the page's life (Try again never succeeds)
 //   &slow=1     every answer from the stand-in database waits 600 ms, so creation's loading state (300 ms) shows
+//   &leftOpen=attached|library|messy  packs whose books leave rules open (`noDefault`; ./leftOpenRules.ts)
 //   &skills=1   Wren is a level 3 Lantern Warden with two skills (the pop-up scene); off by default, so the
 //               gallery's pictures of Wren stay as they are
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
@@ -95,6 +96,7 @@ import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
 import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
+import { addLeftOpenRules } from './leftOpenRules.ts';
 import { firstSpellsPack } from './firstSpellsPack.ts';
 import { ADJUST_PANEL, LEANING_PANEL, METHOD_PANEL } from './stepWordsPack.ts';
 
@@ -234,6 +236,8 @@ world.tables.library_entries.push(
 );
 // River Rules is attached to the campaign, with one optional rule changed.
 world.tables.campaign_packs.push({ id: 'campaign-pack-river', campaign_id: campaign, pack_id: 'pack-river', option_choices: { 'lantern-oil': 'off', 'ac-style': 'desc' }, priority: 1 });
+// Rules whose books prefer no choice (#2546, #2547), only with ?leftOpen=attached|library|messy.
+addLeftOpenRules(world, gm, campaign, new URLSearchParams(window.location.search).get('leftOpen'));
 // Page 73's rules (the kindred abilities line, ticket #781; mockup december/73), only with ?kindreds=1: a switch on, a
 // switch off, three choices, a long line with a 52-letter kindred (cut, "and 4 more ›"), and a rule that gives nothing,
 // with the kindreds they give to, in River Rules. Open lineages and the long rule ask first, for the "Change <rule>?"
@@ -306,6 +310,12 @@ if (new URLSearchParams(window.location.search).get('refresh') === '1') {
   world.addMember(hollow, gm, 'player');
   world.tables.campaign_packs.push({ id: 'campaign-pack-river-hollow', campaign_id: hollow, pack_id: 'pack-river', option_choices: {}, overrides: {}, priority: 1 });
 }
+// A rule with five choices, more than a row holds, only with ?fivechoices=1: its button opens the choices' pop-up (#2509).
+if (new URLSearchParams(window.location.search).get('fivechoices') === '1') {
+  const choices = ['By the lantern', 'By the bell', 'By the tide', 'By the long count of the causeway wardens', 'Never'].map((name, n) => ({ id: `rest-${n}`, name, description: n === 3 ? 'The wardens keep it, and they are seldom asked.' : '' }));
+  world.tables.library_entries.push({ id: 'entry-rest-count', pack_id: 'pack-river', kind: 'option', pack_entry_id: 'rest-count', name: 'How rests are counted', data: { id: 'rest-count', name: 'How rests are counted', default: 'rest-0', changeLater: 'allow', choices } });
+}
+
 // Two attached packs offering the same rules (rc-fold, 2026-11-20), only with ?clash=1: Rules for this campaign shows
 // two rule cards, folded, one with a long topic and a long choice name (messy data at 375 px).
 if (new URLSearchParams(window.location.search).get('clash') === '1') {
@@ -4539,7 +4549,7 @@ if (playersTownFlag !== null) {
 if (new URLSearchParams(window.location.search).get('importFails') === '1') {
   const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
-    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+    name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' }, status: 0 }) : real(name, args);
 }
 
 // ?asksFail=1 (#1681, SB16): the players' suggestions can't be read, as on a dropped link, so the GM's Travel says so.

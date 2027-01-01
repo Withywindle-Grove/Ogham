@@ -478,8 +478,8 @@ export function CreationStep({
           choose, Back and Next on one line, on a phone two rows of halves (#2492); a skipped step's hint sits at the left
           of that line (23-H3, L5). The review's
           stacked foot keeps its own (cs-36). A foot with an extra
-          button (the New campaign steps) keeps the older order: the extra, the hint, then Back and Next (ex-9 rules on
-          creation steps only; #1093 review, 3). */}
+          button (the New campaign steps) keeps its own order: the extra, the hint, then Back and Next (ex-9 rules on
+          creation steps only; #1093 review, 3; the look #2525). */}
       <div ref={foot} className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
         {!footExtra && footHint}
         {/* Decide later and Help me choose, at the left (Francis, 2026-12-29, #2492): one height and one width. */}

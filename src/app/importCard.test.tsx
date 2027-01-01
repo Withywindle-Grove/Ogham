@@ -14,6 +14,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BRAND } from '../brand.ts';
+import { EVENT_HEADER } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -201,17 +202,36 @@ describe("the import's card once done (72-H2, H3, B30)", () => {
 });
 
 describe('a failed import (FX2-15)', () => {
-  // Purpose: a refused save says so in the card with what to do; nothing half-saved is listed; Try again saves it.
-  it('says so with what to do, lists nothing, and Try again saves it', async () => {
+  /** The device is offline: the app then sends a save once, without its three tries after 1, 3 and 9 seconds (uploadTries.ts). */
+  const offline = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+
+  // Purpose: a save that the database refused says that nothing was saved, because its answer came and that is known.
+  it('refused: says that nothing was saved', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) =>
+      name === 'import_pack' ? { data: null, error: { message: 'refused' }, status: 400 } : rpc(name as never, args as never)) as never);
+    await importFile(plain());
+    const refused = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
+    expect(within(refused).getByText("Couldn't save the setting rules. Nothing was saved; try again.")).toBeTruthy();
+    expect(within(refused).getByText('Nothing was saved. Check your connection, then try again.')).toBeTruthy();
+    expect(within(refused).queryByText(/Look in your library/)).toBeNull();
+  });
+
+  // Purpose: a save with no answer may be in all the same (#2206), so the card never says that it isn't, and sends its
+  // owner to the library first; nothing half-saved is listed; Try again saves it.
+  it('no answer: says to look in the library first, lists nothing, and Try again saves it', async () => {
+    offline();
     const rpc = world.db.rpc.bind(world.db);
     let refuse = true;
     vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
-      if (name === 'import_pack' && refuse) return { data: null, error: { message: 'offline' } };
+      if (name === 'import_pack' && refuse) return { data: null, error: { message: 'offline' }, status: 0 }; // 0: no answer came
       return rpc(name as never, args as never);
     }) as never);
     const user = await importFile(plain());
-    const failed = (await screen.findByRole('heading', { name: "The Sunken Mill wasn't imported." })).closest<HTMLElement>('.import-card')!;
-    expect(within(failed).getByText('Nothing was saved. Check your connection, then try again.')).toBeTruthy();
+    const failed = (await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' })).closest<HTMLElement>('.import-card')!;
+    expect(within(failed).getByText("Couldn't save the setting rules.")).toBeTruthy();
+    expect(within(failed).getByText('Check your connection. Look in your library before you try again.')).toBeTruthy();
+    expect(failed.textContent).not.toMatch(/Nothing was saved|wasn't imported/);
     expect(within(failed).getByRole('button', { name: 'Try again' }).className).toContain('button-primary');
     expect(world.tables.packs.some((p) => p.name === 'The Sunken Mill')).toBe(false);
     expect(rowNames()).not.toContain('The Sunken Mill');
@@ -219,5 +239,55 @@ describe('a failed import (FX2-15)', () => {
     await user.click(within(failed).getByRole('button', { name: 'Try again' }));
     await doneCard();
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+  });
+
+  // Purpose: with the connection gone the list can't be read again either, and the card sends its owner to the list: so
+  // the list that was there stays, with no "Couldn't load your library.".
+  it('no answer and no connection: the list stays', async () => {
+    offline();
+    const from = world.db.from.bind(world.db);
+    const rpc = world.db.rpc.bind(world.db);
+    let gone = false;
+    let readsAfter = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: unknown) => {
+      if (name !== 'import_pack') return rpc(name as never, args as never);
+      gone = true;
+      return { data: null, error: { message: 'offline' }, status: 0 };
+    }) as never);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      if (!gone) return from(table as never);
+      readsAfter += 1;
+      throw new Error('offline');
+    }) as never);
+    await importFile(plain());
+    await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' });
+    await waitFor(() => expect(readsAfter).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 20)); // the failed read has come back
+    expect(screen.queryByText(/Couldn't load your library/)).toBeNull();
+    expect(rowNames()).toEqual(['Fen Almanac', 'Alder Cellar']);
+  });
+
+  // Purpose: when the pack is saved but the answer is lost, the list shows it, and Try again is the same request, which
+  // the database answers with the pack it made (#2031; tested on the real database, the stand-in doesn't know it).
+  it('an answer lost after the save: the list shows the pack, and Try again is the same request', async () => {
+    offline();
+    const rpc = world.db.rpc.bind(world.db) as unknown as (name: string, args: unknown) => { setHeader: (name: string, value: string) => unknown };
+    const sent: string[] = [];
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
+      const call = rpc(name, args);
+      if (name !== 'import_pack') return call;
+      const setHeader = call.setHeader.bind(call);
+      call.setHeader = (header, value) => {
+        if (header === EVENT_HEADER) sent.push((JSON.parse(atob(value)) as { requestId: string }).requestId);
+        return Promise.resolve(setHeader(header, value)).then(() => ({ data: null, error: { message: 'offline' }, status: 0 }));
+      };
+      return call;
+    }) as never);
+    const user = await importFile(plain());
+    await screen.findByRole('heading', { name: 'The Sunken Mill may not be imported.' });
+    await waitFor(() => expect(rowNames()).toContain('The Sunken Mill'));
+    await user.click(within(card()).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toBe(sent[0]);
   });
 });

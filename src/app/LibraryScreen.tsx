@@ -14,6 +14,7 @@ import { leftPages, oneAtATimeWords, picturesLeftBehind, readChosenPack, readPac
 import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
 import { ImportedPictures } from './ImportedPictures.tsx';
 import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
+import { NO_ANSWER } from '../modules/library/saveFailed.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
@@ -26,13 +27,14 @@ import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed } from '../ui/onScreen.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
-import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
+import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { ActionBar } from '../ui/parts.tsx';
 import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
 
 /** A pack just saved: what the import's card shows until it is closed (FX2-15), and the sheet when a picture did not go in. */
 interface Imported extends ImportedPack {
@@ -63,7 +65,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; preview: Preview }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean; preview: Preview; requestId?: string }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -81,7 +83,17 @@ type Card =
 // 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
 // place of the built toast: running, then what came in, or failed with Try again. The new pack's row is first and
 // marked until it is closed. fxl-9's Pictures left behind row and fxl-12's Undo sit at its top (B3).
-export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
+//
+// In the standard look (#2523; project files 2479/7-rules-library, approved by Francis 2026-12-29).
+export function LibraryScreen(props: { db: Db; user: CurrentUser; onBack: () => void }) {
+  return (
+    <BookFaces>
+      <LibraryPages {...props} />
+    </BookFaces>
+  );
+}
+
+function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack: () => void }) {
   const [bundle, setBundle] = useState<ChosenBundle | null>(null);
   // The picked file's own name: the Imported panel's ticked row when its pictures were left behind (fxl-9).
   const [fileName, setFileName] = useState('');
@@ -101,7 +113,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const landed = useRef<{ id: string } | null>(null);
   const screenRef = useRef<HTMLElement>(null);
   const [packs, setPacks] = useState<LibraryPack[] | null | 'error'>(null);
-  const [version, setVersion] = useState(0);
+  // A new object reads the list again. With `keepList`, a read that fails leaves the list that is there: after a save
+  // with no answer the connection is likely gone, and the import card sends its owner to the list.
+  const [reading, setReading] = useState({ keepList: false });
+  const readAgain = ({ keepList } = { keepList: false }) => setReading({ keepList });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, showBusy] = useState(false);
   // Busy as a ref too: an Undo tapped from the toast, even after leaving this screen, reads it as it is now.
@@ -148,14 +163,15 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   useEffect(() => {
     let current = true;
+    const failed = () => setPacks((listed) => (reading.keepList && Array.isArray(listed) ? listed : 'error'));
     loadLibrary(db, user.id).then(
-      (found) => current && setPacks(found ?? 'error'),
-      () => current && setPacks('error'),
+      (found) => current && (found ? setPacks(found) : failed()),
+      () => current && failed(),
     );
     return () => {
       current = false;
     };
-  }, [db, user.id, version]);
+  }, [db, user.id, reading]);
 
   /** Reads the chosen file; a problem with the file itself shows in plain words. */
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
@@ -325,7 +341,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     const entries = await loadPackEntries(db, pack.id);
     setBrowsing({ ...browsing, entries: entries ?? browsing.entries, editing: undefined, shown: `${entry.kind}/${entry.packEntryId}` });
     setNotice(`Saved. ${usedBy(browsing.uses ?? [], true)}`);
-    setVersion((v) => v + 1);
+    readAgain();
     return null;
   }
 
@@ -338,14 +354,14 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     if (!result.ok) return setProblem(result.message);
     setDeleting(null);
     setNotice(`${pack.name} was deleted.`);
-    setVersion((v) => v + 1);
+    readAgain();
   }
 
   /** After an Update's Undo: the list reads again, and an open preview closes (it compared with the undone version). */
   function undone(result: CommandResult<string>) {
     if (result.ok) setPreview(null);
     else toast({ text: result.message, error: true }); // not `problem`: seen after leaving this screen too
-    if (result.ok || result.reason === 'stale') setVersion((v) => v + 1);
+    if (result.ok || result.reason === 'stale') readAgain();
   }
 
   /** An Update's Undo as a toast's (#317): tapped, even after leaving this screen, it waits for a save under way. */
@@ -361,9 +377,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed.
+   * says so, and Try again saves the same preview again. With no answer the pack may be saved: the card
+   * says to look, the list reads again, and Try again is the same request (`requestId`), so it makes no second pack (#2031).
    */
-  async function save(saving: Preview) {
+  async function save(saving: Preview, requestId?: string) {
     const { name } = saving.pack.meta;
     const updated = saving.mode === 'update';
     setPreview(null);
@@ -382,8 +399,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack });
-      if (!result.ok) return refused(result.message);
+      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack }, requestId ? { requestId } : {});
+      if (!result.ok) return refused(result.message, result.requestId);
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
@@ -410,11 +427,13 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     setBusy(false);
     setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
-    setVersion((v) => v + 1);
+    readAgain();
 
-    function refused(message: string) {
+    function refused(message: string, sent?: string) {
       setBusy(false);
-      setCard({ state: 'failed', name, updated, message, preview: saving });
+      const noAnswer = message === NO_ANSWER;
+      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving, ...(sent ? { requestId: sent } : {}) });
+      if (noAnswer) readAgain({ keepList: true });
     }
   }
 
@@ -454,6 +473,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     return (
       <section className="library library--browsing">
         <TopRow
+          newLook
           back="Rules library"
           onBack={() => {
             setBrowsing(null);
@@ -501,7 +521,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
 
   return (
     <section ref={screenRef} className="library">
-      <TopRow back="Your campaigns" backShort="Campaigns" onBack={onBack} />
+      <TopRow newLook back="Your campaigns" backShort="Campaigns" onBack={onBack} />
       <div className="library__head">
         <h1 className="library__title">Rules library</h1>
         {!preview && (
@@ -562,7 +582,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
               void startBrowse(pack);
             });
           }}
-          onRetry={() => card.state === 'failed' && void save(card.preview)}
+          onRetry={() => card.state === 'failed' && void save(card.preview, card.requestId)}
           onUndo={() => done && undoFromCard(done)}
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
           stillShown={done?.updated && <StillShownRow db={db} user={user} packId={done.saved.id} version={`${done.found.length}|${done.out.length}|${done.leftBehind.length}`} />}
@@ -593,20 +613,20 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {list.length > 0 && (
         <>
           <p className="auth__meta library__own">Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.</p>
+          {list.length >= FIND_FROM && (
+            <input
+              id={findId}
+              className="field__input library__find"
+              type="search" {...searchDone}
+              aria-label="Find a pack"
+              placeholder="Find a pack"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
+            />
+          )}
           <div className="library__tools">
-            {list.length >= FIND_FROM && (
-              <input
-                id={findId}
-                className="field__input library__find"
-                type="search" {...searchDone}
-                aria-label="Find a pack"
-                placeholder="Find a pack"
-                value={find}
-                onChange={(event) => setFind(event.target.value)}
-              />
-            )}
-            <KindChips kinds={present} total={list.length} selected={showing} onSelect={setShown} />
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
+            <KindPill kinds={present} total={list.length} selected={showing} onSelect={setShown} />
+            <button type="button" className="button-secondary library__sort" onClick={() => setSort(sort === 'name' ? 'updated' : 'name')}>
               Sort: {sort === 'name' ? 'name' : 'last updated'}
             </button>
           </div>
@@ -857,19 +877,17 @@ function DeleteConfirm({
           <p>{uses.length === 1 ? "The campaign's log" : "Each campaign's log"} will say it was deleted. This can't be undone.</p>
         </>
       )}
-      <div className="library__actions">
-        <ButtonGroup>
-          <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
-            {/* #1133 C, R3-36: the bin and the cancel at the left of their words. */}
-            <Icon name="delete" size={20} />
-            {busy ? 'Deleting…' : 'Delete for good'}
-          </button>
-          <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
-            <Icon name="cancel" size={20} />
-            Cancel
-          </button>
-        </ButtonGroup>
-      </div>
+      <ButtonGroup className="library__foot">
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+          {/* #1133 C, R3-36: the cancel and the bin at the left of their words. */}
+          <Icon name="cancel" size={20} />
+          Cancel
+        </button>
+        <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+          <Icon name="delete" size={20} />
+          {busy ? 'Deleting…' : 'Delete for good'}
+        </button>
+      </ButtonGroup>
     </div>
   );
 }

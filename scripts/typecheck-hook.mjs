@@ -1,11 +1,17 @@
-// Claude Code hook (.claude/settings.json, PostToolUse on Write and Edit): runs `npm run typecheck` after a file under
-// src/ changes, so a type error shows up at once instead of at the next npm run check. Other paths are skipped.
+// Claude Code hook (.claude/settings.json, PostToolUse on Write and Edit): runs the type check after a file under
+// src/ changes, so a type error shows up at once instead of at the next npm run check. Other paths are skipped. It
+// checks the edited file's own group (scripts/typecheck.mjs), so the hook ends within its 120 s; a fault that the edit
+// makes in a file of another group shows in `npm run typecheck`.
 // Claude Code passes the tool call as JSON on stdin; on a type error this exits 2 and prints the first lines on stderr,
-// which Claude Code shows to the model (the edit has already happened; nothing is undone). It takes about 7 seconds.
+// which Claude Code shows to the model (the edit has already happened; nothing is undone). It takes 30 to 55
+// seconds.
 import { spawnSync } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { repoPath } from './check-names.mjs';
+import { HEAP_MB } from './lint.mjs';
+import { typeGroupOf } from './typecheck.mjs';
 
 /** True when the tool call changed a file under src/ (in this repo or a helper worktree of it). */
 export function touchesSrc(input, projectDir) {
@@ -37,8 +43,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const file = resolve(projectDir, input.tool_input.file_path);
   const worktree = /^(.*[\\/]\.claude[\\/]worktrees[\\/][^\\/]+)[\\/]/.exec(file);
   const cwd = worktree ? worktree[1] : projectDir;
-  const result = spawnSync('npm run typecheck', { cwd, shell: true, encoding: 'utf8' });
+  // A helper worktree of an older branch has no grouped check yet.
+  const grouped = existsSync(join(cwd, 'scripts', 'typecheck.mjs'));
+  const group = typeGroupOf(repoPath(input.tool_input.file_path, projectDir)).name;
+  const result = grouped
+    ? spawnSync(process.execPath, [`--max-old-space-size=${HEAP_MB}`, join(cwd, 'scripts', 'typecheck.mjs'), `--group=${group}`], { cwd, encoding: 'utf8' })
+    : spawnSync('npm run typecheck', { cwd, shell: true, encoding: 'utf8' });
   if (result.status === 0) process.exit(0);
-  console.error(`npm run typecheck failed after this edit. First lines:\n${firstLines(`${result.stdout}\n${result.stderr}`)}`);
+  console.error(`The type check failed after this edit. First lines:\n${firstLines(`${result.stdout}\n${result.stderr}`)}`);
   process.exit(2);
 }

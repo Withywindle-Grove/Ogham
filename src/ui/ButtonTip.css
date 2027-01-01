@@ -73,3 +73,8 @@
     inline-size: calc(100% - 2 * var(--gutter));
   }
 }
+
+/* The pop-up that takes the focus (`takeFocus`) is no control: its card is enough to see. */
+.button-tip:focus {
+  outline: none;
+}

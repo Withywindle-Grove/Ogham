@@ -274,7 +274,7 @@ body:has(.creation-step__bar--app) .top-row {
 /* Every creation step's foot (ex-4, ex-9; G-208, Francis 2026-11-20: "these buttons have room to be on the same
    line, the way they are staggered is ugly"): what is left on its own line, then Decide later and Help me choose at the
    left and Back and Next at the right on one line, on a phone two rows of halves (#2492). Nothing left: no line, and no gap for it. The review's stacked foot keeps its own.
-   A foot with an extra button (--extra, the New campaign steps) keeps the older row: ex-9 rules on creation steps only. */
+   A foot with an extra button (--extra, the New campaign steps) keeps its own row (#2525): ex-9 rules on creation steps only. */
 .creation-step__foot:not(.creation-step__foot--stacked):not(.creation-step__foot--extra) .creation-step__hint {
   flex-basis: 100%;
 }

@@ -194,8 +194,8 @@ const PLACES: Place[] = [
       await gmRules(page, /^Character fields/);
       const fold = page.getByRole('button', { name: /^Character fields/ });
       await expect(fold).toHaveAttribute('aria-expanded', 'true');
-      // The ⓘ stands beside the fold's words, outside its tap: the fold stays as it is.
-      await infoAfterFold(page, fold, page.getByRole('button', { name: 'About character fields' }));
+      // The ⓘ stands beside the fold's name, before its count (#2509), outside its tap: the fold stays as it is.
+      await infoAfterFold(page, fold, page.getByRole('button', { name: 'About character fields' }), '.campaign-rules__name');
       return fold;
     },
   },
@@ -313,9 +313,12 @@ async function infoAfterButton(button: Locator, info: Locator) {
   expect(a.width - words, 'the button is as wide as its words').toBeLessThanOrEqual(56);
 }
 
-/** The ⓘ after a fold's words: 4 to 10 px from the last letter to the ring, on its line, and its tap leaves the fold open. */
-async function infoAfterFold(page: Page, fold: Locator, info: Locator) {
-  const right = await fold.evaluate((el) => {
+/**
+ * The ⓘ after a fold's words (or those of one part of it): 4 to 10 px from the last letter to the ring, on its line, and
+ * its tap leaves the fold open.
+ */
+async function infoAfterFold(page: Page, fold: Locator, info: Locator, part?: string) {
+  const right = await (part ? fold.locator(part) : fold).evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let end = 0;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {

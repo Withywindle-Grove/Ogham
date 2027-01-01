@@ -2,12 +2,16 @@
 // B18): the pinned note panel, the review screen and "Rules for this campaign".
 // Built once here with invented data in the gallery; screens compose them.
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { TileRule, type CampaignRule } from './CampaignRuleRow.tsx';
 import { useStackedFeet } from './Dialog.tsx';
 import { Icon } from './icons.tsx';
-import { ActionBar, ButtonRow, InfoButton, ListRow, OptionRow, RowList, WarningSign } from './parts.tsx';
+import { ActionBar, ListRow, RowList, WarningSign } from './parts.tsx';
 import { GroupToggle, RuleSourceGroup, type RuleSourceRow } from './ruleRows.tsx';
 import { scrollIntoViewOwn } from './ownScroll.ts';
 import './organisms.css';
+import './campaignRulesTile.css';
+
+export type { CampaignRule } from './CampaignRuleRow.tsx';
 
 /** A working panel for the GM's note on a sent-back character: in the page, its space kept, until resent. */
 export function PinnedNote({
@@ -176,22 +180,6 @@ export function ReviewScreen({
   );
 }
 
-export interface CampaignRule {
-  id: string;
-  name: string;
-  /** One line of meaning per choice ("Party's lowest · Matches the lowest active character"). */
-  /** `extra` sits right under its choice while chosen (the fixed level's stepper under "Fixed level"). */
-  choices: { value: string; label: string; meaning?: string; extra?: ReactNode }[];
-  value: string;
-  defaultValue: string;
-  /** The pack's short name, or the app's own name. */
-  source: string;
-  /** What the rule is, one tap away (ⓘ beside its name). */
-  onInfo?: () => void;
-  /** Under the choices: what the chosen value needs (the fixed level's stepper). */
-  extra?: ReactNode;
-}
-
 export interface RuleGroup {
   id: string;
   name: string;
@@ -223,40 +211,14 @@ export function settingsLine(total: number, changed: number): string {
   return `${total} ${total === 1 ? 'setting' : 'settings'}, ${changed === 0 ? 'none' : changed} changed`;
 }
 
-function Rule({ rule: r, onChange }: { rule: CampaignRule; onChange: (ruleId: string, value: string) => void }) {
-  const fits = r.choices.length <= 3 && r.choices.every((c) => c.label.length <= 12 && !c.meaning);
-  const chosen = r.choices.find((c) => c.value === r.value);
-  const byDefault = r.choices.find((c) => c.value === r.defaultValue);
-  return (
-    // A button row is its own group; a list is a radio group named by the rule.
-    <div className="campaign-rules__rule" role={fits ? undefined : 'radiogroup'} aria-label={fits ? undefined : r.name}>
-      <p className="campaign-rules__rule-name">
-        {r.name} <span className="campaign-rules__source">{r.source}</span>
-        {r.onInfo && <InfoButton label={r.name} onOpen={r.onInfo} />}
-      </p>
-      {r.value !== r.defaultValue && <p className="campaign-rules__changed">Changed. Default: {byDefault?.label ?? r.defaultValue}</p>}
-      {fits ? (
-        <ButtonRow label={r.name} options={r.choices} value={r.value} onChange={(v) => onChange(r.id, v)} />
-      ) : (
-        r.choices.map((c) => (
-          <Fragment key={c.value}>
-            <OptionRow name={c.label} summary={c.meaning ?? ''} selected={c.value === r.value} onPick={() => onChange(r.id, c.value)} />
-            {c.value === r.value && c.extra}
-          </Fragment>
-        ))
-      )}
-      {fits && chosen?.meaning && <p className="campaign-rules__meaning">{chosen.meaning}</p>}
-      {r.extra}
-    </div>
-  );
-}
-
 /**
  * Rules for this campaign (B15; rebuilt 2026-11-02, lr-7): the app's settings in fixed topic groups, then the packs'
  * optional rules one group per source (`source`, the set-up's rows), each folded with its count line. `open` lists
  * the open groups; `single` (a phone) keeps one open at a time, a tablet any number. `open` and `onOpen` let the
  * screen open a group from elsewhere (Setting rules' "Change rules for this campaign"). A group tapped open scrolls
  * its heading to the top, so it shows from its first item (phone test, 2026-11-09).
+ * One raised tile with thin lines, a yes or no as a toggle, no source beside a name (campaignRulesTile.css; #2509), on the
+ * GM's Rules page and in New campaign (#2525).
  */
 export function RulesForThisCampaign({
   groups,
@@ -287,8 +249,14 @@ export function RulesForThisCampaign({
     opened.current = opening ? id : null;
     setOpen(opening ? (single ? [id] : [...open, id]) : open.filter((g) => g !== id));
   };
-  const fold = (g: RuleGroup, isOpen: boolean) => (
-    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} />
+  const fold = (g: RuleGroup, isOpen: boolean, infoAfterName = false) => (
+    <GroupToggle name={g.name} count={g.summary ?? settingsLine(g.rules.length, changedIn(g.rules))} open={isOpen} onToggle={() => toggle(g.id)} info={infoAfterName ? g.info : undefined} />
+  );
+  const bodyOf = (g: RuleGroup) => (
+    <>
+      {g.body}
+      {g.rules.map((r) => <TileRule key={r.id} rule={r} onChange={onChange} />)}
+    </>
   );
   useLayoutEffect(() => {
     const id = opened.current;
@@ -297,7 +265,7 @@ export function RulesForThisCampaign({
     scrollIntoViewOwn(groupEls.current.get(id), { block: 'start' });
   }, [open]);
   return (
-    <section className="campaign-rules" aria-label={label}>
+    <section className="campaign-rules campaign-rules--tile tile-surface" aria-label={label}>
       {groups.map((g) => {
         const isOpen = open.includes(g.id);
         return (
@@ -317,16 +285,8 @@ export function RulesForThisCampaign({
                 <RuleSourceGroup title={g.name} {...g.source} open={isOpen} onToggle={() => toggle(g.id)} />
               ) : (
                 <>
-                  {g.info ? (
-                    <div className="rule-card__head rule-card__head--group">
-                      {fold(g, isOpen)}
-                      {g.info}
-                    </div>
-                  ) : (
-                    fold(g, isOpen)
-                  )}
-                  {isOpen && g.body}
-                  {isOpen && g.rules.map((r) => <Rule key={r.id} rule={r} onChange={onChange} />)}
+                  {fold(g, isOpen, isOpen)}
+                  {isOpen && <div className="campaign-rules__body">{bodyOf(g)}</div>}
                 </>
               )}
             </div>

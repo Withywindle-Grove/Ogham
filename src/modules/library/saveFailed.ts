@@ -14,6 +14,9 @@ const TOO_MANY_WRITES = 'GR429';
 /** The code of a call the database stopped at its time limit. */
 const OUT_OF_TIME = '57014';
 
+/** The words of a save that got no answer; the import's card knows the case by them and shows its own (ImportCard.tsx). */
+export const NO_ANSWER = "Couldn't save the setting rules. Check your connection and try again.";
+
 type SaveError = { code?: string; message: string; details?: string | null };
 
 /** The words for a pack over a limit; undefined for a sentence this app does not know. The database names the entry. */
@@ -34,6 +37,6 @@ export function saveFailed<T>(error: SaveError, status: number | undefined, entr
   if (error.code === TOO_LARGE) return failed(overLimit(error, entries) ?? otherwise);
   if (error.code === TOO_MANY_WRITES) return failed(error.message);
   if (error.code === OUT_OF_TIME) return failed('Saving took too long. Nothing was saved. Wait a minute, then try again.');
-  if (status === 0) return failed("Couldn't save the setting rules. Check your connection and try again.");
+  if (status === 0) return failed(NO_ANSWER);
   return failed(otherwise);
 }
