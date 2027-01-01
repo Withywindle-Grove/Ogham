@@ -13,9 +13,11 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { placeKit } from '../modules/characters/kitPlaces.ts';
 import { gearContextOf, piecesName, piecesOf, startingEquipment } from '../modules/characters/startingGear.ts';
 import { addItem, loadInventory, removeItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { handsOf } from '../modules/inventory/wieldHands.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { handsFor, withHandsFor } from './equipAsItem.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
 import { changeCreation } from './creationRecord.ts';
@@ -99,7 +101,7 @@ export async function swapPatronGarb(
   if (garb && garb.itemIds.length > 0) {
     const [context, inventory] = await Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId)]);
     if (!inventory) return failed();
-    const mine = inventory.lines.filter((l) => l.actorId === character.id);
+    const mine = withHandsFor(context, inventory.lines.filter((l) => l.actorId === character.id));
     const item = (itemId: string) => entryByRef(entriesInPlay(setting.items), 'item', itemId);
     const raceEntry = who.raceRef ? (entryByRef(setting.all, 'race', who.raceRef) ?? null) : null;
     const classEntry = entryByRef(setting.all, 'class', who.classRef) ?? null;
@@ -113,9 +115,12 @@ export async function swapPatronGarb(
     });
     const pieces = entries.map(({ entry, line }) => ({ item: entry, name: entry.name, qty: piecesOf({ itemId: entry.packEntryId, qty: line.qty, ...(line.units !== undefined ? { units: line.units } : {}) }, bundleOf(entry)), data: entry.data }));
     const asLine = (piece: (typeof pieces)[number], n: number) => ({ id: `garb-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
-    const hands = mine.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + (l.details.hands === 2 ? 2 : 1), 0);
+    const hands = mine.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + handsOf(l), 0);
     const placed = placeKit(
-      pieces,
+      pieces.map((piece) => {
+        const takes = handsFor(context, asLine(piece, -1));
+        return takes === null ? piece : { ...piece, handsFor: takes };
+      }),
       (piece, on) => {
         const check = equipCheckWith(context, asLine(piece, -1), [...mine, ...on.map(asLine)]);
         return check.blocked.length > 0 || check.warnings.length > 0 || check.stopsCasting ? 'warned' : null;

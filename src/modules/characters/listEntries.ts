@@ -6,6 +6,7 @@
 // A value the list doesn't have (a typed Other…, a language of the GM's own) has no entry: it shows as words.
 import { plainTrimmed } from '../library/linkMarks.ts';
 import { packAndPage, type SourceTitles } from '../library/sourceTitles.ts';
+import { raceAsPlayed } from './creation.ts';
 import { blurbOf, descriptionOf, languageList, stepTitle } from './creationGuide.ts';
 import { classHeadings, raceHeadings, STEP_TITLES, type EntryHeading, type Label } from './creationSteps.ts';
 import { findLanguage, languagesRule } from './creationRules.ts';
@@ -125,10 +126,22 @@ export const spreadOf = (ctx: EntryContext, entry: Pick<ListedEntry, 'data' | 'p
 // A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).
 const findEntry = (ctx: EntryContext, kind: string, id: string | null) => entryByRef(ctx.all, kind, id) ?? null;
 
-/** A race's entry (the race step's six headings), or null when the setting doesn't have it. */
+/**
+ * A race as the character's class plays it (cs-4, `raceAsPlayed`; #2645), with its `description`, which is who they are
+ * too: a class that replaces its traits leaves no word of them, so neither a book page (`spread`), which holds them.
+ * The race as it stands when the class replaces nothing.
+ */
+export function raceAsShown(ctx: EntryContext, race: ListedEntry): ListedEntry {
+  const played = raceAsPlayed(race, findEntry(ctx, 'class', ctx.classRef));
+  if (!played || played === race || race.data.description === undefined) return played ?? race;
+  return { ...played, data: { ...played.data, description: race.data.description } };
+}
+
+/** A race's entry (the race step's six headings), as the character's class plays it, or null when the setting doesn't have it. */
 export function raceEntry(ctx: EntryContext, raceId: string | null): ValueEntry | null {
-  const race = findEntry(ctx, 'race', raceId);
-  if (!race) return null;
+  const found = findEntry(ctx, 'race', raceId);
+  if (!found) return null;
+  const race = raceAsShown(ctx, found);
   const classNameOf = (id: string) => findEntry(ctx, 'class', id)?.name;
   // The kindred's own bonuses (on the kindred, not on any of its traits) get their Counts line here, on the kindred's
   // own entry opened from Kindred in Details (#627 ⚑2, ruled A). Only for a character (with its level).

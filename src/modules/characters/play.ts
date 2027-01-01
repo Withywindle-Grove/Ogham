@@ -983,6 +983,15 @@ export interface WornGear {
   patched?: { before: unknown; lines: string[] };
   /** What the conditions on it do (PKT6; `effectsOnThing`): their `ac` counts while it is worn. */
   conditions?: readonly NamedEffects[];
+  /** The line's own details and its entry's id, for the equip check's test of it (#2643). */
+  details?: Record<string, unknown>;
+  entryId?: string | null;
+}
+
+/** What gear the class does not allow costs while the setting's option opens it (07 `disallowedGear`, #2643): 0 or less, worse by so much. */
+export interface AcPenalty {
+  label: string;
+  value: number;
 }
 
 /** AC worked out from the setting (ruled 2026-10-29, B9): the number, or null when the setting can't say. */
@@ -1095,6 +1104,8 @@ export function workOutAc(input: {
   bonuses?: readonly AcBonus[];
   /** The class's armour class by level (pp-8; bonuses.ts classUnarmouredAcOf): the base with no armour worn. */
   classAc?: ClassUnarmouredAc | null;
+  /** The penalty for armour or a shield that the class does not allow (#2643), a line of its own; counted once. */
+  penalty?: AcPenalty | null;
 }): AcWorkedOut {
   if (input.worn === null) return { value: null, lines: [], known: false };
   const direction = acDirection(input.rulesSets, input.chosenStyle);
@@ -1153,6 +1164,10 @@ export function workOutAc(input: {
       lines.push(`${item.name}, ${condition.name}: ${signed(better(condition.ac))}`);
       if (total !== null) total += better(condition.ac);
     }
+  }
+  if (input.penalty && input.penalty.value !== 0) {
+    lines.push(`${input.penalty.label}: ${signed(better(input.penalty.value))}`);
+    if (total !== null) total += better(input.penalty.value);
   }
   for (const [name, row] of Object.entries(input.filled)) {
     if (!name.startsWith('abilityModifiers.') || !isRecord(row)) continue;

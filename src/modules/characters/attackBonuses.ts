@@ -121,12 +121,13 @@ function weaponInWords(name: string): string {
 
 /**
  * The Attack pop-up's rows, with no weapon in mind: every bonus for a situation, and every one for named weapons alone,
- * which is in no number there. Each says the weapons in words. One for weapons the setting doesn't have is left out.
+ * which is in no number there. Each says the weapons in words. One for weapons that neither the setting nor the
+ * character's body has is left out.
  */
 export function attackAtTimes(bonuses: readonly Bonus[], itemName: (id: string) => string | null): AtTimesWords[] {
   const wordsOf = (bonus: Bonus): string | null => {
     if (bonus.with === null) return capitalised(bonus.when ?? '');
-    const names = typeof bonus.with === 'string' ? [`a ${bonus.with} weapon`] : [...new Set(bonus.with.flatMap((id) => itemName(id) ?? []))].map(weaponInWords);
+    const names = typeof bonus.with === 'string' ? [`a ${bonus.with} weapon`] : [...new Set(bonus.with.flatMap((id) => bonus.bodyNames?.get(id) ?? itemName(id) ?? []))].map(weaponInWords);
     if (names.length === 0) return null;
     const weapons = `with ${names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} or ${names.at(-1)!}`}`;
     return bonus.when === null ? capitalised(weapons) : `${capitalised(bonus.when)}, ${weapons}`;

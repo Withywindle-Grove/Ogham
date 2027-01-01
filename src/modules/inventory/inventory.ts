@@ -101,6 +101,11 @@ export interface InventoryLine extends ItemCopy {
    * chosen base armour's item id, or null until it's chosen.
    */
   baseArmourId: string | null;
+  /**
+   * The hands this character needs for it (07 `handsAllowed`, #2651), put there by the screen that shows the line and never
+   * stored; absent when the thing's own `hands` holds.
+   */
+  handsFor?: number;
   /** A holder (a lantern) that burnt out and needs fuel before it's lit again (M5 step 7 fix); false for most. */
   needsFuel?: boolean;
   /** A holder's fuel left in it (seconds) while it isn't the light burning; null when full (or not a holder). */

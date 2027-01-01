@@ -8,6 +8,7 @@
 import { rowAtLevel } from '../library/byLevel.ts';
 import { conSaveBonus, saveKeyOf } from '../library/fills.ts';
 import { plainTrimmed } from '../library/linkMarks.ts';
+import { bodyAttacksOf } from './bodyAttacks.ts';
 import { acBonusesOf, saveBonusesOf, type PickedBonuses } from './bonuses.ts';
 
 /** The weapons a bonus is for: a kind, or the items by their ids. */
@@ -25,6 +26,8 @@ export interface Bonus {
   when: string | null;
   /** The weapons it is for; null for any. Only an attack or a damage bonus names them. */
   with: BonusWeapons | null;
+  /** The attacks of the character's body that `with` names (#2601), by id: no item has their names. */
+  bodyNames?: ReadonlyMap<string, string>;
   attack?: number;
   damage?: DamageBonus;
   reaction?: number;
@@ -201,6 +204,8 @@ export function bonusListOf({ race, klass, level, scores, picked }: BonusesFor):
   const nameOf = (data: Record<string, unknown> | null, fallback: string) => plainTrimmed(data?.name) || fallback;
   const kindred: Giver = { source: nameOf(race, 'Your kindred'), from: 'kindred' };
   const ofClass: Giver = { source: nameOf(klass, 'Your class'), from: 'class' };
+  const body = new Map(bodyAttacksOf({ race, klass, level, picked }).map((a) => [a.id, a.name]));
+  const named = (bonus: Bonus): Bonus => (Array.isArray(bonus.with) && bonus.with.some((id: string) => body.has(id)) ? { ...bonus, bodyNames: body } : bonus);
   const armour = (from: Bonus['from'], bonuses: ReturnType<typeof acBonusesOf>): Bonus[] => bonuses.map((b) => ({ ...older({ source: b.source, from }, b.when), armourClass: b.value }));
   return [
     ...armour('kindred', acBonusesOf(race, null, level)),
@@ -212,5 +217,5 @@ export function bonusListOf({ race, klass, level, scores, picked }: BonusesFor):
       const giver: Giver = { source: trait.name, from: 'trait' };
       return [...oldSaves(trait.saveBonus, giver), ...oldLoyalty(trait.retainerLoyaltyBonus, giver), ...newBonuses(trait, giver, level)];
     }),
-  ];
+  ].map(named);
 }

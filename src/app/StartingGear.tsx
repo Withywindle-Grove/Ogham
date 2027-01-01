@@ -78,7 +78,7 @@ import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { readLoadThings } from '../modules/inventory/loadThings.ts';
 import { isContainer } from '../modules/inventory/packView.ts';
-import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { equipPlan, handsOf } from '../modules/inventory/wieldHands.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -92,7 +92,8 @@ import { packWith, type OwedGroup, type Rec } from './gearOwed.ts';
 import { changeGear, dropWaiting, finishGear, gearClock, gearNow, openGear, owedSince, useGear, type GearChange } from './gearSaves.ts';
 import type { ShopBuy } from './shopMode.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
+import { handsFor, withHandsFor, type EquipContext } from './equipAsItem.ts';
+import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { hasLoadSheet, LoadSheet } from './packPage/LoadSheet.tsx';
 import { registry } from './services.ts';
@@ -417,7 +418,8 @@ export function StartingGear({
   const openStep = useEffectEvent(() => void openGear(gear));
   useEffect(() => openStep(), [db, user.id, character.campaignId, character.id]);
   // The pack with what is still on its way: the load, the hands and the bags as the taps leave them.
-  const mine = pack ? packWith(pack.lines, owedSince(gear, record, pack.readAt), gear.itemOf, { campaignId: character.campaignId, actorId: character.id }) : [];
+  // Each with the hands it takes for this character (#2651).
+  const mine = pack ? withHandsFor(pack.context, packWith(pack.lines, owedSince(gear, record, pack.readAt), gear.itemOf, { campaignId: character.campaignId, actorId: character.id })) : [];
   const mode = pack?.mode ?? 'none';
   const rules = encumbrance;
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
@@ -428,12 +430,17 @@ export function StartingGear({
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
-  const handsOn = (had: InventoryLine[]) => had.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + (l.details.hands === 2 ? 2 : 1), 0);
+  const handsOn = (had: InventoryLine[]) => had.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + handsOf(l), 0);
+  /** The hands a thing of the setting takes for this character by its own rule (#2651); nothing without one. */
+  const takes = (item: ResolvedEntry): Pick<InventoryLine, 'handsFor'> => {
+    const hands = handsFor(pack?.context, asLine({ item, name: item.name, qty: 1, data: item.data }, -1));
+    return hands === null ? {} : { handsFor: hands };
+  };
 
   /** Where a kit's things land, beside what the character has (`had`): the class checks (A10) and the setting's equip warnings decide what goes on. */
   function placed(entries: { entry: ResolvedEntry; qty: number; units?: number }[], had: InventoryLine[] = mine) {
     // `units` counts single pieces (G-92: 10 arrows from a quiver of 20), else whole items or bundles.
-    const pieces = entries.map(({ entry, qty, units }) => ({ item: entry, name: entry.name, qty: piecesOf({ itemId: entry.packEntryId, qty, ...(units !== undefined ? { units } : {}) }, bundleOf(entry)), data: entry.data }));
+    const pieces = entries.map(({ entry, qty, units }) => ({ item: entry, name: entry.name, qty: piecesOf({ itemId: entry.packEntryId, qty, ...(units !== undefined ? { units } : {}) }, bundleOf(entry)), data: entry.data, ...takes(entry) }));
     return placeKit(
       pieces,
       (piece, on) => {
@@ -548,9 +555,12 @@ export function StartingGear({
     // Into the hands by the two-hands rule (#1016; sc-3): past two hands it goes in carried, then on as the item sheet's
     // In hand does, so what that puts away comes back with the put-on's Undo.
     const first = takeOff.map((l) => l.id);
-    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first, replace);
+    const taken = takes(entry);
+    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false, ...taken }, mine, first, replace);
     const putsAway = place === 'equipped' && plan.putAway.length > 0;
     const line = crypto.randomUUID();
+    // What is put on is one of them, or is in hand now: the step keeps the hands this character needs for each.
+    const kept = [{ id: line, ...taken }, ...mine.filter((l) => l.equipped)].flatMap((l) => (l.handsFor === undefined ? [] : [[l.id, l.handsFor] as const]));
     // A bundle adds its units ("Torches (6)" → 6 torches).
     const units = qty * bundleOf(entry);
     const bag = place === 'equipped' || place === 'carried' ? null : place;
@@ -562,7 +572,7 @@ export function StartingGear({
       steps: [
         ...first.map((id) => ({ kind: 'off' as const, id: crypto.randomUUID(), line: id })),
         { kind: 'add', id: line, ref: refOf(entry), qty: units, place: bag ? 'bag' : place === 'equipped' && !putsAway ? 'on' : 'carried' },
-        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first, ...(replace ? { replace } : {}) }] : []),
+        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first, ...(replace ? { replace } : {}), ...(kept.length > 0 ? { hands: Object.fromEntries(kept) } : {}) }] : []),
       ],
     };
     buy(shopPurchase(entry.name, qty, price, { id: line, qty: units }, units), group, show(price), putsAway && plan.words ? [plan.words] : []);
@@ -892,6 +902,7 @@ export function StartingGear({
               const price = priced(entry);
               return price === null ? null : show(price);
             },
+            takes,
             short: (entry, qty) => shortNow((priced(entry) ?? 0) * qty),
             cost: (entry, qty) => show((priced(entry) ?? 0) * qty),
             note: (entry) => {

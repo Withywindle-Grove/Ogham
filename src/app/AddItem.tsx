@@ -187,7 +187,7 @@ export function AddItem({
   /** What is in both hands, one of which must go first; none when there is room. */
   function handsAsk({ entry }: ShopBuy, takeOff: InventoryLine[]) {
     const copy = copyOf(entry);
-    return equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, lines, takeOff.map((l) => l.id)).ask;
+    return equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false, ...shop.takes(entry) }, lines, takeOff.map((l) => l.id)).ask;
   }
   /** Buys it into the hands or on; with both hands full it asks from `button` which thing goes first (#1876). */
   function putOn(what: ShopBuy, button: Element | null, takeOff: InventoryLine[] = []) {

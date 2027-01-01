@@ -14,14 +14,14 @@ const label = (entry, i) => (isText(entry.id) ? entry.id.trim() : isText(entry.n
 const listOf = (file, key) => (isObject(file) && Array.isArray(file[key]) ? file[key].filter(isObject) : []);
 const quoted = (ids) => ids.map((id) => `"${id}"`).join(', ');
 
-/** Each owner of bonuses (a class, a race, a trait-list entry), with every place on it that holds the field. */
-function ownersOf(file) {
+/** Each owner of bonuses (a class, a race, a trait-list entry), with every place on it that holds the field (`attacks` too, #2601). */
+export function ownersOf(file, field = 'bonuses') {
   const abilitiesOf = (where, holder) => listOf(holder, 'abilities').map((a, i) => ({ where: `${where}: abilities ${isText(a.name) ? `"${a.name.trim()}"` : `#${i + 1}`}`, part: a }));
   const owner = (where, entry) => ({
     where,
     entry,
     // A race's optional abilities are its own once their option is on (raceOptions.ts).
-    parts: [{ where, part: entry }, ...abilitiesOf(where, entry), ...abilitiesOf(`${where}: optionalAbilities`, entry.optionalAbilities)].filter(({ part }) => part.bonuses !== undefined),
+    parts: [{ where, part: entry }, ...abilitiesOf(where, entry), ...abilitiesOf(`${where}: optionalAbilities`, entry.optionalAbilities)].filter(({ part }) => part[field] !== undefined),
   });
   return [
     ...listOf(file, 'classes').map((c, i) => owner(`classes: "${label(c, i)}"`, c)),
@@ -66,7 +66,9 @@ export function bonusNameNotes(file) {
   const rules = listOf(file, 'rulesSets');
   const scores = rules.flatMap((r) => listOf(r, 'abilities').map((a) => a.key)).filter(isText);
   const saves = rules.flatMap((r) => (isObject(r.saveCategories) ? Object.keys(r.saveCategories) : listOf(r, 'saveCategories').map((c) => c.key ?? c.id))).filter(isText);
-  const items = listOf(file, 'items').map((i) => i.id).filter(isText);
+  // A bonus may be for an attack of the body (#2601), by its id.
+  const attacks = ownersOf(file, 'attacks').flatMap(({ parts }) => parts.flatMap(({ part }) => listOf(part, 'attacks')));
+  const items = [...listOf(file, 'items'), ...attacks].map((i) => i.id).filter(isText);
   const keysOf = (value) => (isObject(value) && !Object.hasOwn(value, 'byLevel') ? Object.keys(value) : []);
   return ownersOf(file).flatMap(({ parts }) =>
     parts.flatMap(({ where, part }) =>

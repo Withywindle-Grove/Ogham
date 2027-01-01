@@ -171,6 +171,41 @@ describe('attack and damage bonuses on the Player tab (#2598)', () => {
     expect(lurkers(attack)).toEqual([['Against bog lurkersfrom Lantern Warden and Bog folk', '+2 to hit', '+1 damage']]);
   });
 
+  // Purpose (#2601, frame situation-page): an attack of the body is the last row, with its rolls and no button, for it is
+  // never wielded; its page is a weapon's: the rolls' parts, the same situations, and the words of the ability that gives it.
+  it('an attack of the body has a row with no button, and a weapon’s page', async () => {
+    const user = await open('situations');
+    const row = rowOf('Stone fists')!.closest<HTMLElement>('.hand-row')!;
+    expect(row.textContent).toContain('d20 +3 to hit, d4 damage');
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    expect([...document.querySelectorAll('.player-page .hand-row')].at(-1)).toBe(row);
+    await user.click(rowOf('Stone fists')!);
+    const dialog = await screen.findByRole('dialog', { name: 'Stone fists' });
+    expect([...dialog.querySelectorAll('.breakdown__row')].map((r) => r.textContent)).toContain('Muscle 15+2');
+    expect(atTimes(dialog).map((r) => r[0])).toEqual(['Against bog lurkers+1 to hit, +1 damage, from Lantern Warden', 'In bright light−1 to hit, from Bog folk']);
+    expect(dialog.textContent).toContain('Your hands are hard as river stone.');
+    expect(within(dialog).queryByRole('button', { name: /Wield|Put away|Give|Drop/ })).toBeNull();
+  });
+
+  // Purpose (#2601): a bonus for an attack of the body alone is on its page, on no other weapon's, and the Attack pop-up
+  // says it with the attack's name, though no item of the setting has it.
+  it('a bonus for an attack of the body alone is said by its name', async () => {
+    const BREATH = 'Breath of the deep and drowned causeway stones';
+    const user = await open('situationsmessy');
+    const underground = async (row: string) => {
+      await user.click(rowOf(row)!);
+      const dialog = await screen.findByRole('dialog', { name: row });
+      const said = atTimes(dialog).filter((r) => r[0]!.startsWith('Underground'));
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+      return said;
+    };
+    expect(await underground(BREATH)).toEqual([['Underground+2 to hit, from Lantern Warden', 'd20 +4']]);
+    expect(await underground('Eel dart')).toEqual([]);
+    await user.click(screen.getByRole('button', { name: /^Attack \+1/ }));
+    const attack = await screen.findByRole('dialog', { name: 'Attack' });
+    expect(atTimes(attack)).toContainEqual(['Underground, with breath of the deep and drowned causeway stonesfrom Lantern Warden', '+2 to hit']);
+  });
+
   // Purpose: a character with no such bonus reads the pop-ups without the label over nothing.
   it('without a bonus for a situation there is no label', async () => {
     const user = await open('four');

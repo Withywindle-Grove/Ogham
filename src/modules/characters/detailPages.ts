@@ -8,7 +8,7 @@ import { blurbOf, descriptionOf, languageList } from './creationGuide.ts';
 import { classHeadings, raceHeadings } from './creationSteps.ts';
 import { findLanguage, languagesRule } from './creationRules.ts';
 import type { FieldDefinition } from './fields.ts';
-import { alignmentEntry, fieldEntries, picksOf, sourceOf, spreadOf, type EntryContext, type ListedEntry } from './listEntries.ts';
+import { alignmentEntry, fieldEntries, picksOf, raceAsShown, sourceOf, spreadOf, type EntryContext, type ListedEntry } from './listEntries.ts';
 import { signedNumber } from './modifierColumns.ts';
 import { patronEntry, type Patron, type PatronNames } from './patrons.ts';
 import type { WeaponSkillModifier } from './weaponSkills.ts';
@@ -311,7 +311,7 @@ export function detailPages<V>({ ctx, fieldDefs, values, race, klass, alignment,
   const bare = { blocks: [], source: '', packId: null };
   const entryPage = (kind: 'race' | 'class', ref: string | null, { label, name }: { label: string; name: string }): Page[] => {
     const entry = ownEntry(ctx, kind, ref, name);
-    if (entry) return [{ key: kind, label, heading: entry.name, words: entry.name, ...classOrRacePage(ctx, kind, entry) }];
+    if (entry) return [{ key: kind, label, heading: entry.name, words: entry.name, ...classOrRacePage(ctx, kind, kind === 'race' ? raceAsShown(ctx, entry) : entry) }];
     return has(name) ? [{ key: kind, label, heading: name, words: name, ...bare }] : [];
   };
   const alignmentPage = (): Page[] => {

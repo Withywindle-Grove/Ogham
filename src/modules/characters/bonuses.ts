@@ -104,7 +104,9 @@ export interface PickedBonuses {
   retainerLoyaltyBonus?: number;
   /** Its `bonuses`, and its abilities, which may carry their own (07 Bonuses, #2597; read by bonusList.ts). */
   bonuses?: unknown;
-  abilities?: readonly { fromLevel?: number; bonuses?: unknown }[];
+  abilities?: readonly { fromLevel?: number; bonuses?: unknown; attacks?: unknown }[];
+  /** Its attacks of the body (07, #2601; read by bodyAttacks.ts). */
+  attacks?: unknown;
   /** Its better chances at skills, in the race shape (07, #2662; read by fills.ts and skillTargets.ts). */
   skillTargets?: Record<string, unknown>;
 }
