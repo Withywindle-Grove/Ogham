@@ -1,17 +1,17 @@
 // The stand-in's copy of an inn in a town (#2269; …_town_2269_rooms.sql): its two reads, a room taken, and food or a bath
 // paid for. Its record's Undo is the common one of made rows and of payments. Held to the database by townInn.scenario.ts,
 // townInnHidden.scenario.ts and townInnUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.lodging_pay from 20270102000520_town_2269_rooms.sql
-// mirrors: private.town_inn from 20270102000520_town_2269_rooms.sql
-// mirrors: private.inn_row_open from 20270102000540_town_2264_services.sql
-// mirrors: public.town_inn_for_players from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.town_inn_for_gm from 20270102000550_town_2270_share_room.sql
-// mirrors: private.pay_service from 20270102000520_town_2269_rooms.sql
-// mirrors: private.inn_guest from 20270102000520_town_2269_rooms.sql
-// mirrors: private.inn_row_for from 20270102000540_town_2264_services.sql
-// mirrors: private.line_may_open from 20270102000540_town_2264_services.sql
-// mirrors: public.take_town_room from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.buy_at_town_inn from 20270102000520_town_2269_rooms.sql
+// mirrors: private.lodging_pay from 20270102001800_town_2269_rooms.sql
+// mirrors: private.town_inn from 20270102001800_town_2269_rooms.sql
+// mirrors: private.inn_row_open from 20270102001820_town_2264_services.sql
+// mirrors: public.town_inn_for_players from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.town_inn_for_gm from 20270102001830_town_2270_share_room.sql
+// mirrors: private.pay_service from 20270102001800_town_2269_rooms.sql
+// mirrors: private.inn_guest from 20270102001800_town_2269_rooms.sql
+// mirrors: private.inn_row_for from 20270102001820_town_2264_services.sql
+// mirrors: private.line_may_open from 20270102001820_town_2264_services.sql
+// mirrors: public.take_town_room from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.buy_at_town_inn from 20270102001800_town_2269_rooms.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import { serviceRowId } from '../../modules/expedition/bookRowShows.ts';
 import { innRowOf, offersOf, qualityOf } from '../../modules/expedition/townFields.ts';

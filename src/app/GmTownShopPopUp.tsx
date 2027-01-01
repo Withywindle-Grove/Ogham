@@ -361,7 +361,7 @@ export function GmTownShopPopUp({ db, user, campaign, townId, shopKey, name = SH
           {tables.length > 0 ? tables : <CounterTable title={SHOP_WORDS.table} head={['', GM_SHOP_WORDS.inStock, GM_SHOP_WORDS.price]} rows={[buyingRow]} />}
           {buys?.text && <p className="gm-shop__quiet">{buys.text}</p>}
           {book && <ShopBookWords book={book} part="rules" />}
-          {around.services.length > 0 && <GmShopServices db={db} user={user} campaignId={campaignId} rows={around.services} priceOf={priceOf} placeId={around.placeId} make={{ key: `shop ${shopKey}`, place: makePlace }} explain={blocked.explain} offline={offline} />}
+          {around.services.length > 0 && around.at?.place && <GmShopServices db={db} user={user} campaignId={campaignId} rows={around.services} priceOf={priceOf} placeId={around.placeId} make={{ key: `shop ${shopKey}`, place: makePlace }} book={{ packId: around.at.place.packId, entryId: around.at.place.packEntryId }} explain={blocked.explain} offline={offline} />}
         </>
       )}
     </TownCounter>

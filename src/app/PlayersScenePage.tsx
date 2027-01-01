@@ -105,11 +105,6 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
-  /**
-   * A prompt in the slot over the page holds the screen's accent (a request): the players' Move on goes
-   * plain (one accent a screen; review of PR 1056, finding 2).
-   */
-  slotAccent?: boolean;
   /** The Weather tile of a town's page (#2246); null in a campaign with no weather rules. */
   townWeather?: Fact | null;
   /** Said by a town's page while it shows, for the GM's view as a player: whether that player enters its weather. */

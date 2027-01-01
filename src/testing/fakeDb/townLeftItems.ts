@@ -3,17 +3,17 @@
 // townLeftUndo.scenario.ts (src/testing/scenarios/). The database keeps a line at a service in its table, and
 // private.guard_left_line lets nobody touch it; here such a line is out of the table (`away`), so every command finds it
 // gone too. The copies, checked by the function-lineage check:
-// mirrors: public.leave_at_town_service from 20270102001400_town_2680_service_asks.sql
-// mirrors: private.leave_for_service from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.set_left_item from 20270102000600_town_2265_left_items.sql
-// mirrors: public.refuse_left_item from 20270102000600_town_2265_left_items.sql
-// mirrors: public.collect_left_item from 20270102000600_town_2265_left_items.sql
-// mirrors: private.at_left_item from 20270102000600_town_2265_left_items.sql
-// mirrors: private.left_ready_at from 20270102000600_town_2265_left_items.sql
-// mirrors: public.left_items_for_players from 20270102001620_town_last_repairs.sql
-// mirrors: public.left_items_for_gm from 20270102000600_town_2265_left_items.sql
-// mirrors: public.left_item_answers from 20270102000600_town_2265_left_items.sql
-// mirrors: private.undo_left_item from 20270102001400_town_2680_service_asks.sql
+// mirrors: public.leave_at_town_service from 20270102002020_town_2680_service_asks.sql
+// mirrors: private.leave_for_service from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.set_left_item from 20270102001850_town_2265_left_items.sql
+// mirrors: public.refuse_left_item from 20270102001850_town_2265_left_items.sql
+// mirrors: public.collect_left_item from 20270102001850_town_2265_left_items.sql
+// mirrors: private.at_left_item from 20270102001850_town_2265_left_items.sql
+// mirrors: private.left_ready_at from 20270102001850_town_2265_left_items.sql
+// mirrors: public.left_items_for_players from 20270102002110_town_last_repairs.sql
+// mirrors: public.left_items_for_gm from 20270102001850_town_2265_left_items.sql
+// mirrors: public.left_item_answers from 20270102001850_town_2265_left_items.sql
+// mirrors: private.undo_left_item from 20270102002020_town_2680_service_asks.sql
 import { isObject } from './inventory.ts';
 import type { townInn } from './townInn.ts';
 

@@ -45,9 +45,8 @@
   --track-edge: var(--tint);
   --track-chosen: var(--popup);
   --track-chosen-text: var(--accent);
-  --sky-amber: #a5640f; /* the mark of time (std-24): the moon of a night's notice (#2462) */
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
-  --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
+  --book-subhead: var(--book-label); /* the sub-headings inside a book’s entry: red, as every heading (std-23) */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --open-book-band: #d9e8d3; /* the green band over a part of a book's page (104-G3) */
   --open-book-shade: rgb(60 40 20 / 20%); /* the fold between two pages, and its edge */
@@ -64,6 +63,8 @@
   --map-dim: rgb(0 0 0 / 28%); /* what players don't see */
   --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */
   --map-plan-rest: #6b655c; /* the part that waits for the turn after */
+  --map-ring-size: 28px; /* a ring on the caller's map, the picture fitted (#2390) */
+  --map-here: #b97f1c; /* the party's own place on the caller's map (#2390) */
   --map-guide: #8f5600; /* a player's line, a secret door */
   --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
   --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
@@ -197,17 +198,18 @@
      the level can be taken; 3:1 on the tile as a graphic */
   --level-waits: #2f5d7c;
   --level-ready: #b97f1c;
-  /* The Player tab's three groups (#1837; page 99, 99-P4 to P7, approved 2026-12-22; the Pack tab's top row, #1874, too):
-     the icon's colour alone, never a wash. */
-  --group-gold: #b97f1c;
-  --group-red: #6e2a1f;
-  --group-blue: #2f5d7c;
   /* A coin's icon in its metal's colour (#1880; page 100, 100-P14, 100-P15): the icon alone; a coin with no metal is muted.
      Gold has its own token, so that a change of the light's glow leaves it. */
-  --coin-gold: #b97f1c;
-  --coin-silver: #8a8886;
+  --coin-gold: #b27a1b;
+  --coin-silver: #878583;
   --coin-copper: #a85a2c;
   --coin-pale: #5b6b85;
+  /* The dawn and dusk colours, one meaning each on every page (std-24, std-27; #2455): an icon, a circle or the marching order's arrow only, never words. Things to read take --info. */
+  --sky-plum: #6e3b5e; /* people */
+  --sky-rose: #b4455b; /* a fight */
+  --sky-amber: #a5640f; /* time */
+  --sky-coral: #c2562f; /* the land; on the weather tile, heat */
+  --sky-green: #2f7a5a; /* goods and trades */
   /* A weather icon's own colour (std-29, #2459): an icon only, never words; at least 3:1 on a tile, open or not. */
   --sky-sun: #b07614; /* clear */
   --sky-cloud: var(--muted); /* cloudy, and a weather with no icon named */
@@ -216,8 +218,6 @@
   --sky-storm: #5b4a9c; /* storm */
   --sky-frost: #2a839e; /* snow and cold */
   --sky-wind: #47786c; /* wind */
-  --sky-coral: #c2562f; /* heat */
-  --sky-plum: #6e3b5e; /* people (std-23, #2455): an icon or a person's letter only, never words */
   /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
   --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
   --star-line-light: #ffffff;
@@ -476,9 +476,8 @@
     --track-edge: var(--rule);
     --track-chosen: var(--chosen-face);
     --track-chosen-text: var(--accent-4);
-    --sky-amber: #f2a65a;
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
-    --book-subhead: var(--muted);
+    --book-subhead: var(--book-label);
     --book-band: #36312a;
     --open-book-band: #2c3a2a;
     /* the icon on a washed Memorise or Pray tile (#2141) */
@@ -552,13 +551,11 @@
     --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
     --level-waits: #8db4d0;
     --level-ready: #e6ba66;
-    --group-gold: #e6ba66;
-    --group-red: #c9875a;
-    --group-blue: #8db4d0;
     --coin-gold: #e6ba66;
-    --coin-silver: #827d74;
+    --coin-silver: #a3a6aa;
     --coin-copper: #d08a5c;
     --coin-pale: #dfe5ef;
+    --sky-plum: #cf9cc0;
     --sky-sun: #e6ba66;
     --sky-cloud: var(--muted);
     --sky-fog: #958a78;
@@ -566,8 +563,10 @@
     --sky-storm: #b3a2ee;
     --sky-frost: #bfe0f0;
     --sky-wind: #8fc0b1;
+    --sky-rose: #ea8597;
+    --sky-amber: #f2a65a;
+    --sky-green: #62c296;
     --sky-coral: #e9845f;
-    --sky-plum: #cf9cc0;
     --star-line-light: rgb(255 255 255 / 22%);
     --star-line-dark: rgb(0 0 0 / 90%);
     --moon: #dfe5ef;
@@ -615,9 +614,8 @@
   --track-edge: var(--rule);
   --track-chosen: var(--chosen-face);
   --track-chosen-text: var(--accent-4);
-  --sky-amber: #f2a65a;
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
-  --book-subhead: var(--muted);
+  --book-subhead: var(--book-label);
   --book-band: #36312a;
   --open-book-band: #2c3a2a;
   /* the icon on a washed Memorise or Pray tile (#2141) */
@@ -691,13 +689,11 @@
   --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
   --level-waits: #8db4d0;
   --level-ready: #e6ba66;
-  --group-gold: #e6ba66;
-  --group-red: #c9875a;
-  --group-blue: #8db4d0;
   --coin-gold: #e6ba66;
-  --coin-silver: #827d74;
+  --coin-silver: #a3a6aa;
   --coin-copper: #d08a5c;
   --coin-pale: #dfe5ef;
+  --sky-plum: #cf9cc0;
   --sky-sun: #e6ba66;
   --sky-cloud: var(--muted);
   --sky-fog: #958a78;
@@ -705,8 +701,10 @@
   --sky-storm: #b3a2ee;
   --sky-frost: #bfe0f0;
   --sky-wind: #8fc0b1;
+  --sky-rose: #ea8597;
+  --sky-amber: #f2a65a;
+  --sky-green: #62c296;
   --sky-coral: #e9845f;
-  --sky-plum: #cf9cc0;
   --star-line-light: rgb(255 255 255 / 22%);
   --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;

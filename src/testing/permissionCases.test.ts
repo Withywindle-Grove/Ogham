@@ -204,6 +204,7 @@ const world: CaseWorld = {
   freshInn: async () => ({ key: 'lodging:the lantern rest', name: 'The Lantern Rest', town: 'Fenwick Market' }),
   freshTownPart: async () => ({ visitId: 'group-place-town', pieceId: 'piece-chapel' }),
   freshBookRow: async () => ({ placeId: 'place-mill', group: 1, rowId: 'arrive' }),
+  freshRowAhead: async () => ({ packId: 'pack-fresh', entryId: 'eel-mill', group: 1, rowId: 'arrive' }),
   freshMagicRow: async () => ({ placeId: 'place-mill', itemKey: '0:thing', rowId: 'sl-keen' }),
   freshPicture: async () => ({ group: 1, entry: { packId: 'pack-fresh', kind: 'statBlock', entryId: 'bog-lurker' }, copyId: 'asset-copy' }),
   freshSecretRequest: async () => ({

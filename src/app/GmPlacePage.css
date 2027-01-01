@@ -213,18 +213,8 @@
   align-self: stretch;
 }
 
-/* A button on its own row, the card's whole width: Hidden here (#949). */
-.place-page__meet > .button-secondary {
-  inline-size: 100%;
-}
-
 /* The eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
 .place-map__eye {
   display: inline-flex;
   border-radius: var(--radius);
-}
-
-/* Hidden here keeps no room where the pack hides nothing (#1669). */
-.place-page__meet:empty {
-  display: none;
 }

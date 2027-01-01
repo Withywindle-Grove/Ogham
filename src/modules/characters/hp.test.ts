@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  afterPlus,
   bandSourceWords,
   bonusHpNow,
   bonusTakeOf,
@@ -13,9 +12,10 @@ import {
   shownHp,
   splitHpChange,
   splitWords,
-  stepHp,
+  setHp,
   stepWithBonus,
   tookBonusWords,
+  typedHp,
   type HpAndBonus,
 } from './hp.ts';
 
@@ -24,14 +24,6 @@ describe('hit points', () => {
     expect(shownHp(null, 14)).toBe(14);
     expect(shownHp(9, 14)).toBe(9);
     expect(shownHp(null, null)).toBeNull();
-  });
-
-  it('+ stops at max, but never lowers HP that is already over max', () => {
-    expect(afterPlus(13, 14)).toBe(14);
-    expect(afterPlus(14, 14)).toBe(14);
-    expect(afterPlus(16, 14)).toBe(16);
-    expect(afterPlus(-2, 14)).toBe(-1);
-    expect(afterPlus(5, null)).toBe(6);
   });
 
   it('reads "11 of 14", says when HP is over max, and shows just the number with no max', () => {
@@ -48,15 +40,40 @@ describe('hit points', () => {
     for (const bad of ['', '3.5', 'ten', '1e2', '--1']) expect(readHpInput(bad)).toBeNull();
   });
 
-  // Hit points in place (2026-11-08): − stops at 0 and never raises a figure already below it; + stops at the most.
-  it('− and + step by one and stop at 0 and at the most', () => {
-    expect(stepHp(5, 8, -1)).toBe(4);
-    expect(stepHp(0, 8, -1)).toBe(0);
-    expect(stepHp(-2, 8, -1)).toBe(-2);
-    expect(stepHp(7, 8, 1)).toBe(8);
-    expect(stepHp(8, 8, 1)).toBe(8);
-    expect(stepHp(17, 14, 1)).toBe(17);
-    expect(stepHp(999, null, 1)).toBe(1000);
+  // Hit points in place (2026-11-08; #2380): − stops at 0 and never raises a figure already below it; + heals below the
+  // most, and with no most it always does.
+  it('− and + step by one, − stops at 0, and + heals up to the most, or on and on with none', () => {
+    const hp = (now: number, max: number | null, step: 1 | -1) => stepWithBonus({ hp: now, bonus: 0 }, max, step);
+    expect(hp(5, 8, -1)).toEqual({ hp: 4, bonus: 0 });
+    expect(hp(0, 8, -1)).toEqual({ hp: 0, bonus: 0 });
+    expect(hp(-2, 8, -1)).toEqual({ hp: -2, bonus: 0 });
+    expect(hp(7, 8, 1)).toEqual({ hp: 8, bonus: 0 });
+    expect(hp(-2, 14, 1)).toEqual({ hp: -1, bonus: 0 });
+    expect(hp(999, null, 1)).toEqual({ hp: 1000, bonus: 0 });
+  });
+
+  // Purpose (#2380, point 3): the part of a typed number above the most joins the temporary points on the line; at or
+  // under the most, or with none recorded, the number stays whole.
+  it('a typed number above the most becomes the most, and the rest temporary', () => {
+    expect(typedHp(17, 0, 14)).toEqual({ hp: 14, bonus: 3 });
+    expect(typedHp(17, 2, 14)).toEqual({ hp: 14, bonus: 5 });
+    expect(typedHp(14, 2, 14)).toEqual({ hp: 14, bonus: 2 });
+    expect(typedHp(-2, 1, 14)).toEqual({ hp: -2, bonus: 1 });
+    expect(typedHp(17, 1, null)).toEqual({ hp: 17, bonus: 1 });
+  });
+
+  // Purpose (#2380, points 4 to 6): one write holds both numbers. By hand with none held, they get a source of their own
+  // and no end; added to an ability's, its source and end stay; fewer writes the amount alone; 0 clears all four columns.
+  it('writes the temporary points with the hit points: by hand, joined to an ability’s, and none', () => {
+    const character = { id: 'wren', campaignId: 'reed' } as never;
+    const held = { amount: 2, source: { id: 'reed-luck', name: 'Reed luck' }, untilRest: true, endsAt: null };
+    const columns = (input: { bonusLeft?: number; held?: typeof held | null }) => (setHp.change!({ character, hpCurrent: 5, ...input })!.payload as { columns: unknown }).columns;
+    expect(columns({ bonusLeft: 3, held: null })).toEqual({ hp_current: 5, bonus_hp: 3, bonus_hp_source: { name: 'by hand' }, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+    // Joined to an ability's: its source leads and its end is not written (the parts: hpParts.test.ts).
+    expect(columns({ bonusLeft: 3, held })).toEqual({ hp_current: 5, bonus_hp: 3, bonus_hp_source: expect.objectContaining(held.source) });
+    expect(columns({ bonusLeft: 1, held })).toEqual({ hp_current: 5, bonus_hp: 1 });
+    expect(columns({ bonusLeft: 0, held })).toEqual({ hp_current: 5, bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false, bonus_hp_ends_at: null });
+    expect(columns({})).toEqual({ hp_current: 5 });
   });
 
   // Purpose (#1989): Down only from the data, and the same mark the database uses: the rules sets come lowest first, and
@@ -75,7 +92,6 @@ describe('hit points', () => {
     expect(words(5, 8, 1)).toBe('Healed 3, 8 of 8, at the most');
     expect(words(5, 0, -1)).toBe('Took 5 damage, 0 of 8, the lowest it goes');
     expect(words(5, 0, -1, 8, 0)).toBe('Took 5 damage, 0 of 8: Down');
-    expect(words(8, 8, 1)).toBe('Wren is at the most already, 8 of 8');
     expect(words(0, 0, -1)).toBe('Wren is at the lowest already, 0 of 8');
     expect(words(0, 0, -1, 8, 0)).toBe('Wren is at the lowest already, 0 of 8: Down');
     expect(words(5, 5, 1)).toBe('No change, 5 of 8');
@@ -139,36 +155,40 @@ describe('bonus hit points', () => {
 
 // What a person sees of them (pp-33, ticket #637; page 66, approved 2026-12-06).
 describe('bonus hit points on the screen', () => {
-  // Purpose: the band reads "+4 bonus" (06), and the split's words take a comma, never a middle dot (page 66, Francis
+  // Purpose: the band reads "+4 temporary" (06; #2380), and the split's words take a comma, never a middle dot (page 66, Francis
   // 2026-12-06).
   it("the band's and the split's words", () => {
-    expect(bonusWords(4)).toBe('+4 bonus');
-    expect(bonusWords(999)).toBe('+999 bonus');
-    expect(splitWords(4, 2)).toBe('4 from bonus HP, 2 from HP');
+    expect(bonusWords(4)).toBe('+4 temporary');
+    expect(bonusWords(999)).toBe('+999 temporary');
+    expect(splitWords(4, 2)).toBe('4 from temporary HP, 2 from HP');
     expect(splitWords(3, 0)).not.toContain('·');
   });
 
   // Purpose (R1): − takes the bonus first, a point a tap, even at 0 hit points; once it is gone, − steps hit points as
-  // before; + heals hit points and never refills the bonus.
-  it('a tap of − or + against bonus hit points', () => {
-    expect(stepWithBonus({ hp: 22, bonus: 4 }, 27, -1)).toEqual({ hp: 22, bonus: 3, fromBonus: 1, fromHp: 0 });
-    expect(stepWithBonus({ hp: 0, bonus: 1 }, 27, -1)).toEqual({ hp: 0, bonus: 0, fromBonus: 1, fromHp: 0 });
-    expect(stepWithBonus({ hp: 22, bonus: 0 }, 27, -1)).toEqual({ hp: 21, bonus: 0, fromBonus: 0, fromHp: 1 });
-    expect(stepWithBonus({ hp: 0, bonus: 0 }, 27, -1)).toEqual({ hp: 0, bonus: 0, fromBonus: 0, fromHp: 0 });
-    expect(stepWithBonus({ hp: 20, bonus: 2 }, 27, 1)).toEqual({ hp: 21, bonus: 2, fromBonus: 0, fromHp: 0 });
-    expect(stepWithBonus({ hp: 27, bonus: 2 }, 27, 1)).toEqual({ hp: 27, bonus: 2, fromBonus: 0, fromHp: 0 });
+  // before; + heals hit points below the most and leaves the bonus, and at the most it adds one to the bonus (#2380);
+  // hit points stored above the most stay as they are under a +.
+  it('a tap of − or + against temporary hit points', () => {
+    expect(stepWithBonus({ hp: 22, bonus: 4 }, 27, -1)).toEqual({ hp: 22, bonus: 3 });
+    expect(stepWithBonus({ hp: 0, bonus: 1 }, 27, -1)).toEqual({ hp: 0, bonus: 0 });
+    expect(stepWithBonus({ hp: 22, bonus: 0 }, 27, -1)).toEqual({ hp: 21, bonus: 0 });
+    expect(stepWithBonus({ hp: 0, bonus: 0 }, 27, -1)).toEqual({ hp: 0, bonus: 0 });
+    expect(stepWithBonus({ hp: 20, bonus: 2 }, 27, 1)).toEqual({ hp: 21, bonus: 2 });
+    expect(stepWithBonus({ hp: 27, bonus: 2 }, 27, 1)).toEqual({ hp: 27, bonus: 3 });
+    expect(stepWithBonus({ hp: 6, bonus: 0 }, 6, 1)).toEqual({ hp: 6, bonus: 1 });
+    expect(stepWithBonus({ hp: 6, bonus: 1 }, 6, -1)).toEqual({ hp: 6, bonus: 0 });
+    expect(stepWithBonus({ hp: 16, bonus: 0 }, 14, 1)).toEqual({ hp: 16, bonus: 1 });
+    expect(stepWithBonus({ hp: 999, bonus: 999 }, 999, 1)).toEqual({ hp: 999, bonus: 1000 });
   });
 
   // Purpose (66-D1, D2): a burst's toast counts the damage both took on its first line and gives the split as its second;
   // a burst the bonus had no part in reads as before, with no second line.
   it("a burst's toast with the split", () => {
-    const words = (start: HpAndBonus, now: HpAndBonus, fromBonus: number, fromHp: number, step: 1 | -1 = -1) =>
-      burstWordsWithBonus({ name: 'Bram', start, now, max: 27, downAt: null, step, fromBonus, fromHp });
-    expect(words({ hp: 22, bonus: 4 }, { hp: 20, bonus: 0 }, 4, 2)).toEqual({ text: 'Took 6 damage, 20 of 27', split: '4 from bonus HP, 2 from HP' });
-    expect(words({ hp: 22, bonus: 4 }, { hp: 22, bonus: 1 }, 3, 0)).toEqual({ text: 'Took 3 damage, 22 of 27', split: '3 from bonus HP, 0 from HP' });
-    expect(words({ hp: 22, bonus: 0 }, { hp: 19, bonus: 0 }, 0, 3)).toEqual({ text: 'Took 3 damage, 19 of 27', split: null });
+    const words = (start: HpAndBonus, now: HpAndBonus, step: 1 | -1 = -1) => burstWordsWithBonus({ name: 'Bram', start, now, max: 27, downAt: null, step });
+    expect(words({ hp: 22, bonus: 4 }, { hp: 20, bonus: 0 })).toEqual({ text: 'Took 6 damage, 20 of 27', split: '4 from temporary HP, 2 from HP' });
+    expect(words({ hp: 22, bonus: 4 }, { hp: 22, bonus: 1 })).toEqual({ text: 'Took 3 damage, 22 of 27', split: '3 from temporary HP, 0 from HP' });
+    expect(words({ hp: 22, bonus: 0 }, { hp: 19, bonus: 0 })).toEqual({ text: 'Took 3 damage, 19 of 27', split: null });
     // − − + with 4 held: the bonus loses 2, hit points gain 1, and the toast counts the 1 lost overall.
-    expect(words({ hp: 22, bonus: 4 }, { hp: 23, bonus: 2 }, 2, 0, 1)).toEqual({ text: 'Took 1 damage, 23 of 27', split: '2 from bonus HP, 0 from HP' });
+    expect(words({ hp: 22, bonus: 4 }, { hp: 23, bonus: 2 }, 1)).toEqual({ text: 'Took 1 damage, 23 of 27', split: '2 from temporary HP, 0 from HP' });
   });
 
   // Purpose (pp-28 "Who rolls"; R6): dice are asked, the stepper opening at the middle of what they roll; a figure is
@@ -183,8 +203,8 @@ describe('bonus hit points on the screen', () => {
 
   // Purpose (66-C1): the taking's toast names how many and from what, one hit point said as one.
   it("the taking's toast", () => {
-    expect(tookBonusWords(4, 'Bark hide')).toBe('Took 4 bonus hit points from Bark hide');
-    expect(tookBonusWords(1, 'Bark hide')).toBe('Took 1 bonus hit point from Bark hide');
+    expect(tookBonusWords(4, 'Bark hide')).toBe('Took 4 temporary hit points from Bark hide');
+    expect(tookBonusWords(1, 'Bark hide')).toBe('Took 1 temporary hit point from Bark hide');
   });
 });
 
@@ -210,6 +230,12 @@ describe("the bonus band's words for the time left (B8)", () => {
   it('a bonus a rest ends keeps "until you rest", as built', () => {
     expect(bandSourceWords({ ...bark, untilRest: true }, null, units)).toBe('Bark hide, until you rest');
     expect(bandSourceWords({ ...bark, untilRest: true })).toBe('Bark hide, until you rest');
+  });
+
+  // Purpose (#2380): points added by hand say no source; a trait that happens to be named so still says its name.
+  it('points added by hand say nothing', () => {
+    expect(bandSourceWords({ source: { name: 'by hand' }, untilRest: false }, null, units)).toBe('');
+    expect(bandSourceWords({ source: { id: 'gift-7', name: 'by hand' }, untilRest: true })).toBe('by hand, until you rest');
   });
 
   it('with the time left or the campaign\'s lengths not known, the source alone, as built; with no source, the time alone', () => {

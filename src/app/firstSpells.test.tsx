@@ -154,6 +154,24 @@ describe('First spells (cr-13)', () => {
     expect(world.tables.events.some((e) => e.type === 'creation.spellBook.set')).toBe(true);
   });
 
+  // Purpose (#2632): with the campaign's advanced spell books on, the pack's table says how many first spells the caster
+  // learns by the score; with them off the class's own number stands.
+  it.each([
+    ['advanced-books', 1],
+    ['standard', 2],
+  ])('asks for the number of first spells that the campaign’s spell-book rule gives: %s', async (choice, count) => {
+    fenWorld();
+    const entry = (kind: string, id: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+    entry('option', 'fen-books', { ruleKey: 'spell-books', default: 'standard', choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-learning', ability: 'LORE', firstSpellsColumn: 'First spells' }] });
+    entry('table', 'fen-learning', { gmOnly: false, columns: ['First spells'], rows: [{ key: '3+', values: ['1'] }] });
+    world.tables.campaign_packs[0]!.option_choices = { 'fen-books': choice };
+    const user = openApp();
+    await pastWho(user, 'Reed Witch');
+    await screen.findByRole('heading', { name: 'First spells' });
+    expect(group(new RegExp(`^Pick ${count}`)).getAllByRole('checkbox')).toHaveLength(3);
+    expect(hint()).toMatch(new RegExp(`^${count} spells?, 1 roll`));
+  });
+
   it("a player sees the class's shared table and no other: the GM-only Bog omens is nowhere on the step", async () => {
     fenWorld();
     const user = openApp();

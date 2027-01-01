@@ -68,7 +68,13 @@ describe('M4b review fixes', () => {
       expect(made.value.approval).toBe('approved');
       // The coin the starting money is counted in, recorded when it was made.
       must(await world.admin.from('actors').update({ creation: { method: 'split', rolled: { STR: 12 }, moneyCoin: coin } }).eq('id', made.value.id).select('id'));
-      const creationOf = async () => must(await world.admin.from('actors').select('creation').eq('id', made.value.id).single()).creation;
+      // The whole record: the database keeps its coin apart while the character is approved, so it is read sent back.
+      const creationOf = async () => {
+        must(await world.admin.from('actors').update({ approval: 'rejected' }).eq('id', made.value.id).select('id').single());
+        const whole = must(await world.admin.from('actors').select('creation').eq('id', made.value.id).single()).creation;
+        must(await world.admin.from('actors').update({ approval: 'approved' }).eq('id', made.value.id).select('id').single());
+        return whole;
+      };
       const start = await creationOf();
       const tryCreation = (creation: Record<string, unknown>) => as(world.playerA, editCharacter, { character: made.value, changes: { creation } });
       await tryCreation({ ...start, spentBase: -50 });

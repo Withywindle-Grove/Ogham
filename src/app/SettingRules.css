@@ -1,4 +1,5 @@
-/* GM: Campaign → Setting rules (the packs this campaign uses). */
+/* GM: Campaign → Setting rules (the packs this campaign uses), in the standard look (#2510; docs/06, The standard look).
+   Tokens only. */
 
 .setting-rules {
   display: flex;
@@ -7,16 +8,84 @@
   padding-bottom: var(--pad);
 }
 
+.setting-rules--page {
+  gap: var(--space-4);
+  margin-block-start: var(--space-5);
+  font-size: var(--text-16);
+}
+
+.setting-rules--page :is(.gm__meta, .auth__meta) {
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+.setting-rules--page > p {
+  margin: 0;
+}
+
+.setting-rules--page > .section-heading {
+  margin-block-end: calc(var(--space-2) * -1);
+}
+
+/* A heading with its ⓘ directly after its words, and 8 px to what it heads. The ⓘ's 44 px reach is kept out of the
+   line's height and of the space beside it. */
+.setting-rules--page > .quiet-saved__head,
+.setting-rules__label-info {
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-2);
+  margin-block-end: calc(var(--space-2) * -1);
+}
+
+:is(.setting-rules--page > .quiet-saved__head, .setting-rules__label-info) > .section-heading {
+  margin: 0;
+}
+
+:is(.setting-rules--page > .quiet-saved__head, .setting-rules__label-info) > .info-button {
+  margin: calc(var(--space-3) * -1);
+}
+
+/* The New choice card: its name the size of a row's name, and the ⓘ's reach in the page's side space, so the ⓘ stays
+   beside the rule's words on a phone. */
+.setting-rules--page > .rule-card .campaign-rules__name {
+  font-size: var(--text-weather-line);
+}
+
+.setting-rules--page > .rule-card .rule-card__head > .info-button {
+  margin-inline-end: calc(var(--space-3) * -1);
+}
+
+/* The rows of one raised tile: a thin line between them, none under the last. */
+.setting-rules__list,
+.setting-rules__library {
+  padding: var(--space-1) var(--space-5);
+}
+
 .setting-rules__pack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--pad) 0;
-  border-bottom: 1px dotted var(--row-rule);
+  gap: var(--space-1);
+  padding-block: var(--space-4);
+}
+
+.setting-rules__list .sortable__row {
+  border-block-end: 0;
+  background: var(--tile-fill);
+}
+
+.setting-rules__list > .setting-rules__pack + .setting-rules__pack,
+.setting-rules__list .sortable__row + .sortable__row,
+.setting-rules__library-row + .setting-rules__library-row,
+.setting-rules__entries > li + li,
+.setting-rules__option-list > li + li,
+.setting-rules__layout > li + li {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 .setting-rules__name {
-  font-weight: 700;
+  font-weight: var(--weight-book-name);
+  font-size: var(--text-weather-line);
+  line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
 
@@ -27,55 +96,87 @@
   gap: var(--gap);
 }
 
-.setting-rules__options,
-.setting-rules__confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pad);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--sheet);
+/* A row's own buttons: equal widths, as wide as the longest asks, 8 px under the words above them. */
+.setting-rules__pack > .setting-rules__actions {
+  margin-block-start: var(--space-1);
 }
 
-.setting-rules__confirm p {
+.setting-rules__row-buttons:not(.button-group--list) {
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+/* The page's own buttons and an open part's fill the row, one alone too. */
+.setting-rules__foot > * {
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-weather-line);
+}
+
+.setting-rules__foot > :only-child {
+  justify-self: stretch;
+}
+
+/* What opens inside a row (its optional rules, the question before it goes, its sheet layout, the homebrew's
+   contents) stands on the tile itself: no box in a tile. */
+.setting-rules__options,
+.setting-rules__confirm,
+.setting-rules__homebrew {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block-start: var(--space-2);
+}
+
+:is(.setting-rules__options, .setting-rules__confirm, .setting-rules__homebrew) > :is(p, .section-heading) {
   margin: 0;
+}
+
+/* The sheet layout's buttons, then the contents' own: 8 px, as between any two buttons. */
+.setting-rules__homebrew > .setting-rules__options + .setting-rules__actions {
+  margin-block-start: calc(var(--space-1) * -1);
+}
+
+/* What would you like to make: a tile of its own, under the page's buttons. */
+.setting-rules__picker {
+  padding: var(--space-5);
 }
 
 .setting-rules__add {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: var(--space-4);
+  margin-block-start: var(--space-4);
 }
 
 .setting-rules__add p {
   margin: 0;
 }
 
-.setting-rules__library {
+.setting-rules__library,
+.setting-rules__entries,
+.setting-rules__option-list,
+.setting-rules__layout {
   margin: 0;
-  padding: 0;
   list-style: none;
 }
 
 .setting-rules__library-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--gap) var(--pad);
-  padding: var(--space-2) 0;
-  border-bottom: 1px dotted var(--row-rule);
+  padding-block: var(--space-3);
+}
+
+.setting-rules__library-row > .button-secondary {
+  flex: none;
+  align-self: center;
 }
 
 .setting-rules__library-text {
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-
-.setting-rules__update {
-  display: inline-flex;
 }
 
 /* The real file input stays reachable for screen readers and keyboards, but out of sight. */
@@ -89,64 +190,51 @@
 }
 
 .setting-rules__file-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   cursor: pointer;
 }
 
-.setting-rules__actions:has(.setting-rules__file:focus-visible) .setting-rules__file-button,
-.setting-rules__update:has(.setting-rules__file:focus-visible) .setting-rules__file-button {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.setting-rules__file-button:has(.setting-rules__file:focus-visible) {
+  outline: var(--line-selected) solid var(--accent);
+  outline-offset: var(--line-selected);
 }
 
 .setting-rules__back {
   align-self: flex-start;
 }
 
-/* A pack's name, with ↑ ↓ to move it in the stack. */
+/* A pack's name, and its three dots at the top right: their 44 px reach adds nothing to the line. */
 .setting-rules__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--pad);
 }
 
+.setting-rules__head > .more-menu {
+  flex: none;
+  margin-block: calc(var(--space-2) * -1);
+  margin-inline-end: calc(var(--space-3) * -1);
+}
+
+/* A list on the tile: a row to each line. */
+.setting-rules__entries,
+.setting-rules__option-list,
 .setting-rules__layout {
-  margin: 0;
-  padding-left: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  padding: 0;
 }
 
-/* The homebrew opened: its entries, the campaign's character fields (read only) and sheet layouts to use. */
-.setting-rules__homebrew {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--sheet);
+:is(.setting-rules__entries, .setting-rules__option-list, .setting-rules__layout) > li {
+  padding-block: var(--space-2);
 }
 
-.setting-rules__homebrew p,
-.setting-rules__homebrew h3 {
-  margin: 0;
-}
-
-.setting-rules__entries {
-  margin: 0;
-  padding-left: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+:is(.setting-rules__entries > li):has(> .setting-rules__entry) {
+  padding-block: 0;
 }
 
 /* A homebrew entry in "What's in it": tap to edit it. */
 .setting-rules__entry {
+  inline-size: 100%;
   min-height: var(--tap);
   padding: 0;
   border: none;
@@ -157,36 +245,44 @@
   cursor: pointer;
 }
 
-/* Optional rules, read-only here (chosen in Rules for this campaign, ruled 2026-10-26). */
-.setting-rules__option-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Close (tf-8) at the top right of the optional-rules panel. */
+/* The optional rules are only read here (chosen in Rules for this campaign, ruled 2026-10-26); Close (tf-8) stands at
+   their top right, and only the first row makes room for it. */
 .setting-rules__options {
   position: relative;
-  padding-inline-end: calc(var(--tap) + var(--space-2));
 }
 
 .setting-rules__options-close {
   position: absolute;
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
+  /* Level with the first row's words. */
+  inset-block-start: calc(var(--space-3) / 2);
+  inset-inline-end: calc(var(--space-3) * -1);
 }
 
-/* A label with its ⓘ beside it (#1133 C, R4-18): the ⓘ outside the label's small caps, so it draws as every other ⓘ;
-   its 44 px reach kept out of the label's height. */
-.setting-rules__label-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.setting-rules__option-list > li:first-child {
+  padding-inline-end: var(--space-6);
 }
 
-.setting-rules__label-info .info-button {
-  margin-block: calc(var(--space-3) * -1);
+/* A phone: the buttons one under another, each the row's width. */
+@media (max-width: 699px) {
+  .setting-rules__list,
+  .setting-rules__library {
+    padding-inline: var(--space-4);
+  }
+
+  .setting-rules__picker {
+    padding: var(--space-4);
+  }
+
+  .setting-rules__row-buttons:not(.button-group--list) {
+    inline-size: 100%;
+  }
+
+  :is(.setting-rules__row-buttons, .setting-rules__foot) {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-rules__row-buttons > :only-child {
+    justify-self: stretch;
+  }
 }

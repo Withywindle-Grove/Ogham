@@ -8,14 +8,18 @@ import { StatLine } from './StatBlock.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import './CreatureBox.css';
 
-/** The words in the box: "Tide crab ×2 – A clicking shore scavenger." and the stat line, a person's from the block they use. */
-export function CreatureWords({ detail, name, count }: { detail: BookDetail | undefined; name: string; count?: string | null }) {
+/**
+ * The words in the box: "Tide crab ×2 – A clicking shore scavenger." and the stat line, a person's from the block they use.
+ * `note`: the words that tell it from another box that reads the same, first after the name (108-3, #2693).
+ */
+export function CreatureWords({ detail, name, count, note }: { detail: BookDetail | undefined; name: string; count?: string | null; note?: string | undefined }) {
   const uses = detail?.uses;
   const said = uses === undefined ? detail?.shown.notes[0] : detail?.kind;
   return (
     <>
       <span>
         <strong>{countedName(name, count)}</strong>
+        {note && <em>{` – ${plainLinks(note)}`}</em>}
         {said && <em>{` – ${plainLinks(said)}`}</em>}
       </span>
       <StatLine figures={(uses === undefined ? detail?.shown : uses?.shown)?.line ?? []} />

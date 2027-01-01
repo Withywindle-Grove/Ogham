@@ -1,5 +1,5 @@
 // Start expedition with who goes, on the real database alone (#2254; migration
-// 20270102001090_town_2254_start_with_who_goes.sql). What each person reads, who goes and who stays, and the Undo are in the
+// 20270102001870_town_2254_start_with_who_goes.sql). What each person reads, who goes and who stays, and the Undo are in the
 // shared scenarios (whoGoes.scenario.ts). Here:
 //   1. one who stays reads none of the party's rows by id, is told nothing live, and is no reader of the party by a hireling;
 //   2. the same request sent twice starts once, two starts at one moment start one, and a request of another campaign

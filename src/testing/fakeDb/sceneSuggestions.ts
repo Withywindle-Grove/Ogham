@@ -1,13 +1,13 @@
 // The stand-in's copy of a player's suggestions (M8 part 2 of the Scene build, #1661; …_m8s_1661_suggestions.sql). Held to
 // the database by src/testing/scenarios/sceneSuggestions.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_player_group from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.scene_caller from 20270102001150_town_2255_known_road.sql
+// mirrors: private.scene_player_group from 20270102001740_town_2245_who_is_where.sql
+// mirrors: private.scene_caller from 20270102001920_town_2255_known_road.sql
 // mirrors: private.suggested_travel from 20261226021550_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261226021550_m8s_1661_suggestions.sql
-// mirrors: public.send_scene_suggestion from 20270102001150_town_2255_known_road.sql
+// mirrors: public.send_scene_suggestion from 20270102001920_town_2255_known_road.sql
 // mirrors: public.pass_on_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.put_away_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.scene_suggestions_now from 20270102001150_town_2255_known_road.sql
+// mirrors: public.scene_suggestions_now from 20270102001920_town_2255_known_road.sql
 // mirrors: private.end_scene_suggestions from 20261226021550_m8s_1661_suggestions.sql
 import { staysBehind, type WhereTables } from './townWhere.ts';
 

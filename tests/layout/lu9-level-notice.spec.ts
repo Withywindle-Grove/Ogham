@@ -47,7 +47,7 @@ for (const size of SIZES) {
     const at = `${size.name} ${size.width}, ${scheme}`;
 
     // Purpose (75-C1, lu-15): "Level 4 waits" opens the gate's book pop-up: a row a need, ticked or empty (the
-    // experience, done, is a way to Experience: ptb-26), Rules › (44 px) on downtime and training, the rule's words and
+    // experience, done, is a way to Experience: ptb-26), an open book (44 px) on downtime and training, the rule's words and
     // page, no Got it and no accent.
     test(`the gate pop-up in an adventure (${at})`, async ({ page }) => {
       const pop = await openNotice(page, size.width, size.height, scheme, 'gated', 'Level 4 waits');
@@ -60,7 +60,7 @@ for (const size of SIZES) {
       await expect(pop.getByRole('button', { name: 'Got it' })).toHaveCount(0);
       expect(await pop.locator('.button-primary').count()).toBe(0);
       await checked(page, `75-C1-gate-${shot(size.width)}-${scheme}`);
-      // Rules › opens the rule over the pop-up, in its own form.
+      // The open book opens the rule over the pop-up, in its own form.
       // eslint-disable-next-line tome/layout-open-tab
       await pop.getByRole('button', { name: 'Rules for training' }).click();
       await expect(page.getByRole('dialog', { name: 'Training' })).toBeVisible();

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Chip } from './parts.tsx';
+import { ButtonRow } from './ButtonRow.tsx';
+import { SectionHeading } from './SectionHeading.tsx';
 import './packList.css';
 
 // The parts of a list of packs (06 Components: Rules library list, Pack row; ruling lr-1 … lr-3, 2026-11-02),
@@ -87,8 +88,8 @@ export function PackRow({
   );
 }
 
-/** The kind filter (lr-1): All and one chip per kind present, each with its count. Hidden with one kind or none. */
-export function KindChips<K extends string>({
+/** The kind filter (lr-1): All and one part per kind present, each with its count, in one joined pill. Hidden with one kind or none. */
+export function KindPill<K extends string>({
   kinds,
   total,
   selected,
@@ -100,32 +101,23 @@ export function KindChips<K extends string>({
   onSelect: (kind: K | 'all') => void;
 }) {
   if (kinds.length < 2) return null;
+  const options = [{ value: 'all' as K | 'all', label: `All: ${total}` }, ...kinds.map(({ kind, title, count }) => ({ value: kind as K | 'all', label: `${title}: ${count}` }))];
   return (
-    <div className="kind-chips" role="group" aria-label="Show">
-      <Chip pressed={selected === 'all'} onClick={() => onSelect('all')}>
-        All: {total}
-      </Chip>
-      {kinds.map((kind) => (
-        <Chip key={kind.kind} pressed={selected === kind.kind} onClick={() => onSelect(kind.kind)}>
-          {kind.title}: {kind.count}
-        </Chip>
-      ))}
+    <div className="kind-pill">
+      <ButtonRow label="Show" options={options} value={selected} onChange={onSelect} />
     </div>
   );
 }
 
-/** One kind's packs under its heading, "Setting rules · 2"; `note` adds how the kind is picked (set-up, lr-5). */
+/** One kind's packs on one raised tile under its heading, "Setting rules: 2"; `note` adds how the kind is picked (set-up, lr-5). */
 export function KindGroup({ title, count, note, children }: { title: string; count: number; note?: string; children: ReactNode }) {
   return (
     <section className="kind-group" aria-label={title}>
-      <h2 className="kind-group__title">
-        {title}
-        <span className="kind-group__count">
-          : {count}
-          {note && `, ${note}`}
-        </span>
-      </h2>
-      <ul className="kind-group__list">{children}</ul>
+      <SectionHeading level={2}>
+        {title}: {count}
+        {note && <span className="kind-group__note">, {note}</span>}
+      </SectionHeading>
+      <ul className="kind-group__list tile-surface">{children}</ul>
     </section>
   );
 }

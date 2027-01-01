@@ -17,6 +17,8 @@ import {
   firstSpellsHint,
   firstSpellsPlan,
   firstSpellsProblem,
+  rollCount,
+  rollLine,
   rollRows,
   rollTableIds,
   rowAlreadyYours,
@@ -610,14 +612,21 @@ describe('a class whose later powers are on its roll table', () => {
     expect(tapProblem(plan, later, 'roll', Object.values(rolledOn(plan, 'Mire grip'))[0]!)).toBe('Already yours: roll again.');
   });
 
+  // Purpose (#2457): level up says the roll alone, with a die, with more than one roll, and with no die in the pack;
+  // creation keeps the whole line.
+  it('says the roll alone at level up, and the whole line in creation', () => {
+    expect([rollCount('d6'), rollCount('d6', 2), rollCount(undefined), rollCount('')]).toEqual(['Roll d6', 'Roll d6 2 times', 'Roll on the table', 'Roll on the table']);
+    expect([rollLine('d6'), rollLine('d6', 2), rollLine(undefined)]).toEqual(['Roll d6, then tap the row.', 'Roll d6 2 times, then tap each row.', 'Roll the dice, then tap the row.']);
+  });
+
   // Purpose (#2404; 106-7; #2402): two powers rolled at one level: too early, the answer is the line over the table, for
   // the rolls left; a power held from an earlier level is refused even when both are tapped, a third tap says what to do
   // with no word of picking, and with both rolled nothing is left.
   it('says to roll, for each roll left, at level up', () => {
     const full = firstSpellsPlan(caller(), 3, setting)!;
     const plan = { ...full, rolls: [], cantrips: { ...full.cantrips!, count: 2 }, rollAgain: { table: knownOnTable(full)!, held: ['damp-wick'] } };
-    expect(firstSpellsProblem(plan, NO_PICKS)).toMatch(/^Roll d\d+ 2 times, then tap each row\.$/);
-    expect(firstSpellsProblem(plan, tapped(NO_PICKS, 'cantrips', 'mire-grip'))).toMatch(/^Roll d\d+, then tap the row\.$/);
+    expect(firstSpellsProblem(plan, NO_PICKS)).toMatch(/^Roll d\d+ 2 times$/);
+    expect(firstSpellsProblem(plan, tapped(NO_PICKS, 'cantrips', 'mire-grip'))).toMatch(/^Roll d\d+$/);
     expect(tapProblem(plan, NO_PICKS, 'cantrips', 'damp-wick')).toBe('Already yours: roll again.');
     const both = tapped(tapped(NO_PICKS, 'cantrips', 'mire-grip'), 'cantrips', 'glimmer');
     expect(tapProblem(plan, both, 'cantrips', 'damp-wick')).toBe('Already yours: roll again.');

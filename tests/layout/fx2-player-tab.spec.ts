@@ -10,7 +10,7 @@
 //      width (mpd-3; the phone's own box went, 99-Q2).
 //   4. 72-A4: a save's pop-up lists the base and each modifier on its own line, with the number it gives.
 //   5. 72-E1: a bonus the clock ends says its time left under the bar, "Bark hide, 6 turns left", and from an hour up
-//      "2 hours left"; a +999 bonus with a 48-letter source stays inside the screen.
+//      "2 hours left"; a +999 temporary with a 48-letter source stays inside the screen.
 //   6. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -87,7 +87,7 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/72-A4-save-pop-${size.name}-${scheme}.png` });
     });
 
-    test(`72-E1: a bonus the clock ends says its time left; a +999 bonus stays inside (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`72-E1: a bonus the clock ends says its time left; a +999 temporary stays inside (${size.name}, ${scheme})`, async ({ page }) => {
       await openPage(page, '/layout.html?as=player&new=player&p1=bonushptimed', /The Storm Lantern Road/, size, scheme);
       const vitals = page.getByRole('region', { name: 'Vitals' });
       await expect(vitals.getByText('Bark hide, 6 turns left')).toBeVisible();
@@ -96,7 +96,7 @@ for (const size of SIZES) {
       await openPage(page, '/layout.html?as=player&new=player&p1=bonushphours', /The Storm Lantern Road/, size, scheme);
       await expect(page.getByRole('region', { name: 'Vitals' }).getByText('Bark hide, 2 hours left')).toBeVisible();
       await openPage(page, '/layout.html?as=player&new=player&p1=bonushp999', /The Storm Lantern Road/, size, scheme);
-      await expect(page.getByRole('region', { name: 'Vitals' }).getByText('+999 bonus')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Vitals' }).getByText('+999 temporary')).toBeVisible();
       const spill = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(spill).toBeLessThanOrEqual(0);
       expect(await layoutProblems(page)).toEqual([]);

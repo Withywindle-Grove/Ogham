@@ -1,14 +1,14 @@
 // The stand-in's copy of a shared room at an inn (#2270; …_town_2270_share_room.sql): who shares, the two commands, what
 // ends a share unasked, and what an Undo does to one. The room itself is townInn.ts's. Held to the database by
 // townShare.scenario.ts and townShareHidden.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.room_sharers from 20270102000550_town_2270_share_room.sql
-// mirrors: private.room_has_bed from 20270102000550_town_2270_share_room.sql
-// mirrors: private.end_share_of from 20270102000550_town_2270_share_room.sql
-// mirrors: private.end_undone_reopens from 20270102000550_town_2270_share_room.sql
-// mirrors: private.town_room_share_rules from 20270102001260_town_middle_repairs.sql
-// mirrors: private.log_audience_town_room_shares from 20270102000550_town_2270_share_room.sql
-// mirrors: public.share_town_room from 20270102000550_town_2270_share_room.sql
-// mirrors: public.leave_town_room from 20270102000550_town_2270_share_room.sql
+// mirrors: private.room_sharers from 20270102001830_town_2270_share_room.sql
+// mirrors: private.room_has_bed from 20270102001830_town_2270_share_room.sql
+// mirrors: private.end_share_of from 20270102001830_town_2270_share_room.sql
+// mirrors: private.end_undone_reopens from 20270102001830_town_2270_share_room.sql
+// mirrors: private.town_room_share_rules from 20270102001990_town_middle_repairs.sql
+// mirrors: private.log_audience_town_room_shares from 20270102001830_town_2270_share_room.sql
+// mirrors: public.share_town_room from 20270102001830_town_2270_share_room.sql
+// mirrors: public.leave_town_room from 20270102001830_town_2270_share_room.sql
 import { settlementReadable } from './townWhere.ts';
 
 type Row = Record<string, unknown>;

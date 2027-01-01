@@ -96,7 +96,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a thing that was told, left at a service and collected, and is then hidden again: no line of the log of its leaving or its return says the name to a player; the GM reads them',
-    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await atTheMender(ctx, { crown: 3 });
       const glass = await boughtThing(ctx, 'playerA', await askFor(ctx, m, 'An odd glass'));

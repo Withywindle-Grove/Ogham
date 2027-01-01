@@ -452,7 +452,7 @@ test.describe('score tiles with long names on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test('a short name beside the stepper; a long one on its own line, never broken inside a word', async ({ page }) => {
     await page.goto('/gallery.html?theme=light');
-    const SCORES = 'Scores (B, final draft 1): untouched tiles at the average with the line; three touched; a long name, 0 and 999';
+    const SCORES = 'Scores (B, final draft 1): untouched tiles at the average; three touched; a long name, 0 and 999';
     const ADJUST = 'Adjust scores (B, final draft 1): the lead; the prime tagged with + only; others with − only; at the floor no −; under it the sign; a traded tile says what it was (Design on #555)';
     const TWO = "Adjust scores (B), two primes: the pack's line in the lead; both primes with +; neither says which sets the experience (the pack's line does); 999";
     const tile = (specimen: string, name: string) =>

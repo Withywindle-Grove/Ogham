@@ -1,5 +1,5 @@
 // A character buys a thing in a shop of a town (#2259; docs/specs/town.md, TWN7 and TWN8; L7, L8 and L15;
-// supabase/migrations/20270102000480_town_2259_buy.sql). Data and logic only: the screen comes in its own thread.
+// supabase/migrations/20270102001770_town_2259_buy.sql). Data and logic only: the screen comes in its own thread.
 //   * The database works the price and the stock out again and pays with any coins the character has, with change. It
 //     takes the coins and puts the thing in the pack in one step, or changes nothing.
 //   * A price or a stock that is another than the buyer saw, and too little coin, are answers, not faults: the screen

@@ -156,6 +156,8 @@ describe('the tiles over the place’s card (1; 97-P1)', () => {
     await gotIt(PARTY_HOOK);
     await tile('Level 4 is ready');
     expect(titles()).toEqual([`A call to adventure, for ${P1_CHARACTER}`, PARTY_HOOK, 'Level 4 is ready']);
+    // Two that stand together are a list: neither Got it has the main color (std-26, #2457).
+    for (const name of [`A call to adventure, for ${P1_CHARACTER}`, PARTY_HOOK]) expect((await gotIt(name)).className).toContain('button-secondary');
     const party = within(await tile(PARTY_HOOK));
     expect(party.getByText('A bounty on the Bog lurker.')).toBeTruthy();
     expect(party.getByText('Ten silver a head')).toBeTruthy();
@@ -180,6 +182,9 @@ describe('read or put away, it is gone (2; 97-P23, #2372)', () => {
   it('Got it takes the notice away for good, and the call stays in Quest', async () => {
     const sent = await send('bounty', 'A bounty on the Bog lurker.');
     const user = await openScene();
+    // The one tile's Got it has the main color, alone on the page (std-26, #2457).
+    await gotIt(PARTY_HOOK);
+    expect([...document.querySelectorAll('.players-page :is(.button-primary, .raised-tile--accent)')].map((b) => b.textContent)).toEqual(['Got it']);
     await user.click(await gotIt(PARTY_HOOK));
     await waitFor(() => expect(titles()).toEqual([]));
     expect(await screen.findByText('Kept in the Quest sheet')).toBeTruthy();

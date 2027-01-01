@@ -15,7 +15,7 @@ import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioCon
 import type { Row } from './sceneBuilder.ts';
 import { inTheMarket, type Market } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001500_town_2421_weather.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2421-weather.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002070_town_2421_weather.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2421-weather.test.ts' });
 const HOUR = 3600;
 const NOT_DUE = "That isn't the weather that's due. Enter today's.";
 const FIRST = "Someone entered the weather first. It's on the card now.";

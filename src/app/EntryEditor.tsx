@@ -266,7 +266,7 @@ export function EntryEditor({
 
   return (
     <form className="entry-editor" onSubmit={(event) => void save(event)} noValidate aria-label={entry ? `Edit ${entry.name}` : `New ${word}`}>
-      <h3 className="fields__title">{entry ? `Edit ${entry.name}` : `New ${word}`}</h3>
+      <h3>{entry ? `Edit ${entry.name}` : `New ${word}`}</h3>
       {kept.length > 0 && <p className="entry-editor__hint">Kept as it is (not in this form yet): {kept.join(', ')}.</p>}
       {fieldsOf(kind, data).map(input)}
       {problems.length > 0 && (

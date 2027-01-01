@@ -1,5 +1,5 @@
 // The town as a player knows it, from two parts of the players' reads (#2247; docs/specs/town.md, "What each player may
-// read"; supabase/migrations/20270102000270_town_2247_players_read.sql): `town`, where the reader's own characters are, which
+// read"; supabase/migrations/20270102001750_town_2247_players_read.sql): `town`, where the reader's own characters are, which
 // each change sends; and `town_known`, the lists of the town, which only the larger reads send. The database decides what is
 // sent: a place with nothing open to the reader has no id here, and nothing says that more exists. The open words of both
 // parts are among the Scene's own (`PlayersScene.bookRows`), by the same place's id.

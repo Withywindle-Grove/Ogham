@@ -158,8 +158,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(pill.locator('output')).toHaveText('13:00');
         await expect(page.getByText('1 hour at least.')).toBeVisible();
         await checked(page, `2424-an-hour-at-least-${at}`);
-        // The first tap only closes the reason.
-        for (let tap = 0; tap < 9; tap += 1) await sheet.getByRole('button', { name: 'More hours of rest' }).click();
+        // The first tap closes the reason and adds its hour too (#2755).
+        for (let tap = 0; tap < 8; tap += 1) await sheet.getByRole('button', { name: 'More hours of rest' }).click();
         await expect(pill.locator('output')).toHaveText('21:00');
         await rest.click();
         const tile = page.getByRole('group', { name: 'Party rests until 21:00' });
@@ -168,6 +168,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `2424-notice-${at}`);
         // The bottom row holds both since #2357: Rules, Next turn and the way on (here Set place).
         const inactive = [page.getByRole('button', { name: 'Next turn' }), page.getByRole('button', { name: 'Set place' })];
+        // Its icon loses the amber of time with the rest of its look (#2455).
+        await expect(inactive[0]!.locator('svg').first()).toHaveCSS('color', await colour(page, '--muted'));
         for (const one of inactive) {
           await expect(one).toHaveAttribute('aria-disabled', 'true');
           await expect(one).toHaveAccessibleDescription('End the night first.');
@@ -204,7 +206,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.getByRole('button', { name: /^End expedition/ }).click({ force: true });
         await expect(page.getByText('Group 2 rests until 05:00. End the night there first, or put it away.')).toBeVisible();
         await checked(page, `2424-others-${at}`);
-        // The first tap only closes the words.
+        // Escape closes the words.
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: /^Camp/ }).click();
@@ -224,7 +226,15 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.getByRole('button', { name: 'Time options' }).click();
         const panel = page.locator('.more-menu__panel');
         const rows = await allOf(panel.getByRole('button'), { atLeast: 8 });
-        const [muted, ink, accent] = [await colour(page, '--muted'), await colour(page, '--ink'), await colour(page, '--accent')];
+        const [muted, ink] = [await colour(page, '--muted'), await colour(page, '--ink')];
+        // The colours of meaning (std-37, #2455): people plum, time amber, the land coral, End session muted.
+        const [people, time, land] = [await colour(page, '--sky-plum'), await colour(page, '--sky-amber'), await colour(page, '--sky-coral')];
+        const meant: [RegExp, string][] = [
+          [/^End session/, muted],
+          [/^(Grant XP|Hooks and rumours)/, people],
+          [/^(Advance time|Timers)/, time],
+          [/^Exploration/, land],
+        ];
         const held: string[] = [];
         for (const row of rows) {
           const off = (await row.getAttribute('aria-disabled')) === 'true';
@@ -235,7 +245,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
             await expect(row).toHaveCSS('border-top-width', '0px');
           }
           await expect(row).toHaveCSS('color', off ? muted : ink);
-          await expect(row.locator('.more-menu__symbol')).toHaveCSS('color', off ? muted : accent);
+          const words = (await row.innerText()).trim();
+          await expect(row.locator('.more-menu__symbol'), words).toHaveCSS('color', off ? muted : (meant.find(([row]) => row.test(words))?.[1] ?? `no colour named for ${words}`));
           await expect(row.locator('.more-menu__symbol')).toHaveCSS('opacity', off ? '0.45' : '1');
           expect((await box(row)).height).toBeGreaterThanOrEqual(44);
         }

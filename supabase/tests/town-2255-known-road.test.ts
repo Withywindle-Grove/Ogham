@@ -1,5 +1,5 @@
 // Fast travel and a player's suggestion of a place, on the real database alone (#2255; migration
-// 20270102001150_town_2255_known_road.sql). What each person reads, the dawns on the road, the arrival and the Undo are in
+// 20270102001920_town_2255_known_road.sql). What each person reads, the dawns on the road, the arrival and the Undo are in
 // the shared scenarios (knownRoad.scenario.ts, townSuggest.scenario.ts). Here:
 //   1. the same request sent twice moves the clock once; two starts at one moment leave one expedition and one move of the
 //      clock; a request of another campaign answers nothing;

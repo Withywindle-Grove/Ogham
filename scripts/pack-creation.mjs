@@ -14,6 +14,8 @@ const isDice = (value) => isText(value) && /^\d*d\d+(?:\s*[+−-]\s*\d+)?$/.test
 const list = (values) => values.join(', ');
 const entriesOf = (file, part) => (Array.isArray(file[part]) ? file[part].filter(isObject) : []);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
+/** Every trait-list entry, each with where it sits. */
+const traitEntriesOf = (file) => entriesOf(file, 'traitLists').flatMap((t) => entriesOf(t, 'entries').map((entry) => [`traitLists: "${label(t)}", "${label(entry)}"`, entry]));
 const idsOf = (file, part) => new Set(entriesOf(file, part).map((e) => e.id).filter(isText));
 
 /** Whether the pack names other packs it needs: then an id this file doesn't have may be one of theirs. */
@@ -405,24 +407,26 @@ function saveKeys(file) {
 
 /**
  * `skillTargets` (07 Races, classes; #2101, #2532): a race's a number, or {value, when}; a class's {value, when} alone,
- * as its number for every time is its `skills.byLevel`, or the skill's `fill.classes`.
+ * as its number for every time is its `skills.byLevel`, or the skill's `fill.classes`; a trait-list entry's as a race's (#2662).
  */
 function skillTargetNotes(file) {
   const notes = [];
-  for (const [list, plain] of [['races', true], ['classes', false]]) {
-    for (const entry of entriesOf(file, list)) {
-      if (entry.skillTargets === undefined) continue;
-      const where = `${list}: "${label(entry)}"`;
-      if (!isObject(entry.skillTargets)) {
-        notes.push(`${where}: skillTargets should be { <skill id>: ${plain ? 'a number, or ' : ''}{ value, when } }.`);
-        continue;
-      }
-      for (const [id, target] of Object.entries(entry.skillTargets)) {
-        if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
-        if (isWhole(target) && plain) continue;
-        if (isWhole(target)) notes.push(`${where}: skillTargets "${id}" is a plain number, which the app doesn't read on a class; write it in the class's skills.byLevel or the skill's fill.classes.`);
-        else notes.push(`${where}: skillTargets "${id}" should be ${plain ? 'a whole number, or ' : ''}{ value: a whole number, when: "the situation" }.`);
-      }
+  const owners = [
+    ...entriesOf(file, 'races').map((entry) => [`races: "${label(entry)}"`, entry, true]),
+    ...entriesOf(file, 'classes').map((entry) => [`classes: "${label(entry)}"`, entry, false]),
+    ...traitEntriesOf(file).map(([where, entry]) => [where, entry, true]),
+  ];
+  for (const [where, entry, plain] of owners) {
+    if (entry.skillTargets === undefined) continue;
+    if (!isObject(entry.skillTargets)) {
+      notes.push(`${where}: skillTargets should be { <skill id>: ${plain ? 'a number, or ' : ''}{ value, when } }.`);
+      continue;
+    }
+    for (const [id, target] of Object.entries(entry.skillTargets)) {
+      if (isObject(target) && isWhole(target.value) && isText(target.when)) continue;
+      if (isWhole(target) && plain) continue;
+      if (isWhole(target)) notes.push(`${where}: skillTargets "${id}" is a plain number, which the app doesn't read on a class; write it in the class's skills.byLevel or the skill's fill.classes.`);
+      else notes.push(`${where}: skillTargets "${id}" should be ${plain ? 'a whole number, or ' : ''}{ value: a whole number, when: "the situation" }.`);
     }
   }
   return notes;
@@ -543,9 +547,7 @@ function bonusNotes(file) {
     if (entry.retainerLoyaltyBonus !== undefined && !isWhole(entry.retainerLoyaltyBonus)) notes.push(`${where}: retainerLoyaltyBonus should be a whole number; the app doesn't read it.`);
   };
   for (const race of entriesOf(file, 'races')) wholeFields(`races: "${label(race)}"`, race);
-  for (const traitList of entriesOf(file, 'traitLists')) {
-    for (const entry of (Array.isArray(traitList.entries) ? traitList.entries : []).filter(isObject)) wholeFields(`traitLists: "${label(traitList)}", "${label(entry)}"`, entry);
-  }
+  for (const [where, entry] of traitEntriesOf(file)) wholeFields(where, entry);
   return notes;
 }
 
@@ -616,6 +618,7 @@ export function creationCounts(file) {
   const atTimes = (e) => isObject(e.skillTargets) && Object.values(e.skillTargets).some(isObject);
   add('races with a skill target in a situation', races.filter(atTimes).length);
   add('classes with a skill target in a situation', entriesOf(file, 'classes').filter(atTimes).length);
+  add('trait-list entries with a skill target', traitEntriesOf(file).filter(([, e]) => isObject(e.skillTargets)).length);
   add('abilities tagged disadvantage', abilities.filter((a) => a.kind === 'disadvantage').length);
   add('sheet fields with fill', entriesOf(file, 'fieldTemplates').flatMap((t) => (Array.isArray(t.fields) ? t.fields.filter(isObject) : [])).filter((f) => f.fill !== undefined).length);
   return counts;

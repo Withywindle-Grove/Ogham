@@ -93,12 +93,13 @@ describe("the hoard behind its piece, with how many of each (p2p-28, b15f-1; HM2
     expect(rows.map((r) => [r.text, r.qty])).toEqual([['Cups', 1], ['Jars', 1], ['Pots', 999], ['Pans', 1]]);
   });
 
-  // Purpose: what a send carries: each thing as many as its qty, the magic item by its plain words, never its real name.
-  it('sends each thing at its qty, the magic item under its plain name', () => {
+  // Purpose: what a send carries: each thing as many as its qty, a listed item with the book's words as its look (#2285),
+  // the magic item by its plain words, never its real name.
+  it('sends each thing at its qty, a listed item with its look, the magic item under its plain name', () => {
     const rows = hoardRows({ kind: 'treasure', text: WORDS, lead: 'Strongbox' }, WRECK, COINS, ITEMS).rows;
     const sent = sendOf(rows, new Map([['moon-opal', 'lib-opal']]));
     expect(sent.things).toEqual([
-      { libraryEntryId: 'lib-opal', qty: 2 },
+      { libraryEntryId: 'lib-opal', look: 'Moon opals', qty: 2 },
       { name: 'Swords', qty: 4 },
       { name: 'Daggers', qty: 5 },
       { name: 'Hooded lantern', qty: 1 },

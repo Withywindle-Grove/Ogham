@@ -11,6 +11,7 @@ import { TILE_KIND_ICON } from '../ui/BookTile.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { NO_STAT_LINE } from './BookDetail.tsx';
+import type { SheetHeld } from './bookStanding.ts';
 import type { EntryWords } from './entryWords.ts';
 import { PictureFailed } from './PlaceCard.tsx';
 import { StatBlock } from './StatBlock.tsx';
@@ -23,19 +24,12 @@ const PERSON_ICON = TILE_KIND_ICON.person;
 type Explain = (title: string, why: string, button?: Element | null) => void;
 
 /** Where the sheet stands: whose campaign, the group on the page, and what says why nothing here can be done. */
-export interface EntrySheetAt {
+export interface EntrySheetAt extends SheetHeld {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   group: number;
   explain: Explain;
-  /** Reading ahead: the buttons say that the party isn't here. Null: they work. */
-  held: ((button: Element | null) => void) | null;
-  /**
-   * The closed eye's own: as `held`, and between expeditions, when nothing new is shown to players (town-rest, story 50).
-   * A picture they still see has its eye open, and its tap hides it.
-   */
-  eyeHeld: ((button: Element | null) => void) | null;
   /**
    * A person's sheet in a town (#2246; M36): their icon and name as its title, the picture beside the words, and a slot
    * beside the ✕ for the eye of their row on the page: called with the slot as the sheet opens, and with null as it goes.

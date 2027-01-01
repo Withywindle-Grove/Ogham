@@ -43,12 +43,18 @@ function pop(props: Partial<Parameters<typeof TableRollPopUp>[0]> = {}) {
 }
 
 describe('"Roll…"\'s pop-up (sf-5)', () => {
-  // Purpose: a tap on a row is the answer at once, recorded once with the row's own range (never a number nobody
-  // entered); the X closes it with nothing recorded.
+  // Purpose (#2457): a table whose pack names no die says "Roll on the table", as the app says it elsewhere.
+  it('says to roll on the table when it names no die', () => {
+    pop({ table: { ...harbour, die: null } });
+    expect(screen.getByRole('dialog').querySelector('.roll-row')?.textContent).toBe('Roll on the table');
+  });
+
+  // Purpose: the line over the table says the roll alone, "Roll d20" (#2457); a tap on a row is the answer at once,
+  // recorded once with the row's own range (never a number nobody entered); the X closes it with nothing recorded.
   it('takes a tapped row as the answer, and the X records nothing', () => {
     const { onRow, onClose } = pop();
     const dialog = screen.getByRole('dialog', { name: 'Encounters in the harbour' });
-    expect(dialog.textContent).toContain('Roll d20, then tap the row.');
+    expect(dialog.querySelector('.roll-row')?.textContent).toBe('Roll d20');
     fireEvent.click(screen.getByRole('radio', { name: /Gulls mob the boat/ }));
     expect(onRow).toHaveBeenCalledOnce();
     expect(onRow.mock.calls[0]![0].roll).toBe('9–14');

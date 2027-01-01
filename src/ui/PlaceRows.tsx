@@ -1,6 +1,6 @@
 // The map key's rows (scene-build SB5, #1676; page 97, 97-G35, 97-G36, 97-G38, 97-H8, approved 2026-12-21; the phone by
 // Claude): the map number in a disc, the place's name, and "Party here" on the row the party is at. One look for the
-// map's key (words only) and for the Areas and Locations sheets, whose rows are taps. Pure: the caller gives the order.
+// map's key and for the Areas and Locations sheets, whose rows are taps (the key's too: #2387, mbm-1). Pure: the caller gives the order.
 import type { ReactNode } from 'react';
 import { Icon } from './icons.tsx';
 import './PlaceRows.css';
@@ -13,7 +13,7 @@ export function PlaceRows({ inside = false, children }: { inside?: boolean; chil
 }
 
 /**
- * One place. Without `onOpen`, words alone (the map's key). `open` (the row holds places): its arrow points down while
+ * One place. Without `onOpen`, words alone. `open` (the row holds places): its arrow points down while
  * they show in `children`, under it; the party's row says "Party here" where the arrow would be. A place with no number
  * keeps the disc's room, so the names stand in one line. `end`: a control at the row's end (the GM's map: the room's eye);
  * with `onOpen` too, the tap is the rest of the row, beside it.

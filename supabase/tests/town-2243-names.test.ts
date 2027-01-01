@@ -1,4 +1,4 @@
-// The names of a town, on the real database alone (#2243; migration 20270102000090_town_2243_names.sql). What a player reads
+// The names of a town, on the real database alone (#2243; migration 20270102001710_town_2243_names.sql). What a player reads
 // before and after each eye is in the shared scenarios (townNames.scenario.ts, townNamesRules.scenario.ts). Here:
 //   1. a campaign from before keeps what the GM had shown, and nothing that was hidden opens (the migration's own
 //      statements, replayed on a copy of the places);
@@ -18,7 +18,7 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { BUCKET, buildWorld, must, tearDownWorld, type World } from './world.ts';
 
-const MIGRATION = Object.values(import.meta.glob<string>('../migrations/20270102000090_town_2243_names.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
+const MIGRATION = Object.values(import.meta.glob<string>('../migrations/20270102001710_town_2243_names.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
 
 let world: World;
 let ctx: ScenarioContext;

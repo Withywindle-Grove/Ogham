@@ -1,12 +1,13 @@
 // The book of the place a page shows: what is read of it, and what a tap on it opens (#2303; it stood in GmPlacePage.tsx).
 // The page keeps the drawing. The GM's place page uses it; a town's page (#2246) uses the same, and copies nothing.
-//   * `Standing` says where the reader stands, and `refusedAt` what is refused there: the one place that says it (placeBookDeeds.ts).
+//   * Where the reader stands, and what is refused there: bookStanding.ts.
 //   * `usePlaceReads` reads the entry of the party's place, its tables, the chain of places above the card's own place, and
 //     the place read ahead.
 //   * `useBookTaps` opens what a box, a row or a table of the book names, and holds the sheets it opened.
 import { useEffect, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { BookTap } from '../modules/expedition/bookRows.ts';
 import { readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -19,21 +20,23 @@ import type { ReadTable } from '../modules/expedition/tables.ts';
 import type { BookLinks } from '../ui/bookLinks.ts';
 import { useBookGiving, type BookGiving, type GoneLog } from './bookGiving.tsx';
 import { useBookDetail } from './bookItemTap.tsx';
+import { useBookRequests } from './bookRequests.tsx';
 import { useRulesEpoch } from './campaignSetting.ts';
+import { NOT_HERE, refusedAt, sheetHeld, type BookDeed, type Refusal, type Standing } from './bookStanding.ts';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
 import { entryWordsOf, type EntryWords } from './entryWords.ts';
 import { useBookLinks } from './bookLinkTaps.ts';
+import type { SharedCalls } from './CallsToAdventure.tsx';
+import { FreeGiveSheets, useFreeGive } from './freeGive.tsx';
+import type { HeldThingAt } from './HeldItemSheet.tsx';
 import type { useHoards } from './HoardSheet.tsx';
 import type { useMeetAtPlace } from './MeetAtPlace.tsx';
-import { personIdOf, type HeldThingAt, type usePersonThings } from './PersonSheet.tsx';
+import { personIdOf, type usePersonThings } from './PersonSheet.tsx';
 import type { BookEntry } from './PlaceBook.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { entryToMeet, foesToMeet, type Meetable } from './placeMeet.ts';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
-import { NOT_HERE, refusedAt, type BookDeed, type Refusal, type Standing } from './placeBookDeeds.ts';
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
-
-export * from './placeBookDeeds.ts';
 
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
 const NOT_IN_PACKS = 'That isn’t in your packs.';
@@ -65,15 +68,6 @@ export interface PlaceReads {
   /** Counts the tries, for a page's own reads of the pack; `retry` reads the pack's parts again (#969). */
   tries: number;
   retry: () => void;
-}
-
-/** What a sheet's buttons and its picture's eye say in place of acting where the reader stands; null: they work. */
-export function sheetHeld(standing: Standing, explain: (title: string, why: string, button?: Element | null) => void): Pick<EntrySheetAt, 'held' | 'eyeHeld'> {
-  const heldFor = (deed: BookDeed) => {
-    const no = refusedAt(standing, deed);
-    return no && ((from: Element | null) => explain(no.title, no.why, from));
-  };
-  return { held: heldFor('use'), eyeHeld: heldFor('eye') };
 }
 
 const NO_CHAIN: ChainEntry[] = [];
@@ -180,9 +174,9 @@ export interface BookTaps {
   /** What a link in the card's words opens (#2355), and which it can. */
   links: BookLinks;
   /** What a tap on a box or a row can give (#2383): the card draws its sign. */
-  giving: BookGiving;
-  /** A creature's sheet is open: it holds the accent. */
-  creatureOpen: boolean;
+  giving: BookGiving['tap'];
+  /** A creature's sheet is open, or the details of a thing that nobody holds, with Give: it holds the accent. */
+  holdsAccent: boolean;
   /** What the taps opened; drawn once on the page. */
   sheets: ReactNode;
 }
@@ -204,6 +198,8 @@ export function useBookTaps({
   hoards,
   person,
   meeting,
+  units,
+  calls,
   explain,
   onChanged,
   titled,
@@ -226,9 +222,13 @@ export function useBookTaps({
   linked: { places: readonly PackPlace[] | null; shown: PackPlace | null; onPlace: (place: PackPlace) => void };
   /** The card's own entry. */
   cardData: Record<string, unknown> | null;
-  hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed' | 'hoardGiving' | 'itemGiving'> & { log: GoneLog | null };
-  person: Pick<ReturnType<typeof usePersonThings>, 'open' | 'close' | 'log'>;
+  hoards: Pick<ReturnType<typeof useHoards>, 'itemNamed' | 'hoardNamed' | 'hoardGiving' | 'itemGiving' | 'reread'> & { log: GoneLog | null };
+  person: Pick<ReturnType<typeof usePersonThings>, 'open' | 'close' | 'log' | 'reread'>;
   meeting: Pick<ReturnType<typeof useMeetAtPlace>, 'meet'>;
+  /** The campaign's lengths of time; null until they are read. */
+  units: TimeUnits | null;
+  /** The hooks and the sends, as the page reads them. */
+  calls: SharedCalls;
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
   /** A town's page: a person's sheet has their name as its title, and room for their row's eye (`EntrySheetAt`). */
@@ -275,6 +275,26 @@ export function useBookTaps({
     else if (meetWho(who, from)) close();
   };
 
+  const placeId = place?.id ?? null;
+  const pageLog = person.log ?? hoards.log;
+  const free = useFreeGive({
+    db,
+    user,
+    campaignId,
+    placeId,
+    read,
+    pageLog,
+    refresh: () => {
+      hoards.reread();
+      person.reread();
+      onChanged();
+    },
+  });
+  const giving = useBookGiving({ read, packs, cardData, pieces, placeId, standing, hoards, log: pageLog, freeLog: free.log });
+  const freeThing = free.opened;
+  // As a held thing: only where the party is, on an expedition.
+  const canGiveFree = freeThing !== null && standing.underWay && !refusedAt(standing, 'use') && giving.nobodyHas(freeThing.id, freeThing.home);
+
   /** An item's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
   const detail = useBookDetail(read, { reading: (at) => explain(STILL_READING, '', at), notInPacks: (at) => explain(NOT_IN_PACKS, '', at) });
 
@@ -292,16 +312,22 @@ export function useBookTaps({
     if (place?.pack) setHitting({ placeId: place.id, entryId: chain[0]?.entryId ?? place.pack.entryId, rule });
   };
 
-  /** Treasure still here is given or destroyed from its own sheet (#1674), a thing a person here holds is given from its own words (#2356); any other is read. */
+  /** Treasure still here is given or destroyed from its own sheet (#1674), a thing a person here holds is given from its own words (#2356), and so is one that nobody holds (#2385). */
   const openItem = (id: string, button: Element, home = packs.card) => {
     const open = refusedAt(standing, 'hoard') ? null : hoards.itemNamed(id);
     if (open) return open();
-    const people = cardData && standing.underWay && !refusedAt(standing, 'hoard') ? { pack: packs.party, data: cardData, pieces } : null;
-    detail.readItem(id, button, home, people, (personId, thing) => openEntry('npc', personId, button, undefined, packs.party, thing));
+    const { holder, free: gone } = giving.held(id, home);
+    detail.readItem(
+      id,
+      button,
+      home,
+      gone || standing.coming ? null : holder,
+      (personId, thing) => openEntry('npc', personId, button, undefined, packs.party, thing),
+      (found) => free.open({ id, home, detail: found }),
+    );
   };
-  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
-
-  const giving = useBookGiving({ read, packs, cardData, pieces, placeId: place?.id ?? null, standing, hoards, log: person.log ?? hoards.log });
+  const requests = useBookRequests({ db, user, campaignId, units, standing, read, calls, explain });
+  const links = useBookLinks({ read, card: packs.card, ...linked }, { openEntry, openItem, itemGiving: giving.item, requests, openDetail: detail.open, openTable: (id, at, home) => openRows(id, 'card', at, home) });
 
   const tapBox: BookTaps['tapBox'] = (tap, button) => {
     switch (tap.kind) {
@@ -325,6 +351,8 @@ export function useBookTaps({
   const sheets = (
     <>
       {detail.sheet}
+      {requests.sheet}
+      {freeThing && <FreeGiveSheets {...free.sheet} canGive={canGiveFree} heldKeys={giving.held(freeThing.id, freeThing.home).keys} />}
       {creature && <CreatureSheet words={creature.words} at={sheetAt} onFight={(from) => fight(creature.who, from, () => setCreature(null))} onClose={() => setCreature(null)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaignId} opened={openTable} held={openTable.ahead || standing.coming ? () => say(refusedAt(standing, 'use') ?? NOT_HERE) : null} onFoes={meetFoes} explain={explain} onClose={() => setOpenTable(null)} />}
       {hitting && hitting.placeId === place?.id && !refusedAt(standing, 'hit') && (
@@ -332,5 +360,5 @@ export function useBookTaps({
       )}
     </>
   );
-  return { tapBox, openEntry, openRows, links, giving, creatureOpen: creature !== null, sheets };
+  return { tapBox, openEntry, openRows, links, giving: giving.tap, holdsAccent: creature !== null || canGiveFree, sheets };
 }

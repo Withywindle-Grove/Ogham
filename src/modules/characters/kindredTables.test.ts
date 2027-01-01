@@ -1,7 +1,7 @@
 // A kindred's creation tables, pure (cs-1; kindredTables.ts), and creation.redo taking the trinket with its kindred
 // (redo.ts). Invented snippets; every name and number is invented.
 import { describe, expect, it } from 'vitest';
-import { cleanDetails, detailLines, usualDiceLine, usualOf, detailsEmpty, detailsOf, detailsStepExists, fromLabel, kindredTables, nameColumns, nameFrom, nameTablesOf, physicalOf, rowFor, shortTableName, trinketOf, DETAILS_KEY } from './kindredTables.ts';
+import { cleanDetails, asksRoll, detailLines, detailsCount, usualDiceLines, usualOf, detailsEmpty, detailsOf, detailsStepExists, fromLabel, kindredTables, nameColumns, nameFrom, nameTablesOf, physicalOf, rowFor, shortTableName, trinketOf, DETAILS_KEY } from './kindredTables.ts';
 import { redoRecord } from './redo.ts';
 
 const table = (id: string, rows: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({ packEntryId: id, name: `Moss kin ${id}`, data: { die: 'd4', rows, ...extra } });
@@ -215,11 +215,32 @@ describe('the Body cards (final drafts D)', () => {
   // D4 (dec-10 D, cs-8): the unit is said once, beside the stepper, so the line names the dice alone (a height's dice
   // keep their inches, as its base is in feet); a part with no dice says nothing after "Average".
   it('reads each card’s dice line from the usual', () => {
-    expect(usualDiceLine('age', usualOf(race({ age: { base: 18, dice: '1d6', unit: 'years' } }), 'age')!)).toBe('1d6 + 18');
-    expect(usualDiceLine('height', usualOf(race({ height: { base: 60, dice: '2d6', unit: 'in' } }), 'height')!)).toBe('5 ft + 2d6 in');
-    expect(usualDiceLine('weight', usualOf(race({ weight: { base: 120, dice: '2d6', times: 5, unit: 'lb' } }), 'weight')!)).toBe('2d6 × 5 + 120');
-    expect(usualDiceLine('age', usualOf(race({ age: { base: 30, unit: 'years' } }), 'age')!)).toBe('');
-    expect(usualDiceLine('height', usualOf(race({ height: { variants: [{ label: 'Tall', base: 64, dice: '2d6' }, { label: 'Short', base: 48, dice: '1d6' }], unit: 'in' } }), 'height')!)).toBe('Tall: 5 ft 4 in + 2d6 in; Short: 4 ft + 1d6 in');
+    expect(usualDiceLines('age', usualOf(race({ age: { base: 18, dice: '1d6', unit: 'years' } }), 'age')!)).toEqual(['1d6 + 18']);
+    expect(usualDiceLines('height', usualOf(race({ height: { base: 60, dice: '2d6', unit: 'in' } }), 'height')!)).toEqual(['5 ft + 2d6 in']);
+    expect(usualDiceLines('weight', usualOf(race({ weight: { base: 120, dice: '2d6', times: 5, unit: 'lb' } }), 'weight')!)).toEqual(['2d6 × 5 + 120']);
+    expect(usualDiceLines('age', usualOf(race({ age: { base: 30, unit: 'years' } }), 'age')!)).toEqual([]);
+    // A line for each way the pack gives (page 122).
+    expect(usualDiceLines('height', usualOf(race({ height: { variants: [{ label: 'Tall', base: 64, dice: '2d6' }, { label: 'Short', base: 48, dice: '1d6' }], unit: 'in' } }), 'height')!)).toEqual(['Tall: 5 ft 4 in + 2d6 in', 'Short: 4 ft + 1d6 in']);
+  });
+
+  // Purpose (#2611, lrs-1 to lrs-3): the lifespan stands after the age, starts at its average and is asked for as the
+  // others are; one the book gives in words with no dice is shown, never asked for and never counted.
+  it('asks a lifespan with dice, and only shows one without', () => {
+    const none = kindredTables({ data: {} }, []);
+    const rolled = { data: { age: '18 + 1d6 years', height: '5 ft', lifespan: '80 + 2d20 years', usual: { lifespan: { base: 80, dice: '2d20', unit: 'years' } } } };
+    const body = physicalOf(rolled);
+    expect(body.map((p) => p.label)).toEqual(['Age', 'Lifespan', 'Height']);
+    expect(body[1]!.usual).toMatchObject({ start: 101, step: 1 });
+    expect(asksRoll(body[1]!)).toBe(true);
+    // One left at the average is saved, and the review and the sheet leave it out until it is rolled.
+    const saved = cleanDetails({ tables: {}, lifespan: '101', averaged: ['lifespan'] });
+    expect(detailsOf({ [DETAILS_KEY]: saved })).toEqual(saved);
+    expect(detailLines(saved, none, body)).toEqual([]);
+    expect(detailLines({ tables: {}, lifespan: '96' }, none, body)).toEqual([{ key: 'lifespan', label: 'Lifespan', value: '96 years' }]);
+    const word = physicalOf({ data: { age: '18 + 1d6 years', lifespan: 'Immortal' } });
+    expect(asksRoll(word[1]!)).toBe(false);
+    expect(detailsCount({ tables: {} }, none, word).of).toBe(1);
+    expect(detailsStepExists({ data: { lifespan: 'Immortal' } }, none)).toBe(false);
   });
 
   // Purpose (F-076, FB-2): the average flag survives a save and goes with its value; an age, height or weight left at

@@ -2,15 +2,15 @@
 // …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
-// mirrors: private.book_block from 20270102000320_text_2367_marks_for_players.sql
+// mirrors: private.book_block from 20270102001571_scene_2415_small_arrow_rows.sql
 // mirrors: private.place_row_words from 20270102001390_batch3_old_ids_and_camps.sql
-// mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
+// mirrors: private.put_place_rows_aside from 20270102001572_scene_2388_eyes_ahead.sql
 // The town's rows, open to everyone (#2244), are held to it by townEyes.scenario.ts.
-// mirrors: private.carry_place_rows from 20270102000170_town_2244_eyes.sql
-// mirrors: public.show_place_row from 20270102000170_town_2244_eyes.sql
-// mirrors: public.scene_place_rows from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.place_in_town from 20270102000170_town_2244_eyes.sql
-// mirrors: private.special_line from 20270102000540_town_2264_services.sql
+// mirrors: private.carry_place_rows from 20270102001730_town_2244_eyes.sql
+// mirrors: public.show_place_row from 20270102001730_town_2244_eyes.sql
+// mirrors: public.scene_place_rows from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.place_in_town from 20270102001730_town_2244_eyes.sql
+// mirrors: private.special_line from 20270102001820_town_2264_services.sql
 import { stockItemOf } from '../../modules/library/packShops.ts';
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 import { oldIdsIn } from './library.ts';
@@ -28,6 +28,7 @@ export interface BookRowTables {
   library_entry_secrets: Row[];
   campaign_packs: Row[];
   place_row_shows: Row[];
+  place_rows_ahead: Row[];
 }
 
 /** What decides which visits count for a group at a place. */
@@ -92,7 +93,7 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
   const mark = (words: string) => markedText(words).trim();
   switch (block.kind) {
     case 'p':
-      return { p: mark(block.text) };
+      return { p: mark(block.text), ...(block.sub ? { sub: true } : {}) };
     case 'h':
     case 'source':
     case 'statLine':
@@ -100,7 +101,7 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
     case 'tableRef':
       return { tableRef: say(block.tableId) };
     case 'lead':
-      return { lead: say(block.lead), text: mark(block.text) };
+      return { lead: say(block.lead), text: mark(block.text), ...(block.sub ? { sub: true } : {}), ...(block.asPrinted ? { asPrinted: true } : {}) };
     case 'list':
       return { list: block.items.map(mark), ...(block.numbered ? { numbered: true } : {}) };
     case 'table':
@@ -250,9 +251,10 @@ export const liveShows = (tables: BookRowTables, place: Row, groups: readonly nu
 /** A moment as the stand-in tells it for these rows: the log's newest line number, so a row and a line can be set side by side. */
 export const rowMoment = (seq: number): string => new Date(seq).toISOString();
 
-/** private.put_place_rows_aside: whoever has the group number next may be others. */
+/** private.put_place_rows_aside: whoever has the group number next may be others, so nothing waits for it either (#2388). */
 export function putBookRowsAside(tables: BookRowTables, campaign: unknown, group: number, now: number): void {
   for (const s of tables.place_row_shows) if (s.campaign_id === campaign && Number(s.group_number) === group && live(s)) Object.assign(s, { replaced: true, replaced_at: rowMoment(now) });
+  for (const a of tables.place_rows_ahead) if (a.campaign_id === campaign && a.group_number === group && live(a)) a.replaced = true;
 }
 
 /**
@@ -332,7 +334,7 @@ export function shownBookRows(
  * The open rows of places in a town where the reader's own characters are or were (#2247), beside what
  * public.scene_place_rows gives: not of a place that the group itself visited, nor a row that the group has as its own.
  */
-// mirrors: private.town_rows from 20270102000270_town_2247_players_read.sql
+// mirrors: private.town_rows from 20270102001750_town_2247_players_read.sql
 export function townRows(tables: BookRowTables, campaign: unknown, groups: readonly number[], places: readonly { group: number; place: Row; name: string }[], plain: (words: string) => string): Row[] {
   const shown = tables.place_row_shows.filter((s) => s.campaign_id === campaign && s.shown === true && live(s) && !String(s.row_id).startsWith('service:'));
   const own = (group: number, s: Row) => shown.some((z) => Number(z.group_number) === group && z.place_id === s.place_id && z.row_id === s.row_id && (z.table_row ?? null) === (s.table_row ?? null));

@@ -43,6 +43,7 @@ import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { CREATION_SECRETS } from './hiddenCanaryCreation.ts';
 import { DEEP_FIND, DEEP_SECRETS } from './hiddenCanaryDeep.ts';
 import { checkEvery, LATER_SECRETS, numberMark } from './hiddenCanaryLater.ts';
 import { must, type Person, type World } from './world.ts';
@@ -131,6 +132,8 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
   // 41 and up: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
   ...LATER_SECRETS,
+  // 180 and 181: a character's coin and shopping at creation (hiddenCanaryCreation.ts).
+  ...CREATION_SECRETS,
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
 const FEATHERS = numberMark(37);

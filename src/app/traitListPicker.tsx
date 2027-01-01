@@ -42,7 +42,7 @@ export type TraitListPickerProps = {
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
   chosen: readonly TraitPick[];
-  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107). */
+  /** The picks an earlier level made on the list: a second choice among them is not taken again (#2107), nor an entry of a `distinct` list (#2675). */
   held?: readonly TraitPick[];
   /** An item's name in the setting, for the gear an entry grants. */
   itemName?: (itemId: string) => string | undefined;
@@ -62,7 +62,7 @@ export type TraitListPickerProps = {
    * Decide later, with the picks made so far (pf-16: kept) and the spell rolled under one, as done would hand them out
    * (the look-back review of #663: a roll handed back as none took the saved one off); left out when the list is required.
    */
-  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
+  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void | Promise<void>;
   /**
    * The setting's entries, so a table a spell's notes name by id (`tableRef`) draws in the spell's entry (a power's
    * spell, a rolled spell), from the spell's own pack first (ruling C on ⚑ #623, #706; pp-9). Left out, nothing.
@@ -114,9 +114,10 @@ export function useTraitListPicker({
   const [busy, setBusy] = useState(false);
   const tap = (entryId: string) => {
     const again = !!list.entries.find((e) => e.id === entryId)?.again;
-    const out = again ? tapRollAgain(given, picks, entryId) : tapTraitPick(list, made, entryId);
-    if ('problem' in out) return refuse(out.problem);
-    setPicks(again ? out.picks : [...asked, ...out.picks]);
+    const out = again ? tapRollAgain(given, picks, entryId) : tapTraitPick(list, made, entryId, held);
+    if ('problem' in out) refuse(out.problem);
+    else setPicks(again ? out.picks : [...asked, ...out.picks]);
+    return !('problem' in out);
   };
   const pickedEntry = rollEntryOf(picks);
   const plan = pickedEntry?.spellRoll ? rollPlan(pickedEntry) : null;
@@ -145,8 +146,16 @@ export function useTraitListPicker({
     const choice = traitChoicesProblem(list, picks, { held });
     if (choice) return refuse(choice);
     setBusy(true);
-    await onDone(picksToKeep(given, picks), rollToSave);
-    setBusy(false);
+    await Promise.resolve(onDone(picksToKeep(given, picks), rollToSave)).finally(() => setBusy(false));
+  }
+
+  async function putOff() {
+    if (busy || !onLater) return;
+    // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
+    const choice = traitChoicesProblem(list, picks, { later: true, held });
+    if (choice) return refuse(choice);
+    setBusy(true);
+    await Promise.resolve(onLater(picksToKeep(given, picks), rollToSave)).finally(() => setBusy(false));
   }
 
   // The open entry: one of the list's, or a spell of the roll ("spell:<id>").
@@ -235,9 +244,9 @@ export function useTraitListPicker({
       picked={takesOf(picks, open.id) > 0}
       {...panelMark(takesOf(picks, open.id))}
       onPick={() => {
-        // Unpick takes one take off (pf-16); Pick is the ✓'s tap.
+        // Unpick takes one take off (pf-16); Pick is the ✓'s tap. Refused, the entry stays open: the words stand at its button.
         if (takesOf(picks, open.id) > 0 && !open.again) setPicks(withoutTake(picks, open.id));
-        else tap(open.id);
+        else if (!tap(open.id)) return;
         setOpened(null);
       }}
       onClose={() => setOpened(null)}
@@ -361,8 +370,11 @@ export function useTraitListPicker({
             withNote
             max={60}
             onAdd={(name, note) => {
-              const out = addTraitOther(list, made, name, note);
-              if ('problem' in out) return refuse(out.problem);
+              const out = addTraitOther(list, made, name, note, held);
+              if ('problem' in out) {
+                refuse(out.problem);
+                return false;
+              }
               setPicks([...asked, ...out.picks]);
             }}
             onEmpty={() => refuse('Type a name first, then tap Add.')}
@@ -375,15 +387,6 @@ export function useTraitListPicker({
     hint,
     busy,
     done: () => void done(),
-    ...(onLater
-      ? {
-          later: () => {
-            // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
-            const choice = traitChoicesProblem(list, picks, { later: true, held });
-            if (choice) return refuse(choice);
-            onLater(picksToKeep(given, picks), rollToSave);
-          },
-        }
-      : {}),
+    ...(onLater ? { later: () => void putOff() } : {}),
   };
 }

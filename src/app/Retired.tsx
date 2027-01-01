@@ -171,7 +171,7 @@ export function RetireCampaign({
   return (
     <div className="retire">
       {confirming ? (
-        <div className="retire__confirm" role="group" aria-label={`Retire ${campaign.name}`}>
+        <div className="retire__confirm tile-surface" role="group" aria-label={`Retire ${campaign.name}`}>
           <p>
             Retire <strong>{campaign.name}</strong>? Everyone can still open it and read everything, but nothing in it can
             change and nobody can join. You can bring it back.
@@ -180,19 +180,20 @@ export function RetireCampaign({
             <ButtonGroup>
               {/* Never disabled (06): a second tap while it saves does nothing. */}
               {/* #1133 R3-42 (Francis, 2026-12-19): Retire takes the Retired mark's lock; Cancel its cross. */}
+              {/* The one that does it stands at the right (std-6; #2509). */}
+              <button type="button" className="button-secondary" onClick={() => !busy && setConfirming(false)}>
+                <Icon name="cancel" size={20} />
+                Cancel
+              </button>
               <button type="button" className="button-secondary" onClick={() => !busy && void retire()}>
                 <StatusIcon name="lock" size={20} />
                 {busy ? 'Retiring…' : 'Retire'}
-              </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => !busy && setConfirming(false)}>
-                <Icon name="cancel" size={20} />
-                Cancel
               </button>
             </ButtonGroup>
           </div>
         </div>
       ) : (
-        <button type="button" className="button-secondary button-secondary--small" onClick={() => setConfirming(true)}>
+        <button type="button" className="button-secondary" onClick={() => setConfirming(true)}>
           Retire campaign
         </button>
       )}

@@ -2,16 +2,16 @@
 // database by townServiceAsks.scenario.ts, townServiceAsksHidden.scenario.ts and townServiceAsksUndo.scenario.ts
 // (src/testing/scenarios/). The rules of its steps are those of an ask to sell (./townSell.ts, `saleUndoRefusal`). The
 // copies, checked by the function-lineage check:
-// mirrors: private.service_ask_for from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.ask_town_service from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.answer_service_ask from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.drop_service_ask from 20270102001400_town_2680_service_asks.sql
-// mirrors: private.service_ask_due from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.pay_service_ask from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.buy_service_ask from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.leave_for_service_ask from 20270102001400_town_2680_service_asks.sql
-// mirrors: private.service_asks_read from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.service_asks_for_gm from 20270102001400_town_2680_service_asks.sql
+// mirrors: private.service_ask_for from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.ask_town_service from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.answer_service_ask from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.drop_service_ask from 20270102002020_town_2680_service_asks.sql
+// mirrors: private.service_ask_due from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.pay_service_ask from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.buy_service_ask from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.leave_for_service_ask from 20270102002020_town_2680_service_asks.sql
+// mirrors: private.service_asks_read from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.service_asks_for_gm from 20270102002020_town_2680_service_asks.sql
 import { isObject } from './inventory.ts';
 import type { LeftParts, townLeftItems } from './townLeftItems.ts';
 import { townRequestReadable } from './townOrders.ts';

@@ -13,6 +13,7 @@
 //   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
 //   9. A word too wide by less than a pixel shrinks the row too, or its last letter falls on a second line.
 //  10. An unavailable tile with a reason keeps its name and its tap, tells a screen reader why, and is never the accent.
+//      Its icon loses its meaning's colour too, so that it is grey as its word is (#2466, #2455).
 //  11. At the least size the row gives up its tiles' whole side padding only for a single word too wide for its room; a
 //      name of several words wraps and stays clear of the tile's edges (#2357).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -87,6 +88,11 @@ describe('the raised tile', () => {
     expect(tile.className).not.toContain('raised-tile--accent');
     fireEvent.click(tile);
     expect(tapped).toHaveBeenCalledOnce();
+  });
+
+  it('unavailable: its icon loses the colour of its meaning', () => {
+    render(<RaisedTile icon={<svg />} tone="time" word="Next turn" unavailable onClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('raised-tile--time-icon');
   });
 
   it('says whether its own tiles show, only where it has some', () => {

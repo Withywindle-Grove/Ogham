@@ -1,5 +1,5 @@
 // Where each character is in a town, and Move on there (#2245; docs/specs/town.md, TWN2;
-// supabase/migrations/20270102000180_town_2245_who_is_where.sql). A move takes no time and asks nobody. The database
+// supabase/migrations/20270102001740_town_2245_who_is_where.sql). A move takes no time and asks nobody. The database
 // decides what is sent: a character at a place that is not named to the reader reads as on the town's own page.
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { LogSentence } from '../../core/events.ts';

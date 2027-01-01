@@ -10,8 +10,8 @@
 // mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
-// mirrors: private.night_members from 20270102001260_town_middle_repairs.sql
-// mirrors: public.end_group_night from 20270102001260_town_middle_repairs.sql
+// mirrors: private.night_members from 20270102001990_town_middle_repairs.sql
+// mirrors: public.end_group_night from 20270102001990_town_middle_repairs.sql
 // mirrors: private.night_result_ok from 20270102000970_scene_2426_spell_risk.sql
 // mirrors: public.end_night from 20270102000970_scene_2426_spell_risk.sql
 // mirrors: private.set_spell_risk from 20270102000970_scene_2426_spell_risk.sql

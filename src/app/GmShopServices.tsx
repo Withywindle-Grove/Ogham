@@ -11,7 +11,7 @@ import { useBookRowEyes, type BookRowEyesAt } from './bookRowEyes.tsx';
 import type { Explain } from './eyeTaps.tsx';
 import { GM_SHOP_WORDS } from './gmShopRows.ts';
 
-export function GmShopServices({ db, user, campaignId, rows, priceOf, placeId, make, explain, offline }: {
+export function GmShopServices({ db, user, campaignId, rows, priceOf, placeId, make, book, explain, offline }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
@@ -20,11 +20,13 @@ export function GmShopServices({ db, user, campaignId, rows, priceOf, placeId, m
   /** The place in the campaign, and what makes it with the first open eye. */
   placeId: string | null;
   make: NonNullable<BookRowEyesAt['make']>;
+  /** The place's entry in its pack. */
+  book: { packId: string; entryId: string };
   explain: Explain;
   /** Says why a tap changes nothing offline. */
   offline: () => boolean;
 }) {
-  const { eyes, failed, retry } = useBookRowEyes({ db, user, campaignId, at: rows.some((row) => row.eye) ? { placeId, make, group: EVERYONE } : null, explain });
+  const { eyes, failed, retry } = useBookRowEyes({ db, user, campaignId, at: rows.some((row) => row.eye) ? { placeId, make, group: EVERYONE } : null, book, explain });
   return (
     <section aria-label={GM_SHOP_WORDS.hiddenServices}>
       <h3 className="label">{GM_SHOP_WORDS.hiddenServices}</h3>

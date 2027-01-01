@@ -260,8 +260,8 @@ describe('Turn the undead on the Magic tab, from Divinity (MGT11)', () => {
 });
 
 describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
-  // Purpose: the pinned row shows the targets, and its name and its Turn open the same pop-up, whose count is in
-  // words on the Player tab (question 6 of the spec); Turn there spends one use, with no roll and no toast.
+  // Purpose: the pinned row shows the targets, and its name and its Turn open the same pop-up, whose count is
+  // marks beside the name, as on the Magic tab (#2689); Turn there spends one use, with no roll and no toast.
   it('shows its targets, and its name and Turn open the same pop-up', async () => {
     const user = await aldo({ pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
     const block = within(await screen.findByRole('list', { name: 'Pinned abilities' }));
@@ -270,7 +270,10 @@ describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
     expect(kindsIn(await popUp())).toHaveLength(5);
     await user.click(within(await popUp()).getByRole('button', { name: 'Close' }));
     await user.click(block.getByRole('button', { name: `Turn ${SEND}` }));
-    expect(within(await popUp()).getByText('2 of 2 left today')).toBeTruthy();
+    const again = await popUp();
+    expect(again.getAttribute('aria-label')).toBe(`${SEND}, 2 of 2 left today`);
+    expect(again.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(2);
+    expect(within(again).queryByText('2 of 2 left today')).toBeNull();
     const random = noRandom();
     await user.click(await turnIn());
     await waitFor(() => expect(spentNow()).toEqual({ [SEND]: 1 }));
@@ -312,17 +315,18 @@ describe('Turn the undead pinned to the Player tab (RC-9; 84-I1; PLT3)', () => {
     expect(list.querySelector('.hand-row__line')!.textContent).toBe('Back each day');
   });
 
-  // Purpose: a use that comes back after a rest says so in the pop-up, not "today"; a turning by Hit Dice allowed once a
-  // turn says that over its numbers, with no mark.
+  // Purpose: a use that comes back after a rest says so under the pop-up's name, not "today", and its marks are beside the
+  // name as on the Magic tab (#2689); a turning by Hit Dice allowed once a turn says that over its numbers, with no mark.
   it.each([
-    ['rest', '2 of 2 left, back each rest', 2],
+    ['rest', 'Back each rest', 2],
     ['turn', 'Twice a turn', 0],
   ])('by Hit Dice with two uses each %s: "%s"', async (per, words, marks) => {
     const user = await aldo({ uses: { count: 2, per }, pins: [{ kind: 'trait', key: SEND }], tab: 'Player' });
     await user.click(within(await screen.findByRole('list', { name: 'Pinned abilities' })).getByText(SEND));
-    const left = (await popUp()).querySelector('.thing-popup__left')!;
-    expect(left.textContent!.trim()).toContain(words);
-    expect(left.querySelectorAll('.embers__ember')).toHaveLength(marks);
+    const sheet = await popUp();
+    expect(sheet.querySelector('.thing-popup__left')!.textContent!.trim()).toBe(words);
+    expect(sheet.querySelectorAll('.dialog__title .embers__ember')).toHaveLength(marks);
+    expect(sheet.querySelectorAll('.embers__ember')).toHaveLength(marks);
   });
 
   it('is not on the Player tab while unpinned', async () => {

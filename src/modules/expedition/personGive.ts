@@ -60,7 +60,7 @@ export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL, from: R
       const of = heldPieces(row);
       const units = taken({ key: row.key, qty: of, of }, take);
       if (!units) continue;
-      things.push(readAt(row.libraryEntryId ? settingThing(row.libraryEntryId, row.bookName ?? null, units.qty) : { name: row.name, qty: units.qty }, row.key, from));
+      things.push(readAt(row.libraryEntryId ? settingThing(row.libraryEntryId, row.bookName ?? null, units.qty, row.look) : { name: row.name, qty: units.qty }, row.key, from));
       sent.push(units);
     }
   }

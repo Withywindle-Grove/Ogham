@@ -2,16 +2,16 @@
 // pick, the day that is due and its payment, and the reads. What a dawn and the way back do is in ./townNights.ts, with the
 // rooms. Held to the database by townLifestyle.scenario.ts, townLifestyleHidden.scenario.ts and townLifestyleUndo.scenario.ts
 // (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.ways_of_living from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.lifestyle_covers from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.lifestyles_now from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.lifestyle_day_due from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.ways_to_read from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.pick_lifestyle from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.pay_lifestyle_day from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.lifestyles_for_players from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.lifestyles_for_gm from 20270102000610_town_2275_lifestyle.sql
-// mirrors: public.lifestyle_days_due from 20270102000610_town_2275_lifestyle.sql
+// mirrors: private.ways_of_living from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.lifestyle_covers from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.lifestyles_now from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.lifestyle_day_due from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.ways_to_read from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.pick_lifestyle from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.pay_lifestyle_day from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.lifestyles_for_players from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.lifestyles_for_gm from 20270102001860_town_2275_lifestyle.sql
+// mirrors: public.lifestyle_days_due from 20270102001860_town_2275_lifestyle.sql
 import { readLifestyles, roomIsFree, type WayOfLiving } from '../../modules/expedition/lifestyles.ts';
 import { campaignChoices } from './entriesInPlay.ts';
 

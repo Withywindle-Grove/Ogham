@@ -87,12 +87,16 @@ describe('the XP tab (97-G20)', () => {
     expect(screen.queryByText(/characters gets/)).toBeNull();
   });
 
-  // Purpose: a dice count opens at its average with the quiet line (dice entry A), which goes once the GM sets it.
-  it('opens a dice count at its average with the quiet line', async () => {
+  // Purpose (std-25, #2457): a dice count opens at its average and nothing on the screen says so; a screen reader hears it
+  // until the GM sets the count. Additional XP has no words under it.
+  it('opens a dice count at its average, said to a screen reader alone until it is set', async () => {
     open({ ask: ask([{ ...lurkers, dice: '1d4' }]) });
-    expect(dialog().getByText('Average of 1d4. Set it to how many.')).toBeTruthy();
+    const count = dialog().getByRole('textbox', { name: 'Defeated Bog lurker' });
+    const said = () => document.getElementById(count.getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(said()).toBe('Starts at the average.');
+    expect(screen.queryByText(/Average of|Set it to how many|clever play/)).toBeNull();
     await userEvent.setup().click(dialog().getByRole('button', { name: 'Raise Defeated Bog lurker' }));
-    expect(screen.queryByText('Average of 1d4. Set it to how many.')).toBeNull();
+    expect(said()).toBeUndefined();
     expect(dialog().getByRole('button', { name: 'Add 105 XP' })).toBeTruthy();
   });
 
@@ -397,7 +401,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     const { user, encounter, resolve } = await answered();
     const clock = structuredClone(world.tables.expeditions);
     await resolve();
-    expect(await dialog().findByText('Average of 1d4. Set it to how many.')).toBeTruthy();
+    expect(await dialog().findByText('Starts at the average.')).toBeTruthy();
     await user.click(dialog().getByRole('button', { name: 'Add 70 XP' }));
     await waitFor(() => expect(world.tables.party_xp_lines).toHaveLength(1));
     expect(world.tables.party_xp_lines[0]).toMatchObject({ source: 'foes', amount: 70, what: 'Bog lurker ×2', from_kind: 'encounter', from_ref: encounter.id, undone: false });
@@ -707,7 +711,7 @@ describe("Resolve encounter on the GM's Scene", () => {
     await resolve();
     await user.click(dialog().getByRole('button', { name: 'Treasure' }));
     await user.click(await dialog().findByRole('button', { name: /^(?!Give).*pearl button/i }));
-    await user.click(within(await screen.findByRole('dialog', { name: /pearl button/i })).getByRole('button', { name: 'Destroy' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /pearl button/i })).getByRole('button', { name: 'Destroy 3' }));
     const undo = await undoOf('Destroyed 3 pearl buttons.')();
     await waitFor(() => expect(dialog().queryByText(/pearl button/i)).toBeNull());
     expect(dialog().getByText(/shell comb/i)).toBeTruthy();
@@ -715,6 +719,27 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
     await user.click(undo);
     expect(await dialog().findByText(/pearl button/i)).toBeTruthy();
+  });
+
+  // Purpose (#2384): how many is picked on the item's own sheet here too: one destroyed leaves the sheet open on the other
+  // two, and Give opens the Give sheet at the number picked.
+  it('destroys and gives the number picked on its sheet', async () => {
+    const { user, resolve } = await answered([{ text: 'Pearl buttons', qty: 3 }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*pearl button/i }));
+    const first = within(await screen.findByRole('dialog', { name: '3 pearl buttons' }));
+    await user.click(first.getByRole('button', { name: 'Lower How many' }));
+    await user.click(first.getByRole('button', { name: 'Lower How many' }));
+    await user.click(first.getByRole('button', { name: 'Destroy 1' }));
+    expect(await screen.findByText('Destroyed 1 pearl buttons.')).toBeTruthy();
+    const rest = within(await screen.findByRole('dialog', { name: '2 pearl buttons' }));
+    expect(rest.getByLabelText<HTMLInputElement>('How many').value).toBe('2');
+    await user.click(rest.getByRole('button', { name: 'Lower How many' }));
+    await user.click(rest.getByRole('button', { name: 'Give 1' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give 1 pearl buttons' }));
+    expect(give.getByLabelText<HTMLInputElement>('How many').value).toBe('1');
+    expect(world.tables.place_units_gone.map((u) => u.qty)).toEqual([1]);
   });
 
   // Purpose (97-G31, #2090): a magic item of the encounter has its rows on its sheet, each with its eye: one shown here is

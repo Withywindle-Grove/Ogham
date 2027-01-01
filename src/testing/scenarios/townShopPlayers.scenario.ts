@@ -12,7 +12,7 @@ import type { Row } from './sceneBuilder.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { CELLAR, everyRead, eye, SMITHY, TOWN, type Market } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2257-prices-and-stock.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001770_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2257-prices-and-stock.test.ts' });
 
 const RULE = 'Tolls on the stilts make every price a fifth higher.';
 const STALL: TownPlaceRef = { key: commonShop('general'), name: 'General goods', group: 'shop' };

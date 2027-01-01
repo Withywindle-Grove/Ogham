@@ -2,12 +2,12 @@
 // line that sells a thing. Their Undo is the common one of payments and of purchases (./payment.ts). Held to the database by
 // townServices.scenario.ts, townServicesHidden.scenario.ts and townServicesUndo.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
-// mirrors: private.town_service_rows from 20270102000540_town_2264_services.sql
-// mirrors: public.town_services_for_players from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.town_services_for_gm from 20270102000540_town_2264_services.sql
-// mirrors: private.service_row_for from 20270102000600_town_2265_left_items.sql
-// mirrors: public.pay_town_service from 20270102000600_town_2265_left_items.sql
-// mirrors: public.buy_service_thing from 20270102000540_town_2264_services.sql
+// mirrors: private.town_service_rows from 20270102001820_town_2264_services.sql
+// mirrors: public.town_services_for_players from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.town_services_for_gm from 20270102001820_town_2264_services.sql
+// mirrors: private.service_row_for from 20270102001850_town_2265_left_items.sql
+// mirrors: public.pay_town_service from 20270102001850_town_2265_left_items.sql
+// mirrors: public.buy_service_thing from 20270102001820_town_2264_services.sql
 import { innRowOf, offersOf } from '../../modules/expedition/townFields.ts';
 import type { TownService } from '../../modules/expedition/town.ts';
 import { readTownPrice, type ServiceTerms, type TownPrice } from '../../modules/library/packShops.ts';

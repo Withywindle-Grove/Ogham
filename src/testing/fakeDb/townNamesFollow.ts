@@ -3,9 +3,9 @@
 // database writes the lines down at the hide; here they are looked for as they are read. Held to the database by
 // townSellHidden.scenario.ts and townLeftHidden.scenario.ts (src/testing/scenarios/). The copies, checked by the
 // function-lineage check:
-// mirrors: private.town_names_follow from 20270102001620_town_last_repairs.sql
-// mirrors: private.name_line_hidden from 20270102001620_town_last_repairs.sql
-import { eventUndone, linesAbsorbing } from './hiddenLines.ts';
+// mirrors: private.town_names_follow from 20270102002110_town_last_repairs.sql
+// mirrors: private.name_line_hidden from 20270102002110_town_last_repairs.sql
+import { linesAbsorbing, undoneAt } from './hiddenLines.ts';
 import { playerLinkText } from './playerLinks.ts';
 
 type Row = Record<string, unknown>;
@@ -34,7 +34,7 @@ export function tradeLineHidden(tables: { events: Row[]; requests: Row[] }, even
   if (!TRADES.includes(String(event.target_table)) || (event.target_table !== 'requests' && !String(event.reason ?? '').startsWith('{'))) return false;
   const text = [event.reason, ...[event.before, event.after].map((snap) => ((snap as Row | null)?.prompt as Row | undefined)?.name)].join('\n');
   const hidden = events.filter((u) => {
-    if (u.campaign_id !== event.campaign_id || u.target_table !== 'inventory_lines' || Number(u.seq) < Number(event.seq) || eventUndone(events, u.id)) return false;
+    if (u.campaign_id !== event.campaign_id || u.target_table !== 'inventory_lines' || Number(u.seq) < Number(event.seq) || undoneAt(events, u.id) !== null) return false;
     const told = u.reverts_event_id != null && events.find((o) => o.id === u.reverts_event_id && ['inventory.tell', 'inventory.reveal'].includes(String(o.type)));
     const name = nameIn(u.before);
     return (u.type === 'inventory.untell' || (!!told && Number(told.seq) < Number(event.seq))) && !!name && name !== nameIn(u.after) && (text.includes(name) || (saidOf(name) !== saidOf(nameIn(u.after)) && text.includes(saidOf(name))));

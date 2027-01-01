@@ -16,7 +16,7 @@ import type { CharacterHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { eye, inTheMarket, type Market, SMITHY, TOWN } from './stiltMarket.ts';
 
-const mirrors = (rule = 'public.send_scene_suggestion') => ({ rule: `${rule} in supabase/migrations/20270102001150_town_2255_known_road.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2255-known-road.test.ts' });
+const mirrors = (rule = 'public.send_scene_suggestion') => ({ rule: `${rule} in supabase/migrations/20270102001920_town_2255_known_road.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2255-known-road.test.ts' });
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval: 'approved', archived: false });
 const UNKNOWN = { code: 'P0001', message: "You don't know that place.", details: null, hint: null };
 const NO_PERMISSION = "You don't have permission to do that.";

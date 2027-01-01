@@ -196,7 +196,7 @@ const pathSteps = (path: string): string[] => path.split('.').map((step) => step
 const pathForms = (path: string): string[][] => [pathSteps(path), pathSteps(path.replace(/\[[^\]]*\]/g, ''))];
 
 /** The paths a patch changes, as steps (private.patch_paths in the database). */
-function patchPaths(change: unknown): string[][] {
+export function patchPaths(change: unknown): string[][] {
   return isRecordValue(change) ? Object.keys(change).flatMap(pathForms) : [];
 }
 

@@ -3,7 +3,7 @@
 // have no frame and are approved from these pictures at sitting C). At 1180 × 820, 1440 × 900 and 375 × 812, light and
 // dark, each screen as the layout page opens it with invented data. Purposes, in plain words:
 //   1. Every book sub-heading on the screen (`.book-subhead`, and the screens' own headings that read its tokens) is
-//      700, in ink in light and in the muted colour in dark; every book label is in the book label's colour.
+//      700; every one of them, and every book label, is in the book label's red, in light and in dark (std-23, #2455).
 //   2. Labelled lines that follow each other sit 8 px apart.
 //   (3 was the old stock table's title bar, gone with it in #2279.)
 //   4. The page's own checks (44 px targets 8 px apart, no sideways scroll, nothing under 14 px) and axe find nothing.
@@ -187,7 +187,7 @@ for (const size of SIZES) {
       // Purposes 1, 2 and 4 on one screen.
       test(`${screen.id}: the book's look, and the page's checks (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
         const scope = await screen.open(page, size, scheme);
-        const found = await lookProblems(scope, scheme, SUBHEADS);
+        const found = await lookProblems(scope, SUBHEADS);
         await page.screenshot({ path: `test-results/layout-screens/cef10-${screen.id}-${size.name}-${scheme}.png` });
         expect(found.faults).toEqual([]);
         expect(found.heads, 'sub-headings checked').toBeGreaterThanOrEqual(screen.heads ?? 0);

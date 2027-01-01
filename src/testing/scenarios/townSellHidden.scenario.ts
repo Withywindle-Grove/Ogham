@@ -84,7 +84,7 @@ export const scenarios: Scenario[] = [
   },
   ...(['hidden again', 'its tell undone'] as const).map((how): Scenario => ({
     says: `a thing that was told, asked about, sold and given back, and then ${how}: its player reads the look alone in the ask, the pack and the log, and the GM reads the lines as they were${how === 'hidden again' ? '; the Undo of the hide brings the name back to all of them' : ''} (L7)`,
-    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'private.town_names_follow and private.name_line_hidden in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await toSell(ctx);
       const campaignId = m.h.campaign.id;
@@ -117,7 +117,7 @@ export const scenarios: Scenario[] = [
   })),
   {
     says: 'a thing whose true name is longer than a line of the log holds, told, sold, given back and hidden again: its player reads no part of the name in the log (L7)',
-    mirrors: { rule: 'private.town_names_follow in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'private.town_names_follow in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await toSell(ctx);
       const horn = await carries(ctx, m, 'long-horn');

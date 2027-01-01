@@ -35,7 +35,7 @@ export function RestTile({ ask, view, onGone }: { ask: RestAsk; view: Pick<Playe
   return (
     <section ref={tile} className="notice-tile rest-tile raised-tile--glowing" aria-label={REST_WORDS[ask]} data-rest={ask}>
       <div className="notice-tile__head">
-        <span className="notice-mark" aria-hidden="true">
+        <span className={`notice-mark notice-mark--${ask === 'due' ? 'time' : 'people'}`} aria-hidden="true">
           <Icon name={ask === 'due' ? 'night-sleep' : 'vote'} size={ask === 'due' ? 32 : 36} />
         </span>
         <h3 className="notice-tile__title rest-tile__title">{REST_WORDS[ask]}</h3>

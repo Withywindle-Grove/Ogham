@@ -10,7 +10,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { CallsLine } from './CallsToAdventure.tsx';
+import { CallsLine, useSharedCalls } from './CallsToAdventure.tsx';
 
 let world: FakeWorld;
 let gmId: string;
@@ -59,10 +59,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The line with its own read, as the GM's place page gives it. */
+function Line() {
+  const calls = useSharedCalls(world.db, campaign);
+  return <CallsLine db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} placeName="Reedmouth" calls={calls} />;
+}
+
 const show = () =>
   render(
     <ToastHost>
-      <CallsLine db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} placeName="Reedmouth" />
+      <Line />
     </ToastHost>,
   );
 

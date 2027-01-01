@@ -13,7 +13,7 @@ import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type
 import type { CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import { eye, inTheMarket, type Market, SMITHY } from './stiltMarket.ts';
 
-const mirrors = (rule = 'private.stay_in_towns, private.begin_expedition') => ({ rule: `${rule} in supabase/migrations/20270102001090_town_2254_start_with_who_goes.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2254-start-expedition.test.ts' });
+const mirrors = (rule = 'private.stay_in_towns, private.begin_expedition') => ({ rule: `${rule} in supabase/migrations/20270102001870_town_2254_start_with_who_goes.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2254-start-expedition.test.ts' });
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval: 'approved', archived: false });
 
 const PARTY = ['The Reed Gate', 'Two posts lean together.', 'The Eel Hut', 'Nets dry on a line.'];

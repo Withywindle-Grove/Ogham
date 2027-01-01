@@ -295,7 +295,12 @@ type SkillsFor = {
   raceRef?: string | null;
   /** The character's level, for a chance that rises by level (A-D3); left out, such a chance gives nothing. */
   level?: number;
+  /** The picked trait-list entries, whose `skillTargets` count as a race's do (#2662). */
+  picked?: readonly { name: string; skillTargets?: Record<string, unknown> }[];
 };
+
+/** Whose chance a skill's number is: the race's, the class's, or a picked trait's, by its name. */
+export type SkillFrom = 'race' | 'class' | { trait: string };
 
 /**
  * A rules set skill's number as the pack gives it (its `default`, a `fill.races` or `fill.classes` entry): a number on
@@ -323,14 +328,14 @@ function saysMore(value: unknown, level: number | undefined): boolean {
 }
 
 /**
- * One skill's figure for a character: the better of its `default`, the class's value, the race's `skillTargets` and the
- * skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of that and the class's own skill (`best`,
+ * One skill's figure for a character: the better of its `default`, the class's value, the race's `skillTargets`, those of
+ * the picked traits (#2662) and the skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of that and the class's own skill (`best`,
  * ga-4). `filled` is what the hooks gave, before the rules' own fills. A rule's action with a chance of its own is
  * read here too (characters/actionFigures.ts); it has no id, so nothing filled under a skill's name counts for it.
- * `from`: whose chance `value` is before `fill.best`; null for everyone's own `default`, which wins a tie. `unread`: there is
+ * `from`: whose chance `value` is before `fill.best`; null for everyone's own `default`, which wins a tie; a trait wins none. `unread`: there is
  * no value, but an entry of theirs says one that can't be read on the skill's scale.
  */
-export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: 'race' | 'class' | null; unread: boolean } {
+export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: SkillFrom | null; unread: boolean } {
   const id = typeof skill.id === 'string' ? skill.id : '';
   const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
   const fill = isRecord(skill.fill) ? skill.fill : {};
@@ -344,10 +349,12 @@ export function skillFigure(skill: Record<string, unknown>, character: SkillsFor
   const byClass = own(classEntry);
   const ofRace = [byRace, id ? whole(raceTargets[id]) : null];
   const ofClass = [byClass, id ? whole(filled[`skills.${id}`]) : null];
+  const ofTraits = (id ? (character.picked ?? []) : []).map((t) => ({ trait: t.name, value: whole(t.skillTargets?.[id]) }));
   const everyones = own(skill.default);
-  const candidates = [everyones, ...ofRace, ...ofClass].filter((n): n is number => n !== null);
+  const candidates = [everyones, ...ofRace, ...ofClass, ...ofTraits.map((t) => t.value)].filter((n): n is number => n !== null);
   const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
-  const from = base === null || base === everyones ? null : ofRace.includes(base) ? 'race' : 'class';
+  const trait = ofTraits.find((t) => t.value === base)?.trait;
+  const from = base === null || base === everyones ? null : ofRace.includes(base) ? 'race' : trait !== undefined && !ofClass.includes(base) ? { trait } : 'class';
   // A class's own skill standing in (ga-4): the better of the two counts.
   const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`], scale);
   const value = best ? best.value : base;
@@ -355,7 +362,7 @@ export function skillFigure(skill: Record<string, unknown>, character: SkillsFor
 }
 
 /** Each rules set skill's figure for a character (`skillFigure`; ruleFills, below). */
-function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, filled: Filled): { id: string; value: number | null; best: BestFill | null }[] {
+function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, filled: Filled): { id: string; value: number | null; best: BestFill | null; from: SkillFrom | null }[] {
   return (Array.isArray(merged.skills) ? merged.skills : []).filter(isRecord).flatMap((skill) => {
     const id = typeof skill.id === 'string' ? skill.id : '';
     return id ? [{ id, ...skillFigure(skill, character, filled) }] : [];
@@ -372,6 +379,12 @@ export function skillBests(rules: readonly Record<string, unknown>[], character:
   return Object.fromEntries(rulesSetSkills(merged, character, filled).flatMap(({ id, best }) => (best ? [[id, best] as const] : [])));
 }
 
+/** The picked trait whose number is the one a skill has, by the skill's id (#2662); not where a class skill stands in for it. */
+export function skillTraits(rules: readonly Record<string, unknown>[], character: SkillsFor, filled: Filled): Record<string, string> {
+  const merged = Object.assign({}, ...rules) as Record<string, unknown>;
+  return Object.fromEntries(rulesSetSkills(merged, character, filled).flatMap(({ id, best, from }) => (typeof from === 'object' && from && !best?.classCounted ? [[id, from.trait] as const] : [])));
+}
+
 /**
  * What the rules work out from the race and the rules set beyond the hooks (the third creation test, ct3-10, ct3-12a):
  *  - movement (05 Movement): `movement.speed` the character's own speed, then one figure per mode the rules set's
@@ -379,7 +392,7 @@ export function skillBests(rules: readonly Record<string, unknown>[], character:
  *    `movement.combat` from its `formula`; `movement` itself is the speed, or the rules' default words ("110' (35')");
  *  - skills (`skills.<id>` for each of the rules set's `skills`): the better of the skill's `default`, the class's
  *    value (already filled), the race's `skillTargets` (a plain number; a target `when` something is a situation, not
- *    the skill's number), and the skill's own `fill.races` / `fill.classes`. Better is lower when the skill rolls
+ *    the skill's number), a picked trait's (#2662), and the skill's own `fill.races` / `fill.classes`. Better is lower when the skill rolls
  *    `equal-or-over` (its own `rollMode`, else the class's), else higher; with `fill.best`, the better of that and the class's own skill (bestFill, ga-4);
  *  - save modifiers (`saveModifiers.<id>`): a `fill` path, or an ability's modifier (`from`; the row's column named by
  *    `plusRaceField`, else its one number) plus the race's field (`plusRaceField`), or the race's field alone

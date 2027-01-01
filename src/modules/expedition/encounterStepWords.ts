@@ -2,7 +2,7 @@
 // a line of its own beside its die, then the rest, side by side in boxes where every piece has a name of its own. The
 // pack's words as written: none is dropped and none is added. Pure.
 import { plainLinks } from '../library/linkMarks.ts';
-import type { RuleText } from '../library/ruleText.ts';
+import { leadWords, type RuleText } from '../library/ruleText.ts';
 import { blocksOfRead, type RuleBlock } from './placeRules.ts';
 
 /** A dice roll in a line of words, with its multiplier: "d6", "2d6", "4d6 × 10". */
@@ -29,6 +29,6 @@ export function stepWordsOf(text: RuleText | null): StepWords {
   const roll = blocks[at];
   const rest = blocks.filter((_, i) => i !== at);
   const named = rest.flatMap((b) => (b.kind === 'p' && b.lead ? [{ name: b.lead, text: b.text }] : []));
-  const lead = roll?.kind === 'p' && roll.lead ? `${roll.lead}${/[.:!?]$/.test(roll.lead) ? '' : '.'} ` : '';
+  const lead = roll?.kind === 'p' && roll.lead ? `${leadWords(roll.lead, roll.asPrinted)} ` : '';
   return { roll: roll?.kind === 'p' ? lead + plainLinks(roll.text) : null, rest, named: named.length > 0 && named.length === rest.length ? named : null };
 }

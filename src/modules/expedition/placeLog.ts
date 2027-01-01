@@ -210,6 +210,18 @@ export const bookRowSentence =
   };
 
 /**
+ * The eye of a row at a place read ahead (#2388): the GM's lines alone. The record holds neither the words nor the
+ * place's name, so the line says what the tap did. A shut eye may only have hidden a row of an earlier visit.
+ */
+export const rowAheadSentence =
+  (ready: boolean): LogSentence =>
+  (entry, { by }) => {
+    const group = entry.events.find((e) => e.targetTable === 'place_rows_ahead')?.after?.group_number;
+    const who = typeof group !== 'number' ? 'players' : group !== 1 ? groupName(group) : 'the party';
+    return by(ready ? `readied a row of a place’s book text, to show ${who} when they arrive` : 'shut the eye of a row at a place read ahead');
+  };
+
+/**
  * A row of a magic item shown or hidden (M2 of the Scene build, SB4): the GM's lines alone. It calls the item what
  * players call it, never its real name, and never quotes the row; a change of the record may not say which item.
  */

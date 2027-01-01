@@ -27,7 +27,7 @@ import { RollFigures } from './WeaponInHand.tsx';
 
 afterEach(cleanup);
 
-const roll = (over: Partial<AttackRoll>): AttackRoll => ({ roll: 'hit', dice: '1d20', line: '', adds: 0, which: null, againstTarget: false, limits: null, lineNote: null, notes: [], parts: [], ...over });
+const roll = (over: Partial<AttackRoll>): AttackRoll => ({ roll: 'hit', dice: '1d20', line: '', adds: 0, which: null, againstTarget: false, limits: null, lineNote: null, notes: [], parts: [], atTimes: [], ...over });
 const WARDEN = { progression: [{ level: 2, attackBonus: 1 }] };
 const strong = { 'abilityModifiers.MIG': { melee: 1 } };
 const BY_MIGHT = [{ attack: { damageScore: 'MIG' } }];

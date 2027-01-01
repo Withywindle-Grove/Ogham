@@ -65,6 +65,8 @@ export const COPY_TABLES = [
   'town_piece_shows',
   // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
   'place_row_shows',
+  // #2388: the rows that wait for a group, after the visits and the shows they name.
+  'place_rows_ahead',
   // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
   'place_units_gone',
   // M2 of the Scene build (#1665): which magic item is which, then its rows the GM has shown.
@@ -171,6 +173,8 @@ export const SKIP_TABLES = [
   'xp_shares',
   // The level-up records (LU7, #830): history; the levels they took are already on the copied characters.
   'level_ups',
+  // The rolls of earlier levels (#2569): history too; the signs and growths they gave are already on the copied characters.
+  'earlier_rolls',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
   // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.

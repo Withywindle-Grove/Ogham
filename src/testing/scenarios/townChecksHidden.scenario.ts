@@ -12,7 +12,7 @@ import type { Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead, inTheMarket, type Market } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001340_town_2277_encounter_checks.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002010_town_2277_encounter_checks.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 /** What a player may never read of the checks: their names, their tables, their chances (three figures, so that no count reads as one). */
 const SECRETS = ['Lamps out', 'lamps-out', 'Eels at noon', 'eels-at-noon', 'stilt-crowd', 'stilt-dark', 'fog-table', 'd871', 'd872', 'd873'];

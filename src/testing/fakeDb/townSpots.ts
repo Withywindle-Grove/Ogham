@@ -1,7 +1,7 @@
 // The stand-in's copy of where the places that a player can name stand on the town's map they are shown (#2250). The map,
 // the town and the names are the stand-in's own three reads, as the database's are its three; held to the database by
 // src/testing/scenarios/townSpots.scenario.ts. The copy, checked by the function-lineage check:
-// mirrors: public.town_spots_for_players from 20270102001310_town_2250_spots_on_the_map.sql
+// mirrors: public.town_spots_for_players from 20270102002000_town_2250_spots_on_the_map.sql
 
 type Row = Record<string, unknown>;
 type Tables = Record<'assets' | 'library_entries' | 'library_entry_secrets', Row[]>;

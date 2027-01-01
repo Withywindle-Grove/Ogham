@@ -10,7 +10,7 @@ import { endTrip, everyTownRead, go, inTown, leaveWithout, seen, whereabouts } f
 import { CELLAR, CHAPEL, DEN, eye, HEALER, inTheMarket, lists, type Market, NUMBERS, SMITHY, wordsOf } from './stiltMarket.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = (rule = 'public.end_expedition_at') => ({ rule: `${rule} in supabase/migrations/20270102000500_town_2251_end_expedition_at.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2251-end-expedition.test.ts' });
+const mirrors = (rule = 'public.end_expedition_at') => ({ rule: `${rule} in supabase/migrations/20270102001780_town_2251_end_expedition_at.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2251-end-expedition.test.ts' });
 const DAY = 86_400;
 
 /** The party on its way: it was in the market, and is at the hut, which stands in no town. */

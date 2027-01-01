@@ -40,6 +40,12 @@ export const addCoinSentence: LogSentence = (entry, words) => {
   return to === 'the stash' ? `${words.gm} put ${words.coinAmount()} in the stash` : `${words.gm} gave ${to ?? 'someone'} ${words.coinAmount()}`;
 };
 
+// The database's own line (#2628): the coin creation left, paid as the character was approved. Its player and the GM read it.
+export const startingCoinSentence: LogSentence = (entry, words) => {
+  const { purseWhose, gaining } = sidesOf(entry, words);
+  return `${words.capital(purseWhose(gaining) ?? 'someone')} started with ${words.coinAmount()}`;
+};
+
 // "You took …" on the GM's own screen (sitting C of loop 4, ⚑ 11).
 export const removeCoinSentence: LogSentence = (entry, words) => {
   const { purseWhose, losing } = sidesOf(entry, words);

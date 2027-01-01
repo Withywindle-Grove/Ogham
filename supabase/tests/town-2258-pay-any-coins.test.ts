@@ -1,4 +1,4 @@
-// #2258 (docs/specs/town.md, TWN8; twn-34; supabase/migrations/20270102000080_town_2258_pay_any_coins.sql): a price is
+// #2258 (docs/specs/town.md, TWN8; twn-34; supabase/migrations/20270102001700_town_2258_pay_any_coins.sql): a price is
 // paid with any coins, with change, and its Undo puts back coins and the other rows of the action together. A local
 // database only; invented names and coins. No command pays yet, so the tests call private.pay_price as a later command's
 // function will (`pay` below), under a built command's name, character.setHp, put on the closed list for this file only.

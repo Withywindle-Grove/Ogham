@@ -143,6 +143,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/ui/DoorPopUp.tsx': 1,
   // The question from the button (#1876): its card as it opens, and Tab's wraps round its buttons; it holds no field.
   '/src/ui/ButtonAsk.tsx': 2,
+  // The pop-up from the button where a screen hands it the focus (#2547): its card once it is placed, and the tapped
+  // button again when it closes; it holds no field.
+  '/src/ui/ButtonTip.tsx': 2,
   // After the GM marks a spell book (#1000): the book's name, a button, since the mark tapped goes with the change; only
   // after the tap, never on open and never a field (the pop-up holds none).
   '/src/app/SpellBookSheet.tsx': 1,
@@ -161,6 +164,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // (06, "a field takes focus on a tap"); never on open, also where the pop-up opens with the field
   // (`endExpeditionPlaces.test.tsx` checks both).
   '/src/app/EndExpedition.tsx': 1,
+  // A request's note tapped (#2417): its link, so that the pop-up gives the focus back there; only after the tap, never on
+  // open and never a field.
+  '/src/ui/RequestNotes.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

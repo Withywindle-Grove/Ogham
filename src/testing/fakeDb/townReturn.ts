@@ -1,19 +1,19 @@
 // The stand-in's copy of one who stayed in a town and comes back to the group, and of the results that a town's dawn opens
 // (#2683, …_town_2683_dawn_and_stayed.sql). Held to the database by src/testing/scenarios/townReturn.scenario.ts,
 // townReturnHidden.scenario.ts and townDawnResults.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.trip_ends_in from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.parted_since from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.trail_until from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.trip_group from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.place_called from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.entry_named_since from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.trip_told from 20270102001620_town_last_repairs.sql
-// mirrors: private.trip_untold_to from 20270102001620_town_last_repairs.sql
-// mirrors: private.xp_of_trip from 20270102001620_town_last_repairs.sql
-// mirrors: private.dawn_results from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.came_to_town_at from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.level_phase from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: public.level_phase from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: private.trip_ends_in from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.parted_since from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.trail_until from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.trip_group from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.place_called from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.entry_named_since from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.trip_told from 20270102002110_town_last_repairs.sql
+// mirrors: private.trip_untold_to from 20270102002110_town_last_repairs.sql
+// mirrors: private.xp_of_trip from 20270102002110_town_last_repairs.sql
+// mirrors: private.dawn_results from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.came_to_town_at from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.level_phase from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: public.level_phase from 20270102002050_town_2683_dawn_and_stayed.sql
 import { locationNow } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;

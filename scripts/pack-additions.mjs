@@ -222,6 +222,24 @@ function gearAndSpellNotes(file) {
       ),
     );
   }
+  // A class's own things (#2674), alone and with an option's choice: item ids, or lines as a kit's own (`oneOf` is picked).
+  for (const klass of entriesOf(file, 'classes')) {
+    const given = (value, at) => {
+      if (value === undefined) return;
+      if (!Array.isArray(value)) return void notes.push(`${at} should be a list of item ids or { itemId, qty?, units?, ifSize?, oneOf? } lines.`);
+      value.forEach((line, i) => {
+        if (!isText(line)) {
+          // Dice `units` are rolled on a kit only: a kit's own line in all but that.
+          if (isObject(line) && isDice(line.units)) notes.push(`${at}, line ${i + 1}: units as dice are rolled on a kit only; here the line gives one bundle.`);
+          const one = isObject(line) && isDice(line.units) ? { ...line, units: undefined } : line;
+          notes.push(...gearLineNotes(`${at}, line ${i + 1}`, one, items, lenient, true));
+        } else if (!lenient && !items.has(line)) notes.push(`${at} names "${line}", which isn't an item in this pack.`);
+      });
+    };
+    const where = `classes: "${label(klass)}"`;
+    given(klass.startingItems, `${where}: startingItems`);
+    for (const [choice, over] of Object.entries(isObject(klass.byOption) ? klass.byOption : {})) if (isObject(over)) given(over.startingItems, `${where}: byOption "${choice}", startingItems`);
+  }
   // A kindred's armour substitutes (cs-6, G-88): { "<item id>": "<item id>" }, read on kit lines.
   for (const race of entriesOf(file, 'races').filter((r) => r.armourSubstitutes !== undefined)) {
     const at = `races: "${label(race)}": armourSubstitutes`;

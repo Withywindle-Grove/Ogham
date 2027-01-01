@@ -1,12 +1,13 @@
 // The hours of dawn and dusk in Rules for this campaign, Time and calendar (#2271; docs/specs/town.md, TWN1; twn-53,
-// twn-69; picture M143, approved 2026-12-28): two hours, "Set dawn and dusk". What they are now is the GM's own hours, or
+// twn-69; picture M143, approved 2026-12-28; the standard look of the forms above it, #2509): two hours, "Set dawn and dusk". What they are now is the GM's own hours, or
 // the setting's. New hours count from the next dawn or dusk (time.setDawnAndDusk).
 import { useId, useState } from 'react';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Hours } from '../modules/expedition/dawnAndDusk.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { ActionBar } from '../ui/parts.tsx';
-import { checkStartTime } from './CalendarStart.tsx';
+import { checkStartTime, SteppedNumber } from './CalendarStart.tsx';
+import { roundTheClock, twoDigits } from './clockSteps.ts';
 import './DawnAndDusk.css';
 import { hourWords } from './townRestRead.ts';
 
@@ -41,56 +42,45 @@ export function DawnAndDuskForm({ hours, units, onSave }: { hours: Hours; units:
     return { dawn: parts(hours.dawn), dusk: parts(hours.dusk) };
   });
   const [problem, setProblem] = useState<string | null>(null);
-  const box = (what: What, part: 'hour' | 'minute') => (
-    <div className="field">
-      <span className="label" aria-hidden="true">
-        {part === 'hour' ? 'Hour' : 'Minute'}
-      </span>
-      <input
-        aria-label={`${NAMES[what]}: ${part}`}
-        className="field__input field__input--short"
-        inputMode="numeric"
-        pattern="[0-9]*"
+  const number = (what: What, part: 'hour' | 'minute') => {
+    const size = part === 'hour' ? Math.floor(units.day! / units.hour!) : Math.floor(units.hour! / 60);
+    const write = (text: string) => setTyped((was) => ({ ...was, [what]: { ...was[what], [part]: text } }));
+    return (
+      <SteppedNumber
+        id={`${id}-${what}-${part}`}
+        name={part === 'hour' ? 'Hour' : 'Minute'}
+        label={`${NAMES[what]}: ${part}`}
         value={typed[what][part]}
-        onChange={(e) => setTyped((was) => ({ ...was, [what]: { ...was[what], [part]: e.target.value } }))}
+        onChange={write}
+        onStep={(by) => write(twoDigits(roundTheClock(typed[what][part], by, part === 'minute' && size > 5 ? 5 : 1, size)))}
       />
-    </div>
-  );
+    );
+  };
   return (
-    <div className="calendar-start">
-      <div className="dawn-and-dusk">
-        {(['dawn', 'dusk'] as const).map((what) => (
-          <div key={what} role="group" aria-labelledby={`${id}-${what}`}>
-            <p className="dawn-and-dusk__name" id={`${id}-${what}`}>
-              <Icon name={ICONS[what]} size={24} />
-              {NAMES[what]}
-            </p>
-            <div className="start-time__fields">
-              {box(what, 'hour')}
-              {box(what, 'minute')}
-            </div>
-          </div>
-        ))}
-      </div>
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            const checked = checkDawnAndDusk(typed, units);
-            if ('problem' in checked) return setProblem(checked.problem);
-            setProblem(null);
-            onSave(checked);
-          }}
-        >
-          Set dawn and dusk
-        </button>
-      </ActionBar>
+    <div className="start-line">
+      {(['dawn', 'dusk'] as const).map((what) => (
+        <div key={what} role="group" aria-labelledby={`${id}-${what}`} className="dawn-and-dusk__one">
+          <p className="start-line__name dawn-and-dusk__name" id={`${id}-${what}`}>
+            <Icon name={ICONS[what]} size={24} />
+            {NAMES[what]}
+          </p>
+          {number(what, 'hour')}
+          {number(what, 'minute')}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="button-secondary start-line__set"
+        onClick={() => {
+          const checked = checkDawnAndDusk(typed, units);
+          if ('problem' in checked) return setProblem(checked.problem);
+          setProblem(null);
+          onSave(checked);
+        }}
+      >
+        Set dawn and dusk
+      </button>
+      {problem && <ErrorLine>{problem}</ErrorLine>}
     </div>
   );
 }

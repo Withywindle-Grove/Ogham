@@ -1,4 +1,4 @@
-// The names of a town that players read (#2243; docs/specs/town.md, TWN4; supabase/migrations/20270102000090_town_2243_names.sql):
+// The names of a town that players read (#2243; docs/specs/town.md, TWN4; supabase/migrations/20270102001710_town_2243_names.sql):
 // the eye of the map's key, whether the eye of a row is open, and the players' read of the names. An eye has one state for
 // the whole campaign. The database decides what is sent; a town where nothing is named reads as one that has nothing.
 import { defineCommand, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';

@@ -166,11 +166,11 @@ describe('the group at the stair (pts-20; 97-G64)', () => {
     await drag(frame, 9, 1);
     expect(within(await stairs()).getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Down to Cellar', 'false']]);
     expect(screen.queryByRole('dialog', { name: /stairs/i })).toBeNull();
-    expect(foot()).toBe('10 ft this turn');
+    expect(foot()).toBe('90 of 100 ft left');
     await user.click(way('Down to Cellar'));
     await waitFor(async () => expect(await plan()).toEqual({ path: [[8, 1], [9, 1]], way: 'gt-stairs' }));
     expect(way('Down to Cellar').getAttribute('aria-pressed')).toBe('true');
-    expect(foot()).toBe('15 ft this turn');
+    expect(foot()).toBe('85 of 100 ft left');
     await user.click(way('Down to Cellar'));
     await waitFor(async () => expect(await plan()).toEqual({ path: [[8, 1], [9, 1]], way: null }));
     expect(way('Down to Cellar').getAttribute('aria-pressed')).toBe('false');
@@ -196,7 +196,7 @@ describe('the group at the stair (pts-20; 97-G64)', () => {
     await stairs();
     await user.click(way('Down to Cellar'));
     await waitFor(async () => expect(await plan()).toEqual({ path: [], way: 'gt-stairs' }));
-    expect(foot()).toBe('5 ft this turn');
+    expect(foot()).toBe('95 of 100 ft left');
     await user.click(way('Down to Cellar'));
     await waitFor(async () => expect(await plan()).toBeNull());
     expect(live()).toEqual([]);

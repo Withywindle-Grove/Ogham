@@ -20,13 +20,13 @@ export interface AskedRow {
 
 /**
  * One row: its icon, the name in small capitals, then the quiet words. No tap where a button stands on it (`action`).
- * `asked`: the row glows, with who asks. `tone`: the icon's colour, the accent if none is given; the players' Wait and
- * Travel (SuggestSheets.tsx) take the light's gold and the boot's brown (97-P15, 97-P16).
+ * `asked`: the row glows, with who asks. `tone`: what the row is about, as on its tile (#2455): the land, or
+ * the players' Rest and Wait (SuggestSheets.tsx) time.
  */
-export function TravelRowLine({ icon, name, words, asked = null, tone, action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'gold' | 'brown'; action?: ReactNode; onTap?: () => void }) {
+export function TravelRowLine({ icon, name, words, asked = null, tone = 'land', action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'land' | 'time'; action?: ReactNode; onTap?: () => void }) {
   const inside = (
     <>
-      <span className={`travel-row__icon${tone ? ` travel-row__icon--${tone}` : ''}`} aria-hidden="true">
+      <span className={`travel-row__icon travel-row__icon--${tone}`} aria-hidden="true">
         {icon}
       </span>
       <span className="travel-row__text">
@@ -54,7 +54,7 @@ export function TravelRowLine({ icon, name, words, asked = null, tone, action, o
 const DOOR = <Icon name="exit-door" size={24} />;
 
 /**
- * The GM's ways on: no title is drawn, and the ✕ stands at the right of the first row. A row for each way on: footprints,
+ * The GM's ways on, under the title "Move on" (tsr-55, #2454: Francis kept it on this screen). A row for each way on: footprints,
  * or a door where a lock is shut; the place, then the time and what is in the way. A tap moves the party at once
  * (`onMove`; the move's toast carries Undo). Only a way whose obstacle the GM decides opens a step first ("Do they get
  * through?"). A way that waits for the GM is no tap and has Open the way. With no ways on, Somewhere else
@@ -121,12 +121,11 @@ export function TravelSheet({
       <TravelRowLine key="elsewhere" icon={<Icon name="pin" size={24} />} name="Somewhere else" words="no time passes" onTap={onElsewhere} />,
     );
   if (onEnd) list.push(<TravelRowLine key="end" icon={DOOR} name="End expedition" onTap={onEnd} />);
-  const [first, ...rest] = list;
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).
     <SheetScope.Provider key="list" value>
-      <Dialog label="Move on" firstRow={first} onClose={onClose} preview={preview} wide>
-        {rest.length > 0 && <div className="travel-sheet__rows">{rest}</div>}
+      <Dialog label="Move on" onClose={onClose} preview={preview} wide>
+        <div className="travel-sheet__rows">{list}</div>
       </Dialog>
     </SheetScope.Provider>
   );

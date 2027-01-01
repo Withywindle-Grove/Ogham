@@ -58,10 +58,11 @@ for (const size of SIZES) {
     test(`the preview, nothing made yet (${at})`, async ({ page }) => {
       const sheet = await openPreview(page, size.width, size.height, scheme, 'preview');
       await expect(sheet.getByRole('textbox', { name: 'Hit points rolled' })).toHaveValue('4');
-      await expect(sheet.getByText(/^Average\. Type what you rolled\./)).toBeVisible();
+      await expect(sheet.getByText(/Type what you rolled/)).toHaveCount(0);
       await expect(sheet.getByRole('table', { name: 'What changes at level 4' })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Read Beacon call' })).toBeVisible();
-      await expect(sheet.getByText('6+ on d6 → 5+ on d6')).toBeVisible();
+      // The change, its rolls each with a die (#2514).
+      await expect(sheet.locator('.list-row__value', { hasText: '6+ on d6 → 5+ on d6' })).toBeVisible();
       await expect(sheet.getByText('Still to do: your roll and 1 choice')).toBeVisible();
       await targetsAndAccent(sheet);
       await checked(page, `75-${size.width === 375 ? 'P2' : 'E1'}-preview-${shot(size.width)}-${scheme}`);

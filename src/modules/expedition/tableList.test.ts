@@ -8,7 +8,7 @@
 //   The tag and Explore's row read as the mockup does.
 //   A table's description and a row's stat block are read from the pack.
 import { describe, expect, it } from 'vitest';
-import { checkPrompt, type TableCandidate } from './checks.ts';
+import { checkPrompt, withAlsoRegions, type TableCandidate } from './checks.ts';
 import { readCheck, readExploration, type Terrain } from './modes.ts';
 import { tableTag, whichTables } from './tableList.ts';
 import * as tableListModule from './tableList.ts';
@@ -44,6 +44,25 @@ describe('Which table? (B2)', () => {
     expect(missing).toEqual(['lost-abbey']);
   });
 
+  // Purpose (#2434): where a region's table would lead and the place lies in two regions, no table is the likely one; a
+  // table that leads before the regions' stays the likely one; and with one of the two not in the setting rules, the
+  // one that is there is likely and the other is named apart.
+  it('picks none of two regions’ tables for the GM', () => {
+    const two = [cand('marsh', 'region'), cand('hills', 'region'), cand('beasts', 'check')];
+    const tied = whichTables({ pins: [], candidates: two, known });
+    expect(tied.tie).toBe(true);
+    expect(tied.rows.map((r) => [r.tableId, r.likely, r.why])).toEqual([['marsh', false, 'this region'], ['hills', false, 'this region'], ['beasts', false, 'this check']]);
+
+    const led = whichTables({ pins: [], candidates: [cand('reeds', 'terrain'), ...two], known });
+    expect([led.tie, led.rows.filter((r) => r.likely).map((r) => r.tableId)]).toEqual([false, ['reeds']]);
+
+    const lost = whichTables({ pins: [], candidates: [cand('marsh', 'region'), cand('lost-hills', 'region'), cand('beasts', 'check')], known });
+    expect([lost.tie, lost.rows.filter((r) => r.likely).map((r) => r.tableId), lost.missing]).toEqual([false, ['marsh'], ['lost-hills']]);
+
+    const unread = (first: TableCandidate) => whichTables({ pins: [], candidates: [first, cand('beasts', 'check')], known, unread: true }).rows.some((r) => r.likely);
+    expect([unread(cand('marsh', 'region')), unread(cand('reeds', 'terrain'))]).toEqual([false, true]);
+  });
+
   it("a special season's swap is named by the season", () => {
     const { rows } = whichTables({ pins: [], candidates: [cand('mist-things', 'season', 'mistwane')], known, seasonName: (id) => (id === 'mistwane' ? 'Mistwane' : id) });
     expect(tableTag(rows[0]!, 'd6')).toBe('likely, Mistwane, d6');
@@ -67,6 +86,28 @@ describe("a hit's candidates (D12)", () => {
     const plan = checkPrompt(check, 'encounter', rules, { terrain, region: 'Saltmarsh', specialSeasons: seasons, placeTableId: 'abbey' }).hit;
     expect(plan.candidates.map((c) => `${c.tableId}:${c.why}`)).toEqual(['abbey:place', 'reed-things:terrain', 'salt-things:region', 'mist-things:season', 'beasts-near:check', 'beasts-far:check']);
     expect(plan.column).toBe('Wild');
+  });
+
+  // Purpose (#2434): the other regions' tables follow the region's, each once, only on a check that rolls the region's
+  // table and only where the region has one.
+  it('hold the other regions’ tables beside the region’s', () => {
+    const offered = (onHit: Record<string, unknown>, region: string | null) =>
+      checkPrompt(readCheck({ id: 'wander', name: 'Wandering beasts', chance: { die: 'd6', on: [1] }, onHit })!, 'encounter', rules, { region, alsoRegionTables: ['hill-things', 'salt-things'] }).hit.candidates.map((c) => `${c.tableId}:${c.why}`);
+    expect(offered({ tableId: 'beasts', regionTables: true }, 'Saltmarsh')).toEqual(['salt-things:region', 'hill-things:region', 'beasts:check']);
+    expect(offered({ tableId: 'beasts' }, 'Saltmarsh')).toEqual(['beasts:check']);
+    expect(offered({ tableId: 'beasts', regionTables: true }, null)).toEqual(['beasts:check']);
+  });
+
+  // Purpose (#2434): a hit planned before the pack's place was read says so, only where it offers the region's table; the
+  // others put in later stand where they would have, each table once.
+  it('get the other regions’ tables later, when the place was not read yet', () => {
+    const planned = (region: string | null) => checkPrompt(readCheck({ id: 'wander', name: 'Wandering beasts', chance: { die: 'd6', on: [1] }, onHit: { tableId: 'beasts', regionTables: true } })!, 'encounter', rules, { region, alsoRegionTables: null }).hit;
+    const hit = planned('Saltmarsh');
+    expect(hit.regionsUnread).toBe(true);
+    expect(hit.candidates.map((c) => c.tableId)).toEqual(['salt-things', 'beasts']);
+    expect(withAlsoRegions(hit.candidates, hit.regionTable, ['hill-things', 'beasts', 'salt-things']).map((c) => `${c.tableId}:${c.why}`)).toEqual(['salt-things:region', 'hill-things:region', 'beasts:region']);
+    expect(planned(null).regionsUnread).toBeUndefined();
+    expect(withAlsoRegions(hit.candidates, null, ['hill-things'])).toEqual(hit.candidates);
   });
 
   it("a lost check offers only its own table; a lostChance check never the terrain's", () => {

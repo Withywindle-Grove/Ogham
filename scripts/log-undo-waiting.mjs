@@ -49,5 +49,6 @@ export const NO_LOG_UNDO_TEST_YET = {
 // the clock moves (M5 step 7), a status timer ending and a rest taken with the clock's move (M5 step 9), and in a night's
 // end (#1804) everyone's rest and what one character got, what a rule's hit did to people (#1911), a night of a room in a town
 // (#2271), a day of living there (#2275), a night or a full day of a character's rest there
-// (#2273), and a character who leaves a town with a room, a share or a rest (#2272).
-export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'lodging.night', 'lifestyle.day', 'town.restNight', 'town.leave'];
+// (#2273), a character who leaves a town with a room, a share or a rest (#2272), and the starting coin at a
+// character's approval (#2628).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'lodging.night', 'lifestyle.day', 'town.restNight', 'town.leave', 'character.startingCoin'];

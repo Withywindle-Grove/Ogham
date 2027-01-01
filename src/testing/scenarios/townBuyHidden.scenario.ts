@@ -8,7 +8,7 @@ import { everything } from './heron.ts';
 import { leaksIn, logRead, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead, SMITHY } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001770_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
 
 /**
  * A Scene without Wren's pack, which every player at the table reads as before (what is in it, never what was paid), and

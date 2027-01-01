@@ -11,7 +11,7 @@ import { needsPicked } from '../modules/library/ruleGroups.ts';
 import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
-import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
+import { KindGroup, KindPill, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
 import { PicturesNotInRow } from './ImportedPictures.tsx';
 import { notInWords } from './importPictures.ts';
@@ -31,7 +31,7 @@ const KIND_NOTES: Record<PackKind, string> = {
 export const SETUP_WORDS = {
   emptyLibrary: 'Nothing in your library yet.',
   importHow: 'Import a file to add some, or go on and add setting rules later.',
-  createNow: 'Create campaign now keeps the defaults for the steps left.',
+  createNow: 'Create campaign now keeps the defaults for the steps left. When a rule has no default in its book, it opens Optional rules for you to pick it.',
 } as const;
 
 const PACKS_HELP =
@@ -139,9 +139,9 @@ export function SetupPacksStep({
       help={PACKS_HELP}
       onBack={onBack}
       footExtra={
-        <>
+        <div className="new-campaign__foot-import">
           <span className="new-campaign__import">
-            <label htmlFor={importId} className="button-secondary button-secondary--small new-campaign__file-button">
+            <label htmlFor={importId} className="button-secondary new-campaign__file-button">
               Import a file
             </label>
             <input
@@ -154,7 +154,7 @@ export function SetupPacksStep({
           </span>
           {/* #1133 R4-4 (Francis, 2026-12-19): the empty library's how-to went behind an ⓘ beside Import a file. */}
           {Array.isArray(library) && library.length === 0 && <InfoButton label="Import a file" onOpen={() => setAbout('import')} />}
-        </>
+        </div>
       }
       hint={hint}
       onNext={onNext}
@@ -163,7 +163,7 @@ export function SetupPacksStep({
       {library === null && <p role="status">Opening your library…</p>}
       {library === 'error' && <ErrorLine>Couldn't load your library. You can still go on, and add setting rules later.</ErrorLine>}
       {Array.isArray(library) && library.length === 0 && <p className="auth__meta">{SETUP_WORDS.emptyLibrary}</p>}
-      {packs.length > 0 && <KindChips kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
+      {packs.length > 0 && <KindPill kinds={present} total={packs.length} selected={showing} onSelect={setShown} />}
       {groups.map((group) => (
         <KindGroup key={group.kind} title={group.title} count={group.items.length} note={KIND_NOTES[group.kind]}>
           {group.items.map((pack) => {

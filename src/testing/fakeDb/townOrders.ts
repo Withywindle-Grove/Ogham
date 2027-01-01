@@ -2,19 +2,19 @@
 // Held to the database by townOrders.scenario.ts, townOrdersHidden.scenario.ts and townOrdersUndo.scenario.ts
 // (src/testing/scenarios/). The copies, checked by the function-lineage check:
 // And of one that is asked for in words, which the GM makes (#2262; …_town_2262_made.sql; townMade.scenario.ts).
-// mirrors: private.request_rules_shop_ask from 20270102001100_town_2261_orders.sql
-// mirrors: private.town_request_for_me from 20270102001100_town_2261_orders.sql
-// mirrors: private.is_town_request from 20270102001400_town_2680_service_asks.sql
-// mirrors: public.ask_in_town_shop from 20270102001100_town_2261_orders.sql
-// mirrors: public.ask_town_shop_in_words from 20270102001170_town_2262_made.sql
-// mirrors: public.answer_shop_ask from 20270102001170_town_2262_made.sql
-// mirrors: public.order_shop_ask from 20270102001100_town_2261_orders.sql
-// mirrors: public.drop_shop_ask from 20270102001100_town_2261_orders.sql
-// mirrors: public.buy_shop_ask from 20270102001170_town_2262_made.sql
-// mirrors: private.shop_ready_at from 20270102001100_town_2261_orders.sql
-// mirrors: private.shop_asks_read from 20270102001170_town_2262_made.sql
-// mirrors: public.shop_asks_for_gm from 20270102001170_town_2262_made.sql
-// mirrors: private.scene_part_requests from 20270102001100_town_2261_orders.sql
+// mirrors: private.request_rules_shop_ask from 20270102001880_town_2261_orders.sql
+// mirrors: private.town_request_for_me from 20270102001880_town_2261_orders.sql
+// mirrors: private.is_town_request from 20270102002020_town_2680_service_asks.sql
+// mirrors: public.ask_in_town_shop from 20270102001880_town_2261_orders.sql
+// mirrors: public.ask_town_shop_in_words from 20270102001930_town_2262_made.sql
+// mirrors: public.answer_shop_ask from 20270102001930_town_2262_made.sql
+// mirrors: public.order_shop_ask from 20270102001880_town_2261_orders.sql
+// mirrors: public.drop_shop_ask from 20270102001880_town_2261_orders.sql
+// mirrors: public.buy_shop_ask from 20270102001930_town_2262_made.sql
+// mirrors: private.shop_ready_at from 20270102001880_town_2261_orders.sql
+// mirrors: private.shop_asks_read from 20270102001930_town_2262_made.sql
+// mirrors: public.shop_asks_for_gm from 20270102001930_town_2262_made.sql
+// mirrors: private.scene_part_requests from 20270102001880_town_2261_orders.sql
 import { isObject } from './inventory.ts';
 import { paid, type buyRpc } from './payment.ts';
 import type { TownShops } from './townShops.ts';
@@ -308,7 +308,7 @@ export function townOrders<Tag>(tables: Tables, parts: OrderParts<Tag>) {
       };
     });
 
-  // mirrors: private.shop_ask_said from 20270102001400_town_2680_service_asks.sql
+  // mirrors: private.shop_ask_said from 20270102002020_town_2680_service_asks.sql
   const saidOf = (r: Row): Row => (isAsk(r.kind) ? { shop: askedAt(r).shop_name, make: askedAt(r).make_name } : { shop: parts.otherPlaceOf(r), make: '' });
   /** private.scene_part_requests: a town's requests are the GM's there, while they are open, with the shop and the make. */
   const inScene = (rows: readonly Row[], gm: boolean): Row[] =>

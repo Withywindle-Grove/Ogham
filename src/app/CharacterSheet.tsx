@@ -1,6 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
+import { alwaysLines } from "../modules/characters/attackBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -17,7 +18,7 @@ import {
   type FieldDefinition,
 } from "../modules/characters/fields.ts";
 import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from "./FinishCreation.tsx";
-import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
+import { expertiseSetup, pointWords, startsWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
@@ -321,6 +322,8 @@ export type SheetParts = {
   pinnable: PinnableRow[];
   /** What the new Player tab's pinned tiles need (#1837): the skills as listed. */
   pinned: { skills: readonly Skill[] };
+  /** The coins held, from the campaign store; undefined where the page is not on it (the GM's view). */
+  purse: Coins | null | undefined;
   /** The new Player tab's Details (#1839), worked out when asked for. */
   detailPages: () => DetailPages<ReactNode>;
   /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
@@ -995,7 +998,7 @@ export function CharacterSheet({
         changeLines={changeLines}
         notes={notes}
         {...(seesAsGm && expertiseHere ? { onMovePoints: () => setMovingPoints(true) } : {})}
-        {...(hosted ? { hosted } : {})}
+        {...(hosted ? { hosted, purse: onStore ? (stored?.purse ?? null) : undefined } : {})}
         {...(hosted && pins ? { pins } : {})}
         {...(hosted && usesOnPage ? { usesOnPage } : {})}
         {...(hosted && itemPowers ? { itemPowers } : {})}
@@ -1249,6 +1252,7 @@ function SheetView({
   changeLines = null,
   notes = null,
   hosted,
+  purse,
   pins,
   onMovePoints,
   usesOnPage,
@@ -1259,7 +1263,7 @@ function SheetView({
   /** Where an entry's links read theirs from (a spread's, FX2-11a; an ability's, 72-B2): the database and the character's campaign. */
   linksFrom: { db: Db; campaignId: string };
   /**
-   * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
+   * An entry's "Take temporary hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
    */
   bonusTake?: (entry: ValueEntry, parts: { asking: boolean; onAsk: () => void; onBack: () => void; onClose: () => void }) => ReactNode;
@@ -1273,6 +1277,8 @@ function SheetView({
   onMovePoints?: () => void;
   /** Hosted by the Player tab (dec-13 C1): the parts go to it as data, and it draws them; no columns here. */
   hosted?: (parts: SheetParts) => ReactNode;
+  /** For the hosted sheet's parts. */
+  purse?: SheetParts['purse'];
   /** The avatar, the tap for the portrait sheet (#566), at the head of the left column. */
   portrait?: ReactNode;
   /** The HP box (hit points in place), under the name. */
@@ -1322,8 +1328,7 @@ function SheetView({
   const skillExpertise = (code: string) => {
     if (!expertise || !expertise.skills.some((s) => s.code === code)) return null;
     const on = readExpertise(character.expertise)[code] ?? 0;
-    const { base, best } = baseAndBest(expertise);
-    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}.` };
+    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. ${startsWords(expertise)}` };
   };
   // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
   const expertiseOf = (skill: Skill) =>
@@ -1467,6 +1472,7 @@ function SheetView({
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
+    bonuses: figures.bonuses,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1478,7 +1484,9 @@ function SheetView({
     "explain:attack": {
       title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
       lines:
-        attack.rows.length > 0 ? [] : explainAttack(explaining, attackLabel),
+        attack.rows.length > 0
+          ? []
+          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -1521,7 +1529,7 @@ function SheetView({
     figures.klass,
     figures.skillTargets,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits },
   );
   const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
   const classAt = classAtLevel(className, character.level);
@@ -2870,6 +2878,7 @@ function SheetView({
       pinned: {
         skills,
       },
+      purse,
       detailPages: pagesOfDetails,
       books: { skills: skillPages, abilities: abilityPages },
       wholeEntry: (kind, of) => wholeEntry(pageCtx, className ?? "", kind, of),

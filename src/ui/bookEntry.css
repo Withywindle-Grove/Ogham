@@ -132,6 +132,41 @@
   background: var(--book-band);
 }
 
+/* Variant "tile" (the standard look, std-15; #2515): on a raised white tile, thin lines and none under the last row, no
+   shaded rows, the last column at the right edge. */
+.book-table__box--tile {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+}
+
+.book-table__box--tile .book-table {
+  font-size: var(--text-weather-line);
+  line-height: var(--line-heading);
+}
+
+.book-table__box--tile :is(th, td),
+.book-table__box--tile :is(th, td).book-table__figure {
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.book-table__box--tile th {
+  font-size: var(--text-16);
+}
+
+.book-table__box--tile :is(th, td):last-child {
+  padding-inline-end: 0;
+  text-align: end;
+}
+
+.book-table__box--tile tbody tr:nth-child(even) td {
+  background: none;
+}
+
+.book-table__box--tile tbody tr:last-child td {
+  border-block-end: 0;
+}
+
 /* Variant "stacked" (TW8k, ap-13; the stock table's): in a narrow box (measured in its own text size, so Larger text
    stacks sooner) each row becomes a grid, the first cell on its own line and the others on the line under it; the
    heads stack the same way; the band and the rule take the whole row. The caller's columns place the second line. */

@@ -17,7 +17,9 @@ import { abilityKeys, raceAsPlayed } from '../modules/characters/creation.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { type FieldDefinition, loadFieldDefinitions } from '../modules/characters/fields.ts';
 import type { CarriedThing, PrintedCharacter, ThingKind } from '../modules/characters/filledPages.ts';
+import { stillAPlayer } from '../modules/characters/giving.ts';
 import { languageEntries } from '../modules/characters/listEntries.ts';
+import { classLiteracyAt, isLiteracyFill } from '../modules/characters/literacy.ts';
 import { magicOf } from '../modules/characters/magic.ts';
 import { readySpells } from '../modules/characters/magicState.ts';
 import { reversedForm } from '../modules/characters/magicTabView.ts';
@@ -63,6 +65,8 @@ export interface PrintReads {
   company: string;
   rules: Pick<PacksAndEntries, 'packs' | 'entries'>;
   knownItems: ReadonlySet<string>;
+  /** Read by a player: the database has kept back what is hidden. False for the GM. */
+  asPlayer: boolean;
   settings: Record<string, unknown> | null;
   play: CharacterPlay;
   lines: InventoryLine[];
@@ -80,7 +84,7 @@ export async function loadPrintReads(db: Db, userId: string, characterId: string
   const character = await loadCharacterSheet(db, characterId, true);
   if (!character) return null;
   const { campaignId, companyId } = character;
-  const [fieldDefs, companies, rules, knownItems, settings, play, inventory, packSettings, treasureSwitch, purse, light, clock, notes] = await Promise.all([
+  const [fieldDefs, companies, rules, knownItems, settings, play, inventory, packSettings, treasureSwitch, purse, light, clock, notes, asPlayer] = await Promise.all([
     loadFieldDefinitions(db, campaignId),
     loadCompanies(db, campaignId),
     loadCampaignPacksAndEntries(db, userId, campaignId),
@@ -94,10 +98,11 @@ export async function loadPrintReads(db: Db, userId: string, characterId: string
     loadLight(db, characterId),
     loadClockNow(db, campaignId),
     loadOpenNotesAbout(db, campaignId, characterId),
+    stillAPlayer(db, campaignId, userId),
   ]);
-  if (!fieldDefs || !companies || !rules || !knownItems || !settings || !play || !inventory || !packSettings || treasureSwitch === 'error' || purse === 'error' || light === 'error' || clock === null || !notes) return null;
+  if (!fieldDefs || !companies || !rules || !knownItems || !settings || !play || !inventory || !packSettings || treasureSwitch === 'error' || purse === 'error' || light === 'error' || clock === null || !notes || asPlayer === null) return null;
   const company = companies.find(({ id }) => id === companyId)?.name ?? '';
-  return { character, fieldDefs, company, rules, knownItems, settings, play, lines: inventory.lines, mode: packSettings.mode, treasureSwitch, purse, light, clock, notes };
+  return { character, fieldDefs, company, rules, knownItems, asPlayer, settings, play, lines: inventory.lines, mode: packSettings.mode, treasureSwitch, purse, light, clock, notes };
 }
 
 /** The character as its player reads it: what the paper may say, and nothing else. */
@@ -119,7 +124,7 @@ export interface PlayersCharacter {
 /** The list of what goes on to the paper. Add to it only what the character's own player reads in the app. */
 export function asItsPlayerReads(reads: PrintReads): PlayersCharacter {
   const { character, play, light } = reads;
-  const setting = settingInPlay(reads.rules.packs, entriesAsPlayersRead(reads.rules.entries, reads.knownItems), reads.settings);
+  const setting = settingInPlay(reads.rules.packs, entriesAsPlayersRead(reads.rules.entries, reads.knownItems, reads.asPlayer), reads.settings);
   // A field that is hidden, or whose choice is off, is not there; nor is a value that no field shows.
   const fieldDefs = fieldsInPlay(reads.fieldDefs, fieldsOffFor(setting, character)).filter((field) => !field.hidden);
   const fields = isRecord(character.fields) ? character.fields : {};
@@ -200,6 +205,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   say('hpMax', character.hpMax);
 
   const kinds = columnKinds(rulesSets);
+  const ownLiteracy = classLiteracyAt(klass, level);
   for (const key of abilityKeys(rulesSets)) {
     say(`scores.${key}`, scores[key]);
     const row = filled[`abilityModifiers.${key}`];
@@ -207,7 +213,11 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
     for (const [column, value] of Object.entries(isRecord(row) ? row : {})) {
       if (column !== 'range') say(`abilityModifiers.${key}.${column}`, columnFigure(value, kinds[column]));
     }
+    // The class's own literacy, whatever the score or with none set, for each score whose table gives a literacy.
+    if (ownLiteracy && rulesSets.some(({ abilityModifiers: tables }) => isRecord(tables) && Array.isArray(tables[key]) && tables[key].some((line) => isRecord(line) && 'literacy' in line))) say(`abilityModifiers.${key}.literacy`, ownLiteracy);
   }
+  // A literacy that the layout has a field for reads as that field does on the sheet: a word typed by hand stays.
+  for (const { key, fill } of fieldDefs) if (fill && isLiteracyFill(fill)) say(fill.trim(), String(values[key] ?? ''));
   for (const { key, value } of savesOf(filled, rulesSets, figures.notes, figures.typed)) say(`saves.${key}`, value);
 
   // The fight: armour class and attack as the Player tab's two tiles (acShown, attackFigures).
@@ -261,7 +271,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   for (const { key, value, unit } of [...movement.more, ...movement.rows]) say(key, unit ? value.slice(0, -unit.length) : value);
 
   // The skills: one list, and each skill's number for a box of its own ("2" of "2-in-6").
-  const skills = skillsOf(filled, klass, figures.skillTargets, rulesSets, { race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed });
+  const skills = skillsOf(filled, klass, figures.skillTargets, rulesSets, { race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits });
   for (const { code, shown } of everySkill(skills)) say(`skills.${code}`, /\d+%?/.exec(shown)?.[0] ?? shown);
 
   const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });

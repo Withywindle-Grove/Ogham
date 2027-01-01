@@ -68,6 +68,18 @@ describe("a kindred's skill targets in the rules browser", () => {
     expect(row).not.toContain('mud-trap');
   });
 
+  // Purpose (#2662, #2597): a trait's better chance names its skill too, inside its list; the raw `bonuses`, whose words
+  // the trait says itself, are not listed.
+  it("a trait's chance names its skill, and its bonuses are not listed", async () => {
+    const keenEars = { id: 'keen-ears', name: 'Keen ears', notes: 'You hear the reeds move.', skillTargets: { 'mud-trap': 3 }, bonuses: [{ attack: 1 }] };
+    render(<RulesBrowser gm entries={[fenRules, entry('fen', 'traitList', 'gifts', 'Hedge gifts', { entries: [keenEars] })]} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Hedge gifts/ }));
+    const words = document.body.textContent ?? '';
+    expect(words).toContain('Find mud traps 3');
+    expect(words).not.toContain('mud-trap');
+    expect(words).not.toMatch(/bonuses/i);
+  });
+
   // Purpose: the skill's name wins over an entry that has the same id (here a spell), which is another thing.
   it("a skill whose id is also a spell's reads the skill's name", async () => {
     render(<RulesBrowser gm entries={[fenRules, entry('fen', 'spell', 'hark', 'Harken to the reeds'), bogFolk({ hark: 3 })]} />);

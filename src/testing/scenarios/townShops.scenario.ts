@@ -7,7 +7,7 @@ import { TOWN_PRICE_CASES } from '../townPriceCases.ts';
 import { atTheMarket, casePrices, MARKET_RULE, readShop, rowOf, type MothMarket } from './mothMarket.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20270102000100_town_2257_prices_and_stock.sql';
+const MIGRATION = 'supabase/migrations/20270102001720_town_2257_prices_and_stock.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2257-prices-and-stock.test.ts' });
 
 const NOT_HERE = "That shop isn't in this town.";

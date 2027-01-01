@@ -34,7 +34,8 @@ import { placeRuleSentence, regionSwitchSentence } from './placeLog.ts';
  * a list (numbered or not), a titled table, a boxed aside holding blocks of its own, the source.
  */
 export type RuleBlock =
-  | { kind: 'p'; lead: string; text: string }
+  /** `asPrinted`: the book prints no mark after the lead (#2415). */
+  | { kind: 'p'; lead: string; text: string; asPrinted?: true }
   | { kind: 'h'; text: string }
   | { kind: 'list'; items: string[]; numbered?: true }
   /** `byRoll`: a table with a die, written in the text or drawn from a table entry (pp-9): its first column, the die's ranges, is kept whole. */
@@ -161,7 +162,7 @@ function readBlock(value: unknown): RuleBlock[] {
   if (items) return [{ kind: 'list', items: items.map(textWords).filter(Boolean), ...(value.numbered === true ? { numbered: true as const } : {}) }];
   const text = textWords(value.p) || textWords(value.text);
   const lead = words(value.lead);
-  if (text || lead) return [{ kind: 'p', lead, text }];
+  if (text || lead) return [{ kind: 'p', lead, text, ...(lead && value.asPrinted === true ? { asPrinted: true as const } : {}) }];
   return allWords(value).map((text) => ({ kind: 'p' as const, lead: '', text }));
 }
 
@@ -241,7 +242,7 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
     case 'statLine':
       return [{ kind: 'p', lead: '', text: textWords(block.text) }];
     case 'lead':
-      return [{ kind: 'p', lead: words(block.lead), text: textWords(block.text) }];
+      return [{ kind: 'p', lead: words(block.lead), text: textWords(block.text), ...(block.asPrinted ? { asPrinted: true as const } : {}) }];
     case 'h':
     case 'source':
       return [{ kind: block.kind, text: words(block.text) }];

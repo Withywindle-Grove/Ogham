@@ -177,7 +177,7 @@ describe('a print', () => {
       vi.restoreAllMocks();
     }
     expect(changed).toEqual([]);
-    expect(stopped).toEqual(expect.arrayContaining(['actors', 'purses', 'character_alignments', 'inventory_lines', 'character_lights']));
+    expect(stopped).toEqual(expect.arrayContaining(['actors', 'members', 'purses', 'character_alignments', 'inventory_lines', 'character_lights']));
   });
 
   // Purpose: the switch for carried treasure is in the character's own row, read by itself: that read failing alone stops

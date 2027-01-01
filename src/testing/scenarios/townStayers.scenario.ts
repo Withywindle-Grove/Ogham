@@ -14,7 +14,7 @@ import { eye, SMITHY } from './stiltMarket.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000180_town_2245_who_is_where.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2245-who-is-where.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001740_town_2245_who_is_where.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2245-who-is-where.test.ts' });
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval: 'approved', archived: false });
 
 /** Ash is at the smithy; the party leaves for the gate, whose words the GM shows them, and starts a day of travel. */

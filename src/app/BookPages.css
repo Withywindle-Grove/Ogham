@@ -18,6 +18,8 @@
 .book-page__at-times {
   margin: 0 0 var(--space-2);
 }
+/* The figure and its lines for a situation stand together, one line height apart. */
+.book-page__at-times:has(+ .book-page__at-times),
 .book-page__chance:has(+ .book-page__at-times) {
   margin-block-end: 0;
 }

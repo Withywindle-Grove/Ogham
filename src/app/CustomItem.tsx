@@ -292,7 +292,7 @@ export function CustomItem({ db, user, campaign, carrier, setting, mode, lines, 
               </Chip>
               {/* Small has no weight: the number stays, muted, for a change of mind. */}
               <TypedStepper
-                average={values.small}
+                quiet={values.small}
                 id={`${id}-weight`}
                 label="Weight"
                 value={values.weight}

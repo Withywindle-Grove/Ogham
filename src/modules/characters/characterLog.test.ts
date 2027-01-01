@@ -60,20 +60,29 @@ describe('character lines in plain words', () => {
     );
   });
 
-  // Purpose (pp-32): HP and bonus HP changed in one write read as one line; a blow the bonus took whole names only the
+  // Purpose (pp-32): HP and temporary HP changed in one write read as one line; a blow the bonus took whole names only the
   // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced. A blow the bonus
   // took ends with the split, as the toast's second line says it (pp-33, page 66 R7; a comma, never a middle dot).
-  it('bonus hit points: the HP write with the bonus left, and a grant', () => {
+  it('temporary hit points: the HP write with what is left, points added by hand, and a grant', () => {
+    // Added by hand (#2380): the amount, and never the source the database keeps for it.
+    expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: null, bonus_hp_source: null }, after: { hp_current: 9, bonus_hp: 2, bonus_hp_source: { name: 'by hand' } } }))).toBe(
+      'Priya set Wren’s HP to 9 (was 8) and temporary HP to 2 (was 0).',
+    );
     expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: 3 }, after: { hp_current: 6, bonus_hp: null } }))).toBe(
-      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3): 3 from bonus HP, 2 from HP.',
+      'Priya set Wren’s HP to 6 (was 8) and temporary HP to 0 (was 3): 3 from temporary HP, 2 from HP.',
     );
-    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4): 2 from bonus HP, 0 from HP.');
-    // An Undo's write that raises the bonus again is no blow: no split.
-    expect(say(event('character.setHp', { before: { bonus_hp: 2 }, after: { bonus_hp: 4 } }))).toBe('Priya set Wren’s bonus HP to 4 (was 2).');
+    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s temporary HP to 2 (was 4): 2 from temporary HP, 0 from HP.');
+    // A write that raises them is no blow: no split.
+    expect(say(event('character.setHp', { before: { bonus_hp: 2 }, after: { bonus_hp: 4 } }))).toBe('Priya set Wren’s temporary HP to 4 (was 2).');
     expect(say(event('character.grantBonusHp', { before: { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }, after: { bonus_hp: 4, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' }, bonus_hp_until_rest: true } }))).toBe(
-      'Priya gave Wren 4 bonus HP from Reed luck.',
+      'Priya gave Wren 4 temporary HP from Reed luck.',
     );
-    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 1 }, after: { bonus_hp: 5 } }))).toBe('Priya gave Wren 5 bonus HP (was 1).');
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 1 }, after: { bonus_hp: 5 } }))).toBe('Priya gave Wren 5 temporary HP (was 1).');
+    // Added to what another source gave (#2380): what this one gave, then the sum.
+    const parts = [{ id: 'reed-luck', name: 'Reed luck', amount: 4 }, { name: 'by hand', amount: 3 }];
+    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 3, bonus_hp_source: { name: 'by hand' } }, after: { bonus_hp: 7, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck', parts } } }))).toBe(
+      'Priya gave Wren 4 temporary HP from Reed luck, 7 in all (was 3).',
+    );
   });
 
   // Purpose (eq-8): a form switch names the form, and the gear the switch took off in the same change (the request's

@@ -1,4 +1,4 @@
-// The eyes on a town's own words, on the real database alone (#2244; migration 20270102000170_town_2244_eyes.sql). What a
+// The eyes on a town's own words, on the real database alone (#2244; migration 20270102001730_town_2244_eyes.sql). What a
 // player reads before and after each eye is in the shared scenarios (townEyes.scenario.ts). Here:
 //   1. a campaign from before keeps what the GM had shown, and nothing that was hidden opens (the migration's own
 //      statements, replayed on a copy of the rows);
@@ -18,7 +18,7 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { BUCKET, buildWorld, must, tearDownWorld, type World } from './world.ts';
 
-const MIGRATION = Object.values(import.meta.glob<string>('../migrations/20270102000170_town_2244_eyes.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
+const MIGRATION = Object.values(import.meta.glob<string>('../migrations/20270102001730_town_2244_eyes.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
 
 let world: World;
 let ctx: ScenarioContext;

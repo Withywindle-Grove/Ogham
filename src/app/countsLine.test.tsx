@@ -5,7 +5,7 @@
 //   1. A picked trait's entry shows its Counts line after what it does and before From: armour class, experience and
 //      retainers' loyalty, one sentence each (64-A3's figures).
 //   2. A picked trait that counts nothing shows no Counts line; one whose words are its Rules line has it right after.
-//   3. A kindred's trait with bonus hit points by level names the row for the character's level (64-A6).
+//   3. A kindred's trait with temporary hit points by level names the row for the character's level (64-A6).
 //   4. The chip and the row keep their words as built: the Counts line adds no word to them.
 //   5. Creation's entry (no level given) has no Counts line: the line is the sheet's.
 // Every name and number is invented (hard rule 2).
@@ -59,17 +59,17 @@ describe('the Counts line in the entries (pp-14)', () => {
     expect(inCreation!.headings.map((h) => h.label)).not.toContain('Counts');
   });
 
-  // Purposes 3 and 4: a kindred's trait names its bonus hit points for the level; its chip's words are unchanged.
-  it('names a kindred trait’s bonus hit points for the level, and leaves its chip as built', () => {
+  // Purposes 3 and 4: a kindred's trait names its temporary hit points for the level; its chip's words are unchanged.
+  it('names a kindred trait’s temporary hit points for the level, and leaves its chip as built', () => {
     const race = { id: 'bog-folk', name: 'Bog folk', abilities: [MOSS] };
     const [moss] = traitsOf(race, null);
-    expect(traitEntry(moss!, '', countsContext([], 3)).headings[0]).toEqual({ label: 'Counts', text: 'Bonus hit points at your level (3): 2d4, until you rest.' });
+    expect(traitEntry(moss!, '', countsContext([], 3)).headings[0]).toEqual({ label: 'Counts', text: 'Temporary hit points at your level (3): 2d4, until you rest.' });
     const groups = traitGroups([moss!], { level: 3, race, klass: null, raceTitle: 'Kindred', classTitle: 'Class' });
     expect(chipLabel(groups[0]!.chips[0]!)).toBe('Moss hide');
   });
 
-  // A class's trait never carries bonus hit points (a class ability's are M7's, the spec's scope checks).
-  it('reads no bonus hit points on a class trait', () => {
+  // A class's trait never carries temporary hit points (a class ability's are M7's, the spec's scope checks).
+  it('reads no temporary hit points on a class trait', () => {
     const [rally] = traitsOf(null, { id: 'warden', name: 'Warden', abilities: [MOSS] });
     expect(traitEntry(rally!, '', countsContext([], 3)).headings.map((h) => h.label)).not.toContain('Counts');
   });
@@ -137,7 +137,7 @@ describe('the full sheet (pp-14)', () => {
     const traits = within(await screen.findByRole('region', { name: 'Traits' }));
     await user.click(traits.getByRole('button', { name: /^Moss hide/ }));
     const moss = within(await screen.findByRole('dialog', { name: 'Moss hide' }));
-    expect(moss.getByText('Bonus hit points at your level (3): 2d4, until you rest.')).toBeTruthy();
+    expect(moss.getByText('Temporary hit points at your level (3): 2d4, until you rest.')).toBeTruthy();
   });
 
   // Purpose 2, rendered.

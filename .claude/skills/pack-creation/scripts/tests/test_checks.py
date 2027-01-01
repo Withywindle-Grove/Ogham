@@ -234,6 +234,10 @@ class Rulings(unittest.TestCase):
         self.assertEqual(check(adventure(locations=[room(encounterCheck=check_)]), [setting])["errors"], [])
         missing = dict(check_, tableRef="river-rules:rr-nowhere")
         self.assertTrue(check(adventure(locations=[room(encounterCheck=missing)]), [setting])["errors"])
+        # A place in two regions names the second table in alsoTableRefs (#2434), which resolves as tableRef does.
+        second = dict(check_, alsoTableRefs=["river-rules:rr-nowhere"])
+        self.assertIn("rr-nowhere isn't in river-rules",
+                      " ".join(check(adventure(locations=[room(encounterCheck=second)]), [setting])["errors"]))
         both = dict(check_, tableId="mf-abbey-encounters")
         self.assertTrue(any("both tableId and tableRef" in e for e in check(adventure(locations=[room(encounterCheck=both)]), [setting])["errors"]))
 

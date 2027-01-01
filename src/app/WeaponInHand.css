@@ -97,6 +97,11 @@
   display: inline-block;
 }
 
+/* Before another roll: its die parts the two, with a little more room and no comma. */
+.quiet-roll--apart {
+  margin-inline-end: var(--space-2);
+}
+
 /* The weapon in hand on the new Player tab (`WeaponTile`, #1835; page 99, 99-P1, Q2): a raised tile with the ink edge. */
 .weapon-tile {
   display: flex;

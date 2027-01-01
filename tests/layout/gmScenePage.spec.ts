@@ -10,14 +10,14 @@
 //   * Rules, the step and Move on are one row of one size (#2357): Rules opens its small tiles (97-G67, #1742), Move on
 //     the ways on at once;
 //   * a split party shows one group; a settlement and downtime keep their parts and their time under the card;
-//   * outside a dungeon, "Hidden here" stands on the card where the pack hides a way, and nowhere else;
+//   * Move on alone names a way that the pack hides, as hidden from players (#2364);
 //   * a day's travel keeps the header's day on one line, however long the place's name (#1063, #1670);
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { stepTile } from './gmTiles.ts';
+import { stepTile, travelOn } from './gmTiles.ts';
 
 const DAY = '&placePage=spot&map=added&party=six&caller=1&outdoors=1&daylight=1&scene=messy';
 const DUNGEON = '&placePage=spot&map=added&party=six&caller=1&check=none&dungeon=1&scene=messy';
@@ -109,15 +109,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (SB6; 97-G2; #2357): in a dungeon the top row is Caller and Encounter, and the turn's own parts stand under
-      // the card.
+      // Purpose (SB6; 97-G2; #2357; tsr-55, #2454): in a dungeon the top row is Caller and Encounter, the header says the
+      // turn, and no turn tile stands under the card.
       test('a dungeon at turn 148', async ({ page }) => {
         await openScene(page, DUNGEON);
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Encounter']);
         await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
-        const card = (await page.locator('.place-page__card').boundingBox())!;
-        const turn = (await page.getByRole('group', { name: 'The turn' }).boundingBox())!;
-        expect(turn.y).toBeGreaterThanOrEqual(card.y + card.height);
+        await expect(page.locator('.place-page__card')).toBeVisible();
+        await expect(page.getByText(/ft left|ft a turn|Familiar ground/)).toHaveCount(0);
         await shot(page, `dungeon-${width}-${scheme}`);
         await clean(page);
       });
@@ -223,21 +222,17 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
       await clean(page);
     });
 
-  // Purpose (#1669, added 22 Dec; 82-3): outside a dungeon the card offers "Hidden here" where the pack hides a way, its
-  // pop-up lists the way, and the eye shows it; at a place that hides nothing there is no button and no gap.
-  test('Hidden here outside a dungeon, only where the pack hides something', async ({ page }) => {
+  // Purpose (#2364): the card says nothing of a way the pack hides. Move on names it, "hidden from players".
+  test('a hidden way is named by Move on alone', async ({ page }) => {
     await openScene(page, '&placePage=spot&map=added&party=six&caller=1&outdoors=1&daylight=1&ways=1');
-    const hidden = page.locator('.place-page__card').getByRole('button', { name: 'Hidden here' });
-    await expect(hidden).toBeVisible();
+    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
+    await expect(page.locator('.place-page__card')).not.toContainText('The sea cave');
     await shot(page, 'hidden-way-1180');
     await clean(page);
-    await hidden.click();
-    const popUp = page.getByRole('dialog', { name: 'Hidden here' });
-    await expect(popUp).toContainText('A hidden way, to 5. The sea cave');
+    await travelOn(page);
+    const list = page.getByRole('dialog', { name: 'Move on', exact: true });
+    await expect(list.getByRole('button', { name: /5\. The sea cave.*hidden from players/ }).first()).toBeVisible();
     await page.screenshot({ path: 'test-results/layout-screens/gm-scene-hidden-way-open-1180.png' });
-    await openScene(page, DAY);
-    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
-    await expect(hidden).toHaveCount(0);
   });
 
   // Purpose (SB5): a map the pack names and the campaign has not added is asked for in the map's place.

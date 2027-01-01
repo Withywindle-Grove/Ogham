@@ -1,11 +1,11 @@
 // The stand-in's copy of healing at dawn in a town and of Prepare spells after a night there (#2274; …_town_2274_heal.sql).
 // What each night gave is ./townRest.ts's. Held to the database by townHeal.scenario.ts, townHealUndo.scenario.ts and
 // townHealHidden.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.town_heals from 20270102001180_town_2274_heal.sql
-// mirrors: public.town_waking from 20270102001180_town_2274_heal.sql
-// mirrors: public.heal_in_town from 20270102001180_town_2274_heal.sql
-// mirrors: public.prepare_in_town from 20270102001180_town_2274_heal.sql
-// mirrors: private.town_rest_gain_rules from 20270102001180_town_2274_heal.sql
+// mirrors: private.town_heals from 20270102001940_town_2274_heal.sql
+// mirrors: public.town_waking from 20270102001940_town_2274_heal.sql
+// mirrors: public.heal_in_town from 20270102001940_town_2274_heal.sql
+// mirrors: public.prepare_in_town from 20270102001940_town_2274_heal.sql
+// mirrors: private.town_rest_gain_rules from 20270102001940_town_2274_heal.sql
 import { diceRange } from '../../modules/characters/creationRules.ts';
 import { nightSpellsOk } from './groupNights.ts';
 import type { LineAs } from './townNights.ts';

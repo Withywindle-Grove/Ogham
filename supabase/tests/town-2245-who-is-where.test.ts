@@ -1,4 +1,4 @@
-// Where each character is in a town, on the real database alone (#2245; migration 20270102000180_town_2245_who_is_where.sql).
+// Where each character is in a town, on the real database alone (#2245; migration 20270102001740_town_2245_who_is_where.sql).
 // What each person reads and who may move is in the shared scenarios (townWhere.scenario.ts, townStayers.scenario.ts). Here:
 //   1. nobody writes a row straight at the database, and nobody reads another player's;
 //   2. the same request sent twice moves once, and two moves at one moment leave one live row;

@@ -14,7 +14,7 @@ import { atBed, rests, standingOf } from './rests.ts';
 import type { Scenario } from './scenario.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in the migration of #2272 (…_town_2272_leave.sql)`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2272-leave.test.ts' });
-const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001620_town_last_repairs.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
+const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002110_town_last_repairs.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 const SETTLED ={ bought: false, why: 'stock', message: 'That room was settled already. You paid nothing.' };
 const HERONS = { heron: 100 };
 const WREN = 'Wren of the Lantern Wardens';

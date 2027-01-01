@@ -9,7 +9,7 @@
 //   * on a phone the tiles' words are 19 px at the most, 16 px at the least, and the place's name 26 px, all of them larger
 //     at the device's largest text size, with nothing cut (97-H1);
 //   * on a phone Areas, Locations and the marching order come from the foot, as every sheet of the Scene (97-G35, 97-P4);
-//   * a pop-up opened on the Scene has 20 px over its words, 24 px beside them and under them, on a phone 16, 16 and 28;
+//   * a pop-up opened on the Scene has 20 px over its words, 24 px beside them and under them, on a phone 16, 16 and 28 (16 where it stands free);
 //     one opened on another tab keeps the app's 12 px.
 // Widths, taps, contrast and the pictures are the screens' own specs' (gmTopTiles, gmScenePage, findPlace, marchingFile).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -147,12 +147,12 @@ for (const { name, width, height } of [
     });
 
     // Purpose: the sheets that open from the place's own words, a creature's and a person's (#1673), and Move on (#1681) have
-    // the Scene's space too.
+    // the Scene's space too. A creature's stands free on a phone, so it has 16 px on every side (#2455).
     test('the space inside a creature’s sheet, a person’s and Move on', async ({ page }) => {
       await open(page, `${GM}&check=none&coin=1&bookRows=1`);
       const drawn = phone ? [16, 16, 16, 28] : [20, 24, 24, 24];
       await page.locator('.book-rows__stat--tap').first().click();
-      expect(await spaceIn(sheet(page, 'Tide crab'))).toEqual(drawn);
+      expect(await spaceIn(sheet(page, 'Tide crab'))).toEqual(phone ? [16, 16, 16, 16] : drawn);
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Open Odo Marsh', exact: true }).click();
       expect(await spaceIn(sheet(page, 'Odo Marsh'))).toEqual(drawn);

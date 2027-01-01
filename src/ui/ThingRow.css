@@ -42,8 +42,20 @@ button.thing-row__open {
   color: var(--info);
 }
 
-.thing-row__icon--gold {
-  color: var(--group-gold);
+.thing-row__icon--coin-gold {
+  color: var(--coin-gold);
+}
+
+.thing-row__icon--coin-silver {
+  color: var(--coin-silver);
+}
+
+.thing-row__icon--coin-copper {
+  color: var(--coin-copper);
+}
+
+.thing-row__icon--coin-pale {
+  color: var(--coin-pale);
 }
 
 /* A long name wraps whole, never cut (100-P3, 100-Q3). */

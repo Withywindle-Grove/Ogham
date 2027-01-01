@@ -348,7 +348,7 @@ export interface WentCharacter {
   raceRef: string | null;
   hpCurrent: number | null;
   hpMax: number | null;
-  /** The stored bonus hit points (#716: the end card's "+4 bonus", read with `bonusHpNow`). */
+  /** The stored bonus hit points (#716: the end card's "+4 temporary", read with `bonusHpNow`). */
   bonusHp: BonusHpColumns;
 }
 

@@ -1,10 +1,11 @@
 // A kindred's creation tables on screen (cs-1, design/rulings/m5b-0c-creation-survey-2026-11-03.md; mockups
 // creation/11 and 12, cw-11): the Name field's tables (one row each with Open, its columns each tapped), the optional
-// Details step (age, height and weight as steppers from the kindred's usual, each detail table opened and a row tapped,
+// Details step (age, lifespan, height and weight as steppers from the kindred's usual, each detail table opened and a row tapped,
 // the growth for its kindred only; Next on an untouched step saves the averages, flagged so, and never blocks Send), and the table sheet they share. The app never
 // rolls: the player rolls at the table and taps the row, or types the number on a long table.
 import { useContext, useState } from 'react';
 import {
+  asksRoll,
   cleanDetails,
   detailsCount,
   fromLabel,
@@ -19,7 +20,7 @@ import {
   tapName,
   readUsual,
   usualBox,
-  usualDiceLine,
+  usualDiceLines,
   usualWords,
   rangeOf,
   rollWords,
@@ -299,12 +300,13 @@ export function NameTableSheet({
           </div>
         </>
       )}
-      <p className="creation-group__line name-sheet__picked" aria-live="polite">
-        {/* Another pack's table says so first, before what is picked (ct-6; mockup creation/final/10). */}
-        {fromLabel(table) && `${fromLabel(table)}. `}
-        {said ?? pickedNameLine(table, tapped)}
-      </p>
-      <div className="dialog__actions">
+      {/* What is picked stands in the foot, over the button, so it stays in view while the rows scroll (#2741). */}
+      <div className="dialog__actions dialog__actions--line-over">
+        <p className={`creation-group__line name-sheet__picked${said ? ' name-sheet__picked--whole' : ''}`} aria-live="polite">
+          {/* Another pack's table says so first, before what is picked (ct-6; mockup creation/final/10). */}
+          {fromLabel(table) && `${fromLabel(table)}. `}
+          {said ?? pickedNameLine(table, tapped)}
+        </p>
         <button
           type="button"
           className="button-primary"
@@ -423,7 +425,7 @@ export function NameRoll({ table, tables, name, onName }: { table?: CreationTabl
 }
 
 /**
- * One of age, height and weight with the kindred's usual (Design's answers, 2026-11-06): a typed stepper that starts at
+ * One of age, lifespan, height and weight with the kindred's usual (Design's answers, 2026-11-06): a typed stepper that starts at
  * the usual and steps by its step; the box takes typing ("5 7", "5'7" or inches for a height). What's kept is the number
  * in the unit; its dice are its caption, and only a screen reader hears that it starts at the average (std-25). Below the step the − explains instead of going on.
  */
@@ -435,13 +437,19 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
   const { step } = field.usual;
   const id = `details-${field.key}`;
   // The tile names its own dice, from the pack's usual (final drafts D), with their glyph.
-  const diceLine = usualDiceLine(field.key, field.usual);
+  const diceLines = usualDiceLines(field.key, field.usual);
   return (
     <div className={`physical-row tile-surface physical-row--${field.key}`}>
       <SmallName id={`${id}-label`}>{field.label}</SmallName>
-      {diceLine && (
+      {diceLines.length > 0 && (
         <span className="physical-row__caption" id={`${id}-hint`}>
-          <DiceWords>{diceLine}</DiceWords>
+          {/* A line for each way the pack gives (page 122, 122-1). */}
+          {diceLines.map((line, n) => (
+            <span key={line} className="physical-row__way">
+              {n > 0 && ' '}
+              <DiceWords>{line}</DiceWords>
+            </span>
+          ))}
         </span>
       )}
       {!touched && (
@@ -454,7 +462,7 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
         <TypedStepper
           id={id}
           label={field.label}
-          describedBy={[touched ? '' : `${id}-average`, diceLine ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined}
+          describedBy={[touched ? '' : `${id}-average`, diceLines.length > 0 ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined}
           value={typing ?? (kept === null ? value : usualBox(field.key, kept))}
           wide={field.key === 'height'}
           onChange={(text) => {
@@ -483,7 +491,7 @@ function UsualStepper({ field, value, touched, onChange }: { field: PhysicalFiel
 export const KINDRED_TABLES_WORDS = { rollBody: 'Roll for each at the table, or type them.' } as const;
 
 /**
- * The Details step (cs-1; mockups creation/11 and 12): age, height and weight first (a stepper starting at the kindred's
+ * The Details step (cs-1; mockups creation/11 and 12): age, lifespan, height and weight first (a stepper starting at the kindred's
  * usual where the pack gives one, else the typed box with the dice under it), then "Looks and manner": each detail table
  * one row (its die and Open, then what was taken with Change), and the growth. **Every table is shown**, in the pack's
  * order, whatever their number, with no "N more tables" fold (Francis, 2026-11-18: "I want all 8 tables on this screen
@@ -520,10 +528,10 @@ export function DetailsStep({
   onSave: (details: CharacterDetails) => void | string | null | Promise<void | string | null>;
   busy?: boolean;
 }) {
-  // In creation, an age, height or weight not yet given starts at the kindred's usual (Design, 2026-11-06): what the
+  // In creation, an age, lifespan, height or weight not yet given starts at the kindred's usual (Design, 2026-11-06): what the
   // stepper shows is what Next saves. From the review or the sheet nothing is filled in for the player.
   const [draft, setLocal] = useState<CharacterDetails>(() => (counter ? withUsual(details, physical) : details));
-  // Which of age, height and weight keep the typed box (decided when the step opens): no usual, or older free text that
+  // Which of these keep the typed box (decided when the step opens): no usual, or older free text that
   // doesn't read as a number in the unit, shown unchanged (Design, 2026-11-06).
   const [typedBox] = useState<Set<PhysicalKey>>(() => new Set(physical.filter((p) => !p.usual || (!!details[p.key]?.trim() && readUsual(p.key, details[p.key]!) === null)).map((p) => p.key)));
   // From event handlers only (one change per tap or keystroke), so the parent hears it outside a render.
@@ -537,7 +545,7 @@ export function DetailsStep({
   const [openedWith] = useState(draft);
   // A save that failed (after-test A11): on the foot's ▲ line, not a toast, until the next try.
   const [failed, setFailed] = useState<string | null>(null);
-  /** Age, height or weight stepped or typed: no longer the average (a flag, never a comparison of values). */
+  /** Age, lifespan, height or weight stepped or typed: no longer the average (a flag, never a comparison of values). */
   const touch = (key: PhysicalKey, text: string) => setDraft((d) => ({ ...d, [key]: text, averaged: (d.averaged ?? []).filter((k) => k !== key) }));
   const pick = (id: string, words: string | null) =>
     setDraft((d) => {
@@ -589,9 +597,14 @@ export function DetailsStep({
       {physical.length > 0 && (
         // The roll line opens from the ⓘ beside Body (106-4c; #1133 c, R4-54); each tile names its own dice.
         <PickGroup title="Body" info={<InfoWords title="Rolling at the table" words={KINDRED_TABLES_WORDS.rollBody} />}>
-        <DetailTiles label={physical.map((p) => p.label).join(', ')}>
+        <DetailTiles label={physical.map((p) => p.label).join(', ')} four={physical.length === 4}>
           {physical.map((p) =>
-            p.usual && !typedBox.has(p.key) ? (
+            !asksRoll(p) ? (
+              <div key={p.key} className="physical-row tile-surface">
+                <SmallName>{p.label}</SmallName>
+                <span className="physical-row__word">{p.dice}</span>
+              </div>
+            ) : p.usual && !typedBox.has(p.key) ? (
               <UsualStepper key={p.key} field={{ ...p, usual: p.usual }} value={draft[p.key] ?? ''} touched={!(draft.averaged ?? []).includes(p.key)} onChange={(text) => touch(p.key, text)} />
             ) : (
               // The dice under the box, never "Roll …" outside a Roll row (retest 4 S1): Body's ⓘ says to roll.
@@ -657,7 +670,7 @@ export function DetailsStep({
   );
 }
 
-/** The details with each age, height and weight not yet given set to the kindred's usual (Design, 2026-11-06). */
+/** The details with each age, lifespan, height and weight not yet given set to the kindred's usual (Design, 2026-11-06). */
 export function withUsual(details: CharacterDetails, physical: readonly PhysicalField[]): CharacterDetails {
   const out: CharacterDetails = { ...details, tables: { ...details.tables } };
   // Each one set here is the average until the player steps or types it (final drafts D, the touched flag).

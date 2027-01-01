@@ -92,8 +92,8 @@ describe('a draft not sent yet', () => {
     const draft = await draftOf('Alder');
     expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true });
     const line = must(await world.playerA.db.from('events').select('id').eq('target_id', draft.id).eq('type', 'character.send').single());
-    const undo = { campaignId: world.campaignId, eventId: line.id as string, authorUserId: world.playerA.id };
-    expect(await as(world.playerA, undoChange, undo)).toMatchObject({ ok: false, reason: 'not-allowed' });
+    // Straight to the database: the app's own check would refuse it first.
+    expect((await world.playerA.db.rpc('undo_request_said', { event_id: line.id as string })).error).toMatchObject({ code: '42501' });
     expect(must(await world.admin.from('actors').select('approval').eq('id', draft.id).single())).toEqual({ approval: 'pending' });
   });
 
@@ -118,8 +118,7 @@ describe('a draft not sent yet', () => {
       expect(draft.approval).toBe('draft');
       expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true, value: { approval: 'approved' } });
       const line = must(await world.playerA.db.from('events').select('id').eq('target_id', draft.id).eq('type', 'character.send').single());
-      const undo = { campaignId: world.campaignId, eventId: line.id as string, authorUserId: world.playerA.id };
-      expect(await as(world.playerA, undoChange, undo)).toMatchObject({ ok: false, reason: 'not-allowed' });
+      expect((await world.playerA.db.rpc('undo_request_said', { event_id: line.id as string })).error).toMatchObject({ code: '42501' });
     } finally {
       must(await world.admin.from('campaigns').update({ settings: before }).eq('id', world.campaignId).select('id'));
     }

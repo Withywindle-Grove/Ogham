@@ -4,6 +4,7 @@
 // the caller's player it reads what stands with them (useSuggestionsRead.tsx), for the tiles at the top of the notices,
 // and passes one on with one tap. A line on the dungeon map goes the same way (SB23; #1794; PlayersBigMap.tsx). It never
 // moves the party. Nobody else reads anything here until they open the map, so a Scene opens with no request more.
+// The caller's own map (#2390) goes this way too: `map` is what its rings need.
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type Command, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -11,6 +12,7 @@ import { undoLatest } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Daylight } from '../modules/expedition/daylight.ts';
+import { loadMapWays } from '../modules/expedition/placeMap.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion, type Suggested } from '../modules/expedition/sceneSuggestions.ts';
 import { kindOf, suggestionQuote, suggestWayRows, waitRows, type SuggestKind } from '../modules/expedition/suggestionRows.ts';
 import type { WayMode } from '../modules/library/routes.ts';
@@ -18,7 +20,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
-import { PlayersSuggestionsContext, SUGGEST_WORDS, type AskedOfCaller, type PlayersLineView, type PlayersSuggestionsView } from './playersSuggestions.ts';
+import { PlayersSuggestionsContext, SUGGEST_WORDS, type AskedOfCaller, type MapSuggestView, type PlayersLineView, type PlayersSuggestionsView } from './playersSuggestions.ts';
 import type { RestSheetChoice } from './nightView.ts';
 import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
@@ -50,6 +52,10 @@ export interface PlayersSuggestionsProps {
   /** The player whose Scene the GM looks at; undefined on a person's own. */
   viewed?: string | undefined;
   read: WaysRead;
+  /** The place the group is at. */
+  placeKey?: string | undefined;
+  /** The page's last read of that place: a new one may show something more of it. */
+  placeRead?: unknown;
   /** How the group explores here: which of a way's times shows. */
   mode: WayMode;
   units: TimeUnits;
@@ -64,7 +70,7 @@ export interface PlayersSuggestionsProps {
   children: ReactNode;
 }
 
-export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
+export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, placeKey = '', placeRead, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
   const show = useToast();
   const playerOnly = usePlayerOnly();
   const blocked = useBlockedSheet();
@@ -142,6 +148,23 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
     await send(sendSceneSuggestion, { character: refOf(as), what }, to);
   }
 
+  const wayRows = read.ways && suggestWayRows(read.ways, group, mode, units);
+  // The caller's own map (#2390): a tap on a place there sends what its row of Travel sends.
+  const loadSpots = useCallback(async () => (await loadMapWays(db, campaignId))?.filter((way) => way.groupNumber === group) ?? null, [db, campaignId, group]);
+  const map: MapSuggestView | null = isCaller
+    ? {
+        at: placeKey,
+        asOf: placeRead,
+        ways: wayRows,
+        loadSpots,
+        send: (way) => {
+          if (playerOnly.blocked('suggest') || sending.current) return false;
+          void send(sendSceneSuggestion, { character: refOf(caller), what: { kind: 'travel', way } }, to);
+          return true;
+        },
+      }
+    : null;
+
   const putAway = (one: AskedOfCaller) => {
     if (playerOnly.blocked('putNoticeAway')) return false;
     const putBack = drop(one.suggestion.id);
@@ -198,6 +221,7 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
     },
     putAway,
     line,
+    map,
   };
   const from = open?.asked;
   const failed = read.failed && !lineAbove;
@@ -210,7 +234,7 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
           to={to}
           rests={open.kind === 'rest' ? rests() : []}
           waits={waitRows(units, now, sun)}
-          ways={read.ways && suggestWayRows(read.ways, group, mode, units)}
+          ways={wayRows}
           waysFailed={failed ? <RefreshFailedRow words={read.ways ? SUGGEST_WORDS.stale : SUGGEST_WORDS.unread} onRetry={read.retry} /> : null}
           asked={from ? { by: from.by, circle: from.circle, rest: from.suggestion.rest, wait: from.suggestion.wait, way: from.suggestion.way } : null}
           onSend={(what) => void onSend(what)}

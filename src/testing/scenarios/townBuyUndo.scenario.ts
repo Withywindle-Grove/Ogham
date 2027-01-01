@@ -8,7 +8,7 @@ import { addCoin, spendCoin } from '../../modules/inventory/purse.ts';
 import { bought, buying, carrierOf, coinsOf, packOf, purchase, refusal, undoBuy, type Buying } from './buying.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001770_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
 const CHANGED = "That's changed since. Undo the later change first.";
 const COINS = { crown: 2, heron: 5 };
 

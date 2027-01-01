@@ -14,7 +14,7 @@ import { loadRevealed } from '../modules/expedition/itemTruth.ts';
 import { magicOnSheet, sameRows } from '../modules/expedition/magicOnSheet.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
-import { canGive, giveTitle, givingOf, stacksLeft, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type Giving, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { canGive, giveTitle, givingOf, stacksLeft, someWorth, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type Giving, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
 import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -94,7 +94,7 @@ export function hoardSettingOf(entries: readonly (CampaignEntry & { optionOff?: 
  * Treasure here, opened from a piece; over it a treasure's own sheet, the Give sheet, or a send's (Take it back). With no
  * `piece` the treasure's sheet stands alone, opened from the item's box in the book's words (#1674).
  */
-type Open = { piece: Piece | null; item?: string; give?: string; send?: string; /** An item opened from its box alone: the place it is at. */ at?: string | null } | null;
+type Open = { piece: Piece | null; item?: string; give?: string; /** How many the Give sheet begins with, picked on the item's own sheet (#2384). */ qty?: number | undefined; send?: string; /** An item opened from its box alone: the place it is at. */ at?: string | null } | null;
 
 const NOTHING: never[] = [];
 
@@ -288,17 +288,24 @@ export function useHoards({
     toasts.gaveAway(result.target ?? null, to, words);
   }
 
-  /** A thing found here destroyed (#1674): all that is left of it, at once, with Undo in the toast and no question. */
-  async function destroy(stack: ThingStack) {
-    if (!placeId || busy) return;
-    const units = taken(stack.units, () => stack.left);
-    if (!units) return;
+  /**
+   * Some of a thing found here destroyed (#1674, #2384), at once, with Undo in the toast and no question; its sheet stays
+   * open on what is left. Answers whether they went.
+   */
+  async function destroy(stack: ThingStack, qty: number): Promise<boolean> {
+    const units = !placeId || busy ? null : taken(stack.units, () => qty);
+    if (!placeId || !units) return false;
     setBusy(true);
     const result = await runCommand(registry, db, user, destroyTreasure, { campaignId: campaign.id, placeId, units, name: stack.row.text.replace(/\.$/, '') });
     setBusy(false);
-    if (!result.ok) return show({ text: result.message, error: true });
-    given([{ stack, qty: stack.left }]);
-    toasts.destroyed(result.target ?? null, theStack(stack));
+    if (!result.ok) {
+      show({ text: result.message, error: true });
+      return false;
+    }
+    if (qty < stack.left) refresh();
+    else given([{ stack, qty }]);
+    toasts.destroyed(result.target ?? null, theStack(stack, qty));
+    return true;
   }
 
   /**
@@ -328,7 +335,7 @@ export function useHoards({
     return treasureInfoOf(stack, entryOf(stack), magicOf(stack), setting?.coins ?? []);
   };
   /** Give, from a row's hand or the item's sheet; coin the setting has no word for says why it can't go. */
-  const openGive = (stack: TreasureStack, button: Element) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));
+  const openGive = (stack: TreasureStack, button: Element, qty?: number) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id, qty }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));
 
   const back = () => setOpen((was) => (was?.piece ? { piece: was.piece } : null));
   const item = open?.item && (open.piece || open.at === placeId) ? stacks.find((s) => s.id === open.item) : undefined;
@@ -354,7 +361,7 @@ export function useHoards({
             sentLine={(s) => <SentLine text={sentPieceWords(s.to, nameOf, sentStep(s.seq))} tick />}
             busy={busy}
             onOpen={(stack) => setOpen({ piece, item: stack.id })}
-            onGive={openGive}
+            onGive={(stack, button) => openGive(stack, button)}
             onSendAll={givable.length > 0 ? () => void send(null, givable.map((stack) => ({ stack, qty: stack.left }))) : null}
             onSend={(s) => setOpen({ piece, send: s.eventId })}
             onEdit={() => {
@@ -373,9 +380,10 @@ export function useHoards({
             home={itemEntry?.packId ?? null}
             fields={itemRead ?? null}
             worth={stackWorth(item, setting?.coins ?? [])}
+            worthOf={(n) => someWorth(item, n, setting?.coins ?? [])}
             magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: sameItem ? itemEyes.eyes : null, retry: itemEyes.failed || (itemEyes.eyes && !sameItem) ? itemEyes.retry : null }}
-            onGive={(button) => openGive(item, button)}
-            onDestroy={item.kind === 'thing' ? () => void destroy(item) : null}
+            onGive={(button, qty) => openGive(item, button, qty)}
+            onDestroy={item.kind === 'thing' ? (qty) => destroy(item, qty) : null}
             onClose={back}
           />
         )}
@@ -386,6 +394,7 @@ export function useHoards({
             campaignId={campaign.id}
             titleOf={(qty) => giveTitle(giving, qty)}
             of={giving.left}
+            startAt={open.qty}
             remember={giving.kind === 'coin' ? 'coin' : 'treasure'}
             people={treasureTakers(setting?.carriers ?? [], giving.kind === 'coin')}
             busy={busy}
@@ -434,6 +443,8 @@ export function useHoards({
     },
     /** What went from every place, once read: what a person here still holds is told by it too. */
     log,
+    /** Reads again what went, after a give that is not this sheet's (#2385). */
+    reread: () => setTick((t) => t + 1),
     /** Whether Treasure here or a sheet from it is open, its own button the accent (Move on plain behind it; page 44, TR1). */
     isOpen: sheets !== null,
     // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet and the PC the centred card (fx3-7).

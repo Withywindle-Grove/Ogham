@@ -10,7 +10,7 @@ import { leaveWithout, go } from './inTown.ts';
 import type { Scenario } from './scenario.ts';
 import { eye, SMITHY } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001770_town_2259_buy.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2259-buy.test.ts' });
 const NOT_HERE = "That isn't for sale here.";
 
 export const scenarios: Scenario[] = [

@@ -1,4 +1,4 @@
-// #2257 (docs/specs/town.md, TWN7; migration 20270102000100_town_2257_prices_and_stock.sql): a town's shop, its prices and
+// #2257 (docs/specs/town.md, TWN7; migration 20270102001720_town_2257_prices_and_stock.sql): a town's shop, its prices and
 // its stock. What a GM and a player meet through the app is the shared scenarios' (src/testing/scenarios/
 // townShops.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real database can answer. A
 // local database only; invented names.

@@ -9,7 +9,7 @@ import { CELLAR, CHAPEL, eye, HEALER, inTheMarket, keyEye, lists, type Market, n
 import { arrive } from './heron.ts';
 import { leaksIn, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000180_town_2245_who_is_where.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2245-who-is-where.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001740_town_2245_who_is_where.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2245-who-is-where.test.ts' });
 const registry = createAppRegistry();
 const rowsOf = (ctx: ScenarioContext, m: Market) => ctx.stored('character_settlements', { campaign_id: m.h.campaign.id });
 /** Undo of the move that made this row, not of the later one that closed it. */
@@ -126,7 +126,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "a place with its eye shut is named to a player while their own character stands there, and no more after an expedition took the character along and came back; one that the GM's move named stays named",
-    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102001590_town_2245_names_after_a_trip.sql' },
+    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102002090_town_2245_names_after_a_trip.sql' },
     async run(ctx) {
       const m = await inTown(ctx);
       /** Which of the two shut places this player's page names. */
@@ -157,7 +157,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "a place with its eye shut, where a player's character stands, is named to that player no more once the character is no longer in play; the one that the GM's move named stays named",
-    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102001620_town_last_repairs.sql' },
+    mirrors: { ...mirrors(''), rule: 'private.town_names_to in supabase/migrations/20270102002110_town_last_repairs.sql' },
     async run(ctx) {
       for (const status of ['dead', 'retired'] as const) {
         const m = await inTown(ctx);

@@ -224,10 +224,10 @@ function Home({
   switch (view.kind) {
     case 'new':
       return (
-        <>
-          <TopRow back="Your campaigns" backShort="Campaigns" onBack={toPicker} />
+        <BookFaces>
+          <TopRow newLook back="Your campaigns" backShort="Campaigns" onBack={toPicker} />
           <NewCampaign db={db} user={user} onCreated={(campaign) => void open(campaign, 'invite')} onCancel={toPicker} />
-        </>
+        </BookFaces>
       );
     case 'join':
       return (

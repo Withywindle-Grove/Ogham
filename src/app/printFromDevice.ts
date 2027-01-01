@@ -41,6 +41,7 @@ export async function printReadsFromDevice(db: Db, userId: string, campaignId: s
     rules,
     // The database sent this device only the items that its person may read.
     knownItems: new Set(rules.entries.flatMap(({ kind, packEntryId }) => (kind === 'item' ? [packEntryId] : []))),
+    asPlayer: tab.role === 'player',
     settings: stored.settings,
     play: play.get(characterId) ?? readPlay(null),
     lines: inventory.lines,

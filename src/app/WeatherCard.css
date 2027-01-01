@@ -29,6 +29,13 @@
   overflow-wrap: anywhere;
 }
 
+/* The Scene's card that asks for the roll: its title as every card's there (std-33, #2455). */
+.weather--due > .weather__title {
+  font-size: var(--text-24);
+  line-height: var(--line-heading);
+  color: var(--book-label);
+}
+
 /* One roll, one look (#2452): the title and the field keep the book's face where the sheet round them does not (Urgent). */
 .weather-roll-title,
 .weather__form {

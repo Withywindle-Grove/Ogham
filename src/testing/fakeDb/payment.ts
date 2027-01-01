@@ -1,14 +1,14 @@
 // The stand-in's copy of a payment and of its Undo (#2258; …_town_2258_pay_any_coins.sql), and of the first command that
 // pays: a character buys a thing in a shop (#2259; …_town_2259_buy.sql). Held to the database by townBuy.scenario.ts and
 // townBuyUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.pay_price from 20270102000080_town_2258_pay_any_coins.sql
-// mirrors: private.is_payment from 20270102000080_town_2258_pay_any_coins.sql
-// mirrors: private.undo_payment from 20270102001260_town_middle_repairs.sql
-// mirrors: private.undo_own_payment from 20270102000080_town_2258_pay_any_coins.sql
-// mirrors: private.undo_check_bought from 20270102000480_town_2259_buy.sql
-// mirrors: public.buy_in_town_shop from 20270102001100_town_2261_orders.sql
-// mirrors: private.town_shop_row from 20270102001100_town_2261_orders.sql
-// mirrors: private.land_bought from 20270102001170_town_2262_made.sql
+// mirrors: private.pay_price from 20270102001700_town_2258_pay_any_coins.sql
+// mirrors: private.is_payment from 20270102001700_town_2258_pay_any_coins.sql
+// mirrors: private.undo_payment from 20270102001990_town_middle_repairs.sql
+// mirrors: private.undo_own_payment from 20270102001700_town_2258_pay_any_coins.sql
+// mirrors: private.undo_check_bought from 20270102001770_town_2259_buy.sql
+// mirrors: public.buy_in_town_shop from 20270102001880_town_2261_orders.sql
+// mirrors: private.town_shop_row from 20270102001880_town_2261_orders.sql
+// mirrors: private.land_bought from 20270102001930_town_2262_made.sql
 import type { TownShops } from './townShops.ts';
 import { isObject } from './inventory.ts';
 

@@ -192,6 +192,44 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(frame().children).toHaveLength(1);
   });
 
+  // Purpose (#2390; mbm-6): a ring stands on its spot, fitted and zoomed (the picture as in the test above); a tap within
+  // 22 px of its middle opens its pop-up and one a pixel further does not, nor does a drag; the keyboard opens it too;
+  // its ✕ closes it alone, the map stays, and so it goes with its ring.
+  it('a tap on a ring opens its own pop-up over the map, by a finger and by the keyboard', () => {
+    const shown = (rings = [{ id: 'wreck', x: 25, y: 50, name: 'The wreck', said: 'Suggest The wreck: rowing, 1 turn' }]) => (
+      <MapPopup source={HARBOUR} place="The Drowned Harbour" rings={rings} ringPopUp={(ring) => <p>{ring.id} is here</p>} onClose={() => undefined} />
+    );
+    const { rerender } = render(shown());
+    expect(document.querySelector('.map-ring')).toBeNull();
+    loaded();
+    const frame = document.querySelector('.map-popup__body .map-picture')!;
+    const ring = () => screen.getByRole('button', { name: 'Suggest The wreck: rowing, 1 turn' });
+    const tap = (x: number, from = x) => {
+      fireEvent.pointerDown(frame, { pointerId: 1, clientX: from, clientY: 150, button: 0 });
+      fireEvent.pointerMove(frame, { pointerId: 1, clientX: x, clientY: 150 });
+      fireEvent.pointerUp(frame, { pointerId: 1, clientX: x, clientY: 150 });
+    };
+    const popUp = () => screen.queryByRole('dialog', { name: 'The wreck' });
+    expect([ring().style.insetInlineStart, ring().style.insetBlockStart]).toEqual(['100px', '150px']);
+    tap(123);
+    tap(100, 160);
+    expect(popUp()).toBeNull();
+    tap(121);
+    expect(within(popUp()!).getByText('wreck is here')).toBeTruthy();
+    expect(ring().hasAttribute('data-open')).toBe(true);
+    fireEvent.click(within(popUp()!).getByRole('button', { name: 'Close' }));
+    expect(popUp()).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'The Drowned Harbour: The map' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(ring().style.insetInlineStart).toBe('50px');
+    fireEvent.click(ring(), { detail: 1 });
+    expect(popUp()).toBeNull();
+    fireEvent.click(ring(), { detail: 0 });
+    expect(popUp()).toBeTruthy();
+    rerender(shown([]));
+    expect(popUp()).toBeNull();
+  });
+
   // Purpose: zoomed out as far as it goes, the map is fitted again and Fit is marked (never smaller than whole).
   it('stops at the whole picture when zoomed out', async () => {
     render(<MapPopup source={HARBOUR} place="The Drowned Harbour" onClose={() => undefined} />);
@@ -266,8 +304,8 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
   });
 
   // Purpose (FX3-6, fx3-6; page 97, 97-G38): given a key, the pop-up lists it, number then name, in the order given, the
-  // party's row marked, as words only (nothing in it to tap), beside the picture, which keeps its frame.
-  it("lists a given key, number then name, the party's row marked, as words only", () => {
+  // party's row marked, beside the picture, which keeps its frame; with no `onKey` its rows are words only.
+  it("lists a given key, number then name, the party's row marked, as words only without onKey", () => {
     const key = [
       { number: '1', name: 'The jetty' },
       { number: '2', name: 'The wreck', here: true as const },
@@ -280,6 +318,22 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
     expect(within(region).queryAllByRole('link')).toHaveLength(0);
     expect(document.querySelector('.map-popup__body .map-picture img')).toBeTruthy();
+  });
+
+  // Purpose (#2387; mbm-1): with `onKey` each row is one button that says its place, by touch and by keyboard.
+  it('each row of the key is a tap that says its place', async () => {
+    const onKey = vi.fn();
+    const key = [
+      { entryId: 'jetty', number: '1', name: 'The jetty', here: true as const },
+      { entryId: 'wreck', number: '2', name: 'The wreck' },
+    ];
+    render(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={key} onKey={onKey} onClose={() => undefined} />);
+    loaded();
+    const region = screen.getByRole('region', { name: 'Key' });
+    await userEvent.click(within(region).getByRole('button', { name: '2 The wreck' }));
+    within(region).getByRole('button', { name: '1 The jetty Party here' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onKey.mock.calls).toEqual([['wreck'], ['jetty']]);
   });
 
   // Purpose: a long key scrolls from the keyboard: it takes the focus, and there the arrows scroll its rows and leave

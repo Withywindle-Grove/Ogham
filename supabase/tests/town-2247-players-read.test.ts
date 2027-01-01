@@ -1,4 +1,4 @@
-// What a player reads of a town, on the real database alone (#2247; migration 20270102000270_town_2247_players_read.sql).
+// What a player reads of a town, on the real database alone (#2247; migration 20270102001750_town_2247_players_read.sql).
 // What each player reads and never reads is in the shared scenarios (townRead.scenario.ts) and in the hidden-values canary
 // (secrets 86 to 91). Here:
 //   1. nobody signed in can run what is behind the read, and the part answers an outsider and a player as another nobody's;
@@ -181,7 +181,7 @@ describe("the players' read of a town", () => {
     await ctx.as('gm', showTownPlace, { campaignId: m.h.campaign.id, place: await townNow(ctx, m), entry: SMITHY, shown: true });
     await go(ctx, 'gm', m, [m.h.wren], HEALER);
     await go(ctx, 'gm', m, [m.h.ash], SMITHY);
-    const OLD = Object.values(import.meta.glob<string>('../migrations/20270102000180_town_2245_who_is_where.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
+    const OLD = Object.values(import.meta.glob<string>('../migrations/20270102001740_town_2245_who_is_where.sql', { query: '?raw', import: 'default', eager: true }))[0]!;
     const from = OLD.indexOf('create function public.town_whereabouts(');
     const old = OLD.slice(from, OLD.indexOf('$$;', from) + 3).replaceAll('public.town_whereabouts', 'pg_temp.old_whereabouts').replaceAll('town_whereabouts.', 'old_whereabouts.');
     const people = ['gm', 'playerA', 'playerB', 'outsider'] as const;

@@ -112,7 +112,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
         await due.click();
         const popUp = sheet(page, 'Weather');
-        await expect(popUp.getByText('Roll 1d6, then tap the row.')).toBeVisible();
+        await expect(popUp.getByText('Roll 1d6', { exact: true })).toBeVisible();
         await noTitle(popUp);
         const heads = popUp.locator('.book-tap-head__row > span');
         await expect(heads).toHaveText(['1d6', 'Weather', 'Effect']);
@@ -149,7 +149,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(popUp.getByText('Rolled at the start of the day: 4.')).toBeVisible();
         await shot(page, 'weather-rule');
         await clean(page);
-        await popUp.getByRole('button', { name: 'Change weather' }).click();
+        // The die on the button has the colour of the button's words, so it can be seen on the main colour (#2457).
+        const change = popUp.getByRole('button', { name: 'Change weather' });
+        const colour = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
+        expect(await colour(change.locator('.die-glyph'))).toBe(await colour(change));
+        await change.click();
         await expect(popUp.getByRole('radio', { checked: true })).toHaveCount(1);
         await noTitle(popUp);
         await clean(page);

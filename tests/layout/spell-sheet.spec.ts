@@ -13,7 +13,7 @@
 //   4. From the spell list in Spellcasting the same spell is only to read: no embers and no Cast.
 //   5. A power has the same pop-up with Use; with none left Use says why; with no limit it has no embers and no Use.
 //   6. 999 castings and 0 castings fit, and with larger text at 375 px nothing spills.
-//   7. From a pinned spell on the Player tab the same pop-up writes the count in words, beside its embers (99-P19).
+//   7. From a pinned spell on the Player tab the same pop-up has its embers after the name too, and the count is not written (#2689).
 //   8. While a spell may fail (#2426, approved 2026-12-28), the setting's words are the last line over Cast, with the
 //      book's red label, in the pop-up with one way and in the one with Reverse.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
@@ -239,15 +239,15 @@ for (const size of SIZES) {
         });
       }
 
-      test(`7. from a pinned spell on the Player tab, the count in words (${at})`, async ({ page }) => {
+      test(`7. from a pinned spell on the Player tab, the embers after the name (${at})`, async ({ page }) => {
         await dress(page, scheme);
         await page.goto('/layout.html?as=player&p1=spells');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.getByRole('list', { name: 'Pinned spells' }).getByRole('button', { name: /^Marsh light/ }).click();
-        const sheet = page.getByRole('dialog', { name: 'Marsh light', exact: true });
+        const sheet = page.getByRole('dialog', { name: /^Marsh light, \d of \d left today$/ });
         await settled(page, sheet);
-        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
-        await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*\d of \d left today$/);
+        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(1);
+        await expect(sheet.locator('.thing-popup__left')).toHaveCount(0);
         await expect(inFoot(sheet)).toHaveText(['Cast']);
         await sound(page, sheet);
         await shot(page, '99-P19-player-tab');

@@ -10,9 +10,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit && vite build",
+    "build": "node scripts/typecheck.mjs && vite build",
     "preview": "vite preview",
-    "typecheck": "node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "node scripts/typecheck.mjs",
     "lint": "node scripts/lint.mjs",
     "test": "vitest run",
     "test:python": "node scripts/python-tests.mjs",

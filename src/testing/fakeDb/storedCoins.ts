@@ -3,20 +3,20 @@
 // src/testing/storedCoinsCases.ts holds the database to. Held to the database by townStored.scenario.ts,
 // townStoredHidden.scenario.ts and townStoredUndo.scenario.ts (src/testing/scenarios/). The copies, checked by the
 // function-lineage check:
-// mirrors: private.stored_rule from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.months_on from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.stored_free_at from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.coin_store_town from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.stored_there from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.stored_coins_for_players from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.stored_coins_for_gm from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.store_visit from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.store_coins_in_town from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.take_stored_coins from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.ask_stored_coins from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.cancel_stored_coins from 20270102001110_town_2268_stored_coins.sql
-// mirrors: public.give_stored_coins from 20270102001110_town_2268_stored_coins.sql
-// mirrors: private.town_coin_ask_opened from 20270102001110_town_2268_stored_coins.sql
+// mirrors: private.stored_rule from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.months_on from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.stored_free_at from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.coin_store_town from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.stored_there from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.stored_coins_for_players from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.stored_coins_for_gm from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.store_visit from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.store_coins_in_town from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.take_stored_coins from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.ask_stored_coins from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.cancel_stored_coins from 20270102001890_town_2268_stored_coins.sql
+// mirrors: public.give_stored_coins from 20270102001890_town_2268_stored_coins.sql
+// mirrors: private.town_coin_ask_opened from 20270102001890_town_2268_stored_coins.sql
 import { calendarStartOf, monthsOf, startIndex } from '../../modules/expedition/clock.ts';
 import type { FreeAfter, StoredPlace } from '../../modules/expedition/townFields.ts';
 import { storedGet, takeOutSum, type StoredDeposit, type StoredFee } from '../../modules/requests/storedCoins.ts';

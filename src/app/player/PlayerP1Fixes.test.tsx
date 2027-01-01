@@ -128,8 +128,8 @@ describe('the Player screen brought to frame P1', () => {
 
   // Purpose A3 (test feedback of 19 Nov 2026, item 5; tfw-7): the Attack box's small line and its pop-up read the same
   // figures, each kind with a capital ("Back to Missile", Francis, 2026-11-25, reversing dec-14 row 7b). The sample's
-  // setting names no AC style, so both read the scores' modifiers (the pop-up's old lines, A4); a setting with a style
-  // reads the totals (sheetCombat.test.tsx).
+  // setting names no AC style, so the line reads the scores' modifiers (A4); the pop-up says the same modifier in each
+  // row's words, and the total at its right (#2598). A setting with a style reads the totals (sheetCombat.test.tsx).
   it('reads the Attack box’s small line as its pop-up does, with a capital on each kind', async () => {
     const { user } = await brannoch();
     const vitals = screen.getByRole('region', { name: 'Vitals' });
@@ -137,8 +137,8 @@ describe('the Player screen brought to frame P1', () => {
     expect(attack.querySelector('.stat-tile__caption')!.textContent).toBe('Melee +2, Missile +1');
     await user.click(attack);
     const sheet = within(await screen.findByRole('dialog', { name: 'Attack' }));
-    expect(sheet.getByText('Melee +2 from Muscle')).toBeTruthy();
-    expect(sheet.getByText('Missile +1 from Nimbleness')).toBeTruthy();
+    expect(sheet.getByText('Melee: +2 from Muscle').closest('.breakdown-sheet__row')!.textContent).toBe('Melee: +2 from Muscle+3');
+    expect(sheet.getByText('Missile: +1 from Nimbleness').closest('.breakdown-sheet__row')!.textContent).toBe('Missile: +1 from Nimbleness+2');
   });
 
   // Row 7a of docs/plans/dec-14-player-audit-fixes.md (A2, page 39; approved 2026-11-24). Purpose: the armour class

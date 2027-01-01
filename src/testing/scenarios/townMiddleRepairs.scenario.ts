@@ -22,7 +22,7 @@ const fullDay = (n: number) => [dawn(n), 'day', '1d4'];
 export const scenarios: Scenario[] = [
   {
     says: "an item left at a place gives its owner the pack's id of that place, and of the service there, only while the place is named to them; the item is read all the same",
-    mirrors: { rule: 'public.left_items_for_players in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'public.left_items_for_players in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const m = await atTheMender(ctx);
       const map = await ctx.build.item(m.h.wren, { name: 'Torn map' });

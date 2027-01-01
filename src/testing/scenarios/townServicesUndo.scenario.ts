@@ -8,7 +8,7 @@ import { carrierOf, coinsOf, packOf, refusal, sentences, undoBuy, type Buying } 
 import { newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { askFor, atTheScribe, boughtThing, pay } from './services.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102000480_town_2259_buy.sql and the migration of #2264`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2264-services.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001770_town_2259_buy.sql and the migration of #2264`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2264-services.test.ts' });
 const CHANGED = "That's changed since. Undo the later change first.";
 const COINS = { crown: 2, heron: 5 };
 const now = async (ctx: ScenarioContext, m: Buying) => [await coinsOf(ctx, m.h.wren), await packOf(ctx, m.h.wren)];

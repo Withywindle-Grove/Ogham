@@ -8,7 +8,7 @@
 //   2. Only the GM's own page reads the rolls: a player who asks the function gets none, and nobody calls the triggers.
 //   3. A rules set stored with its checks readable is filed again: the GM's half gets the whole, players keep the rest.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import migration from '../migrations/20270102001340_town_2277_encounter_checks.sql?raw';
+import migration from '../migrations/20270102002010_town_2277_encounter_checks.sql?raw';
 import { tagged } from './sendTwice.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';

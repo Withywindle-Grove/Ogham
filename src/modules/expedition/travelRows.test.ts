@@ -31,6 +31,7 @@ const read = (ways: WayFromHere[], ends: FarEnd[], more: Partial<MoveOnRead> = {
   here: { placeId: 'place-jetty', packId: 'pack-quay', entryId: 'jetty', name: 'The Jetty' },
   ways,
   farEnds: new Map(ends.map((e) => [e.entryId, e])),
+  openWays: [],
   groups: 1,
   throughs: new Map(),
   farChains: new Map(),

@@ -4,18 +4,21 @@
 // draws it no more, so the GM gets a list. Data and logic only (src/app/StillShown.tsx draws it). The GM's alone: the two stores
 // are, and nothing here is sent to a player (hard rule 5). Hiding is the eyes' own commands: the database hides what its
 // pack has lost too.
+// And a hazard's old look (#2364): shown before #2346, players read it still, and no card has its eye.
 import type { Command, CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { pictureOf } from '../library/packArt.ts';
-import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
+import { leadWords, readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { bookCardTable } from './bookCard.ts';
 import { hideBookRow, type BookRowInput } from './bookRowShows.ts';
 import { bookPicturesOf, bookRowsOf, sheetsOf } from './bookRows.ts';
+import { readHazards } from './hazards.ts';
 import { hidePicture, loadPictureEye, type PicturedEntry, type PictureInput } from './pictureShows.ts';
-import { tableEntriesOf, type TableEntry } from './placeRules.ts';
+import { hidePiece, loadGroupPlaces } from './placePlay.ts';
+import { loadPlaceChain, tableEntriesOf, type TableEntry } from './placeRules.ts';
 
 /** One thing that players see, as the GM showed it. */
 export interface LiveShow {
@@ -29,7 +32,7 @@ export interface LiveShow {
   words: string;
   /** The place its words are of; for a picture of a place's text, the picture's title, else the place; null: neither is told. */
   of: string | null;
-  what: { kind: 'row'; placeId: string; entryId: string | null; rowId: string; tableRow: number | null } | { kind: 'picture'; entry: PicturedEntry };
+  what: { kind: 'row'; placeId: string; entryId: string | null; rowId: string; tableRow: number | null } | { kind: 'picture'; entry: PicturedEntry } | { kind: 'look'; visitId: string; pieceId: string };
 }
 
 /** An entry of the campaign's packs, the GM's: each whole. */
@@ -50,7 +53,7 @@ export interface StillShownBook {
 function wordsOf(block: RuleBlock): string {
   switch (block.kind) {
     case 'lead':
-      return `${block.lead}: ${block.text}`;
+      return `${leadWords(block.lead, block.asPrinted) === block.lead ? block.lead : `${block.lead}:`} ${block.text}`;
     case 'list':
       return block.items.join(', ');
     case 'box':
@@ -124,9 +127,34 @@ export async function loadLiveShows(db: Db, campaignId: string): Promise<LiveSho
       return { showId: picture.id, campaignId, group: picture.group_number, packId: picture.pack_id, words: inText ? picture.alt : picture.entry_name, of: inText ? picture.entry_name : null, what };
     }),
   ];
-  return shows.sort((a, b) => a.group - b.group || Number(a.of === null) - Number(b.of === null) || inOrder(a.of ?? '', b.of ?? '') || b.what.kind.localeCompare(a.what.kind) || inOrder(a.words, b.words));
+  return shows.sort(listOrder);
 }
+const listOrder = (a: LiveShow, b: LiveShow): number => a.group - b.group || Number(a.of === null) - Number(b.of === null) || inOrder(a.of ?? '', b.of ?? '') || b.what.kind.localeCompare(a.what.kind) || inOrder(a.words, b.words);
 const inOrder = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+/**
+ * The looks of hazards that players still read where their group is now, on the expedition under way (#2364): only there
+ * does the database hide one. A piece counts while its words are the look of a hazard that the pack has at the place, as
+ * for the players' reads (`private.piece_has_eye`). Null if it couldn't be read.
+ */
+async function loadOldLooks(db: Db, campaignId: string): Promise<LiveShow[] | null> {
+  const trip = await db.from('expeditions').select('id').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle();
+  if (trip.error) return null;
+  const visits = trip.data ? await loadGroupPlaces(db, campaignId, String(trip.data.id)) : new Map<never, never>();
+  if (!visits) return null;
+  const looks = await Promise.all(
+    [...visits.values()].map(async ({ id: visitId, group, place, pieces }): Promise<LiveShow[] | null> => {
+      const shown = pieces.filter((piece) => piece.kind === 'hazard' && piece.shown);
+      if (shown.length === 0 || !place?.pack) return [];
+      const { packId, entryId } = place.pack;
+      const chain = await loadPlaceChain(db, packId, entryId);
+      if (!chain) return null;
+      const now = new Set(readHazards(chain[0]?.data ?? {}).map((hazard) => hazard.appearance));
+      return shown.flatMap(({ id: pieceId, text }) => (now.has(text) ? [{ showId: `${visitId}|${pieceId}`, campaignId, group, packId, words: text, of: place.name, what: { kind: 'look' as const, visitId, pieceId } }] : []));
+    }),
+  );
+  return looks.includes(null) ? null : looks.flatMap((some) => some ?? []);
+}
 
 /**
  * Whether the GM's cards still have what was shown, so that one draws its eye: the place's text has the row (a table's row
@@ -158,7 +186,7 @@ export function stillIn({ entries, opens }: StillShownBook): (show: LiveShow) =>
     return new Map(place ? bookRowsOf(place.data, []).flatMap((row) => (row.id === null ? [] : [[row.id, row.block] as const])) : []);
   });
   return ({ packId, what }) => {
-    if (packId === null) return false;
+    if (packId === null || what.kind === 'look') return false;
     if (what.kind === 'picture') {
       const { kind, entryId } = what.entry;
       if (kind === 'image') return pictures(packId).has(entryId);
@@ -172,14 +200,15 @@ export function stillIn({ entries, opens }: StillShownBook): (show: LiveShow) =>
 }
 
 /**
- * What players still see and no card of the GM's draws any more. `book` is asked for only when something is shown at all.
- * `fromPack`: that pack's alone. Null if it couldn't be read. A show counts by its stored row alone: one of a visit that
+ * What players still see and no card of the GM's draws any more, hazards' old looks too. `book` is asked for only when something is shown at all.
+ * `fromPack`: what that pack lost alone, so no look. Null if it couldn't be read. A show counts by its stored row alone: one of a visit that
  * was undone since is told too, though players read it only once they are back there.
  */
 export async function loadStillShown(db: Db, campaignId: string, book: () => Promise<StillShownBook | null>, fromPack?: string): Promise<LiveShow[] | null> {
-  const live = await loadLiveShows(db, campaignId);
-  const shows = live && fromPack !== undefined ? live.filter((show) => show.packId === fromPack) : live;
-  if (!shows || shows.length === 0) return shows;
+  const [live, looks] = await Promise.all([loadLiveShows(db, campaignId), fromPack === undefined ? loadOldLooks(db, campaignId) : []]);
+  if (!live || !looks) return null;
+  const shows = fromPack === undefined ? live : live.filter((show) => show.packId === fromPack);
+  if (shows.length === 0) return looks;
   const read = await book();
   if (!read) return null;
   const has = stillIn(read);
@@ -198,12 +227,13 @@ export async function loadStillShown(db: Db, campaignId: string, book: () => Pro
       return inFile(`${packId}|${kind}|${entryId}`);
     }),
   );
-  return judged.includes(null) ? null : shows.filter((_, i) => judged[i] === false);
+  return judged.includes(null) ? null : [...shows.filter((_, i) => judged[i] === false), ...looks].sort(listOrder);
 }
 
 /** Hides it from its group: the command its eye had, and what that asks. */
 export function hideStillShown(run: <I>(command: Command<I, unknown, string | null>, input: I) => Promise<CommandResult<string | null>>, show: LiveShow): Promise<CommandResult<string | null>> {
   const { campaignId, group, what } = show;
+  if (what.kind === 'look') return run(hidePiece, { campaignId, row: { id: what.visitId }, piece: { id: what.pieceId } });
   if (what.kind === 'picture') return run<PictureInput>(hidePicture, { campaignId, group, entry: what.entry });
   return run<BookRowInput>(hideBookRow, { campaignId, group, placeId: what.placeId, rowId: what.rowId, ...(what.tableRow === null ? {} : { tableRow: what.tableRow }) });
 }

@@ -8,7 +8,7 @@ import { answer, asksOf, askWords, atTheForge, boughtAsk } from './orders.ts';
 import type { Scenario } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.town_items, private.town_shop and private.made_line (supabase/migrations/20270102001610_town_2669_unidentified_weapons.sql)',
+  rule: 'private.town_items, private.town_shop and private.made_line (supabase/migrations/20270102002100_town_2669_unidentified_weapons.sql)',
   test: 'supabase/tests/scenarios.test.ts (this scenario)',
 };
 

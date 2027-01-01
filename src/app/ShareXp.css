@@ -28,32 +28,29 @@
   }
 }
 
+/* The page's title stands over it with no line under it (#2515). */
+.dialog__bar:has(+ .dialog__body > .share-xp) {
+  border-block-end: 0;
+}
+
 .share-xp__left,
 .share-xp__right,
 .share-xp__who {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   min-inline-size: 0;
+}
+
+.share-xp__add {
+  margin-block-start: var(--space-2);
+}
+
+.share-xp__who {
+  margin-block-start: var(--space-4);
 }
 
 .share-xp__nothing {
   max-inline-size: var(--reading-width);
   margin: 0;
-}
-
-/* Who shares and its ⓘ on one line (75-B2 as redrawn; #1330). */
-.share-xp__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.share-xp__heading {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-24);
-  font-weight: var(--weight-heading);
+  color: var(--muted);
 }
 
 /* The circles four a row on a tablet, wrapping; their names and shares never cut. */
@@ -65,25 +62,25 @@
 
 .share-xp__sum {
   margin: 0;
+  color: var(--muted);
 }
 
 .share-xp__failed {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
-/* The foot (75-B2): what is given out at the left, the one accent at the right, a hairline above; it stays at the
-   screen's foot while the sheet scrolls. */
+/* The foot (75-B2; #2515): what is given out at the left, the one accent filling the right half (the row on a phone), a
+   hairline above; it stays at the screen's foot while the sheet scrolls. */
 .share-xp__foot {
   position: sticky;
   inset-block-end: calc(-1 * var(--space-6));
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-inline: calc(-1 * var(--gutter));
   margin-block-end: calc(-1 * var(--space-6));
   padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom));
@@ -92,10 +89,15 @@
 }
 
 .share-xp__say {
-  flex: 1 1 calc(var(--space-8) * 3);
   color: var(--muted);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   line-height: var(--line-body);
+}
+
+@media (max-width: 699px) {
+  .share-xp__foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .share-xp__from-gm {
@@ -106,9 +108,17 @@
   padding-block-end: var(--space-2);
 }
 
-.share-xp__missing {
-  margin: 0;
-  color: var(--danger);
+/* A field's name and its box, as Give XP's (#2515). */
+.share-xp__label {
+  color: var(--ink);
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+}
+
+.share-xp__from-gm .field__input {
+  border-color: var(--control);
+  border-radius: var(--radius-card);
+  background: var(--page);
 }
 
 /* LU5 (#828; 75-B3, 75-M1): the split's whole row opens where-from (critique finding 1 of page 75). The Who cell's
@@ -116,6 +126,36 @@
    Share, Bonus or Gets cell opens it too. Keep sits above the stretch, its own tap. */
 .share-xp__split tbody tr {
   position: relative;
+}
+
+/* On a phone a row takes two lines, the name over its three figures, so Gets and Keep never leave the tile (#2515): a long
+   name, a share of five figures and Keep do not fit one line. The columns stand under each other in every row. */
+@media (max-width: 699px) {
+  .share-xp__split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .share-xp__split :is(thead, tbody, tr) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+  }
+
+  .share-xp__split tr:not(tbody tr:last-child) {
+    border-block-end: var(--line-hair) solid var(--rule);
+  }
+
+  .book-table__box--tile .book-table.share-xp__split :is(th, td) {
+    padding-block-start: 0;
+    border-block-end: 0;
+  }
+
+  .book-table__box--tile .book-table.share-xp__split :is(th, td):first-child {
+    grid-column: 1 / -1;
+    padding-block: var(--space-2) 0;
+  }
 }
 
 /* The name, then what the cap or the training took, one under the other. */
@@ -146,6 +186,20 @@
   margin-block-start: calc(var(--space-2) * -1);
 }
 
+/* On a phone the figures stand right under the name: its 44 px reach over the row's space, and take none of it. */
+@media (max-width: 699px) {
+  .share-xp__row-open,
+  .share-xp__row-open:has(+ .share-xp__capped) {
+    margin-block: calc((1lh - var(--tap)) / 2);
+    padding-block: calc((var(--tap) - 1lh) / 2);
+  }
+
+  /* Room for the ⓘ's own 44 px, so it does not cover the name over it. */
+  .share-xp__row-open + .share-xp__capped {
+    margin-block: var(--space-2) var(--space-1);
+  }
+}
+
 .share-xp__row-open::after {
   content: '';
   position: absolute;
@@ -165,7 +219,7 @@
    "Capped" carries it with the colour, as the frame draws it. */
 .share-xp__capped {
   color: var(--warning);
-  font-size: var(--text-14);
+  font-size: var(--text-16);
   font-weight: var(--weight-bold);
 }
 
@@ -179,7 +233,7 @@
 .share-xp__gets {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-1);
 }
 

@@ -17,6 +17,7 @@ import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/c
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
+import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode, type SpecialSeason } from '../modules/expedition/modes.ts';
@@ -313,6 +314,7 @@ export function RollForm({
   die,
   onEnter,
   plain = false,
+  onPage = false,
   typed,
   onTyped,
 }: {
@@ -320,6 +322,8 @@ export function RollForm({
   onEnter: (roll: string) => Promise<boolean>;
   /** In the player's Urgent pop-up (92-11): no accent inside the pop-up. */
   plain?: boolean;
+  /** The Scene's own card: its Enter roll takes its turn at the page's one main color (std-26). */
+  onPage?: boolean;
   /** The typed roll, when held above (the notices box keeps it while a turned tablet moves the box, row C1); '' for none. */
   typed?: string | undefined;
   onTyped?: ((typed: string) => void) | undefined;
@@ -331,6 +335,7 @@ export function RollForm({
   const field = useAverageField({ average: average ?? 0, text: typed || (average === null ? '' : String(average)), touched: !!typed });
   const [problem, setProblem] = useState<string | null>(null);
   const label = rollWords(saidDice(die));
+  const Enter = onPage ? TurnButton : 'button';
   const change = (text: string) => {
     field.onChange(text);
     onTyped?.(text);
@@ -338,8 +343,8 @@ export function RollForm({
   function step(by: 1 | -1) {
     if (average === null || !range) return;
     const next = (field.value ?? average) + by;
-    if (by < 0 && next < range.min) return blocked.explain(`${range.min} is the lowest roll.`, `${saidDice(die)} shows no less.`, tappedButton());
-    if (by > 0 && next > range.max) return blocked.explain(`${range.max} is the highest roll.`, `${saidDice(die)} shows no more.`, tappedButton());
+    if (by < 0 && next < range.min) return blocked.explain(`${range.min} is the lowest roll.`, '', tappedButton());
+    if (by > 0 && next > range.max) return blocked.explain(`${range.max} is the highest roll.`, '', tappedButton());
     // A number typed past the dice comes back inside them.
     change(String(Math.min(range.max, Math.max(range.min, next))));
   }
@@ -359,11 +364,11 @@ export function RollForm({
         ) : (
           <input id={id} aria-label={label} className="field__input" type="text" inputMode="numeric" autoComplete="off" maxLength={9} value={field.text} onChange={(e) => change(e.target.value)} />
         )}
-        <button type="submit" className={plain ? 'button-secondary' : 'button-primary'}>
+        <Enter type="submit" {...(onPage ? {} : { className: plain ? 'button-secondary' : 'button-primary' })}>
           {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
           <Icon name="rolling-dices" size={24} />
           Enter roll
-        </button>
+        </Enter>
       </div>
       {problem && (
         <p className="form-error" role="alert">
@@ -462,7 +467,7 @@ export function WeatherCard({
         <WeatherRollTitle die={view.die} />
       </p>
       {enters ? (
-        <RollForm die={view.die} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
+        <RollForm onPage die={view.die} onEnter={(roll) => enter(view, view.now.tableId!, roll)} />
       ) : (
         <p className="weather__quiet">The GM rolls today's weather.</p>
       )}

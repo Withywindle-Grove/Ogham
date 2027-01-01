@@ -346,7 +346,7 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     const row = document.querySelector<HTMLElement>('.hand-row__line')!;
     expect(row.textContent).toBe('35% when underground, Back each day');
     await user.click(row);
-    expect((await screen.findByRole('dialog', { name: 'Soft step' })).querySelector('.ability-roll')!.textContent).toBe('35% when undergroundRoll d100: 35 or lower succeeds.');
+    expect((await screen.findByRole('dialog', { name: 'Soft step, 2 of 2 left' })).querySelector('.ability-roll')!.textContent).toBe('35% when undergroundRoll d100: 35 or lower succeeds.');
     await user.keyboard('{Escape}');
     const book = await openBook(user, 'Abilities');
     await user.click(book.getByRole('button', { name: 'Still as stone' }));
@@ -393,15 +393,15 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     expect(names(book).length).toBeGreaterThan(3);
   });
 
-  // Purpose: bonus hit points are taken from the ability's page as from its pop-up; the book stays open under the ask.
-  it('takes bonus hit points from an ability’s page', async () => {
+  // Purpose: temporary hit points are taken from the ability's page as from its pop-up; the book stays open under the ask.
+  it('takes temporary hit points from an ability’s page', async () => {
     const user = await open({ head: 'bonushp' });
     const book = await openBook(user, 'Abilities');
     await user.click(book.getByRole('button', { name: 'Bark hide' }));
-    await user.click(book.getByRole('button', { name: 'Take bonus hit points' }));
-    const ask = within(await screen.findByRole('dialog', { name: 'Take bonus hit points' }));
+    await user.click(book.getByRole('button', { name: 'Take temporary hit points' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Take temporary hit points' }));
     await user.click(ask.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take bonus hit points' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Take temporary hit points' })).toBeNull());
     expect(book.getByRole('heading', { name: 'Bark hide' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Bark hide' })).toBeNull();
   });

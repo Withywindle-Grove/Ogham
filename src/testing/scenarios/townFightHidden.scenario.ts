@@ -15,9 +15,9 @@ import { leaksIn, logRead, newestLine, newParts, readText, type Scenario, type S
 import type { CharacterHandle } from './sceneBuilder.ts';
 import { everyRead, inTheMarket, type Market } from './stiltMarket.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001490_town_2278_who_is_in_it.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002060_town_2278_who_is_in_it.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
 
-const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102001620_town_last_repairs.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
+const last = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002110_town_last_repairs.sql`, test: 'supabase/tests/town-scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' });
 
 /** The words of the fight that only those in it may read. */
 const FIGHT = ['Dock thief', 'dock-thief', 'Knives by the water', 'Tar lantern'];
@@ -180,7 +180,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'one who stayed hears nothing of a fight they are not in when the expedition ends, also of an expedition that started at no place, whose group has no number to tell it by',
-    mirrors: { ...mirrors(''), rule: 'private.trip_told in supabase/migrations/20270102001473_town_2683_dawn_and_stayed.sql' },
+    mirrors: { ...mirrors(''), rule: 'private.trip_told in supabase/migrations/20270102002050_town_2683_dawn_and_stayed.sql' },
     async run(ctx) {
       const m = await inTown(ctx);
       const campaignId = m.h.campaign.id;

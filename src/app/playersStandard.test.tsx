@@ -867,7 +867,7 @@ describe('pins reach traits (dec-13 C8, pin-2; on the new page, ptb-2, ptb-23)',
     await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === wren)?.uses_spent).toMatchObject({ 'Steady flame': 1 }));
     expect(screen.queryByText('Used Steady flame, 0 of 1 left')).toBeNull();
     await user.click(within(rows()[0]!).getByRole('button', { name: /^Steady flame/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Steady flame' }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Steady flame, 0 of 1 left/ }));
     const star = sheet.getByRole('button', { name: 'Unpin' });
     expect(star.getAttribute('aria-pressed')).toBe('true');
     await user.click(star);

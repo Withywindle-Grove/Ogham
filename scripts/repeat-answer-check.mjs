@@ -30,6 +30,7 @@ export const ANSWERS = {
   'public.give_treasure_outside': GM_ONLY,
   'public.end_town_rest': GM_ONLY,
   'public.set_town_rest_end': GM_ONLY,
+  'public.ready_place_row': GM_ONLY,
   'public.show_magic_row': GM_ONLY,
   'public.show_picture': GM_ONLY,
   'public.show_place_row': GM_ONLY,

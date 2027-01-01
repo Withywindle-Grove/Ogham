@@ -1,8 +1,8 @@
 // The stand-in's copy of votes and secret ballots (M8 of the Scene build, #1660; …_m8v_1660_votes.sql). Held to the
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_voters from 20270102000180_town_2245_who_is_where.sql
+// mirrors: private.scene_voters from 20270102001740_town_2245_who_is_where.sql
 // mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20270102001090_town_2254_start_with_who_goes.sql
+// mirrors: public.call_scene_vote from 20270102001870_town_2254_start_with_who_goes.sql
 // mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
 // mirrors: public.end_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql

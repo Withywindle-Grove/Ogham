@@ -2,10 +2,10 @@
 // two reads of it, and a change of coins. The sum is the app's own (`changeSum`), which src/testing/changeCoinsCases.ts
 // holds the database to. Held to the database by townChange.scenario.ts and townChangeHidden.scenario.ts
 // (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.money_changer from 20270102000530_town_2266_money_changer.sql
-// mirrors: public.money_changer_for_players from 20270102000530_town_2266_money_changer.sql
-// mirrors: public.money_changer_for_gm from 20270102000530_town_2266_money_changer.sql
-// mirrors: public.change_coins_in_town from 20270102000530_town_2266_money_changer.sql
+// mirrors: private.money_changer from 20270102001810_town_2266_money_changer.sql
+// mirrors: public.money_changer_for_players from 20270102001810_town_2266_money_changer.sql
+// mirrors: public.money_changer_for_gm from 20270102001810_town_2266_money_changer.sql
+// mirrors: public.change_coins_in_town from 20270102001810_town_2266_money_changer.sql
 import { changeSum } from '../../modules/requests/moneyChanger.ts';
 import type { TownService } from '../../modules/expedition/town.ts';
 import { isObject } from './inventory.ts';

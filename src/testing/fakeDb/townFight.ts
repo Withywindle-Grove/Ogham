@@ -1,9 +1,9 @@
 // The stand-in's copy of who is in an encounter of a town (#2278; …_town_2278_who_is_in_it.sql). Held to the database by
 // townFightHidden.scenario.ts (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.who_is_in_encounter from 20270102001490_town_2278_who_is_in_it.sql
-// mirrors: private.who_reads_hit from 20270102001620_town_last_repairs.sql
-// mirrors: private.check_result_untold_to from 20270102001620_town_last_repairs.sql
-// mirrors: private.who_reads_party_xp from 20270102001620_town_last_repairs.sql
+// mirrors: private.who_is_in_encounter from 20270102002060_town_2278_who_is_in_it.sql
+// mirrors: private.who_reads_hit from 20270102002110_town_last_repairs.sql
+// mirrors: private.check_result_untold_to from 20270102002110_town_last_repairs.sql
+// mirrors: private.who_reads_party_xp from 20270102002110_town_last_repairs.sql
 import { madeAt, type ReturnTables, tripOfXp, tripUntold } from './townReturn.ts';
 
 type Row = Record<string, unknown>;

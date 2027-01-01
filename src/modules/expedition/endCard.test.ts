@@ -11,8 +11,8 @@
 //   6. Who the rest left out is computed from the rest prompt's rows and marks (an ✕), in the prompt's order.
 //   7. Nothing in this module imports a component (the screen reads it; it draws nothing).
 //   8. The rest's line is "Full rest." as a label, then fullRestWords' own sentence.
-//   9. A character with bonus hit points now has "+4 bonus" on their row (#716, FX2-13); none, 0, or a bonus whose
-//      clock has run out gives no line; "+999 bonus" for the messy case.
+//   9. A character with temporary hit points now has "+4 temporary" on their row (#716, FX2-13); none, 0, or a bonus whose
+//      clock has run out gives no line; "+999 temporary" for the messy case.
 import { describe, expect, it } from 'vitest';
 import { hpSegments } from '../characters/play.ts';
 import { fullRestWords } from '../characters/nightRest.ts';
@@ -55,9 +55,9 @@ describe("the end card's rows", () => {
   });
 });
 
-// Purpose (#716, FX2-13; 72-E2): a character with bonus hit points now shows "+4 bonus" under the hit points; one
+// Purpose (#716, FX2-13; 72-E2): a character with temporary hit points now shows "+4 temporary" under the hit points; one
 // with none, or a bonus whose clock has ended, shows nothing.
-describe("the end card's bonus hit points", () => {
+describe("the end card's temporary hit points", () => {
   const bonus = (amount: number | null, endsAt: number | null = null) => ({ bonus_hp: amount, bonus_hp_source: { name: 'Bark hide' }, bonus_hp_until_rest: endsAt === null, bonus_hp_ends_at: endsAt });
   it('says the bonus held now, and nothing without one', () => {
     const card = endCardRows(
@@ -72,7 +72,7 @@ describe("the end card's bonus hit points", () => {
       ],
       200,
     );
-    expect(card.rows.map((r) => r.bonus)).toEqual(['+4 bonus', '+999 bonus', null, null, null, '+5 bonus', null]);
+    expect(card.rows.map((r) => r.bonus)).toEqual(['+4 temporary', '+999 temporary', null, null, null, '+5 temporary', null]);
   });
 });
 

@@ -25,6 +25,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import type { Preview } from './PackPreview.tsx';
+import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { searchDone } from '../ui/searchDone.ts';
 
 /** A kind of more than this many changes has a find field over its list (58-4, critique 3). */
@@ -94,7 +95,7 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
       )}
       {shown.map(({ list, rows }) => (
         <section key={list.label} aria-label={heads ? list.label : undefined}>
-          {heads && <p className="label">{list.label}</p>}
+          {heads && <SectionHeading level={3}>{list.label}</SectionHeading>}
           {/* Keyed by its rows, so a find that changes them swaps the list whole. Taken out one by one, Safari counts
               the bullets left again after each: 16 s for 9,999 (#476). */}
           <ul key={rows.map((row) => row.key).join('\n')} className="library__count-list library__kind-list">
@@ -136,7 +137,9 @@ function ComparePlace({ place }: { place: KeptPlaceLine }) {
         </p>
         {place.compare().map((part, i) => (
           <section key={part.label} className="library__compare-part" aria-label={part.label}>
-            <p className="label library__compare-label">{part.label}</p>
+            <div className="library__compare-label">
+              <SectionHeading level={3}>{part.label}</SectionHeading>
+            </div>
             <div>
               <p className="library__compare-head library__compare-head--each">Your words</p>
               <p className="library__compare-text">{part.mine}</p>
@@ -176,7 +179,7 @@ function UpdatePlacesPart({ places }: { places: UpdatePlaces }) {
   if (places.refreshed.length === 0 && places.kept.length === 0) return null;
   return (
     <section className="library__update-part" aria-label="Places in your campaigns">
-      <h3 className="library__section-head">Places in your campaigns</h3>
+      <SectionHeading level={3}>Places in your campaigns</SectionHeading>
       {places.refreshed.length > 0 && (
         <RowList dotted>
           <ListRow title={refreshedCountWords(places.refreshed.length)} sub={refreshedWhereWords(places.refreshedIn)} onOpen={() => setOpen('refreshed')} />
@@ -225,7 +228,7 @@ function WhyItChanged({ notes }: { notes: readonly ChangelogEntry[] }) {
   const more = moreNotesWords(rest);
   return (
     <section className="library__update-part" aria-label="Why it changed">
-      <h3 className="library__section-head">Why it changed</h3>
+      <SectionHeading level={3}>Why it changed</SectionHeading>
       <NotesList notes={notes.slice(0, NOTES_SHOWN)} />
       {rest.length > 0 && (
         <FoldedGroup label={more.label} {...(more.note ? { note: more.note } : {})}>
@@ -250,7 +253,7 @@ export function UpdateChanges({ preview }: { preview: Extract<Preview, { mode: '
     <>
       {changes.length > 0 && (
         <div className="library__changed">
-          <h3 className="library__section-head">{changedCountWords(changes.length)}</h3>
+          <SectionHeading level={3}>{changedCountWords(changes.length)}</SectionHeading>
           <ul className="library__changed-list">
             {changes.map((who) => (
               <li key={who.characterId}>
@@ -268,7 +271,7 @@ export function UpdateChanges({ preview }: { preview: Extract<Preview, { mode: '
       )}
       {groups.length > 0 && (
         <section className="library__update-part" aria-label="What changed">
-          <h3 className="library__section-head">What changed</h3>
+          <SectionHeading level={3}>What changed</SectionHeading>
           <RowList dotted>
             {groups.map((group) => (
               <ListRow key={group.kind} title={kindTitleWords(group.words)} sub={kindCountWords(group.counts)} onOpen={() => setOpen(group)} />

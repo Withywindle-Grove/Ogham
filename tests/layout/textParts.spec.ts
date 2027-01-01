@@ -2,7 +2,7 @@
 // approved 2026-12-27). No app screen draws the heading or the small name yet, so they are measured in the component
 // gallery, as the raised tile was.
 // What it checks, in plain words:
-//   1. The heading is Bitter bold, 20 px, ink, 24 px above and 8 px below, with no space above the first one; the small
+//   1. The heading is Bitter bold, 20 px, red (std-23), 24 px above and 8 px below, with no space above the first one; the small
 //      name is Alegreya Sans SC, 16 px, ink, its words as written; the error line is 16 px on its band.
 //   2. In a pop-up, whose parts already stand apart, the heading has the same 24 and 8 px.
 //   3. At the Larger text size too: no word cut or broken, no control under 44 px, no accessibility problem.
@@ -46,7 +46,7 @@ for (const size of SIZES) {
       // Purpose 1, and the pictures.
       test('have the frame’s look and space', async ({ page }) => {
         await openGallery(page, scheme);
-        expect(await lookOf(page, '.section-heading', '--ink')).toEqual({ face: 'Bitter', size: '20px', weight: '700', capitals: 'none', colour: true });
+        expect(await lookOf(page, '.section-heading', '--book-label')).toEqual({ face: 'Bitter', size: '20px', weight: '700', capitals: 'none', colour: true });
         expect(await lookOf(page, '.small-name', '--ink')).toEqual({ face: 'Alegreya Sans SC', size: '16px', weight: '700', capitals: 'none', colour: true });
         expect(await lookOf(page, '.error-line', '--warning')).toEqual({ face: 'Bitter', size: '16px', weight: '400', capitals: 'none', colour: true });
         const specimen = page.locator('#text-parts .gallery__text-parts').first();

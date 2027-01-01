@@ -21,6 +21,7 @@ import { neverSetOut } from '../modules/expedition/sceneTop.ts';
 import { isSettlement, loadMeeting, loadScenePictures, loadScenePlaces, meetingPairs, type GroupPlace, type Place, type ScenePlace } from '../modules/expedition/placePlay.ts';
 import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/play.ts';
+import { AccentTurns } from './accentTurn.tsx';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { GmLeftItemNotices } from './GmLeftItemNotices.tsx';
@@ -51,7 +52,7 @@ import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButto
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadPlayersTurnDistance, loadTravelView, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
+import type { DungeonTurnParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
 import { ExploringOffer, useGmScenePage, useGmScenePageStands, useOfferSplit } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
@@ -82,7 +83,6 @@ import { PLAYERS_SCENE_WAITING, PlayersSceneCard, PlayersSceneFacts, PlayersScen
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
-import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
@@ -92,7 +92,6 @@ import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { PlaceInTown } from '../modules/expedition/townForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
@@ -154,8 +153,8 @@ export interface Loaded {
    */
   pictures: Map<number, string>;
   /**
-   * The GM's turn tile in a dungeon mode (DT1, DT6; #946, #952): each group's characters in play with their speeds;
-   * empty elsewhere. Null while they are still being read: the tile says no distance until then.
+   * For the feet on the GM's dungeon map (DT1, DT6; #946, #952): each group's characters in play with their speeds;
+   * empty elsewhere. Null while they are still being read: the map says no distance until then.
    */
   turnTravellers: Map<number, Traveller[]> | null;
 }
@@ -274,7 +273,18 @@ function PairButton({ icon, words, unavailable, onClick }: { icon: 'split-arrows
   );
 }
 
-export function PartyGroups({
+/** The Scene's page, its pop-ups with it, in the standard look's typeface (#2455). */
+export function PartyGroups(props: Parameters<typeof PartyGroupsNow>[0]) {
+  return (
+    <BookFaces>
+      <AccentTurns>
+        <PartyGroupsNow {...props} />
+      </AccentTurns>
+    </BookFaces>
+  );
+}
+
+function PartyGroupsNow({
   db,
   user,
   campaign,
@@ -704,6 +714,7 @@ export function PartyGroups({
             row={stands}
             regionalTables={regionalTables}
             turns={turns}
+            units={units}
             rules={readBetweenAdventures(setting?.rulesSets ?? [], choices).coinChanging || readStoredPlaces(setting?.rulesSets ?? [], choices).length > 0 ? townRules : withoutChanger(townRules)}
             lifestyle={waysOfLiving.length > 0}
             settingUnread={loaded.settingFailed ? () => setVersion((v) => v + 1) : null}
@@ -717,21 +728,10 @@ export function PartyGroups({
       );
     if (!expedition && !isSettlement(last?.place)) return nowhereOf(n);
     const row = expedition ? (places.get(n) ?? null) : last;
-    const searching: SearchParts | null =
-      expedition && tripMode && units
-        ? {
-            actions: readPlayerActions(setting?.rulesSets ?? []),
-            stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
-            nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
-          }
-        : null;
     // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1).
     const dungeon: DungeonTurnParts | null =
-      searching && expedition && tripMode && units
+      expedition && tripMode && units
         ? {
-            ...searching,
-            modeName: tripMode.name,
-            step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
             perStep: turnTravellers ? tripMode.perStep : null,
             members: turnTravellers?.get(n) ?? [],
@@ -755,7 +755,6 @@ export function PartyGroups({
         day={controlsOf(n)}
         foot={gmFootOf()}
         dungeon={dungeon}
-        searching={searching}
         mode={expedition ? tripMode : null}
         way={gmWays && (gmWays.get(n) ?? null)}
         sky={gmScene.value?.place.time?.skies?.get(n) ?? null}
@@ -800,7 +799,7 @@ export function PartyGroups({
   );
 
   // What a player may suggest, on an expedition only (SB16, scn-8; #1690), round their group's page.
-  const suggestionsRound = (n: number, page: ReactNode) => {
+  const suggestionsRound = (n: number, page: ReactNode, placeKey: string | undefined) => {
     if (!expedition || !units) return page;
     const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
     const theirs = peopleHere.filter((p) => p.ownerUserId === me);
@@ -818,6 +817,8 @@ export function PartyGroups({
         suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
         viewed={readAs}
         read={ways}
+        placeKey={placeKey}
+        placeRead={placeCards.read}
         mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
         units={units}
         now={now}
@@ -868,7 +869,7 @@ export function PartyGroups({
         trade={{ rules: townRules, lifestyle: waysOfLiving.some((way) => way.on), character: { id: who, campaignId: campaign.id, ownerUserId: me, name: marchers.find((m) => m.id === who)?.name ?? '' }, unread: here ? null : groupNamesUnread }}
       />
     );
-    return withGroup ? suggestionsRound(n, page) : page;
+    return withGroup ? suggestionsRound(n, page, read?.placeId) : page;
   };
   // The players' page (SB14, #1683; 97-P1, 97-Q1): one group, in the GM's frame, whatever the party does: in a dungeon,
   // on a day's travel, in town, between expeditions. What no tile opens yet stands under the place's card.
@@ -953,8 +954,6 @@ export function PartyGroups({
             userId={user.id}
             campaignId={campaign.id}
             initials={callerInitials}
-            // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
-            accent={pageFacts?.slotAccent !== true}
           />
         }
         marching={marchingOf(n, { ownGroup: mine.length === 1, callerApart: true })}
@@ -973,7 +972,7 @@ export function PartyGroups({
         map={mapCard}
       />
     );
-    return suggestionsRound(n, page);
+    return suggestionsRound(n, page, here?.placeId);
   };
 
   return (
@@ -1092,7 +1091,7 @@ function SplitDialog({
         })}
       </ul>
       <div className="dialog__actions">
-        <button type="button" className="button-secondary" onClick={onClose}>
+        <button type="button" className="button-primary" onClick={onClose}>
           Done
         </button>
       </div>

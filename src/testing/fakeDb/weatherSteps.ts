@@ -2,9 +2,9 @@
 // count is the app's own (`weatherNow`, `townWeatherNow`), so only the database holds a second copy of it, under the case
 // table src/testing/weatherDayCases.ts. Held to the database by src/testing/scenarios/townWeather.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.weather_now from 20270102001500_town_2421_weather.sql
-// mirrors: private.weather_roll_rules from 20270102001500_town_2421_weather.sql
-// mirrors: private.scene_part_weather_rolls from 20270102001500_town_2421_weather.sql
+// mirrors: private.weather_now from 20270102002070_town_2421_weather.sql
+// mirrors: private.weather_roll_rules from 20270102002070_town_2421_weather.sql
+// mirrors: private.scene_part_weather_rolls from 20270102002070_town_2421_weather.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { dawnAndDusk } from '../../modules/expedition/dawnAndDusk.ts';

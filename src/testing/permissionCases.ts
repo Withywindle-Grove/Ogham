@@ -118,6 +118,7 @@ import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules
 import { dismissEncounter, meetEncounter, queueEncounter, setEncounterWatch, startEncounter, type WaitingEncounter } from '../modules/expedition/encounterPlay.ts';
 import { answerDistance, answerInitiative, answerReaction, answerSurprise, dismissCheck } from '../modules/expedition/encounterSteps.ts';
 import { addToPartyXp, editPartyXpLine, giveXp, removePartyXpLine, shareOutPartyXp, type PartyXpLine } from '../modules/characters/partyXp.ts';
+import { rollEarlier, type EarlierPicks } from '../modules/characters/earlierRoll.ts';
 import { allowTraining, askTraining, confirmLevel, giveLevel, hideMentor, markMentor, notYetTraining, showMentor, unmarkMentor, type Mentor, type Training } from '../modules/characters/levelUpData.ts';
 import { applyActivity, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { addCampFuel, applyCamps, campSleep, campTalk, cookAtCamp, eatAtCamp, openCamp, setCampWatches } from '../modules/expedition/campPlay.ts';
@@ -173,6 +174,7 @@ import { showTownKey } from '../modules/expedition/townNames.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { readyBookRow, unreadyBookRow } from '../modules/expedition/rowsAhead.ts';
 import { hideMagicRow, showMagicRow } from '../modules/expedition/magicItemRows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
 import { addPictureCopy, hidePicture, putPictureAway, showPicture, type PicturedEntry } from '../modules/expedition/pictureShows.ts';
@@ -194,9 +196,16 @@ import { putAddedAway, takeBackAdded, type AddedNote } from '../modules/inventor
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type PurseRef } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
+import { setSpellList } from '../modules/characters/spellListSet.ts';
+
+/** A growth rolled for an earlier level (#2569): any character has one to roll at level 1 while its details hold none. */
+const mossGrowth: EarlierPicks = { growth: ['Reeds behind the ears'], words: ['Moss growth: Reeds behind the ears'] };
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
 const redoChoice: RedoChoice = { classRef: 'lantern-warden', raceRef: null, method: null, rolled: { GRT: 9, WIT: 12 }, scores: { GRT: 9, WIT: 12 } };
+
+/** An invented class's two spell lists, and the one picked (#2575). */
+const listChoice = { list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] };
 
 /** An invented reminder and check for the M5 step 6 cases. */
 const reminderFields: ReminderFields = {
@@ -542,6 +551,11 @@ export interface CaseWorld {
    * a pack whose book text has one row, hidden or (`shown`) shown to the party. Gives back what the GM's eye sends.
    */
   freshBookRow(shown?: boolean): Promise<{ placeId: string; group: number; rowId: string }>;
+  /**
+   * A row of a place read ahead (#2388): a place of an attached pack that nobody has been to, whose book text has one
+   * row, its eye shut or (`ready`) open for the party. Gives back what the GM's eye sends.
+   */
+  freshRowAhead(ready?: boolean): Promise<{ packId: string; entryId: string; group: number; rowId: string }>;
   /**
    * A property of a magic item in a place's treasure (M2 of the Scene build, #1665), hidden or (`shown`) shown to
    * everyone. Gives back what the GM's eye sends.
@@ -2314,6 +2328,12 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't show a row of a place's book text", 'playerA', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), false),
   rule("the GM can hide a row of a place's book text", 'gm', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), true),
   rule("a player can't hide a row of a place's book text", 'playerB', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), false),
+  // The same at a place read ahead (#2388): the GM readies the row for a group's arrival, or shuts its eye; nobody else can.
+  rule('the GM can ready a row of a place read ahead', 'gm', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), true),
+  rule("a player can't ready a row of a place read ahead", 'playerA', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), false),
+  rule("someone outside the campaign can't ready a row of a place read ahead", 'outsider', readyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead()) }), false),
+  rule('the GM can shut the eye of a row at a place read ahead', 'gm', unreadyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead(true)) }), true),
+  rule("a player can't shut the eye of a row at a place read ahead", 'playerB', unreadyBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshRowAhead(true)) }), false),
   // A row of a magic item (M2 of the Scene build, #1665): the GM shows or hides it to everyone; nobody else can.
   rule('the GM can show players a row of a magic item', 'gm', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), true),
   rule("a player can't show a row of a magic item", 'playerA', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),
@@ -2538,6 +2558,14 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't copy a spell for their draft", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'draft') }), false),
   rule("a player can't copy a spell for their archived character", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'approved', true) }), false),
 
+  // The spell list of an approved character that has none (#2575): the GM's alone; before approval it is creation's pick.
+  rule('the GM sets the missing spell list of an approved character', 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), true),
+  rule("a player can't set their own approved character's spell list", 'playerA', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("another player can't set a spell list", 'playerB', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("an outsider can't set a spell list", 'outsider', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
+  rule("the GM can't set the spell list of a character that waits for approval", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), ...listChoice }), false),
+  rule("the GM can't set the spell list of an archived character", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), ...listChoice }), false),
+
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),
   // 04: before approval, so a waiting or sent-back character too (the database's party test keeps the same rule).
@@ -2605,4 +2633,10 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can take a level for a character', 'gm', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerB'), classIndex: 0, level: 2, hpGain: 3 }), true),
   rule("a player can't take a level for another player's character", 'playerB', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
   rule("an outsider can't take a level", 'outsider', confirmLevel, async (w) => ({ character: await w.freshClassedCharacter('playerA'), classIndex: 0, level: 2, hpGain: 4 }), false),
+
+  // #2569: a roll for a level taken before is the character's owner's, or the GM's.
+  rule('a player can keep the roll of an earlier level of their own character', 'playerA', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), true),
+  rule('the GM can keep the roll of an earlier level of a character', 'gm', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerB'), level: 1, picks: mossGrowth }), true),
+  rule("a player can't keep the roll of an earlier level of another player's character", 'playerB', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), false),
+  rule("an outsider can't keep the roll of an earlier level", 'outsider', rollEarlier, async (w) => ({ character: await w.freshClassedCharacter('playerA'), level: 1, picks: mossGrowth }), false),
 ];

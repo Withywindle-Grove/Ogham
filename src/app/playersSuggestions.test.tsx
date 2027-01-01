@@ -14,7 +14,8 @@
 //   6. in the GM's view of a player nothing is sent, passed on or put away, and a pop-up says whose it is;
 //   7. the GM has a line for what is with them, its tap on a way opens Travel, and ✕ puts it away for the GM alone;
 //   8. the ways' read states in Travel (PL9): still bars; a failed first read with Try again; a failed refresh keeps the
-//      list; under the screen's Error line the failed row is left out.
+//      list; under the screen's Error line the failed row is left out;
+//   9. the caller taps a place on their map to suggest it (#2390); nobody else has a ring there.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +34,7 @@ import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
 import { GmSuggestions } from './GmSuggestions.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { PlayerViewContext } from './playerView.ts';
+import { ringsOf } from './PlayersMapRings.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { usePlayersWaysOn, type WaysRead } from './usePlayersWaysOn.tsx';
@@ -97,7 +99,7 @@ async function harbour({ caller = 'wren' as 'wren' | 'ash' | null, shown = true 
   world.tables.library_entries.push({ id: 'entry-tides', pack_id: 'pack-tides', kind: 'rulesSet', pack_entry_id: 'tide-rules', name: 'Tide rules', data: { id: 'tide-rules', name: 'Tide rules', exploration: { modes: [creeping] } } });
   world.signInAs(gm);
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
-  const goTo = (data: typeof JETTY) => runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
+  const goTo = (data: typeof SHED) => runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
   const showFirst = async () => {
     const row = (await loadGroupPlaces(world.db, campaign, started.data!.id))!.get(1)!;
     expect((await runCommand(registry, world.db, users.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
@@ -118,7 +120,7 @@ async function harbour({ caller = 'wren' as 'wren' | 'ash' | null, shown = true 
     expect(sent.ok).toBe(true);
     return (sent as { value: string }).value;
   };
-  return { ids, users, campaign, suggest, refs };
+  return { ids, users, campaign, suggest, refs, goTo, showFirst };
 }
 type Table = Awaited<ReturnType<typeof harbour>>;
 
@@ -209,6 +211,118 @@ describe('Travel to suggest (97-P16)', () => {
     const where = await sheet('Travel');
     await waitFor(() => expect(rowsOf(where)).toEqual(['The wreck – rowing, 1 turn', 'The wreck – swimming, 3 turns', 'Unexplored – walking, 2 turns']));
     expect(document.body.textContent).not.toMatch(/customs|sea cave|clambering|Location \d/i);
+  });
+});
+
+describe('suggesting from the map (#2390; mbm-6)', () => {
+  /** The harbour's map, shown to the players at the jetty: the pack has the spot of every place, the hidden cave's too. */
+  function showMap(t: Table) {
+    const pins = [JETTY, WRECK, SHED, CAVE].map(({ id }, at) => ({ locationId: id, x: 10 + at * 20, y: 50 }));
+    world.tables.library_entries.push({ id: 'entry-chart', pack_id: PACK, kind: 'map', pack_entry_id: 'chart', name: 'The chart', data: { title: 'The chart', alt: 'A chart', locationIds: ['harbour'], pins } });
+    world.tables.assets.push({ id: 'asset-chart', campaign_id: t.campaign, kind: 'map', name: 'The chart', visibility: 'all', map_entry_id: 'entry-chart' });
+    world.files.set(`${t.campaign}/asset-chart`, new Blob(['the chart'], { type: 'image/png' }));
+    world.tables.places.find((p) => p.pack_entry_id === JETTY.id)!.map_asset_id = 'asset-chart';
+  }
+  /** Opens the map, its picture come. */
+  async function openMap() {
+    fireEvent.click(await screen.findByRole('button', { name: /show the map whole/ }));
+    const img = await waitFor(() => {
+      const found = document.querySelector<HTMLImageElement>('.map-picture__img');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    fireEvent.load(img);
+  }
+  const rings = () => [...document.querySelectorAll('.map-ring')].map((el) => el.getAttribute('aria-label'));
+  const asked = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([name]) => name === 'map_ways_for_players').length;
+
+  // Purpose (mbm-6; hard rule 5): the caller has a ring on each place of their Travel list, one that is no tap on the
+  // party's own place, and no other, asked for only when the map opens; two ways to one place share a ring, and its pop-up picks one; the button sends what Travel
+  // sends, the pop-up closes, the map stays, and the toast has Undo.
+  it('the caller taps a place on the map, picks the way and sends it to the GM', async () => {
+    const t = await harbour();
+    showMap(t);
+    const rpc = vi.spyOn(world.db, 'rpc');
+    open(t, 'sam');
+    await screen.findByRole('button', { name: /show the map whole/ });
+    expect(asked(rpc)).toBe(0);
+    await openMap();
+    await waitFor(() => expect(rings()).toEqual(['The party is here', 'Suggest The wreck: rowing, 1 turn; swimming, 3 turns', 'Suggest Unexplored: walking, 2 turns']));
+    expect(asked(rpc)).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Suggest Unexplored/ }));
+    const unknown = await screen.findByRole('dialog', { name: 'Unexplored' });
+    expect(within(unknown).getByText('Walking, 2 turns')).toBeTruthy();
+    fireEvent.click(within(unknown).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Suggest The wreck/ }));
+    const wreck = await screen.findByRole('dialog', { name: 'The wreck' });
+    const row = within(wreck).getByRole('group', { name: 'Which way' });
+    expect(within(row).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Rowing, 1 turn', 'true'], ['Swimming, 3 turns', 'false']]);
+    fireEvent.click(within(row).getByRole('button', { name: 'Swimming, 3 turns' }));
+    expect(all()).toEqual([]);
+    fireEvent.click(within(wreck).getByRole('button', { name: 'Suggest to GM' }));
+    await waitFor(() => expect(standing()).toMatchObject([{ actor_id: t.refs.sam.id, kind: 'travel', route_id: 'entry-to-wreck', way_by: 'swim', to_gm: true }]));
+    expect(screen.queryByRole('dialog', { name: 'The wreck' })).toBeNull();
+    expect(document.querySelector('.map-picture')).toBeTruthy();
+    expect(await screen.findByText('Sent to the GM')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(standing()).toEqual([]));
+  });
+
+  // Purpose (Francis, 2026-12-30): with the map open and no way to list, the amber ring comes when the GM shows the
+  // place the party stands at, and goes when the party moves on to a place not shown yet.
+  it('the ring on the party’s own place comes when the place is shown, and goes with a move', async () => {
+    const t = await harbour({ shown: false });
+    showMap(t);
+    world.tables.places.find((p) => p.pack_entry_id === WRECK.id)!.map_asset_id = 'asset-chart';
+    world.tables.library_entries = world.tables.library_entries.filter((e) => e.kind !== 'route');
+    const asGm = (what: () => Promise<unknown>) =>
+      act(async () => {
+        world.signInAs(t.ids.gm);
+        await what();
+        world.signInAs(t.ids.sam);
+      });
+    open(t, 'sam');
+    await openMap();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    expect(rings()).toEqual([]);
+    await asGm(t.showFirst);
+    await waitFor(() => expect(rings()).toEqual(['The party is here']));
+    await asGm(() => t.goTo(SHED));
+    await waitFor(() => expect(rings()).toEqual([]));
+    expect(document.querySelector('.map-picture')).toBeTruthy();
+  });
+
+  // Purpose (mbm-6): a player who is not the caller opens the same map with no ring, and their device asks for no spot.
+  it('another player has no ring, and asks for none', async () => {
+    const t = await harbour();
+    showMap(t);
+    const rpc = vi.spyOn(world.db, 'rpc');
+    open(t, 'kit');
+    await openMap();
+    const where = document.querySelector('.map-picture');
+    expect(where).toBeTruthy();
+    await act(async () => void (await new Promise((done) => setTimeout(done, 0))));
+    expect(rings()).toEqual([]);
+    expect(asked(rpc)).toBe(0);
+  });
+
+  // Purpose: the GM's view of the caller has no map, as before, so it has no ring and asks for no spot.
+  it('the GM who looks at the caller’s Scene has no map there, so no ring', async () => {
+    const t = await harbour();
+    showMap(t);
+    const rpc = vi.spyOn(world.db, 'rpc');
+    openView(t);
+    await screen.findByRole('region', { name: 'Where you are: The jetty' });
+    expect(screen.queryByRole('button', { name: /show the map whole/ })).toBeNull();
+    expect(asked(rpc)).toBe(0);
+  });
+
+  // Purpose: a spot whose way is not in the list has no ring (a way hidden since the spots were read), and a way with no
+  // spot is left to Travel.
+  it('gives no ring to a way out of the list, nor to a way with no spot', () => {
+    const row = (routeId: string) => ({ way: { routeId, by: 'walk' }, place: 'Unexplored', words: '1 turn' });
+    const spot = (routeId: string, x: number) => ({ groupNumber: 1, routeId, x, y: 5 });
+    expect(ringsOf([row('a'), row('b')], [spot('a', 1), spot('gone', 2)]).map(({ ring }) => [ring.x, ring.y])).toEqual([[1, 5]]);
   });
 });
 

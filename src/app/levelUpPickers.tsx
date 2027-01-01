@@ -7,6 +7,9 @@ import { readExpertise, type Expertise } from '../modules/characters/expertise.t
 import { firstSpellsPlan, knownOnTable, NO_PICKS, spellIdNow, type FirstSpellsPicks, type FirstSpellsPlan, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import { choiceFrom, levelUpPreviewOf, type LevelUpPreview, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import type { EntryContext } from '../modules/characters/listEntries.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
+import { growthSteps, levelRolled, type LevelRollPlan, type LevelRollStep } from '../modules/characters/levelRoll.ts';
+import { spellBookRuleOf, withFirstSpells } from '../modules/characters/spellBookRule.ts';
 import { traitListsOf, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { fillName } from '../modules/library/fills.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -14,10 +17,14 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { expertiseSetup, useExpertisePicker, type ExpertiseSetup } from './ExpertiseStep.tsx';
-import { characterFigures } from './fromSetting.ts';
+import { characterFigures, scoresOf } from './fromSetting.ts';
 import { useFirstSpellsPicker } from './firstSpellsPicker.tsx';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import type { LevelUpPicks, OfferedSpells } from './levelUpConfirm.ts';
+import { classRoll, growthRoll, type GrowthRoll } from './levelRolls.ts';
+import { levelLanguages } from './moreLanguages.ts';
+import { useLevelRollPicker } from './LevelRollPicker.tsx';
+import { spellListOwed, type SpellListOwed } from './SpellListPick.tsx';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -35,16 +42,41 @@ export interface LevelUpPickers {
   /** The class's expertise, and the points already spent; null without. */
   expertise: { setup: ExpertiseSetup; saved: Expertise } | null;
   itemName: (itemId: string) => string | undefined;
+  /** The class's roll at each level (#2569); null without, or when this device can't read its table. */
+  roll?: LevelRollPlan | null;
+  /** The kindred's growth (#2569); null without, its `plan` null when this device can't read its table. */
+  growth?: GrowthRoll | null;
+  /** The languages the class may pick one of (#2569), as a list to pick from; null without. */
+  languages?: TraitList | null;
+  /** The class's lists while the character has none of them (#2575), with the choices that wait for one; left out, none does. */
+  listFirst?: { owed: SpellListOwed; choices: readonly PreviewChoice[] } | null;
 }
 
-/** The spells and known powers the pickers offer, by id. */
+/** The spells, known powers and languages the pickers offer. */
 export const offeredSpells = (pickers: LevelUpPickers): OfferedSpells => ({
   spells: pickers.spellPlan?.learned.flatMap((g) => g.options.map((o) => o.id)) ?? [],
   cantrips: pickers.cantripPlan?.cantrips?.options.map((o) => o.id) ?? [],
+  languages: pickers.languages ?? null,
+  traitList: pickers.traitList,
+  ...(pickers.traitHeld ? { traitHeld: pickers.traitHeld } : {}),
 });
 
-/** A choice's picker (LU8's bodies), in a pop-up of its own with Done. */
-export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }: { choice: PreviewChoice; level: number; picks: LevelUpPicks; pickers: LevelUpPickers; onPicks: (picks: LevelUpPicks) => void; onClose: () => void }) {
+/** A choice's picker (LU8's bodies), in a pop-up of its own with Done. `rules`: the open book beside the ✕ of a roll or a language (#2569). */
+export function ChoicePicker({ choice, level, picks, pickers, rules, onPicks, onClose }: { choice: PreviewChoice; level: number; picks: LevelUpPicks; pickers: LevelUpPickers; rules?: ReactNode; onPicks: (picks: LevelUpPicks) => void; onClose: () => void }) {
+  const title = `${choice.name} at level ${level}`;
+  if (choice.kind === 'roll') {
+    if (!pickers.roll) return <Missing name={choice.name} onClose={onClose} />;
+    return <RollPicker title={title} plan={pickers.roll} start={picks.roll ?? []} level={level} rules={rules} onDone={(roll) => onPicks({ ...picks, roll })} onClose={onClose} />;
+  }
+  if (choice.kind === 'growth') {
+    const plan = pickers.growth?.plan;
+    if (!plan) return <Missing name={choice.name} onClose={onClose} />;
+    return <RollPicker title={title} plan={plan} start={growthSteps(plan, picks.growth)} level={level} rules={rules} onDone={(steps) => onPicks({ ...picks, growth: levelRolled(plan, steps).words })} onClose={onClose} />;
+  }
+  if (choice.kind === 'language') {
+    if (!pickers.languages) return <Missing name={choice.name} onClose={onClose} />;
+    return <TraitPicker title={title} rules={rules} list={pickers.languages} chosen={picks.language ?? []} itemName={pickers.itemName} onDone={(language) => onPicks({ ...picks, language })} onClose={onClose} />;
+  }
   if (choice.kind === 'trait') {
     const list = pickers.traitList(choice.listId);
     if (!list) return <Missing name={choice.name} onClose={onClose} />;
@@ -64,9 +96,9 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
 }
 
 /** The picker's pop-up: the body, the hint (null: none, and Done fills the foot; empty keeps its place, so Done does not change its width as words come and go), and Done (its own accent). */
-function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; onDone: () => void; onClose: () => void }) {
+function PickerPopUp({ title, body, hint, rules, onDone, onClose }: { title: string; body: ReactNode; hint: ReactNode; rules?: ReactNode; onDone: () => void; onClose: () => void }) {
   return (
-    <Dialog label={title} onClose={onClose}>
+    <Dialog label={title} headAction={rules} onClose={onClose}>
       {body}
       <div className="dialog__actions">
         {hint != null && <span className="level-up__foot-say">{hint}</span>}
@@ -78,7 +110,13 @@ function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; bo
   );
 }
 
-function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
+/** The pop-up of a roll (the class's, or a growth), for the level taken now or, from Experience, for one before it (#2569). */
+export function RollPicker({ title, plan, start, level, rules, onDone, onClose }: { title: string; plan: LevelRollPlan; start: readonly LevelRollStep[]; level: number; rules?: ReactNode; onDone: (steps: LevelRollStep[]) => void; onClose: () => void }) {
+  const picker = useLevelRollPicker({ plan, start, level, onDone });
+  return <PickerPopUp title={title} body={picker.body} hint={null} rules={rules} onDone={picker.done} onClose={onClose} />;
+}
+
+function TraitPicker({ title, rules, list, chosen, held, itemName, onDone, onClose }: { title?: string; rules?: ReactNode; list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
   const picker = useTraitListPicker({
     list,
     chosen,
@@ -90,7 +128,7 @@ function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: 
       return true;
     },
   });
-  return <PickerPopUp title={list.name} body={picker.body} hint={picker.hint} onDone={picker.done} onClose={onClose} />;
+  return <PickerPopUp title={title ?? list.name} body={picker.body} hint={picker.hint} rules={rules} onDone={picker.done} onClose={onClose} />;
 }
 
 /** The First spells picker in a pop-up: a level's new spells, the powers a kindred still owes (the Magic tab), and
@@ -144,7 +182,7 @@ function ExpertisePicker({ title, level, setup, saved, chosen, onDone, onClose }
   );
 }
 
-function Missing({ name, onClose }: { name: string; onClose: () => void }) {
+export function Missing({ name, onClose }: { name: string; onClose: () => void }) {
   return (
     <Dialog label={name} onClose={onClose}>
       <p className="reading">{`The choices for ${name} aren't in the setting rules this device can read. Ask your GM.`}</p>
@@ -165,13 +203,36 @@ export interface LevelUpCharacter {
   spellBook: unknown;
 }
 
+/** What the class's and the kindred's entries read (the open books), for a character at a level. */
+export function entryContextOf(setting: CampaignSetting, character: LevelUpCharacter, level: number): EntryContext {
+  const now = characterFigures(setting, { ...character, level }, []);
+  return {
+    all: setting.all,
+    rulesSets: setting.rulesSets,
+    packName: (id) => {
+      const pack = setting.packs.find((p) => p.packId === id);
+      return pack?.shortName ?? pack?.name ?? '';
+    },
+    packTitles: (id) => setting.packs.find((p) => p.packId === id)?.sourceTitles ?? {},
+    scores: scoresOf(setting, character.fields, character.creation),
+    label: (key) => now.abilityName(key).short,
+    raceRef: character.raceRef,
+    classRef: character.classRef,
+    level,
+  };
+}
+
 /** The preview's reader and the pickers' data, for one level of a character in the campaign's setting. */
-export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter, to: number): { preview: LevelUpPreview; pickers: LevelUpPickers; entryCtx: EntryContext } {
+export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter, to: number, fieldDefs: readonly FieldDefinition[] = []): { preview: LevelUpPreview; pickers: LevelUpPickers; entryCtx: EntryContext } {
   const from = to - 1;
-  const at = (level: number) => characterFigures(setting, { ...character, level }, []);
+  // The fields that keep a trait list's picks alone (#2662): a picked trait's chance counts at both levels, as on the sheet.
+  const picks = fieldDefs.filter((f) => f.from !== null);
+  const at = (level: number) => characterFigures(setting, { ...character, level }, picks);
   const was = at(from);
   const now = at(to);
   const choices = campaignChoices(setting);
+  // The book rule's own count of first spells, for a class that begins to cast at this level (#2632).
+  const klass = now.klass && withFirstSpells(spellBookRuleOf(setting), now.klass, scoresOf(setting, character.fields, character.creation));
   const items = setting.items ?? [];
   const itemName = (id: string) => entryByRef(items, 'item', id)?.name;
   const lists = setting.all.filter((e) => e.kind === 'traitList');
@@ -179,7 +240,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const read = levelUpPreviewOf({
     from,
     to,
-    klass: now.klass,
+    klass,
     classIds: idsOfRef(setting.all, 'class', character.classRef),
     race: now.race,
     hpMax: character.hpMax,
@@ -199,7 +260,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   const full =
     read.choices.some((c) => c.kind === 'spell' || c.kind === 'known') && classEntryFound
       ? firstSpellsPlan(
-          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: now.klass ?? classEntryFound.data },
+          { packEntryId: classEntryFound.packEntryId, name: classEntryFound.name, data: klass ?? classEntryFound.data },
           to,
           { spells, lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
           null,
@@ -219,14 +280,30 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   // fewer left than the level gives, no roll could end it: the rows, as for a class that chooses.
   const wantedKnown = read.choices.find((c) => c.kind === 'known')?.count ?? 0;
   const table = full && toKnow && wantedKnown > 0 && toKnow.length >= wantedKnown ? knownOnTable(full) : null;
+  // The class's roll at each level (#2569): the class's list names it, and its word for one says what the roll is for.
+  const roll = read.choices.some((c) => c.kind === 'roll') ? classRoll(setting, now.klass, to, [...book]) : null;
+  const growth = growthRoll(setting, now.race, character);
+  const named = (c: PreviewChoice): PreviewChoice => {
+    if (c.kind === 'known' && full) return { ...c, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${c.count} more` } : {}) };
+    if (c.kind === 'roll' && roll) return { ...c, name: roll.name, ...(roll.one ? { sub: `A roll for a new ${roll.one}` } : {}) };
+    if (c.kind === 'growth' && growth) return { ...c, name: growth.name };
+    return c;
+  };
+  // A class with a choice of lists and none picked (#2575): what is learned from it can't be offered, so the choice stays, and
+  // says so, until the GM picks the list. A known block with a list of its own (`known.listId`) needs none.
+  const owed = spellListOwed(setting, character);
+  const casting = now.klass?.spellcasting as { known?: { listId?: unknown } } | undefined;
+  const needsList = (c: PreviewChoice) => !!owed && (c.kind === 'spell' || (c.kind === 'known' && !casting?.known?.listId));
   // No choice asks for more than is left (#2607), and with none left it goes. New level-0 spells take the pack's own
   // word for that level (lv-1: "Glimmers"), else the reader's "Level 0".
   const preview: LevelUpPreview = {
     ...read,
     choices: read.choices.flatMap((c) => {
+      if (c.kind === 'growth' && !growth) return [];
+      if (needsList(c)) return [{ ...named(c), sub: '' }];
       const left = c.kind === 'spell' ? toLearn : c.kind === 'known' ? toKnow : null;
       const asked = left ? choiceFrom(c, left.length) : c;
-      return asked ? [asked.kind === 'known' && full ? { ...asked, name: full.knownTitle, ...(table ? { rolled: true as const, sub: `Roll ${asked.count} more` } : {}) } : asked] : [];
+      return asked ? [named(asked)] : [];
     }),
   };
   const learn = preview.choices.find((c) => c.kind === 'spell');
@@ -234,9 +311,10 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
   // The class's own count is said ("Only 1 spell at this level in your packs…") only when the packs are short, not the
   // spells left.
   const short = group?.wanted !== undefined && group.options.length === toLearn?.length ? { wanted: group.wanted } : {};
-  const spellPlan = full && learn ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn, ...short }] : [] } : null;
+  const waiting = preview.choices.filter(needsList);
+  const spellPlan = full && learn && !needsList(learn) ? { ...bare(full), learned: toLearn ? [{ level: to, count: learn.count, options: toLearn, ...short }] : [] } : null;
   const cantripPlan: FirstSpellsPlan | null =
-    full?.cantrips && known && toKnow
+    full?.cantrips && known && toKnow && !needsList(known)
       ? { ...bare(full), cantrips: { count: known.count, options: table ? full.cantrips.options : toKnow }, ...(table ? { rollAgain: { table, held: [...book] } } : {}) }
       : null;
   const setup = expertiseSetup(now.klass, setting.rulesSets);
@@ -246,20 +324,10 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     cantripPlan,
     expertise: setup ? { setup, saved: readExpertise(character.expertise) } : null,
     itemName,
+    roll,
+    growth,
+    languages: read.choices.some((c) => c.kind === 'language') ? levelLanguages(setting, character, now.klass) : null,
+    listFirst: owed && waiting.length > 0 ? { owed, choices: waiting } : null,
   };
-  const entryCtx: EntryContext = {
-    all: setting.all,
-    rulesSets: setting.rulesSets,
-    packName: (id) => {
-      const pack = setting.packs.find((p) => p.packId === id);
-      return pack?.shortName ?? pack?.name ?? '';
-    },
-    packTitles: (id) => setting.packs.find((p) => p.packId === id)?.sourceTitles ?? {},
-    scores: {},
-    label: (key) => now.abilityName(key).short,
-    raceRef: character.raceRef,
-    classRef: character.classRef,
-    level: to,
-  };
-  return { preview, pickers, entryCtx };
+  return { preview, pickers, entryCtx: entryContextOf(setting, character, to) };
 }

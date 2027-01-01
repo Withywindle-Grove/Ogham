@@ -5,12 +5,12 @@
 // rule answers a select of `events` and a live channel's new line, as Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied in ./hiddenLines.ts (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
-// mirrors: private.event_readable from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: private.event_readable from 20270102002050_town_2683_dawn_and_stayed.sql
 // Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
 // mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
-// mirrors: private.opened_by_downtime from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.note_opened_by_dawn from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.trip_note_told from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: private.opened_by_downtime from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.note_opened_by_dawn from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.trip_note_told from 20270102002050_town_2683_dawn_and_stayed.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
@@ -18,7 +18,7 @@
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 // A trap's answer is told only to the group that was shown its row (#1668), caught by src/testing/scenarios/trapTold.scenario.ts.
 // mirrors: private.trap_revealed from 20261226021618_scene_2070_trap_answer_name.sql
-// mirrors: private.trap_row_shown from 20270102000170_town_2244_eyes.sql
+// mirrors: private.trap_row_shown from 20270102001730_town_2244_eyes.sql
 // mirrors: private.keep_trap_row from 20261226021618_scene_2070_trap_answer_name.sql
 // mirrors: private.trap_answer_name from 20261226021642_scene_2045_no_room_numbers.sql
 // A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",

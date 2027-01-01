@@ -3,7 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
+import { activityRunOf, logOffersUndo } from '../../src/app/logUndo.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { groupEntries, shownInLog, toLogEvent } from '../../src/core/events.ts';
+import { undoChange } from '../../src/core/undo.ts';
+import { undoActivity } from '../../src/modules/expedition/activityPlay.ts';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -40,6 +44,37 @@ function person(who: Who) {
 
 async function characterRef(id: string): Promise<CharacterRef> {
   return toCharacterRef(must(await world.admin.from('actors').select('*').eq('id', id).single()));
+}
+
+/**
+ * Taps the Undo that the Log offers this person on each line of a request, then the one on the line of that Undo, and
+ * answers what the database refused (#2152). The End of an expedition is left out: its Undo works
+ * (m5-clock.test.ts), but this table's bare expedition has no start that it could go back to.
+ */
+async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
+  const db = person(who).db as unknown as Db;
+  const user = (await loadCurrentUser(db))!;
+  const refused: string[] = [];
+  let requests = [requestId];
+  for (const line of ['the line', "its Undo's line"]) {
+    const rows = must(await db.from('events').select('*').in('request_id', requests).order('seq'));
+    requests = [];
+    for (const entry of groupEntries(rows.map(toLogEvent))) {
+      const { main } = entry;
+      const campaignId = rows.find((r) => r.id === main.id)!.campaign_id;
+      const offered = shownInLog(entry, new Map()) && logOffersUndo(entry, { gm: user.roles[campaignId] === 'gm', userId: user.id, retired: user.retired?.includes(campaignId) ?? false }, registry.undoKinds());
+      if (!offered || main.type === 'expedition.end') continue;
+      const runId = activityRunOf(entry);
+      const input = { campaignId, authorUserId: main.actorUserId };
+      const undone = runId
+        ? await runCommand(registry, db, user, undoActivity, { ...input, runId })
+        : await runCommand(registry, db, user, undoChange, { ...input, eventId: main.id });
+      if (!undone.ok) refused.push(`${line}, ${main.type}: ${undone.message}`);
+      // The Undo's own request: a death's names itself.
+      else requests.push(...must(await world.admin.from('events').select('request_id').eq('reverts_event_id', main.id)).flatMap((e) => (e.request_id ? [e.request_id as string] : [])));
+    }
+  }
+  return refused;
 }
 
 beforeAll(async () => {
@@ -597,6 +632,14 @@ beforeAll(async () => {
       must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: expedition.id, group_number: 1, place_id: mill.id }).select('id'));
       if (shown) must(await world.admin.from('place_row_shows').insert({ campaign_id: world.campaignId, place_id: mill.id, group_number: 1, row_id: 'arrive', words, book_order: 1 }).select('id'));
       return { placeId: mill.id as string, group: 1, rowId: 'arrive' };
+    },
+    async freshRowAhead(ready = false) {
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `eel-weir-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: entryId, name: 'The Eel Weir', type: 'location', gm: { text: { blocks: [{ id: 'arrive', p: 'Water combs through the stakes.' }] } } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Eel Weir', data }).select('id'));
+      if (ready) must(await world.admin.from('place_rows_ahead').insert({ campaign_id: world.campaignId, pack_id: packId, pack_entry_id: entryId, group_number: 1, row_id: 'arrive' }).select('id'));
+      return { packId, entryId, group: 1, rowId: 'arrive' };
     },
     async freshMagicRow(shown = false) {
       // A place made from a pack whose treasure has one magic item; its property hidden or (`shown`) shown (store rows,
@@ -1281,5 +1324,7 @@ describe('the app and the database agree', () => {
       expect(logged.length, 'no event was written').toBeGreaterThan(0);
       expect([...new Set(logged.map((e) => e.type))].sort()).toEqual(c.commandName === 'night.end' ? ['night.end', 'night.rested'] : [c.commandName]);
     }
+    // What the Log then offers this person to undo, the database accepts, and so for the line of that Undo (#2152).
+    if (c.allowed && (c.who === 'gm' || c.who.startsWith('player'))) expect(await refusedUndos(c.who, requestId)).toEqual([]);
   });
 });

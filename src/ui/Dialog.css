@@ -50,6 +50,27 @@
     --dialog-pad-side: var(--space-4);
     --dialog-pad-foot: calc(var(--space-5) + var(--space-1));
   }
+
+  /* One that stands free on the page has the same space on every side; 28 px is a sheet's at the screen's foot (#2455). */
+  .dialog--scene:not(.dialog--sheet, .dialog--wide, .dialog--picture) {
+    --dialog-pad-foot: var(--space-4);
+  }
+}
+
+/* A title alone (#2455): its own line gives the ✕'s 8 px under it, so the foot gives 8 px less, and the space under the
+   words is the same as over them; at a phone's foot it is a sheet's 28 px. */
+.dialog--scene > .dialog__head:only-child .dialog__title {
+  padding-block-end: var(--space-2);
+}
+
+.dialog--scene:has(> .dialog__head:only-child > .dialog__title) {
+  --dialog-pad-foot: calc(var(--dialog-pad) - var(--space-2));
+}
+
+@media (max-width: 699px) {
+  .dialog--scene.dialog--sheet:has(> .dialog__head:only-child > .dialog__title) {
+    --dialog-pad-foot: calc(var(--space-4) + var(--space-1));
+  }
 }
 
 /* The title and Close (✕) on one line, Close at the top right (tf-8). */
@@ -376,6 +397,21 @@
   margin-block-start: 0;
 }
 
+/* Variant "Line over" (#2741; Roll for a name): one line of words over one button, which has the whole row. While
+   `stackFeet` measures, the button is as wide as its own words, not as the line. */
+.dialog__actions--line-over {
+  grid-auto-flow: row;
+}
+
+.dialog__actions--line-over > :not(button) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog__actions--line-over.dialog__actions--measure > button {
+  justify-self: start;
+}
+
 /* Variant "Touching" (mgt-58, prt-9; Copy a spell): Failed and Copied stand in one frame, with no space between them. */
 .dialog__actions--touching {
   gap: 0;
@@ -536,6 +572,14 @@
 @media (max-width: 699px) {
   .dialog__backdrop--foot > .dialog {
     border-block-start: var(--line-hair) solid var(--rule);
+  }
+}
+
+/* Beside (#2390): a small card, placed by useBeside.ts. */
+@media (min-width: 700px) {
+  .dialog--beside {
+    position: fixed;
+    inline-size: var(--sheet-side-column);
   }
 }
 

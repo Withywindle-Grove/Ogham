@@ -19,6 +19,8 @@ import type { Db } from '../core/supabase.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import {
+  classGearOf,
+  classItems,
   coinsOf,
   entryMoneyOf,
   gearContextOf,
@@ -51,6 +53,7 @@ import {
   shopPurchase,
   rangeWords,
   readMoney,
+  settleTitle,
   shortOf,
   showMoney,
   gearHelp,
@@ -83,7 +86,7 @@ import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../
 import { AddItem } from './AddItem.tsx';
 import { forSale } from '../modules/library/forSale.ts';
 import { bundleOf, copyOf } from './itemCopy.ts';
-import { garb, garbDue, give, idsOnce, notBoughtWords, picks as picksTo, putBack, take, trinket as trinketTo } from './gearChanges.ts';
+import { classGear, classGearDue, garb, garbDue, give, idsOnce, notBoughtWords, picks as picksTo, putBack, take, trinket as trinketTo } from './gearChanges.ts';
 import { gearOf } from './gearOf.ts';
 import { packWith, type OwedGroup, type Rec } from './gearOwed.ts';
 import { changeGear, dropWaiting, finishGear, gearClock, gearNow, openGear, owedSince, useGear, type GearChange } from './gearSaves.ts';
@@ -111,6 +114,8 @@ type Picks = (number | undefined)[][];
 
 /** A one-off line (rc-3: a `{ name }` line) as an entry the step can place: no library item, no data. */
 const oneOffEntry = (name: string): ResolvedEntry => ({ kind: 'item', packEntryId: `one-off:${name}`, name, data: {}, packId: '', alsoIn: [], preferred: false }) as unknown as ResolvedEntry;
+/** A kit whose new rolls could not be taken after the old one went back (#2111; Francis, 2026-12-30). */
+const KIT_BACK = 'The kit was put back. Pick it again.';
 /** How many times a roll is made, in words: "twice", "3 times". */
 const timesWords = (n: number) => (n === 2 ? 'twice' : `${n} times`);
 const isOneOff = (entry: ResolvedEntry) => entry.packEntryId.startsWith('one-off:') && !entry.entryId;
@@ -314,6 +319,33 @@ export function StartingGear({
   const fromSetting = entriesOf(startingEquipment(setting.rulesSets, ctx));
   const fromKindred = entriesOf(kindredItems(raceAsPlayed(raceEntry, classEntry)?.data));
   const given = [...fromSetting, ...fromKindred];
+  // The class's own things (#2674), given once each and kept apart on the record (`classGear`): a changed class takes them
+  // back. Of a choice, only what the setting has is offered, and one thing alone is no choice; its own thing is given until the player picks another.
+  const ofClass = classItems(classEntry?.data, ctx);
+  const offered = ofClass.choices.flatMap((choice) => {
+    const own = choice.options[choice.preset]!;
+    const options = choice.options.flatMap((line) => entriesOf([line]).map((one) => ({ ...one, own: line === own })));
+    const start = options.find((one) => one.own) ?? options[0];
+    return start ? [{ name: options.map((one) => one.entry.name).join(' or '), options, start }] : [];
+  });
+  const classChoices = offered.filter(({ options }) => options.length > 1);
+  const fromClass = [...entriesOf(ofClass.items), ...offered.filter(({ options }) => options.length === 1).map(({ start }) => start)];
+  // Which line of the class's each fills, by its own item; a second line of the same item is numbered.
+  const classSlots = (() => {
+    const seen = new Map<string, number>();
+    return [...fromClass, ...classChoices.map((choice) => choice.start)].map((thing) => {
+      const nth = (seen.get(thing.entry.packEntryId) ?? 0) + 1;
+      seen.set(thing.entry.packEntryId, nth);
+      const numbered = (itemId: string) => (nth > 1 ? `${itemId}#${nth}` : itemId);
+      return { thing, slot: numbered(thing.entry.packEntryId), slotIds: idsOfEntry(thing.entry).map(numbered) };
+    });
+  })();
+  /** What the pack holds for a choice: the one picked, else the one given with it. */
+  const classPicked = (n: number) => {
+    const { options, start } = classChoices[n]!;
+    const had = classGearOf(record).find((one) => classSlots[fromClass.length + n]!.slotIds.includes(one.slot));
+    return Math.max(0, options.findIndex(({ entry }) => (had ? idsOfEntry(entry).includes(had.item) : entry === start.entry)));
+  };
   // The patron's garb (December 1a): the items of every tier reached, free, in their own group. An id no attached
   // pack has is left out, like any given line the setting lacks.
   const fromPatron = patronGarb ? entriesOf(startingEquipment([{ startingEquipment: patronGarb.itemIds }], ctx)) : [];
@@ -396,20 +428,20 @@ export function StartingGear({
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;
-  const handsOn = mine.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + (l.details.hands === 2 ? 2 : 1), 0);
+  const handsOn = (had: InventoryLine[]) => had.filter((l) => l.equipped && (l.details.slot === 'hand' || l.details.slot === 'shield')).reduce((n, l) => n + (l.details.hands === 2 ? 2 : 1), 0);
 
-  /** Where a kit's things land: the class checks (A10) and the setting's equip warnings decide what goes on. */
-  function placed(entries: { entry: ResolvedEntry; qty: number; units?: number }[]) {
+  /** Where a kit's things land, beside what the character has (`had`): the class checks (A10) and the setting's equip warnings decide what goes on. */
+  function placed(entries: { entry: ResolvedEntry; qty: number; units?: number }[], had: InventoryLine[] = mine) {
     // `units` counts single pieces (G-92: 10 arrows from a quiver of 20), else whole items or bundles.
     const pieces = entries.map(({ entry, qty, units }) => ({ item: entry, name: entry.name, qty: piecesOf({ itemId: entry.packEntryId, qty, ...(units !== undefined ? { units } : {}) }, bundleOf(entry)), data: entry.data }));
     return placeKit(
       pieces,
       (piece, on) => {
-        const check = equipCheckWith(pack?.context ?? null, asLine(piece, -1), [...mine, ...on.map(asLine)]);
+        const check = equipCheckWith(pack?.context ?? null, asLine(piece, -1), [...had, ...on.map(asLine)]);
         const said = [...check.blocked, ...check.warnings.map((w) => w.message || 'Your setting warns about this.'), ...(check.stopsCasting ? [check.stopsCasting.reason] : [])];
         return said.length > 0 ? said.join(' ') : null;
       },
-      { armour: mine.some((l) => l.equipped && l.details.slot === 'armour'), shield: mine.some((l) => l.equipped && l.details.slot === 'shield'), hands: handsOn, container: hasBackpack !== null },
+      { armour: had.some((l) => l.equipped && l.details.slot === 'armour'), shield: had.some((l) => l.equipped && l.details.slot === 'shield'), hands: handsOn(had), container: had.some(isContainer) },
     );
   }
   /**
@@ -458,9 +490,11 @@ export function StartingGear({
   // The taps so far, for Next: one made while it waits is not left behind. And whether Next said already why it stays.
   const taps = useRef(0);
   const toldWhy = useRef(false);
-  /** Makes a change: shown at once and saved in its turn. `undo`: said in a toast with it. True once it is saved. */
-  async function change(what: GearChange, said?: { text: string; undo: (() => GearChange) | null }, byTap = true): Promise<boolean> {
+  /** Makes a change: shown at once and saved in its turn. `undo`: said in a toast with it; `back`: a kit in place of its old one, and whether that one is out. True once it is saved. */
+  async function change(what: GearChange, said?: { text: string; undo: (() => GearChange) | null }, byTap = true, back: Promise<boolean> | null = null): Promise<boolean> {
     const button = tappedButton();
+    // Said not to be bought, and shows after all: it goes back out, and the old one went with that same save (#2111).
+    if (back) what.wentBack = () => toast({ text: KIT_BACK, error: true });
     if (byTap) {
       taps.current += 1;
       toldWhy.current = false;
@@ -487,16 +521,20 @@ export function StartingGear({
     if (toastId !== null) toasts.take(toastId);
     if (end.quiet) return false;
     // What was paid for says what is back (92-10); the rest why, from its button.
-    if (end.notBought.some((one) => one.price > 0)) toast({ text: notBoughtWords(end.notBought, show, unit.label.toLowerCase()), error: true });
+    if (end.notBought.some((one) => one.price > 0)) {
+      // A kit rolled again that the coin no longer covers: its old one went back all the same (#2111). Not saved at all: it stayed.
+      const isBack = end.notBought.some((one) => one.left !== null) && !!(await back);
+      toast({ text: `${notBoughtWords(end.notBought, show, unit.label.toLowerCase())}${isBack ? ` ${KIT_BACK}` : ''}`, error: true });
+    }
     else failed(end.message, button);
     return false;
   }
 
   /** What goes in the pack, with the ids it will have: things for a bag into `bag`, or the first bag among them (`ownBag`: that one first). */
-  function toPack(pieces: PlacedPiece<ResolvedEntry>[], idOf: (what: string) => string, ownBag = false): { lines: Purchase['lines']; group: OwedGroup } {
+  function toPack(pieces: PlacedPiece<ResolvedEntry>[], idOf: (what: string) => string, ownBag = false, had: InventoryLine[] = mine): { lines: Purchase['lines']; group: OwedGroup } {
     const lines = pieces.map((piece, n) => ({ id: idOf(`piece ${n}`), qty: piece.qty }));
     const own = lines[pieces.findIndex((piece) => piece.place === 'carried' && isKitContainer(piece.data))]?.id ?? null;
-    const bag = (ownBag ? own : null) ?? hasBackpack?.id ?? own;
+    const bag = (ownBag ? own : null) ?? had.find(isContainer)?.id ?? own;
     const placeOf = { carried: 'carried', container: 'bag', worn: 'on', hand: 'on' } as const;
     return {
       lines,
@@ -532,9 +570,9 @@ export function StartingGear({
   const refOf = (entry: ResolvedEntry) => (isOneOff(entry) ? `=${entry.name}` : entry.packEntryId);
 
   /** Takes or buys, said in a toast with Undo (06, Add item sheet, creation variant). */
-  function buy(purchase: Purchase, group: OwedGroup, cost: string, said: string[] = []) {
+  function buy(purchase: Purchase, group: OwedGroup, cost: string, said: string[] = [], back: Promise<boolean> | null = null) {
     const took = `${purchase.kitId ? 'Took' : 'Bought'} ${purchase.label}${cost === purchase.label ? (purchase.price > 0 ? ` for ${show(purchase.price)}` : ', free') : ` for ${cost}`}`;
-    void change(take(purchase, { ...group, cost }, dressed, leftOf), { text: [took, ...said].join('. '), undo: refunds ? () => putBack(purchase, false, dressed) : null });
+    void change(take(purchase, { ...group, cost }, dressed, leftOf), { text: [took, ...said].join('. '), undo: refunds ? () => putBack(purchase, false, dressed) : null }, true, back);
   }
   /** Puts a purchase back, its price refunded; with `one` (caf-1), one of several. Shown in place (92-T): no toast. */
   const remove = (purchase: Purchase, one = false) => void change(putBack(purchase, one, dressed));
@@ -564,6 +602,21 @@ export function StartingGear({
   const stuck = useRef(false);
   const garbKey = patronGarb?.id ?? '';
   const garbOf = (entry: ResolvedEntry) => ({ itemIds: idsOfEntry(entry), itemId: entry.packEntryId });
+  /** The class's things as they go in: `thing` is what fills the slot. */
+  function classChange(slots: typeof classSlots, pick: boolean): GearChange {
+    // The thing that a pick swaps out is in nobody's way.
+    const out = pick ? classGearOf(gearNow(gear, creation)).filter((one) => slots.some(({ slotIds }) => slotIds.includes(one.slot))).map(({ id }) => id) : [];
+    const had = mine.filter(({ id }) => !out.includes(id));
+    const pieces = placed(slots.map(({ thing }) => thing), had);
+    const { group } = toPack(pieces, idsOnce(), false, had);
+    // A bag is placed first, whatever the order: each piece finds its own slot by its item.
+    const open = [...slots];
+    const filled = pieces.map((piece, n) => {
+      const { slot, slotIds } = open.splice(open.findIndex(({ thing }) => thing.entry === piece.item), 1)[0]!;
+      return { ...garbOf(piece.item), slot, slotIds, qty: piece.qty, step: group.steps[n]! };
+    });
+    return classGear(filled, group.bag ? { bag: group.bag } : {}, pick, dressed);
+  }
   function giveDue() {
     const now = gearNow(gear, creation);
     if (!gearRead || !pack || stuck.current) return;
@@ -573,6 +626,8 @@ export function StartingGear({
       // The garb after it, placed by what it took up (this runs again as the record changes).
       return tried(give(lines, group, dressed));
     }
+    const classDue = classGearDue(now, classSlots);
+    if (classDue.length > 0) return tried(classChange(classDue, false));
     if (garbDue(now, garbKey, fromPatron.map(({ entry }) => garbOf(entry)))) {
       const had = patronGarbGiven(now);
       const pieces = placed(fromPatron.filter(({ entry }) => had?.patron !== garbKey || !idsOfEntry(entry).some((itemId) => had.items.includes(itemId))));
@@ -581,17 +636,18 @@ export function StartingGear({
     }
   }
   const giveOnce = useEffectEvent(giveDue);
-  useEffect(() => giveOnce(), [gearRead, pack, record, given.length]);
+  useEffect(() => giveOnce(), [gearRead, pack, record, given.length, classSlots.length]);
 
   /** A kit taken with its rolled rows: its price checked against what's left first (answered, never greyed). */
-  function takeKit(kit: ResolvedEntry, picks: number[][]) {
+  function takeKit(kit: ResolvedEntry, picks: number[][], back: Promise<boolean> | null = null) {
     const price = kitPrice(kit.data, coins, unit) ?? 0;
     const short = shortNow(price);
-    if (short) return refuse(short);
+    // Rolled again: the old one is out already, so say that it is, once that is saved (#2111).
+    if (short) return back ? void back.then((out) => out && toast({ text: `${short} ${KIT_BACK}`, error: true })) : refuse(short);
     const pieces = placed(entriesOf(kitTaken(kit.data, picks, ctx)));
     const { lines, group } = toPack(pieces, idsOnce(), true);
     // si-2: the toast says what the class can't use, and that it's carried.
-    buy({ label: kit.name, price, lines, kitId: kit.packEntryId, picks }, group, kit.name, cantUse(pieces).map(cantUseWords));
+    buy({ label: kit.name, price, lines, kitId: kit.packEntryId, picks }, group, kit.name, cantUse(pieces).map(cantUseWords), back);
   }
 
   /** The kit's Pick: a kit without rolls is taken at once; one with rolls opens its Roll sequence (cw-11). Picked ✓ puts it back (refunded). */
@@ -629,8 +685,7 @@ export function StartingGear({
     setRolling(null);
     setRollPicks({ ...rollPicks, [kit.packEntryId]: picks });
     const taken = takenOf(kit);
-    if (taken) remove(taken);
-    takeKit(kit, picks);
+    takeKit(kit, picks, taken ? change(putBack(taken, false, dressed)) : null);
   }
 
   /**
@@ -694,6 +749,21 @@ export function StartingGear({
     );
   };
 
+  // A thing the class gives one of several of (#2674): the row opens the kit's "Choose one" part.
+  const [choosing, setChoosing] = useState<{ n: number; row: number } | null>(null);
+  function openChoice(n: number) {
+    // No price, so no refund: it may be picked after the approval too, as the trinket.
+    setChoosing({ n, row: classPicked(n) });
+  }
+  function takeChoice({ n, row }: { n: number; row: number }) {
+    setChoosing(null);
+    const { options } = classChoices[n]!;
+    const was = classPicked(n);
+    if (row === was) return;
+    const swap = (to: number) => classChange([{ ...classSlots[fromClass.length + n]!, thing: options[to]! }], true);
+    void change(swap(row), { text: `${options[row]!.entry.name}: in the pack`, undo: () => swap(was) });
+  }
+
   // The purchase Undo last takes back, named beside it (caf-10).
   const lastBought = [...bought].reverse().find((p) => p.lines.length > 0) ?? null;
   function undoLast() {
@@ -721,12 +791,12 @@ export function StartingGear({
     const button = tappedButton();
     await run(async () => {
       const at = taps.current;
-      const waits = withGiven && (given.length > 0 || patronGarb !== null || patronGarbGiven(record) !== null);
+      const waits = withGiven && (given.length > 0 || classSlots.length > 0 || patronGarb !== null || patronGarbGiven(record) !== null);
       if (waits && !packRead.current) await new Promise<void>((go) => packWaits.current.push(go));
       let why = await finishGear(gear);
-      // The given gear, then the garb, which goes in after it: as the step opened, or tried once more here.
+      // The given gear, then the class's things, then the garb, each after the one before: as the step opened, or tried once more here.
       stuck.current = false;
-      for (let part = 0; waits && part < 2 && !gone.current; part++) {
+      for (let part = 0; waits && part < 3 && !gone.current; part++) {
         newest.current.giveDue();
         why = await finishGear(gear);
       }
@@ -1099,8 +1169,22 @@ export function StartingGear({
     );
   })();
 
+  const choiceSheet = choosing && classChoices[choosing.n] && (
+    <RollSequence
+      label={className}
+      line="Choose one"
+      choice
+      rows={classChoices[choosing.n]!.options.map((one, row) => ({ key: String(row), text: one.qty > 1 ? `${one.entry.name} ×${one.qty}` : one.entry.name, picked: row === choosing.row, onPick: () => setChoosing({ n: choosing.n, row }) }))}
+      status={classChoices[choosing.n]!.options[choosing.row]!.entry.name}
+      last
+      onBack={() => setChoosing(null)}
+      onNext={() => takeChoice(choosing)}
+      onClose={() => setChoosing(null)}
+    />
+  );
+
   const problem = gearProblem({ moneyRoll, money: moneyNow, left, show });
-  const somethingToChoose = kits.length > 0 || gearPicks.length > 0 || !!trinketTable || shop.length > 0;
+  const somethingToChoose = classChoices.length > 0 || kits.length > 0 || gearPicks.length > 0 || !!trinketTable || shop.length > 0;
   // Yours already, folded by group (final drafts D): what everyone gets, then the kindred's.
   const foldNote = (list: typeof given) => {
     const names = list.map(({ entry, qty }) => (qty > 1 ? `${entry.name} ×${qty}` : entry.name));
@@ -1110,7 +1194,7 @@ export function StartingGear({
   const trinketNote = trinketTable ? (trinketTable.from ? fromLabel(trinketTable) : (raceAsPlayed(raceEntry, classEntry)?.name ?? fromLabel(trinketTable))) : '';
   // What is given, folded by group (cw-11, final drafts D): ticked rows, never put back here.
   const yoursAlready =
-    given.length > 0 || fromPatron.length > 0 || garbMissing.length > 0 ? (
+    given.length > 0 || fromClass.length > 0 || fromPatron.length > 0 || garbMissing.length > 0 ? (
       <PickGroup title="Yours already">
         {patronGarb && garbMissing.map((itemId) => (
           <p key={`missing:${itemId}`} className="creation-group__line">
@@ -1144,6 +1228,22 @@ export function StartingGear({
               picked
               given
               onPick={() => refuse(`${entry.name} comes with your kindred: it stays in the pack.`)}
+            />
+          ))}
+        </FoldedGroup>
+        )}
+        {fromClass.length > 0 && (
+        <FoldedGroup tile label="From your class" note={foldNote(fromClass)}>
+          {fromClass.map(({ entry, qty }, n) => (
+            <PickRow
+              key={`class:${classSlots[n]!.slot}`}
+              name={qty > 1 ? `${entry.name} ×${qty}` : entry.name}
+              blurb={blurbOf(entry.data)}
+              fit={[{ text: 'from your class' }]}
+              source={sourceOf(entry)}
+              picked
+              given
+              onPick={() => refuse(`${entry.name} comes with your class: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>
@@ -1208,7 +1308,6 @@ export function StartingGear({
               label="Starting coin"
               text={moneyShown}
               touched={!isUsual || usual === null}
-              unsaid
               untouchedLine={spentWords}
               caption={moneyNow === null ? 'Type what you rolled.' : `${moneyNow} rolled${spentWords ? `, ${spentWords}` : ''}`}
               onChange={setCoin}
@@ -1240,6 +1339,10 @@ export function StartingGear({
             kits.length > 0 && <div className="gear-kits">{kits.map(kitRow)}</div>
           )}
           <DetailTiles>
+          {classChoices.map((choice, n) => {
+            const { entry, qty } = choice.options[classPicked(n)]!;
+            return <DetailRow key={`class:${classSlots[fromClass.length + n]!.slot}`} picked label={settleTitle({ ...choice, die: '', times: 1, choice: true })} note="from your class" value={qty > 1 ? `${entry.name} ×${qty}` : entry.name} onOpen={() => openChoice(n)} />;
+          })}
           {gearPicks.map(({ pick, table, rows }) => {
             // of-11 (G-83): pick up to N rows, fewer allowed. One row on the step, like the trinket's under it (cts-3,
             // frame TS1): the count, then what was taken by name (two lines at most); Open before anything is taken,
@@ -1309,6 +1412,7 @@ export function StartingGear({
       {yoursAlready}
       </div>
       {pickSheet}
+      {choiceSheet}
       {trinketOpen && trinketTable && (
         <OneTableSheet
           table={trinketTable}
@@ -1319,7 +1423,7 @@ export function StartingGear({
           onClose={() => setTrinketOpen(false)}
         />
       )}
-      {!somethingToChoose && given.length === 0 && <p className="creation-group__line">Your setting has no kits or shop for {className}. Next goes on with nothing to carry yet.</p>}
+      {!somethingToChoose && given.length === 0 && fromClass.length === 0 && <p className="creation-group__line">Your setting has no kits or shop for {className}. Next goes on with nothing to carry yet.</p>}
       {panel}
       {sequence}
       {tip}

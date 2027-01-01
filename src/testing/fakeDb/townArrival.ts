@@ -2,18 +2,18 @@
 // stand-in looks at each group's visit now and keeps a row from the first look, so a test that puts a visit straight into
 // the tables has its arrival too. Held to the database by src/testing/scenarios/townArrival.scenario.ts and
 // townArrivalHidden.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.stands_in_town from 20270102001210_town_2252_arrival.sql
-// mirrors: private.arrival_picture from 20270102001210_town_2252_arrival.sql
-// mirrors: private.note_town_arrival from 20270102001210_town_2252_arrival.sql
-// mirrors: private.arrivals_waiting from 20270102001210_town_2252_arrival.sql
-// mirrors: private.came_with_group from 20270102001210_town_2252_arrival.sql
-// mirrors: private.town_name_told from 20270102001210_town_2252_arrival.sql
-// mirrors: private.gm_scene_town_arrival from 20270102001210_town_2252_arrival.sql
-// mirrors: private.town_part_arrival from 20270102001210_town_2252_arrival.sql
-// mirrors: private.can_read_arrival_picture from 20270102001210_town_2252_arrival.sql
-// mirrors: private.log_town_arrival from 20270102001210_town_2252_arrival.sql
-// mirrors: public.add_arrival_picture from 20270102001210_town_2252_arrival.sql
-// mirrors: public.arrival_not_now from 20270102001210_town_2252_arrival.sql
+// mirrors: private.stands_in_town from 20270102001960_town_2252_arrival.sql
+// mirrors: private.arrival_picture from 20270102001960_town_2252_arrival.sql
+// mirrors: private.note_town_arrival from 20270102001960_town_2252_arrival.sql
+// mirrors: private.arrivals_waiting from 20270102001960_town_2252_arrival.sql
+// mirrors: private.came_with_group from 20270102001960_town_2252_arrival.sql
+// mirrors: private.town_name_told from 20270102001960_town_2252_arrival.sql
+// mirrors: private.gm_scene_town_arrival from 20270102001960_town_2252_arrival.sql
+// mirrors: private.town_part_arrival from 20270102001960_town_2252_arrival.sql
+// mirrors: private.can_read_arrival_picture from 20270102001960_town_2252_arrival.sql
+// mirrors: private.log_town_arrival from 20270102001960_town_2252_arrival.sql
+// mirrors: public.add_arrival_picture from 20270102001960_town_2252_arrival.sql
+// mirrors: public.arrival_not_now from 20270102001960_town_2252_arrival.sql
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 

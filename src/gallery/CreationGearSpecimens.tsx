@@ -18,7 +18,7 @@ function Coin() {
       <div className="gear-coin-block">
         <RollRow die={6}>Roll 3d6 × 10, then enter it.</RollRow>
         <div className="gear-coin">
-          <AverageStepper id="gallery-coin" label="Starting coin" text={coin.text} touched={coin.touched} untouchedLine="14 silver spent: 86 silver left" unsaid caption={`${coin.text} rolled, 14 silver spent: ${Number(coin.text) - 14} silver left`} onChange={coin.onChange} onStep={coin.onStep} wide />
+          <AverageStepper id="gallery-coin" label="Starting coin" text={coin.text} touched={coin.touched} untouchedLine="14 silver spent: 86 silver left" caption={`${coin.text} rolled, 14 silver spent: ${Number(coin.text) - 14} silver left`} onChange={coin.onChange} onStep={coin.onStep} wide />
           <span className="gear-coin__unit">silver</span>
         </div>
       </div>

@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { PlayersInnContext } from './InnNotices.tsx';
+import { TurnButton } from './accentTurn.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import { PlayersAnswersContext } from './playersAnswers.ts';
@@ -30,10 +31,10 @@ import './PlayersNotices.css';
 
 const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote', trap: 'pit-trap' } as const;
 
-/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold, a trap's pit in red. */
+/** A notice's mark: a call, a rumour, a vote and a level are about people (std-24); a trap's pit is red. */
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
-    <span className={`notice-mark${kind === 'level' || kind === 'trap' ? ` notice-mark--${kind}` : ''}`} aria-hidden="true">
+    <span className={`notice-mark notice-mark--${kind === 'trap' ? 'trap' : 'people'}`} aria-hidden="true">
       <Icon name={MARK[kind]} size={kind === 'vote' || kind === 'trap' ? 36 : 32} />
     </span>
   );
@@ -71,7 +72,7 @@ export const Origin = ({ told }: { told: ToldWords }) =>
  * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
  * do the same: they put the tile away. What a trap did (97-P36): the whole tile is one tap that puts it away, its ✕ drawn.
  */
-export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
+export function NoticeTile({ notice, only = true, onPutAway }: { notice: PlayersNotice; /** The one tile with a Got it on the page. */ only?: boolean; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
   if (notice.kind === 'trap') {
@@ -119,10 +120,11 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
       <Told told={notice.told} />
       <div className="notice-tile__foot">
         <Origin told={notice.told} />
-        <button type="button" className="button-secondary notice-tile__away" aria-label={`Got it: ${notice.title}`} onClick={onPutAway}>
+        {/* Several that stand together are a list: none has the main color (std-26). */}
+        <TurnButton wants={only} className="notice-tile__away" aria-label={`Got it: ${notice.title}`} onClick={onPutAway}>
           <Icon name="check-mark" size={20} />
           Got it
-        </button>
+        </TurnButton>
       </div>
     </section>
   );
@@ -180,10 +182,11 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const pictures = (group !== undefined && shown?.of(group)) || [];
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
+  const answers = view?.open.filter((n) => n.kind === 'hook' || n.kind === 'rumour').length ?? 0;
   const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
-  const answers = useContext(PlayersAnswersContext)?.length;
+  const shopAnswers = useContext(PlayersAnswersContext)?.length;
   const inn = useContext(PlayersInnContext);
-  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0) + (answers ?? 0);
+  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0) + (shopAnswers ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   const rest = useContext(PlayersRestContext)?.asks.join();
   const timerClosed = useContext(PlayersTimerContext)?.closed;
@@ -198,7 +201,7 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
   }, [count, vote, rest, timerClosed]);
-  if (!view && !shown && suggested === undefined && answers === undefined && !inn) return null;
+  if (!view && !shown && suggested === undefined && shopAnswers === undefined && !inn) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile onGone={leaves} />
@@ -223,6 +226,7 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
         <NoticeTile
           key={noticeKey(notice.ref)}
           notice={notice}
+          only={answers === 1}
           onPutAway={() => {
             left.current = true;
             view.putAway(notice);

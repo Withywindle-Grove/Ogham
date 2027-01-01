@@ -1,24 +1,24 @@
 // The stand-in's copy of where each character is in a town (#2245; …_town_2245_who_is_where.sql): the moves, who is where
 // for a reader, and who stayed when the party left. Held to the database by src/testing/scenarios/townWhere.scenario.ts and
 // townStayers.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.went_without from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: private.stays_behind from 20270102001090_town_2254_start_with_who_goes.sql
-// mirrors: private.hireling_stays from 20270102001090_town_2254_start_with_who_goes.sql
-// mirrors: private.characters_in_towns from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.town_where from 20270102000480_town_2259_buy.sql
-// mirrors: private.town_key_now from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.town_with_open from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.town_names_to from 20270102001620_town_last_repairs.sql
-// mirrors: private.character_settlement_rules from 20270102000180_town_2245_who_is_where.sql
-// mirrors: public.town_whereabouts from 20270102000270_town_2247_players_read.sql
-// mirrors: public.move_in_town from 20270102000180_town_2245_who_is_where.sql
-// mirrors: private.stay_in_towns from 20270102001090_town_2254_start_with_who_goes.sql
+// mirrors: private.went_without from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.stays_behind from 20270102001870_town_2254_start_with_who_goes.sql
+// mirrors: private.hireling_stays from 20270102001870_town_2254_start_with_who_goes.sql
+// mirrors: private.characters_in_towns from 20270102001740_town_2245_who_is_where.sql
+// mirrors: private.town_where from 20270102001770_town_2259_buy.sql
+// mirrors: private.town_key_now from 20270102001740_town_2245_who_is_where.sql
+// mirrors: private.town_with_open from 20270102001740_town_2245_who_is_where.sql
+// mirrors: private.town_names_to from 20270102002110_town_last_repairs.sql
+// mirrors: private.character_settlement_rules from 20270102001740_town_2245_who_is_where.sql
+// mirrors: public.town_whereabouts from 20270102001750_town_2247_players_read.sql
+// mirrors: public.move_in_town from 20270102001740_town_2245_who_is_where.sql
+// mirrors: private.stay_in_towns from 20270102001870_town_2254_start_with_who_goes.sql
 // What a player reads there (#2247), held to it by townRead.scenario.ts:
-// mirrors: private.town_places_known from 20270102000270_town_2247_players_read.sql
-// mirrors: private.scene_part_town from 20270102001250_town_2248_name_and_map.sql
-// mirrors: private.scene_parts_town_known from 20270102000270_town_2247_players_read.sql
-// mirrors: private.town_mark from 20270102000270_town_2247_players_read.sql
-// mirrors: private.town_names_in from 20270102001510_town_2254_suggest_way_out.sql
+// mirrors: private.town_places_known from 20270102001750_town_2247_players_read.sql
+// mirrors: private.scene_part_town from 20270102001980_town_2248_name_and_map.sql
+// mirrors: private.scene_parts_town_known from 20270102001750_town_2247_players_read.sql
+// mirrors: private.town_mark from 20270102001750_town_2247_players_read.sql
+// mirrors: private.town_names_in from 20270102002080_town_2254_suggest_way_out.sql
 import { offersOf } from '../../modules/expedition/townFields.ts';
 import { leftWithout, madeAt, type ReturnTables, tripsOf, wentOn } from './townReturn.ts';
 
@@ -178,7 +178,7 @@ export function townWhere<Tag>(all: Record<string, Row[]>, parts: WhereParts<Tag
   };
 
   /** private.together: both travel, or both are in one town; a hireling is where its player's characters are. */
-  // mirrors: private.together from 20270102001260_town_middle_repairs.sql
+  // mirrors: private.together from 20270102001990_town_middle_repairs.sql
   const together = (campaign: unknown, one: unknown, other: unknown): boolean => {
     if (!staysBehind(tables, one) && !staysBehind(tables, other)) return true;
     const townAt = (id: unknown): unknown => {

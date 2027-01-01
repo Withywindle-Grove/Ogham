@@ -77,6 +77,7 @@ import { ListRow, OptionRow, RowList, SkeletonRows, SourceLine } from '../ui/par
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion, useVersionOf } from './campaignLog.tsx';
+import { hookKey } from './linkedHooks.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
 import './CallsToAdventure.css';
@@ -85,32 +86,50 @@ import { onScreen } from '../ui/onScreen.ts';
 import { sayFailed } from '../ui/onScreen.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 
+/** The page's one read of the calls to adventure: the line's, and the requests' that the place's text links (#2417). */
+export interface SharedCalls {
+  /** Null while the first read runs. */
+  read: Calls | null | 'error';
+  again: () => void;
+}
+
 /**
  * The calls to adventure, read again after a line that can change them (a send, an Undo, a pack attached; #2342), and
- * with the next line after a read that failed.
+ * with the next line after a read that failed. `on`: false reads nothing (a place typed by hand has no line).
  */
-function useCalls(db: Db, campaignId: string, bump: number): Calls | null | 'error' {
+export function useSharedCalls(db: Db, campaignId: string, on = true): SharedCalls {
+  const [bump, setBump] = useState(0);
   const lines = useVersionOf('calls');
   const logVersion = useLogVersion();
   const [calls, setCalls] = useState<{ key: string; calls: Calls | 'error' } | null>(null);
   const key = `${campaignId}:${lines}:${bump}:${calls?.calls === 'error' ? logVersion : ''}`;
   useEffect(() => {
+    if (!on) return;
     let live = true;
     void loadCalls(db, campaignId).then((found) => live && setCalls({ key, calls: found ?? 'error' }));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the campaign and the versions
-  }, [db, key]);
+  }, [db, key, on]);
   // While a reload runs, the last list stays (no flash of the loading frame after a send).
-  return calls ? calls.calls : null;
+  return { read: calls ? calls.calls : null, again: () => setBump((b) => b + 1) };
 }
 
 /**
  * Where the line would be drawn (p2p-15): a settlement, or any other place with the pack it comes from and its map key
  * and name as the pack writes them (a place typed by hand has no pack).
  */
-export type CallsAt = { settlement: true } | { settlement: false; packId: string | null; key: string | null; name: string };
+export type CallsAt =
+  | { settlement: true }
+  | {
+      settlement: false;
+      packId: string | null;
+      key: string | null;
+      name: string;
+      /** The hooks that the place's own text links (`hooksLinkedBy`), which have their note there; null until it is known. */
+      linked?: ReadonlySet<string> | null;
+    };
 
 /** A place's words as the importer keeps them for a hook's giver: its map key, then its name ("3 The Reed Market"). */
 const placeWords = (key: string | null, name: string) =>
@@ -124,23 +143,23 @@ const placeWords = (key: string | null, name: string) =>
  * table; anywhere else only where a hook of that place's own pack is given by a person there (its `giverNpcId`,
  * whose `locationId` is this place). The importer keeps the giver's place as its words, key and name, not its id
  * (`giverOf`, adventureHooks.ts), so the place is matched by those words within the same pack. A hook with no giver, a
- * giver somewhere else, or a place typed by hand: no line.
+ * giver somewhere else, or a place typed by hand: no line. Nor does a hook that the place's own text links bring it up
+ * there (raq-7, #2417).
  */
 export function callsLineShows(adventures: readonly Adventure[], at: CallsAt): boolean {
   if (adventures.length === 0) return false;
   if (at.settlement) return true;
   const here = placeWords(at.key, at.name);
-  if (!at.packId || !here) return false;
-  return adventures.some((a) => a.packId === at.packId && a.hooks.some((h) => !!h.giverNpcId && !!h.giver && placeWords(null, h.giver.place) === here));
+  const { linked } = at;
+  if (!at.packId || !here || linked === null) return false;
+  return adventures.some((a) => a.packId === at.packId && a.hooks.some((h) => !linked?.has(hookKey(a.packId, h.id)) && !!h.giverNpcId && !!h.giver && placeWords(null, h.giver.place) === here));
 }
 
 /**
  * The line on the place's card (mc-61) and the sheet it opens. Nothing while no pack has a hook or a rumour; with `at`, nothing
  * where `callsLineShows` says no (without it: the settlement's card, which PartyGroups draws only in a settlement).
  */
-export function CallsLine({ db, user, campaign, placeName, at, onBlocked }: { db: Db; user: CurrentUser; campaign: OpenCampaign; placeName: string; at?: CallsAt; onBlocked?: () => void }) {
-  const [bump, setBump] = useState(0);
-  const calls = useCalls(db, campaign.id, bump);
+export function CallsLine({ db, user, campaign, placeName, calls: { read: calls, again }, at, onBlocked }: { db: Db; user: CurrentUser; campaign: OpenCampaign; placeName: string; calls: SharedCalls; at?: CallsAt; onBlocked?: () => void }) {
   const [open, setOpen] = useState(false);
   if (calls === null || calls === 'error' || !callsLineShows(calls.adventures, at ?? { settlement: true })) return null;
   const count = sentCount(calls.adventures, calls.sends);
@@ -153,7 +172,7 @@ export function CallsLine({ db, user, campaign, placeName, at, onBlocked }: { db
         <span className="calls-line__words">Calls to adventure</span>
         {counted && <span className="calls-line__count">{counted}</span>}
       </button>
-      {open && <CallsSheet db={db} user={user} campaign={campaign} placeName={placeName} calls={calls} onChanged={() => setBump((b) => b + 1)} onClose={() => setOpen(false)} onBlocked={onBlocked} />}
+      {open && <CallsSheet db={db} user={user} campaign={campaign} placeName={placeName} calls={calls} onChanged={again} onClose={() => setOpen(false)} onBlocked={onBlocked} />}
     </>
   );
 }

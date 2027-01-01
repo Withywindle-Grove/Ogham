@@ -9,7 +9,9 @@ import { characterDies } from '../../modules/characters/dies.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { movePoints } from '../../modules/characters/movePoints.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
+import { setSpellList } from '../../modules/characters/spellListSet.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
+import { rollEarlier } from '../../modules/characters/earlierRoll.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
 import { allowTraining, askTraining, confirmLevel, notYetTraining } from '../../modules/characters/levelUpData.ts';
 import { castSpell } from '../../modules/characters/magicState.ts';
@@ -102,6 +104,7 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lamplighter', level: 1, xp: 0 }], expertise: { WL: 2, SB: 1 } });
     return { character: wrenRef(w), seen: { WL: 2, SB: 1 }, points: { WL: 1, SB: 2 } };
   }),
+  rowCase('the GM sets a missing spell list', setSpellList, 'gm', (w) => ({ character: wrenRef(w), list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] })),
   rowCase("a player changes their draft's class from the review", redoCreation, 'player', (w) => {
     const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id, approval: 'draft' });
     const draft = w.fake.tables.actors.find((a) => a.id === moss)!;
@@ -245,6 +248,15 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase('the player takes Wren’s level 2', confirmLevel, 'player', (w) => {
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lantern-warden', level: 1, xp: 2000 }] });
     return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, classIndex: 0, level: 2, hpGain: 4, hpRoll: 4, figures: {}, picks: { words: ['Hit points 6 → 10'] } };
+  }),
+  // A roll for a level taken before (#2569): its own row, where the toast's Undo looks; with a sign, and with a miss.
+  rowCase('the player rolls a sign for Wren’s level 2', rollEarlier, 'player', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 3, classes: [{ classRef: 'lantern-warden', level: 3, xp: 2000 }] });
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '7–8' }], added: ['marsh-door'] }, spells: ['marsh-door'], words: ['Fen signs: Marsh Door'] } };
+  }),
+  rowCase('the player’s roll for Wren’s level 2 misses', rollEarlier, 'player', (w) => {
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 3, classes: [{ classRef: 'lantern-warden', level: 3, xp: 2000 }] });
+    return { character: { id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id }, level: 2, picks: { roll: { steps: [{ table: 'new-sign', row: '2–3' }], added: [] }, spells: [], words: ['Fen signs: The lamps stay dark'] } };
   }),
 ];
 

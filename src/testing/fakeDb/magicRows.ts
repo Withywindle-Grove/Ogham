@@ -14,12 +14,12 @@
 // mirrors: public.magic_item_rows from 20261226021549_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226021608_fix_2027_names_in_shown_rows.sql
 // mirrors: private.keep_magic_names from 20261226021604_fix_1960_magic_item_names.sql
-// mirrors: private.keep_names_in_place_row from 20261226021608_fix_2027_names_in_shown_rows.sql
+// mirrors: private.keep_names_in_place_row from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: private.place_words_read from 20261226021608_fix_2027_names_in_shown_rows.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
 import { oldIdsIn } from './library.ts';
-import { covered, faceOf, isObject, itemIdOf, list, nameOf, patternOf, says, words, type Named } from './magicWords.ts';
+import { covered, faceOf, isObject, itemIdOf, list, nameOf, otherNamesIn, patternOf, says, words, type Named, type Other } from './magicWords.ts';
 
 type Row = Record<string, unknown>;
 
@@ -305,27 +305,6 @@ export function magicItemRows(tables: MagicTables, ask: MagicAsk): Row | null {
       .map((s) => say(String(s.row_id), s.lead, s.words, true)),
   ];
   return rows.length === 0 ? null : { face, inFull: inFull(tables, placeId, String(item?.name ?? nameOf(line))), rows };
-}
-
-/** One of an item that isn't on record for the row: found by its name when players read. */
-interface Other extends Named {
-  pack: unknown;
-  campaign: unknown;
-}
-
-/** private.magic_names_in: the magic items of a pack whose real name these words say, each name once. */
-function otherNamesIn(tables: MagicTables, pack: unknown, campaign: unknown, said: Row): Other[] {
-  const found = new Map<string, Other>();
-  const entries = tables.library_entries.filter((e) => e.pack_id === pack && isObject(e.data)).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.pack_entry_id).localeCompare(String(b.pack_entry_id)));
-  for (const { kind, data } of entries as { kind: unknown; data: Row }[]) {
-    const lines = kind === 'location' ? list(data.treasure) : kind === 'npc' ? list(data.holds) : kind === 'table' ? list(data.rows).flatMap((r) => (isObject(r) ? list(r.treasure) : [])) : [];
-    for (const line of lines) {
-      const name = nameOf(line);
-      const face = faceOf(tables, line, pack);
-      if (name && !found.has(name) && !patternOf(name).test(face) && says(said, name)) found.set(name, { name, face, pack, campaign });
-    }
-  }
-  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();

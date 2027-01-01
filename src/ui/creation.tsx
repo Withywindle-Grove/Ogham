@@ -20,7 +20,7 @@
 //   PickGroup: a heading with its count over pick rows (First spells, Gear, Languages, Weapon skills). OtherRow: Other…, a
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope, useStackedFeet } from './Dialog.tsx';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
@@ -48,6 +48,8 @@ export { BookTable };
 export interface FitPart {
   text: string;
   strong?: boolean;
+  /** The book's word on a pair of kindred and class ("Rare"; lrs-4): in ink, on a line of its own. */
+  word?: boolean;
   /** A warning (plan final drafts A4): the warning sign and the words, bold in the warning colour, on a line of its own. */
   warn?: boolean;
 }
@@ -92,12 +94,44 @@ export function BookType({ children, popUps = false }: { children: ReactNode; po
   return popUps ? <BookPopUpScope.Provider value>{host}</BookPopUpScope.Provider> : host;
 }
 
+/** What a leave saves first, given by the screen that holds it (`LeaveKeeps`): false when it could not, already said. */
+type KeepOnLeave = () => Promise<boolean>;
+/** `give` takes that save, `none` says that nothing is left to keep, `savingRef` holds whether the open step's own save runs, `keeping` whether the leave's does. */
+const KeepOnLeaveContext = createContext<{ give: (keep: KeepOnLeave) => () => void; none: () => void; savingRef: { current: boolean }; keeping: boolean }>({ give: () => () => {}, none: () => {}, savingRef: { current: false }, keeping: false });
+
+/** While on screen, `keep` runs before creation is left (#2653): Save and leave waits for it, an item of the app's menu doesn't. */
+export function LeaveKeeps({ keep }: { keep: KeepOnLeave }) {
+  const { give, none } = useContext(KeepOnLeaveContext);
+  // Before the paint, as the step's save ends: a leave that waited for it finds the picks still to keep.
+  useLayoutEffect(() => give(keep), [give, keep]);
+  useEffect(() => none, [none]);
+  return null;
+}
+
 export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () => void; menu?: ReactNode; children: ReactNode }) {
   // "Save and leave" while any step claims something is kept (a draft, or picks on this device); else "Leave". One
   // item, never both (final draft 9).
   const [claims, setClaims] = useState(0);
   const [backWord, setBackWord] = useState<string | null>(null);
   const away = useRef(false);
+  const keeps = useRef<KeepOnLeave | null>(null);
+  const [keeping, setKeeping] = useState(false);
+  const keepingNow = useRef(false);
+  // An item of the menu was tapped while a leave still kept the picks: that item goes, not the leave.
+  const elsewhere = useRef(false);
+  // One save at a time: beside the open step's own, a background's gear would go in twice.
+  const savingRef = useRef(false);
+  // A save that failed was said once: the next Save and leave tries again, and leaves either way, until all is kept.
+  const saidOnce = useRef(false);
+  const none = useCallback(() => {
+    saidOnce.current = false;
+  }, []);
+  const giveKeep = useCallback((keep: KeepOnLeave) => {
+    keeps.current = keep;
+    return () => {
+      if (keeps.current === keep) keeps.current = null;
+    };
+  }, []);
   const claim = useCallback((on: boolean) => {
     if (!on) return () => {};
     setClaims((n) => n + 1);
@@ -116,12 +150,32 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
   const leave = () => {
     if (away.current) {
       away.current = false;
+      if (keepingNow.current) elsewhere.current = true;
+      else void keeps.current?.().catch(() => false);
       return;
     }
-    onLeave();
+    if (keepingNow.current) return;
+    if (!keeps.current && !savingRef.current) return onLeave();
+    keepingNow.current = true;
+    elsewhere.current = false;
+    setKeeping(true);
+    void (async () => {
+      // The step's own save first (its Next was tapped); then what is left to keep, as that save leaves it.
+      // At least one turn: the menu it was tapped in has closed, so a refusal isn't said from a button that goes.
+      do await new Promise((next) => setTimeout(next, savingRef.current ? 50 : 0));
+      while (savingRef.current);
+      const kept = !keeps.current || (await keeps.current().catch(() => false));
+      const go = kept || saidOnce.current;
+      saidOnce.current = !go;
+      keepingNow.current = false;
+      setKeeping(false);
+      if (go && !elsewhere.current) onLeave();
+    })();
   };
+  const keepOnLeave = useMemo(() => ({ give: giveKeep, none, savingRef, keeping }), [giveKeep, none, keeping]);
   return (
     <LeaveContext.Provider value={leave}>
+      <KeepOnLeaveContext.Provider value={keepOnLeave}>
       <MenuContext.Provider value={{ items: menu, leaveElsewhere }}>
       <LeaveWordContext.Provider value={{ word: claims > 0 ? 'Save and leave' : 'Leave', claim }}>
         <BackWordContext.Provider value={{ word: backWord, setWord: setBackWord }}>
@@ -132,6 +186,7 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
         </BackWordContext.Provider>
       </LeaveWordContext.Provider>
       </MenuContext.Provider>
+      </KeepOnLeaveContext.Provider>
     </LeaveContext.Provider>
   );
 }
@@ -292,7 +347,7 @@ export function CreationStep({
   nextLabel = 'Next',
   waitWords,
   onNext,
-  busy,
+  busy: stepBusy = false,
   wide,
   backOnFirst = false,
   backInFoot = false,
@@ -384,6 +439,16 @@ export function CreationStep({
   const hostLeave = useContext(LeaveContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
+  // Save and leave waits for the step's own save, and the step's saves wait while it keeps the picks: one at a time.
+  const { savingRef, keeping } = useContext(KeepOnLeaveContext);
+  const busy = stepBusy || keeping;
+  useLayoutEffect(() => {
+    if (!stepBusy) return;
+    savingRef.current = true;
+    return () => {
+      savingRef.current = false;
+    };
+  }, [savingRef, stepBusy]);
   // "Back to review" on a step opened from the review (P22); else "Back", read as "Back to the step before".
   const backWord = useContext(BackWordContext).word;
   // The foot's Back: on every step after the first; in creation also on a step with no counter (opened on its own from
@@ -478,15 +543,15 @@ export function CreationStep({
           choose, Back and Next on one line, on a phone two rows of halves (#2492); a skipped step's hint sits at the left
           of that line (23-H3, L5). The review's
           stacked foot keeps its own (cs-36). A foot with an extra
-          button (the New campaign steps) keeps the older order: the extra, the hint, then Back and Next (ex-9 rules on
-          creation steps only; #1093 review, 3). */}
+          button (the New campaign steps) keeps its own order: the extra, the hint, then Back and Next (ex-9 rules on
+          creation steps only; #1093 review, 3; the look #2525). */}
       <div ref={foot} className={`creation-step__foot${footQuiet ? ' creation-step__foot--stacked' : ''}${footExtra ? ' creation-step__foot--extra' : ''}`}>
         {!footExtra && footHint}
         {/* Decide later and Help me choose, at the left (Francis, 2026-12-29, #2492): one height and one width. */}
         {(decideLater || helps) && (
           <div className={`dialog__actions dialog__actions--page dialog__actions--aside${rows}`}>
             {decideLater && (
-              <button type="button" className="button-secondary creation-step__later" onClick={decideLater.onPick}>
+              <button type="button" className="button-secondary creation-step__later" onClick={keeping ? undefined : decideLater.onPick}>
                 {decideLater.label ?? 'Decide later'}
               </button>
             )}
@@ -518,7 +583,7 @@ export function CreationStep({
               {leaveWord}
             </button>
           )}
-          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : onNext}>
+          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : keeping ? undefined : onNext}>
             {nextIcon && <Icon name={nextIcon} size={20} />}
             {waitWords ? (
               <span className="creation-step__wait" data-own-words={nextWords}>
@@ -606,10 +671,6 @@ export function CreationLoading({ line, delay = LOADING_DELAY_MS }: { line: stri
   );
 }
 
-/** The line under an untouched average stepper (final drafts A5, mockup creation/final/01). */
-/** Under an untouched stepper (ruled 2026-11-12, A3): the one word, the figure muted until the player enters their own. */
-export const AVERAGE_LINE = 'Average';
-
 /**
  * An average stepper's state (final drafts A5): the text in the box, and whether the player has **touched** it. It
  * starts at the average (a value the dice can make) and untouched; any step or typing touches it for good, even back
@@ -635,10 +696,10 @@ export function useAverageField({ average, step = 1, text: startText, touched: s
 }
 
 /**
- * The average stepper (final drafts A5): a typed stepper prefilled with the average; untouched, the number in the
- * lighter weight with the line "Average"; touched, full weight and the field's own
- * caption. The caller keeps the state (`useAverageField`) and the record's touched flag, which the review and the GM's
- * card read ("the average, not rolled").
+ * The average stepper (final drafts A5; std-25): a typed stepper prefilled with the average. Untouched, nothing shows
+ * that it is the average: the number has a typed one's look, and a screen reader hears that it starts there. The caller
+ * keeps the state (`useAverageField`) and the record's touched flag, which the review and the GM's card read ("the
+ * average, not rolled").
  */
 export function AverageStepper({
   id,
@@ -649,29 +710,25 @@ export function AverageStepper({
   onChange,
   onStep,
   wide = false,
-  untouchedLine = AVERAGE_LINE,
-  unsaid = false,
+  untouchedLine = '',
 }: {
   id: string;
   label: string;
   text: string;
   touched: boolean;
-  /** The line while untouched: the average line, with what it gives after it when the field has a sum (hit points). */
+  /** The line while untouched: what the average gives, when the field has a sum (hit points, coin). */
   untouchedLine?: ReactNode;
   /** The field's caption once touched ("+1 to hit and damage up close"); '' for none. */
   caption: ReactNode;
   onChange: (text: string) => void;
   onStep: (by: 1 | -1) => void;
   wide?: boolean;
-  /** Untouched, nothing shows it (std-25): the number has a typed one's look; a screen reader hears that it starts at the average. */
-  unsaid?: boolean;
 }) {
-  const quiet = unsaid && !touched;
   const line = touched ? caption : untouchedLine;
   return (
     <span className="average-stepper">
-      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={[quiet && `${id}-average`, line && `${id}-line`].filter(Boolean).join(' ') || undefined} wide={wide} average={!touched && !unsaid} />
-      {quiet && (
+      <TypedStepper id={id} label={label} value={text} onChange={onChange} onStep={onStep} describedBy={[!touched && `${id}-average`, line && `${id}-line`].filter(Boolean).join(' ') || undefined} wide={wide} />
+      {!touched && (
         <span className="visually-hidden" id={`${id}-average`}>
           Starts at the average.
         </span>
@@ -694,6 +751,10 @@ export function FitLine({ parts }: { parts: FitPart[] }) {
         p.warn ? (
           <span key={n} className="pick-row__warn">
             <WarningLine>{p.text}</WarningLine>
+          </span>
+        ) : p.word ? (
+          <span key={n} className="pick-row__word">
+            {p.text}
           </span>
         ) : p.strong ? (
           <strong key={n}>{p.text}</strong>
@@ -984,7 +1045,7 @@ export interface EntrySection {
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
   /**
-   * A block of its own straight after the line (the **act after a line** variant: "Take bonus hit points" after a
+   * A block of its own straight after the line (the **act after a line** variant: "Take temporary hit points" after a
    * trait's Counts line, pp-33; page 66, 66-A1): one plain button, never the accent.
    */
   after?: ReactNode;
@@ -1984,7 +2045,7 @@ export function PickTableSheet({
  * Other… (cr-15, cr-17): a row that opens a typed entry the list doesn't have ("A trade the list doesn't have"), with an
  * optional note when `withNote`. Add hands the words up; an empty name explains instead (never disabled).
  */
-export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void; onEmpty: () => void }) {
+export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: { label: string; blurb?: string; withNote?: boolean; max?: number; onAdd: (name: string, note: string) => void | false; onEmpty: () => void }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -1996,7 +2057,8 @@ export function OtherRow({ label, blurb, withNote, max = 40, onAdd, onEmpty }: {
   }, [open]);
   const add = () => {
     if (!name.trim()) return onEmpty();
-    onAdd(name.trim().slice(0, max), note.trim().slice(0, 80));
+    // Refused (`false`): the form stays open with what was typed, and the words stand at its Add.
+    if (onAdd(name.trim().slice(0, max), note.trim().slice(0, 80)) === false) return;
     setName('');
     setNote('');
     setOpen(false);
@@ -2861,10 +2923,13 @@ function rollAction(roll: string | undefined): ReactNode {
   );
 }
 
-/** Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). */
-export function DetailTiles({ label, children }: { label?: string; children: ReactNode }) {
+/**
+ * Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). `four`: the Body
+ * group's four in one row on a tablet, two and two on one held upright (page 122, 122-1).
+ */
+export function DetailTiles({ label, four = false, children }: { label?: string; four?: boolean; children: ReactNode }) {
   return (
-    <div className="detail-tiles" {...(label ? { role: 'group', 'aria-label': label } : {})}>
+    <div className={`detail-tiles${four ? ' detail-tiles--four' : ''}`} {...(label ? { role: 'group', 'aria-label': label } : {})}>
       {children}
     </div>
   );

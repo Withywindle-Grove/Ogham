@@ -1,4 +1,4 @@
-// #2266 (docs/specs/town.md, L8 and L9; supabase/migrations/20270102000510_town_2266_own_trades.sql): the Undo of a payment is
+// #2266 (docs/specs/town.md, L8 and L9; supabase/migrations/20270102001790_town_2266_own_trades.sql): the Undo of a payment is
 // the character's own when its command is marked so on the closed list, and everyone's as before when it is not. A local
 // database only; every name is invented. The payment is made as a command's function makes it, under a built command's
 // name, character.setHp, put on the list for this file only.

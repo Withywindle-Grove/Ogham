@@ -2228,6 +2228,34 @@ details[open] > summary > .disclosure::before {
   border-block-end: var(--line-hair) solid var(--rule);
 }
 
+/* The rows on a raised tile (std-15; #2514): `tile-surface` gives the tile. */
+.row-list--tile {
+  padding: var(--space-1) var(--space-4);
+  border-block-start: 0;
+}
+
+.row-list--tile > .list-row {
+  padding-block: var(--space-2);
+}
+
+.row-list--tile > .list-row:last-child {
+  border-block-end: 0;
+}
+
+.row-list--tile .list-row__title {
+  font-size: var(--text-weather-line);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.row-list--tile .list-row__value {
+  font-size: var(--text-weather-line);
+}
+
+.row-list--tile .list-row__sub {
+  font-size: var(--text-16);
+}
+
 .list-row__value--figure {
   font-family: var(--font-heading);
   font-size: var(--text-24);

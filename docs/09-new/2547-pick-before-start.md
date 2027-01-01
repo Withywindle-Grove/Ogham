@@ -1,0 +1,4 @@
+- 2026-12-30 — [packs] [ui] PB2 (#2547): on set-up step 3 the rules that carry `noDefault` are drawn only under "Pick before you start", not a second time in their pack's group — technical (Claude): one rule in two places could show two states.
+- 2026-12-30 — [ui] PB2 (#2547): "Pick 2 more rules" takes the focus and gives it back to Create campaign when it closes — technical (Claude): a keyboard or a screen reader else never meets the reason.
+- 2026-12-30 — [ui] #2525: `RulesForThisCampaign` lost its `standard` switch and its old look; the GM's page and New campaign draw the same rows — technical (Claude): no screen used the old look any more.
+- 2026-12-30 — [packs] PB2 (#2547): a rule that carries `noDefault` and has one choice is not asked — technical (Claude): its row has no control, so nobody could answer it and no campaign could be made.

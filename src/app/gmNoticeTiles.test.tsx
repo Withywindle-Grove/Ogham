@@ -226,10 +226,10 @@ describe("the GM's ⋯ on the Scene, as one list (#1670)", () => {
       <div data-testid="menu">
         <GmSceneMenu
           rows={[
-            { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: xp },
+            { id: 'xp', icon: 'crown', tone: 'people', words: 'Grant XP', onTap: xp },
             false,
-            { id: 'timers', icon: 'hourglass', words: 'Timers', onTap: timers },
-            { id: 'way', icon: 'journey', words: 'Exploration', now: 'Wilderness', onTap: xp },
+            { id: 'timers', icon: 'hourglass', tone: 'time', words: 'Timers', onTap: timers },
+            { id: 'way', icon: 'journey', tone: 'land', words: 'Exploration', now: 'Wilderness', onTap: xp },
           ]}
         />
       </div>,

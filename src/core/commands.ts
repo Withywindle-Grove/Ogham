@@ -46,6 +46,8 @@ export type CommandResult<T> =
       message: string;
       /** The run's request id: try the same command again with it and the database won't apply it twice. */
       requestId?: string;
+      /** A pack's save (saveFailed.ts): true, no answer came, so it may be saved; false, the server refused it. */
+      noAnswer?: boolean;
     };
 
 /** What a command's run knows about itself: the request id every request it makes carries. */

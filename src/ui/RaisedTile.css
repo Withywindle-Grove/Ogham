@@ -83,36 +83,55 @@
   block-size: 100%;
 }
 
-.raised-tile--info .raised-tile__icon {
+/* One meaning a colour, on every page (std-24, std-27; #2455). */
+.raised-tile--people-icon .raised-tile__icon {
+  color: var(--sky-plum);
+}
+
+.raised-tile--fight-icon .raised-tile__icon {
+  color: var(--sky-rose);
+}
+
+.raised-tile--time-icon .raised-tile__icon {
+  color: var(--sky-amber);
+}
+
+.raised-tile--land-icon .raised-tile__icon {
+  color: var(--sky-coral);
+}
+
+.raised-tile--rules-icon .raised-tile__icon {
   color: var(--info);
 }
 
-.raised-tile--accent-icon .raised-tile__icon {
-  color: var(--accent);
+.raised-tile--goods-icon .raised-tile__icon {
+  color: var(--sky-green);
 }
 
+/* A coin has its metal's colour. */
+.raised-tile--coin-gold-icon .raised-tile__icon {
+  color: var(--coin-gold);
+}
+
+.raised-tile--coin-silver-icon .raised-tile__icon {
+  color: var(--coin-silver);
+}
+
+.raised-tile--coin-copper-icon .raised-tile__icon {
+  color: var(--coin-copper);
+}
+
+.raised-tile--coin-pale-icon .raised-tile__icon {
+  color: var(--coin-pale);
+}
+
+/* A caster's glow, and a favoured patron's. */
 .raised-tile--gold-icon .raised-tile__icon {
   color: var(--light-glow);
 }
 
-.raised-tile--brown-icon .raised-tile__icon {
-  color: var(--warning);
-}
-
-.raised-tile--group-gold-icon .raised-tile__icon {
-  color: var(--group-gold);
-}
-
-.raised-tile--group-red-icon .raised-tile__icon {
-  color: var(--group-red);
-}
-
-.raised-tile--group-blue-icon .raised-tile__icon {
-  color: var(--group-blue);
-}
-
-/* The group's colour, over the d20's own. */
-.raised-tile--group-blue-icon .die-glyph {
+/* The meaning's colour, over the d20's own. */
+.raised-tile--rules-icon .die-glyph {
   color: inherit;
 }
 
@@ -212,8 +231,9 @@
   padding-inline: 0;
 }
 
-/* Glowing (also a card of the Scene that must be resolved before the party moves on, std-28): the accent's edge inside the tile, and round it the glow, which breathes. Only the glow's opacity moves. */
-.raised-tile--glowing {
+/* Glowing (also a surface that holds what must be done first, std-28: `tile-surface--glowing`): the accent's edge inside the tile, and round it the glow, which breathes. Only the glow's opacity moves. */
+.raised-tile--glowing,
+.tile-surface--glowing {
   position: relative;
   box-shadow: inset 0 0 0 var(--line-selected) var(--accent);
 }
@@ -222,7 +242,8 @@
   color: var(--accent);
 }
 
-.raised-tile--glowing::after {
+.raised-tile--glowing::after,
+.tile-surface--glowing::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -325,12 +346,12 @@
 
 /* Reduced motion: the glow stands still, as drawn. */
 @media (prefers-reduced-motion: reduce) {
-  .raised-tile--glowing::after {
+  :is(.raised-tile--glowing, .tile-surface--glowing)::after {
     animation: none;
   }
 }
 
-:root[data-motion='reduced'] .raised-tile--glowing::after {
+:root[data-motion='reduced'] :is(.raised-tile--glowing, .tile-surface--glowing)::after {
   animation: none;
 }
 

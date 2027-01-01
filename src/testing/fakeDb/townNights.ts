@@ -2,26 +2,26 @@
 // counted, paid, due and lost, the way back, the night paid before dusk, and the read for the notice. Held to the database
 // by townDawn.scenario.ts, townDawnHidden.scenario.ts and townDawnUndo.scenario.ts (src/testing/scenarios/). The copies,
 // checked by the function-lineage check:
-// mirrors: private.dawn_and_dusk from 20270102000570_town_2271_dawn.sql
-// mirrors: private.next_dawn_or_dusk from 20270102000570_town_2271_dawn.sql
-// mirrors: public.set_dawn_and_dusk from 20270102000570_town_2271_dawn.sql
-// mirrors: private.dawn_and_dusk_set from 20270102000570_town_2271_dawn.sql
-// mirrors: private.town_night_rules from 20270102000570_town_2271_dawn.sql
-// mirrors: private.log_audience_town_nights from 20270102000570_town_2271_dawn.sql
-// mirrors: private.write_town_night from 20270102001260_town_middle_repairs.sql
-// mirrors: private.take_back_town_nights from 20270102001620_town_last_repairs.sql
-// mirrors: private.dawn_lodging from 20270102001620_town_last_repairs.sql
-// mirrors: private.dawn_lifestyle from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.write_lifestyle_day from 20270102001260_town_middle_repairs.sql
-// mirrors: private.take_back_lifestyle_days from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.lifestyle_day_rules from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.sum_to_pay from 20270102000610_town_2275_lifestyle.sql
-// mirrors: private.town_dawn from 20270102001473_town_2683_dawn_and_stayed.sql
-// mirrors: public.pay_town_night from 20270102000570_town_2271_dawn.sql
-// mirrors: public.give_up_town_room from 20270102001440_town_2271_give_up_room.sql
-// mirrors: private.town_room_given_up_undone from 20270102001440_town_2271_give_up_room.sql
-// mirrors: private.town_night_sum from 20270102000570_town_2271_dawn.sql
-// mirrors: public.town_nights_due from 20270102000570_town_2271_dawn.sql
+// mirrors: private.dawn_and_dusk from 20270102001840_town_2271_dawn.sql
+// mirrors: private.next_dawn_or_dusk from 20270102001840_town_2271_dawn.sql
+// mirrors: public.set_dawn_and_dusk from 20270102001840_town_2271_dawn.sql
+// mirrors: private.dawn_and_dusk_set from 20270102001840_town_2271_dawn.sql
+// mirrors: private.town_night_rules from 20270102001840_town_2271_dawn.sql
+// mirrors: private.log_audience_town_nights from 20270102001840_town_2271_dawn.sql
+// mirrors: private.write_town_night from 20270102001990_town_middle_repairs.sql
+// mirrors: private.take_back_town_nights from 20270102002110_town_last_repairs.sql
+// mirrors: private.dawn_lodging from 20270102002110_town_last_repairs.sql
+// mirrors: private.dawn_lifestyle from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.write_lifestyle_day from 20270102001990_town_middle_repairs.sql
+// mirrors: private.take_back_lifestyle_days from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.lifestyle_day_rules from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.sum_to_pay from 20270102001860_town_2275_lifestyle.sql
+// mirrors: private.town_dawn from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: public.pay_town_night from 20270102001840_town_2271_dawn.sql
+// mirrors: public.give_up_town_room from 20270102002040_town_2271_give_up_room.sql
+// mirrors: private.town_room_given_up_undone from 20270102002040_town_2271_give_up_room.sql
+// mirrors: private.town_night_sum from 20270102001840_town_2271_dawn.sql
+// mirrors: public.town_nights_due from 20270102001840_town_2271_dawn.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { roomIsFree, type WayOfLiving } from '../../modules/expedition/lifestyles.ts';

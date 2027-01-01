@@ -3,13 +3,14 @@
 // players are not sent has no way onto the paper. The database decides what a player reads (private.library_read,
 // private.split_hidden_fields, private.patch_open_in); this follows it, and where it can't be sure it leaves out.
 // src/testing/scenarios/printedSheet.scenario.ts compares the two on the stand-in and on the real database. From a
-// player's own entries it takes nothing away.
+// player's own entries it takes away no item, change or hidden part: the database did. A face is cut down for both.
 import { forSale } from './forSale.ts';
 import { withoutBrokenMarks } from './linkMarks.ts';
 import { isRumoursTable } from './rumours.ts';
-import { type EntryKind, playerFacingEntry } from './packFile.ts';
+import { type EntryKind, patchHeads, patchIds, patchPaths, playerFacingEntry } from './packFile.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import { readablePart } from './entryRead.ts';
+import { isItemFace, ITEM_FACE_KEYS } from './itemFace.ts';
 import { startsUnidentified } from '../characters/play.ts';
 import { isForThings } from '../inventory/thingConditions.ts';
 
@@ -60,6 +61,16 @@ function faceOf(entry: CampaignEntry): CampaignEntry {
   return { ...entry, name: '', data: { id, armour: plain } };
 }
 
+/**
+ * Whether a patch says more of an item than its face does (private.patch_touches_face): a part that no face holds, a
+ * whole block of it, or its magic. Any labelled field counts, since the entry alone does not say which of them is open.
+ */
+const changesMoreThanFace = (change: unknown): boolean =>
+  patchPaths(change).some(([head = '', part]) => {
+    if (head === 'charges' || head === 'fields' || !ITEM_FACE_KEYS.includes(head)) return true;
+    return (head === 'weapon' || head === 'armour') && (part === undefined || part === 'magicBonus' || part === 'bonusVs');
+  });
+
 /** The items that a starting kit gives: every player reads those. */
 function kitItems(entries: readonly CampaignEntry[]): string[] {
   const itemsOf = (from: unknown) => (isRecord(from) && Array.isArray(from.items) ? from.items : []).flatMap((item: unknown) => (isRecord(item) && typeof item.itemId === 'string' ? [item.itemId] : []));
@@ -75,8 +86,17 @@ function unbroken(value: unknown): unknown {
 }
 const unbrokenRecord = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).map(([key, held]) => [withoutBrokenMarks(key), unbroken(held)]));
 
-/** `known`: the ids of the items the party knows (`known_items`). */
-export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: ReadonlySet<string>): CampaignEntry[] {
+/** Every category an entry can have: its own, and those its options' choices give it (private.patch_hides_target_field reads both). */
+function categoriesOf(data: Record<string, unknown>): string[] {
+  const overs = isRecord(data.byOption) ? Object.values(data.byOption) : [];
+  return [data, ...overs].flatMap((from) => (isRecord(from) && typeof from.category === 'string' ? [from.category.trim()] : []));
+}
+
+/**
+ * `known`: the ids of the items the party knows (`known_items`). `ownRead`: the entries are a player's own read, so the
+ * database has kept back what is hidden: an item is a face only where it was sent as one, and each patch may stay.
+ */
+export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: ReadonlySet<string>, ownRead = false): CampaignEntry[] {
   const kits = new Set(kitItems(entries));
   // An item that a shop sells: every pack's copy of it, so one copy that is not for sale closes it.
   const items = entries.filter((e) => e.kind === 'item');
@@ -84,15 +104,29 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
   const sold = new Set(items.map((e) => e.packEntryId).filter((id) => !kept.has(id)));
   const itemReadable = (id: string) => known.has(id) || kits.has(id) || sold.has(id);
   const matching = ({ kind, category = '', ids }: { kind: string; category?: string; ids: string[] }) =>
-    entries.filter((e) => e.kind === kind && (ids.length === 0 || ids.includes(e.packEntryId) || (Array.isArray(e.data.replaces) && e.data.replaces.some((id) => ids.includes(String(id))))) && (!category || (typeof e.data.category === 'string' && e.data.category.trim() === category)));
+    entries.filter((e) => e.kind === kind && (ids.length === 0 || ids.includes(e.packEntryId) || (Array.isArray(e.data.replaces) && e.data.replaces.some((id) => ids.includes(String(id).trim())))) && (!category || categoriesOf(e.data).includes(category)));
   const targets = {
     itemReadable,
     hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => matching(match).flatMap(hiddenKeys),
     namesUnknownTarget: ({ kind, ids }: { kind: string; ids: string[] }) => ids.some((id) => matching({ kind, ids: [id] }).length === 0 && !(kind === 'item' && known.has(id))),
   };
   const rulesSets = entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
+  const masked = (e: CampaignEntry) => (ownRead ? isItemFace(e) : isMasked(e, rulesSets));
+  // The patches that private.patch_hides_target_field keeps from players for what they name: one on an item that players
+  // read as its face, by an id or by a category, that says more than the face; one that changes whether an item starts
+  // unidentified; and one that names a condition with a secret part. One that the GM has told in play is left out too:
+  // the entries alone do not say so.
+  const namesSecret = ({ kind, data }: CampaignEntry): boolean => {
+    if (kind !== 'patch' || !isRecord(data.match)) return false;
+    const [named, category] = [patchIds(data.match), typeof data.match.category === 'string' ? data.match.category.trim() : ''];
+    if (data.match.kind === 'condition') return named.length > 0 && matching({ kind: 'condition', ids: named }).some((e) => Array.isArray(e.data.gmOnly) && e.data.gmOnly.length > 0);
+    if (data.match.kind !== 'item') return false;
+    if (patchHeads(data.change).includes('startsUnidentified')) return true;
+    return (named.length > 0 || category !== '') && changesMoreThanFace(data.change) && matching({ kind: 'item', category, ids: named }).some(masked);
+  };
   return entries
+    .filter((e) => ownRead || !namesSecret(e))
     .filter((e) => isOpenTable(e) || ((PRINTED_FROM.includes(e.kind) || isThingCondition(e)) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets))))
-    .map((e) => (isMasked(e, rulesSets) ? faceOf(e) : openPart(e)))
+    .map((e) => (masked(e) ? faceOf(e) : openPart(e)))
     .map((e) => ({ ...e, name: withoutBrokenMarks(e.name), data: unbrokenRecord(e.data) }));
 }

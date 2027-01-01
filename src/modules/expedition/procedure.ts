@@ -30,6 +30,8 @@ export interface Situation {
   terrainId?: string | null;
   routeType?: string | null;
   region?: string | null;
+  /** The tables the place names beside its region's (`alsoTablesOf`; #2434); null: the pack's place is unread. */
+  alsoRegionTables?: readonly string[] | null;
   weatherTags?: readonly string[];
   tracks?: Readonly<Record<string, number>>;
   /**
@@ -371,6 +373,7 @@ function checkContext(expedition: Expedition) {
     terrain: terrainOf(mode, sit.terrainId),
     routeType: sit.routeType,
     region: sit.region,
+    alsoRegionTables: sit.alsoRegionTables,
     weatherTags: sit.weatherTags,
     tracks: sit.tracks,
     specialSeasons: rules.specialSeasons.filter((s) => (sit.specialSeasons ?? []).includes(s.id)),

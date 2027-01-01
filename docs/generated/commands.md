@@ -54,6 +54,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `character.setHp` | verbose | Player A: a player can change their own character's HP<br>GM: the GM can change a player character's HP | Player B: a player can't change another player's character's HP<br>Outsider: an outsider can't change a character's HP |
 | `character.setPatronStanding` | simple | GM: the GM can set a character's standing with its patron | Player A: a player can't set their own character's standing with its patron<br>Player B: a player can't set someone else's standing with its patron<br>Outsider: an outsider can't set a standing with a patron |
 | `character.setPortrait` | simple | Player A: a player can set their own character's portrait<br>GM: the GM can set any player character's portrait | Player B: a player can't set another player's character's portrait |
+| `character.setSpellList` | simple | GM: the GM sets the missing spell list of an approved character | Player A: a player can't set their own approved character's spell list<br>Player B: another player can't set a spell list<br>Outsider: an outsider can't set a spell list<br>GM: the GM can't set the spell list of a character that waits for approval<br>GM: the GM can't set the spell list of an archived character |
 | `character.setSpells` | simple | GM: the GM can set any character's spells | Player A: a player can't set their own character's spells the GM's way<br>Player B: a player can't set someone else's spells |
 | `character.uncastSpell` | simple | Player A: a player can undo a cast of their own character | Outsider: an outsider can't undo a cast |
 | `character.useAbility` | verbose | Player A: a player can mark a use of their own character’s ability | Player B: a player can't mark a use of someone else's ability<br>Outsider: an outsider can't mark a use |
@@ -151,6 +152,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
 | `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
 | `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |
+| `level.rollEarlier` | simple | Player A: a player can keep the roll of an earlier level of their own character<br>GM: the GM can keep the roll of an earlier level of a character | Player B: a player can't keep the roll of an earlier level of another player's character<br>Outsider: an outsider can't keep the roll of an earlier level |
 | `library.addPicture` | none | GM: you can keep a map's picture with your own pack | Player A: you can't keep a picture with someone else's pack |
 | `library.copyHomebrew` | none | GM: the GM can copy the campaign's homebrew to their Rules library | Outsider: an outsider can't copy a campaign's homebrew |
 | `library.delete` | simple | GM: you can delete your own setting rules, even ones a campaign uses (each campaign logs it) | Player A: you can't delete someone else's setting rules |
@@ -218,6 +220,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.hidePiece` | verbose | GM: the GM can hide a piece again | Player A: a player can't hide a piece |
 | `place.hideRow` | verbose | GM: the GM can hide a row of a place's book text | Player B: a player can't hide a row of a place's book text |
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
+| `place.readyRow` | verbose | GM: the GM can ready a row of a place read ahead | Player A: a player can't ready a row of a place read ahead<br>Outsider: someone outside the campaign can't ready a row of a place read ahead |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
 | `place.setGridFeet` | simple | GM: the GM can change the feet in one square of a level's map | Player A: a player can't change the feet in one square of a level's map<br>Outsider: an outsider can't change the feet in one square of a level's map |
@@ -228,6 +231,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
 | `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
+| `place.unreadyRow` | verbose | GM: the GM can shut the eye of a row at a place read ahead | Player B: a player can't shut the eye of a row at a place read ahead |
 | `placeKnowledge.share` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |

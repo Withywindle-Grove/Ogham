@@ -36,6 +36,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `companies` | members read | GM creates | GM updates | GM deletes empty |
 | `company_invitations` | campaign members read | — | — | — |
 | `door_states` | the GM reads | — | an undo by the GM | — |
+| `earlier_rolls` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
 | `events` | only if: a sprung trap waits for its row; only if: a town's trade follows the name of its item; read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -94,6 +95,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_pieces` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_row_shows` | the GM reads | — | an undo by the GM | — |
+| `place_rows_ahead` | the GM reads | — | — | — |
 | `place_rule_switches` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_units_gone` | the GM reads | — | — | — |
 | `places` | the GM reads | the GM keeps them | the GM keeps them, again | — |

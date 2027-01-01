@@ -13,7 +13,7 @@ import type { CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { inTheMarket, type Market, TOWN } from './stiltMarket.ts';
 
-const mirrors = (rule = 'public.fast_travel') => ({ rule: `${rule} in supabase/migrations/20270102001150_town_2255_known_road.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2255-known-road.test.ts' });
+const mirrors = (rule = 'public.fast_travel') => ({ rule: `${rule} in supabase/migrations/20270102001920_town_2255_known_road.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2255-known-road.test.ts' });
 const allOf = async (ctx: ScenarioContext, who: Who, m: Market) => (await everything(ctx, who, m.h)).all + (await everyTownRead(ctx, who, m)) + (await logRead(ctx, who, m.h.campaign.id)).all;
 const travel = (ctx: ScenarioContext, m: Market, to: PlaceHandle, travelSeconds: number, goes?: CharacterHandle[]) =>
   ctx.as('gm', fastTravel, { campaignId: m.h.campaign.id, mode: 'wilderness', placeId: to.id, travelSeconds, ...(goes ? { who: goes.map((c) => c.id) } : {}) });

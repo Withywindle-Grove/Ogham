@@ -16,10 +16,35 @@ describe('the dice range', () => {
 
 describe('the hit points (cr-12)', () => {
   it("reads the pack's lowest starting hit points, and none when the pack gives none", () => {
-    expect(hpMinimum([{ hitPoints: { startMinimum: 1 } }])).toBe(1);
-    expect(hpMinimum([{ hitPoints: { startMinimum: 1 } }, { hitPoints: { startMinimum: 2 } }])).toBe(2);
-    expect(hpMinimum([{ hitPoints: { notes: 'Roll the die.' } }])).toBeNull();
-    expect(hpMinimum([{}])).toBeNull();
+    expect(hpMinimum([{ hitPoints: { startMinimum: 1 } }], 'd8')).toBe(1);
+    expect(hpMinimum([{ hitPoints: { startMinimum: 1 } }, { hitPoints: { startMinimum: 2 } }], 'd8')).toBe(2);
+    expect(hpMinimum([{ hitPoints: { notes: 'Roll the die.' } }], 'd8')).toBeNull();
+    expect(hpMinimum([{}], 'd8')).toBeNull();
+  });
+
+  // Purpose (#2633): above level 1 the pack's least for each die holds: ten dice never give fewer than ten, and a level
+  // that adds a fixed number adds that number, not a die.
+  it('counts the least for each die rolled, and a fixed number as it is', () => {
+    const sets = [{ hitPoints: { startMinimum: 1, minimumPerDie: 1 } }];
+    expect(hpMinimum(sets, '10d4')).toBe(10);
+    expect(hpMinimum(sets, 'd4')).toBe(1);
+    expect(hpMinimum(sets, '9d4+2')).toBe(11);
+    // The start's least counts when it is more; with no least for a die only the start's does.
+    expect(hpMinimum([{ hitPoints: { startMinimum: 6, minimumPerDie: 1 } }], '3d4')).toBe(6);
+    expect(hpMinimum([{ hitPoints: { startMinimum: 1 } }], '10d4')).toBe(1);
+    expect(hpMinimum([{ hitPoints: { minimumPerDie: 1 } }], '3d4')).toBe(3);
+    // No die to read (the GM gives the number): the start's alone.
+    expect(hpMinimum(sets, '')).toBe(1);
+  });
+
+  // Purpose (#2633): a level 10 character with a low score keeps one hit point a die, and both sums say so.
+  it('holds a level 10 roll and its average at ten, and says so', () => {
+    const rule: HpRoll = { dice: '10d4', modifier: { value: -2, ability: 'Grit', score: 5 }, minimum: hpMinimum([{ hitPoints: { startMinimum: 1, minimumPerDie: 1 } }], '10d4') };
+    expect(hpFromRoll('14', rule)).toBe(10);
+    expect(hpWorkedLine('14', rule)).toBe('14 rolled, −20 for Grit 5 (2 a die): 10 hit points, never below 10');
+    expect(hpFromRoll('35', rule)).toBe(15);
+    expect(hpWorkedLine('35', rule)).toBe('35 rolled, −20 for Grit 5 (2 a die): 15 hit points');
+    expect(hpAverageLine(25, rule)).toBe('−20 for Grit 5 (2 a die): 10 hit points, never below 10');
   });
 
   it("explains a roll outside the die's range, a missing roll and one that isn't a number", () => {
@@ -157,7 +182,7 @@ describe('the hit-points re-roll (follow-up A, cf-1)', () => {
     expect(hpReroll([...sets, { hitPoints: { startMinimum: 2 } }])).toBeNull();
     expect(hpReroll([{ hitPoints: { reroll: { atMost: 0 } } }, { hitPoints: 'Roll your hit die.' }])).toBeNull();
     expect(hpReroll([])).toBeNull();
-    expect(hpMinimum(sets)).toBe(1);
+    expect(hpMinimum(sets, 'd8')).toBe(1);
   });
 
   it('offers Roll again only for a good roll at or under atMost, before the modifier, with its option on', () => {

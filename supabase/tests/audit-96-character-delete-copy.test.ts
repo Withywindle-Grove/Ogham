@@ -54,6 +54,7 @@ describe('a character deleted for good (#2007)', () => {
     const mine = { campaign_id: world.campaignId, actor_id: id };
     must(await world.admin.from('purses').update({ coins: { heron: 240 } }).eq('actor_id', id).select('id'));
     must(await world.admin.from('level_ups').insert({ ...mine, class_index: 0, level: 2, hp_gain: 5 }).select('id'));
+    must(await world.admin.from('earlier_rolls').insert({ ...mine, kind: 'growth', level: 2, picks: { growth: ['Reeds behind the ears'] } }).select('id'));
     must(await world.admin.from('given_levels').insert({ ...mine, class_index: 0, level: 2, reason: 'The bog king owed it' }).select('id'));
     must(await world.admin.from('trainings').insert({ ...mine, level: 2, weeks: 3 }).select('id'));
     must(await world.admin.from('xp_shares').insert([120, 80, 45].map((given) => ({ ...mine, share_out: crypto.randomUUID(), given }))).select('id'));
@@ -67,9 +68,10 @@ describe('a character deleted for good (#2007)', () => {
     expect(of('purses').map((line) => [line.type, (line.before as { coins: unknown }).coins, line.after])).toEqual([['character.delete', { heron: 240 }, null]]);
   });
 
-  // Purpose: each level taken or given, and each training, is there whole.
-  it('keeps its level records and trainings', () => {
+  // Purpose: each level taken or given, each roll made later for one (#2569), and each training, is there whole.
+  it('keeps its level records, earlier rolls and trainings', () => {
     expect(of('level_ups').map((line) => [line.type, line.before.level, line.before.hp_gain])).toEqual([['character.delete', 2, 5]]);
+    expect(of('earlier_rolls').map((line) => [line.type, line.before.level, line.before.picks])).toEqual([['character.delete', 2, { growth: ['Reeds behind the ears'] }]]);
     expect(of('given_levels').map((line) => [line.type, line.before.reason])).toEqual([['character.delete', 'The bog king owed it']]);
     expect(of('trainings').map((line) => [line.type, line.before.weeks])).toEqual([['character.delete', 3]]);
   });
@@ -84,7 +86,7 @@ describe('a character deleted for good (#2007)', () => {
 
   // Purpose: hard rule 5. The new lines go to the GM alone: a player who could not read the purse still cannot.
   it('shows these lines to the GM alone', async () => {
-    const tables = ['purses', 'level_ups', 'given_levels', 'trainings', 'xp_shares'];
+    const tables = ['purses', 'level_ups', 'earlier_rolls', 'given_levels', 'trainings', 'xp_shares'];
     const read = async (person: Person) =>
       must(await person.db.from('events').select('target_table').eq('request_id', lines[0]!.request_id!).in('target_table', tables)).map((e) => e.target_table as string).sort();
     expect(await read(world.gm)).toEqual([...tables].sort());
@@ -96,7 +98,7 @@ describe('a character deleted for good (#2007)', () => {
   it('writes nothing for what was never there', async () => {
     const plain = await archived('Nobody Much');
     await deleteForGood(world.playerA, plain);
-    expect((await deletionLines(plain)).map((line) => line.target_table).filter((t) => ['purses', 'level_ups', 'given_levels', 'trainings', 'xp_shares'].includes(t))).toEqual([]);
+    expect((await deletionLines(plain)).map((line) => line.target_table).filter((t) => ['purses', 'level_ups', 'earlier_rolls', 'given_levels', 'trainings', 'xp_shares'].includes(t))).toEqual([]);
   });
 });
 

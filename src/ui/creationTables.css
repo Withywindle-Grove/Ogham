@@ -382,3 +382,13 @@
   line-clamp: 2;
   overflow: hidden;
 }
+
+/* What is picked in a name table (#2741): three lines at most, then "…", so the rows keep their room (the words whole
+   for a screen reader). What a tap without a pick is told is never cut. */
+.name-sheet__picked:not(.name-sheet__picked--whole) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}

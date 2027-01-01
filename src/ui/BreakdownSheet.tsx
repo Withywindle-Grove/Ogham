@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { RollRow, type DieSize } from './dice.tsx';
 import { Breakdown, SourceLine, type BreakdownRow } from './parts.tsx';
+import { OnlyAtTimes, type AtTimesRow } from './AtTimes.tsx';
+import { SectionHeading } from './SectionHeading.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import './BreakdownSheet.css';
 
@@ -12,7 +14,8 @@ import './BreakdownSheet.css';
  */
 export interface WorkingRow {
   words: string;
-  number: number;
+  /** A whole number, or a figure as it is written ("+3"). */
+  number: number | string;
   quiet?: string | null;
 }
 
@@ -64,6 +67,7 @@ export function BreakdownSheet({
   moreRolls,
   modifiers,
   working,
+  atTimes,
   rows,
   lines,
   toHit,
@@ -104,6 +108,11 @@ export function BreakdownSheet({
    * "Only at times" over the rows that hold at times. Given, it takes the place of `modifiers`; none at all: no heading.
    */
   working?: Working | null;
+  /**
+   * What holds in one situation, under the parts above (#2598: the Attack pop-up); the rows draw their own label. Given,
+   * also empty, "Modifiers" is the page's red section heading (frame situation-attack); a save's sheet keeps its quiet one until #2600.
+   */
+  atTimes?: readonly AtTimesRow[];
   rows?: BreakdownRow[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
@@ -137,7 +146,7 @@ export function BreakdownSheet({
           {working ? (
             (working.counted.length > 0 || working.atTimes.length > 0) && (
               <section className="breakdown-sheet__modifiers" aria-label="Modifiers">
-                <h3 className="breakdown-sheet__heading">Modifiers</h3>
+                {atTimes ? <SectionHeading level={3}>Modifiers</SectionHeading> : <h3 className="breakdown-sheet__heading">Modifiers</h3>}
                 {working.counted.map((row, i) => (
                   <WorkingRowLine key={`c${i}:${row.words}`} row={row} atTimes={false} />
                 ))}
@@ -160,6 +169,7 @@ export function BreakdownSheet({
               </section>
             )
           )}
+          {atTimes && <OnlyAtTimes rows={atTimes} />}
           {hasParts && <Breakdown {...(rows ? { rows } : {})} {...(lines ? { lines } : {})} {...(toHit !== undefined ? { toHit } : {})} {...(ending ? { ending } : {})} {...(empty ? { empty } : {})} />}
           {children}
           {rule && rule.length > 0 && (

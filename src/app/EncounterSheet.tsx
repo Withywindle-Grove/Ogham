@@ -2,7 +2,8 @@
 // 97-H6, approved 2026-12-21; no header, #1745). Its first row is the switch, on the ✕'s line; it opens on Table each time.
 //   * Table: the chance and when it is rolled, by the narrowest rule, over the table in force. A row's tap answers the
 //     check through the strip (`rollEncounter`), and the encounter stands over the place; a row that leads to another
-//     table opens it here, with Back. Several tables are picked first.
+//     table opens it here, with Back. Several tables are picked from first; at a place in two regions none is picked for
+//     the GM (#2434).
 //   * Location: who is at the party's place, picked one or more, then Start encounter, which opens the run.
 //   * Ad-hoc: "Under construction".
 // The app rolls nothing. A table and a place's people are the GM's: this sheet is never a player's (hard rule 5).
@@ -11,9 +12,10 @@ import { rowLeadsTo, rowNextChoices, tableLookup, type ReadTable, type TableRow,
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { CreatureWords } from './CreatureBox.tsx';
-import { TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
+import { MissingTables, REGIONS_UNREAD, TableRows, useResolvedRows, type TableTap } from './EncounterTables.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
@@ -69,11 +71,20 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
   const [picked, setPicked] = useState<string | null>(null);
   const resolved = useResolvedRows(() => mover()?.encounterTables().loadResolved() ?? Promise.resolve(null));
   const offer = now && mover()?.encounterTables();
-  if (!now || !offer) return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
+  if (!now || !offer || now.regions === 'reading') return <p className="encounter-sheet__none">Still reading the encounter tables.</p>;
   const { tables, describe } = offer;
-  const first = now.tables.find((id) => id === picked) ?? now.tables[0];
+  const first = now.tables.find((id) => id === picked) ?? (now.tie ? undefined : now.tables[0]);
   const table = first === undefined ? undefined : tables.get(first);
-  if (!table) return <p className="encounter-sheet__none">{now.missing.length > 0 ? `The encounter table (${now.missing.join(', ')}) isn't in your setting rules.` : 'No encounter table here.'}</p>;
+  if (!table && !now.tie) return <p className="encounter-sheet__none">{now.missing.length > 0 ? `The encounter table (${now.missing.join(', ')}) isn't in your setting rules.` : 'No encounter table here.'}</p>;
+  const head = (
+    <>
+      {now.check && <RollLine die={now.check.die ?? undefined}>{now.check.words}</RollLine>}
+      {now.tables.length > 1 && <ButtonRow label="Which table" options={now.tables.map((id) => ({ value: id, label: tables.get(id)?.name ?? id }))} value={first ?? null} onChange={setPicked} />}
+      <MissingTables ids={now.missingRegion} />
+      {now.regions === 'unread' && <ErrorLine>{REGIONS_UNREAD}</ErrorLine>}
+    </>
+  );
+  if (!table) return head;
   return (
     <TablePath
       key={first}
@@ -83,12 +94,7 @@ function FromTable({ group, onClose }: { group: number; onClose: () => void }) {
       resolved={resolved}
       column={now.column}
       ground={now.ground}
-      head={
-        <>
-          {now.check && <RollLine die={now.check.die ?? undefined}>{now.check.words}</RollLine>}
-          {now.tables.length > 1 && <ButtonRow label="Which table" options={now.tables.map((id) => ({ value: id, label: tables.get(id)?.name ?? id }))} value={first!} onChange={setPicked} />}
-        </>
-      }
+      head={head}
       onRoll={(tap) => mover()?.rollEncounter(group, tap, first!, tappedButton()) && onClose()}
     />
   );
@@ -187,7 +193,7 @@ function FromLocation({ here, onMeet, onClose }: Pick<EncounterSheetProps, 'here
           const detail = metCardParts([m.meet], read).details[0];
           return (
             <button key={m.key} type="button" role="checkbox" aria-checked={on} className={`encounter-sheet__person${on ? ' encounter-sheet__person--on' : ''}`} onClick={() => setPicked(on ? picked.filter((key) => key !== m.key) : [...picked, m.key])}>
-              <CreatureWords detail={detail} name={m.name} count={m.count} />
+              <CreatureWords detail={detail} name={m.name} count={m.count} note={m.note} />
             </button>
           );
         })}

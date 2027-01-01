@@ -34,26 +34,6 @@
   font-size: var(--text-20);
 }
 
-/* Back and Next side by side, as in the design (1 : 2). */
-.footer-buttons {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--gap);
-  padding-top: var(--pad);
-  border-top: var(--divider);
-}
-
-.footer-buttons > :only-child {
-  grid-column: 1 / -1;
-}
-
-.footer-buttons .button-secondary,
-.footer-buttons .button-primary {
-  width: 100%;
-  align-self: stretch;
-  min-height: 52px;
-}
-
 .character-card {
   display: flex;
   flex-direction: column;

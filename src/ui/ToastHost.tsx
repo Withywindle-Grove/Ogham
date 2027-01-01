@@ -17,7 +17,7 @@ export interface ToastRequest {
   error?: boolean;
   /** A warning of its own under the words, with the warning sign: the taker put over the limit (K12, PK4b). */
   warning?: string;
-  /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from bonus HP, 2 from HP"). */
+  /** A plain second line under the words: the split after damage (pp-33, page 66, "4 from temporary HP, 2 from HP"). */
   detail?: string;
   /** Drawn in the book's faces (`.book-faces`): set for every toast shown from inside `BookToasts` (the Pack tab, K29). */
   book?: boolean;
@@ -111,6 +111,12 @@ export function NoticeToast({ message }: { message: string | null | undefined })
   }, [message, show]);
   return null;
 }
+
+/**
+ * A toast takes the typeface of the page it opens over (#2455): the standard look's top row (TopRow.tsx, `newLook`) says
+ * which that is. A tab kept behind another is hidden, its row with it.
+ */
+const overNewLook = () => [...document.querySelectorAll('.top-row.book-faces')].some((row) => row.closest('[hidden]') === null);
 
 export function ToastHost({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<(ToastRequest & { id: number }) | null>(null);
@@ -220,7 +226,7 @@ export function ToastHost({ children }: { children: ReactNode }) {
       {current && (
         <div
           ref={host}
-          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book ? ' book-faces' : ''}`}
+          className={`toast-host${lift ? ' toast-host--lifted' : ''}${!lift && clearTop !== null ? ' toast-host--clear' : ''}${current.book || overNewLook() ? ' book-faces' : ''}`}
           style={
             lift
               ? ({ '--toast-lift-top': `${lift.top}px`, '--toast-height': `${lift.height}px` } as CSSProperties)

@@ -76,7 +76,7 @@ export interface Marcher {
   classRef?: string | null;
   /** Their portrait's file, for the marching order's circle (S12); missing: not loaded. */
   portraitAssetId?: string | null;
-  /** Their bonus hit points as kept (pp-32): the circle says "+4 bonus" under its small bar (pp-33; page 66, R4). */
+  /** Their bonus hit points as kept (pp-32): the circle says "+4 temporary" under its small bar (pp-33; page 66, R4). */
   bonusHp?: BonusHpColumns;
 }
 

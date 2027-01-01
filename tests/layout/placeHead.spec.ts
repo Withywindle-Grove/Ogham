@@ -161,16 +161,16 @@ async function readBreakwater(page: Page) {
   await expect(page.locator('.place-page__card').getByRole('status')).toHaveText('Reading ahead. The party is at 1. The jetty.');
 }
 
-// An eye while reading ahead (the driver's ruling "A", 2026-11-19; SB5, #1676). Purpose, in plain words: the Move on tile
-// stays, the party's (#1669), and none is on the card; a tap on an eye opens the pop-up that says the party isn't here;
-// "Back to the Scene" brings the party's card back.
+// An eye while reading ahead (#2388; SB5, #1676). Purpose, in plain words: the Move on tile stays, the party's (#1669), and
+// none is on the card; a tap on a line's eye opens it, with no pop-up, and nothing moves on the card; "Back to the Scene"
+// brings the party's card back.
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet', width: 1024, height: 768 },
 ] as const) {
   test.describe(`an eye while reading ahead (${size.name}, ${size.width} px)`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
-    test('explains, and Back to the Scene returns', async ({ page }) => {
+    test('opens, and Back to the Scene returns', async ({ page }) => {
       test.setTimeout(60_000);
       await readBreakwater(page);
       const card = page.locator('.place-page__card');
@@ -179,23 +179,15 @@ for (const size of [
       // No count at the foot (#1133 B, G3).
       await expect(card.getByText(/of \d+ shown/)).toHaveCount(0);
 
-      // A tap on an eye explains (the driver's ruling "A").
-      await card.getByRole('switch', { name: /^Show players: / }).first().click();
-      const why = page.getByRole('dialog', { name: "The party isn't here" });
-      await expect(why).toBeVisible();
-      await expect(why.getByText("You're reading ahead. Show and change what is here once the party arrives.")).toBeVisible();
-      // On a phone the sheet slides up from the bottom: the picture waits for it to stop moving (two reads 100 ms apart
-      // agree; the page's own endless glows rule out waiting on every animation).
-      await expect
-        .poll(async () => {
-          const a = await why.boundingBox();
-          await page.waitForTimeout(100);
-          const b = await why.boundingBox();
-          return !!a && !!b && a.y === b.y;
-        })
-        .toBe(true);
+      // A tap on a line's eye opens it: the line waits for the party (#2388).
+      const eye = card.getByRole('switch', { name: /^Show players: / }).first();
+      await expect(eye).not.toBeChecked();
+      const before = await eye.boundingBox();
+      await eye.click();
+      await expect(eye).toBeChecked();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(await eye.boundingBox()).toEqual(before);
       await page.screenshot({ path: `test-results/layout-screens/reading-ahead-eye-${size.width}.png` });
-      await why.getByRole('button', { name: /Close/ }).click();
 
       await back.click();
       await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();

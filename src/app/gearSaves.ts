@@ -26,6 +26,8 @@ export interface GearChange {
   make: (record: Rec) => { record: Rec } | { left: number };
   /** Takes it back, if it was saved after the person was told that it wasn't. */
   takeBack?: (record: Rec) => Rec;
+  /** Told once that has been done. */
+  wentBack?: () => void;
   /** What was bought and for how much, for the words when it can't be saved. */
   buy?: { label: string; price: number };
 }
@@ -59,7 +61,7 @@ interface Ledger {
   sending: Waiting[];
   waiting: Waiting[];
   /** Told as not saved, with no way to know: taken back at the next read. */
-  disowned: ((record: Rec) => Rec)[];
+  disowned: { takeBack: (record: Rec) => Rec; wentBack?: (() => void) | undefined }[];
   /** Steps done, still on the saved record. */
   done: Set<string>;
   /** Steps that this app put on the record and has not sent. */
@@ -268,9 +270,9 @@ async function read(ledger: Ledger): Promise<boolean> {
   // What was said not to be bought, and shows after all, goes back, before what is being saved; one that never landed
   // changes nothing.
   const first = ledger.sending.length > 0 ? ledger.sending : ledger.waiting;
-  for (const takeBack of ledger.disowned.splice(0))
-    if (!sameRecord(takeBack(ledger.saved.record), ledger.saved.record))
-      first.unshift({ change: { make: (record) => ({ record: takeBack(record) }) }, tell: (end) => void (!end.ok && ledger.disowned.push(takeBack)) });
+  for (const one of ledger.disowned.splice(0))
+    if (!sameRecord(one.takeBack(ledger.saved.record), ledger.saved.record))
+      first.unshift({ change: { make: (record) => ({ record: one.takeBack(record) }) }, tell: (end) => (end.ok ? one.wentBack?.() : void ledger.disowned.push(one)) });
   changed(ledger);
   return true;
 }
@@ -332,7 +334,7 @@ async function saveWaiting(ledger: Ledger): Promise<boolean> {
         const there = await read(ledger);
         if (there && again) continue;
         // Sent, and not known to be refused: it may show yet.
-        if (!stale) ledger.disowned.push(...ledger.sending.flatMap((one) => one.change.takeBack ?? []));
+        if (!stale) ledger.disowned.push(...ledger.sending.flatMap(({ change: { takeBack, wentBack } }) => (takeBack ? [{ takeBack, wentBack }] : [])));
         return (endAll(ledger, message, false, short, left), false);
       }
     }

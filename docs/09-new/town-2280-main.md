@@ -5,3 +5,5 @@
 - 2026-12-31 — [ui] The town's list of our own choices stays as built; its gaps wait until the town is live, #2751 (twn-91) — Francis: yes to all.
 - 2026-12-31 — [ui] When the setting can't be read, the GM's Shops and Services say so, with Try again — before, the list kept its grey rows and said nothing.
 - 2026-12-31 — [ui] The 15 looks changed by the repairs after the last review stay as pictured (twn-92) — Francis: yes to all 15, the looks only.
+- 2027-01-01 — [ui] Dawn and dusk (#2271) has the look of the campaign rules (#2509): steppers, a quiet button, and dusk below dawn on a wide page too, where picture M143 has them side by side — Why: with − and + the two do not fit on one line — Claude — #2280
+- 2027-01-01 — [expedition] An eye the GM opens while reading a town ahead opens for everyone at the arrival in that town; for a place inside the town it waits for the arrival at that place — Why: the same rule as for other places (#2388) — Claude — #2280

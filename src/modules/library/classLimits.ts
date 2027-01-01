@@ -2,8 +2,9 @@
 // m5b-0c-creation-survey-2026-11-03.md cs-3, design/rulings/m5b-0c-creation-recheck-2026-11-03.md rc-5).
 //   A race's class limits: `classMaxLevels` (with every class's `raceMaxLevels` already merged in by withClassReach,
 //   raceReach.ts, and the race's `byOption` already applied by withRaceOptions, raceOptions.ts) and `npcOnlyClasses`.
-//   An entry is a level, `null` (no limit) or `{ maxLevel?, soft: true }`. A class the table doesn't name, or one the
+//   An entry is a level, `null` (no limit) or `{ maxLevel?, soft?, word? }`. A class the table doesn't name, or one the
 //   race names NPC-only, is closed: a **hard** limit. A soft entry is open with the GM's special approval (ca-3).
+//   An entry's `word` is the book's own for a pair it only calls rare ("Rare"): open, no approval (#2678, lrs-4 to lrs-6).
 //   A class's `alignments`: a list of alignment names (hard), or `{ ids, soft: true }` (soft: special approval).
 // Every reader (the class offer, the fit line, the entry's headings, the level cap, the level explainer) reads these
 // two functions, so nothing reads `classMaxLevels` on its own. Pure.
@@ -17,25 +18,30 @@ export interface ClassLimit {
   open: boolean;
   /** Open only with the GM's special approval (a soft entry). */
   soft: boolean;
+  /** The book's word for the pair ("Rare"), shown and never a limit; null without one, and when the entry is soft (soft wins, lrs-6). */
+  word: string | null;
   /** The highest level the race reaches in the class; null when the race sets none. */
   maxLevel: number | null;
   /** Why it's closed: the race's class table leaves it out, or names it NPC-only; null when open. */
   closedBy: 'unlisted' | 'npc-only' | null;
 }
 
-const OPEN: ClassLimit = { open: true, soft: false, maxLevel: null, closedBy: null };
+const OPEN: ClassLimit = { open: true, soft: false, word: null, maxLevel: null, closedBy: null };
 
 /** Whether a race's `classMaxLevels` lists classes (only those are open). An empty or missing table sets no limits. */
 export function listsClasses(race: Record<string, unknown> | null | undefined): race is Record<string, unknown> & { classMaxLevels: Record<string, unknown> } {
   return !!race && isRecord(race.classMaxLevels) && Object.keys(race.classMaxLevels).length > 0;
 }
 
-/** One `classMaxLevels` entry read: a level, null, or `{ maxLevel?, soft? }`; null when it isn't one of these. */
-export function readLimitEntry(value: unknown): { maxLevel: number | null; soft: boolean } | null {
-  if (value === null) return { maxLevel: null, soft: false };
-  if (isLevel(value)) return { maxLevel: value, soft: false };
+/** One `classMaxLevels` entry read: a level, null, or `{ maxLevel?, soft?, word? }`; null when it isn't one of these. */
+export function readLimitEntry(value: unknown): Pick<ClassLimit, 'maxLevel' | 'soft' | 'word'> | null {
+  if (value === null) return { maxLevel: null, soft: false, word: null };
+  if (isLevel(value)) return { maxLevel: value, soft: false, word: null };
   if (isRecord(value) && (value.maxLevel === undefined || value.maxLevel === null || isLevel(value.maxLevel)) && (value.soft === undefined || typeof value.soft === 'boolean')) {
-    return { maxLevel: isLevel(value.maxLevel) ? value.maxLevel : null, soft: value.soft === true };
+    const soft = value.soft === true;
+    // A word that isn't text is left out (pack:check names it); the entry's level still counts.
+    const word = typeof value.word === 'string' ? value.word.trim() : '';
+    return { maxLevel: isLevel(value.maxLevel) ? value.maxLevel : null, soft, word: soft || !word ? null : word };
   }
   return null;
 }
@@ -47,11 +53,11 @@ export function readLimitEntry(value: unknown): { maxLevel: number | null; soft:
  */
 export function raceClassLimit(race: Record<string, unknown> | null | undefined, classId: string): ClassLimit {
   if (!race) return OPEN;
-  if (Array.isArray(race.npcOnlyClasses) && race.npcOnlyClasses.includes(classId)) return { open: false, soft: false, maxLevel: null, closedBy: 'npc-only' };
+  if (Array.isArray(race.npcOnlyClasses) && race.npcOnlyClasses.includes(classId)) return { open: false, soft: false, word: null, maxLevel: null, closedBy: 'npc-only' };
   if (!listsClasses(race)) return OPEN;
-  if (!Object.hasOwn(race.classMaxLevels, classId)) return { open: false, soft: false, maxLevel: null, closedBy: 'unlisted' };
+  if (!Object.hasOwn(race.classMaxLevels, classId)) return { open: false, soft: false, word: null, maxLevel: null, closedBy: 'unlisted' };
   const entry = readLimitEntry(race.classMaxLevels[classId]);
-  return entry ? { open: true, soft: entry.soft, maxLevel: entry.maxLevel, closedBy: null } : OPEN;
+  return entry ? { open: true, ...entry, closedBy: null } : OPEN;
 }
 
 /** A class's alignment limit: the names it may take, and whether the others need the GM's special approval (soft). */
@@ -98,6 +104,7 @@ export function classLimitNotes(entries: readonly Entry[]): string[] {
     } else if (isRecord(race.data.classMaxLevels)) {
       for (const [classId, value] of Object.entries(race.data.classMaxLevels)) {
         if (!readLimitEntry(value)) notes.push(`${where}: classMaxLevels gives "${classId}" ${JSON.stringify(value)}; it should be a level, null (no limit) or { "maxLevel": 8, "soft": true }. The class is open with no level cap.`);
+        else if (isRecord(value) && value.word !== undefined && !(typeof value.word === 'string' && value.word.trim())) notes.push(`${where}: classMaxLevels gives "${classId}" the word ${JSON.stringify(value.word)}; it should be the book's word as text, like { "word": "Rare" }. It is left out.`);
       }
     }
     if (race.data.forbiddenClasses !== undefined) {

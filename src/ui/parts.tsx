@@ -601,11 +601,13 @@ export function ListRow({
 
 /**
  * Rows one under another, a hairline rule between each and above the first (the mockup's `.list`). `dotted`: the full
- * sheet's rows (the Sheet row variant), a dotted rule under each and none above the first.
+ * sheet's rows (the Sheet row variant), a dotted rule under each and none above the first. `tile`: the rows on a raised
+ * white tile (the standard look, std-15; #2514), names bold, a thin line between them, none over the first or under the
+ * last.
  */
-export function RowList({ label, dotted = false, children }: { label?: string; dotted?: boolean; children: ReactNode }) {
+export function RowList({ label, dotted = false, tile = false, children }: { label?: string; dotted?: boolean; tile?: boolean; children: ReactNode }) {
   return (
-    <div className={dotted ? 'row-list row-list--dotted' : 'row-list'} role={label ? 'group' : undefined} aria-label={label}>
+    <div className={['row-list', dotted ? 'row-list--dotted' : '', tile ? 'row-list--tile tile-surface' : ''].filter(Boolean).join(' ')} role={label ? 'group' : undefined} aria-label={label}>
       {children}
     </div>
   );
@@ -1415,15 +1417,15 @@ export function FillBar({ value, of }: { value: number; of: number }) {
 
 /**
  * The HP bar's **bonus band** variant (pp-33; page 66, 66-C1 to C6, approved 2026-12-06): bonus hit points on a row of
- * their own under the bar, never joined to it nor counted into its figure. Its words first ("+4 bonus", 06), then its
+ * their own under the bar, never joined to it nor counted into its figure. Its words first ("+4 temporary", 06), then its
  * pips in the boon tone, one a point up to `BONUS_PIPS_MOST` and above it one block as long as those, so it never grows
  * as it drains (R5); then, muted, what gave them and when they end ("Bark hide, until you rest"). Told from the bar by
- * its words and its place, the tone a third sign. Heard as one line ("4 bonus hit points from Bark hide, until you
+ * its words and its place, the tone a third sign. Heard as one line ("4 temporary hit points from Bark hide, until you
  * rest"). None: nothing drawn, no gap for one.
  */
 export function HpBonusBand({ amount, words, source, most }: { amount: number; words: string; source: string; most: number }) {
   if (amount <= 0) return null;
-  const heard = `${amount} bonus ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
+  const heard = `${amount} temporary ${amount === 1 ? 'hit point' : 'hit points'}${source ? ` from ${source}` : ''}`;
   return (
     <span className="hp-band" role="img" aria-label={heard}>
       <b className="hp-band__words">{words}</b>

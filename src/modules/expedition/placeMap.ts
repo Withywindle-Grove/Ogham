@@ -351,3 +351,21 @@ export async function loadPlayersMaps(db: Db, campaignId: string): Promise<Map<n
 export function readPlayersMaps(rows: readonly { group_number: unknown; asset_id: unknown; title?: unknown }[]): Map<number, PlayersMap> {
   return new Map(rows.map((r) => [Number(r.group_number), { assetId: String(r.asset_id), title: String(r.title ?? '') }]));
 }
+
+/** A way on whose far place stands on the players' map (#2390): the way's route (null: the place the group is at), and its spot as a percentage of the picture. */
+export interface MapWay {
+  groupNumber: number;
+  routeId: string | null;
+  x: number;
+  y: number;
+}
+
+/**
+ * Where a player's ways lead on the map they are shown (public.map_ways_for_players; mbm-6), asked when the map opens.
+ * Null when it can't be read. The GM's view of a player has no map, so it never asks as them.
+ */
+export async function loadMapWays(db: Db, campaignId: string): Promise<MapWay[] | null> {
+  const { data, error } = await db.rpc('map_ways_for_players', { campaign: campaignId });
+  if (error) return null;
+  return (data ?? []).map((r) => ({ groupNumber: Number(r.group_number), routeId: r.route_id === null ? null : String(r.route_id), x: Number(r.x), y: Number(r.y) }));
+}

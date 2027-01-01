@@ -1,12 +1,14 @@
 // Taking a trait's bonus hit points (pp-28, pp-33, ticket #637; page 66 of december, approved 2026-12-06): one plain
-// button, "Take bonus hit points", after the Counts line of a kindred's trait or a picked trait-list entry that grants
+// button, "Take temporary hit points", after the Counts line of a kindred's trait or a picked trait-list entry that grants
 // them (66-A1); at any time (A). Its tap asks for the roll (66-B1), the ask taking the entry's place (the entry closes
 // and Back opens it again): the dice for the character's level named, the figure stepper opening at the middle of what
 // they roll (R6), a step at a limit saying why from the tapped button (page 92 part 2, 92-8); with some left, one more
-// line says the roll takes their place (B; 66-B2). A figure worked out is taken at once. Taking them closes the ask; the
-// band shows them, so no toast (92-7, in place of 66-C1's), and Undo is the log's (its event reversed). The GM takes them the same way from the GM's
-// view (66-E1); someone who may not sees the button, and its tap says who may (R8). The ask keeps the tab's form (no
-// `SheetScope.Provider value={false}`): on a phone it is the sheet from the foot, as 66-B3 draws it.
+// line says the roll is added, or takes the place of this trait's own (B; 66-B2; #2380). A figure worked out is taken at
+// once. Taking them closes the ask; the band shows them, so no toast (92-7, in place of 66-C1's), and Undo is the log's
+// (its event reversed). The GM takes them the same way from the GM's view (66-E1); someone who may not sees the button,
+// and its tap says who may (R8). The ask keeps the tab's form (no `SheetScope.Provider value={false}`): on a phone it is
+// the sheet from the foot, as 66-B3 draws it. Its head is the standard look's (std-5, prt-7; #2380): Back at the left of
+// the first row and no title, which would repeat the tapped button; Take alone fills the foot.
 import { useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -16,6 +18,7 @@ import type { Db } from '../core/supabase.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { durationWords, tempHpAtLevel, type TempHpAtLevel } from '../modules/characters/countsLine.ts';
 import { bonusTakeOf, bonusWords, grantBonusHp, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
+import { partsOf, sameSource } from '../modules/characters/hpParts.ts';
 import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
 import { dawnAndDusk, nextDawn } from '../modules/expedition/dawnAndDusk.ts';
 import type { Choices } from '../modules/library/options.ts';
@@ -28,7 +31,7 @@ import { Stepper } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
-import { bonusEndOf, endsAtRest, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
+import { bonusEndOf, endsAtRest, heldAt, lengthOnClock, useBonusHpHeld } from './bonusHpHeld.ts';
 import { registry } from './services.ts';
 import { whoMayChange } from './whoMayChange.ts';
 import './BonusHpTake.css';
@@ -91,6 +94,7 @@ export function BonusHpTake({
   const toast = useToast();
   const blocked = useBlockedSheet();
   const held = useBonusHpHeld(db, character.campaignId, character.bonusHp);
+  const source = { id: sourceId, name: sourceName };
   const can = takeableAt(grant, character.level);
   const [roll, setRoll] = useState(can?.take.kind === 'roll' ? can.take.start : 1);
   const [busy, setBusy] = useState(false);
@@ -109,18 +113,25 @@ export function BonusHpTake({
     return marks?.untilDawn ? { atClock: nextDawn(now, dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), units) } : bonusEndOf(duration, units, now);
   }
 
+  /** What is held, which the grant adds to: with an end on a clock not read yet, the clock first (it may have ended). */
+  async function heldNow() {
+    if (!held?.unread || !character.bonusHp) return held;
+    const now = await loadClockNow(db, character.campaignId);
+    return now === null ? 'unread' : heldAt(character.bonusHp, now);
+  }
+
   async function takeThem(amount: number) {
     if (busy) return;
     // The tapped Take, before any wait: an error back while it is still on screen is its pop-up (page 92 part 2, 92-8).
     const button = tappedButton();
     const failed = (words: string) => sayFailed(blocked.explain, toast, words, button);
     setBusy(true);
-    const ends = await endsOf(at);
-    if (ends === 'unread') {
+    const [ends, before] = await Promise.all([endsOf(at), heldNow()]);
+    if (ends === 'unread' || before === 'unread') {
       setBusy(false);
       return failed("Couldn't read the campaign's clock. Nothing was taken. Try again.");
     }
-    const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source: { id: sourceId, name: sourceName, ...at.marks }, ends });
+    const result = await runCommand(registry, db, user, grantBonusHp, { character, amount, source: { ...source, ...at.marks }, ends, held: before });
     setBusy(false);
     if (!result.ok) return failed(result.message);
     // The band under the hit points shows what was taken (92-7): no toast; Undo in the log.
@@ -132,7 +143,7 @@ export function BonusHpTake({
     const open = () => {
       if (!registry.can(user, grantBonusHp.name, character)) {
         // From the tapped Take, not the centred sheet (review of #1337, Important 4).
-        return blocked.explain('Take bonus hit points', whoMayChange(user, character, `${possessive(character.name)} bonus hit points`, 'take'), tappedButton());
+        return blocked.explain('Take temporary hit points', whoMayChange(user, character, `${possessive(character.name)} temporary hit points`, 'take'), tappedButton());
       }
       if (take.kind === 'figure') return void takeThem(take.amount);
       onAsk?.();
@@ -141,7 +152,7 @@ export function BonusHpTake({
       <>
         {blocked.sheet}
         <button type="button" className="button-secondary" onClick={open}>
-          Take bonus hit points
+          Take temporary hit points
         </button>
       </>
     );
@@ -149,15 +160,17 @@ export function BonusHpTake({
 
   const lasts = durationWords(at.duration);
   const left = held?.amount ?? 0;
+  // What this same source gave before: only that gives way to the roll; the rest stays and the roll is added (#2380).
+  const own = held ? (partsOf(left, held.source).find((part) => sameSource(part, source))?.amount ?? 0) : 0;
   return (
     <>
       {blocked.sheet}
-      <Dialog label="Take bonus hit points" onClose={onClose}>
+      <Dialog label="Take temporary hit points" firstRow={null} onBack={onBack} onClose={onClose}>
         <div className="bonus-ask">
-          <p>{`${possessive(sourceName)} bonus hit points${at.byLevel ? `, at your level (${character.level})` : ''}.${lasts ? ` They last ${lasts}.` : ''}`}</p>
+          <p>{`${possessive(sourceName)} temporary hit points${at.byLevel ? `, at your level (${character.level})` : ''}.${lasts ? ` They last ${lasts}.` : ''}`}</p>
           {left > 0 && (
             <p>
-              <b>{`You have ${bonusWords(left)} left.`}</b> This roll takes its place: it is not added.
+              <b>{`You have ${bonusWords(left)} left.`}</b> {own === 0 ? 'This roll is added.' : own === left ? 'This roll takes its place: it is not added.' : `This roll takes the place of the ${own} from ${sourceName}. The rest stay.`}
             </p>
           )}
           <p>
@@ -167,14 +180,10 @@ export function BonusHpTake({
           <p className="auth__meta">{`${take.dice} rolls ${take.min} to ${take.max}.`}</p>
         </div>
         <div className="dialog__actions">
-          {/* #1133 C-28 (Francis, 2026-12-19): the back arrow and the grabbing hand at the left of the words. */}
-          <button type="button" className="button-secondary" onClick={onBack}>
-            <Icon name="back" size={20} />
-            Back
-          </button>
+          {/* #1133 C-28 (Francis, 2026-12-19): the grabbing hand at the left of the words. */}
           <button type="button" className="button-primary" onClick={() => void takeThem(roll)}>
             <Icon name="grab" size={20} />
-            {busy ? 'Saving…' : `Take ${roll} bonus ${roll === 1 ? 'hit point' : 'hit points'}`}
+            {busy ? 'Saving…' : `Take ${roll} temporary ${roll === 1 ? 'hit point' : 'hit points'}`}
           </button>
         </div>
       </Dialog>

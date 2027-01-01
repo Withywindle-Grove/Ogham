@@ -1617,7 +1617,9 @@ describe('invites', () => {
     const attack = await screen.findByRole('button', { name: "THAC0 18: how it's worked out" });
     expect(attack.textContent).toContain('Melee −1');
     await user.click(attack);
-    expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
+    // Its rows, as on a save's sheet (#2598): the class's figure, in words and by its number.
+    const thac0 = within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('Lantern Warden at level 3');
+    expect(thac0.closest('.breakdown-sheet__row')!.textContent).toBe('Lantern Warden at level 318');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
     // The Skills book says the odds in the pack's form (#2532).
@@ -2552,9 +2554,9 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    const approval = within(await screen.findByRole('group', { name: 'New characters need approval' }));
-    expect(approval.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(approval.getByRole('button', { name: 'No' }));
+    const approval = await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(approval.getAttribute('aria-checked')).toBe('true');
+    await user.click(approval);
     const start = within(screen.getByRole('radiogroup', { name: 'New characters start at' }));
     expect(start.getByRole('radio', { name: /^Player proposes, GM approves/ }).getAttribute('aria-checked')).toBe('true');
     await user.click(start.getByRole('radio', { name: /^Party's lowest/ }));
@@ -2794,18 +2796,18 @@ describe('character fields', () => {
     await user.click(await screen.findByRole('button', { name: 'Character fields, None yet' }));
     expect(await screen.findByText(/No fields yet/)).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Path');
     await user.selectOptions(screen.getByLabelText('Type'), 'List');
     await user.type(screen.getByLabelText('Choices, one per line'), 'Lantern Warden{Enter}Reedblade');
     // A category is picked from those in use, or "New category…" to type one (ruled 2026-10-26).
     await user.selectOptions(screen.getByLabelText('Category (optional)'), 'New category…');
     await user.type(screen.getByLabelText('New category'), 'Calling');
-    await user.click(screen.getByLabelText('Show on the character card'));
+    await user.click(screen.getByRole('switch', { name: 'Show on the character card' }));
     await user.click(screen.getByRole('button', { name: 'Add field' }));
     expect(await screen.findByText('List: Lantern Warden, Reedblade, Calling, on the card')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: '+ Add a field' }));
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
     await user.type(screen.getByLabelText('Name'), 'Might');
     await user.selectOptions(screen.getByLabelText('Type'), 'Number');
     expect(within(screen.getByLabelText('Category (optional)')).getByRole('option', { name: 'Calling' })).toBeTruthy();
@@ -3423,12 +3425,12 @@ describe('the Player screen', () => {
     expect(menuItem('Setting rules')).toBeTruthy();
   });
 
-  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + stops
-  // at the most and − at 0, each burst one change with no toast (the figure shows it; the log's Undo puts it back)
-  // (the burst itself: hpInPlace.test.tsx).
-  // Purpose: + stops at the most and − at 0, each saying so from the tapped button (during a burst too), with no toast;
+  // Hit points in place (ruled 2026-11-08, replacing the damage pad on the Player screen): − and + in the box, + heals to
+  // the most (past it, a temporary point: #2380) and − stops at 0, each burst one change with no toast (the figure shows
+  // it; the log's Undo puts it back) (the burst itself: hpInPlace.test.tsx).
+  // Purpose: + heals to the most and − stops at 0, saying so from the tapped button (during a burst too), with no toast;
   // the log's Undo puts the hit points back, and no Damage or heal pop-up opens.
-  it('hit points in place: + stops at the most, − stops at 0, each saying so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
+  it('hit points in place: + heals to the most, − stops at 0 and says so from the button with no toast, the log’s Undo puts it back, and no Damage or heal pop-up', async () => {
     const { wren, campaign } = playing({ current: 1, max: 2 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3439,14 +3441,10 @@ describe('the Player screen', () => {
       const square = await screen.findByRole('button', { name: heal ? 'Heal 1' : 'Take 1 damage' });
       for (let i = 0; i < amount; i++) await user.click(square);
     };
-    await burst(5, true);
+    await burst(1, true);
     await vi.waitFor(() => expect(hpOf(wren)).toBe(2), { timeout: 5000 });
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
     expect(screen.queryByText('Healed 1, 2 of 2, at the most')).toBeNull();
-    // One more + at the most says so in the pop-up from the button; the next tap closes it and does nothing else.
-    await user.click(screen.getByRole('button', { name: 'Heal 1' }));
-    expect(await tipSays('Wren is at the most already, 2 of 2')).toBeTruthy();
-    await closeTip(user);
 
     await burst(3);
     // The third − is at 0 during the burst: it says so from the button (review of #1337, Important 3); closed here.
@@ -3467,7 +3465,8 @@ describe('the Player screen', () => {
     expect(await screen.findByRole('button', { name: 'Hit points 2 of 2. Type a value' })).toBeTruthy();
   });
 
-  it('tapping the number lets you type any whole number, above max too; anything else gets a plain message', async () => {
+  // Purpose: any whole number can be typed; the part above the most becomes temporary (#2380).
+  it('tapping the number lets you type any whole number, the part above max becoming temporary; anything else gets a plain message', async () => {
     const { wren } = playing({ current: 9, max: 14 });
     const user = openApp();
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
@@ -3480,9 +3479,9 @@ describe('the Player screen', () => {
 
     await user.type(box, '17');
     await user.click(screen.getByRole('button', { name: 'Set' }));
-    expect(await screen.findByText('over max')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hit points 17 of 14, over max. Type a value' })).toBeTruthy();
-    expect(hpOf(wren)).toBe(17);
+    expect(await screen.findByRole('button', { name: 'Hit points 14 of 14, and 3 temporary. Type a value' })).toBeTruthy();
+    expect(screen.queryByText('over max')).toBeNull();
+    expect(hpOf(wren)).toBe(14);
   });
 
   it('a character with nothing the setting fills shows no Skills or Saves, and AC only when there is one', async () => {
@@ -6156,11 +6155,11 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Rules');
     // Rules for this campaign, in topic groups (B15): this one is under Items and treasure.
     await user.click(await screen.findByRole('button', { name: /^Items and treasure/ }));
-    const recharge = within(await screen.findByRole('group', { name: 'Charged items can be recharged' }));
-    expect(recharge.getByRole('button', { name: 'No' }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(recharge.getByRole('button', { name: 'Yes' }));
+    const recharge = await screen.findByRole('switch', { name: 'Charged items can be recharged' });
+    expect(recharge.getAttribute('aria-checked')).toBe('false');
+    await user.click(recharge);
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' }, rechargeDefault: true }));
-    expect(recharge.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Charged items can be recharged' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('Rules for this campaign no longer has "Any class can take any kit" (cw-9); the other Characters rules stay', async () => {
@@ -6170,8 +6169,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
     await user.click(await screen.findByRole('button', { name: /^Characters/ }));
-    await screen.findByRole('group', { name: 'New characters need approval' });
-    expect(screen.queryByRole('group', { name: 'Any class can take any kit' })).toBeNull();
+    await screen.findByRole('switch', { name: 'New characters need approval' });
+    expect(screen.queryByText('Any class can take any kit')).toBeNull();
     expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toEqual({ encumbrance: { mode: 'coin' } });
   });
 

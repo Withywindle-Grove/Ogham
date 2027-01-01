@@ -4,11 +4,11 @@
 // Which rules carry the mark is the app's own reader's (`encounterRuleIds`), so only the database holds a second copy of
 // it, under the case table src/testing/encounterRuleCases.ts. Held to the database by
 // src/testing/scenarios/placeReads.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.place_shown from 20270102000170_town_2244_eyes.sql
+// mirrors: private.place_shown from 20270102001730_town_2244_eyes.sql
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
-// mirrors: public.visited_place_names from 20270102000270_town_2247_players_read.sql
-// mirrors: public.places_to_suggest from 20270102001473_town_2683_dawn_and_stayed.sql
+// mirrors: public.visited_place_names from 20270102001750_town_2247_players_read.sql
+// mirrors: public.places_to_suggest from 20270102002050_town_2683_dawn_and_stayed.sql
 // mirrors: private.told_piece_kind from 20261226021616_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
@@ -87,8 +87,8 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
 
   /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town.
    *  One who stays reads the group's places as they were known when it left (#2683), and has none to suggest. */
-  // mirrors: private.visited_places from 20270102001620_town_last_repairs.sql
-  // mirrors: private.place_shown_before from 20270102001473_town_2683_dawn_and_stayed.sql
+  // mirrors: private.visited_places from 20270102002110_town_last_repairs.sql
+  // mirrors: private.place_shown_before from 20270102002050_town_2683_dawn_and_stayed.sql
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown, alone = true): Row[] => {
     const known = alone ? parts.inTowns(campaign, asPlayer) : [];
     const until = (group: number) => (parts.readsGroup(campaign, group, asPlayer) ? Infinity : alone ? parts.trailUntil(campaign, group, asPlayer) : null);

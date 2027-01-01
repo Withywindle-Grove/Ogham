@@ -12,6 +12,9 @@ import { plainLinks } from '../library/linkMarks.ts';
 import { burntOut, ranOutWords, restedNames, restRecord, timerEnds } from './ranOutLog.ts';
 import { endedWords } from './townSwitches.ts';
 
+/** The common player action whose line in the log names its place: the setting's action of this id (07 names the Doors ids the same way). */
+const SEARCH_ACTION = 'search';
+
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
 
@@ -334,7 +337,9 @@ export function encounterAnswerLine(type: string, after: Record<string, unknown>
 export const turnActionSentence: LogSentence = (entry, { by, names, named }) => {
   const made = entry.events.find((e) => e.targetTable === 'turn_actions' && e.before === null)?.after ?? changeOf(entry).after;
   const said = typeof made.words === 'string' && made.words ? `: “${made.words}”` : '';
-  return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${said}`);
+  // A Search says where (#2364; Francis, 28 Dec 2026), for a reader who may read the place's name; else nothing is missed.
+  const place = made.action_id === SEARCH_ACTION && typeof made.place_id === 'string' ? names.placeNames?.get(made.place_id) : undefined;
+  return by(`chose ${String(made.action_name ?? 'an action')} for ${named(names.characters, made.actor_id, 'a character')} this turn${place ? `, ${place}` : ''}${said}`);
 };
 // A change logs only what changed (`closed`), so the line can't name the character.
 export const clearTurnActionSentence: LogSentence = (_entry, { by }) => by('cleared a choice for the turn');

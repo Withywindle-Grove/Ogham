@@ -4,7 +4,7 @@
 //   * the player's rows with the price of a day; a pick has an edge and moves nothing; the purse beside Choose;
 //   * the GM's switch over the rows; circles under a way; switched off, no circle; the switch keeps its place;
 //   * long names, high prices, a price of 0 and words in its place; the wait, the failed read; the open book;
-//   * dawn and dusk side by side on a wide page, one below the other on a phone; what is wrong is said over the button;
+//   * dusk below dawn, their numbers in two columns on a wide page; what is wrong is said under the form;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
@@ -124,7 +124,8 @@ for (const width of [1180, 375] as const) {
         await expect(sheet(page).getByRole('button', { name: 'Lifestyle rules' })).toHaveCount(0);
       });
 
-      // Purpose (M143): the two hours under Calendar start; side by side or stacked; a dawn after dusk is said over the button.
+      // Purpose (M143, in the look of #2509): the two hours under the start time, dusk below dawn; on a wide page their numbers
+      // stand in two columns; a dawn after dusk is said under the form.
       test('dawn and dusk', async ({ page }) => {
         await page.goto('/layout.html?as=gm');
         await page.getByRole('button', { name: /^The Drowned Marches/ }).first().click();
@@ -135,8 +136,11 @@ for (const width of [1180, 375] as const) {
         const [dawn, dusk] = [page.getByRole('group', { name: 'Dawn' }), page.getByRole('group', { name: 'Dusk' })];
         await expect(dusk).toBeVisible();
         const [one, two] = [(await dawn.boundingBox())!, (await dusk.boundingBox())!];
-        if (width === 1180) expect(two.y).toBe(one.y);
-        else expect(two.y).toBeGreaterThanOrEqual(one.y + one.height);
+        expect(two.y).toBeGreaterThanOrEqual(one.y + one.height);
+        for (const unit of ['hour', 'minute']) {
+          const over = (await dawn.getByRole('textbox', { name: `Dawn: ${unit}` }).boundingBox())!;
+          expect((await dusk.getByRole('textbox', { name: `Dusk: ${unit}` }).boundingBox())!.x).toBeCloseTo(over.x, 0);
+        }
         await dawn.evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await shot(page, 'dawn-and-dusk');
         await clean(page);

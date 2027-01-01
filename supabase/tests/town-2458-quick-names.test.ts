@@ -1,4 +1,4 @@
-// The names of a large town, read faster (#2458; migration 20270102000340_town_2458_quick_names.sql). The function that names
+// The names of a large town, read faster (#2458; migration 20270102001760_town_2458_quick_names.sql). The function that names
 // one place was written again, and what it answers did not change. Which names a player may read, and when, is in the
 // shared scenarios (townNames.scenario.ts, townNamesRules.scenario.ts, townRead.scenario.ts). TEST project or a local
 // database only. Every name is invented.
@@ -45,7 +45,7 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-const MADE_IN = Object.values(import.meta.glob<string>(['../migrations/20270102000090_town_2243_names.sql', '../migrations/20261226021631_ways_2086_switched_off.sql'], { query: '?raw', import: 'default', eager: true }));
+const MADE_IN = Object.values(import.meta.glob<string>(['../migrations/20270102001710_town_2243_names.sql', '../migrations/20261226021631_ways_2086_switched_off.sql'], { query: '?raw', import: 'default', eager: true }));
 /** A function of before, word for word: its text in the migration that made it, which nobody edits any more. */
 const before = (name: string): string => {
   const text = MADE_IN.find((t) => t.includes(`create function private.${name}(`))!;

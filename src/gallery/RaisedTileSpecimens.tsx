@@ -89,9 +89,9 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
         <div className="gallery__scene">
           <StarLine label="Pinned" />
           <RaisedTiles>
-            <RaisedTile icon={<Icon name="queen-crown" size={56} />} tone="group-gold" word="Character" open={false} onClick={nothing} />
-            <RaisedTile icon={<Icon name="tower-flag" size={56} />} tone="group-red" word="Domain" open onClick={nothing} />
-            <RaisedTile icon={<DieGlyph die={20} size={56} />} tone="group-blue" word="Rules" open={false} onClick={nothing} />
+            <RaisedTile icon={<Icon name="queen-crown" size={56} />} tone="people" word="Character" open={false} onClick={nothing} />
+            <RaisedTile icon={<Icon name="tower-flag" size={56} />} tone="land" word="Domain" open onClick={nothing} />
+            <RaisedTile icon={<DieGlyph die={20} size={56} />} tone="rules" word="Rules" open={false} onClick={nothing} />
           </RaisedTiles>
           <RaisedTiles label="Domain">
             <RaisedTile icon={<Icon name="two-coins" size={56} />} word="Purse" onClick={nothing} />

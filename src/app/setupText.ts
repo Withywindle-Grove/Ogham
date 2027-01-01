@@ -2,7 +2,7 @@
 // Rules tab puts a plain-text summary of the campaign's set-up on the clipboard, for pasting to a tester, a player or
 // a bug report. In order: the campaign's name; each attached pack with its version (top of the stack first); the start
 // level and the app's own settings; then every optional rule as "<rule>: <choice>" in the pack's words, the ones that
-// differ from the book first. It holds only what players can read too (the campaign's settings and the packs' option
+// differ from the book first, then those the book leaves open (`noDefault`, brl-2). It holds only what players can read too (the campaign's settings and the packs' option
 // choices): no GM-only tables or notes.
 import type { CampaignRule, RuleGroup } from '../ui/organisms.tsx';
 import { changedFirst, choiceName, choiceOf, decidedAbove, type RuleClash, type RuleSource } from '../modules/library/ruleGroups.ts';
@@ -57,12 +57,14 @@ export function setupText({ campaignName, packs, appGroups, fixedLevel, sources,
   };
   const changed = offering.flatMap((s) => {
     const { changed: moved, rest: kept } = changedFirst(s.rules, s.choices);
-    return [...moved, ...kept.filter((r) => unmet.includes(r.id))].map((r) => ruleLine(s, r));
+    return [...moved, ...kept.filter((r) => unmet.includes(r.id) && !r.noDefault)].map((r) => ruleLine(s, r));
   });
-  const rest = offering.flatMap((s) => changedFirst(s.rules, s.choices).rest.filter((r) => !unmet.includes(r.id)).map((r) => ruleLine(s, r)));
+  const rest = offering.flatMap((s) => changedFirst(s.rules, s.choices).rest.filter((r) => !unmet.includes(r.id) && !r.noDefault).map((r) => ruleLine(s, r)));
+  const leftOpen = offering.flatMap((s) => s.rules.filter((r) => r.noDefault).map((r) => ruleLine(s, r)));
   if (offering.length === 0) parts.push(['Optional rules', line('None')]);
   else {
     parts.push(['Optional rules changed from the book', ...(changed.length === 0 ? [line('None')] : changed)]);
+    if (leftOpen.length > 0) parts.push(['Optional rules the book leaves open', ...leftOpen]);
     if (rest.length > 0) parts.push(['Optional rules as the book has them', ...rest]);
   }
 

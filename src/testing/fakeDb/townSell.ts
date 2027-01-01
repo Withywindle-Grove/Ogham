@@ -1,19 +1,19 @@
 // The stand-in's copy of a thing sold at a shop of a town, or offered to one (#2263; …_town_2263_sell.sql). Held to the
 // database by townSell.scenario.ts, townSellHidden.scenario.ts and townSellUndo.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
-// mirrors: private.request_rules_shop_sell from 20270102001230_town_2263_sell.sql
-// mirrors: private.sale_shop from 20270102001230_town_2263_sell.sql
-// mirrors: private.sale_prices from 20270102001230_town_2263_sell.sql
-// mirrors: private.sale_sum from 20270102001230_town_2263_sell.sql
-// mirrors: private.do_sale from 20270102001230_town_2263_sell.sql
-// mirrors: public.sell_in_town_shop from 20270102001230_town_2263_sell.sql
-// mirrors: public.ask_town_shop_to_buy from 20270102001230_town_2263_sell.sql
-// mirrors: public.answer_shop_sale from 20270102001230_town_2263_sell.sql
-// mirrors: public.sell_shop_offer from 20270102001230_town_2263_sell.sql
-// mirrors: public.drop_shop_sale from 20270102001230_town_2263_sell.sql
-// mirrors: private.shop_sales_read from 20270102001230_town_2263_sell.sql
-// mirrors: public.shop_sale_for_players from 20270102001230_town_2263_sell.sql
-// mirrors: public.shop_sales_for_gm from 20270102001230_town_2263_sell.sql
+// mirrors: private.request_rules_shop_sell from 20270102001970_town_2263_sell.sql
+// mirrors: private.sale_shop from 20270102001970_town_2263_sell.sql
+// mirrors: private.sale_prices from 20270102001970_town_2263_sell.sql
+// mirrors: private.sale_sum from 20270102001970_town_2263_sell.sql
+// mirrors: private.do_sale from 20270102001970_town_2263_sell.sql
+// mirrors: public.sell_in_town_shop from 20270102001970_town_2263_sell.sql
+// mirrors: public.ask_town_shop_to_buy from 20270102001970_town_2263_sell.sql
+// mirrors: public.answer_shop_sale from 20270102001970_town_2263_sell.sql
+// mirrors: public.sell_shop_offer from 20270102001970_town_2263_sell.sql
+// mirrors: public.drop_shop_sale from 20270102001970_town_2263_sell.sql
+// mirrors: private.shop_sales_read from 20270102001970_town_2263_sell.sql
+// mirrors: public.shop_sale_for_players from 20270102001970_town_2263_sell.sql
+// mirrors: public.shop_sales_for_gm from 20270102001970_town_2263_sell.sql
 import { readTownPrice, shopBuys } from '../../modules/library/packShops.ts';
 import { isObject } from './inventory.ts';
 import { townRequestReadable, type OrderParts } from './townOrders.ts';

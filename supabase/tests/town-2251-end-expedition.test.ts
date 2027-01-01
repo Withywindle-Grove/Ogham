@@ -1,4 +1,4 @@
-// End expedition at a town, on the real database alone (#2251; migration 20270102000500_town_2251_end_expedition_at.sql).
+// End expedition at a town, on the real database alone (#2251; migration 20270102001780_town_2251_end_expedition_at.sql).
 // Who may, what players read, who comes along and Undo are in the shared scenario (endExpeditionAt.scenario.ts). Here:
 //   1. the same request, sent twice at one moment, ends the expedition once and moves the clock once;
 //   2. two requests at one moment: one ends it, and the other changes nothing;

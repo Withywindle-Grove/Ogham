@@ -2,16 +2,16 @@
 // writes, the answer, the read, and what the Undo of Start takes back. ./townNights.ts asks `leftAs` as the clock moves. Held
 // to the database by townLeaving.scenario.ts, townLeavingUndo.scenario.ts and townLeavingHidden.scenario.ts
 // (src/testing/scenarios/). The copies, checked by the function-lineage check:
-// mirrors: private.town_leaving_rules from 20270102001190_town_2272_leave.sql
-// mirrors: private.nights_owed from 20270102001190_town_2272_leave.sql
-// mirrors: private.leave_towns from 20270102001190_town_2272_leave.sql
-// mirrors: private.leaving_terms from 20270102001620_town_last_repairs.sql
-// mirrors: private.nights_since from 20270102001620_town_last_repairs.sql
-// mirrors: private.town_leaving_slept from 20270102001620_town_last_repairs.sql
-// mirrors: public.town_rooms_left from 20270102001190_town_2272_leave.sql
-// mirrors: public.answer_town_leaving from 20270102001620_town_last_repairs.sql
-// mirrors: private.room_left from 20270102001620_town_last_repairs.sql
-// mirrors: private.start_undone from 20270102001620_town_last_repairs.sql
+// mirrors: private.town_leaving_rules from 20270102001950_town_2272_leave.sql
+// mirrors: private.nights_owed from 20270102001950_town_2272_leave.sql
+// mirrors: private.leave_towns from 20270102001950_town_2272_leave.sql
+// mirrors: private.leaving_terms from 20270102002110_town_last_repairs.sql
+// mirrors: private.nights_since from 20270102002110_town_last_repairs.sql
+// mirrors: private.town_leaving_slept from 20270102002110_town_last_repairs.sql
+// mirrors: public.town_rooms_left from 20270102001950_town_2272_leave.sql
+// mirrors: public.answer_town_leaving from 20270102002110_town_last_repairs.sql
+// mirrors: private.room_left from 20270102002110_town_last_repairs.sql
+// mirrors: private.start_undone from 20270102002110_town_last_repairs.sql
 import type { LifestylesIn } from './townLifestyle.ts';
 import type { LineAs } from './townNights.ts';
 import type { TownRest } from './townRest.ts';

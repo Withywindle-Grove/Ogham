@@ -136,7 +136,7 @@ export const P1_HEDGE_GIFTS = {
 export const TRAIT_COUNTS_HEAD = 'traitcounts';
 /** The long gift's Counts line, as the entry says it at level 3. */
 export const P1_LONG_TRAIT_COUNTS =
-  '+1 to armour class, in the dark only (shown on your Armour class tile). +1 to your Fever save. +5% to experience (in your Experience bonus). +1 to your retainers’ loyalty. Bonus hit points at your level (3): 2d4, until you rest.';
+  '+1 to armour class, in the dark only (shown on your Armour class tile). +1 to your Fever save. +5% to experience (in your Experience bonus). +1 to your retainers’ loyalty. Temporary hit points at your level (3): 2d4, until you rest.';
 const COUNTS_GIFTS = {
   ...P1_HEDGE_GIFTS,
   entries: P1_HEDGE_GIFTS.entries.map((e) =>
@@ -149,6 +149,11 @@ const COUNTS_GIFTS = {
 export const PICKED_LONG_HEAD = 'pickedlong';
 /** The long list name (58 letters). */
 export const P1_LONG_LIST = 'Hedge gifts of the Long Halls beneath the Drowned Causeway';
+
+// A picked trait's better chance at a skill (#2662), `?p1=traitskill`: with `traits`' two picks, Bark hide gives Hark a
+// better number at all times and the 48-letter gift one for a situation.
+export const TRAIT_SKILL_HEAD = 'traitskill';
+const SKILL_GIFTS = { ...P1_HEDGE_GIFTS, entries: P1_HEDGE_GIFTS.entries.map((e) => ({ ...e, skillTargets: { hark: e.id === 'bark-hide' ? 3 : { value: 2, when: 'rowing at night' } } })) };
 
 // The Picked chips of an entry that asks a second choice (#2107, G-207), `?p1=pickedfoe`: Bark hide taken twice, with a
 // short foe and one of 60 letters.
@@ -165,7 +170,7 @@ export function addTraitPicks(world: FakeWorld, campaign: string, actorId: strin
   const counts = head === TRAIT_COUNTS_HEAD;
   const long = head === PICKED_LONG_HEAD;
   const foe = head === PICKED_FOE_HEAD;
-  entry('traitList', foe ? FOE_GIFTS : counts ? COUNTS_GIFTS : isBonusHpHead(head) ? BONUS_GIFTS : long ? { ...P1_HEDGE_GIFTS, name: P1_LONG_LIST } : P1_HEDGE_GIFTS);
+  entry('traitList', head === TRAIT_SKILL_HEAD ? SKILL_GIFTS : foe ? FOE_GIFTS : counts ? COUNTS_GIFTS : isBonusHpHead(head) ? BONUS_GIFTS : long ? { ...P1_HEDGE_GIFTS, name: P1_LONG_LIST } : P1_HEDGE_GIFTS);
   world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
   actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: foe ? P1_FOES.map((f) => `bark-hide (${f})`).join('; ') : counts ? 'long-halls; bark-hide' : long ? 'bark-hide' : P1_TRAIT_FIELD.value };

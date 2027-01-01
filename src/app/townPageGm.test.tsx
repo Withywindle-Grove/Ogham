@@ -202,11 +202,13 @@ describe('the GM’s page of a town', () => {
     await user.click(button(/The Low Marsh/));
     await user.click(await screen.findByRole('button', { name: /Heron Hut/ }));
     expect(await screen.findByText('The door is tied with reed.')).toBeTruthy();
+    // The eye of a line waits for the party (#2388): it makes no place, and the arrival shows the line.
     await user.click(await eye('The door is tied with reed.'));
+    await waitFor(() => expect(world.tables.place_rows_ahead.map((row) => row.waiting)).toEqual([true]));
     expect(made('Heron Hut')).toHaveLength(0);
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^(Close|OK|Got it)$/ }));
     await user.click(button('Relocate party'));
     await waitFor(() => expect(made('Heron Hut')).toHaveLength(1));
+    await waitFor(() => expect(world.tables.place_row_shows.map((row) => [row.place_id, row.shown])).toEqual([[made('Heron Hut')[0]!.id, true]]));
     // The Scene's own page is there again.
     expect(await screen.findByRole('button', { name: 'Rules' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Heron Hut' })).toBeTruthy();

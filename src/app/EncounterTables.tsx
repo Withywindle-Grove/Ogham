@@ -16,6 +16,7 @@
 //   * TableRollPopUp: "Roll…" on a check that is a roll on its table (sf-5; page 44, EN2, EN4 B, EN7 D to F): the table in
 //     a pop-up, a tap on a row the answer; opened again from "Change…" with the picked row ticked.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { rollWords } from '../modules/characters/kindredTables.ts';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
 import type { ResolvedLoad, ResolvedRow } from '../modules/expedition/encounterPlay.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
@@ -24,6 +25,7 @@ import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel
 import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
+import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { searchDone } from '../ui/searchDone.ts';
@@ -75,7 +77,7 @@ export function TableRoll({
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
-        <button type="submit" className="button-secondary">
+        <button type="submit" className="button-primary">
           Read the row
         </button>
       </div>
@@ -296,7 +298,7 @@ export function TableRows({
               <TableLead table={table} />
             </>
           ) : (
-            <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+            <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>
           )}
           <BookType>
             <BookTapTable
@@ -513,7 +515,7 @@ export function TableRollPopUp({
         {table ? (
           <div ref={body} className={atPlace ? 'roll-pop roll-pop--place book-faces' : 'roll-pop book-faces'}>
             <TableLead table={table} />
-            {!atPlace && <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
+            {!atPlace && <RollRow die={die}>{rollWords({ die: table.die ?? '' })}</RollRow>}
             {atPlace && columns.length > 0 && (
               <div className="table-rows__chips" role="group" aria-label="Column">
                 {columns.map((c) => (
@@ -561,6 +563,14 @@ function PlaceTableHead({ die, name }: { die: string; name: string }) {
   );
 }
 
+/** The place's pack entry couldn't be read, so a second region's table may be missing from what is offered (#2434). */
+export const REGIONS_UNREAD = 'Couldn’t read this place in your setting rules. It may have a second table.';
+
+/** The tables offered that no pack of the campaign has, named apart from the list; nothing where it has them all. */
+export function MissingTables({ ids }: { ids: readonly string[] }) {
+  return ids.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${ids.join(', ')}. Read ${ids.length === 1 ? 'it' : 'them'} from your book.`}</p>;
+}
+
 /**
  * The two full screens a hit (or Explore's row) opens. `onTap` records the row (the caller logs it, shows the toast
  * with Undo, and calls `unlight` if it's undone); a row leading to another table then opens it.
@@ -571,6 +581,7 @@ export function EncounterTables({
   context,
   list,
   missing,
+  regionsUnread = false,
   tables,
   column,
   describe,
@@ -587,6 +598,8 @@ export function EncounterTables({
   list: TableListRow[];
   /** Candidates and pins the setting rules don't have. */
   missing: string[];
+  /** The place couldn't be read, so a second region's table may be missing (#2434). */
+  regionsUnread?: boolean;
   tables: ReadonlyMap<string, ReadTable>;
   column: string | null;
   describe: (row: TableRow) => string | null;
@@ -670,7 +683,8 @@ export function EncounterTables({
             {`All ${tables.size} tables ›`}
           </button>
         )}
-        {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
+        <MissingTables ids={missing} />
+        {regionsUnread && <ErrorLine>{REGIONS_UNREAD}</ErrorLine>}
       </div>
     </Dialog>
   );

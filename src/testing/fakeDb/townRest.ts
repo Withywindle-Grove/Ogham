@@ -2,20 +2,20 @@
 // what each night and each full day gave, the way back, and the reads. ./townNights.ts calls it as the clock moves. Held to the
 // database by townRest.scenario.ts, townRestUndo.scenario.ts and townRestHidden.scenario.ts (src/testing/scenarios/). The
 // copies, checked by the function-lineage check:
-// mirrors: private.dawn_rest from 20270102001260_town_middle_repairs.sql
-// mirrors: private.write_town_rest from 20270102001260_town_middle_repairs.sql
-// mirrors: private.take_back_town_rests from 20270102001180_town_2274_heal.sql
-// mirrors: private.town_rest_rules from 20270102001120_town_2273_rest.sql
-// mirrors: private.town_rest_heals from 20270102001120_town_2273_rest.sql
-// mirrors: private.full_day_rest from 20270102001120_town_2273_rest.sql
-// mirrors: private.full_day_end from 20270102001120_town_2273_rest.sql
-// mirrors: private.town_to_rest_in from 20270102001120_town_2273_rest.sql
-// mirrors: private.rest_to_change from 20270102001120_town_2273_rest.sql
-// mirrors: public.rest_in_town from 20270102001120_town_2273_rest.sql
-// mirrors: public.set_town_rest_end from 20270102001120_town_2273_rest.sql
-// mirrors: public.end_town_rest from 20270102001120_town_2273_rest.sql
-// mirrors: public.town_rest_for_players from 20270102001120_town_2273_rest.sql
-// mirrors: public.town_rests_for_gm from 20270102001120_town_2273_rest.sql
+// mirrors: private.dawn_rest from 20270102001990_town_middle_repairs.sql
+// mirrors: private.write_town_rest from 20270102001990_town_middle_repairs.sql
+// mirrors: private.take_back_town_rests from 20270102001940_town_2274_heal.sql
+// mirrors: private.town_rest_rules from 20270102001900_town_2273_rest.sql
+// mirrors: private.town_rest_heals from 20270102001900_town_2273_rest.sql
+// mirrors: private.full_day_rest from 20270102001900_town_2273_rest.sql
+// mirrors: private.full_day_end from 20270102001900_town_2273_rest.sql
+// mirrors: private.town_to_rest_in from 20270102001900_town_2273_rest.sql
+// mirrors: private.rest_to_change from 20270102001900_town_2273_rest.sql
+// mirrors: public.rest_in_town from 20270102001900_town_2273_rest.sql
+// mirrors: public.set_town_rest_end from 20270102001900_town_2273_rest.sql
+// mirrors: public.end_town_rest from 20270102001900_town_2273_rest.sql
+// mirrors: public.town_rest_for_players from 20270102001900_town_2273_rest.sql
+// mirrors: public.town_rests_for_gm from 20270102001900_town_2273_rest.sql
 import { readBetweenAdventures } from '../../modules/expedition/betweenAdventures.ts';
 import { townNightHeal } from '../../modules/expedition/townNight.ts';
 import { campaignChoices } from './entriesInPlay.ts';

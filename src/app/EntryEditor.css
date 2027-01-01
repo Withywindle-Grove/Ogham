@@ -6,6 +6,11 @@
   gap: var(--pad);
 }
 
+.entry-editor > h3 {
+  margin: 0;
+  font-size: var(--text-item);
+}
+
 .entry-editor p {
   margin: 0;
 }

@@ -1,4 +1,4 @@
-// #2259 (docs/specs/town.md, TWN7, TWN8, L8; supabase/migrations/20270102000480_town_2259_buy.sql): what the shared scenarios
+// #2259 (docs/specs/town.md, TWN7, TWN8, L8; supabase/migrations/20270102001770_town_2259_buy.sql): what the shared scenarios
 // (townBuy, townBuyHidden, townBuyUndo) can't hold: two devices at the same moment, the campaign's signal, the readers of
 // each line, and the rights on the functions. A local database only; every name is invented.
 //   Purpose:

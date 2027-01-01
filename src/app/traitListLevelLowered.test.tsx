@@ -31,9 +31,10 @@ afterEach(cleanup);
 
 /**
  * A campaign where the player proposes the level, with Lamp tricks at these levels. Long wick grants a flask of oil;
- * with `coins`, 20 coins too, and the setting has starting money, so a Gear step.
+ * with `coins`, 20 coins too, and the setting has starting money, so a Gear step. With `hark`, the rules have that skill
+ * (its default the number given, or none), Long wick makes it 3, and a field follows it.
  */
-function lampWorld(atLevels: number[], { coins = false }: { coins?: boolean } = {}) {
+function lampWorld(atLevels: number[], { coins = false, hark }: { coins?: boolean; hark?: number | 'no default' } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('wren@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -46,6 +47,7 @@ function lampWorld(atLevels: number[], { coins = false }: { coins?: boolean } = 
     abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }],
     abilityModifiers: { STR: [{ range: '3-18', melee: 0 }] },
     ...(coins ? { startingMoney: '2d6 gp', currency: [{ key: 'gp', label: 'Gold', valueInBase: 10 }] } : {}),
+    ...(hark ? { skills: [{ id: 'hark', name: 'Hark', die: 'd6', rollMode: 'equal-or-over', ...(typeof hark === 'number' ? { default: hark } : {}) }] } : {}),
   });
   entry('class', 'lantern-warden', 'Lantern Warden', { progression: Array.from({ length: 9 }, (_, i) => ({ level: i + 1, hitDice: `${i + 1}d8`, saves: {} })) });
   entry('item', 'eel-oil', 'Eel oil', { category: 'gear', weightCoin: 5 });
@@ -54,7 +56,7 @@ function lampWorld(atLevels: number[], { coins = false }: { coins?: boolean } = 
     atLevels,
     forClasses: ['lantern-warden'],
     entries: [
-      { id: 'long-wick', name: 'Long wick', items: [{ itemId: 'eel-oil', qty: 1 }], ...(coins ? { money: 20 } : {}) },
+      { id: 'long-wick', name: 'Long wick', items: [{ itemId: 'eel-oil', qty: 1 }], ...(coins ? { money: 20 } : {}), ...(hark ? { skillTargets: { hark: 3 } } : {}) },
       { id: 'moth-call', name: 'Moth call' },
     ],
   });
@@ -62,6 +64,7 @@ function lampWorld(atLevels: number[], { coins = false }: { coins?: boolean } = 
   const field = { campaign_id: campaign, applies_to: 'pc', choices: [], show_on_card: false, hidden: false, fill: null, required: false, created_at: '2026-10-18T12:00:00Z' };
   world.tables.field_definitions.push({ ...field, id: 'field-STR', key: 'STR', label: 'Strength', type: 'number', field_group: 'Abilities', sort_order: 0 });
   world.tables.field_definitions.push({ ...field, id: 'field-tricks', key: 'tricks', label: 'Tricks', type: 'list', field_group: 'Identity', sort_order: 1, from_list: 'lamp-tricks' });
+  if (hark) world.tables.field_definitions.push({ ...field, id: 'field-hark', key: 'hark', label: 'Hark', type: 'number', field_group: 'Skills', sort_order: 2, fill: 'skills.hark' });
   world.signInAs(me);
 }
 
@@ -126,6 +129,25 @@ describe('a level lowered after the picks of a list with set levels', () => {
     await waitFor(() => expect([tricks(), oil()]).toEqual(['', 0]));
     expect(await screen.findByText('Level changed: the Lamp tricks picks are cleared.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Change Lamp tricks' })).toBeNull();
+  });
+
+  // Purpose: a field that followed the pick's better chance at a skill (#2662) goes back with the pick: to the rules'
+  // number, or to nothing where only the pick gave one; and it is never marked as the player's own.
+  it.each([
+    [5, '5'],
+    ['no default', ''],
+  ] as const)('puts the field of a skill back when its pick goes (default: %s)', async (rulesNumber, after) => {
+    lampWorld([4, 8], { hark: rulesNumber });
+    const harkSaved = () => [String((reed().fields as { hark?: unknown }).hark ?? ''), reed().edited_fields ?? []];
+    const user = await toTricksAtFive();
+    expect(harkSaved()).toEqual([after, []]);
+    await tap(user, /^Pick Long wick/);
+    await next(user);
+    await review();
+    expect(harkSaved()).toEqual(['3', []]);
+    await downToThree(user);
+    await waitFor(() => expect(tricks()).toBe(''));
+    expect(harkSaved()).toEqual([after, []]);
   });
 
   // Purpose: the level still gives a pick, but fewer: they are picked again, from none.

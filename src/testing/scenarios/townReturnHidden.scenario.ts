@@ -74,7 +74,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "the XP of an encounter on the way waits for the one who stayed, as the encounter's answers do, and so does the Undo of it; after the return they read the row and its line; and the XP of a trip whose start was undone stays with those who went",
-    mirrors: { rule: 'private.who_reads_party_xp, private.trip_untold_to and private.trip_told in supabase/migrations/20270102001620_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' },
+    mirrors: { rule: 'private.who_reads_party_xp, private.trip_untold_to and private.trip_told in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/town-2278-who-is-in-it.test.ts' },
     async run(ctx) {
       for (const undone of [false, true]) {
         const m = await homeFromTheGate(ctx);

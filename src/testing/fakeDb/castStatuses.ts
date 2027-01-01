@@ -9,7 +9,7 @@
 // mirrors: private.spell_says from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.caster_keys from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.power_of from 20261230000110_mgt_2182_closed_patches_and_tables.sql
-// mirrors: private.cast_statuses from 20270102001260_town_middle_repairs.sql
+// mirrors: private.cast_statuses from 20270102001990_town_middle_repairs.sql
 import { patchHeads, patchIds } from '../../modules/library/packFile.ts';
 import { powerStarted } from '../../modules/library/magicTabFields.ts';
 import { playerFacingIn } from './library.ts';

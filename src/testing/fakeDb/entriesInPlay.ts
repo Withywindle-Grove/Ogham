@@ -7,7 +7,7 @@ import { byOptionKeyOn, specOptions } from '../../modules/library/optionGate.ts'
 import { bookView, entryByRef, settingInPlay } from '../../modules/library/settingInPlay.ts';
 
 // mirrors: private.choices_in_play from 20261226021631_ways_2086_switched_off.sql
-// mirrors: private.spec_in_play from 20270102000340_town_2458_quick_names.sql
+// mirrors: private.spec_in_play from 20270102001760_town_2458_quick_names.sql
 // mirrors: private.entry_in_play from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.claimant_of from 20270102001390_batch3_old_ids_and_camps.sql
 

@@ -1,5 +1,5 @@
 // A shop in a town: its prices and its stock (#2257; docs/specs/town.md, TWN7; twn-20, twn-25, twn-27;
-// supabase/migrations/20270102000100_town_2257_prices_and_stock.sql). Data and logic only: the screens come with their
+// supabase/migrations/20270102001720_town_2257_prices_and_stock.sql). Data and logic only: the screens come with their
 // own tickets. A player reads a shop that is open to them by loadOpenShop, never by the GM's read (L6, L14).
 //   * The database works every price and every stock answer out (private.town_shop); a device only shows what it is sent.
 //   * What the GM sets stands until it is cleared: an item's price and stock, a make's eye, whether the shop buys used

@@ -50,6 +50,19 @@ describe('the advanced choice of the spell-book rule', () => {
     ]);
   });
 
+  // Purpose: the column with the number of first spells is checked as the other two are, and it is quiet when it is there
+  // in a table shared with players (#2632).
+  it('faults a column of first spells that is not there', () => {
+    const shared = (choice) => ({ ...pack(choice), tables: [{ ...books, gmOnly: false }] });
+    expect(spellBookFindings(shared({ ...good, firstSpellsColumn: 'most' }))).toEqual([]);
+    expect(spellBookFindings(shared({ ...good, firstSpellsColumn: 'First' }))).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn "First" is no column of table "book-odds" (INT, Copying, Most), so the app shows no number of first spells (07, Spell books).` }]);
+  });
+
+  // Purpose: a player's device never reads a table kept for the GM, so creation would ask a player for the class's own number.
+  it('faults a column of first spells in a table that players can’t read', () => {
+    expect(spellBookFindings(pack({ ...good, firstSpellsColumn: 'Most' }))).toEqual([{ level: 'error', text: `${at}: firstSpellsColumn is in table "book-odds", which is the GM's alone (no "gmOnly": false), so a player is asked for the class's own number of first spells (07, Spell books).` }]);
+  });
+
   // Purpose: an advanced choice that gives no table, score or chance column is a note, not an error, naming what is left out.
   it('notes what an advanced choice leaves out', () => {
     expect(spellBookFindings(pack({ id: 'advanced-books', name: 'Advanced books' }))).toEqual([{ level: 'note', text: `${at} is the advanced spell-book rule and gives no tableId, no ability, no chanceColumn, so the app shows no copy chance (07, Spell books).` }]);
