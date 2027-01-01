@@ -24,6 +24,7 @@ import { addCampFuel, campEntryKey, loadCasters, campSleep, campTalk, cookAtCamp
 import { cookPortions, foodChoices, type FoodLine } from '../modules/expedition/eating.ts';
 import { leftWords } from '../modules/expedition/lightPlay.ts';
 import { foodKindOf } from '../modules/expedition/wildPack.ts';
+import { carriedBy } from './campMorning.ts';
 import { loadInventory, moveItem, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -126,7 +127,7 @@ export function CampCard({ db, user, campaign, groupLabel, info, camp, entries, 
 
   const mine = members.filter((m) => gm || m.ownerUserId === me);
   const actorOf = (m: CampMember): CampActor => ({ campaignId: campaign.id, id: m.id, ownerUserId: m.ownerUserId });
-  const carried = (actorId: string) => (lines === null || lines === 'error' ? [] : lines.filter((l) => l.actorId === actorId && l.approval === 'approved' && l.qty > 0));
+  const carried = (actorId: string) => (lines === null || lines === 'error' ? [] : carriedBy(lines, actorId));
   const fire = campFire(entries, now);
   const pot = potOf(entries);
   const meals = mealsOf(entries);

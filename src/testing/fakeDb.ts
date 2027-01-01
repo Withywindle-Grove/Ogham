@@ -8044,19 +8044,6 @@ export function createFakeDb(): FakeWorld {
       const roll = clip(a.roll, 40);
       return copy(campEntry(cmp, 'sleep', a.actor, { outcome, detail: [{ ...(difficulty ? { difficulty } : {}), ...(roll ? { roll } : {}) }] }, tag));
     },
-    // camp.apply: Next day marks tonight's camps applied at the clock's time (sent in the move's own request).
-    apply_camps: ({ campaign, camps }, tag) => {
-      if (!isGmOf(campaign)) return forbidden();
-      const trip = tripOf(campaign);
-      const named = Array.isArray(camps) ? (camps as unknown[]) : [];
-      const applied: Row[] = [];
-      for (const c of tables.camps) {
-        if (!named.includes(c.id) || c.campaign_id !== campaign || c.expedition_id !== trip?.id || c.undone || (c.applied_at !== null && c.applied_at !== undefined)) continue;
-        changeRow('camps', c, { applied_at: clockNow(campaign) }, tag);
-        applied.push({ ...c });
-      }
-      return { data: applied, error: null };
-    },
     // encounter.watch: Which watch? on a night hit's waiting card, the GM's.
     set_encounter_watch: ({ encounter, watch, seen_version }, tag) => {
       const row = tables.waiting_encounters.find((w) => w.id === encounter && w.state === 'waiting' && !w.undone);

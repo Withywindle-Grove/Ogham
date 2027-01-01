@@ -12,12 +12,13 @@
 //   offered ("Heal 1 HP to: ✓ ✓", never by themselves), and a bad rest's condition to the GM.
 import { useState } from 'react';
 import { offWatch, ordinal, putOnWatch, sleepRecords, splitEvenly, watchBoxCount, watchCountRange, watchNumberOf, watchTimeWords, WATCH_MAX, type CampEntry, type CampStep } from '../modules/expedition/camp.ts';
-import { campSleep as sleepFacts } from '../modules/expedition/sleep.ts';
+import { sleptIn } from '../modules/expedition/sleep.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { Chip, Note, RemoveChip, Stepper, TickConfirm } from '../ui/parts.tsx';
+import { beddingIds } from './campMorning.ts';
 import type { CampInfo } from './campView.ts';
 import type { CampMember } from './CampCard.tsx';
 import { possessive } from '../core/nameWords.ts';
@@ -185,15 +186,8 @@ export function SleepStep({ info, step, gm, members, mine, entries, carried, fir
   const [badTicked, setBadTicked] = useState<string[] | null>(null);
   const rules = info.camp.sleep ?? null;
   const records = sleepRecords(entries);
-  const sleepers = members.map((m) => ({ id: m.id, name: m.name, itemIds: carried(m.id).flatMap((l) => (l.sourceEntryId ? Array<string>(l.qty).fill(l.sourceEntryId) : [])) }));
-  const overrides = Object.fromEntries([...records.entries()].flatMap(([id, r]) => (r.difficulty ? [[id, r.difficulty]] : [])));
-  const looked = rules ? sleepFacts(rules, sleepers, { season: info.season, fire, flags }, { overrides, ability: step.step?.checkAbility ?? null }) : [];
-  const outcomeOf = (id: string): 'good' | 'bad' | null => {
-    const recorded = records.get(id)?.outcome ?? null;
-    if (recorded) return recorded;
-    const r = looked.find((l) => l.characterId === id)?.outcome;
-    return r === 'good' || r === 'bad' ? r : null;
-  };
+  const sleepers = members.map((m) => ({ id: m.id, name: m.name, itemIds: beddingIds(carried(m.id)) }));
+  const { looked, outcomeOf } = sleptIn(rules, sleepers, records, { season: info.season, fire, flags }, step.step?.checkAbility ?? null);
   const shown = gm ? members : mine;
   const heal = step.step?.onGoodRest.find((e) => typeof e.heal === 'number');
   const healAmount = heal ? Number(heal.heal) : 0;
