@@ -11,7 +11,8 @@ import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, xpBonusesOf
 import { bonusListOf, type Bonus } from '../modules/characters/bonusList.ts';
 import { saveBonusNotes } from '../modules/characters/saveBonuses.ts';
 import { columnStepsOf } from '../modules/characters/scoreBonuses.ts';
-import { literacyFills, literacyFollowsRules } from '../modules/characters/literacy.ts';
+import { literacyFills } from '../modules/characters/literacy.ts';
+import { valuesByRules } from '../modules/characters/savedFigures.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
@@ -144,6 +145,8 @@ export interface CharacterFigures {
   typed: TypedFigures;
   /** The fields' values, with what the setting knows filling the empty ones (M4b re-test, 2026-10-26). */
   values: Record<string, unknown>;
+  /** The fields whose saved value the rules gave, so `values` holds the rules' own in its place (#2594, #2629; savedFigures.ts). */
+  byRules: ReadonlySet<string>;
   /** What the race says beside a figure, by fill name ("saves.D" → "+3 to the roll vs poison"); fills.ts raceNotes. */
   notes: Record<string, string>;
   /** The race's and the class's part of `notes`, for a breakdown that names who says it. */
@@ -275,17 +278,10 @@ export function characterFigures(
   const pickedTraits = setting ? pickedBonuses(setting, character, fieldDefs) : [];
   const scores = setting ? scoresOf(setting, character.fields, character.creation) : {};
   const fills = setting && character.classRef ? settingFills(setting, { level: character.level, scores, classRef: character.classRef, raceRef: character.raceRef, expertise: readExpertise(character.expertise), picked: pickedTraits }, fieldDefs) : null;
-  const empty = (v: unknown) => v === undefined || v === null || v === '';
-  const values: Record<string, unknown> = { ...(isRecord(character.fields) ? character.fields : {}) };
   // A class with no race chosen (the class is the race): the race the class names, or none (ruled 2026-10-29, B10).
   const standsFor = !raceName && klass && setting ? classRace(klass, setting.all.filter((e) => e.kind === 'race')) : null;
   const shownRace = raceName ?? standsFor?.name ?? null;
-  for (const f of fieldDefs) {
-    if (!empty(values[f.key]) && !literacyFollowsRules(f, values[f.key], character.editedFields ?? [], klass, setting?.rulesSets ?? [])) continue;
-    const link = fills?.links.get(f.key);
-    if (link && fills && !empty(fills.filled[link])) values[f.key] = showFilled(fills.filled[link]);
-    else if (shownRace && /^race$/i.test(f.key)) values[f.key] = shownRace;
-  }
+  const { values, byRules } = valuesByRules(fieldDefs, character.fields, { edited: character.editedFields ?? [], creation: character.creation, klass, level: character.level, rulesSets: setting?.rulesSets ?? [] }, fills, shownRace);
   const filled = fills?.filled ?? {};
   const notes = fills?.notes ?? {};
   const acBonuses = setting && character.classRef ? characterAcBonuses(setting, character, pickedTraits) : [];
@@ -304,6 +300,7 @@ export function characterFigures(
     filled,
     typed: fills ? typedFigures(fieldDefs, character.fields, character.editedFields ?? []) : {},
     values,
+    byRules,
     notes,
     raceNotes: fills?.raceNotes ?? {},
     classNotes: fills?.classNotes ?? {},

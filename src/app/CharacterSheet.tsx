@@ -193,7 +193,8 @@ import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary } from "../modules/characters/sheetSummaries.ts";
 import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
-import { classLiteracyAt, literacyFollowsRules, ownLiteracyWords } from "../modules/characters/literacy.ts";
+import { classLiteracyAt, ownLiteracyWords } from "../modules/characters/literacy.ts";
+import { typedFigureOf } from "../modules/characters/savedFigures.ts";
 import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
@@ -499,6 +500,8 @@ export interface StoredSheet {
   purse?: Coins | null;
   /** Reads the store again (after a change made here). */
   retry: () => void;
+  /** Shows what was just saved of the sheet, until a read sent after the save answers (#2778). */
+  show: (saved: Partial<SheetCharacter>) => void;
 }
 
 // The full character sheet, for its owner (from the menu, on its own page) or the GM
@@ -1044,7 +1047,15 @@ export function CharacterSheet({
       expertise={sheetOf.expertise}
       campaignFields={campaignFields}
       spellBook={sheetOf.spellBook}
-      onSaved={() => setVersion((v) => v + 1)}
+      onSaved={(saved) => {
+        // What was saved shows at once: a read of the whole sheet takes seconds on a slow line (#2778).
+        if (!saved) setVersion((v) => v + 1);
+        else if (stored) stored.show(saved);
+        else
+          setCharacter((was) =>
+            was === null || was === "error" ? was : { ...was, ...saved },
+          );
+      }}
       notice={!!host}
     />
   );
@@ -1455,7 +1466,6 @@ function SheetView({
   const typedValues: Record<string, unknown> = isPlainRecord(character.fields)
     ? character.fields
     : {};
-  const typedAttack = attackField ? typedValues[attackField.key] : undefined;
   const short = (k: string) => abilityName(k).short;
   const attack = attackFigures({
     filled: figures.filled,
@@ -1463,10 +1473,7 @@ function SheetView({
     rulesSets,
     chosenStyle: setting ? acStyleOf(setting) : null,
     fieldLabel: attackField ? shortLabel(attackField.label) : null,
-    typed:
-      typeof typedAttack === "string" || typeof typedAttack === "number"
-        ? String(typedAttack)
-        : null,
+    typed: typedFigureOf(attackField, character.fields, figures.byRules),
     shortName: short,
     klassName: className,
     level: character.level,
@@ -1534,10 +1541,10 @@ function SheetView({
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
     // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
-    // So does the literacy of a class with one of its own (#2594).
+    // So does the literacy of a class with one of its own (#2594), and the attack and the hit dice (#2629).
     const handWritten = isTypedOverFill(f.fill)
       ? figures.typed[f.fill.trim()] !== undefined
-      : own !== undefined && own !== null && own !== "" && !literacyFollowsRules(f, own, character.editedFields ?? [], figures.klass, rulesSets);
+      : own !== undefined && own !== null && own !== "" && !figures.byRules.has(f.key);
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [

@@ -10,7 +10,7 @@ import type { FieldDefinition, FieldValues } from '../modules/characters/fields.
 import { languageApprovals, languagesLine, languagesPlan, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { APP_HELP, withStepApprovals } from '../modules/characters/creationSteps.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { FinishSpells } from './FinishSpells.tsx';
+import { FinishSpells, type SavedSpells } from './FinishSpells.tsx';
 import { cantripsOwedPlan, spellsLeftName, spellsLeftPlan } from './spellsLeft.ts';
 import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
@@ -156,7 +156,8 @@ export function FinishCreation({
   campaignFields?: readonly FieldDefinition[];
   /** The spell book as saved. */
   spellBook?: unknown;
-  onSaved: () => void;
+  /** With what was saved, for first spells: the sheet shows it at once; with nothing, it reads again. */
+  onSaved: (saved?: SavedSpells) => void;
   /** In the Player tab's notices sheet (row C1; frame M1e): the card's notice variant, plain rows with chevrons. */
   notice?: boolean;
 }) {
@@ -229,7 +230,7 @@ export function FinishCreation({
       const gear = await grantTraitGear(db, user, setting, character, step.id, pickedGearEntry(step.list, picks), rolled);
       // The gear goes into the pack, out of sight: its toast with Undo stays (92-9); its failure is a late error (92-10).
       if (!gear.ok) toast({ text: gear.message, error: true });
-      else if (grantedWords(gear)) toast({ text: grantedWords(gear), ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, character, step.id).then(onSaved) } : {}) });
+      else if (grantedWords(gear)) toast({ text: grantedWords(gear), ...(gear.added.length > 0 ? { onUndo: () => void undoTraitGear(db, user, character, step.id).then(() => onSaved()) } : {}) });
     }
     if (!finished) {
       setOpen(null);
