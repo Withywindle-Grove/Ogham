@@ -2,7 +2,7 @@
 // it asks for.
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { stepTitle, toFinishName } from '../modules/characters/creationGuide.ts';
-import { firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, withoutRolled, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
+import { firstSpellsPlan, firstSpellsProblem, knownOnTable, picksFromBook, spellIdNow, spellsStepTitle, withoutRolled, type FirstSpellsPlan, type PickPlan } from '../modules/characters/firstSpells.ts';
 import { spellBookRuleOf, withFirstSpells } from '../modules/characters/spellBookRule.ts';
 import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf } from '../modules/characters/spellListPick.ts';
@@ -48,6 +48,22 @@ function stepPlan(setting: CampaignSetting, of: Omit<SpellsLeft, 'spellBook'>): 
 export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstSpellsPlan | null {
   const plan = stepPlan(setting, of);
   return plan && (plan.lists.length === 0 || plan.listPicked) ? { ...plan, lists: [] } : null;
+}
+
+/**
+ * The level-0 spells that the class gives at this level and the book lacks, as a step with that one group; null for none.
+ * Worked out, never stored: a campaign may switch the rule for them on after the character was made. A group at a higher
+ * list level, or one rolled on a table, is not asked here. What the class itself gives is no pick, as at creation.
+ */
+export function cantripsOwedPlan(setting: CampaignSetting, of: SpellsLeft): (FirstSpellsPlan & { cantrips: PickPlan }) | null {
+  const plan = spellsLeftPlan(setting, of);
+  if (!plan?.cantrips || plan.knownLevel !== 0 || knownOnTable(plan)) return null;
+  const spells = setting.all.filter((e) => e.kind === 'spell');
+  const book = spellsKnown(of.spellBook).map((id) => spellIdNow(spells, id));
+  const options = plan.cantrips.options.filter((o) => !book.includes(o.id));
+  const count = Math.min(plan.cantrips.count - picksFromBook(plan, book).cantrips.length, options.length);
+  const alone = { note: '', kindredNote: '', rules: [], kindredRules: [], fromKindred: false, given: [], kindredGiven: [], choose: null, rolls: [], learned: [] };
+  return count > 0 ? { ...plan, ...alone, cantrips: { count, options } } : null;
 }
 
 /** The name of this character's creation step: its line on To finish and its pop-up have the one name (Francis, 2026-12-30). */

@@ -65,7 +65,8 @@ function SpellsToFinish({ db, user, character, name, plan: whole, left, rolled, 
     const next = [...picked, ...book.filter((id) => !ticked.has(id) && !picked.includes(id))];
     const same = next.length === book.length && next.every((id) => book.includes(id));
     const saved = same ? { ok: true as const } : await runCommand(registry, db, user, setSpellBook, { character, spellIds: next });
-    const done = saved.ok ? await saveToFinish(db, user, character, 'spells', false) : saved;
+    // Level-0 spells owed stand on To finish without a step of their own to take off.
+    const done = saved.ok && character.toFinish?.includes('spells') ? await saveToFinish(db, user, character, 'spells', false) : saved;
     // The pop-up closes first, so an error is a late one (92-10).
     if (!done.ok) toast({ text: done.message, error: true });
     onSaved();

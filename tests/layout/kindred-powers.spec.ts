@@ -11,6 +11,8 @@
 //      width of the foot.
 //   6. The same for a class that casts from a book: its spells are creation's tiles, level in each row, the name and Pick
 //      in the middle of each.
+//   7. Level-0 spells owed by a rule switched on after the character was made (#2769): the line in To finish, its pop-up
+//      with that group alone, and for an approved character's player the words that the GM picks.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -23,7 +25,7 @@ const SIZES = [
 ] as const;
 type Scheme = 'light' | 'dark';
 
-async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'caster' | 'messy') {
+async function openMagic(page: Page, scheme: Scheme, kindred: 'held' | 'owed' | 'pick' | 'caster' | 'messy' | 'glimmers' | 'glimmers-pick') {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   await page.goto(`/layout.html?as=player&magic=1&magicTab=1&embers=none&kindred=${kindred}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -137,6 +139,31 @@ for (const size of SIZES) {
         const [button, foot] = await Promise.all([done.boundingBox(), pop.locator('.dialog__actions').boundingBox()]);
         expect(button!.width, 'Done fills the foot').toBeCloseTo(foot!.width, 0);
       });
+
+      for (const may of ['pick', 'ask'] as const) {
+        test(`7. level-0 spells owed: ${may}`, async ({ page }) => {
+          await openMagic(page, scheme, may === 'pick' ? 'glimmers-pick' : 'glimmers');
+          await openTab(page, 'Player');
+          await page.getByRole('button', { name: /^Notices/ }).first().click();
+          const line = page.getByRole('region', { name: 'To finish' }).getByText('Glimmers: 2 to pick', { exact: true });
+          await expect(line).toBeVisible();
+          await waitForSettled(page, 'the notices');
+          await sound(page, '.dialog');
+          if (may === 'pick') await save(page, 'glimmers-line', scheme);
+          await line.click();
+          if (may === 'ask') {
+            await expect(page.getByText('Only your GM can pick the glimmers.')).toBeVisible();
+            await save(page, 'glimmers-ask', scheme);
+            return;
+          }
+          const pop = page.getByRole('dialog', { name: 'Glimmers' });
+          await expect(pop.locator('.pick-rows--three > .pick-row')).toHaveCount(5);
+          await expect(pop.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+          await waitForSettled(page, 'the glimmers');
+          await sound(page, '.dialog');
+          await save(page, 'glimmers-pick', scheme);
+        });
+      }
 
       test('3. none held, and the player may pick', async ({ page }) => {
         await openMagic(page, scheme, 'pick');
