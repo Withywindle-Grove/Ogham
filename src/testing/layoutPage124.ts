@@ -4,6 +4,7 @@
 //   twice    the Bog folk roll each hit die twice, and the better roll counts (124-3a, 3b, 3S).
 // For Wren's level 4 (beside &p1=1&levelUp=preview):
 //   levels   a book that counts the new spells of each spell level (124-1a, 1b); few: the first has one left (124-1S);
+//   yours    the same, every spell of the first in the book already; power: a picked power that grows (clw-7);
 //   more     armour class, a day's spells under the list's own word, a use that begins, new words of a trait (124-4a);
 //   powers   a class of powers with the pack's word for them (124-7);
 //   prays    the first prayers (124-4a); challenge: the words of a challenge (124-4b).
@@ -64,11 +65,12 @@ const SECOND = [['drowned-stair', 'Drowned stair', 'Steps rise out of deep water
 
 /** Wren's level 4, its class changed (the states for a level). */
 export function levelStates(world: FakeWorld): void {
-  const spells = asked('levels') || asked('few');
+  const spells = asked('levels') || asked('few') || asked('yours');
+  const power = asked('power');
   const more = asked('more');
   const prays = asked('prays');
   const powers = asked('powers');
-  if (!spells && !more && !prays && !powers && !asked('challenge')) return;
+  if (!spells && !more && !prays && !powers && !power && !asked('challenge')) return;
   const add = adder(world, 'pack-p1-fen');
   const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
   const data = warden.data as Data & { progression: Data[]; abilities: Data[] };
@@ -97,6 +99,16 @@ export function levelStates(world: FakeWorld): void {
   if (prays) {
     add('spellList', { id: 'lantern-prayers', name: 'Lantern prayers', levels: [{ level: 1, spells: [] }] });
     change(warden, { progression: rows({}, { spellSlots: [1] }), spellcasting: { listId: 'lantern-prayers', type: 'divine', castingType: 'divine', fromLevel: 4 } });
+  }
+  const book = (ids: string[]) => {
+    for (const a of world.tables.actors.filter((x) => String(x.name).startsWith('Brannoch'))) a.spell_book = ids;
+  };
+  if (asked('yours')) book(FIRST.map((s) => s[0]));
+  if (power) {
+    add('spell', { id: 'deep-hum', name: 'The deep hum', blurb: 'A hum that stills the water.', usage: { per: 'day', byLevel: [{ level: 1, times: 1 }, { level: 4, times: 2 }] }, byLevel: [{ level: 4, note: 'The hum now stills a whole pool.' }] });
+    add('spellList', { id: 'quiet-mind', name: 'The quiet mind', levels: [{ level: 1, spells: ['deep-hum'] }] });
+    change(warden, { spellcasting: { listId: 'quiet-mind' } });
+    book(['deep-hum']);
   }
   if (powers) {
     for (const [id, name, notes] of FIRST) add('spell', { id, name, notes });

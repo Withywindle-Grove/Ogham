@@ -162,6 +162,26 @@ for (const view of VIEWS) {
     await checked(page, '1S', view);
   });
 
+  // Purpose (#2631; clw-2): a spell level with nothing left to learn says so, and the other level keeps its pick.
+  test(`a spell level all in the book (${at})`, async ({ page }) => {
+    const sheet = await levelFour(page, 'yours');
+    await sheet.getByRole('button', { name: /^Learn a spell, choose/ }).click();
+    const pop = page.getByRole('dialog', { name: 'Learn a spell' });
+    await expect(pop.getByText('Every spell at this level is already yours.')).toBeVisible();
+    await expect(pop.getByText('Level 2: pick 1')).toBeVisible();
+    await checked(page, '1S-all-yours', view);
+  });
+
+  // Purpose (#2641; clw-7): a picked power that grows is named with its figure and its new words.
+  test(`a power that grows (${at})`, async ({ page }) => {
+    const sheet = await levelFour(page, 'power');
+    const words = sheet.getByText('The hum now stills a whole pool.');
+    await words.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await expect(words).toBeVisible();
+    await expect(sheet.getByText('1 → 2 a day')).toBeVisible();
+    await checked(page, '4a-power', view);
+  });
+
   // Purpose (#2641; clw-7): each thing that the level changes is named with its old and new figure, or its new words.
   test(`what a level changes (${at})`, async ({ page }) => {
     const sheet = await levelFour(page, 'more');
@@ -204,6 +224,14 @@ for (const view of VIEWS) {
       // The new rows in the middle: the phone's bar at the foot covers the last of the page.
       await card.getByText('First spells', { exact: true }).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await checked(page, name, view);
+      if (name !== '5a') return;
+      // Send back: the two parts to read only have no tick.
+      await card.getByRole('button', { name: /^Send back/ }).click();
+      const ticks = card.getByRole('group', { name: 'What needs work (optional)' });
+      await ticks.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await expect(ticks.getByRole('button', { name: 'Hit points' })).toBeVisible();
+      await expect(ticks.getByRole('button', { name: /Armour class|First spells/ })).toHaveCount(0);
+      await checked(page, '5a-send-back', view);
     });
   }
 
