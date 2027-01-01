@@ -33,10 +33,10 @@ export async function campMorning(db: Db, campaignId: string, facts: CampMorning
   const rules = info?.steps.some((s) => s.part === 'sleep') ? (info.camp.sleep ?? null) : null;
   const [party, carried] = await Promise.all([loadRestCharacters(db, setting, camps.flatMap((c) => c.members)), rules ? loadInventory(db, campaignId) : null]);
   if (!party || (rules && !carried)) return null;
-  return camps.flatMap(({ entries, members, broken }) => {
+  return camps.flatMap(({ entries, members, broken, quick }) => {
     const group = party.filter((p) => members.includes(p.rest.id));
     const records = sleepRecords(entries);
-    const { outcomeOf } = sleptIn(rules, group.map((p) => ({ id: p.rest.id, name: p.name, itemIds: beddingIds(carriedBy(carried?.lines ?? [], p.rest.id)) })), records, { season: info?.season ?? null, fire: campFire(entries, now).burning, flags: campFlags(entries) });
+    const { outcomeOf } = sleptIn(quick ? null : rules, group.map((p) => ({ id: p.rest.id, name: p.name, itemIds: beddingIds(carriedBy(carried?.lines ?? [], p.rest.id)) })), records, { season: info?.season ?? null, fire: campFire(entries, now).burning, flags: campFlags(entries) });
     // An encounter broke the night (nrs-2): only whom the table marked slept well.
     const well = group.map((p) => p.rest.id).filter((id) => (broken ? records.get(id)?.outcome === 'good' : outcomeOf(id) !== 'bad'));
     // `well` is the camp's own word for everyone: nightResults takes one whom the setting does nothing to for a good sleeper,

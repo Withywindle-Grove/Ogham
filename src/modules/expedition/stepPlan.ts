@@ -113,8 +113,10 @@ export interface CampClosing {
   /** Its group's characters. */
   members: readonly string[];
   entries: readonly CampEntry[];
-  /** The night check brought an encounter. */
+  /** The night check brought an encounter, and the camp has a Sleep step to mark in who slept well all the same. */
   broken: boolean;
+  /** A quick camp has no Sleep step: no row of the pack says how anyone slept (csw-7). */
+  quick?: boolean;
 }
 
 export interface AdvancePlan {
@@ -284,7 +286,7 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
       seconds: to - from,
       rest: applying,
       camps: campsNow.map((c) => c.camp.id),
-      campNights: campsNow.filter((c) => !campsNow.some((o) => o.camp.group === c.camp.group && o.camp.day > c.camp.day)).map(({ camp, entries }) => ({ members: membersOf(camp.group), entries, broken: nightBroke(recorded, scene.nightChecks, camp) })),
+      campNights: campsNow.filter((c) => !campsNow.some((o) => o.camp.group === c.camp.group && o.camp.day > c.camp.day)).map(({ camp, entries }) => ({ members: membersOf(camp.group), entries, broken: scene.camp.sleeping && nightBroke(recorded, scene.nightChecks, camp), ...(camp.quick ? { quick: true } : {}) })),
       readsTravelDays,
       town: townReset(scene, from, to),
       lines: { due: night.move, rest, camps },

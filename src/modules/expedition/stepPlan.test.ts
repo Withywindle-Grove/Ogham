@@ -177,7 +177,7 @@ describe('the step plan: an advance', () => {
   // Purpose (csw-1; #2793): the GM may move the clock for the night's encounter; the camp's night is broken all the same,
   // and a check of another expedition never breaks it.
   it('an encounter of the night breaks it also when the clock moved after it', () => {
-    const night = scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)], nightChecks: new Set(['bog-prowl']) });
+    const night = scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)], nightChecks: new Set(['bog-prowl']), camp: { eating: false, sleeping: true } });
     const hit = { expeditionId: 'trip', atSeconds: 0, checkKey: 'check:mode:bog-prowl', outcome: 'hit', createdAt: '2026-12-11T11:00:00Z' } as CheckResult;
     const broken = (result: CheckResult) => planOf(stepPlan({ ...night, nightResults: [result] }, advance({ from: 600, to: DAY, title: 'Next day' }))).campNights.map((n) => n.broken);
     expect(broken(hit)).toEqual([true]);
@@ -185,13 +185,16 @@ describe('the step plan: an advance', () => {
   });
 
   // Purpose (csw-7; Francis, 2027-01-01, "Everyone"): a quick camp has no Sleep step to mark anyone in, so after an
-  // encounter its night counts as quiet and everyone gets the night's gains.
-  it('an encounter in a quick camp leaves its night quiet', () => {
+  // encounter its night counts as quiet and everyone gets the night's gains. The same for any camp whose pack has no Sleep
+  // step in play: the GM's card offers no mark there either (campBroken.tsx).
+  it('an encounter in a camp with no Sleep step leaves its night quiet, a quick camp too', () => {
     const made = camp('camp-1', 1, 0);
     const hit = { expeditionId: 'trip', atSeconds: 0, checkKey: 'check:mode:bog-prowl', outcome: 'hit', createdAt: '2026-12-11T11:00:00Z' } as CheckResult;
-    const night = (quick: boolean) => scene({ mode: wilderness, openCamps: [{ ...made, camp: { ...made.camp, quick } }], nightChecks: new Set(['bog-prowl']), nightResults: [hit] });
-    const broken = (quick: boolean) => planOf(stepPlan(night(quick), advance({ from: 0, to: DAY, title: 'Next day' }))).campNights.map((n) => n.broken);
-    expect([broken(true), broken(false)]).toEqual([[false], [true]]);
+    const night = (quick: boolean, sleeping: boolean) => scene({ mode: wilderness, openCamps: [{ ...made, camp: { ...made.camp, quick } }], nightChecks: new Set(['bog-prowl']), nightResults: [hit], camp: { eating: false, sleeping } });
+    const nights = (quick: boolean, sleeping: boolean) => planOf(stepPlan(night(quick, sleeping), advance({ from: 0, to: DAY, title: 'Next day' }))).campNights.map((n) => [n.broken, n.quick ?? false]);
+    expect(nights(true, true)).toEqual([[false, true]]);
+    expect(nights(false, true)).toEqual([[true, false]]);
+    expect(nights(false, false)).toEqual([[false, false]]);
   });
 
   // Purpose: the night check stops a move that would close a camp (SC-5-1); the step after it goes ahead without it.

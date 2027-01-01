@@ -25,12 +25,12 @@ const rule: NightRule = { modeId: 'fen-trek', text: null, source: null, heal: 1,
 const entry = (kind: CampEntry['kind'], more: Partial<CampEntry> = {}): CampEntry => ({ id: kind, campId: 'camp', kind, actorId: t.wren, qty: 0, seconds: 0, at: 0, lineId: null, foodName: null, foodKind: null, fromPot: false, outcome: null, detail: [], createdBy: null, createdAt: '', ...more });
 
 /** The morning of both; the Fen trek's sleep says Easy beside a fire, else Hard, which is `hard` here. */
-async function morning(entries: CampEntry[], hard: 'bad' | 'check' = 'check') {
+async function morning(entries: CampEntry[], hard: 'bad' | 'check' = 'check', quick = false) {
   const setting = (await loadCampaignSetting(world.db, t.gm, t.campaign))!;
   const { modes } = readExploration(setting.rulesSets);
   const info = campInfo({ setting, mode: modes.find((m) => m.id === 'fen-trek')!, modes, units: { day: 86400, hour: 3600, minute: 60 }, choices: {}, gm: true })!;
   const sleep = { ...info.camp.sleep!, difficulties: info.camp.sleep!.difficulties.map((d) => (d.id === 'hard' ? { ...d, result: hard } : d)) };
-  return campMorning(world.db, t.campaign, { setting, info: { ...info, camp: { ...info.camp, sleep } }, rule, now: 0 }, [{ members: [t.wren, t.ash], entries, broken: false }]);
+  return campMorning(world.db, t.campaign, { setting, info: { ...info, camp: { ...info.camp, sleep } }, rule, now: 0 }, [{ members: [t.wren, t.ash], entries, broken: false, quick }]);
 }
 const short = (results: Awaited<ReturnType<typeof morning>>) => results?.map((r) => [r.characterId === t.wren ? 'Wren' : 'Ash', r.well, 'spells' in r, r.spellRisk ?? null]);
 
@@ -41,6 +41,12 @@ describe('the morning after a camp', () => {
     expect(short(await morning([], 'bad'))).toEqual([['Wren', false, false, 'badRest'], ['Ash', false, false, 'badRest']]);
     expect(short(await morning([entry('sleep', { outcome: 'good' })], 'bad'))).toEqual([['Wren', true, true, null], ['Ash', false, false, 'badRest']]);
     expect(short(await morning([entry('fuel', { qty: 1, seconds: 3600 })], 'bad'))).toEqual([['Wren', true, true, null], ['Ash', true, true, null]]);
+  });
+
+  // Purpose (csw-7; Francis, 2027-01-01, "Everyone"): a quick camp has no Sleep step and no fire, so a row that says
+  // "slept badly" with no roll takes nobody's spells there.
+  it('reads no sleep rows for a quick camp', async () => {
+    expect(short(await morning([], 'bad', true))).toEqual([['Wren', true, true, null], ['Ash', true, true, null]]);
   });
 
   // Purpose: a roll nobody entered is no bad night, and the camp's own watches say whose spells may fail after one.
