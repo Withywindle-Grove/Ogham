@@ -22,10 +22,12 @@
 //   &left=turning  a turning with no numbers by kind and one attempt a turn, its text in every shape (#2536), pinned
 //   &left=flask gear that can be used as a weapon (Francis, 30 Dec 2026): a flask of oil in hand and one pinned, a pinned
 //               vial that no fire makes work, a torch held
+//   &left=rule  the burning lantern with the book's words on it (#2463): a rule in blocks with its page
+//   &left=rulelong  the same with a long name, and a table in its words
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning', 'flask'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail', 'bent', 'notes', 'noteslong', 'turning', 'flask', 'rule', 'rulelong'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -35,6 +37,7 @@ export const ITEM_POWER = 'Heron bell: Call the tide';
 export const LONG_THING = 'Stoppered flask of the elder weir-keeper’s bitter black moss draught';
 export const LONG_SPEAR = 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze';
 export const LONG_CARD = 'The Lady of the Lanterns who waits below the seventh weir';
+export const LONG_LANTERN = 'Storm lantern of the Seven Drowned Cairns';
 export const LONG_WAND = 'Wand of the seven reeds that never bend in any wind';
 /** The things of `notes`, and of `noteslong`: the fork in hand, the coat worn, the ring and the lantern pinned. */
 export const NOTED = {
@@ -204,6 +207,30 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     // Wielding the knife too gives the warning's card over its pop-up.
     world.tables.library_entries.push({ id: 'entry-left-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'item.id == "eel-knife" and equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
     line('spikes', 'Bog spikes', { qty: 12, stack: 20 });
+  }
+  if (flag === 'rule' || flag === 'rulelong') {
+    const long = flag === 'rulelong';
+    const type = world.tables.library_entries.find((e) => e.kind === 'lightType' && e.pack_entry_id === 'storm-lantern')!;
+    if (long) {
+      type.name = LONG_LANTERN;
+      world.tables.inventory_lines.find((l) => l.id === 'line-p1-lantern')!.name = LONG_LANTERN;
+    }
+    type.data = {
+      ...(type.data as object),
+      notes: 'It lights 30 ft.',
+      rule: {
+        text: {
+          blocks: [
+            { lead: 'Light', text: 'A storm lantern casts light in a circle of 30 ft. Past it is dim light for 10 ft more, in which shapes can be seen but no words read.' },
+            { lead: 'Oil', text: 'One flask of [[item:lamp-oil|lamp oil]] burns for 6 turns. A flask can be poured in while the lantern burns.' },
+            { lead: 'Shutter', text: 'The bearer can close the shutter. A closed lantern gives no light, and its oil [[mark:b|still burns]].' },
+            { list: ['In strong wind a storm lantern stays lit.', 'Under water it goes out.', 'Dropped, it goes out on a 1 or 2 on 1d6.'] },
+            ...(long ? [{ table: { title: 'What the wind does', columns: ['Wind', 'The flame'], rows: [['Breeze', 'Stays lit'], ['Gale over the drowned causeway', 'Stays lit with the shutter closed, else it goes out on a 1 on 1d6'], ['Storm', 'Goes out']] } }] : []),
+          ],
+        },
+        source: 'p. 41',
+      },
+    };
   }
   if (flag === 'notes' || flag === 'noteslong') {
     const long = flag === 'noteslong';

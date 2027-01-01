@@ -4,7 +4,7 @@
 // rules set, a mode or its camp), and a class's or a kindred's trait note, `abilities[].note` (tfb-5, 2026-11-19; also
 // a kindred's `optionalAbilities.abilities[].note`), and a common player action's rule, `exploration.playerActions[].text`
 // (d5-16, 2026-11-20), and a class's or a kindred's `spread` and `afterLevel[].text` (FX2-10, #751),
-// and a patron's and a trait-list entry's `spread` (#1830), and a spell's words (#2094: warnings only). A trait note's and an action's links stay with the town check, which reads every string in a
+// and a patron's and a trait-list entry's `spread` (#1830), and a light type's `rule.text` (#2463), and a spell's words (#2094: warnings only). A trait note's and an action's links stay with the town check, which reads every string in a
 // pack, so their links are not said twice; everything else is checked here by the one rule.
 // It reads the value the way the app does (src/modules/library/ruleText.ts):
 //   errors    whatever the reader leaves out (a value that is neither words nor { blocks }, a block with no known
@@ -23,6 +23,7 @@
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { LINK_KINDS, STYLE_KIND, STYLES, linksIn, markNodes, nodeWords, plainLinks } from '../src/modules/library/linkMarks.ts';
 import { isRuleTextBlocks, readRuleText } from '../src/modules/library/ruleText.ts';
+import { lightRuleFields } from './pack-light-rules.mjs';
 import { entriesWithSpread, takesAfterLevel } from './pack-spread.mjs';
 import { PART_OF } from './pack-town.mjs';
 
@@ -314,7 +315,7 @@ export function ruleTextFileCheck(file) {
     errors.push(...found.errors);
     warnings.push(...found.warnings);
   }
-  for (const [path, value] of [...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file)]) {
+  for (const [path, value] of [...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file), ...lightRuleFields(file)]) {
     const found = ruleTextCheck(value, path, ctx, { links: false });
     errors.push(...found.errors);
     warnings.push(...found.warnings);

@@ -166,9 +166,12 @@ The one home for an item that hides its truth (lb-8): what players see, what the
 
 ### lightTypes
 ```json
-{ "id": "torch", "name": "Torch", "duration": 6, "unit": "turn", "radius": "30 ft", "warnAt": 1 }
+{ "id": "torch", "name": "Torch", "duration": 6, "unit": "turn", "radius": "30 ft", "warnAt": 1,
+  "rule": { "text": { "blocks": [ { "lead": "Wind", "text": "In a strong wind it goes out on a 1 on 1d6." } ] }, "source": "p. 41" } }
 ```
-*What the app does with it* (lightTypes): players read light types. The light reads `duration` (a whole number, a level formula or `"permanent"`, which never runs out) in its `unit`, warns at `warnAt` (one step before it runs out when left out), and shows `radius` as written. The fog on a level's map (dungeon-maps DM5, #958) reads `radius` as feet: a whole number with `ft`, `feet`, `foot` or `'` after it, or nothing (`"30 ft"`); a radius in other words gives no sight beyond the party's own squares. A light type's **`notes`** (plain words; link marks allowed, 07 Links) are its rule: the players' Light pop-up says them under its state as the labelled line "The rule." for each lit light's type, none without notes (pp-15, ⚑ 5 ruled A, #628).
+**`rule`** (#2463; optional): the book's own rule for this light, `{ "text", "source"? }`. `text` is rule text ([Rule text set out like the book](#rule-text-set-out-like-the-book-pf-18)): plain words, or `{ "blocks": [ … ] }` with the book's lead-ins, lists, tables and bold words, written whole. `source` is its page; left out, the light type's own `source` is read. Words go in `rule` where the book has a rule for the light; a short note of the pack's own stays in `notes`. Not every light needs one: without words the app shows no book. `pack:check` checks the text as every rule text, and notes a `rule` of another shape.
+
+*What the app does with it* (lightTypes): players read light types. The light reads `duration` (a whole number, a level formula or `"permanent"`, which never runs out) in its `unit`, warns at `warnAt` (one step before it runs out when left out), and shows `radius` as written. The fog on a level's map (dungeon-maps DM5, #958) reads `radius` as feet: a whole number with `ft`, `feet`, `foot` or `'` after it, or nothing (`"30 ft"`); a radius in other words gives no sight beyond the party's own squares. A light type's **`notes`** (plain words; link marks allowed, 07 Links) are its rule: the players' Light pop-up says them under its state as the labelled line "The rule." for each lit light's type, none without notes (pp-15, ⚑ 5 ruled A, #628); that line never reads the `rule`. The **open book** in the pop-up of a light, lit or in the pack, opens the `rule` with its page; with no `rule`, the `notes` as plain words; with both, the `rule` alone (#2463). A player gets no book on a light that is not identified yet; the GM does. A link in either shows as its words there.
 
 ### classes
 ```json
@@ -1161,7 +1164,7 @@ With no `condition` that the packs have and no `damage`, the app only logs who t
 
 ### Rule text set out like the book (pf-18)
 
-`design/rulings/dec-rule-text-blocks-2026-11-13.md`. A place rule's `text`, an area's `gm.text`, a location's GM section's `text` (`gm.sections[].text`; pf-18b, `design/rulings/dec-place-sections-blocks-2026-11-18.md`), a procedure step's `text` and a common player action's `text` (`exploration.playerActions[].text`; d5-16, `design/rulings/dec5-flags-sitting-2026-11-20.md`; read since its own pull request: the players' rule sheet sets it out block by block, the GM reference reads it as its plain words; an action whose `text` can't be read is left off the players' Activities card) have one shape. The value is either a plain string (always valid) or an object `{ "blocks": [ … ] }`; never a bare list. A block is an object with one marker key; there is no `kind` word.
+`design/rulings/dec-rule-text-blocks-2026-11-13.md`. A place rule's `text`, an area's `gm.text`, a location's GM section's `text` (`gm.sections[].text`; pf-18b, `design/rulings/dec-place-sections-blocks-2026-11-18.md`), a procedure step's `text` and a light type's `rule.text` (#2463) and a common player action's `text` (`exploration.playerActions[].text`; d5-16, `design/rulings/dec5-flags-sitting-2026-11-20.md`; read since its own pull request: the players' rule sheet sets it out block by block, the GM reference reads it as its plain words; an action whose `text` can't be read is left off the players' Activities card) have one shape. The value is either a plain string (always valid) or an object `{ "blocks": [ … ] }`; never a bare list. A block is an object with one marker key; there is no `kind` word.
 
 | Block | Shape | Required |
 |---|---|---|

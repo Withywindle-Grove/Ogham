@@ -28,6 +28,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { DestinationList, StackedButton, StockRow, StockRows, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace, UNTOLD } from './lastPlace.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
@@ -256,6 +257,7 @@ export function AddItem({
         item={reading}
         links={links}
         rulesSets={setting.rulesSets}
+        acStyle={acStyleOf(setting)}
         cost={shop.price(reading) ?? undefined}
         onPick={() => {
           const entry = reading;

@@ -7,12 +7,14 @@ import { Fragment, type ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { rangeWords, type InflictedCondition, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
+import type { LightRule } from '../modules/library/lightRule.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { HandRowAct } from '../ui/HandRow.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
+import { RuleBook } from '../ui/RuleBook.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { OnlyAtTimes } from '../ui/AtTimes.tsx';
 import { atTimesRows, FaceFigure, rollFace } from './WeaponInHand.tsx';
@@ -50,6 +52,8 @@ export interface ItemPopUpPart {
   weapon: WeaponPart | null;
   /** The burning light's own rows (Refill, Use a charge; lsc-3, 91-R5). */
   rows: ReactNode;
+  /** The book's words on the light it is (#2463), behind the open book in the head; null or left out for none. */
+  rule?: LightRule | null;
 }
 
 /** What the Pack tab adds (#1875; docs/specs/pack-tab.md, PKT5; 100-P5 to P8, P27). */
@@ -130,7 +134,16 @@ export function ItemPopUp({
       icon={draw && !part.inHand ? 'cards' : part.icon}
       look={draw && look === 'item' ? 'spell' : look}
       spark={spark}
-      star={star}
+      star={
+        part.rule ? (
+          <>
+            {star}
+            <RuleBook {...part.rule} />
+          </>
+        ) : (
+          star
+        )
+      }
       count={pack?.count}
       left={
         left.length > 0 && (

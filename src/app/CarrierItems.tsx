@@ -12,8 +12,10 @@ import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modu
 import { atHandAction, withThe } from '../modules/inventory/packView.ts';
 import type { CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
+import { lightRuleOf } from '../modules/library/lightRule.ts';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { lineInPlay, offReasonOf } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { asItem, withHandsFor, type EquipContext } from './equipAsItem.ts';
@@ -193,7 +195,7 @@ export function CarrierItems({
   /** At hand (as-1): the weapon's rolls, for the Attack sheet. */
   weaponRolls?: WeaponRolls;
   /** The campaign's setting, for the patches in play (of-13): each line's item as the choices make it now. */
-  setting?: Pick<CampaignSetting, 'patches' | 'all' | 'rulesSets'> | null;
+  setting?: Pick<CampaignSetting, 'patches' | 'all' | 'rulesSets' | 'ruleGroups'> | null;
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
@@ -384,6 +386,9 @@ export function CarrierItems({
           gmFacts={gmFacts}
           categorySingular={singularOf(line.category)}
           rulesSets={setting?.rulesSets ?? []}
+          acStyle={setting && acStyleOf(setting)}
+          // A player's unidentified light tells nothing of its kind, so it has no book until it is identified (hard rule 5).
+          lightRule={line.identified === false && !isGm(user, campaign.id) ? null : lightRuleOf(setting?.all, packs, line.details.lightTypeId)}
           problem={problems.get(line.id) ?? null}
           castingNote={castingNotes.get(line.id) ?? null}
           blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}

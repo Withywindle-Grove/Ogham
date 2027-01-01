@@ -24,6 +24,7 @@ import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
 import { keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
+import type { LightRule } from '../modules/library/lightRule.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -99,6 +100,8 @@ export function ItemRow({
   gmFacts = [],
   categorySingular,
   rulesSets = [],
+  acStyle = null,
+  lightRule = null,
   packShortName,
   sourceTitles = {},
   problem,
@@ -197,6 +200,10 @@ export function ItemRow({
   categorySingular?: string;
   /** The setting's rules sets, lowest first: the item's pop-up reads its qualities' words from them (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
+  /** The book's words on the light this thing is (#2463). */
+  lightRule?: LightRule | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -430,6 +437,7 @@ export function ItemRow({
           }
         : null,
       rows: first && <RowList label="Item actions">{first}</RowList>,
+      rule: lightRule,
     };
   };
   const itemSheet = open && (
@@ -455,6 +463,7 @@ export function ItemRow({
           gmFacts={gmFacts}
           categorySingular={categorySingular}
           rulesSets={rulesSets}
+          acStyle={acStyle}
           packShortName={packShortName}
           sourceTitles={sourceTitles}
           problem={problem}

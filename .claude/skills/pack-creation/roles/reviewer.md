@@ -42,6 +42,7 @@ For a new pack, or one on a new format version, the whole pack; for an update, t
    - **Names tables:** each table with two or more lists of whole names has `oneOf`, with those lists' heads and no other; a table of two halves of one name has none.
    - **First spells by a score:** the advanced spell-book choice has `firstSpellsColumn` where the book's table gives that number, and only there; the column's figures against the page, and the table `"gmOnly": false`.
    - **The weather's icons:** every row of every weather table has an `icon`, the one that shows the row's own words, and no tag stands on a row only for its icon.
+   - **The lights' rules:** each light type for which the book prints a rule has it in `rule`, whole, in the book's words and blocks, with its page; its figures agree with `duration`, `radius` and the fuel; none of it stands again in `notes`.
    - **A place outdoors:** each place explored as `"dungeon"` that the book describes under the open sky has `outdoors: true`, on it or above it; each roofed place inside such a place has `false`; and no mark stands where the book does not say.
    - **Rules the book leaves open:** each option with `noDefault: true` against its page: the book gives two or more ways and prefers none. Also the other way: an option whose book prefers none has the mark.
    - **A place in two regions:** its check names both regions' tables, the first in `tableRef` and the others in `alsoTableRefs`, in the book's order; no other place has `alsoTableRefs`.
