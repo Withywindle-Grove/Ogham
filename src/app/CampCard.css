@@ -133,7 +133,7 @@
   min-width: 0;
 }
 
-/* On the GM's card, 16 px between two people and before Heal (csw-6; page 125): a name stands nearer its own buttons than the last one's. */
+/* On the GM's card, 16 px between two people and before Heal (csw-6; page 126): a name stands nearer its own buttons than the last one's. */
 .camp__sleepers {
   gap: var(--space-4);
 }

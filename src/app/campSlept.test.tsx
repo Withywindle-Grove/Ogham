@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Slept well and Slept badly for one whose sleep needs no roll, on the GM's camp card after an encounter of the night
-// check (#2793; csw-1 to csw-5, page 125). The stand-in database holds only the recorded checks; rules and names are
+// check (#2793; csw-1 to csw-5, page 126). The stand-in database holds only the recorded checks; rules and names are
 // invented. The whole way from Hit to the buttons is in sceneTime.test.tsx.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

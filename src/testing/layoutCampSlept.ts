@@ -1,9 +1,9 @@
-// The Sleep step of The Reed Camp on the layout page (#2793; page 125): `&campSlept=…`, three in the camp, hurt, the fire lit, so
+// The Sleep step of The Reed Camp on the layout page (#2793; page 126): `&campSlept=…`, three in the camp, hurt, the fire lit, so
 // that two need no roll and Bryn must roll.
-//   hit      an encounter of the night check after the camp was made: frames 125-1 and, for a player, 125-4;
-//   marked   the same, with the GM's marks for the two: 125-2;
-//   miss     the night check brought nothing: 125-3;
-//   bad      as `hit`, and Bryn's sleep is a bad rest with no roll: 125-5;
+//   hit      an encounter of the night check after the camp was made: frames 126-1 and, for a player, 126-4;
+//   marked   the same, with the GM's marks for the two: 126-2;
+//   miss     the night check brought nothing: 126-3;
+//   bad      as `hit`, and Bryn's sleep is a bad rest with no roll: 126-5;
 //   unread   the GM's read of the night's checks fails;
 //   roll     as `hit`, and the player's own Wren must roll (csw-6 on a player's card).
 // Every name is invented.

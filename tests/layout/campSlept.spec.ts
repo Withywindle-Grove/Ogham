@@ -1,10 +1,10 @@
-// The GM marks who slept well after an encounter in the night (#2793; page 125, approved 2027-01-01), on the app's own
+// The GM marks who slept well after an encounter in the night (#2793; page 126, approved 2027-01-01), on the app's own
 // Scene (The Reed Camp, `&campSlept=…`, src/testing/layoutCampSlept.ts) at 1180 and 375 px, light and dark. In plain
 // words:
-//   * after an encounter each one who needs no roll has Slept well and Slept badly, of one width and one height (125-1);
-//   * a mark takes the buttons' place, and Heal names only who slept well (125-2);
-//   * with no encounter, and on a player's card, no such buttons (125-3, 125-4);
-//   * a bad rest keeps its line above the buttons (125-5).
+//   * after an encounter each one who needs no roll has Slept well and Slept badly, of one width and one height (126-1);
+//   * a mark takes the buttons' place, and Heal names only who slept well (126-2);
+//   * with no encounter, and on a player's card, no such buttons (126-3, 126-4);
+//   * a bad rest keeps its line above the buttons (126-5).
 // Two people stand 16 px apart; on a phone the roll's box has a line of its own. Nothing overlaps or runs off the page.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -46,7 +46,7 @@ for (const size of SIZES) {
 
       // Purpose: after an encounter each of the three has one pair, its two buttons as wide and as high as each other and at
       // least 44 px high; two people stand 16 px apart; the roll's box is beside its pair, on a phone above it.
-      test('125-1: after an encounter', async ({ page }) => {
+      test('126-1: after an encounter', async ({ page }) => {
         await open(page, 'gm', 'hit');
         await expect(page.locator('.camp__slept')).toHaveCount(3);
         await expect(page.getByText('A good rest, no roll')).toHaveCount(0);
@@ -67,11 +67,11 @@ for (const size of SIZES) {
         const pair = (await page.getByRole('group', { name: 'How did Bryn sleep?' }).boundingBox())!;
         if (size.width < 720) expect(pair.y).toBeGreaterThanOrEqual(roll.y + roll.height);
         else expect(pair.x).toBeGreaterThanOrEqual(roll.x + roll.width);
-        await picture(page, '125-1-hit', scheme);
+        await picture(page, '126-1-hit', scheme);
       });
 
       // Purpose: a marked one has the mark in place of the buttons, and Heal names only who slept well.
-      test('125-2: marked', async ({ page }) => {
+      test('126-2: marked', async ({ page }) => {
         await open(page, 'gm', 'marked');
         await expect(page.locator('.camp__slept')).toHaveCount(1);
         await expect(page.getByText('✓ Slept well')).toBeVisible();
@@ -79,24 +79,24 @@ for (const size of SIZES) {
         const heal = (await page.getByText('A good rest: heal 1 HP to:').boundingBox())!;
         const list = (await page.locator('.camp__sleepers').boundingBox())!;
         expect(Math.round(heal.y - list.y - list.height)).toBe(16);
-        await picture(page, '125-2-marked', scheme);
+        await picture(page, '126-2-marked', scheme);
       });
 
       // Purpose: a night check that brought nothing leaves the card as it was: only the one who rolls has the buttons.
-      test('125-3: no encounter', async ({ page }) => {
+      test('126-3: no encounter', async ({ page }) => {
         await open(page, 'gm', 'miss');
         await expect(page.getByText('A good rest: heal 1 HP to:')).toBeVisible();
         await expect(page.locator('.camp__slept')).toHaveCount(1);
         await expect(page.getByText('A good rest, no roll')).toHaveCount(2);
-        await picture(page, '125-3-miss', scheme);
+        await picture(page, '126-3-miss', scheme);
       });
 
       // Purpose: the night's check is the GM's secret: the player's card does not change after the encounter.
-      test('125-4: a player after an encounter', async ({ page }) => {
+      test('126-4: a player after an encounter', async ({ page }) => {
         await open(page, 'player', 'hit');
         await expect(page.getByText('A good rest, no roll').first()).toBeVisible();
         await expect(page.locator('.camp__slept')).toHaveCount(0);
-        await picture(page, '125-4-player', scheme);
+        await picture(page, '126-4-player', scheme);
       });
 
       // Purpose (cs-55): a read of the night's check that fails is said on the card, and no good rest or heal is shown.
@@ -120,12 +120,12 @@ for (const size of SIZES) {
       });
 
       // Purpose: a bad rest with no roll keeps its line, above its two buttons.
-      test('125-5: a bad rest', async ({ page }) => {
+      test('126-5: a bad rest', async ({ page }) => {
         await open(page, 'gm', 'bad');
         const line = (await page.getByText('A bad rest, no roll').boundingBox())!;
         const pair = (await page.getByRole('group', { name: 'How did Bryn sleep?' }).boundingBox())!;
         expect(pair.y).toBeGreaterThanOrEqual(line.y + line.height);
-        await picture(page, '125-5-bad', scheme);
+        await picture(page, '126-5-bad', scheme);
       });
     });
   }
