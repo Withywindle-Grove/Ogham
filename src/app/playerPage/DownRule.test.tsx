@@ -3,7 +3,7 @@
 // the GM use them on the app's own screen. Its layout is tests/layout/playerDownRule.spec.ts's; that Dies is refused to a
 // player's direct call, and that the log's Undo leaves the same row as the toast's, is the shared scenario
 // characterDies.scenario.ts's. Invented names only (hard rule 2).
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -180,7 +180,8 @@ describe('the Down ring and its rule (#1841)', () => {
       if (name === 'character_dies') Object.assign(row(), { status: 'dead' });
       return rpc(name as never, args as never);
     }) as never);
-    await user.click(dies);
+    // The search starts with no wait after the tap: the screen's next read takes Dies away, and the words that stand at it.
+    fireEvent.click(dies);
     expect(await screen.findByText(`${P1_CHARACTER} is dead already.`)).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Down' })).toBeTruthy();
   });

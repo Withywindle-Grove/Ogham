@@ -1209,6 +1209,16 @@ A trait's text takes the shape too (tfb-5): a class's or a kindred's `abilities[
   { "source": "p. 12" } ] }
 ```
 
+**A rule that cites a table carries the table** (#2530; Francis, 29 Dec 2026). Where an ability's `note` or a spell's text cites a table ("the Oath advancement table below"), put the table straight after the words that cite it, whole. The app draws a table where the pack puts it, and never looks for one by its name.
+
+| The table | How to write it |
+|---|---|
+| A table by level | A `table` block, its first column headed "Level". The row of the character's own level is then bold in a pinned ability's pop-up, and on the Abilities book's page once the sheet passes the level. By `tableRef` it has no such head, so no row is bold |
+| Any other table that players may read | A `table` block, or `tableRef` to the pack's own table |
+| A table that is the GM's | Only `tableRef`: the GM reads it there, and a player's device never gets its rows or its title. Never a `table` block: its rows would be in the words that players get |
+
+**A line break inside a text prints as a new line** (#570), in a plain string and inside a block: an ability's words, a panel's text, an option's notes. Write one only where the book starts a new line.
+
 *What the app does with it* (rule text): one reader takes a place rule's `text`, an area's `gm.text`, a GM section's `text`, a procedure step's `text`, a trait's `abilities[].note` and a common player action's `text`, as a plain string or as blocks; a block it can't use is left out and named, never shown as raw JSON, and the links inside are read. **A table by id** (`tableRef`; pp-9, built by #623): in a spell's notes (the Magic tab's opened spell and Prepare, the rules browser) and in a class ability's note (the rules browser, the library's Browse and the ability's own entry on the Player tab and the sheet) it draws where it stands, titled with the table's name, its die over the rows' ranges and each row's result (a matrix's results under its columns), from the table entry the viewer's setting holds. The setting gives a text one table for each id, the highest pack's: a text in a lower pack draws that one too, so a table a text names needs an id that no other pack uses. A table the viewer's setting lacks (a GM-only table on a player's device, which the database never sends) or a `tableRef` naming none draws nothing, title included; a box left with nothing to draw and no title draws nothing. Elsewhere (a place's texts) a `tableRef` still adds nothing. The rules browser sets out a spell's notes and a class ability's note written in blocks block by block, where it read their plain words before; its other texts in blocks stay their plain words (pf-18a).
 
 ## Creation rules as data

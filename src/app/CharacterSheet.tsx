@@ -2831,6 +2831,7 @@ function SheetView({
               entry={book.entry}
               headings={entryHeadings(book.entry, true, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
               later={book.later}
+              level={character.level}
               db={linksFrom.db}
               campaignId={linksFrom.campaignId}
               tableOf={setting ? tablesOf(setting.all, book.entry.packId ?? null) : undefined}

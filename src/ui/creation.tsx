@@ -1064,7 +1064,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links }: { /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
+export function BookBody({ tagline, lead, description, headings, factsFirst = false, onChip, tableOf, links, level }: { /** The character's own, for its row in a level table (#2530). */ level?: number | undefined; /** The labelled lines stand over the paragraphs: a spell's facts on First spells (#2501). */ factsFirst?: boolean; tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -1106,7 +1106,7 @@ export function BookBody({ tagline, lead, description, headings, factsFirst = fa
           </p>
         )
       ) : (
-        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} />
+        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} level={level} />
       )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">

@@ -1,0 +1,4 @@
+- 2027-01-01 — [process] The joins of the sixth set (16 pull requests on the town's branch) had no check of their own: one full check ran on the finished result — Francis (card, 1 Jan, 16:39 UTC: "Check only the finished result"), for this set only.
+- 2027-01-01 — [items] The rules browser leaves out a class's, a kindred's and an ability's `attacks` as it leaves out `bonuses` (#2601) — technical (Claude): the ability's own words say them, and the raw list read as code.
+- 2027-01-01 — [expedition] In the stand-in, a camp's morning gives nothing to one who stays in town, as in the database (#2777, #2245) — technical (Claude).
+- 2027-01-01 — [testing] The type of what a setting fills in moved to `src/app/settingFilled.ts` — technical (Claude): the joins made `fromSetting.ts` two lines too long (cs-10).

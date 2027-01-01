@@ -6,12 +6,15 @@
 // at 48 letters, its table 40 rows long with a wide last row, its uses 999 a day with 998 spent. All invented (hard
 // rule 2). `?p1=abilitybookfresh`: as `abilitybook`, with no play row yet, so no use spent and nothing pinned (#2210). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule, or to a thing this
 // player's read lacks (the sunken bell), stays its label.
+// `?p1=citedtables` (#2530, #570): three abilities of the Lantern Warden that cite tables: Armour of light with its table
+// of 15 levels and 10 columns, Flare of light (pinned, two uses) with a table by spans of levels and one that is rolled on, and
+// Warden's oath, plain words with a line break.
 
 import type { FakeWorld } from './fakeDb.ts';
 
 type Data = Record<string, unknown>;
 
-export const ABILITY_BOOK_HEADS = ['abilitybook', 'abilitybookmessy', 'abilitybookfresh'] as const;
+export const ABILITY_BOOK_HEADS = ['abilitybook', 'abilitybookmessy', 'abilitybookfresh', 'citedtables'] as const;
 const isAbilityBookHead = (head: string): boolean => (ABILITY_BOOK_HEADS as readonly string[]).includes(head);
 
 export const QUELL = 'Quell the drowned';
@@ -66,6 +69,48 @@ export const reedSense = (): Data => ({
   },
 });
 
+export const ARMOUR_OF_LIGHT = 'Armour of light';
+export const FLARE = 'Flare of light';
+export const OATH = 'Warden’s oath';
+/** What a citing text says, and the line of Warden's oath that starts after its line break (`citedtables`). */
+export const ADVANCEMENT = 'Lantern Warden Advancement';
+export const OATH_LINES = ['Swear by the lamp.', 'The lamp hears it.'] as const;
+
+const XP = [0, 1500, 3000, 6000, 12000, 24000, 48000, 96000, 190000, 290000, 390000, 490000, 590000, 690000, 790000];
+/** Invented figures, a row for each of 15 levels, as the drawing of #2530 has them. */
+const ADVANCEMENT_ROWS = XP.map((xp, i) => {
+  const third = Math.floor(i / 3);
+  return [String(i + 1), xp.toLocaleString('en'), i === 0 ? '1d6' : i < 10 ? '+1d6' : '+1', `+${third}`, `+${1 + Math.floor((i + 1) / 4)}`, ...[12, 13, 14, 15, 16].map((save) => String(save - third))];
+});
+
+/** The abilities that cite tables, each table straight after the words that cite it (`citedtables`). */
+const CITING: Data[] = [
+  {
+    name: ARMOUR_OF_LIGHT,
+    source: 'p. 21',
+    note: {
+      blocks: [
+        { p: `The light that a warden carries turns blows aside. It gives a warden a bonus to Armour Class, depending on their Level. See the ${ADVANCEMENT} table.` },
+        { table: { title: ADVANCEMENT, columns: ['Level', 'XP', 'Hit Points', 'Attack', 'AC Bonus', 'Mire', 'Venom', 'Snare', 'Flame', 'Hex'], rows: ADVANCEMENT_ROWS } },
+      ],
+    },
+  },
+  {
+    name: FLARE,
+    source: 'p. 21',
+    uses: { count: 2, per: 'day' },
+    note: {
+      blocks: [
+        { p: 'The lantern flares.\nAll who see it look away, as far as the table below gives.' },
+        { table: { title: 'Reach of the flare', columns: ['Level', 'Reach'], rows: [['1 to 2', '10 paces'], ['3 to 5', '20 paces'], ['6+', '40 paces']] } },
+        { p: 'Then roll on the table of sparks.' },
+        { table: { title: 'Sparks', die: 'd4', columns: ['d4', 'What they do'], rows: [['1-2', 'They go out.'], ['3-4', 'They light one thing.']] } },
+      ],
+    },
+  },
+  { name: OATH, source: 'p. 20', note: OATH_LINES.join('\n') },
+];
+
 /** The table Reed sense names (`tableRef`), an entry of the setting that its pack lets the players read (`gmOnly` off). */
 export const REED_TABLE = {
   id: 'reed-signs',
@@ -82,6 +127,7 @@ export const REED_TABLE = {
 export function withAbilityBook(head: string, kind: string, data: Data): Data {
   if (!isAbilityBookHead(head)) return data;
   const abilities = Array.isArray(data.abilities) ? (data.abilities as Data[]) : [];
+  if (head === 'citedtables') return kind === 'class' && data.id === 'lantern-warden' ? { ...data, abilities: [...CITING, ...abilities] } : data;
   if (kind === 'class' && data.id === 'lantern-warden') return { ...data, abilities: [...abilities, quell(head === 'abilitybookmessy')] };
   if (kind === 'race' && data.id === 'bog-folk') return { ...data, abilities: [...abilities, reedSense(), ...(head === 'abilitybookmessy' ? [{ name: MUD_STRIDE, uses: { count: 4, per: 'rest' } }] : [])] };
   return data;
@@ -90,6 +136,7 @@ export function withAbilityBook(head: string, kind: string, data: Data): Data {
 /** The play row's part for these heads: both abilities pinned, and Quell's uses spent but one. */
 export const abilityBookPlay = (head: string): Data => {
   if (!isAbilityBookHead(head)) return {};
+  if (head === 'citedtables') return { pins: [{ kind: 'trait', key: FLARE }], uses_spent: { [FLARE]: 1 } };
   const messy = head === 'abilitybookmessy';
   const name = messy ? LONG_QUELL : QUELL;
   return { pins: [name, REED_SENSE].map((key) => ({ kind: 'trait', key })), uses_spent: { [name]: messy ? 998 : 2, [HERON_CALL]: 1 } };
