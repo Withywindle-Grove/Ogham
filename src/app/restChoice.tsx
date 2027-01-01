@@ -76,6 +76,8 @@ export function useRestChoice({
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : {};
   const listId = typeof casting.listId === 'string' ? casting.listId : '';
   const books = casting.type === 'book' ? lostBooksOf(character.spellBooks ?? character.spellBook, spells) : null;
+  // Out of the next rest's reach: a spell of a lost book, and one the patron replaced (pcp-6).
+  const gone = (spell: string) => !!books?.lost(spell) || source.replaced.has(spell);
   const nameOf = (spell: string, level: number) => facts.choiceOf(spell, level, facts.packSpells.has(spell)).name;
   const view = spellSheetView({
     klass: figures.klass,
@@ -84,7 +86,7 @@ export function useRestChoice({
     candidates: source.candidates,
     packSpells: facts.packSpells,
     cantrips: group,
-    ...(books ? { lost: books.lost } : {}),
+    lost: gone,
     nameOf,
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys: [character.classRef ?? '', listId].filter(Boolean),
@@ -92,8 +94,8 @@ export function useRestChoice({
   });
   const withheldLevels = new Set(view.levels.filter((l) => l.withheld).map((l) => l.level));
   // What a tap builds on and saves: what the next rest would bring, without what is out of the caster's reach (a spell
-  // of a lost book, and any at a level the patron withholds, which the rest would cut).
-  const choice = nextReady(play).filter((p) => !books?.lost(p.spell) && !withheldLevels.has(p.level));
+  // of a lost book, one the patron replaced, and any at a level the patron withholds, which the rest would cut).
+  const choice = nextReady(play).filter((p) => !gone(p.spell) && !withheldLevels.has(p.level));
   const who = character.name.trim() || 'This character';
   const key = (spell: string, level: number) => `${level}:${spell}`;
 

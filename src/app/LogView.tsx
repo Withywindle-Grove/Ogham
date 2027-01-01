@@ -22,6 +22,7 @@ import type { Db } from '../core/supabase.ts';
 import { cameBackText, undoChange, type CameBack } from '../core/undo.ts';
 import { rollEarlier } from '../modules/characters/earlierRoll.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
+import { patronPickOf, undoPickPatron } from '../modules/characters/patronPick.ts';
 import { undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
@@ -358,6 +359,11 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
                       return runCommand(registry, db, user, undoActivity, { campaignId, runId, authorUserId: entry.main.actorUserId }).then((r) =>
                         r.ok ? { ok: true as const, value: null } : r,
                       );
+                    }
+                    // A patron picked in play (#2681): its own Undo takes the garb out of the pack too.
+                    const picker = patronPickOf(entry);
+                    if (picker) {
+                      return runCommand(registry, db, user, undoPickPatron, { campaignId, characterId: picker, authorUserId: entry.main.actorUserId }).then((r) => (r.ok ? { ok: true as const, value: null } : r));
                     }
                     // A map added to a place: the same path as the toast's Undo, so a map shown since is hidden from the
                     // players again before the place is untied (#958's re-review).

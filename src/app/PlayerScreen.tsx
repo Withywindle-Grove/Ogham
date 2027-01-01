@@ -72,6 +72,7 @@ import { BookType, useOnline } from '../ui/creation.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { nameKindredTitle } from './player/PlayerHead.tsx';
 import { LightSpellSheet, type PinnedSpellsInput } from './player/PinnedSpells.tsx';
+import { patronNotice, patronOffer, PatronPickPage, pickWords } from './PatronPick.tsx';
 import { useServedPatron } from './patronStandingRead.ts';
 import { EntryPinStar, traitsWithUses } from './player/PlayerTraits.tsx';
 import { sheetPinsOf } from './player/sheetPins.tsx';
@@ -320,16 +321,23 @@ export function PlayerScreen({
   // which reports its count up (`noticesCount`); that tab keeps its last draw while hidden (SB-5), so the count is the
   // one it last drew, and 0 before the Player tab was first drawn.
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const [noticesCount, setNoticesCount] = useState(0);
+  const [drawnNotices, setDrawnNotices] = useState(0);
   // The same without the level's, which the Scene has as a tile of its own (#1689).
-  const [otherNotices, setOtherNotices] = useState(0);
+  const [drawnOthers, setDrawnOthers] = useState(0);
   const onNoticesCount = useCallback((count: number, besideLevel: number) => {
-    setNoticesCount(count);
-    setOtherNotices(besideLevel);
+    setDrawnNotices(count);
+    setDrawnOthers(besideLevel);
   }, []);
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  // The page where a character in play picks its patron (#2681), from its notice or from the Magic tab's tile.
+  const [pickingPatron, setPickingPatron] = useState(false);
   // A field whose option is off, or not for this class or kindred (cs-3), is hidden here too; its value stays saved (of-9).
   const fieldDefs = fieldsInPlay(campaignFields, fieldsOffFor(setting, character));
+  // The patron still to pick (#2681). Its notice is counted here, not by the kept tab: a pick on the Magic tab takes it
+  // off the count at once.
+  const toPick = setting && patronOffer(setting, character, fieldDefs);
+  const noticesCount = drawnNotices + (toPick ? 1 : 0);
+  const otherNotices = drawnOthers + (toPick ? 1 : 0);
   // What's ready and cast (the Magic tab) and which limited uses are spent (Traits).
   const [ownPlay, setPlay] = useState<CharacterPlay | null>(null);
   // One object per answer of the store (a character with no row reads as `readPlay(null)`), so the parts it feeds keep it.
@@ -771,6 +779,12 @@ export function PlayerScreen({
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
   // The patron's standing, read once here for the Magic tab, the pinned spells and the light ring.
+  // Picked elsewhere, or its rule switched off, with the page open: it closes, and a later offer doesn't open it again.
+  if (pickingPatron && !toPick) setPickingPatron(false);
+  const openPatronPick = () => {
+    setNoticesOpen(false);
+    setPickingPatron(true);
+  };
   const served = useServedPatron(db, character, figures.klass, setting, `${tab}:${readAgain}`);
   const lightPopUp = !lightView.ring?.open ? null : play && setting ? (
     <LightRingWithCasts
@@ -962,7 +976,7 @@ export function PlayerScreen({
     stored: storedSheet,
     // The GM's view of a player has no "!": "No light" stays among its notices (review ⚑ 6).
     // A level the player put away is gone from the sheet too, once the marks are read (#2372); its tile stays.
-    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice && (!noticing || !sceneNotices.marksRead || sceneNotices.open.some((n) => n.kind === 'level')) ? [level.notice] : [])],
+    notices: [...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice && (!noticing || !sceneNotices.marksRead || sceneNotices.open.some((n) => n.kind === 'level')) ? [level.notice] : []), ...(toPick ? [patronNotice(toPick, view ? character.name : null, openPatronPick)] : [])],
   };
 
   // The new pages' header: the Scene's own, in each page's places (99-P1, 100-P1).
@@ -1003,6 +1017,7 @@ export function PlayerScreen({
       {/* In the tab's own form: a Sheet on Player and Pack, the Scene's pop-up on Scene. */}
       {spendSheet.sheet}
       {lightRing}
+      {pickingPatron && toPick && setting && <PatronPickPage db={db} user={user} character={character} setting={setting} figures={figures} offer={toPick} name={view ? character.name : null} onChanged={sheetChanged} onClose={() => setPickingPatron(false)} />}
       {/* The player's notices (#1689): the menu under the bar's Notices, what a row or a tile opens, and a blocked tap's
           words, in the Player tab's form wherever they open, as the light ring. */}
       {noticing && (
@@ -1089,7 +1104,7 @@ export function PlayerScreen({
           <KeptTab shown={current === 'magic'}>
             {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
             {tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} served={served} />}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} served={served} patronToPick={toPick && { words: pickWords(toPick), icon: toPick.icon, onOpen: openPatronPick }} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (

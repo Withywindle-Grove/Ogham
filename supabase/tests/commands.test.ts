@@ -13,6 +13,7 @@ import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
+import { patronPickOf, pickPatron, undoPickPatron } from '../../src/modules/characters/patronPick.ts';
 import { toPartyXpLine } from '../../src/modules/characters/partyXp.ts';
 import { toMentor, toTraining } from '../../src/modules/characters/levelUpData.ts';
 import { toClock, toExpedition, toSession } from '../../src/modules/expedition/play.ts';
@@ -68,7 +69,9 @@ async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
       const input = { campaignId, authorUserId: main.actorUserId };
       const undone = runId
         ? await runCommand(registry, db, user, undoActivity, { ...input, runId })
-        : await runCommand(registry, db, user, undoChange, { ...input, eventId: main.id });
+        : patronPickOf(entry)
+          ? await runCommand(registry, db, user, undoPickPatron, { ...input, characterId: patronPickOf(entry)! })
+          : await runCommand(registry, db, user, undoChange, { ...input, eventId: main.id });
       if (!undone.ok) refused.push(`${line}, ${main.type}: ${undone.message}`);
       // The Undo's own request: a death's names itself.
       else requests.push(...must(await world.admin.from('events').select('request_id').eq('reverts_event_id', main.id)).flatMap((e) => (e.request_id ? [e.request_id as string] : [])));
@@ -208,6 +211,20 @@ beforeAll(async () => {
           .single(),
       );
       return toCharacterRef(row);
+    },
+    async freshPatronlessCharacter(picked = false) {
+      const packs = must(await world.admin.from('packs').select('id').eq('campaign_id', world.campaignId));
+      const packId = packs[0]?.id ?? must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: world.campaignId, name: 'Homebrew', kind: 'homebrew' }).select().single()).id;
+      if (packs.length === 0) must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: packId, priority: 100 }).select());
+      const circle = { id: 'circle-ombrey', name: 'Circle Ombrey', followers: { classes: ['lantern-warden'] } };
+      if (must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', circle.id)).length === 0)
+        must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'patron', pack_entry_id: circle.id, name: circle.name, data: circle }).select());
+      const character = await this.freshClassedCharacter('playerA');
+      if (picked) {
+        const done = await runCommand(registry, world.playerA.db as unknown as Db, users.playerA, pickPatron, { character, patronId: circle.id, garb: [] });
+        if (!done.ok) throw new Error(done.message);
+      }
+      return character;
     },
     async freshTraining() {
       const character = await this.freshClassedCharacter('playerA');

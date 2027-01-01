@@ -9279,6 +9279,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      pick_patron: {
+        Args: {
+          actor: string
+          campaign: string
+          garb?: string[]
+          patron: string
+        }
+        Returns: undefined
+      }
       picture_eye: {
         Args: {
           campaign: string
@@ -14218,6 +14227,10 @@ export type Database = {
         }
       }
       undo_find: { Args: { event_id: string }; Returns: undefined }
+      undo_pick_patron: {
+        Args: { actor: string; campaign: string }
+        Returns: undefined
+      }
       undo_request: { Args: { event_id: string }; Returns: undefined }
       undo_request_said: { Args: { event_id: string }; Returns: Json }
       unmark_mentor: {

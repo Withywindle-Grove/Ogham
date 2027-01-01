@@ -147,6 +147,7 @@ import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
 import { disarmTrap, loadTrapAlerts, rearmTrap, springTrap } from '../../src/modules/expedition/trapState.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel, showMentor } from '../../src/modules/characters/levelUpData.ts';
+import { pickPatron, undoPickPatron } from '../../src/modules/characters/patronPick.ts';
 import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
 import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
@@ -819,7 +820,7 @@ async function runGarb(): Promise<Outcome> {
   const garbPack = await attachOwn(
     ownPack('Canary Fen Patrons', '1', {
       classes: [{ id: 'hedge-caster', name: 'Hedge caster', progression: [{ level: 1, spellSlots: [1] }, { level: 4, spellSlots: [2, 1] }] }],
-      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle', 'canary-old-hood'] }] }],
+      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', followers: { classes: ['hedge-caster'] }, holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle', 'canary-old-hood'] }] }],
       items: [
         { id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false },
         { id: 'canary-hood', name: `${name} hood`, category: 'trinket', description, forSale: false, startsUnidentified: true, replaces: ['canary-old-hood'] },
@@ -853,7 +854,27 @@ async function runGarb(): Promise<Outcome> {
   )[0]!.id as string;
   const undone = await as(world.playerB, undoChange, { campaignId: world.campaignId, eventId: taken, authorUserId: world.playerB.id }, crypto.randomUUID());
   const refused = 'The garb has been used since. Put it back first.';
-  return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
+  // The same of a patron picked in play (#2681): its garb, the unidentified hood by its old id too, hidden charges on the
+  // mantle, and the player's Undo refused.
+  const fen = must(
+    await world.admin
+      .from('actors')
+      .insert({
+        campaign_id: world.campaignId, kind: 'pc', name: 'Fenny', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 4,
+        classes: [{ classRef: 'hedge-caster', level: 4, xp: 5000 }], hp_max: 8, hp_current: 8, creation: {},
+      })
+      .select('id')
+      .single(),
+  ).id as string;
+  const hood = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'canary-hood').single()).id as string;
+  const ref: CharacterRef = { id: fen, campaignId: world.campaignId, ownerType: 'user', ownerUserId: world.playerB.id, approval: 'approved', archived: false };
+  await did(world.playerB, pickPatron, { character: ref, patronId: 'heron-mother', garb: [mantle, hood] });
+  const held = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', fen).eq('library_entry_id', mantle).single()).id as string;
+  must(await world.gm.db.from('inventory_line_secrets').insert({ id: held, campaign_id: world.campaignId, charges_total: CHARGES, spent: false }).select('id'));
+  const back = await as(world.playerB, undoPickPatron, { campaignId: world.campaignId, characterId: fen, authorUserId: world.playerB.id }, crypto.randomUUID());
+  const level = undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`;
+  const pick = back.ok ? 'undo of the pick: it was not refused' : back.message === "The garb has been used since, so this can't be undone." ? null : `undo of the pick: ${back.message}`;
+  return own(OWN.garb, 'level garb > hidden charges > undo refused; pick in play > garb > hidden charges > undo refused', level ?? pick);
 }
 
 /**
