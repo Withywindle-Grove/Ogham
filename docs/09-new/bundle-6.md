@@ -2,3 +2,4 @@
 - 2027-01-01 — [items] The rules browser leaves out a class's, a kindred's and an ability's `attacks` as it leaves out `bonuses` (#2601) — technical (Claude): the ability's own words say them, and the raw list read as code.
 - 2027-01-01 — [expedition] In the stand-in, a camp's morning gives nothing to one who stays in town, as in the database (#2777, #2245) — technical (Claude).
 - 2027-01-01 — [testing] The type of what a setting fills in moved to `src/app/settingFilled.ts` — technical (Claude): the joins made `fromSetting.ts` two lines too long (cs-10).
+- 2027-01-01 — [testing] `DownRule.test.tsx` keeps both repairs of #2729: it waits until the request has arrived, and it taps with `fireEvent`, because the page's next read can take the button away before `user.click` ends — technical (Claude): with PR 2795's version alone the test failed each time on the joined code.

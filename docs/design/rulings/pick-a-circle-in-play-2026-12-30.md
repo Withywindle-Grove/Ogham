@@ -13,7 +13,7 @@ Page 123, `docs/design/mockups/december/123-pick-a-circle-in-play.html`, draws i
 |---|---|---|
 | pcp-1 | It is for every class that creation asks for a patron, not for druids only. It shows only while the optional rule is on and the character has none. | Claude; Francis approved the drawing |
 | pcp-2 | The player is told in Notices and by a tile on the Magic tab. Both stay until the pick. Nothing stops play. | Claude; Francis approved the drawing |
-| pcp-3 | The player picks, or the GM for them. The GM is not asked: the GM turned the rule on, and the Log says the pick. | Claude; Francis approved the drawing |
+| pcp-3 | The player picks, or the GM for them. The GM is not asked: the GM turned the rule on, and the Log says the pick. That holds too for a patron that needs the GM's yes in creation. | Claude; Francis approved the drawing, and the second sentence on 1 Jan 2027, 17:19 UTC ("Approved") |
 | pcp-4 | The choices are those of creation. One that does not take the character's alignment has no Pick. | Claude; Francis approved the drawing |
 | pcp-5 | The garb comes free, as at creation, with each tier that the character has reached. | Claude; Francis approved the drawing |
 | pcp-6 | A ready spell that the circle replaces stays ready until the next rest. The new spell can be chosen at that rest. | Claude; Francis approved the drawing |
