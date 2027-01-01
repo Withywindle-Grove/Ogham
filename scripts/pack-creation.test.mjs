@@ -242,6 +242,11 @@ describe('language rolls, who may learn, and an overlay’s list (cs-6)', () => 
       });
     expect(creationNotes(withList({ roll: { die: 'd6', min: 2, max: 3 }, learnableBy: ['fae'] }))).toEqual([]);
     expect(creationNotes(withList({ learnableBy: { types: [], soft: true } }))).toEqual([]);
+    // #2659: the named kinds alone, with the GM's leave; never both marks, and never with no kind named.
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: true } }))).toEqual([]);
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: true, soft: true } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
+    expect(creationNotes(withList({ learnableBy: { types: ['fae'], leave: 'yes' } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
+    expect(creationNotes(withList({ learnableBy: { types: [], leave: true } }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy names no creature type/)]);
     expect(creationNotes(withList({ roll: { die: 'd6', min: 3, max: 2 } }))).toEqual([expect.stringMatching(/"moth-hum": roll should be \{ die: "d6", min, max \}/)]);
     expect(creationNotes(withList({ learnableBy: 'fae' }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy should be a list of creature types/)]);
     expect(creationNotes(withList({ learnableBy: [] }))).toEqual([expect.stringMatching(/"moth-hum": learnableBy names no creature type, so it limits nothing/)]);
@@ -397,6 +402,23 @@ describe('pack:check on the bonuses', () => {
     for (const wrong of ['Cannot read', { toLevel: 1 }, { value: 'Cannot read', toLevel: 0 }, { value: 'Cannot read', toLevel: '1' }]) {
       expect(notesOf(wrong)).toEqual([expect.stringMatching(/^classes: "c": literacy should be/)]);
     }
+  });
+
+  // Purpose (#2636): the two rolls for hit points are read only as `true` on a race's ability; anything else is named.
+  it('names a hitPointsTwice the app does not read', () => {
+    const ability = (hitPointsTwice) => [{ name: 'Marsh-born', note: 'Roll each hit die twice.', hitPointsTwice }];
+    const notes = creationNotes({
+      races: [{ id: 'moss-kin', name: 'Moss kin', abilities: ability(true) }, { id: 'reed-kin', name: 'Reed kin', abilities: ability(2) }],
+      classes: [{ id: 'eel-cantor', name: 'Eel Cantor', abilities: ability(true) }],
+    }).filter((n) => /hitPointsTwice/.test(n));
+    const inside = creationNotes({
+      races: [
+        { id: 'fen-kin', name: 'Fen kin', byOption: { 'fen-kin-gifts=on': { abilities: ability('yes') } } },
+        { id: 'mud-kin', name: 'Mud kin', optionalAbilities: { whenOption: 'fen-kin-gifts=on', abilities: ability('yes') } },
+      ],
+    }).filter((n) => /hitPointsTwice/.test(n));
+    expect(inside).toEqual([expect.stringMatching(/^races: "fen-kin", "Marsh-born"/), expect.stringMatching(/^races: "mud-kin", "Marsh-born"/)]);
+    expect(notes).toEqual([expect.stringMatching(/^races: "reed-kin", "Marsh-born"/), expect.stringMatching(/^classes: "eel-cantor", "Marsh-born"/)]);
   });
 
   // Purpose (pp-23): a kindred's or a trait-list entry's xpBonus or retainerLoyaltyBonus that is not a whole number is

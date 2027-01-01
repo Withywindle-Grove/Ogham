@@ -178,7 +178,7 @@ async function walk(user: User, klass: string): Promise<string[]> {
       // Next said what it needs: Decide later where it's offered, else this walk can't go on.
       const later = screen.queryByRole('button', { name: /Decide later|Skip/ });
       if (!later) throw new Error(`Stuck on ${was}: ${screen.getByRole('status', { name: 'Step status' }).textContent}`);
-      // The pop-up from Next takes the next tap: close it first.
+      // Escape closes the pop-up from Next.
       await closeTip(user);
       await user.click(later);
     }

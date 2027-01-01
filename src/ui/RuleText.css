@@ -11,6 +11,7 @@
 .rule-text__p,
 .rule-text__list {
   margin: 0;
+  white-space: pre-line;
   font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
   overflow-wrap: anywhere;
@@ -82,6 +83,11 @@
   color: var(--muted);
 }
 
+/* The source under the whole rule in its pop-up (RuleBook, #2463). */
+.rule-text__source--below {
+  margin-top: var(--space-3);
+}
+
 .rule-text__table-wrap {
   overflow-x: auto;
 }
@@ -121,6 +127,20 @@
 
 .rule-text__table thead th {
   border-block-end: var(--line-selected) solid var(--ink);
+}
+
+/* No line under the last row (look.md, Line between rows; #2530). */
+.rule-text__table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.rule-text__table td {
+  white-space: pre-line;
+}
+
+/* The row of the character's own level (#2530), bold as the book table's (`.book-table__marked`). */
+.rule-text__own td {
+  font-weight: var(--weight-heading);
 }
 
 /* A trait's note in blocks inside an entry in the book format (tfb-5; `EntryPanel`'s `BookBody`): the gap a book

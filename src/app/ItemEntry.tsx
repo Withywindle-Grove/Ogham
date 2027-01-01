@@ -45,6 +45,7 @@ export function ItemEntry({
   extra,
   links,
   rulesSets = [],
+  acStyle = null,
 }: {
   item: ItemLike;
   damageRule?: DamageRule | null;
@@ -68,9 +69,11 @@ export function ItemEntry({
   links?: LinkDetails | null;
   /** The setting's rules sets, lowest first: the qualities' words, the category's word, the coins (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036); a list with no armour leaves it out. */
+  acStyle?: string | null;
 }) {
   const price = onPick && !picked && cost ? cost : undefined;
-  const fields = itemFields(item, { damageRule, rulesSets, ...(cost !== undefined ? { cost } : {}) });
+  const fields = itemFields(item, { damageRule, rulesSets, acStyle, ...(cost !== undefined ? { cost } : {}) });
   const parts = price ? { ...fields, figures: fields.figures.filter((line) => line.value !== price) } : fields;
   // The item's own description reads in italic, its notes after it upright (frames 72-B4, B5).
   const described = [item.data.description, item.data.blurb].some((d) => typeof d === 'string' && d.trim() !== '') ? 1 : 0;

@@ -8,6 +8,7 @@ import { itemFields } from '../modules/library/itemFields.ts';
 import { PriceButton } from '../ui/PriceButton.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
 import { WarningLine } from '../ui/parts.tsx';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { itemKindIcon } from './itemKindIcon.ts';
 import { LinkedNote } from './LinkedNote.tsx';
@@ -66,7 +67,7 @@ export function ShopThing({ row, iconOf = row.item, setting, more = [], places, 
 }) {
   // The price stands on the button or beside the stock, so the book's own cost is left out.
   const item = row.item;
-  const fields = item && itemFields(item, { rulesSets: setting?.rulesSets ?? [], cost: '' });
+  const fields = item && itemFields(item, { rulesSets: setting?.rulesSets ?? [], acStyle: setting && acStyleOf(setting), cost: '' });
   // The name stands in the title: a line that only says it again is left out.
   const lines = fields?.lines.filter((line) => line.value !== row.name) ?? [];
   const data = iconOf?.data ?? {};

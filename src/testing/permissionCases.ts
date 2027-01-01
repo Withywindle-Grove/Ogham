@@ -197,12 +197,16 @@ import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type Pu
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 import { setSpellList } from '../modules/characters/spellListSet.ts';
+import { pickPatron, undoPickPatron } from '../modules/characters/patronPick.ts';
 
 /** A growth rolled for an earlier level (#2569): any character has one to roll at level 1 while its details hold none. */
 const mossGrowth: EarlierPicks = { growth: ['Reeds behind the ears'], words: ['Moss growth: Reeds behind the ears'] };
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
 const redoChoice: RedoChoice = { classRef: 'lantern-warden', raceRef: null, method: null, rolled: { GRT: 9, WIT: 12 }, scores: { GRT: 9, WIT: 12 } };
+
+/** The Undo of Player A's own pick of a patron (#2681). */
+const undoOfPick = (w: { campaignId: string }, character: CharacterRef) => ({ campaignId: w.campaignId, characterId: character.id, authorUserId: character.ownerUserId });
 
 /** An invented class's two spell lists, and the one picked (#2575). */
 const listChoice = { list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] };
@@ -391,6 +395,8 @@ export interface CaseWorld {
   freshPartyXpLine(campaignId: string): Promise<PartyXpLine>;
   /** A new approved character of this player's in play, with one class at level 1 (the level-up loop, LU7). */
   freshClassedCharacter(owner: 'playerA' | 'playerB'): Promise<CharacterRef>;
+  /** As `freshClassedCharacter`, Player A's, its class offered the patron "circle-ombrey" (#2681); `picked`: by Player A already. */
+  freshPatronlessCharacter(picked?: boolean): Promise<CharacterRef>;
   /** A training Player A just asked for a fresh classed character of theirs (alone, free, 2 weeks), waiting (LU7). */
   freshTraining(): Promise<Training>;
   /** A person (a fresh character of the campaign) the GM just marked a mentor, shown to players if asked (LU7). */
@@ -2565,6 +2571,16 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't set a spell list", 'outsider', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), ...listChoice }), false),
   rule("the GM can't set the spell list of a character that waits for approval", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), ...listChoice }), false),
   rule("the GM can't set the spell list of an archived character", 'gm', setSpellList, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), ...listChoice }), false),
+
+  // A patron picked by a character in play, when its rule went on later (#2681, pcp-3): its player, or the GM for them.
+  rule('a player picks the patron their own character in play was never asked for', 'playerA', pickPatron, async (w) => ({ character: await w.freshPatronlessCharacter(), patronId: 'circle-ombrey', garb: [] }), true),
+  rule('the GM picks it for the character', 'gm', pickPatron, async (w) => ({ character: await w.freshPatronlessCharacter(), patronId: 'circle-ombrey', garb: [] }), true),
+  rule("another player can't pick a patron for someone's character", 'playerB', pickPatron, async (w) => ({ character: await w.freshPatronlessCharacter(), patronId: 'circle-ombrey', garb: [] }), false),
+  rule("an outsider can't pick a patron", 'outsider', pickPatron, async (w) => ({ character: await w.freshPatronlessCharacter(), patronId: 'circle-ombrey', garb: [] }), false),
+  rule('a player undoes their own pick of a patron', 'playerA', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), true),
+  rule("the GM undoes a player's pick of a patron", 'gm', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), true),
+  rule("another player can't undo a pick of a patron", 'playerB', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), false),
+  rule("an outsider can't undo a pick of a patron", 'outsider', undoPickPatron, async (w) => undoOfPick(w, await w.freshPatronlessCharacter(true)), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),

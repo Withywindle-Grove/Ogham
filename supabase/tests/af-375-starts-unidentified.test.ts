@@ -194,7 +194,7 @@ describe('#375: an item that starts unidentified by itself', () => {
   });
 
   // Purpose: a patch that targets items through a category follows each item's own value (private.is_masked): through
-  // the lens's plain category it is the GM's; through the whistle's unidentified category it reaches players; and a
+  // the lens's plain category it is the GM's, as no identified item of it is known (#461); through the whistle's unidentified category it reaches players; and a
   // patch that changes an item's startsUnidentified is the GM's alone.
   it('a patch through a category follows the item’s own value; a patch on startsUnidentified is the GM’s', async () => {
     must(
@@ -231,7 +231,8 @@ describe('#375: an item that starts unidentified by itself', () => {
   // Purpose (#453; #375 ⚑ 2, ruled at sitting C of adventure-format, 2026-12-03; hard rule 5): a cursed item in a
   // plain category, targeted by a patch through that category, follows the item's own hidden state: the patch changes
   // what the brooch's face hides, so it is the GM's alone, as a patch by the brooch's id already is. The same for the
-  // awl, which a negative magic bonus hides.
+  // awl, which a negative magic bonus hides. (No identified item of either category is known, so the patch has no item to
+  // be read for: #461, patches-1788-left-over.test.ts.)
   it('as a player, not allowed: a patch through the plain category of a cursed item is the GM’s', async () => {
     must(
       await world.admin

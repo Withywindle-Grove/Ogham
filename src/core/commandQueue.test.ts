@@ -345,6 +345,25 @@ describe('runCommand with a tap shown at once (seam 2)', () => {
     d.stop();
   });
 
+  it('gives a take that waited for its version the whole limit for its save', async () => {
+    // Purpose: #2713: a move queued behind another waits for a read of the line's version. However slow that read is, the
+    // move is not "Not saved" while the database can still save it, and its request is cancelled only at its own limit.
+    const d = await device<Record<string, number>>('scene', { lamp: 3 });
+    void d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    const second = d.run(take, { campaignId: CAMPAIGN, lineId: 'lamp', version: 3 });
+    await d.calls[0]!.answer({ data: { id: 'lamp-copy', version: 1 }, error: null });
+    d.tick(2);
+    vi.advanceTimersByTime(TAP_LIMIT - 1000);
+    await d.read.answer(1, { value: { lamp: 4, 'lamp-copy': 1 }, tick: 2 });
+    expect(d.calls.map((c) => c.args.seen)).toEqual([3, 4]);
+    vi.advanceTimersByTime(TAP_LIMIT - 1000);
+    await flush();
+    expect(d.calls[1]!.signal?.aborted).toBe(false);
+    await d.calls[1]!.answer({ data: { id: 'lamp-copy-2', version: 1 }, error: null });
+    await expect(second).resolves.toMatchObject({ ok: true });
+    d.stop();
+  });
+
   it("sends a take after the store was cleared and made again with its own copy's version, at once", async () => {
     // Purpose: after a sign-out and sign-in, a move never waits on the old store's count of reads.
     const d = await device<Record<string, number>>('scene', { lamp: 3 });
