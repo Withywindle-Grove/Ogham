@@ -18,6 +18,7 @@ import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { TEST_UNITS, travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog, useLogChanged } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
@@ -41,8 +42,16 @@ const MARSH = 'Marsh things';
 const HILLS = 'Hill things';
 const TARN = 'Tarn things';
 
+/** A bog's table, with the party's ground there, and a crag's: what the check adds where its chance goes by terrain. */
+const BOG = 'Bog ground';
+const CRAG = 'Crag ground';
+const GROUND = {
+  mode: { terrain: [{ id: 'bog', name: 'Bog', wanderChance: [1], encounterTableId: 'bog-ground' }, { id: 'crag', name: 'Crag', wanderChance: [1, 2, 3], encounterTableId: 'crag-ground' }] },
+  check: { byTerrain: true, terrainChance: 'wanderChance' },
+};
+
 /** The party in a marsh hex; Lurkers are checked each turn, and a hit rolls the region's table. */
-async function table() {
+async function table(ground: Partial<typeof GROUND> = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.addCharacter(campaign, 'Wren', { ownerId: gm });
@@ -59,16 +68,17 @@ async function table() {
           name: 'Creeping',
           step: { value: 1, unit: 'turn' },
           procedure: [{ id: 'lurk', name: 'Lurkers', icon: 'monster', kind: 'check', checkId: 'lurk' }],
-          checks: [{ id: 'lurk', name: 'Lurkers', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } }],
+          checks: [{ id: 'lurk', name: 'Lurkers', every: { value: 1, unit: 'turn' }, chance: { die: 'd6', on: [1] }, onHit: { regionTables: true }, ...ground.check }],
           movement: {},
+          ...ground.mode,
         },
       ],
     },
   });
-  for (const [id, name] of [['marsh-things', MARSH], ['hill-things', HILLS], ['tarn-things', TARN]] as const) entry('table', id, name, { die: 'd6', rows: [{ min: 1, max: 6, result: 'Bog lurkers' }] });
-  const at = (id: string, name: string, hex: string, encounterCheck: Record<string, unknown>) => entry('location', id, name, { type: 'location', key: hex, hex, encounterCheck });
-  at('reeds', 'Reed hex', '0101', { tableRef: 'fen:marsh-things' });
-  at('ridge', 'Ridge hex', '0102', { tableRef: 'fen:hill-things' });
+  for (const [id, name] of [['marsh-things', MARSH], ['hill-things', HILLS], ['tarn-things', TARN], ['bog-ground', BOG], ['crag-ground', CRAG]] as const) entry('table', id, name, { die: 'd6', rows: [{ min: 1, max: 6, result: 'Bog lurkers' }] });
+  const at = (id: string, name: string, hex: string, encounterCheck: Record<string, unknown>, terrain?: string) => entry('location', id, name, { type: 'location', key: hex, hex, encounterCheck, ...(terrain ? { terrain } : {}) });
+  at('reeds', 'Reed hex', '0101', { tableRef: 'fen:marsh-things' }, 'bog');
+  at('ridge', 'Ridge hex', '0102', { tableRef: 'fen:hill-things' }, 'crag');
   at('shore', 'Shore hex', '0103', { tableRef: 'fen:tarn-things', alsoTableRefs: ['fen:hill-things'] });
   at('waste', 'Waste hex', '0104', { tableRef: 'fen:waste-things' });
   entry('location', 'hut', 'The Reed Hut', { type: 'location', parentId: 'reeds' });
@@ -83,6 +93,10 @@ async function table() {
     players_name: '', region_id: 'marsh', terrain_id: null, safety: null, town: {}, created_at: '2026-11-14T00:00:00Z', updated_at: '2026-11-14T00:00:00Z',
   });
   world.tables.group_places.push({ id: 'visit-reeds', campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: 'place-reeds', shown: true, created_at: new Date(Date.now() - 60000).toISOString(), undone: false, moved_on: false });
+  world.tables.travel_groups.push({
+    id: 'travel-reeds', campaign_id: campaign, expedition_id: expedition, group_number: 1, day: 0, total: 12, gm_per_day: null, pace: 'foot', spent: 0, forced: 0, terrain_id: 'bog', route_id: null,
+    pending_owed: null, pending_place_name: null, pending_place_id: null, pending_terrain_id: null, pending_route_id: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-14T00:00:00Z',
+  });
   return { campaign, expedition, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
 }
 type Table = Awaited<ReturnType<typeof table>>;
@@ -104,10 +118,23 @@ function Travel({ t }: { t: Table }) {
   );
 }
 
+/** The party at the ridge with no time passed, as the place page sets it down. */
+async function setDownAtRidge(t: Table): Promise<boolean> {
+  world.tables.places.push({ ...world.tables.places.find((p) => p.id === 'place-reeds')!, id: 'place-ridge', name: 'Ridge hex', pack_entry_id: 'ridge', region_id: 'hills' });
+  const { error } = await world.db.rpc('set_group_place_at', { campaign: t.campaign, group_no: 1, place: 'place-ridge' });
+  return !error;
+}
+
 function Relocate({ t }: { t: Table }) {
+  const changed = useLogChanged();
+  const setDown = async () => {
+    const down = await setDownAtRidge(t);
+    changed();
+    return down;
+  };
   const relocate = useRelocate({
     db: db(), reading: RIDGE, words: 'Relocate party', split: false, refused: () => false, mode: 'dungeon', units: TEST_UNITS, places: [], chain: [],
-    readWays: () => loadMoveOn(db(), t.campaign, t.expedition), explain: () => undefined, setDown: async () => true, mark: async () => null,
+    readWays: () => loadMoveOn(db(), t.campaign, t.expedition), explain: () => undefined, setDown, mark: async () => null,
   });
   return (
     <>
@@ -122,11 +149,13 @@ function Relocate({ t }: { t: Table }) {
 function draw(t: Table): UserEvent {
   render(
     <ToastHost>
-      <SceneMoveProvider>
-        <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
-        <Travel t={t} />
-        <Relocate t={t} />
-      </SceneMoveProvider>
+      <CampaignLog db={db()} user={t.user} campaignId={t.campaign}>
+        <SceneMoveProvider>
+          <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+          <Travel t={t} />
+          <Relocate t={t} />
+        </SceneMoveProvider>
+      </CampaignLog>
     </ToastHost>,
   );
   return userEvent.setup();
@@ -207,6 +236,39 @@ describe('An encounter check raised by a move into another hex (#2805)', () => {
     await travelTo(user, '0102. Ridge hex');
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
     await waitFor(() => expect(moves()).toBe(0));
+    expect(await regionTablesOn(user, 'Lurkers, now')).toEqual([MARSH]);
+  }, 30000);
+
+  // Purpose: the terrain's own table follows the hex too, for both checks: never the ground the party left.
+  it.each(['Lurkers, now', 'Lurkers'])('offers the table of the entered hex’s terrain: %s', async (check) => {
+    const user = draw(await table(GROUND));
+    await travelTo(user, '0102. Ridge hex');
+    await user.click(await screen.findByRole('button', { name: `Hit, ${check}` }));
+    const list = within(await screen.findByRole('dialog', { name: `${check}, Hit` }));
+    expect(list.getByRole('button', { name: new RegExp(`^${CRAG}, likely`) })).toBeTruthy();
+    expect(list.queryByRole('button', { name: new RegExp(`^${BOG}, likely`) })).toBeNull();
+  }, 30000);
+
+  // Purpose: a move with no time raises nothing, so the waiting checks stay; the next turn raises the turn's own again,
+  // where the party is now. The check the GM put there by hand is raised by nothing and keeps its table.
+  it('after a Relocate with 0 turns, a turn’s check raised again takes the new hex’s table; the GM’s own stays', async () => {
+    const t = await table();
+    const user = draw(t);
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await screen.findByRole('button', { name: 'Hit, Lurkers' });
+    await user.click(screen.getByRole('button', { name: 'Ask' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Turns of travel' }));
+    await user.click(sheet.getByRole('button', { name: 'Less turns of travel' }));
+    await user.click(sheet.getByRole('button', { name: 'Relocate party' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Turns of travel' })).toBeNull());
+    expect(await regionTablesOn(user, 'Lurkers')).toEqual([MARSH]);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(Number(world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!.seconds)).toBe(1200));
+    await waitFor(async () => expect(await regionTablesOn(user, 'Lurkers')).toEqual([HILLS]));
+    await user.keyboard('{Escape}');
     expect(await regionTablesOn(user, 'Lurkers, now')).toEqual([MARSH]);
   }, 30000);
 });

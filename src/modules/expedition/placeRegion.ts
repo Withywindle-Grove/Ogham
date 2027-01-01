@@ -71,11 +71,13 @@ export function alsoTablesOf(data: Record<string, unknown> | undefined): string[
 export interface HexTables {
   region: string;
   alsoRegionTables: string[];
+  /** Its terrain, which brings its own table and the chance; null when the hex names none. */
+  terrainId: string | null;
 }
 
-/** The tables of a hex, from its entry in the pack (#2805). */
+/** The tables of a hex, and the terrain its odds come from, from its entry in the pack (#2805). */
 export function hexTablesOf(hex: { packId: string; data: Record<string, unknown> }, regionalTables: Record<string, unknown> | undefined): HexTables {
-  return { region: regionOfPlace(hex.data, regionalTables, hex.packId), alsoRegionTables: alsoTablesOf(hex.data) };
+  return { region: regionOfPlace(hex.data, regionalTables, hex.packId), alsoRegionTables: alsoTablesOf(hex.data), terrainId: text(hex.data.terrain) || null };
 }
 
 /**

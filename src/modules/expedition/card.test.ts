@@ -222,7 +222,7 @@ describe('a waiting check that moves into other hexes raise again (#2805)', () =
   };
   const tableOn = (card: readonly CardLine[]) => card.map((l) => [l.count, l.check!.hit.regionTable]);
 
-  // Purpose: each Undo gives back what the line held just before that move, also when no step brought the line.
+  // Purpose: each Undo gives back what the line held just before that move, also when no step brought it.
   it('takes each hex’s table, and each Undo gives the one before it back', () => {
     const [hills, tarn] = [raised('hills', true), raised('tarn', true)];
     const first = stepOnCard([raised('marsh', false)], [hills]);
@@ -233,12 +233,32 @@ describe('a waiting check that moves into other hexes raise again (#2805)', () =
     expect(stepsOffCard(stepOnCard([], [hills]), [hills])).toEqual([]);
   });
 
-  // Purpose: a step that enters no other hex only counts the line up.
-  it('keeps its table when the step entered no hex', () => {
-    const again = raised('marsh', false);
-    const card = stepOnCard([raised('hills', true)], [again]);
+  // Purpose: after a move with no time, a turn raises the check again in another region; the line is that region's.
+  it('takes the table of the region the party stands in when a turn raises it again', () => {
+    const turn = raised('hills', false);
+    const card = stepOnCard([raised('marsh', false)], [turn]);
     expect(tableOn(card)).toEqual([[2, 'hills']]);
-    expect(tableOn(stepsOffCard(card, [again]))).toEqual([[1, 'hills']]);
+    expect(tableOn(stepsOffCard(card, [turn]))).toEqual([[1, 'marsh']]);
+  });
+
+  // Purpose: a turn in the same hex only counts the line up, and what nothing raised again stays as it is.
+  it('keeps its tables and chance in the same region, and a line that nothing raised stays', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
+    const byHand = { ...raised('marsh', false), key: 'now:lurk' };
+    const card = stepOnCard([entered, byHand], [raised('hills', false)]);
+    expect(card.find((l) => l.key === entered.key)).toMatchObject({ count: 2, check: { chance: { on: [1, 2, 3] } } });
+    expect(card.find((l) => l.key === 'now:lurk')).toEqual(byHand);
+  });
+
+  // Purpose: the chance goes with the table; the GM's modifiers by hand, made before the move or after it, stay counted.
+  it('takes the chance too, and keeps the GM’s modifiers by hand through the move and its Undo', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
+    const chanceOn = (card: readonly CardLine[]) => [card[0]!.check!.chance!.on, card[0]!.check!.modifiers.map((m) => m.label)];
+    const moved = stepOnCard([addHandModifier(raised('marsh', false), 'Torches', 1)], [entered]);
+    expect(chanceOn(moved)).toEqual([[1, 2, 3, 4], ['Torches']]);
+    const louder = [addHandModifier(moved[0]!, 'Shouting', 1)];
+    expect(chanceOn(louder)).toEqual([[1, 2, 3, 4, 5], ['Torches', 'Shouting']]);
+    expect(chanceOn(stepsOffCard(louder, [entered]))).toEqual([[1, 2, 3], ['Torches', 'Shouting']]);
   });
 });
 

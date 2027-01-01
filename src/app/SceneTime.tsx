@@ -2085,7 +2085,7 @@ function SceneTimeNow({
         makes = { entry, regionalTables: regionalTablesOfRulesSets(setting) };
       }
       const place = placeId ? placeByLink(campaign.id, placeId, request.to) : null;
-      // The checks of a move into another hex use the entered hex's table (#2805), one that falls due on the way too.
+      // The checks of a move into another hex use the entered hex's tables and chance (#2805), one that falls due on the way too.
       const hexTables = request.hex ? hexTablesOf(request.hex, regionalTablesOfRulesSets(setting)) : null;
       const moveOn = { placeId, makes, place, turns: time.turns, way: request.way, throughCheck: request.throughCheck ?? null, intoNone: request.intoNone === true, hexTables, method: request.method ?? null, opens: request.opens ?? null, ask: request.ask ?? null, line: moveToastLine(request) };
       return withSeason((engine) => advanceBy(enteringHex(engine, hexTables), { value: time.turns, unit: 'turn' }), `Moved to ${request.to.name}`, { moveOn }, shown, request.after);

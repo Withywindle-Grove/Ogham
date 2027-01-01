@@ -47,7 +47,7 @@ export interface MoveOnStep {
   throughCheck: Check | null;
   /** The place it goes into has its "none" in force (dg-4). */
   intoNone: boolean;
-  /** The tables of the hex it enters (#2805), which `summary` was worked out with too; null: it enters no other hex. */
+  /** The tables and the terrain of the hex it enters (#2805), which `summary` was worked out with too; null: it enters no other hex. */
   hexTables: HexTables | null;
   method: MethodChange | null;
   /** The lock the GM let them through (EB8), with the toast's sentence. */
