@@ -4,7 +4,7 @@
 import { blocksOfRead, tablesOf, type RuleBlock } from '../expedition/placeRules.ts';
 import { sourcePlace } from './describe.ts';
 import { plainRuleBlocks } from './plainRuleText.ts';
-import { readRuleText, ruleTextWords } from './ruleText.ts';
+import { readRuleText } from './ruleText.ts';
 import type { SourceTitles } from './sourceTitles.ts';
 import { entryByRef, type ResolvedEntry } from './stack.ts';
 
@@ -36,6 +36,3 @@ export function lightRuleOf(
   const place = (from: unknown) => sourcePlace(from, pack?.shortName ?? '', () => undefined, undefined, pack?.sourceTitles ?? {});
   return { name: entry.name, blocks, source: blocks.some((b) => b.kind === 'source') ? null : (place(source) ?? place(entry.data.source)) };
 }
-
-/** A light type's rule in one run of words, for the Scene's line "The rule.": its `notes` as written, else its `rule` as plain words. */
-export const lightRuleWords = (data: Record<string, unknown>): string => notesOf(data) || ruleTextWords(readRuleText(ruleOf(data).text).value);

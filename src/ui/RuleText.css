@@ -82,6 +82,11 @@
   color: var(--muted);
 }
 
+/* The source under the whole rule in its pop-up (RuleBook, #2463). */
+.rule-text__source--below {
+  margin-top: var(--space-3);
+}
+
 .rule-text__table-wrap {
   overflow-x: auto;
 }

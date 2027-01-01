@@ -29,7 +29,7 @@ import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { carriesUnreadWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { forgetPackPlaces,loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';

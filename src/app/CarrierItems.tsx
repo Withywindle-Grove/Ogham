@@ -383,7 +383,8 @@ export function CarrierItems({
           categorySingular={singularOf(line.category)}
           rulesSets={setting?.rulesSets ?? []}
           acStyle={setting && acStyleOf(setting)}
-          lightRule={lightRuleOf(setting?.all, packs, line.details.lightTypeId)}
+          // A player's unidentified light tells nothing of its kind, so it has no book until it is identified (hard rule 5).
+          lightRule={line.identified === false && !isGm(user, campaign.id) ? null : lightRuleOf(setting?.all, packs, line.details.lightTypeId)}
           problem={problems.get(line.id) ?? null}
           castingNote={castingNotes.get(line.id) ?? null}
           blockedEquip={offReason ?? (equipContext ? (equipBlocks(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null)[0] ?? null) : null)}

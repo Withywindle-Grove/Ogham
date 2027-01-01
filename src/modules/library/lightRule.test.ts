@@ -1,6 +1,6 @@
-// The book's words on a light (#2463), as the light's pop-up and the Scene's line read them. Invented packs only.
+// The book's words on a light (#2463), as the light's pop-up reads them. Invented packs only.
 import { describe, expect, it } from 'vitest';
-import { lightRuleOf, lightRuleWords } from './lightRule.ts';
+import { lightRuleOf } from './lightRule.ts';
 import type { ResolvedEntry } from './stack.ts';
 
 const PACKS = [{ packId: 'pack-fen', shortName: 'Fen rules' }, { packId: 'pack-road', shortName: 'Lantern road' }];
@@ -50,14 +50,5 @@ describe('the words behind the open book of a light', () => {
     const [drawn] = lightRuleOf(entries, PACKS, 'reed-lamp')!.blocks;
     expect(JSON.stringify(drawn)).toContain('Rush');
     expect(JSON.stringify(drawn)).not.toContain('Flax');
-  });
-});
-
-describe('the Scene’s line "The rule."', () => {
-  // Purpose: the line keeps the notes as written; a pack that gives only the rule still has its words there, as plain words.
-  it('says the notes, else the rule as plain words', () => {
-    expect(lightRuleWords({ notes: 'It is [[rule:dark|dim]].', rule: { text: BLOCKS } })).toBe('It is [[rule:dark|dim]].');
-    expect(lightRuleWords({ rule: { text: BLOCKS } })).toMatch(/^Wick\.? Trim it each dawn\./);
-    expect(lightRuleWords({})).toBe('');
   });
 });

@@ -236,7 +236,9 @@ for (const scheme of ['light', 'dark'] as const) {
           const rule = page.getByRole('dialog').last();
           await waitForSettled(page, 'the rule');
           await expect(rule).not.toHaveClass(/dialog--sheet/);
-          await expect(rule.locator('.auth__meta')).toHaveText('Lantern road extras, p. 41');
+          const source = rule.locator('.rule-text__source');
+          await expect(source).toHaveText('Lantern road extras, p. 41');
+          expect(await source.evaluate((el) => getComputedStyle(el).marginBottom), 'no space of its own under the source').toBe('0px');
           await shots('rule');
           const edge = await box(rule);
           expect(edge.x).toBeGreaterThan(0);

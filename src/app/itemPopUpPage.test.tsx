@@ -348,6 +348,17 @@ describe('an item in the one pop-up (99-P21, 100-P26)', () => {
     expect(head(await openLantern(user))).toEqual(['Pin to top', 'Close']);
   });
 
+  // Purpose (#2463, hard rule 5): a player's light that is not identified gives no book, whose name and words would say
+  // what kind it is; the GM's has it.
+  it.each([['player', ['Unpin', 'Close']], ['gm', ['Unpin', 'Storm lantern rule', 'Close']]] as const)('gives the book of an unidentified light to the GM alone (%s)', async (as, buttons) => {
+    const user = await open({ as, head: 'unlit', left: 'notes', change: () => {
+      lanternType().data = { ...(lanternType().data as object), notes: 'It lights 30 ft.' };
+      Object.assign(world.tables.inventory_lines.find((l) => l.name === 'Wicker lantern')!, { identified: false });
+    } });
+    await user.click([...document.querySelectorAll<HTMLElement>('.player-page .hand-row__open')].find((e) => e.textContent?.includes('Wicker lantern'))!);
+    expect(head(await screen.findByRole('dialog'))).toEqual(buttons);
+  });
+
   // Purpose (#2463): a pack with only `notes` shows them as plain words.
   it('opens the notes alone as plain words', async () => {
     const user = await open({ left: null, change: () => void (lanternType().data = { ...(lanternType().data as object), notes: 'It lights 30 ft.' }) });

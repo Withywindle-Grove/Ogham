@@ -17,7 +17,7 @@ export function RuleBook({ name, blocks, source = null }: { name: string; blocks
         <SheetScope.Provider value={false}>
           <Dialog label={name} onClose={() => setOpen(false)} reading>
             {blocks.length > 0 ? <RuleText blocks={blocks} /> : <p>The pack gives no words for this rule.</p>}
-            {source && <p className="auth__meta">{source}</p>}
+            {source && <p className="rule-text__source rule-text__source--below">{source}</p>}
           </Dialog>
         </SheetScope.Provider>
       )}

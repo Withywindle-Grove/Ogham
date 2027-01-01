@@ -16,7 +16,7 @@ import { giveFind } from '../modules/expedition/findSend.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { forgetPackPlaces,loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -127,7 +127,8 @@ describe('found treasure (sf-8)', () => {
 
   // Purpose (#1543): a row's words open the item itself: its name and its words, and Give, which opens the Give sheet; ✕
   // on either goes back to the list.
-  it('a row opens its item, which can be given from there', async () => {    await page();
+  it('a row opens its item, which can be given from there', async () => {
+    await page();
     await openList();
     await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
     const item = sheet('Bronze ring');
