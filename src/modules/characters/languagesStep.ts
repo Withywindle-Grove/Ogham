@@ -31,7 +31,7 @@ export interface LanguageChoice {
   source: string;
   /** Its range on the extra-languages die ("2–3"; cs-6 `roll`): rolled at the table, or chosen; '' when it isn't rolled. */
   range: string;
-  /** Why it needs the GM's leave (cs-6 `learnableBy`, soft): "Usually fairies only"; '' when it doesn't. */
+  /** Why it needs the GM's leave (cs-6 `learnableBy`, soft or `leave`): "Usually fairies only"; '' when it doesn't. */
   leave: string;
 }
 
@@ -96,7 +96,8 @@ export function languagesPlan(input: {
   if (tongue && input.alignment?.trim()) give({ id: input.alignment.trim(), name: input.alignment.trim(), blurb: 'The tongue of your alignment; it changes if your alignment does.', note: '', source: '', from: 'alignment' });
   for (const entry of own) for (const language of names(entry.data.languages)) if (!isField(language)) give(named(language, entry.name));
   // Who may learn each (cs-6, rc-5): a hard limit leaves it out for other kinds; a soft one offers it with the GM's leave.
-  // A kindred with no creature type isn't limited (a pack that doesn't say shouldn't empty the list).
+  // A kindred with no creature type isn't limited (a pack that doesn't say shouldn't empty the list). A third form asks the
+  // GM's leave of the kinds it names too (#2659); a kindred with no creature type then needs that leave as well.
   const kind = (input.creatureType ?? '').trim();
   const fits = (types: readonly string[]) => types.some((t) => same(t, kind));
   let closed = 0;
@@ -112,7 +113,7 @@ export function languagesPlan(input: {
           closedRows.push({ id: l.id, name: l.name, range: rangeWords(l.roll), min: l.roll?.min ?? 0, reason: kindName ? `Not open to ${kindName}` : 'Not open to your kind' });
           return [];
         }
-        const leave = open || !by ? '' : by.types.length === 0 ? 'Only with the GM’s leave' : `Usually learnt only by ${by.types.join(' or ')} kinds`;
+        const leave = !by || (open && !by.leave) ? '' : by.leave || by.types.length === 0 ? 'Only with the GM’s leave' : `Usually learnt only by ${by.types.join(' or ')} kinds`;
         const range = rangeWords(l.roll);
         return [{ id: l.id, name: l.name, blurb: l.blurb, note: l.note, source: l.source, range, leave }];
       })
@@ -144,7 +145,7 @@ export const languageRowName = (language: LanguageChoice): string => (language.r
 export const numberedBlurb = (range: string, blurb: string): string => (range ? `${range}.${blurb ? ` ${blurb}` : ''}` : blurb);
 
 /**
- * The picks the GM approves specially (cs-6, rc-5: a soft `learnableBy`, "with the GM's leave"): one per such language
+ * The picks the GM approves specially (cs-6, rc-5, #2659: a soft `learnableBy` or its `leave`, "with the GM's leave"): one per such language
  * picked, kept on the creation record beside the race's and class's (step `languages`).
  */
 export function languageApprovals(plan: LanguagesPlan, picks: LanguagePicks): { step: 'languages'; entryId: string; name: string; requirement: string }[] {

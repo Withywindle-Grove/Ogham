@@ -108,6 +108,18 @@ export function kindredOf<T extends { packEntryId: string }>(klass: Record<strin
 }
 
 /**
+ * The kindred of a character made by a method with no Kindred step (#2636): the setting's default one, for a class that
+ * is no kindred itself (no `race`, not `demihuman`), when that kindred gives score changes or abilities as the
+ * campaign's options stand and leaves the class open to it. Else null, and the character has no kindred, as before.
+ */
+export function unaskedKindred<T extends CreationEntry>(klass: CreationEntry, usual: T | null): T | null {
+  if (!usual || classKindredId(klass.data) || klass.data.demihuman === true || !raceClassLimit(usual.data, klass.packEntryId).open) return null;
+  const { abilityModifiers, abilities } = usual.data;
+  const gives = (isRecord(abilityModifiers) && Object.values(abilityModifiers).some((n) => typeof n === 'number' && n !== 0)) || (Array.isArray(abilities) && abilities.length > 0);
+  return gives ? usual : null;
+}
+
+/**
  * Whether a class replaces this kindred's traits with its own (cs-4): a kindred-class on its own kindred, unless it
  * says `replacesRaceTraits: false`. (A kindred-class is the kindred as a class: its traits, score changes, saves and
  * grants are the class's. Only an explicit `false` keeps the kindred's beside them.)

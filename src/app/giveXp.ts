@@ -80,3 +80,18 @@ export function giveLevelInputs({ campaignId, why, to }: { campaignId: string; w
     return { character: { id: p.id, campaignId, ownerUserId: null }, classIndex: 0, level: p.level + 1, reason: why, gains: [start === null ? 0 : Math.max(0, start - p.xp)] };
   });
 }
+
+/** Those at their highest level, whom Give a level asks about first (124-2a, 2b): the class's last level, which the GM can't go over, before a kindred's. */
+export function atHighest(to: readonly ShareFolk[]): { by: 'kindred' | 'class'; people: ShareFolk[] } | null {
+  const at = (by: 'kindred' | 'class') => to.filter((p) => p.highest?.by === by && p.level >= p.highest.level);
+  const last = at('class');
+  if (last.length > 0) return { by: 'class', people: last };
+  const kindred = at('kindred');
+  return kindred.length > 0 ? { by: 'kindred', people: kindred } : null;
+}
+
+/** "Odo is at the highest level", "Odo and Wren are at the highest level". */
+export function atHighestTitle(people: readonly ShareFolk[]): string {
+  const names = people.map((p) => p.name);
+  return names.length === 1 ? `${names[0]} is at the highest level` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are at the highest level`;
+}
