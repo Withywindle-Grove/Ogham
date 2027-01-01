@@ -256,13 +256,18 @@ export function typedSkill(skill: Skill, classAt: string): BreakdownRow[] {
 /** What stands in the place of a skill's words where the pack has none. */
 export const NO_SKILL_WORDS = "Your setting doesn't describe what this skill does. Ask your GM how it works at your table.";
 
+/** The line that names the picked traits a skill's chance is from (#2662), as "From your class" names a class skill. */
+export const FROM_TRAITS = 'From your traits';
+/** "Keen ears, 3-in-6. Reed ears, 4-in-6 when wading." */
+export const traitChances = (traits: NonNullable<Skill['fromTraits']>): string => traits.map((t) => `${t.name}, ${t.shown}${t.when ? ` when ${t.when}` : ''}.`).join(' ');
+
 /**
  * A skill's breakdown sheet (tfs-1, 2026-11-19): one top line on what succeeds and what to roll ("Succeeds on a 5+,",
  * the die's glyph, "roll 1d6"; a skill rolled another way keeps today's words, ⚑ 13), whether the GM rolls it, then
  * what the skill does in the pack's words (R3-13: the rules set skill's `notes`, else the class's `skills.notes` entry;
  * play.ts skillsOf), and the source. Nothing on where its number comes from, but one labelled line when a class skill
  * folded into this row is the chance used (plf-3, plf-12; frame 53-4): "From your class" and "Keen ear, 3-in-6.",
- * before the Expertise line. Only when the pack says nothing, the ending asks the GM. No figure beside the title: the
+ * before the Expertise line, and one that names the picked traits whose chance counts (#2662). Only when the pack says nothing, the ending asks the GM. No figure beside the title: the
  * top line is its figure.
  */
 export function SkillSheet({
@@ -309,6 +314,11 @@ export function SkillSheet({
       {skill.fromClass && (
         <p className="book-line skill-sheet__from-class">
           <span className="book-label">From your class</span> {skill.fromClass.name}, {skill.fromClass.shown}.
+        </p>
+      )}
+      {skill.fromTraits && (
+        <p className="book-line skill-sheet__from-traits">
+          <span className="book-label">{FROM_TRAITS}</span> {traitChances(skill.fromTraits)}
         </p>
       )}
       {expertise && (

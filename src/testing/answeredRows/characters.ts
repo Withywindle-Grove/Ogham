@@ -9,6 +9,7 @@ import { characterDies } from '../../modules/characters/dies.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { movePoints } from '../../modules/characters/movePoints.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
+import { setSpellList } from '../../modules/characters/spellListSet.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { rollEarlier } from '../../modules/characters/earlierRoll.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
@@ -103,6 +104,7 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lamplighter', level: 1, xp: 0 }], expertise: { WL: 2, SB: 1 } });
     return { character: wrenRef(w), seen: { WL: 2, SB: 1 }, points: { WL: 1, SB: 2 } };
   }),
+  rowCase('the GM sets a missing spell list', setSpellList, 'gm', (w) => ({ character: wrenRef(w), list: 'marsh-rites', offered: ['lamp-lore', 'marsh-rites'] })),
   rowCase("a player changes their draft's class from the review", redoCreation, 'player', (w) => {
     const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id, approval: 'draft' });
     const draft = w.fake.tables.actors.find((a) => a.id === moss)!;

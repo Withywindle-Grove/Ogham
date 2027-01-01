@@ -187,6 +187,25 @@ describe('the Freeform page', () => {
     expect(screen.queryAllByRole('button', { name: /^Guided/ })).toHaveLength(setting ? 1 : 0);
   });
 
+  // Purpose (#2658): a field the layout asks of one class only does not stop a character with no class or another class;
+  // it still stops one of that class.
+  it.each(['', 'Reed Witch'])('asks a field of one class only from that class, not from "%s"', async (other) => {
+    withSetting();
+    world.tables.library_entries.push({ id: 'entry-layout', pack_id: 'pack-fen', kind: 'fieldTemplate', pack_entry_id: 'fen-sheet', name: 'Fen sheet', data: { id: 'fen-sheet', name: 'Fen sheet', appliesTo: 'pc', fields: [{ key: 'oath', label: 'Lantern oath', type: 'text', required: true, forClasses: 'lantern-warden' }] } });
+    world.tables.field_definitions.push({ id: 'field-oath', campaign_id: campaign, applies_to: 'pc', key: 'oath', label: 'Lantern oath', type: 'text', choices: [], field_group: 'Story', sort_order: 0, show_on_card: false, hidden: false, fill: null, required: true, created_at: '2026-10-18T12:00:00Z' });
+    const user = await toFreeform(true);
+    await user.type(screen.getByLabelText('Name'), 'Hollis');
+    await user.selectOptions(screen.getByLabelText('Class'), 'Lantern Warden');
+    await user.click(send());
+    expect((await screen.findAllByText(/Lantern oath/)).length).toBeGreaterThan(1);
+    expect(made()).toBeUndefined();
+    await user.click(screen.getByRole('heading', { level: 1 }));
+    await user.selectOptions(screen.getByLabelText('Class'), [...screen.getByLabelText('Class').querySelectorAll('option')].find((o) => o.textContent === other) ?? screen.getByLabelText('Class').querySelector('option')!);
+    await user.click(send());
+    await screen.findByRole('heading', { name: 'Hollis is ready' });
+    expect(made()).toBeTruthy();
+  });
+
   // Purpose: what went from the page by the drawing stays gone: the campaign's line, and "(optional)" after the
   // portrait. (The Log's button goes by CSS, as on every step: tests/layout/freeform.spec.ts.)
   it('no longer shows the lines that went', async () => {

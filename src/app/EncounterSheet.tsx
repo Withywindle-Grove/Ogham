@@ -140,7 +140,7 @@ function FromLocation({ here, onMeet, onClose }: Pick<EncounterSheetProps, 'here
           const detail = metCardParts([m.meet], read).details[0];
           return (
             <button key={m.key} type="button" role="checkbox" aria-checked={on} className={`encounter-sheet__person${on ? ' encounter-sheet__person--on' : ''}`} onClick={() => setPicked(on ? picked.filter((key) => key !== m.key) : [...picked, m.key])}>
-              <CreatureWords detail={detail} name={m.name} count={m.count} />
+              <CreatureWords detail={detail} name={m.name} count={m.count} note={m.note} />
             </button>
           );
         })}

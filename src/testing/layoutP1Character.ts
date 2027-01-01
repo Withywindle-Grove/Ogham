@@ -14,10 +14,11 @@ import type { FakeWorld } from './fakeDb.ts';
 import { WARD_ABILITY } from './layoutCapWards.ts';
 import { addHeadStatuses, headConditions } from './layoutHeadStatuses.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
-import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_FOE_HEAD, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
+import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_FOE_HEAD, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAIT_SKILL_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
 import { abilityBookPlay, addAbilityBook, withAbilityBook } from './layoutP1Ability.ts';
 import { withBooks } from './layoutP1Books.ts';
+import { addSituationDart, SITUATION_HEADS, withSituations } from './layoutSituations.ts';
 import { withSpread } from './layoutP1Spread.ts';
 import { addBurnsOutCandles, lscPlay, withLscHeads } from './layoutP1Lsc.ts';
 
@@ -85,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'savesshort', 'savesstop', 'savesall', 'classfacts', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'abilitybookfresh', 'skillbook', 'skillbookmessy', 'secret', 'secretmessy', 'secretlevels', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); skillbook, skillbookmessy: layoutP1Books.ts (#1838); secret, secretmessy, secretlevels: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'savesshort', 'savesstop', 'savesall', 'classfacts', 'acbylevel', 'traits', 'traitcounts', 'traitskill', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'abilitybookfresh', 'skillbook', 'skillbookmessy', 'secret', 'secretmessy', 'secretlevels', 'paces999', 'embersfoot', 'burnsout', ...SITUATION_HEADS, // situations, situationsmessy: layoutSituations.ts (#2598); paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); skillbook, skillbookmessy: layoutP1Books.ts (#1838); secret, secretmessy, secretlevels: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -173,7 +174,7 @@ export async function addP1Character(
     head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
   for (const [list, kind] of lists) for (const from of fenPack[list] ?? []) {
     const data = withBooks(head, from);
-    entry('pack-p1-fen', kind, withAbilityBook(head, kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? inPaces(data) : kind === 'race' ? withLongKindred(data) : data)))))));
+    entry('pack-p1-fen', kind, withAbilityBook(head, kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, withSituations(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? inPaces(data) : kind === 'race' ? withLongKindred(data) : data))))))));
   }
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
@@ -241,7 +242,7 @@ export async function addP1Character(
   world.addMember(campaign, sam, 'player', brannoch);
   // A score sent to the GM and waiting (the sheet's waiting-change line, drawn on the Player screen since C1; dec-13 C11).
   // Two notices for the notices box (row C1): the languages put off for later ("To finish") and the change below.
-  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || head === PICKED_FOE_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
+  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || head === TRAIT_SKILL_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || head === PICKED_FOE_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
   addAbilityBook(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
   if (head === 'finish') Object.assign(world.tables.actors.find((a) => a.id === brannoch)!, { creation: { toFinish: ['languages'] } });
   if (head === 'bare' || head === 'finish') {
@@ -293,6 +294,7 @@ export async function addP1Character(
     line('line-p1-spear', 'Hooked eel-spear of the Seven Drowned Cairns', { category: 'weapon', weight_coin: 40, equipped: true, item_data: hooked });
   } else line('line-p1-spear', 'Reed spear', { category: 'weapon', weight_coin: 30, equipped: head !== 'bare', item_data: item('reed-spear'), source_pack_id: 'pack-p1-fen', source_entry_id: 'reed-spear' });
   line('line-p1-knife', 'Eel knife', { category: 'weapon', weight_coin: 10, pinned: head !== 'bare', equipped: head === 'arms', item_data: item('eel-knife'), source_pack_id: 'pack-p1-fen', source_entry_id: 'eel-knife' });
+  addSituationDart(head, entry, line);
   // The long-named light (35D), and 47-3's with its charges.
   const longLight = head === 'longlight' || head === 'lituselong';
   const lanternName = longLight ? P1_LONG_LIGHT : 'Storm lantern';

@@ -1615,7 +1615,9 @@ describe('invites', () => {
     const attack = await screen.findByRole('button', { name: "THAC0 18: how it's worked out" });
     expect(attack.textContent).toContain('Melee −1');
     await user.click(attack);
-    expect(within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('THAC0 18 for a Lantern Warden at level 3.')).toBeTruthy();
+    // Its rows, as on a save's sheet (#2598): the class's figure, in words and by its number.
+    const thac0 = within(await screen.findByRole('dialog', { name: 'THAC0' })).getByText('Lantern Warden at level 3');
+    expect(thac0.closest('.breakdown-sheet__row')!.textContent).toBe('Lantern Warden at level 318');
     await user.click(within(screen.getAllByRole('dialog').at(-1)!).getByRole('button', { name: 'Close' }));
 
     // The Skills book says the odds in the pack's form (#2532).

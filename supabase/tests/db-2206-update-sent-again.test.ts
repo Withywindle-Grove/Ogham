@@ -303,6 +303,28 @@ describe("the app's own saves, when the first answer is lost", () => {
     expect(await name()).toEqual([{ name: 'The Mended Weir' }]);
   }, 60_000);
 
+  // The first never arrived, the pack was edited, and the second was saved with its answers lost: the third writes nothing,
+  // and its Undo goes back to the edited version, which the second replaced, not to what stood before the first.
+  it('the Undo of a third try goes back to the version that the second one replaced', async () => {
+    const packId = await run(importPack, { pack: weir('1', true) });
+    const two = weir('2', true);
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/rpc/import_pack') ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init)));
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    await run(editPackEntry, { packId, ownerUserId: world.gm.id, kind: 'location', packEntryId: 'weir', data: { name: 'The Mended Weir', type: 'site' } });
+    loseTheNextAnswer(4);
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    const name = async () => must(await world.admin.from('library_entries').select('name').eq('pack_id', packId));
+    expect(await name()).toEqual([{ name: 'The Weir' }]);
+    const again = await updateWithUndo(registry, app, gm, target, two);
+    if (!again.ok) throw new Error(again.message);
+    await again.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => expect(result).toMatchObject({ ok: true }) });
+    expect(await name()).toEqual([{ name: 'The Mended Weir' }]);
+  }, 90_000);
+
   // The pack attached between the two tries: many more reads go before the second save, which is the same request all the same.
   it('an Update tried again is the same request when more is read before it', async () => {
     const packId = await run(importPack, { pack: weir('1', true) });

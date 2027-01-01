@@ -47,6 +47,20 @@ it('a second try that was never sent still says that no answer came', () => {
   expect(lostSave(sent, 'new')?.requestId).toBe('first');
 });
 
+// Purpose: the Undo goes back to the version that the saved try replaced: a second try that got no answer and found
+// another version than the first did may be that try; one that found this file's own contents came after it.
+it('keeps the version that the last try could have replaced', () => {
+  const version = (v: string): BeforeUpdate => ({ pack: { ...pack(), meta: { ...pack().meta, version: v } }, kept: [] });
+  const sent = pack();
+  const [one, edited, own] = [version('1'), version('1b'), version('2')];
+  noteSave(sent, 'pack-weir', noAnswer, one);
+  noteSave(sent, 'pack-weir', noAnswer, edited);
+  expect(lostSave(sent, 'pack-weir')).toMatchObject({ requestId: 'first', before: edited });
+  noteSave(sent, 'pack-weir', noAnswer, own);
+  noteSave(sent, 'pack-weir', failed('never sent'));
+  expect(lostSave(sent, 'pack-weir')?.before).toBe(edited);
+});
+
 // Purpose: a stored pack is the one sent whatever the order of its entries and their keys, and is not after any change.
 it('knows a stored pack as the one sent, and a changed one as not', () => {
   const entry = (name: string, data: Record<string, unknown>) => ({ kind: 'item' as const, packEntryId: name.toLowerCase(), name, data });

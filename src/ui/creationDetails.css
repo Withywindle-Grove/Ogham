@@ -1,9 +1,24 @@
-/* Details: its rows, and age, height and weight. Loaded by creation.css, in its order. Tokens only. */
+/* Details: its rows, and age, lifespan, height and weight. Loaded by creation.css, in its order. Tokens only. */
 /* Three tiles in a row where each has 280 px, else two, one on a phone (106-4a, 106-4c). */
 .detail-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(280px, calc((100% - 2 * var(--space-3)) / 3))), 1fr));
   gap: var(--space-3);
+}
+
+/* Four in the Body group (page 122, 122-1): one row from 248 px each, else two and two. The number's box gives 8 px so that
+   "years" stays whole, and every tile's − and + stand in one line, however many dice lines are over them. */
+.detail-tiles--four {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(248px, calc((100% - 3 * var(--space-3)) / 4))), 1fr));
+}
+
+.detail-tiles--four .physical-row__control {
+  margin-block-start: auto;
+}
+
+.detail-tiles--four .typed-stepper__input:not(.typed-stepper__input--wide) {
+  flex-basis: 80px;
+  inline-size: 80px;
 }
 
 .detail-tiles:empty {
@@ -89,7 +104,7 @@
   gap: var(--space-2);
 }
 
-/* Age, height and weight (106-4c): the small name, its dice, then the stepper with its unit; or its box to type in. */
+/* Age, lifespan, height and weight (106-4c): the small name, its dice, then the stepper with its unit; or its box to type in. */
 .physical-row {
   display: flex;
   flex-direction: column;
@@ -124,8 +139,23 @@
   gap: var(--space-2);
 }
 
+/* The word beside a set number is bold, in ink (std-20). */
 .physical-row__unit {
-  color: var(--muted);
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.physical-row__way {
+  display: block;
+}
+
+/* A lifespan without dice (122-S1): the word where the other tiles have their number. */
+.physical-row__word {
+  margin-block-start: auto;
+  font-weight: 700;
+  font-size: var(--text-20);
+  line-height: var(--tap-step);
 }
 
 /* A height reads "5 ft 11 in" in its box: wider, a size down so it never clips. */

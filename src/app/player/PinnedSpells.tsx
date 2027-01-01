@@ -155,9 +155,7 @@ export function usePinnedSpells({
           facts={facts}
           choice={choiceOf(shown)}
           spell={shown.spell}
-          // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
           cast={shown.ready && !shown.rune ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }), risk } : null}
-          countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}

@@ -53,4 +53,24 @@ describe('pack:check and class limits', () => {
     // Any race field may change under a choice (bq2-1): no note for hitDie.
     expect(out).not.toMatch(/byOption "kin-limits=lifted" changes hitDie/);
   });
+
+  // Purpose (page 122; #2678, #2679, #2611): the right shapes of a rare class, a second class and a lifespan pass with
+  // no note, and each wrong one is named.
+  it('passes a word, a second class and a lifespan in their shapes, and names wrong ones', () => {
+    const made = (word, two, usual) =>
+      check(
+        pack({
+          options: [{ id: 'two-trades', name: 'Two trades', default: 'off', severalClasses: two, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
+          races: [{ id: 'marshfolk', name: 'Marshfolk', classMaxLevels: { 'bell-ringer': { maxLevel: 6, word } }, twoClasses: two, lifespan: '80 + 2d20 years', usual: { lifespan: usual } }],
+          classes: [{ id: 'bell-ringer', name: 'Bell Ringer' }],
+        }),
+      );
+    const wrongs = [/"marshfolk": classMaxLevels gives "bell-ringer" the word/, /"marshfolk": twoClasses should be true or false/, /"marshfolk": usual\.lifespan should be/, /"two-trades": severalClasses should be true or false/];
+    const right = made('Rare', true, { base: 80, dice: '2d20', unit: 'years' });
+    const wrong = made(3, 'yes', { base: 80, unit: 'in' });
+    for (const note of wrongs) {
+      expect(right).not.toMatch(note);
+      expect(wrong).toMatch(note);
+    }
+  });
 });

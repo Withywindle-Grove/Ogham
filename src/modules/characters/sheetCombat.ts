@@ -3,6 +3,8 @@
 // with the to-hit row under descending AC. Pure; every name and number comes from the pack. A breakdown is a list of
 // rows, so later work (patches, of-14) can add its own rows ("Damage −1 · bone, <pack>").
 import type { Filled } from '../library/fills.ts';
+import { alwaysOn, attackAtTimes, type AtTimesWords } from './attackBonuses.ts';
+import type { Bonus } from './bonusList.ts';
 import { AC_KEY, signed } from './explain.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
 import { acNumber, unarmouredAc, type AcDirection, type WornGear } from './play.ts';
@@ -93,6 +95,10 @@ export interface AttackFigures {
   caption: string;
   /** The breakdown, one row each: "Set by hand" when typed, the class's figure at this level, then melee and missile with their modifiers (worked from the figure set by hand, H1). */
   rows: BreakdownRow[];
+  /** The Attack pop-up's rows (#2598): the figure's parts in words, each with the number it gives; empty when the setting gives none. */
+  working: { words: string; number: string }[];
+  /** What changes an attack in one situation, or with named weapons alone: in no number above. */
+  atTimes: AtTimesWords[];
   /** Descending AC: the d20 roll needed by the target's AC, from the unarmoured AC down to 0; null otherwise. */
   toHit: { ac: number; roll: number }[] | null;
   /** The breakdown's last line: "+1 to the d20 against AC", or where the descending style comes from. */
@@ -119,6 +125,14 @@ export function attackFigures(input: {
   level: number;
   /** The option that sets the AC style ("Armour class and attacks"), when an option does. */
   styleOption?: string | null;
+  /** The bonuses of the kindred, the class and the traits (`characterFigures().bonuses`): those that always hold for every melee or missile weapon are in the totals (#2598). */
+  bonuses?: readonly Bonus[];
+  /** Whether the class's figure adds to the d20 (`attackIsBonus`), for a setting that names no AC style. */
+  isBonus?: boolean;
+  /** A score's full name, for the pop-up's rows; the short one without it. */
+  longName?: (ability: string) => string;
+  /** An item's name by its id, for a bonus with named weapons. */
+  itemName?: (id: string) => string | null;
 }): AttackFigures {
   const { filled, direction } = input;
   const descending = direction === 'descending';
@@ -134,23 +148,30 @@ export function attackFigures(input: {
   if (typed && (base === null || wholeNumber(typed) !== base)) rows.push({ label: 'Set by hand', value: typed });
   // tfw-7: the kind's word with its capital ("Melee +2, Missile +1"), on the sheet and the Player tab alike ("Back to Missile", 2026-11-25, reversing dec-14 row 7b).
   const kindWord = (kind: string) => `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
-  if (base !== null && direction === null) {
-    // The setting doesn't say which way AC runs: the scores' modifiers as the caption; the pop-up keeps its old lines.
-    for (const kind of ['melee', 'missile']) for (const mod of scoreModifiers(filled, kind)) caption.push(`${kindWord(kind)} ${signed(mod.value)}`);
-  } else if (base !== null) {
-    // H1 ("Follow hand-set", 2026-11-19): a whole number typed on the sheet that differs from the class's is the figure
-    // the totals are worked from, in the small line and the pop-up's Melee and Missile rows (⚑ 22: the class's row
-    // stays under "Set by hand"; the last line and the to-hit table stay the class's). Words, or anything that is not
-    // a whole number, leave the class's figure in force (⚑ 23).
-    const typedWhole = typed === null ? null : wholeNumber(typed);
-    const figure = typedWhole ?? base;
-    rows.push({ label: input.klassName ? `${input.klassName} at level ${input.level}` : `Class at level ${input.level}`, value: show(base) });
-    for (const kind of ['melee', 'missile']) {
-      for (const mod of scoreModifiers(filled, kind)) {
-        const total = descending ? figure - mod.value : figure + mod.value;
-        rows.push({ label: `${kindWord(kind)}, ${input.shortName(mod.ability)} ${signed(mod.value)}`, value: show(total) });
-        caption.push(`${kindWord(kind)} ${show(total)}`);
-      }
+  // H1 ("Follow hand-set", 2026-11-19): a whole number typed on the sheet that differs from the class's is the figure
+  // the totals are worked from, in the small line and the pop-up's Melee and Missile rows (⚑ 22: the class's row
+  // stays under "Set by hand"; the last line and the to-hit table stay the class's). Words, or anything that is not
+  // a whole number, leave the class's figure in force (⚑ 23).
+  const working = rows.map((r) => ({ words: r.label, number: r.value }));
+  if (base !== null) {
+    const figure = (typed === null ? null : wholeNumber(typed)) ?? base;
+    // Where the setting names no AC style, a figure that isn't a bonus can't be added to: each row says what it adds alone.
+    const adds = direction === 'ascending' || (direction === null && input.isBonus === true);
+    const totalOf = (sum: number) => (descending ? acNumber(figure - sum) : adds ? signed(figure + sum) : signed(sum));
+    const klassRow = input.klassName ? `${input.klassName} at level ${input.level}` : `Class at level ${input.level}`;
+    if (direction !== null) rows.push({ label: klassRow, value: show(base) });
+    working.push({ words: klassRow, number: adds ? signed(base) : show(base) });
+    for (const kind of ['melee', 'missile'] as const) {
+      const parts = [
+        ...scoreModifiers(filled, kind).map((mod) => ({ short: input.shortName(mod.ability), long: (input.longName ?? input.shortName)(mod.ability), value: mod.value })),
+        ...(input.bonuses ?? []).filter((b) => b.when === null).flatMap((b) => alwaysOn({ bonuses: [b] }, kind).hit.map((p) => ({ short: b.source, long: b.source, value: p.value }))),
+      ];
+      if (parts.length === 0) continue;
+      const sum = parts.reduce((n, p) => n + p.value, 0);
+      // The setting doesn't say which way AC runs: the small line says what is added, not a total (A4).
+      caption.push(`${kindWord(kind)} ${direction === null ? signed(sum) : totalOf(sum)}`);
+      if (direction !== null) rows.push({ label: [kindWord(kind), ...parts.map((p) => `${p.short} ${signed(p.value)}`)].join(', '), value: totalOf(sum) });
+      working.push({ words: `${kindWord(kind)}: ${parts.map((p) => `${signed(p.value)} from ${p.long}`).join(', ')}`, number: totalOf(sum) });
     }
   }
   let toHit: AttackFigures['toHit'] = null;
@@ -170,5 +191,5 @@ export function attackFigures(input: {
     if (toHit && toHit.length === 0) toHit = null;
   }
   const ending = base === null || direction === null ? '' : descending ? `From the rules: descending AC${input.styleOption ? `, the option “${input.styleOption}”` : ''}` : `${signed(base)} to the d20 against AC`;
-  return { direction, label, value, caption: caption.join(', '), rows, toHit, ending };
+  return { direction, label, value, caption: caption.join(', '), rows, working, atTimes: attackAtTimes(input.bonuses ?? [], input.itemName ?? (() => null)), toHit, ending };
 }

@@ -1,6 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
+import { alwaysLines } from "../modules/characters/attackBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -1470,6 +1471,7 @@ function SheetView({
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
+    bonuses: figures.bonuses,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1481,7 +1483,9 @@ function SheetView({
     "explain:attack": {
       title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
       lines:
-        attack.rows.length > 0 ? [] : explainAttack(explaining, attackLabel),
+        attack.rows.length > 0
+          ? []
+          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -1524,7 +1528,7 @@ function SheetView({
     figures.klass,
     figures.skillTargets,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits },
   );
   const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
   const classAt = classAtLevel(className, character.level);

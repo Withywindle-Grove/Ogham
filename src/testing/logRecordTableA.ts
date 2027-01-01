@@ -211,6 +211,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('character.setHp', 'actors', 'actor-wren', { hp_current: 9 }, { hp_current: 6 }, bySam)),
   row('character.grantBonusHp', playerReads, 'Priya gave Wren 4 bonus HP from Lantern blessing (was 0).',
     event('character.grantBonusHp', 'actors', 'actor-wren', { bonus_hp: 0 }, { bonus_hp: 4, bonus_hp_source: { name: 'Lantern blessing' } })),
+  row('character.setSpellList', playerReads, 'Priya picked Wren’s spell list.',
+    event('character.setSpellList', 'actors', 'actor-wren', { creation: {} }, { creation: { spellList: 'marsh-rites' } })),
   row('character.prepare', playerReads, 'You prepared 2 spells for Wren.',
     event('character.prepare', 'character_play', 'actor-wren', { prepared: [] }, { prepared: ['spell-glow', 'spell-mist'] }, bySam)),
   row('character.chooseSpells', playerReads, 'You chose 1 spell for Wren’s next rest.',

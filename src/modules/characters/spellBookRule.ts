@@ -4,7 +4,8 @@
 // is a plain switch for the advanced rule: `on` is advanced, `off` is standard. Any other choice, or no such option, is
 // none (no cap and no roll: the GM's word). The chosen choice's `notes` are the pack's words for the rule, shown as
 // written. The advanced choice names its table (`tableId`, in the option's own pack), the score it is read by
-// (`ability`, "INT") and its two columns (`chanceColumn`, `capColumn`); its rows are read by the built table reader.
+// (`ability`, "INT") and its columns (`chanceColumn`, `capColumn`, `firstSpellsColumn`); its rows are read by the built
+// table reader. The last one says how many first spells a caster from a book learns (#2632, `withFirstSpells`).
 // Pure.
 import { readTable, type ReadTable } from '../expedition/tables.ts';
 import type { RuleGroup } from '../library/ruleGroups.ts';
@@ -27,7 +28,7 @@ export interface SpellBookRule {
   rows: SpellBookRow[];
 }
 
-/** One row of the advanced table: a range of the score, its copy chance (a percent) and its cap a level. */
+/** One row of the advanced table: a range of the score, its copy chance (a percent), its cap a level and its first spells. */
 export interface SpellBookRow {
   min: number;
   max: number;
@@ -35,6 +36,8 @@ export interface SpellBookRow {
   chance: number | null;
   /** Spells a book holds at each level; null when the cell says no number ("—", no cap). */
   cap: number | null;
+  /** How many first spells the caster learns; null when the cell says no number, or no column is named. */
+  first: number | null;
 }
 
 interface SettingParts {
@@ -77,7 +80,7 @@ export function spellBookRuleOf(setting: SettingParts): SpellBookRule {
   const tables = setting.all.filter((e) => e.kind === 'table' && e.packId === chosen.packId);
   const entry = ofKindByRef(tables, 'table', choice.tableId);
   const table = entry ? readTable(entry.packEntryId, entry.packEntryId, entry.data) : null;
-  return { ...base, ability: text(choice.ability), rows: table ? rowsOf(table, text(choice.chanceColumn), text(choice.capColumn)) : [] };
+  return { ...base, ability: text(choice.ability), rows: table ? rowsOf(table, text(choice.chanceColumn), text(choice.capColumn), text(choice.firstSpellsColumn)) : [] };
 }
 
 /** The advanced table's row for the caster's score (the rule's `ability`); null under any other rule, or with no row. */
@@ -104,16 +107,39 @@ export function bookCapAt(rule: SpellBookRule, level: number, caster: { readonly
   return rowFor(rule, caster.scores)?.cap ?? null;
 }
 
-/** The table's rows with a range, each read in the two named columns (a cell's column found by its label, case aside). */
-function rowsOf(table: ReadTable, chanceColumn: string | null, capColumn: string | null): SpellBookRow[] {
+/**
+ * A class's data with the number of first spells that the advanced table gives for these scores (#2632): the class's own
+ * pick at creation (`firstSpells.choose`), or, for a class that begins to cast later (`fromLevel`), what it learns at that
+ * level (its `learnByLevel` row). Only a caster from a spell book, and only where the table says a number: any other class,
+ * rule or score leaves the data as it is.
+ */
+export function withFirstSpells(rule: SpellBookRule, klass: Record<string, unknown>, scores: Readonly<Record<string, number>>): Record<string, unknown> {
+  const casting = isRecord(klass.spellcasting) ? klass.spellcasting : null;
+  const count = casting?.type === 'book' ? (rowFor(rule, scores)?.first ?? null) : null;
+  if (!casting || count === null) return klass;
+  const from = casting.fromLevel;
+  if (typeof from === 'number' && from > 1) {
+    const rows = casting.learnByLevel ?? casting.knownByLevel;
+    const others = (Array.isArray(rows) ? rows : []).filter((r) => !isRecord(r) || r.level !== from);
+    return { ...klass, spellcasting: { ...casting, learnByLevel: [{ level: from, count }, ...others] } };
+  }
+  const first = isRecord(casting.firstSpells) ? casting.firstSpells : null;
+  if (!first || typeof first.choose !== 'number' || first.choose <= 0) return klass;
+  return { ...klass, spellcasting: { ...casting, firstSpells: { ...first, choose: count } } };
+}
+
+/** The table's rows with a range, each read in the named columns (a cell's column found by its label, case aside). */
+function rowsOf(table: ReadTable, chanceColumn: string | null, capColumn: string | null, firstColumn: string | null): SpellBookRow[] {
   const at = (label: string | null) => (label === null ? -1 : table.columns.findIndex((c) => c.toLowerCase() === label.toLowerCase()));
   const chanceAt = at(chanceColumn);
   const capAt = at(capColumn);
+  const firstAt = at(firstColumn);
   return table.rows.flatMap((row) => {
     if (row.min === null || row.max === null) return [];
     const chance = chanceAt < 0 ? null : percentOf(row.cells[chanceAt]);
     const cap = capAt < 0 ? null : countOf(row.cells[capAt]);
-    return [{ min: row.min, max: row.max, chance, cap }];
+    const first = firstAt < 0 ? null : countOf(row.cells[firstAt]);
+    return [{ min: row.min, max: row.max, chance, cap, first }];
   });
 }
 

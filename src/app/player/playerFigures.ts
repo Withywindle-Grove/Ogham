@@ -4,6 +4,7 @@ import { proficiencyFor, weaponPenalty, weaponSkillsOf } from '../../modules/cha
 import { fuelIds } from '../../modules/expedition/light.ts';
 import type { ActorFacts } from '../../modules/expedition/activities.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
+import { idsOfRef } from '../../modules/library/stack.ts';
 import type { ModeFigureParts, WeaponBreakdown, WeaponLine, WeaponRolls } from '../CarrierItems.tsx';
 import { characterFigures, scoresOf } from '../fromSetting.ts';
 import { campaignChoices } from '../weaponSetup.ts';
@@ -39,6 +40,11 @@ export function playerFigures({
   const picks = weaponSkillsOf(character.weaponSkills);
   const skillFor = (item: Record<string, unknown>, mode: ModeFigureParts | undefined) =>
     mode?.entryId && figures.klass ? weaponPenalty(picks, { packEntryId: mode.entryId, name: '', data: item }, figures.klass, proficiency, mode.classOk, mode.raceNot ?? null) : null;
+  // The bonuses that may hold for the weapon (#2598): by its own id and its base's, and those they replaced.
+  const bonusesFor = (item: Record<string, unknown>, mode: ModeFigureParts | undefined) => ({
+    bonuses: figures.bonuses,
+    weaponIds: [mode?.entryId, item.baseId].flatMap((ref) => idsOfRef(setting?.all, 'item', ref)),
+  });
   // At hand's weapon figure and its parts (C3, sq-4), on the Player screen's At hand and the Pack's alike, with a weapon
   // mode's own parts (ah-1: its to-hit, its die's source).
   const weaponLine: WeaponLine = (item, damageDelta, mode) =>
@@ -51,6 +57,7 @@ export function playerFigures({
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
       conditions: mode?.conditions ?? [],
+      ...bonusesFor(item, mode),
     });
   const weaponParts: WeaponBreakdown = (item, damageDelta, mode) =>
     weaponBreakdown(item, figures.filled, figures.klass, character.level, setting?.rulesSets ?? [], {
@@ -65,6 +72,7 @@ export function playerFigures({
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
       conditions: mode?.conditions ?? [],
+      ...bonusesFor(item, mode),
     });
   const fuels = fuelIds(setting?.all ?? []);
   // The Attack sheet's rolls (as-1): the same parts, each with its own figure, the score named with its value.
@@ -83,6 +91,7 @@ export function playerFigures({
       magic: mode?.magic ?? NO_MAGIC,
       skill: skillFor(item, mode),
       conditions: mode?.conditions ?? [],
+      ...bonusesFor(item, mode),
     });
   // What the activity buttons need to know of this character (M5b step 3): their skills and the pack items they carry.
   const actorFacts: ActorFacts = {

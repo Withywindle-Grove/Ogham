@@ -12,7 +12,7 @@ export type BeforeUpdate = { pack: ReadPack; kept: PackEntry[] };
 /** Where a pack is saved: 'new', or the id of the pack it updates. */
 type Into = string;
 
-/** `before`: read again after a save that did arrive, it is the new version, and an Undo would put back nothing. */
+/** `before`: what the last try that could have been saved found. Read after a save that did arrive, it is the new version, and an Undo would put back nothing. */
 interface LostSave {
   into: Into;
   requestId: string;
@@ -36,7 +36,10 @@ export function noteSave<T>(pack: ReadPack, into: Into, result: CommandResult<T>
     lost.delete(pack);
     return result;
   }
-  if (lostSave(pack, into)) return { ...result, noAnswer: true, message: NO_ANSWER };
+  const first = lostSave(pack, into);
+  // This try may be the one that was saved, over a version saved since the first try: the Undo goes back to that one.
+  if (first && result.noAnswer && before && !sameContents(before.pack, pack)) first.before = before;
+  if (first) return { ...result, noAnswer: true, message: NO_ANSWER };
   if (result.noAnswer && result.requestId) lost.set(pack, { into, requestId: result.requestId, before });
   return result;
 }

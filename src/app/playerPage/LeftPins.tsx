@@ -96,7 +96,7 @@ export function LeftPins({ db, user, spells, abilities }: Props) {
       {popUps}
       {power.popUps}
       {turning && turnOpen && (
-        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} countInWords onClose={() => setTurnOpen(false)} />
+        <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} onClose={() => setTurnOpen(false)} />
       )}
     </>
   );
@@ -201,8 +201,7 @@ function useLeftPowers({ db, user, spells, abilities }: Props) {
                 ),
               }
             : {})}
-          countInWords
-          back={power.refill.trim() ? `back each ${power.refill.trim()}` : ''}
+          back={power.refill.trim() ? `Back each ${power.refill.trim()}` : ''}
           onUse={() => use(power)}
           onClose={() => setShown(null)}
         />

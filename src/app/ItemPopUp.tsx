@@ -14,7 +14,8 @@ import { Breakdown, ButtonRow, StackedButton, WarningLine } from '../ui/parts.ts
 import { tappedButton } from '../ui/onScreen.ts';
 import { PlaceTiles, type PlaceTile } from '../ui/PlaceTiles.tsx';
 import { ThingPopUp } from '../ui/ThingPopUp.tsx';
-import { FaceFigure, rollFace } from './WeaponInHand.tsx';
+import { OnlyAtTimes } from '../ui/AtTimes.tsx';
+import { atTimesRows, FaceFigure, rollFace } from './WeaponInHand.tsx';
 import './ItemPopUp.css';
 
 /** How a weapon is used now, one side for each way (its grip, its stance, the kinds of arrow it has). */
@@ -155,6 +156,7 @@ export function ItemPopUp({
           <>
             {weapon.choice && <WaySwitch choice={weapon.choice} />}
             <WeaponRolls rolls={weapon.rolls} figure={weapon.figure} />
+            <OnlyAtTimes rows={atTimesRows(weapon.rolls)} />
           </>
         )
       }

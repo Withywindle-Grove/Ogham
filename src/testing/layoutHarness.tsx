@@ -90,6 +90,7 @@ import { addPatronPage } from './layoutPatronPage.ts';
 import { addKindredPowers } from './layoutKindredPowers.ts';
 import { addPowers } from './layoutPowers.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
+import { addLevelLists, addMagicLists } from './layoutSpellLists.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -916,6 +917,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('powers')) addPowers(world, search.get('powers')!, wrenRow);
   // The powers a kindred gives, with &kindred=… too: layoutKindredPowers.ts.
   if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('kindred')) addKindredPowers(world, search.get('kindred')!, wrenRow);
+  // A choice of two spell lists and none picked (#2575), with &lists=1|long too, beside &kindred=owed or alone: layoutSpellLists.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('lists')) addMagicLists(world, search.get('lists')!);
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
   // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
   // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
@@ -2289,6 +2292,21 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     more(kit, { items: [...(kit.data as { items: unknown[] }).items, { itemId: 'bog-iron-coat', qty: 1 }] });
     more(entryOf('class', 'reed-witch'), { armourAllowed: { types: [], note: 'Iron drowns the whisper.' } });
   }
+  // With &page122=<states, by commas> (page 122; #2611, #2678, #2679): lifespan: the stone kin have a lifespan with dice,
+  // and their height two ways, so Details has four tiles; ageless: a lifespan in a word; rare: a word on two classes;
+  // two: the stone kin have two classes; several: the optional rule for more than one class is on.
+  const page122 = (new URLSearchParams(window.location.search).get('page122') ?? '').split(',');
+  const stone = entryOf('race', 'stone-kin');
+  const usual = (stone.data as { usual: Record<string, unknown> }).usual;
+  if (page122.includes('lifespan')) more(stone, { lifespan: '80 + 2d20 years', usual: { ...usual, lifespan: { base: 80, dice: '2d20', unit: 'years' }, height: { variants: [{ label: 'Tall', base: 64, dice: '2d6' }, { label: 'Short', base: 60, dice: '2d6' }], unit: 'in' } } });
+  if (page122.includes('ageless')) more(stone, { lifespan: 'Immortal' });
+  if (page122.includes('rare')) more(stone, { byOption: undefined, classMaxLevels: { 'lantern-warden': 8, 'reed-witch': { maxLevel: 6, word: 'Rare' }, 'marsh-chaplain': { word: 'Occasional' }, 'fen-cantor': { maxLevel: 5, soft: true } } });
+  if (page122.includes('two')) more(stone, { twoClasses: true });
+  if (page122.includes('several') && fullPack) {
+    const rule = { id: 'fen-two-trades', name: 'Two trades', default: 'off', severalClasses: true, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] };
+    world.tables.library_entries.push({ id: 'entry-full-option-fen-two-trades', pack_id: 'pack-fen-full', kind: 'option', pack_entry_id: rule.id, name: rule.name, data: rule });
+    fullPack.option_choices = { ...(fullPack.option_choices as Record<string, string>), 'fen-two-trades': 'on' };
+  }
   // With &ownFields=1|long (#2399, #2483; layoutOwnFields.ts): the campaign asks more of its own on Who they are.
   const ownFlag = new URLSearchParams(window.location.search).get('ownFields');
   const ownFields = ownFlag ? await import('./layoutOwnFields.ts') : null;
@@ -3084,6 +3102,9 @@ if (p1Page && p1Head) {
         ],
       },
     });
+    // &lists=1|long (#2575): a class with two spell lists and none picked (layoutSpellLists.ts).
+    const listsFlag = new URLSearchParams(window.location.search).get('lists');
+    if (listsFlag) addLevelLists(world, listsFlag);
     if (twice) (await import('./layoutLevelRolls.ts')).takeKnacks(world, p1Id);
   }
   // &rolls=both|growth|none|messy (#2569, part 2): the growth of Wren's kindred, and the rolls from earlier levels
@@ -3536,13 +3557,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       // eels two groups that the pack marks apart, of one size. `messy`: 31 crabs, each with its number. `mixed` (chp-3,
       // chp-4): the second crab entry has no number, and a third is a dice count with its own.
       const ownHp = new URLSearchParams(window.location.search).get('ownHp');
+      // &groupNotes=1|long|said with &ownHp (#2693; 108-3, 108-3b): each group of eels has a note that tells it from the other;
+      // `said`: and the eel has words of its own.
+      const groupNotes = new URLSearchParams(window.location.search).get('groupNotes');
+      const notes = groupNotes === 'long' ? ['by day, under the jetty', 'at night, in the flooded hold when the tide is out'] : ['by day', 'at night'];
       Object.assign(spots[1]!, {
         contents: [
           { statBlockId: 'reed-ferryman', count: messy ? 999 : 3, appearance: 'Three men sleep under the sailcloth, a boat hook beside them.' },
           { statBlockId: 'reed-mud-crab', count: ownHp ? 1 : 4, appearance: 'Black water to the knee. Something moves in it.', ...(ownHp && { hp: 9 }) },
           ...(ownHp ? [{ statBlockId: 'reed-mud-crab', count: ownHp === 'messy' ? 30 : 2, ...(ownHp !== 'mixed' && { hp: ownHp === 'messy' ? 104 : 4 }) }] : []),
           ...(ownHp === 'mixed' ? [{ statBlockId: 'reed-mud-crab', count: '1d4', hp: 6 }] : []),
-          ...(ownHp ? ['by-day', 'by-night'].map((id) => ({ id, statBlockId: 'reed-eel', count: 2 })) : [{ statBlockId: 'reed-eel', count: 1 }]),
+          ...(ownHp ? ['by-day', 'by-night'].map((id, i) => ({ id, statBlockId: 'reed-eel', count: 2, ...(groupNotes && { note: notes[i] }) })) : [{ statBlockId: 'reed-eel', count: 1 }]),
           ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
         ],
         // The book as the pieces say it, then lines no piece says: the fold keeps every block whole (bk-1), over its rows.
@@ -3573,7 +3598,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       for (const [kind, id, name, data] of [
         ['statBlock', 'reed-ferryman', messy ? longFerry : 'Ferryman', level('1', '9', '1d6', 'Boat hook (+0, 1d6)', '40', '7')],
         ['statBlock', 'reed-mud-crab', 'Mud crab', level('1', '8', '1d8', 'Pinch (+0, 1d4)', '20', '6')],
-        ['statBlock', 'reed-eel', 'Eel', level('2', '7', '2d8', 'Bite (+1, 1d6)', '30', '8')],
+        ['statBlock', 'reed-eel', 'Eel', { ...level('2', '7', '2d8', 'Bite (+1, 1d6)', '30', '8'), ...(groupNotes === 'said' && { description: 'A long grey fish with teeth like needles.' }) }],
         ['statBlock', 'reed-old-harl-stats', 'Old Harl', level('2', '8', '2d6', 'Boat hook (+1, 1d6)', '40', '9')],
         ['item', 'reed-lamp-oil', 'Lamp oil', { description: 'One flask fills a lantern once. Thrown and lit, it burns where it lands.' }],
         ['item', 'reed-bronze-ring', 'Bronze ring', { description: 'A plain band of old bronze.' }],

@@ -23,6 +23,7 @@ import { MAGIC_STATE_COMMANDS } from './magicState.ts';
 import { clearPortrait, setPortrait } from './portraits.ts';
 import { SPELL_BOOK_COMMANDS } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
+import { setSpellList } from './spellListSet.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
 import { CHARACTER_SWITCH_COMMANDS } from './characterSwitch.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
@@ -56,6 +57,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     grantBonusHp,
     ...SPELL_BOOK_COMMANDS,
     redoCreation,
+    setSpellList,
     arrangeScreen,
     prepareSpells,
     setAc,

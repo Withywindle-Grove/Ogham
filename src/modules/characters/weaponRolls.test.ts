@@ -32,6 +32,7 @@ describe('the Attack sheet’s rolls (as-1)', () => {
         { label: 'Fen warden, level 2', value: '+1' },
         { label: 'Might 16', value: '+1' },
       ],
+      atTimes: [],
     });
     expect(damage).toMatchObject({ roll: 'damage', dice: '1d6', line: 'Roll 1d6 + 1 for damage', parts: [{ label: 'Eel spear', value: '1d6' }, { label: 'Might 16', value: '+1' }] });
   });

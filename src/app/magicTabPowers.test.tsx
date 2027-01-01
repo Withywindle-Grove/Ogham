@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { readDowntime } from '../modules/library/packDowntime.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -54,10 +55,12 @@ interface Table {
   book?: string[];
   /** The powers pinned to the Player tab. */
   pins?: string[];
+  /** Whom Still as a heron may go on, in place of its own words. */
+  targets?: string;
 }
 
 /** Sedge, a level 2 Marsh keeper, in the campaign as its player or its GM opens it. */
-async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player', usage = {}, pins = [], book = ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] }: Table = {}) {
+async function sedge({ casting = POWERS, slots = [], turns = false, activities = [], cast = {}, as = 'player', usage = {}, pins = [], targets, book = ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] }: Table = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -77,7 +80,7 @@ async function sedge({ casting = POWERS, slots = [], turns = false, activities =
   entry('spellList', 'moss-knacks', 'Moss knacks', { levels: [{ level: 1, spells: ['call-the-eels', 'read-the-mud', 'still-as-a-heron', 'reed-breath', 'tide-call'] }], levelNames: { '1': { one: 'moss knack', many: 'moss knacks' } } });
   entry('spell', 'call-the-eels', 'Call the eels', { icon: 'eel', usage: { times: 2, per: 'day' }, duration: '1 turn', range: '60 paces', notes: 'The eels of the water come to your hand.' });
   entry('spell', 'read-the-mud', 'Read the mud', { duration: 'At once', notes: 'You know who walked here.' });
-  entry('spell', 'still-as-a-heron', 'Still as a heron', { usage: { times: 1, per: 'rest' }, conditionId: 'heron-still', targets: { text: 'a friend', mayIncludeCaster: true }, notes: 'Nobody sees you.' });
+  entry('spell', 'still-as-a-heron', 'Still as a heron', { usage: { times: 1, per: 'rest' }, conditionId: 'heron-still', targets: targets ?? { text: 'a friend', mayIncludeCaster: true }, notes: 'Nobody sees you.' });
   entry('spell', 'reed-breath', 'Reed breath', { usage: { times: 1, per: 'week' }, notes: 'You breathe through a reed.' });
   entry('spell', 'tide-call', 'Tide call', { usage: { per: 'day', byLevel: [{ level: 3, times: 1 }] }, notes: 'The tide comes early.' });
   entry('spellList', 'eel-runes', 'Eel runes', { levels: [{ level: 1, spells: ['rune-of-the-knot'] }, { level: 2, spells: ['rune-of-salt'] }, { level: 3, spells: ['rune-of-tides'] }], levelNames: { '1': { one: 'lesser rune', many: 'lesser runes' } } });
@@ -215,13 +218,44 @@ describe('the tab of a class with powers and no slots (104-A8, Q17)', () => {
     expect(await said('None left.')).toBe('None left.It comes back each week.');
   });
 
-  // Purpose: the spec does not rule on whom a power's status goes, so Use asks nobody and puts no status on anyone.
-  it('a power whose pack names a status: Use asks nothing and puts on none', async () => {
+  const statuses = () => world.tables.character_statuses.filter((s) => !s.undone).map((s) => s.name);
+
+  // Purpose: Use of a power that puts a status on someone asks who, as on the Player tab (#2691): nothing is spent before
+  // the answer, the use and the status are one change, and one Undo takes back both.
+  it('a power whose pack names a status: Use asks who, and one Undo takes back the use and the status', async () => {
     const user = await magicTab();
     await user.click(use('Still as a heron'));
+    const ask = within(await screen.findByRole('dialog', { name: 'Still as a heron' }));
+    await user.click(within(await ask.findByRole('list', { name: 'Who it goes on' })).getByRole('button', { name: 'Sedge' }));
+    expect(castsStored()).toEqual({});
+    await user.click(ask.getByRole('button', { name: /^Cast / }));
     await waitFor(() => expect(castsStored()).toEqual({ '1:still-as-a-heron': 1 }));
+    expect(statuses()).toEqual(['Heron-still']);
+    const { campaign_id: campaign, owner_user_id: sam } = world.tables.actors[0] as { campaign_id: string; owner_user_id: string };
+    expect((await undoNewestFromLog(world, { id: sam, roles: { [campaign]: 'player' } }, campaign, 'character.castSpell')).ok).toBe(true);
+    expect(castsStored()).toEqual({});
+    expect(statuses()).toEqual([]);
+  });
+
+  // Purpose: the same power sends the same change from the Magic tab and from its pin on the Player tab.
+  it('sends the same from the Player tab', async () => {
+    const user = await sedge({ pins: ['still-as-a-heron'] });
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Cast Still as a heron' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Still as a heron' }));
+    await user.click(within(await ask.findByRole('list', { name: 'Who it goes on' })).getByRole('button', { name: 'Sedge' }));
+    await user.click(ask.getByRole('button', { name: /^Cast / }));
+    await waitFor(() => expect(castsStored()).toEqual({ '1:still-as-a-heron': 1 }));
+    expect(statuses()).toEqual(['Heron-still']);
+  });
+
+  // Purpose: a power on the user alone asks nobody, and its status goes on the user.
+  it('a power on the user alone does not ask', async () => {
+    const user = await magicTab({ targets: 'self' });
+    await user.click(use('Still as a heron'));
+    await waitFor(() => expect(statuses()).toEqual(['Heron-still']));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(world.tables.character_statuses).toEqual([]);
+    expect(castsStored()).toEqual({ '1:still-as-a-heron': 1 });
   });
 
   // Purpose: the GM opens the same page from Players, and Use works there.

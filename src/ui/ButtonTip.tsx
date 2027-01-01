@@ -61,11 +61,12 @@ export function ButtonTip({ title, why, anchor, onClose, takeFocus = false }: {
   useEffect(() => {
     // Hidden until it has its place (`useAnchored`), and a hidden card can't take the focus.
     if (!takeFocus || !placed) return;
-    card.current?.focus({ preventScroll: true });
+    const own = card.current;
+    own?.focus({ preventScroll: true });
     return () => {
       // The key press that closed it may have been on another button (#2755), which then keeps the focus.
       const at = document.activeElement;
-      if (at && at !== document.body) return;
+      if (at && at !== document.body && !own?.contains(at)) return;
       if (anchor.isConnected && anchor instanceof HTMLElement) anchor.focus({ preventScroll: true });
     };
   }, [takeFocus, placed, anchor]);

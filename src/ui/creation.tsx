@@ -20,7 +20,7 @@
 //   PickGroup: a heading with its count over pick rows (First spells, Gear, Languages, Weapon skills). OtherRow: Other…, a
 //   typed entry the list doesn't have, with an optional note (cr-15, cr-17). ReviewSections: the review's read-only
 //   cards, each with a small Change button back to its step (cr-18, cw-11).
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { BackButton, BookPopUpScope, BookTypeScope, Dialog, SheetScope, useStackedFeet } from './Dialog.tsx';
 import { onFonts, wordWidths } from './wordWidths.ts';
 import { DiceWords, DieGlyph, dieOf, RollRow } from './dice.tsx';
@@ -48,6 +48,8 @@ export { BookTable };
 export interface FitPart {
   text: string;
   strong?: boolean;
+  /** The book's word on a pair of kindred and class ("Rare"; lrs-4): in ink, on a line of its own. */
+  word?: boolean;
   /** A warning (plan final drafts A4): the warning sign and the words, bold in the warning colour, on a line of its own. */
   warn?: boolean;
 }
@@ -92,12 +94,44 @@ export function BookType({ children, popUps = false }: { children: ReactNode; po
   return popUps ? <BookPopUpScope.Provider value>{host}</BookPopUpScope.Provider> : host;
 }
 
+/** What a leave saves first, given by the screen that holds it (`LeaveKeeps`): false when it could not, already said. */
+type KeepOnLeave = () => Promise<boolean>;
+/** `give` takes that save, `none` says that nothing is left to keep, `savingRef` holds whether the open step's own save runs, `keeping` whether the leave's does. */
+const KeepOnLeaveContext = createContext<{ give: (keep: KeepOnLeave) => () => void; none: () => void; savingRef: { current: boolean }; keeping: boolean }>({ give: () => () => {}, none: () => {}, savingRef: { current: false }, keeping: false });
+
+/** While on screen, `keep` runs before creation is left (#2653): Save and leave waits for it, an item of the app's menu doesn't. */
+export function LeaveKeeps({ keep }: { keep: KeepOnLeave }) {
+  const { give, none } = useContext(KeepOnLeaveContext);
+  // Before the paint, as the step's save ends: a leave that waited for it finds the picks still to keep.
+  useLayoutEffect(() => give(keep), [give, keep]);
+  useEffect(() => none, [none]);
+  return null;
+}
+
 export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () => void; menu?: ReactNode; children: ReactNode }) {
   // "Save and leave" while any step claims something is kept (a draft, or picks on this device); else "Leave". One
   // item, never both (final draft 9).
   const [claims, setClaims] = useState(0);
   const [backWord, setBackWord] = useState<string | null>(null);
   const away = useRef(false);
+  const keeps = useRef<KeepOnLeave | null>(null);
+  const [keeping, setKeeping] = useState(false);
+  const keepingNow = useRef(false);
+  // An item of the menu was tapped while a leave still kept the picks: that item goes, not the leave.
+  const elsewhere = useRef(false);
+  // One save at a time: beside the open step's own, a background's gear would go in twice.
+  const savingRef = useRef(false);
+  // A save that failed was said once: the next Save and leave tries again, and leaves either way, until all is kept.
+  const saidOnce = useRef(false);
+  const none = useCallback(() => {
+    saidOnce.current = false;
+  }, []);
+  const giveKeep = useCallback((keep: KeepOnLeave) => {
+    keeps.current = keep;
+    return () => {
+      if (keeps.current === keep) keeps.current = null;
+    };
+  }, []);
   const claim = useCallback((on: boolean) => {
     if (!on) return () => {};
     setClaims((n) => n + 1);
@@ -116,12 +150,32 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
   const leave = () => {
     if (away.current) {
       away.current = false;
+      if (keepingNow.current) elsewhere.current = true;
+      else void keeps.current?.().catch(() => false);
       return;
     }
-    onLeave();
+    if (keepingNow.current) return;
+    if (!keeps.current && !savingRef.current) return onLeave();
+    keepingNow.current = true;
+    elsewhere.current = false;
+    setKeeping(true);
+    void (async () => {
+      // The step's own save first (its Next was tapped); then what is left to keep, as that save leaves it.
+      // At least one turn: the menu it was tapped in has closed, so a refusal isn't said from a button that goes.
+      do await new Promise((next) => setTimeout(next, savingRef.current ? 50 : 0));
+      while (savingRef.current);
+      const kept = !keeps.current || (await keeps.current().catch(() => false));
+      const go = kept || saidOnce.current;
+      saidOnce.current = !go;
+      keepingNow.current = false;
+      setKeeping(false);
+      if (go && !elsewhere.current) onLeave();
+    })();
   };
+  const keepOnLeave = useMemo(() => ({ give: giveKeep, none, savingRef, keeping }), [giveKeep, none, keeping]);
   return (
     <LeaveContext.Provider value={leave}>
+      <KeepOnLeaveContext.Provider value={keepOnLeave}>
       <MenuContext.Provider value={{ items: menu, leaveElsewhere }}>
       <LeaveWordContext.Provider value={{ word: claims > 0 ? 'Save and leave' : 'Leave', claim }}>
         <BackWordContext.Provider value={{ word: backWord, setWord: setBackWord }}>
@@ -132,6 +186,7 @@ export function CreationLeave({ onLeave, menu = null, children }: { onLeave: () 
         </BackWordContext.Provider>
       </LeaveWordContext.Provider>
       </MenuContext.Provider>
+      </KeepOnLeaveContext.Provider>
     </LeaveContext.Provider>
   );
 }
@@ -292,7 +347,7 @@ export function CreationStep({
   nextLabel = 'Next',
   waitWords,
   onNext,
-  busy,
+  busy: stepBusy = false,
   wide,
   backOnFirst = false,
   backInFoot = false,
@@ -384,6 +439,16 @@ export function CreationStep({
   const hostLeave = useContext(LeaveContext);
   const leave = hostLeave ? (onLeave ?? hostLeave) : null;
   const leaveWord = useContext(LeaveWordContext).word;
+  // Save and leave waits for the step's own save, and the step's saves wait while it keeps the picks: one at a time.
+  const { savingRef, keeping } = useContext(KeepOnLeaveContext);
+  const busy = stepBusy || keeping;
+  useLayoutEffect(() => {
+    if (!stepBusy) return;
+    savingRef.current = true;
+    return () => {
+      savingRef.current = false;
+    };
+  }, [savingRef, stepBusy]);
   // "Back to review" on a step opened from the review (P22); else "Back", read as "Back to the step before".
   const backWord = useContext(BackWordContext).word;
   // The foot's Back: on every step after the first; in creation also on a step with no counter (opened on its own from
@@ -486,7 +551,7 @@ export function CreationStep({
         {(decideLater || helps) && (
           <div className={`dialog__actions dialog__actions--page dialog__actions--aside${rows}`}>
             {decideLater && (
-              <button type="button" className="button-secondary creation-step__later" onClick={decideLater.onPick}>
+              <button type="button" className="button-secondary creation-step__later" onClick={keeping ? undefined : decideLater.onPick}>
                 {decideLater.label ?? 'Decide later'}
               </button>
             )}
@@ -518,7 +583,7 @@ export function CreationStep({
               {leaveWord}
             </button>
           )}
-          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : onNext}>
+          <button type="button" className={`${nextAccent && !offline && !oneWayBack ? 'button-primary' : 'button-secondary'} creation-step__next`} onClick={offline ? (e) => refuse(OFFLINE_LINE, e.currentTarget) : keeping ? undefined : onNext}>
             {nextIcon && <Icon name={nextIcon} size={20} />}
             {waitWords ? (
               <span className="creation-step__wait" data-own-words={nextWords}>
@@ -686,6 +751,10 @@ export function FitLine({ parts }: { parts: FitPart[] }) {
         p.warn ? (
           <span key={n} className="pick-row__warn">
             <WarningLine>{p.text}</WarningLine>
+          </span>
+        ) : p.word ? (
+          <span key={n} className="pick-row__word">
+            {p.text}
           </span>
         ) : p.strong ? (
           <strong key={n}>{p.text}</strong>
@@ -2854,10 +2923,13 @@ function rollAction(roll: string | undefined): ReactNode {
   );
 }
 
-/** Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). */
-export function DetailTiles({ label, children }: { label?: string; children: ReactNode }) {
+/**
+ * Detail rows, and other tiles as short, three in a row on a tablet, one on a phone (106-4a, 106-4c). `four`: the Body
+ * group's four in one row on a tablet, two and two on one held upright (page 122, 122-1).
+ */
+export function DetailTiles({ label, four = false, children }: { label?: string; four?: boolean; children: ReactNode }) {
   return (
-    <div className="detail-tiles" {...(label ? { role: 'group', 'aria-label': label } : {})}>
+    <div className={`detail-tiles${four ? ' detail-tiles--four' : ''}`} {...(label ? { role: 'group', 'aria-label': label } : {})}>
       {children}
     </div>
   );

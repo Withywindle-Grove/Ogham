@@ -15,6 +15,8 @@ const top = (rulesSets: readonly Record<string, unknown>[], key: string): unknow
   return undefined;
 };
 
+const whole = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) ? value : null);
+
 /** A dice expression's lowest and highest total and how many dice it rolls: "d8" → 1–8, "3d6+1" → 4–19. Null when it isn't dice. */
 export function diceRange(dice: string): { min: number; max: number; count: number } | null {
   const match = /^\s*(\d*)\s*d\s*(\d+)\s*(?:([+-−])\s*(\d+))?\s*$/i.exec(dice);
@@ -27,14 +29,18 @@ export function diceRange(dice: string): { min: number; max: number; count: numb
 }
 
 /**
- * The pack's lowest starting hit points: the rules set's `hitPoints.startMinimum` (07: `hitPoints { startMinimum?,
- * minimumPerDie?, reroll? }`, cf-2, ruled 2026-11-02; `minimumPerDie` is level-up's, M7). Null when the pack says none.
+ * The pack's lowest starting hit points for these dice (07: `hitPoints { startMinimum?, minimumPerDie?, reroll? }`,
+ * cf-2): the rules set's `startMinimum`, or `minimumPerDie` for each die rolled if that is more (#2633). A level that
+ * adds a fixed number in place of a die ("9d6+2") adds that number, never a die. Null when the pack says none.
  */
-export function hpMinimum(rulesSets: readonly Record<string, unknown>[]): number | null {
+export function hpMinimum(rulesSets: readonly Record<string, unknown>[], dice: string): number | null {
   const block = top(rulesSets, 'hitPoints');
   if (!isRecord(block)) return null;
-  const min = block.startMinimum;
-  return typeof min === 'number' && Number.isInteger(min) ? min : null;
+  const start = whole(block.startMinimum);
+  const perDie = whole(block.minimumPerDie);
+  const range = diceRange(dice);
+  if (perDie === null || !range) return start;
+  return Math.max(start ?? 1, perDie * range.count + Math.max(0, range.min - range.count));
 }
 
 export interface HpRoll {
@@ -131,6 +137,9 @@ function modifierWords(rule: HpRoll): string {
 
 const hpWords = (hp: number) => `${hp} ${hp === 1 ? 'hit point' : 'hit points'}`;
 
+/** ", never below 10" when the floor counts instead of the roll and its modifier, else ''. */
+const flooredWords = (roll: number, rule: HpRoll): string => (roll + (rule.modifier?.value ?? 0) * modifierCount(rule) < hpFloor(rule) ? `, never below ${hpFloor(rule)}` : '');
+
 /**
  * The sum under the roll (final drafts C; Francis, 2026-11-07): "3 rolled, +1 for Grit 13: 4 hit points"; with
  * several dice the modifier counted for each; at the floor ", never below 1". '' until the roll is good.
@@ -139,10 +148,8 @@ export function hpWorkedLine(text: string, rule: HpRoll): string {
   const hp = hpFromRoll(text, rule);
   if (hp === null) return '';
   const roll = readRoll(text)!;
-  const added = (rule.modifier?.value ?? 0) * modifierCount(rule);
   const mod = modifierWords(rule);
-  const floored = roll + added < hpFloor(rule) ? `, never below ${hpFloor(rule)}` : '';
-  return `${roll} rolled${mod ? `, ${mod}` : ''}: ${hpWords(hp)}${floored}`;
+  return `${roll} rolled${mod ? `, ${mod}` : ''}: ${hpWords(hp)}${flooredWords(roll, rule)}`;
 }
 
 /**
@@ -152,7 +159,7 @@ export function hpWorkedLine(text: string, rule: HpRoll): string {
 export function hpAverageLine(average: number, rule: HpRoll): string {
   const mod = modifierWords(rule);
   const hp = hpFromRoll(String(average), rule);
-  return mod && hp !== null ? `${mod}: ${hpWords(hp)}` : '';
+  return mod && hp !== null ? `${mod}: ${hpWords(hp)}${flooredWords(average, rule)}` : '';
 }
 
 /** One alignment row: the choice, the pack's one line for its row, and its full note for its entry. */

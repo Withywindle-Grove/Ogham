@@ -8,7 +8,7 @@ const reedfolk = { classMaxLevels: { 'lantern-warden': 8, 'bell-ringer': { maxLe
 
 describe('a race’s class limits, hard or soft (cs-3)', () => {
   it('a class the race’s table leaves out is closed (hard), and says so', () => {
-    expect(raceClassLimit(reedfolk, 'ash-tender')).toEqual({ open: false, soft: false, maxLevel: null, closedBy: 'unlisted' });
+    expect(raceClassLimit(reedfolk, 'ash-tender')).toEqual({ open: false, soft: false, word: null, maxLevel: null, closedBy: 'unlisted' });
   });
 
   it('a class the race names NPC-only is closed (hard), even when its table names it', () => {
@@ -16,7 +16,18 @@ describe('a race’s class limits, hard or soft (cs-3)', () => {
   });
 
   it('a soft entry is open, needs the GM’s special approval, and keeps its level cap', () => {
-    expect(raceClassLimit(reedfolk, 'bell-ringer')).toEqual({ open: true, soft: true, maxLevel: 6, closedBy: null });
+    expect(raceClassLimit(reedfolk, 'bell-ringer')).toEqual({ open: true, soft: true, word: null, maxLevel: 6, closedBy: null });
+  });
+
+  // Purpose (#2678, lrs-4 to lrs-6): the book's word on a pair leaves it open with its cap and asks no approval; a pair
+  // marked soft too stays soft, without the word; a word that isn't text is left out.
+  it('an entry’s word is open with no approval; soft wins over it', () => {
+    const race = { classMaxLevels: { 'bell-ringer': { maxLevel: 6, word: ' Rare ' }, 'mire-hand': { word: 'Occasional' }, 'fen-priest': { word: 'Rare', soft: true }, 'ash-tender': { maxLevel: 4, word: 3 } } };
+    expect(raceClassLimit(race, 'bell-ringer')).toEqual({ open: true, soft: false, word: 'Rare', maxLevel: 6, closedBy: null });
+    expect(raceClassLimit(race, 'mire-hand')).toMatchObject({ open: true, word: 'Occasional', maxLevel: null });
+    expect(raceClassLimit(race, 'fen-priest')).toMatchObject({ soft: true, word: null });
+    expect(raceClassLimit(race, 'ash-tender')).toMatchObject({ open: true, word: null, maxLevel: 4 });
+    expect(classLimitNotes([{ kind: 'race', packEntryId: 'reedfolk', data: race }])).toEqual(['races: "reedfolk": classMaxLevels gives "ash-tender" the word 3; it should be the book\'s word as text, like { "word": "Rare" }. It is left out.']);
   });
 
   it('a plain level is open with that cap; null is open with none', () => {

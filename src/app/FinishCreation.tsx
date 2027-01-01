@@ -89,7 +89,7 @@ export function finishSteps({
   const listed = toFinishOf(creation).filter((s) => s !== 'weaponSkills' && s !== 'patron' && s !== 'expertise');
   // Nor a list with set levels (07 `atLevels`) with no pick left to make (#2102).
   const picked = (id: string) => nothingLeftToPick(id, lists, traits, isRecord(fields) ? fields : {});
-  const nameOf = (id: string) => (id === 'spells' && setting ? spellsLeftName(setting, { classRef, raceRef, level, creation }) : (traits.find((t) => t.id === id)?.list.name ?? toFinishName(id)));
+  const nameOf = (id: string) => (id === 'spells' && setting ? spellsLeftName(setting, { classRef, raceRef, level, creation, fields }) : (traits.find((t) => t.id === id)?.list.name ?? toFinishName(id)));
   // A list with set levels comes back whenever a pick is owed, as weapon skills do: the character was made at a level
   // where creation did not ask, its level was changed by hand, or the campaign had no field for the list then.
   const due = classRef ? traitPicksDue(traits, isRecord(fields) ? fields : {}).filter((t) => !listed.includes(t.id)) : [];
@@ -234,7 +234,7 @@ export function FinishCreation({
     return done.ok;
   }
 
-  const spellsLeft = { classRef, raceRef, level, creation, spellBook };
+  const spellsLeft = { classRef, raceRef, level, creation, fields, spellBook };
   const spells = setting && steps.some((s) => s.id === 'spells') ? spellsLeftPlan(setting, spellsLeft) : null;
   const guide = setting ? stepGuide(setting.rulesSets, 'languages') : null;
   // The same Languages step as at creation (cr-15): the scores are the sheet's ability fields.

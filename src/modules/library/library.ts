@@ -356,8 +356,8 @@ export type UpdateUndo = (from: { isBusy: () => boolean; setBusy: (busy: boolean
  * nothing is updated), then `updatePack` saves the new one. The Undo waits for a save under way on its screen, then
  * saves the held version back by the same command, unless the pack was saved again since the Update: then it writes
  * nothing (`stale`). `packs.updated_at` tells: the database stamps it on every save of the pack or of its entries.
- * Tried again after no answer (lostSave.ts), it is the same request. If the second try wrote nothing, the first was saved:
- * its Undo goes back to the version read before the first, or is `stale` where the pack was saved again since.
+ * Tried again after no answer (lostSave.ts), it is the same request. If the second try wrote nothing, an earlier one was saved:
+ * its Undo goes back to the version an earlier try found, or is `stale` where the pack was saved again since.
  */
 export async function updateWithUndo(
   registry: CommandRegistry,
