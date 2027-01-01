@@ -83,10 +83,10 @@ import { PLAYERS_SCENE_WAITING, PlayersSceneCard, PlayersSceneFacts, PlayersScen
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
-import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayInTheOpen, wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { onTownsPage, placeInTown, PlayersTownLoading, PlayersTownPage, PlayersTownUnread, townKnownBy, townKnownFrom, useGroupTownNames } from './PlayersTownPage.tsx';
+import { townTime } from './townRestRead.ts';
 import { useSceneAsPlayer } from './useSceneAsPlayer.tsx';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -822,7 +822,7 @@ function PartyGroupsNow({
         mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
         units={units}
         now={now}
-        sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
+        hours={setting && units.day ? townTime(setting, settings).hours : null}
         rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries, gm: isGm(user, campaign.id) }) })}
         mapGrids={dungeons?.get(n)?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}

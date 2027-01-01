@@ -298,6 +298,8 @@ export interface Condition {
   durationHidden?: boolean;
   /** Put on by a bad night, it ends at the character's next good night (07 `untilGoodRest`, #2425). Absent: the pack does not say so. */
   untilGoodRest?: true;
+  /** Its `note` says that end already, so no screen says it again (07 `notesSayEnd`, #2813). It ends nothing by itself. */
+  notesSayEnd?: true;
   /** Its option is switched off (pp-4): never offered, but a status already on keeps its symbol, tone and words. */
   off?: boolean;
   /** KG-5 (P-1, P-4): the parts its pack keeps from players (`gmOnly`), as the GM reads it; absent when none. */
@@ -324,6 +326,7 @@ export function readCondition(id: string, data: Record<string, unknown>): Condit
     ...(data.duration !== undefined && data.duration !== null ? { duration: data.duration } : {}),
     ...(data.durationHidden === true ? { durationHidden: true } : {}),
     ...(data.untilGoodRest === true ? { untilGoodRest: true as const } : {}),
+    ...(data.notesSayEnd === true ? { notesSayEnd: true as const } : {}),
     ...secretPartsOf(data),
   };
 }

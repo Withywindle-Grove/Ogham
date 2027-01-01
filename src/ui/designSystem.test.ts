@@ -229,6 +229,16 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (#2688): the gold of favour is an icon's or an edge's colour too: 3:1 on the open book's page and a pop-up, and
+    // on the chip's own wash (14% over the pop-up); the chip's word on that wash is ink, 4.5:1.
+    it(`${theme}: the gold of favour is at least 3:1 on its grounds and its chip's wash; the word on the wash at least 4.5:1`, () => {
+      const wash = mix(c.favoured!, c.popup!, 0.14);
+      const grounds = { page: c.page!, surface: c.surface!, sheet: c.sheet!, popup: c.popup!, 'the chip’s wash': wash };
+      expect(Object.entries(grounds).filter(([, bg]) => contrast(c.favoured!, bg) < 3).map(([name]) => name)).toEqual([]);
+      expect(contrast(c.ink!, wash)).toBeGreaterThanOrEqual(4.5);
+      for (const css of ['PatronIcon.css', 'PatronStandingChip.css']) expect(styles[`/src/ui/${css}`]).toContain('var(--favoured)');
+    });
+
     // Purpose (std-40, #2492): the name on a book's rules tile is ink, at least 4.5:1 on its pale blue, which is the info
     // blue over the raised tile's fill: 14% in light, 24% in dark, in both of the dark theme's places.
     it(`${theme}: ink is at least 4.5:1 on a rules tile`, () => {

@@ -487,7 +487,7 @@ describe('what a turn takes, and the GM’s view', () => {
               mode="dungeon"
               units={{ turn: 600 }}
               now={0}
-              sun={null}
+              hours={null}
               rests={() => []}
             >
               <PlayersDungeonCard db={world.db} campaignId={t.campaign} dungeon={dungeon} group={1} label="The map" turn={{ unit: 'ft', distance: async () => feet }} />

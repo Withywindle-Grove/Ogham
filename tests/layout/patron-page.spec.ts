@@ -227,15 +227,15 @@ for (const size of SIZES) {
   }
 }
 
-test.describe('1180 light, once: the gold for sitting C, the links and the GM’s rule', () => {
+test.describe('1180 light, once: the gold, the links and the GM’s rule', () => {
   test.use({ viewport: { width: 1180, height: 820 } });
   const picture = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/2136-${name}-1180-light.png`, animations: 'disabled' });
 
-  test('1. The calf in the approved gold and in a darker one', async ({ page }) => {
-    const book = await openPatron(page);
-    await book.screenshot({ path: 'test-results/layout-screens/2136-F1-gold-approved.png' });
-    await page.addStyleTag({ content: '.open-book .patron-icon { color: #8a5a0c; } .open-book .patron-chip { --patron-chip-edge: #8a5a0c; }' });
-    await book.screenshot({ path: 'test-results/layout-screens/2136-F1-gold-darker.png' });
+  // Purpose (#2688): in light mode the calf and the chip's edge have the darker gold, which stands out from the chip.
+  test('1. The calf and the chip’s edge in the darker gold', async ({ page }) => {
+    const chip = standing(await openPatron(page));
+    await expect(chip).toHaveCSS('border-top-color', 'rgb(138, 90, 12)');
+    await expect(chip.locator('.patron-icon')).toHaveCSS('color', 'rgb(138, 90, 12)');
   });
 
   for (const as of ['player', 'gm'] as const) {

@@ -461,6 +461,19 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(notesFor('yes')).toEqual([expect.stringMatching(/"bog-sick": untilGoodRest is true or false/)]);
   });
 
+  // Purpose (#2813): a mark that the app reads as false, or that does nothing, is noted, so an end said twice shows here.
+  it("checks a condition's notesSayEnd, and that it has an end and notes to speak of", () => {
+    const notesFor = (fields) => {
+      const pack = good();
+      pack.conditions[0] = { id: 'bog-sick', name: 'Bog-sick', notes: 'Green. Sleep ends it.', untilGoodRest: true, ...fields };
+      return formatNotes(pack).filter((n) => n.includes('notesSayEnd'));
+    };
+    expect([notesFor({ notesSayEnd: true }), notesFor({ notesSayEnd: false }), notesFor({})]).toEqual([[], [], []]);
+    expect(notesFor({ notesSayEnd: 'yes' })).toEqual([expect.stringMatching(/"bog-sick": notesSayEnd is true or false/)]);
+    expect(notesFor({ notesSayEnd: true, untilGoodRest: undefined })).toEqual([expect.stringMatching(/does nothing without untilGoodRest: true/)]);
+    expect(notesFor({ notesSayEnd: true, notes: undefined })).toEqual([expect.stringMatching(/does nothing without notes/)]);
+  });
+
   it('checks locations and top-level panels in a rules pack', () => {
     const pack = good();
     pack.locations.push({ id: 'the-reed-inn', type: 'tavern', parentId: 'nowhere', encounterCheck: { tableId: 'lost' }, tables: ['lost'] });

@@ -1,17 +1,22 @@
 // What a player may suggest, as rows, and a suggestion's words (scene-build SB16; #1690; 97-P14 to 97-P17, 97-G39).
 // The tests, purpose first:
 //   - Wait: with no hours in the campaign's clock only "a turn" stands; with them the hour, dusk and dawn have their
-//     turns, and dusk and dawn have no number where the setting says nothing of the sun.
+//     turns, by the campaign's own hours of dusk and dawn (#2431), and no number while those are not known.
 //   - Travel: a place not explored is "Unexplored" and nothing more, and no row has a map number (#2045); the time is the group's way of exploring's; the
 //     rows stand in the order of the Scene's lists.
 //   - The words of the caller's tile and of the GM's line.
 import { describe, expect, it } from 'vitest';
 import type { WayOn } from '../library/waysOn.ts';
-import { suggestionLine, suggestionQuote, suggestWayRows, sunToday, waitRows } from './suggestionRows.ts';
+import { readBetweenAdventures } from './betweenAdventures.ts';
+import { dawnAndDusk } from './dawnAndDusk.ts';
+import { plainHours } from './dawns.ts';
+import { suggestionLine, suggestionQuote, suggestWayRows, waitRows } from './suggestionRows.ts';
 
 const UNITS = { minute: 60, turn: 600, hour: 3600, day: 86400 };
-const SUN = { sunrise: 6 * 60, sunset: 18 * 60 };
+const HOURS = plainHours(UNITS);
 const at = (hour: number, minute = 0) => hour * 3600 + minute * 60;
+/** A day in four parts from 04:00: dawn at 04:00, dusk at 20:00. */
+const PARTS = { startsAt: 4, parts: [['dawn', 3], ['day', 13], ['dusk', 2], ['night', 6]].map(([id, hours]) => ({ id, name: id, hours })) };
 
 const way = (routeId: string, over: Partial<WayOn>): WayOn => ({ groupNumber: 1, routeId, to: null, number: null, elsewhere: false, areaName: null, ways: [{ by: '', name: '', value: 1, unit: 'turn' }], ...over });
 const place = (name: string) => ({ placeId: `p-${name}`, name });
@@ -21,37 +26,37 @@ const said = { group: 1, rest: null, wait: null, way: null };
 describe('what a player may wait for', () => {
   // Purpose (SB16): with no hours in the campaign's clock, only "a turn" shows.
   it('is a turn alone where the clock has no hours', () => {
-    expect(waitRows({ turn: 600 }, 0, SUN).map((r) => r.name)).toEqual(['A turn']);
+    expect(waitRows({ turn: 600 }, 0, HOURS).map((r) => r.name)).toEqual(['A turn']);
   });
 
   // Purpose (97-P15): the hour, dusk and dawn have their turns; at 16:00 dusk (18:00) is 12 turns away, dawn 84.
   it('gives each its turns', () => {
-    expect(waitRows(UNITS, at(16), SUN).map((r) => `${r.name}|${r.words}`)).toEqual(['A turn|', 'An hour|6 turns', 'Until dusk|about 12 turns', 'Until dawn|about 84 turns']);
+    expect(waitRows(UNITS, at(16), HOURS).map((r) => `${r.name}|${r.words}`)).toEqual(['A turn|', 'An hour|6 turns', 'Until dusk|about 12 turns', 'Until dawn|about 84 turns']);
   });
 
   // Purpose: past dusk it is the next day's; at its very minute too; under half a turn away is still a turn.
   it('counts to the next dusk', () => {
-    const dusk = (now: number) => waitRows(UNITS, now, SUN)[2]!.words;
+    const dusk = (now: number) => waitRows(UNITS, now, HOURS)[2]!.words;
     expect(dusk(at(19))).toBe('about 138 turns');
     expect(dusk(at(18))).toBe('about 144 turns');
     expect(dusk(at(17, 58))).toBe('about 1 turn');
   });
 
-  // Purpose: a setting that says nothing of the sun gives dusk and dawn no number; the app makes none up.
-  it('has no number for dusk and dawn where the setting gives none', () => {
+  // Purpose: while the setting is not read, nobody knows its hours, so dusk and dawn have no number rather than a wrong one.
+  it('has no number for dusk and dawn while the hours are not known', () => {
     expect(waitRows(UNITS, at(16), null).map((r) => r.words)).toEqual(['', '6 turns', '', '']);
   });
 
-  // Purpose: the sun is the setting's for the campaign's own date: the month the clock has reached picks the row.
-  it('reads the sun of the campaign’s month', () => {
-    const setting = {
-      calendar: { months: [{ name: 'Reedmonth', days: 2 }, { name: 'Frostmonth', days: 30 }], defaultStart: { month: 1, day: 1 } }, // words: names
-      rulesSets: [{ daylight: { byMonth: [{ month: 'Reedmonth', sunrise: '05:00', sunset: '21:00' }, { month: 'Frostmonth', sunrise: '08:00', sunset: '16:00' }] } }],
-    };
-    expect(sunToday(setting, undefined, at(12), UNITS)).toEqual({ sunrise: 300, sunset: 1260 });
-    expect(sunToday(setting, undefined, 2 * UNITS.day, UNITS)).toEqual({ sunrise: 480, sunset: 960 });
-    expect(sunToday(setting, { month: 2, day: 1 }, at(12), UNITS)).toEqual({ sunrise: 480, sunset: 960 });
-    expect(sunToday({ calendar: null, rulesSets: [] }, undefined, 0, UNITS)).toBeNull();
+  // Purpose (#2431; twn-53): the GM's own hours win, else the pack's part of the day, else 06:00 and 18:00; on the day
+  // the GM set them, an hour that was past keeps its own. Dusk, then dawn, from 16:00 on the clock's first day.
+  it.each([
+    { says: 'neither', settings: null, time: [], rows: ['about 12 turns', 'about 84 turns'] },
+    { says: "the pack's", settings: null, time: [PARTS], rows: ['about 24 turns', 'about 72 turns'] },
+    { says: "the GM's over the pack's", settings: { dawn: at(7), dusk: at(21) }, time: [PARTS], rows: ['about 30 turns', 'about 90 turns'] },
+    { says: 'the day of the change', settings: { dawn: at(7), dusk: at(21), first: { day: 0, dawn: at(6), dusk: at(17) } }, time: [], rows: ['about 6 turns', 'about 90 turns'] },
+  ])('counts to the hours of the campaign: $says', ({ settings, time, rows }) => {
+    const hours = dawnAndDusk({ dawnAndDusk: settings }, readBetweenAdventures(time.map((t) => ({ betweenAdventures: { time: t } }))).time, UNITS);
+    expect(waitRows(UNITS, at(16), hours).slice(2).map((r) => r.words)).toEqual(rows);
   });
 });
 

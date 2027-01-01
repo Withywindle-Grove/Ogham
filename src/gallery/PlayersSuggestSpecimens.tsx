@@ -6,6 +6,7 @@ import { SuggestionTile } from '../app/PlayersSuggestionTile.tsx';
 import { RestLengthSheet } from '../app/RestLengthSheet.tsx';
 import { SuggestSheet, type AskedHere } from '../app/SuggestSheets.tsx';
 import '../app/Portrait.css'; // who asks, as the app draws the circle
+import { plainHours } from '../modules/expedition/dawns.ts';
 import { wakingHour } from '../modules/expedition/nightRules.ts';
 import type { SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { suggestionQuote, waitRows, type SuggestKind, type SuggestWayRow } from '../modules/expedition/suggestionRows.ts';
@@ -27,7 +28,7 @@ const RESTS: RestSheetChoice[] = [
 ];
 const DAY_UNITS = { turn: 600, hour: 3600, day: 86400 };
 // Four in the afternoon: dusk is 12 turns away, dawn 84.
-const WAITS = waitRows(DAY_UNITS, 16 * 3600, { sunrise: 360, sunset: 1080 });
+const WAITS = waitRows(DAY_UNITS, 16 * 3600, plainHours(DAY_UNITS));
 const ASKED: AskedHere = { by: 'Briar', circle, rest: null, wait: null, way: WAYS[0]!.way };
 const SAID: SceneSuggestion = { id: 'gallery-way', campaignId: 'gallery', group: 1, actorId: 'briar', mine: false, to: 'caller', passed: false, saidAt: '', rest: null, wait: null, way: WAYS[0]!.way, path: null };
 
