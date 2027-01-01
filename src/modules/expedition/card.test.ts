@@ -214,7 +214,7 @@ describe('Check now on the card (M5 gate fix)', () => {
 
 describe('a waiting check that moves into other hexes raise again (#2805)', () => {
   const check = readCheck({ id: 'lurk', name: 'Lurkers', chance: { die: 'd6', on: [1] }, onHit: { regionTables: true } })!;
-  const raised = (regionTable: string, move: boolean): CardLine => {
+  const raised = (regionTable: string | null, move: boolean): CardLine => {
     const planned = checkPrompt(check, 'encounter', null);
     const prompt = { ...planned, hit: { ...planned.hit, regionTable }, kind: 'check' as const, stepId: null, count: 1, again: false, source: 'mode' as const };
     const lines = cardFrom({ prompts: [prompt], rest: null, reminders: [], to: 0 });
@@ -250,15 +250,24 @@ describe('a waiting check that moves into other hexes raise again (#2805)', () =
     expect(card.find((l) => l.key === 'now:lurk')).toEqual(byHand);
   });
 
+  // Purpose: a hut in the entered hex names no region of its own; a turn there must not take the hex's check away.
+  it('keeps the hex’s tables and chance when a turn raises it at a place that names no region', () => {
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
+    const turn = raised(null, false);
+    const card = stepOnCard([entered], [turn]);
+    expect(card).toMatchObject([{ count: 2, check: { chance: { on: [1, 2, 3] }, hit: { regionTable: 'hills' } } }]);
+    expect(tableOn(stepsOffCard(card, [turn]))).toEqual([[1, 'hills']]);
+  });
+
   // Purpose: the chance goes with the table; the GM's modifiers by hand, made before the move or after it, stay counted.
   it('takes the chance too, and keeps the GM’s modifiers by hand through the move and its Undo', () => {
-    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2, 3] } } };
-    const chanceOn = (card: readonly CardLine[]) => [card[0]!.check!.chance!.on, card[0]!.check!.modifiers.map((m) => m.label)];
+    const entered = { ...raised('hills', true), check: { ...raised('hills', true).check!, chance: { die: 'd6', on: [1, 2] } } };
+    const chanceOn = (card: readonly CardLine[]) => [card[0]!.check!.hit.regionTable, card[0]!.check!.chance!.on, card[0]!.check!.modifiers.map((m) => m.label)];
     const moved = stepOnCard([addHandModifier(raised('marsh', false), 'Torches', 1)], [entered]);
-    expect(chanceOn(moved)).toEqual([[1, 2, 3, 4], ['Torches']]);
+    expect(chanceOn(moved)).toEqual(['hills', [1, 2, 3], ['Torches']]);
     const louder = [addHandModifier(moved[0]!, 'Shouting', 1)];
-    expect(chanceOn(louder)).toEqual([[1, 2, 3, 4, 5], ['Torches', 'Shouting']]);
-    expect(chanceOn(stepsOffCard(louder, [entered]))).toEqual([[1, 2, 3], ['Torches', 'Shouting']]);
+    expect(chanceOn(louder)).toEqual(['hills', [1, 2, 3, 4], ['Torches', 'Shouting']]);
+    expect(chanceOn(stepsOffCard(louder, [entered]))).toEqual(['marsh', [1, 2, 3], ['Torches', 'Shouting']]);
   });
 });
 

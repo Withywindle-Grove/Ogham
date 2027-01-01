@@ -246,7 +246,8 @@ describe('An encounter check raised by a move into another hex (#2805)', () => {
     await user.click(await screen.findByRole('button', { name: `Hit, ${check}` }));
     const list = within(await screen.findByRole('dialog', { name: `${check}, Hit` }));
     expect(list.getByRole('button', { name: new RegExp(`^${CRAG}, likely`) })).toBeTruthy();
-    expect(list.queryByRole('button', { name: new RegExp(`^${BOG}, likely`) })).toBeNull();
+    // Nowhere as a table of this hit: the bog's stands only in the list of all tables, with no reason beside it.
+    expect(list.queryByRole('button', { name: new RegExp(`^${BOG}, .*(likely|terrain)`) })).toBeNull();
   }, 30000);
 
   // Purpose: a move with no time raises nothing, so the waiting checks stay; the next turn raises the turn's own again,

@@ -40,7 +40,7 @@ export interface CheckLine {
   now?: boolean;
   /** An encounter check raised by a move into another hex: its tables and chance are the entered hex's (#2805). */
   hexEntered?: true;
-  /** The check as it waited before each step that raised it again by region, oldest first: that step's Undo gives the last back. */
+  /** The check as it waited before each step that raised it again, whether or not the step changed it, oldest first: that step's Undo gives the last back. */
   before?: CheckLine[];
 }
 
@@ -253,10 +253,15 @@ export function markHexEntered(lines: readonly CardLine[]): CardLine[] {
 /** Only these follow the party from hex to hex; any other check stays as it waited. */
 const followsHex = (check: CheckLine | null | undefined): check is CheckLine => !!check && (check.hexEntered === true || check.hit.regionTables);
 
-/** Whether two hits are of different regions; the second region's table counts once both hits have read it (`regionsUnread`). */
-function otherRegions(a: HitPlan, b: HitPlan): boolean {
+/**
+ * Whether the hit raised now is of another region than the one that waits. One with no region's table is not: a hut in a
+ * hex names none, and the party has not left the hex. The second region's table counts once both hits have read it
+ * (`regionsUnread`).
+ */
+function otherRegions(raised: HitPlan, waited: HitPlan): boolean {
+  if (raised.regionTable === null) return false;
   const regions = (hit: HitPlan) => hit.candidates.filter((c) => c.why === 'region').map((c) => c.tableId).join(' ');
-  return a.regionTable !== b.regionTable || (!a.regionsUnread && !b.regionsUnread && regions(a) !== regions(b));
+  return raised.regionTable !== waited.regionTable || (!raised.regionsUnread && !waited.regionsUnread && regions(raised) !== regions(waited));
 }
 
 const byHand = (check: CheckLine): ModifierLine[] => check.modifiers.filter((m) => m.source === 'hand');
@@ -290,9 +295,10 @@ export function stepsOffCard(card: readonly CardLine[], taken: readonly CardLine
 }
 
 function asBefore(line: CardLine): CardLine {
-  const was = line.check?.before?.at(-1);
+  const before = line.check?.before ?? [];
+  const was = before.at(-1);
   if (!line.check || !was) return line;
-  return withCheck(line, { ...was, before: line.check.before!.slice(0, -1) }, byHand(line.check).slice(byHand(was).length));
+  return withCheck(line, { ...was, before: before.slice(0, -1) }, byHand(line.check).slice(byHand(was).length));
 }
 
 /**
