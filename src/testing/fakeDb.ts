@@ -65,6 +65,7 @@ import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePu
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, itemFaceData, keepTrueCategory, keptTrueCategories, lateParts, libraryFaces, madeLine, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, openedByDowntime, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oldIdsIn, oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { patchesByItem } from './fakeDb/patchesByItem.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, markedDeep, plainText, playerLinkMarks, playerLinkText, playerMarkedData } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { withLoadWords } from './fakeDb/loadWords.ts';
@@ -8795,19 +8796,22 @@ export function createFakeDb(): FakeWorld {
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
     // A player's rows follow the rule for link marks (#2103) and keep the book's style marks (#2505).
-    // mirrors: private.library_read from 20270102001380_batch1_2669_1636_unidentified_items.sql
+    // A patch on a category of items comes with the ids it may be read for (#461, patchesByItem).
+    // mirrors: private.library_read from 20270102002130_patches_1788_left_over.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
       // closeItemsUntilKnown: a player reads an item only once the party has held it (ST2, #1199).
       const itemOpen = (id: unknown) => !closedItemCampaigns.has(String(campaign)) || tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === id);
       const closed = (e: Row) => !gm && e.kind === 'item' && !itemOpen(e.pack_entry_id);
+      const byItem = gm ? () => undefined : patchesByItem(tables, campaign, itemOpen);
       // The row as the reader gets it: its own data, unless a player reads one with a mark.
       const asRead = (e: Row): Row => {
         if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
         const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
         // An unidentified item's face (data made by libraryFaces, not the row's own) is plain words, as the database gives it.
-        const face = !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
+        // (A patch's data may be a copy too, with the ids of patchesByItem; it keeps the book's marks.)
+        const face = e.kind !== 'patch' && !tables.library_entries.some((own) => own.id === e.id && own.data === e.data);
         return { ...e, name: playerLinkText(String(e.name), []), data: face ? playerLinkMarks(e.data, []) : playerMarkedData(e.data, open) };
       };
       const attached = tables.campaign_packs
@@ -8820,6 +8824,7 @@ export function createFakeDb(): FakeWorld {
             (e) =>
               attached.includes(e.pack_id) &&
               !closed(e) &&
+              byItem(e) !== null &&
               (gm ||
                 playerFacingIn(tables, e, (c) => c === campaign) ||
                 // rm-3 (…_dec_12e_rumours_gm_only.sql): never a rumours table, whatever its pack says.
@@ -8830,7 +8835,7 @@ export function createFakeDb(): FakeWorld {
           // A player reads an item that starts unidentified as its face (#2139). Any other is the row's own data, not a copy,
           // as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), removed: e.removed === true }))
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), ...(byItem(e) ? { data: byItem(e) } : {}), removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)
