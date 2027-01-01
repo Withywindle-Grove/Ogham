@@ -375,6 +375,53 @@ describe('two groups of one creature at a place (#2096)', () => {
   });
 });
 
+describe('a creature met only by chance (#2446)', () => {
+  const at = (contents: unknown[]): AtHandPlace => ({ ...place, entryId: 'the-jetty', data: { contents } });
+  const crabs = (more: Record<string, unknown>) => ({ statBlockId: 'mud-crab', ...more });
+  const made = (statLine: string, text: string) => ({ ...piece('person', statLine), text });
+  const LOOK = 'Claws in the mud.';
+  const met = (contents: unknown[], pieces: Piece[] = []) => meetablesAt(pieces, at(contents), read).map((m) => m.meet);
+
+  // Purpose (Francis, 28 Dec 2026, "Approve all"): Location says who is there now, so a marked creature is not in it; with
+  // every line marked the place reads as one with no creatures. Only `true` is the mark.
+  it('is not in Location, and only true marks it', () => {
+    expect(met([crabs({ count: '4d6', ifMet: true })])).toEqual([]);
+    expect(met([crabs({ count: '4d6', ifMet: true }), { statBlockId: 'reed-ferryman' }])).toEqual([{ statBlockId: 'reed-ferryman' }]);
+    for (const ifMet of [false, 'true', 1, null]) expect(met([crabs({ count: 2, ifMet })]), String(ifMet)).toEqual([{ statBlockId: 'mud-crab', count: 2 }]);
+  });
+
+  // Purpose: the same creature may be there now and also come by chance: Location has the one that is there, with its own
+  // number and hit points, whichever line comes first.
+  it('leaves the same creature’s other line with its own number', () => {
+    const [now, chance] = [crabs({ count: 2, hp: 5 }), crabs({ count: 3, hp: 9, ifMet: true })];
+    for (const lines of [[now, chance], [chance, now]]) expect(met(lines)).toEqual([{ statBlockId: 'mud-crab', count: 2, hp: [5, 5] }]);
+  });
+
+  // Purpose: the piece the app made from a marked line does not bring the creature back, as it was made or with its number
+  // changed by the GM; nor does a required pack's creature, whose piece names nobody.
+  it('is not brought back by the piece made from its line', () => {
+    const line = crabs({ count: '4d6', appearance: LOOK, ifMet: true });
+    for (const old of [made('mud-crab ×4d6', LOOK), made('mud-crab ×13', LOOK)]) expect(met([line], [old]), old.gm.statLine).toEqual([]);
+    expect(met([{ statBlockRef: 'reed-road:mud-crab', count: 2, appearance: LOOK, ifMet: true }], [made('a creature ×2', LOOK)])).toEqual([]);
+    const now = made('mud-crab ×2', LOOK);
+    expect(met([line, crabs({ count: 2, appearance: LOOK })], [made('mud-crab ×4d6', LOOK), now])).toEqual([{ piece: now.id, statBlockId: 'mud-crab', count: 2 }]);
+  });
+
+  // Purpose: a creature the GM put there is there, beside the old piece of the marked line or without it, a marked group's
+  // too, and with the line's own number: a piece with other words than the line's is never taken for the line's.
+  it('leaves a creature that the GM typed', () => {
+    const typed = made('mud-crab ×3', 'Three came ashore.');
+    const row = [{ piece: typed.id, statBlockId: 'mud-crab', count: 3 }];
+    for (const count of ['4d6', 3]) {
+      for (const group of [{}, { id: 'by-night' }]) {
+        const line = crabs({ count, appearance: LOOK, ifMet: true, ...group });
+        expect(met([line], [typed]), JSON.stringify(line)).toEqual(row);
+        expect(met([line], [made(`mud-crab ×${count}`, LOOK), typed]), JSON.stringify(line)).toEqual(row);
+      }
+    }
+  });
+});
+
 describe('a required pack’s creature at a place (#2126)', () => {
   const block = (packId: string, id: string, name: string, more: Record<string, unknown> = {}) => ({ packId, kind: 'statBlock', packEntryId: id, name, data: { name, ...more } });
   // An adventure, and the setting it requires, by its `meta.id`; each has a creature with the id "bank-heron".
