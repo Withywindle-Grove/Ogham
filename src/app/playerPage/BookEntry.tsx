@@ -8,7 +8,6 @@ import type { RuleBlock } from '../../modules/library/ruleText.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { tablesOf } from '../../modules/expedition/placeRules.ts';
 import { BookBlocks } from '../../ui/BookBlocks.tsx';
-import { ownLevelRow } from '../../ui/SpreadReader.tsx';
 import type { BookDetail } from '../BookDetail.tsx';
 import type { LinkDetails } from '../placeLinesAtHand.ts';
 
@@ -40,7 +39,7 @@ export function BookEntry({
       <BookBlocks
         text={{ blocks: [...blocks] }}
         tableOf={tableOf}
-        ownRow={(table) => ownLevelRow(table, level)}
+        level={level}
         links={{
           canOpen: (link) => entryOf(link) !== null,
           onOpen: (link) => {
