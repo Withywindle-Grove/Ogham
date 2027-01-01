@@ -2,7 +2,7 @@ import { moved, SortableList } from '../ui/SortableList.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { changeCampaignSettings, SETTINGS_UNREAD_WORDS, type CampaignSettings } from '../core/campaignSettingsChange.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
@@ -24,19 +24,22 @@ import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { importOnce, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
 import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
 import { entryKey, stackOrder } from '../modules/library/stack.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { RuleClashCallout } from '../ui/ruleRows.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EntryEditor } from './EntryEditor.tsx';
-import { readChosenPack, withReplacedNotes, updatePreview } from './packImport.ts';
+import { notInWords, savePackPictures, type SavedPack } from './importPictures.ts';
+import { leftPages, missingPagesWords, readChosenPack, withReplacedNotes, updatePreview, type ChosenBundle } from './packImport.ts';
+import { useNotInPictures } from './useNotInPictures.tsx';
 import { loadInUse } from './loadMethod.ts';
 import { loadQuestion, LoadQuestionDialog, type Adding, type LoadAnswer, type LoadQuestion } from './LoadQuestion.tsx';
 import { KIND_WORDS, PackPreview, type Preview } from './PackPreview.tsx';
@@ -52,6 +55,14 @@ import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+
+/** Said on the printed sheet's pages that a pack's .zip lacks. Update, not Import: imported again, the pack would be there twice. */
+const pagesWhere = (count: number, name: string) =>
+  `Characters can be printed when ${count === 1 ? 'it is' : 'they are'} there. Add the ${count === 1 ? 'page' : 'pages'} to the .zip, then update ${name} from it in the Rules library.`;
+
+/** Said on a toast where the GM left before the sheet could name what a .zip did not bring: how many, and where to mend it. */
+const leftWords = (name: string, out: number, pages: number) =>
+  [out > 0 && notInWords(out), pages > 0 && missingPagesWords(pages), `Update ${name} from its .zip in the Rules library.`].filter(Boolean).join(' ');
 
 /** A pack read from a file, whose add to the campaign the GM stopped. */
 const notAddedWords = (name: string) => `${name} was added to your library, not to this campaign.`;
@@ -111,6 +122,16 @@ export function SettingRules({
   // Setting rules heading, no toast (page 92 part 2, ⚑ 11). What leaves the view or lands elsewhere keeps its toast.
   const quiet = useQuietSaved();
   const [preview, setPreview] = useState<Preview | null>(null);
+  // The .zip the previewed file came in, when it is one: its pictures are kept with the pack once that is saved (#2089).
+  const bundle = useRef<ChosenBundle | undefined>(undefined);
+  // The pictures of a .zip that did not go in: the Rules library's own sheet names them.
+  const notIn = useNotInPictures(db, user);
+  // The pack whose .zip lacks pages of its printed sheet, and how many.
+  const [pagesOut, setPagesOut] = useState<{ name: string; count: number } | null>(null);
+  // Whether this screen is still open: a .zip's pictures can take a while.
+  const here = useRef(true);
+  // What the last .zip did not bring, for a GM who leaves on a step of the pack's own, before it is shown.
+  const unsaid = useRef('');
   // Counts the GM's finished changes: a pack's open optional rules or remove confirm, and the library list, close.
   const [settled, setSettled] = useState(0);
   const [browsing, setBrowsing] = useState(false);
@@ -126,6 +147,14 @@ export function SettingRules({
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   // A pack being added counts load in another way than the campaign (#2100): the GM is asked before anything is saved.
   const [askingLoad, setAskingLoad] = useState<LoadQuestion | null>(null);
+  const leave = useEffectEvent(() => {
+    here.current = false;
+    if ((choosing || askingLoad) && (notIn.open || pagesOut)) toast({ text: unsaid.current, error: true });
+  });
+  useEffect(() => {
+    here.current = true;
+    return () => leave();
+  }, []);
   // After "Edit as homebrew": the GM's edit must take effect (ruled 2026-10-24). When a higher homebrew pack has the
   // same entry, or an exception picks another pack for it, ask once.
   const [afterEdit, setAfterEdit] = useState<{ key: string; name: string; higher: CampaignPack | null; exception: CampaignPack | null } | null>(null);
@@ -313,6 +342,7 @@ export function SettingRules({
     if (!read) return null;
     setNotice(null);
     setProblem(read.ok ? null : read.message);
+    bundle.current = read.ok ? read.bundle : undefined;
     return read.ok ? withReplacedNotes(db, library, read.pack) : null;
   }
 
@@ -324,21 +354,60 @@ export function SettingRules({
     setPreview(made.preview);
   }
 
+  /**
+   * Keeps the .zip's pictures with the pack just saved, as the Rules library does. Those that did not go in are named by
+   * the library's sheet, and the pages of the printed sheet that the .zip lacks by a pop-up; both wait until the pack's
+   * own steps are over. Gives back whether the sheet opens (an Update's Undo, `onUndo`, is then on it, not on the toast),
+   * and, with this screen left meanwhile, the words that say what is out.
+   */
+  async function bringPictures(saved: SavedPack, pack: ReadPack, zip: ChosenBundle, onUndo?: () => void): Promise<{ sheet: boolean; left?: string }> {
+    const updated = onUndo !== undefined;
+    const { missingSheet, ...brought } = await savePackPictures(db, user, saved, pack, zip);
+    // A page that an Update finds kept from before is not missing; a read of those that fails warns of none.
+    const kept = updated && missingSheet ? await loadKeptPictures(db, saved.id) : new Set<string>();
+    const pages = kept ? leftPages(missingSheet).filter((page) => !kept.has(packPictureName(page))).length : 0;
+    const out = brought.out.length;
+    const words = out + pages > 0 ? leftWords(pack.meta.name, out, pages) : undefined;
+    if (!here.current) return { sheet: false, left: words };
+    unsaid.current = words ?? '';
+    if (pages > 0) setPagesOut({ name: pack.meta.name, count: pages });
+    notIn.keep({ ...brought, ...(pages > 0 ? { missingSheet } : {}), saved, pack, bundle: zip, updated, onUndo });
+    if (out > 0) notIn.see(saved.id);
+    return { sheet: out > 0 };
+  }
+
   async function saveImport() {
     if (!preview) return;
+    const zip = bundle.current;
     setBusy(true);
     if (preview.mode === 'import') {
       const made = await importOnce(registry, db, user, preview.pack);
+      const brought = made.ok && zip ? await bringPictures({ id: made.value, ownerUserId: user.id }, preview.pack, zip) : null;
+      if (brought?.left) toast({ text: brought.left, error: true });
       setBusy(false);
       if (!made.ok) return setProblem(made.message);
       return add(made.value, preview.pack.meta.name, preview.pack.meta.kind, true, preview.pack.entries);
     }
     // The Rules library's Update and its Undo (#317), from here too (#468; ruling 7 of supplement-import's sitting C).
-    const updated = await updateWithUndo(registry, db, user, preview.target, preview.pack);
+    const { target, pack } = preview;
+    const updated = await updateWithUndo(registry, db, user, target, pack);
+    const onUndo = () => {
+      if (!updated.ok) return;
+      const onDone = (result: CommandResult<string>) => {
+        // Undone, the pack may name other pictures: what this version's .zip lacks is said no more.
+        if (result.ok) {
+          notIn.forget(target.id);
+          setPagesOut(null);
+        }
+        undone(result);
+      };
+      void updated.value({ isBusy: () => busyNow.current, setBusy, onDone });
+    };
+    const brought = updated.ok && zip ? await bringPictures(target, pack, zip, onUndo) : null;
     setBusy(false);
     if (!updated.ok) return setProblem(updated.message);
     done(null);
-    toast({ text: `${preview.pack.meta.name} was updated.`, onUndo: () => void updated.value({ isBusy: () => busyNow.current, setBusy, onDone: undone }) });
+    if (!brought?.sheet) toast({ text: `${pack.meta.name} was updated.${brought?.left ? ` ${brought.left}` : ''}`, onUndo });
   }
 
   /** After an Update's Undo: the page reads again, and an open preview closes (it compared with the undone version). */
@@ -619,6 +688,18 @@ export function SettingRules({
         {followUp}
         {loadPopUp}
         {blocked.sheet}
+        {/* After the pack's own steps, one at a time: its optional rules, how load counts, then what its .zip did not bring. */}
+        {!askingLoad && notIn.sheet}
+        {!askingLoad && !notIn.open && pagesOut && (
+          <SheetScope.Provider value>
+            <Dialog label={missingPagesWords(pagesOut.count)} onClose={() => setPagesOut(null)}>
+              {/* The toast of the pack's add comes with it: on a phone above its top edge, not over its words. */}
+              <p className="blocked-sheet__why" data-toast-above="">
+                {pagesWhere(pagesOut.count, pagesOut.name)}
+              </p>
+            </Dialog>
+          </SheetScope.Provider>
+        )}
         {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
         <NoticeToast message={notice} />
         <ErrorToast message={problem} />

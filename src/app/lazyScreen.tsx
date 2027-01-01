@@ -1,7 +1,7 @@
 // Screens that load the first time they open (perf report 2026-11-06, fix 1): the sign-in screen no longer waits for
 // the whole app. While a screen's code arrives it shows skeleton rows (docs/06, Skeleton rows); if it can't arrive
 // (offline before the app was ever stored, or a file from an older version that a new deploy replaced) it says so in
-// plain words with a way to try again, never a blank page. The service worker stores every piece after the first
+// plain words, with Try again offline and Reload online (#1705), never a blank page. The service worker stores every piece after the first
 // visit (vite.config.ts, globPatterns), so once installed the app opens offline as before.
 import { Component, Suspense, createElement, lazy, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -25,7 +25,7 @@ export async function preloadEveryScreen(): Promise<void> {
   }
 }
 
-/** Wraps a screen loader: skeleton rows while it loads, plain words and Try again if it fails. */
+/** Wraps a screen loader: skeleton rows while it loads, plain words and a way on if it fails. */
 export function lazyScreen<P extends object>(load: () => Promise<ComponentType<P>>, label = 'Opening'): LazyScreen<P> {
   let pending: Promise<{ default: ComponentType<P> }> | null = null;
   // Once the code has arrived (often by a preload), the screen shows at once, with no loading flash.
@@ -79,34 +79,27 @@ export function lazyScreen<P extends object>(load: () => Promise<ComponentType<P
 interface BoundaryState {
   failed: boolean;
   error?: unknown;
-  /** How many times the screen has failed to load. A second failure while online most likely means a file from an
-   * older version (a new deploy replaced it), so a reload is offered instead. */
-  failures: number;
 }
 
 /**
- * What shows when a screen's code couldn't load. Only then: once the code has arrived, an error from the screen
- * itself passes on as it did before the split (`loaded`), so these words and their Reload never cover a screen
- * that was open, with picks or typing in it. A screen's code is all there before it first shows (no screen loads
+ * What shows when a screen's code couldn't load. Online, that most likely means a file from an older version (a new
+ * deploy replaced it), so a reload is offered at once (#1705; Francis, 22 Dec 2026); offline, Try again.
+ * Only for the load: once the code has arrived, an error from the screen itself passes on as it did before the split
+ * (`loaded`), so these words and their Reload never cover a screen that was open, with picks or typing in it. A screen's code is all there before it first shows (no screen loads
  * another piece from inside it; lazyScreen.test.tsx pins that for creation), so nothing open can fail to load.
  */
 export class LoadBoundary extends Component<{ onRetry: () => void; loaded: () => boolean; children: ReactNode }, BoundaryState> {
-  state: BoundaryState = { failed: false, failures: 0 };
+  state: BoundaryState = { failed: false };
 
   static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
     return { failed: true, error };
-  }
-
-  componentDidCatch() {
-    this.setState((s) => ({ failures: s.failures + 1 }));
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     // Not a load failure: the screen's own error, handed on unchanged.
     if (this.props.loaded()) throw this.state.error;
-    const offline = !navigator.onLine;
-    if (this.state.failures > 1 && !offline) {
+    if (navigator.onLine) {
       return (
         <section className="auth">
           <p className="form-error" role="alert">
@@ -121,9 +114,7 @@ export class LoadBoundary extends Component<{ onRetry: () => void; loaded: () =>
     return (
       <section className="auth">
         <p className="form-error" role="alert">
-          {offline
-            ? "Couldn't open this screen: you're offline. Check your connection and try again."
-            : "Couldn't open this screen. Check your connection and try again."}
+          Couldn't open this screen: you're offline. Check your connection and try again.
         </p>
         <button
           type="button"
