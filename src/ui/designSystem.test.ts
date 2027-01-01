@@ -564,11 +564,12 @@ describe('no :has() on what a part changes while it measures', () => {
   // change makes the browser work through the whole page again: two of them made the gallery take 25 s to open in place
   // of 5, and every page of the app loaded them.
   // The attributes are those a part sets from what it has measured: ButtonRow's data-shape, RaisedTile's data-measuring
-  // and data-smallest, SceneBand's data-fit, and LevelTabs' data-share, data-cut-start and data-cut-end. A new part that
-  // measures itself adds its attribute here. Classes that a part toggles while it measures are not covered.
+  // and data-smallest, SceneBand's data-fit, LevelTabs' data-share, data-cut-start and data-cut-end, and GmDungeonMap's
+  // data-scrolled. A new part that measures itself adds its attribute here. Classes that a part toggles while it measures
+  // are not covered.
   it('no sheet has such a rule', () => {
-    const measured = /\[data-(shape|measuring|smallest|fit|share|cut-start|cut-end)(?![\w-])/;
-    /** What stands inside the brackets of each `:has(…)` of a selector, nested brackets included. */
+    const measured = /\[data-(shape|measuring|smallest|fit|share|cut-start|cut-end|scrolled)(?![\w-])/;
+    /** What stands inside the brackets of each `:has(…)` of a selector, nested brackets included. A bracket in a quoted value is counted too: no sheet has one. */
     const insideHas = (selector: string): string[] =>
       [...selector.matchAll(/:has\(/g)].map((has) => {
         const from = has.index + has[0].length;
