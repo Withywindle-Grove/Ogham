@@ -4,3 +4,4 @@
 - 2027-01-01 — [core] A class that replaces its kindred's traits keeps the kindred's `usual` too (#2654, clw-10) — cs-4 kept the age and build in words, and left out the figures beside them
 - 2027-01-01 — [packs] `rolls.abilityCheck.pass: "addModifier"` marks the option to roll high for a score (#2657, clw-11), a new value and no new field — an option patches `rolls` already, and an older app shows no line for a value it doesn't know, never a wrong one
 - 2027-01-01 — [core] Give a level reads the levels given before it gives one, and gives nobody a level while one of them has not taken the last (#2657, clw-11); unread, the database still refuses it — the answer names who, with no migration
+- 2027-01-01 — [words] The Player tab's short line for the option to roll high is "d20 + modifier, your GM's number" (#2657, clw-11; Francis, 2027-01-01) — the longer words broke over two lines on a phone

@@ -105,7 +105,7 @@ const shortLine = (roll: Roll | null, what: string): string => (roll ? `${roll.d
 export const savesShortLine = (rulesSets: readonly Record<string, unknown>[]): string => shortLine(rollInForce(rulesSets, 'save'), 'the number');
 export function scoresShortLine(rulesSets: readonly Record<string, unknown>[]): string {
   const sides = modifierDie(rulesSets);
-  return sides ? `d${sides} and the modifier, your GM says the number` : shortLine(rollInForce(rulesSets, 'abilityCheck'), 'your score');
+  return sides ? `d${sides} + modifier, your GM's number` : shortLine(rollInForce(rulesSets, 'abilityCheck'), 'your score');
 }
 
 /**

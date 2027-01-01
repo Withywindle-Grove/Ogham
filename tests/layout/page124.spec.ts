@@ -356,13 +356,21 @@ for (const view of VIEWS) {
     await checked(page, '7-growths', view);
   });
 
-  // Purpose (#2657; clw-11): the Player tab's short line with the option to roll high.
-  test(`the Player tab's line with the option to roll high (${at})`, async ({ page }) => {
+  // Purpose (#2657; clw-11): the Player tab's short line with the option to roll high stays on one line, on a phone too.
+  test(`the Player tab's line with the option to roll high is one line (${at})`, async ({ page }) => {
     await open(page, view, 'as=player&new=player&p1=1&page124=rollhigh');
     await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-    const line = page.getByText('d20 and the modifier, your GM says the number');
+    const line = page.getByText("d20 + modifier, your GM's number");
     await line.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await expect(line).toBeVisible();
+    const tops = await line.evaluate((e) => {
+      const range = document.createRange();
+      return [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).flatMap((n) => {
+        range.selectNodeContents(n);
+        return [...range.getClientRects()].map((r) => Math.round(r.top));
+      });
+    });
+    expect(new Set(tops).size, 'lines of text').toBe(1);
     await checked(page, '7-player-tab', view);
   });
 

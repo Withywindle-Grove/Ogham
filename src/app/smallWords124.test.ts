@@ -89,7 +89,7 @@ describe('the line at the scores', () => {
   // Purpose: the option's rule stands over the usual one, on the sheet and on the Player tab; the saves' line stays.
   it('follows the option to roll high', () => {
     expect(scoresLine([low, high])).toEqual({ die: 'd20', sides: 20, words: 'Roll d20 and add the modifier for your score. Your GM says the number to reach.' });
-    expect(scoresShortLine([low, high])).toBe('d20 and the modifier, your GM says the number');
+    expect(scoresShortLine([low, high])).toBe("d20 + modifier, your GM's number");
     expect(scoresLine([low])?.words).toBe('Roll d20: your score or lower succeeds.');
     expect(savesLine([low, high])?.words).toBe("Roll d20: your save's number or higher succeeds.");
   });
