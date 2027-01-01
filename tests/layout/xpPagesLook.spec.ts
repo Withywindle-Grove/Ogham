@@ -12,6 +12,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 
 const marches = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
 
@@ -31,8 +32,7 @@ async function openShare(page: Page, flag: string) {
   await page.getByRole('button', { name: 'Start session' }).click();
   await openDepart(page);
   await departStart(page);
-  await timeOption(page, 'End expedition');
-  const card = page.getByRole('region', { name: 'Expedition ended' });
+  const card = await endExpeditionAway(page);
   await card.getByRole('radio', { name: 'Yes' }).or(card.getByRole('button', { name: 'Yes', exact: true })).first().click();
   await card.getByRole('button', { name: /^Share party XP, / }).click();
   const sheet = page.getByRole('dialog', { name: 'Share party XP' });

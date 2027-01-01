@@ -674,7 +674,8 @@ jobs:
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-    timeout-minutes: 90
+    timeout-minutes: 120
+    # 120, not 90: on 1 Jan 2027 three shards of the town's run were cut off at 90, and main's longest took 84 (#2280).
     # 90, not 75: GitHub's machines differ by about half, and on 30 Dec 2026 a slow one cut a shard off in each of three
     # runs (#2725); a cut shard costs a whole new run of twelve. 75, not 40, since the move to them (B11 trial, 21 Nov).
     # Each shard has a group of its own and runs at once (cq-1b, Francis 2026-11-18).

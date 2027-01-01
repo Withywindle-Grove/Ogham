@@ -4,10 +4,7 @@
 // speed and charge, finding 1: a tip red only from these sections' pictures blocked every merge).
 
 /** Section id to its reason. */
-export const WAITING = {
-  skyline: 'new in #2253; its pictures come from the first full picture run of the town (WebKit)',
-  'price-button': 'new in #2259; its pictures come from the first full picture run of the town (WebKit)',
-};
+export const WAITING = {};
 
 /** The four views each gallery section is drawn in. */
 export const VIEWS = ['phone-light', 'phone-dark', 'tablet-light', 'tablet-dark'];

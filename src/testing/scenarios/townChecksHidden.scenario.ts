@@ -9,7 +9,7 @@ import { readEntries } from '../../modules/library/entryRead.ts';
 import { arrive, atTheHeron, everything, row, show } from './heron.ts';
 import { endTrip } from './inTown.ts';
 import type { Row } from './sceneBuilder.ts';
-import { leaksIn, logRead, newestLine, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { leaksShown, logRead, newestLine, newParts, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import { everyRead, inTheMarket, type Market } from './stiltMarket.ts';
 
 const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20270102002010_town_2277_encounter_checks.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
@@ -92,7 +92,7 @@ export const scenarios: Scenario[] = [
       const safe = async (when: string) => {
         for (const who of ['playerA', 'playerB'] as const) {
           const read = (await allOf(ctx, who, m)).join('');
-          expect(leaksIn(read, SECRETS), `${who}, ${when} (${ctx.side})`).toEqual([]);
+          expect(leaksShown(read, SECRETS), `${who}, ${when} (${ctx.side})`).toEqual([]);
           expect(read, `${who}, the hours, ${when} (${ctx.side})`).toContain('Eel light');
         }
       };

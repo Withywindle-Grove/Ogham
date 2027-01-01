@@ -346,6 +346,8 @@ for (const size of SIZES) {
       // month's end says why; the space over the line between the two is even; where the clock can't be read, an error band
       // says so.
       test('Calendar start, a clock and fields that can’t be read, and no fields yet', async ({ page }) => {
+        // Four openings of the app and five checks: over 30 s on a slow machine of GitHub's.
+        test.setTimeout(60_000);
         await openRules(page, '&date=1', /The Reckoning Mere/);
         await open(page, /^Time and calendar/);
         const day = page.getByLabel('Day', { exact: true });

@@ -1,11 +1,12 @@
 // The shared scenarios on the real database (spec docs/specs/shared-scenarios.md, SC-R; ap6-9): every
 // src/testing/scenarios/*.scenario.ts, the same ones src/testing/scenarios/standIn.test.ts runs on the stand-in, but the
-// town's, which town-scenarios.test.ts runs; the world and the runner are in scenarioRuns.ts. A scenario red here and green
-// on the stand-in means the stand-in copies a rule the real database does not have. TEST project or a local stack only.
+// town's. Here is the first half; src/testing/scenarios/databaseFiles.ts names the three files with the rest. The world and
+// the runner are in scenarioRuns.ts. A scenario red here and green on the stand-in means the stand-in copies a rule the real
+// database does not have. TEST project or a local stack only.
 import { describe, expect, it } from 'vitest';
 import { runScenarios } from './scenarioRuns.ts';
 
-const context = runScenarios('others');
+const context = runScenarios('scenarios.test.ts');
 
 describe("the scenarios' builder, on the real database", () => {
   // Purpose: the builder's eight kinds each make a row the database takes, with the scenario's values over the defaults;

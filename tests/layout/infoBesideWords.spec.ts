@@ -9,6 +9,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 import { infoPlaceProblems, topEdgeIsItsOwn } from './infoPlace.ts';
 import { openTab } from './playerTabs.ts';
 
@@ -42,8 +43,7 @@ async function shareSheet(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Start session' }).click();
   await openDepart(page);
   await departStart(page);
-  await timeOption(page, 'End expedition');
-  const card = page.getByRole('region', { name: 'Expedition ended' });
+  const card = await endExpeditionAway(page);
   await card.getByRole('radio', { name: 'Yes' }).or(card.getByRole('button', { name: 'Yes', exact: true })).first().click();
   await card.getByRole('button', { name: /^Share party XP, / }).click();
   return page.getByRole('dialog', { name: 'Share party XP' });

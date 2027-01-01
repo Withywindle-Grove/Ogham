@@ -87,10 +87,15 @@ async function glowsOnce(page: Page, group: Locator, around: Locator, name: stri
   await expect(row).not.toHaveClass(/reveal-glow/);
   const before = await row.getByRole('switch', { name }).boundingBox();
   const rowBefore = await row.boundingBox();
-  await row.getByRole('switch', { name }).click();
-  await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible();
-  await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+  // The page's timers stop before the tap and then run in small steps, so a slow machine can't let the glow's 1 s pass
+  // before it is read.
   await pauseClockNow(page);
+  await row.getByRole('switch', { name }).click();
+  await expect(async () => {
+    await page.clock.runFor(50);
+    await expect(row.getByText(/^GM toolkit, switched off\./)).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 5000 });
+  await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
   // The reduced-motion look is a 1 s animation on the browser's own clock, which `page.clock` does not stop: held
   // where it is, so a slow run still pictures the glow (review of PR 1452, minor 1). The fill is the row's layer
   // behind it (its `::before`), so its animations are the subtree's.

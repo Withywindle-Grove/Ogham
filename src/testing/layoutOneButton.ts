@@ -1,15 +1,9 @@
 // The states where a card's or a pop-up's one end button stands in the main color (#2457; std-26), on the layout page:
 //   &oneButton=camp    The Reed Camp: Reed carries firewood and food, and Moss alone has not eaten;
 //   &oneButton=give    The Empty Ferry: a campaign with a character of the GM's and no player;
-//   &oneButton=answer  the GM's Yes to Wren's player, waiting for Got it;
-//   &oneButton=night   with &townSections=1&askShops=1: the morning after a night at a lodging in Reedmouth.
+//   &oneButton=answer  the GM's Yes to Wren's player, waiting for Got it.
 // Every name is invented.
-import { createAppRegistry } from '../app/commandRegistry.ts';
-import { runCommand } from '../core/commands.ts';
-import { chooseStay } from '../modules/requests/townRequests.ts';
 import type { FakeWorld } from './fakeDb.ts';
-
-const HOUR = 3600;
 
 interface Ids {
   gm: string;
@@ -27,7 +21,7 @@ const carried = (world: FakeWorld, campaign: string, actor: string, id: string, 
     revealed_fields: [], created_at: '2026-12-11T05:00:00Z',
   });
 
-export async function addOneButton(world: FakeWorld, flag: string, { gm, player, campaign, character, camp }: Ids): Promise<void> {
+export function addOneButton(world: FakeWorld, flag: string, { gm, player, campaign, character, camp }: Ids): void {
   if (flag === 'camp') {
     carried(world, camp.id, camp.reed, 'line-one-reeds', 'Reed bundle', 3, 'reed-bundle', null);
     carried(world, camp.id, camp.reed, 'line-one-eel', 'Fresh eel', 2, 'fresh-eel', 'fresh');
@@ -42,17 +36,5 @@ export async function addOneButton(world: FakeWorld, flag: string, { gm, player,
       text: 'Search the hold', cost_text: '', prompt: {}, entry: null, status: 'answered', answer_kind: 'yesNo', answer: { kind: 'yesNo', yes: true, turns: 0, note: 'Mind the third plank.' },
       answered_at: '2026-11-22T10:05:00Z', reply: null, created_at: '2026-11-22T10:00:00Z', version: 1, undone: false,
     });
-  }
-  if (flag === 'night') {
-    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
-    const at = 22 * HOUR;
-    clock.seconds = at;
-    const town = world.tables.places.find((p) => p.campaign_id === campaign && p.name === 'Reedmouth' && !p.undone)!;
-    town.town = { ...(town.town as object), 'lodging:the eel and lantern': { name: 'The Eel and Lantern', kind: 'lodging', shown: true, open: true } };
-    world.signInAs(player);
-    const stay = { listed: true, key: 'lodging:the eel and lantern', name: 'The Eel and Lantern', rate: '2 herons a night', at, town: 'Reedmouth' };
-    const chosen = await runCommand(createAppRegistry(), world.db, { id: player, roles: { [campaign]: 'player' } }, chooseStay, { character: { id: character, campaignId: campaign, ownerUserId: player }, stay });
-    if (!chosen.ok) throw new Error(`The layout page's stay was not kept: ${chosen.message}`);
-    clock.seconds = 30 * HOUR;
   }
 }

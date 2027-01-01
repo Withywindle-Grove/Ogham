@@ -110,16 +110,30 @@ export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
   };
 }
 
+const UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
+
+/** Where a read (as text) holds the secret; -1: nowhere. */
+function leakAt(read: string, word: string): number {
+  if (/^\d+$/.test(word)) return read.search(new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i'));
+  if (/^\d+\.\d+$/.test(word)) return read.search(new RegExp(`(?<!\\d|\\d[.:])${word.replace('.', '\\.')}(?!\\d)`));
+  // Each id gives way to as many spaces, so the place found is the place in the read.
+  if (/^\d*d\d+$/.test(word)) return read.replace(UUID, (id) => ' '.repeat(id.length)).indexOf(word);
+  return read.indexOf(word);
+}
+
 /**
  * The words of `secrets` that a read (as text) holds: `[]` when nothing leaks. A secret of digits alone counts only as a
  * whole number: the same digits inside a random id, or in a time's fraction of a second, are no leak. Nor is a secret with a
- * decimal in the seconds of a time (`19:24:52.518`).
+ * decimal in the seconds of a time (`19:24:52.518`), nor are dice (`d873`) in a random id; every other word, an id too, is
+ * looked for in the whole text.
  */
-export const leaksIn = (read: string, secrets: readonly string[]) =>
-  secrets.filter((word) => {
-    if (/^\d+$/.test(word)) return new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i').test(read);
-    if (/^\d+\.\d+$/.test(word)) return new RegExp(`(?<!\\d|\\d[.:])${word.replace('.', '\\.')}(?!\\d)`).test(read);
-    return read.includes(word);
+export const leaksIn = (read: string, secrets: readonly string[]) => secrets.filter((word) => leakAt(read, word) >= 0);
+
+/** `leaksIn` for a check that expects none: each word with the text round its first place, so a red test shows what leaked. */
+export const leaksShown = (read: string, secrets: readonly string[]) =>
+  leaksIn(read, secrets).map((word) => {
+    const at = leakAt(read, word);
+    return `${word}: …${read.slice(Math.max(0, at - 60), at + word.length + 60)}…`;
   });
 
 /** Orders two keys by code unit: the same on every machine. */
