@@ -48,8 +48,8 @@ async function characterRef(id: string): Promise<CharacterRef> {
 
 /**
  * Taps the Undo that the Log offers this person on each line of a request, then the one on the line of that Undo, and
- * answers what the database refused (#2152). The End of an expedition is left out: its Undo works
- * (m5-clock.test.ts), but this table's bare expedition has no start that it could go back to.
+ * answers what the database refused (#2152). The End of an expedition is left out, also the one at a place: its Undo works
+ * (m5-clock.test.ts, endExpeditionAt.scenario.ts), but this table's bare expedition has no start that it could go back to.
  */
 async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
   const db = person(who).db as unknown as Db;
@@ -63,7 +63,7 @@ async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
       const { main } = entry;
       const campaignId = rows.find((r) => r.id === main.id)!.campaign_id;
       const offered = shownInLog(entry, new Map()) && logOffersUndo(entry, { gm: user.roles[campaignId] === 'gm', userId: user.id, retired: user.retired?.includes(campaignId) ?? false }, registry.undoKinds());
-      if (!offered || main.type === 'expedition.end') continue;
+      if (!offered || main.type === 'expedition.end' || main.type === 'expedition.endAt') continue;
       const runId = activityRunOf(entry);
       const input = { campaignId, authorUserId: main.actorUserId };
       const undone = runId

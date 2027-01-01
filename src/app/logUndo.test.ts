@@ -85,6 +85,12 @@ describe('the Undo that nobody is offered', () => {
     ['a message sent', madeUndone('messages')],
     ['a death', ['actors', { status: 'dead' }, { status: 'active' }]],
     ['coin spent', ['purses', { coins: { reed: 2 } }, { coins: { reed: 5 } }]],
+    ['a night in a town paid', ['town_nights', { what: 'paidLate' }, { what: 'due' }]],
+    ['a day of living paid', ['lifestyle_days', { what: 'paidLate' }, { what: 'due' }]],
+    ['a healing after a night in a town', ['town_rest_gains', { used: true }, { used: false }]],
+    ['an answer about a room left behind', madeUndone('town_leavings')],
+    ['an item collected from a service', ['town_left_items', { ended_by: 'collected' }, { ended_by: null }]],
+    ["a service's answer", ['town_left_answers', { answer: 'It rings.' }, { answer: '' }]],
   ])('the Undo of the Undo of %s', (_what, change) => {
     expect(offered(line('gm', 'event.undo', change), 'gm')).toBe(false);
   });
