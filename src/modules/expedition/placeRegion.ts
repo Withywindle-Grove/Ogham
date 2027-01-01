@@ -67,6 +67,17 @@ export function alsoTablesOf(data: Record<string, unknown> | undefined): string[
   return [...new Set(refs.map(bareId))];
 }
 
+/** A hex's encounter tables, as a check's situation names them: its region's ('' when the rules sets name none), and the other regions' beside it. */
+export interface HexTables {
+  region: string;
+  alsoRegionTables: string[];
+}
+
+/** The tables of a hex, from its entry in the pack (#2805). */
+export function hexTablesOf(hex: { packId: string; data: Record<string, unknown> }, regionalTables: Record<string, unknown> | undefined): HexTables {
+  return { region: regionOfPlace(hex.data, regionalTables, hex.packId), alsoRegionTables: alsoTablesOf(hex.data) };
+}
+
 /**
  * The regional tables the campaign's rules sets name, lowest rules set first, merged (a later one's region wins the
  * same key), each with the pack of its table (#1963): the rules set's own pack when it holds the table, else the pack

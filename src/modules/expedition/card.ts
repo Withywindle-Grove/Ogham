@@ -38,6 +38,8 @@ export interface CheckLine {
   again: boolean;
   /** Check now (DG3): an ad-hoc check, logged as checking now; the regular schedule carries on. */
   now?: boolean;
+  /** Raised by a move into another hex: `hit` has the entered hex's tables (#2805). */
+  hexEntered?: true;
 }
 
 export interface CardLine {
@@ -239,6 +241,32 @@ export function mergeCard(card: readonly CardLine[], fresh: readonly CardLine[])
     } else merged.push({ ...f });
   }
   return orderCard(merged);
+}
+
+/** The lines a move into another hex brought, marked so. */
+export function markHexEntered(lines: readonly CardLine[]): CardLine[] {
+  return lines.map((l) => (l.check?.hit.regionTables ? { ...l, check: { ...l.check, hexEntered: true as const } } : l));
+}
+
+const withHit = (line: CardLine, from: CardLine | undefined): CardLine => (line.check && from?.check ? { ...line, check: { ...line.check, hit: from.check.hit } } : line);
+
+/**
+ * A step's fresh lines join the card (`mergeCard`). One that a move into another hex raised again while it still waited
+ * takes the tables of the hex entered (#2805).
+ */
+export function stepOnCard(card: readonly CardLine[], fresh: readonly CardLine[]): CardLine[] {
+  return mergeCard(card, fresh).map((l) => withHit(l, fresh.find((f) => f.key === l.key && f.check?.hexEntered)));
+}
+
+/**
+ * What steps brought comes off the card (their Undo), each by its count. A line left there that had taken an entered
+ * hex's tables gets back those of the newest step that still stands (`standing`, oldest first).
+ */
+export function stepsOffCard(card: readonly CardLine[], taken: readonly CardLine[], standing: readonly CardLine[]): CardLine[] {
+  let left = [...card];
+  for (const line of taken) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
+  const newest = [...standing].reverse();
+  return left.map((l) => (taken.some((t) => t.key === l.key && t.check?.hexEntered) ? withHit(l, newest.find((s) => s.key === l.key)) : l));
 }
 
 /**

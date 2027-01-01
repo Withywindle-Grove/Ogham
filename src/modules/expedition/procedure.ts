@@ -21,6 +21,7 @@ import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
 import { usableActivities, type Usable } from './activities.ts';
 import type { PartyMember } from './partyModifiers.ts';
+import type { HexTables } from './placeRegion.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
 export interface Situation {
@@ -581,6 +582,11 @@ export function checkNow(expedition: Expedition): Pick<Advance, 'prompts' | 'rem
         .filter((s) => s.kind === 'check' && s.encounterCheck)
         .map((s) => ({ id: s.id, name: s.name, kind: s.kind, group: s.group ?? 'gm', count: 1, nextAt: nextAfter(s.anchor, s.interval, expedition.now) }));
   return { prompts, reminders, rest: null, to: expedition.now };
+}
+
+/** The engine for a move into another hex: its checks offer the tables of the hex entered, not of the one left (#2805). */
+export function enteringHex<E extends Expedition>(expedition: E, tables: HexTables | null): E {
+  return tables ? { ...expedition, situation: { ...expedition.situation, ...tables } } : expedition;
 }
 
 /** The mode's one main advance (Next turn, or its own step): the procedure runs once. Null when the step can't be read. */
