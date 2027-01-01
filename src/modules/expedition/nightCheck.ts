@@ -37,6 +37,18 @@ export function nightAnswers(recorded: readonly { checkKey: string; createdAt?: 
   return new Set(recorded.filter(counts).map((r) => r.checkKey));
 }
 
+/**
+ * Whether this camp's own night check brought an encounter, from the checks recorded where the move starts. In a day mode
+ * the clock stands still from the day's own checks to the camp, and one check may serve both, so only one recorded after
+ * the camp was made is the night's.
+ */
+export function nightBroke(recorded: readonly { checkKey: string; outcome: 'hit' | 'miss'; createdAt?: string }[], nightChecks: ReadonlySet<string>, camp: { group: number; createdAt?: string }): boolean {
+  return recorded.some((r) => {
+    const [, checkId, group] = /^(?:now:)?(?:check|again):[^:]+:([^:@]+).*?(?:@group(\d+))?$/.exec(r.checkKey) ?? [];
+    return r.outcome === 'hit' && checkId !== undefined && nightChecks.has(checkId) && (group === undefined || Number(group) === camp.group) && Date.parse(r.createdAt ?? '') > Date.parse(camp.createdAt ?? '');
+  });
+}
+
 const sameCamps =(a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');
 
 /**

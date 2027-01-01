@@ -1,6 +1,7 @@
 // The step plan (spec clock-step-plan CS1, ap5-1): one step of time worked out from an in-memory scene, with no
 // database and no screen. Table tests, one per case of the spec's Testing Decisions, "The step plan". Invented names only.
 import { describe, expect, it } from 'vitest';
+import type { CampEntry } from './camp.ts';
 import type { CardLine } from './card.ts';
 import type { CampRow } from './campPlay.ts';
 import { timeUnits } from './clock.ts';
@@ -161,6 +162,16 @@ describe('the step plan: an advance', () => {
     expect(two.lines.camps.map((l) => l.name)).toEqual(['Camp, Group 1, the night passed', 'Camp, Group 2, the night passed']);
     // A step that stays in the same day closes none.
     expect(planOf(stepPlan(scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)] }), advance({ from: 0, to: HOUR }))).camps).toEqual([]);
+  });
+
+  // Purpose: a camp left open from an evening before closes too, and its group gets one morning: two would name each
+  // character twice, which the database refuses after the clock has moved (#2777).
+  it('two open camps of one group both close, and the newest gives the morning', () => {
+    const older = camp('camp-1', 1, 0);
+    const newer = { ...camp('camp-2', 1, 1), entries: [{ kind: 'meal', actorId: 'ash' } as CampEntry] };
+    const plan = planOf(stepPlan(scene({ mode: wilderness, openCamps: [newer, older], groups: [{ number: 1, ids: ['ash'] }] }), advance({ from: DAY, to: 2 * DAY, title: 'Next day' })));
+    expect(plan.camps).toEqual(['camp-2', 'camp-1']);
+    expect(plan.campNights).toEqual([{ members: ['ash'], entries: newer.entries, broken: false }]);
   });
 
   // Purpose: the night check stops a move that would close a camp (SC-5-1); the step after it goes ahead without it.
