@@ -108,6 +108,14 @@ for (const size of SIZES)
           await pictured(page, shot('drawnLarge-near'));
         });
 
+      // Purpose 4: a stair to a level that has no map says why the way is not taken, and what to do.
+      test('a stair to a level with no map', async ({ page }) => {
+        const sheet = await openDrawn(page, 'drawnStair');
+        await sheet.getByRole('button', { name: /Ground floor/ }).last().press('Enter');
+        await expect(page.getByText('Ground floor has no map. Use Relocate to put the party there.')).toBeVisible();
+        await pictured(page, shot('drawn-stair-no-map'));
+      });
+
       // Purpose 5: the level's own page: the file that the pack names can still be added; a size that it leaves out is 5 ft.
       for (const [level, words] of [['file', 'This level’s map file'], ['feet', 'Feet in one square']] as const)
         test(`the page of a drawn level: ${words}`, async ({ page }) => {

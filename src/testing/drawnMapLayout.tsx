@@ -6,6 +6,7 @@
 //   ?bigMap=drawnOne     one room
 //   ?bigMap=drawnWays    a cave with three ways in, and a round room
 //   ?bigMap=drawnLarge   100 by 100 squares
+//   ?bigMap=drawnStair   the cellar, the party at the stair to a level that has no map
 //   ?bigMap=drawnNone    a level whose pack has neither squares nor a map file
 //   ?placePage=spot&dungeon=drawn     98-4: the GM's place page on a room of the cellar, and its map tile; with `&marker=1`
 //          the group's marker stands in the room; with `&level=file` or `&level=feet` the page is the cellar's own
@@ -56,6 +57,8 @@ function levelOf(state: string): { written: Written; names: readonly string[]; l
     }
     case 'drawnOne':
       return { ...one, written: ONE_ROOM_WRITTEN, names: ['Lamp room'] };
+    case 'drawnStair':
+      return { ...one, written: CELLAR_WRITTEN, names: CELLAR_ROOMS, at: [1, 14] };
     case 'drawnWays':
       return { ...one, written: THREE_WAYS_WRITTEN, names: ['Salt cave', 'Round room'], at: [6, 6] };
     case 'drawnLarge':
@@ -83,8 +86,12 @@ export async function openDrawnMap(world: FakeWorld, gm: string, campaign: strin
   world.tables.campaign_packs.push({ id: 'link-drawn', campaign_id: campaign, pack_id: PACK, pack_name: 'The Salt Cellars', option_choices: {}, overrides: {}, priority: 9 });
   const push = pushTo(world, PACK);
   push('location', 'dw', 'The Salt Cellars', { type: 'area' }); // words: names
-  if (state === 'drawn' || state === 'drawnLong') pushCellar(push, { level: 'dw-level', name: level, parent: 'dw', roomId }, written.vtt);
+  if (['drawn', 'drawnLong', 'drawnStair'].includes(state)) pushCellar(push, { level: 'dw-level', name: level, parent: 'dw', roomId }, written.vtt);
   else push('location', 'dw-level', level, { type: 'floor', parentId: 'dw', vtt: { ...written.vtt, squareFeet: 5 } });
+  if (state === 'drawnStair') {
+    const up = world.tables.library_entries.find((e) => e.pack_entry_id === 'dw-level-up')!;
+    up.data = { ...(up.data as Record<string, unknown>), vtt: { columns: 6, rows: 6, rooms: ONE_ROOM_WRITTEN.vtt.rooms } };
+  }
   const key = rooms.map(({ key: number }, i) => ({ entryId: roomId(number), number, name: names[i] ?? `Store ${number}` }));
   for (const { entryId, number, name } of key) push('location', entryId, name, { type: 'room', parentId: 'dw-level', key: number });
   world.tables.expeditions.push({ id: 'expedition-drawn', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
