@@ -7,9 +7,9 @@ supersedes: none
 
 # Creation and level up: seven tickets (2027-01-01)
 
-Page 124, `docs/design/mockups/december/124-creation-and-level-up-words.html`, draws it. Tickets #2631, #2635, #2636, #2641, #2644, #2654 and #2657. **Nothing here is approved: every line is Claude's proposal and waits for Francis.** Nothing is built.
+Page 124, `docs/design/mockups/december/124-creation-and-level-up-words.html`, draws it. Tickets #2631, #2635, #2636, #2641, #2644, #2654 and #2657. **Francis approved the drawing on a card on 1 January 2027, 14:26 UTC: "Yes to all, with your advice".** The advice was clw-2 and clw-3 with clw-4. It is not a word to merge. The words are Claude's. Nothing is built.
 
-| Id | Proposal | Frame |
+| Id | Ruling | Frame |
 |---|---|---|
 | clw-1 | New spells are counted for each spell level, at level up and in creation. The line, the groups and the foot say the count of each level. Only for a class whose book counts so; a class that may take any spell it can cast keeps one count. | 124-1a, 1b, 1c |
 | clw-2 | A spell level with too few spells left: its count goes down. The pick does not move to another level. | 124-1S |
