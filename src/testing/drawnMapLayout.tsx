@@ -8,6 +8,9 @@
 //   ?bigMap=drawnLarge   100 by 100 squares
 //   ?bigMap=drawnStair   the cellar, the party at the stair to a level that has no map
 //   ?bigMap=drawnNone    a level whose pack has neither squares nor a map file
+//   ?bigMap=drawnPlayers|drawnPlayersLong|drawnPlayersOne|drawnPlayersWays|drawnPlayersLarge  98-2, 98-5: a player's Scene with its
+//          map tile on each of those levels; `drawnPlayersWhole` 98-3, after "the whole level"; `drawnPlayersWait` while no
+//          drawing is there; `drawnPlayersTab` the Player tab's tile, in that page's top row (#1865)
 //   ?placePage=spot&dungeon=drawn     98-4: the GM's place page on a room of the cellar, and its map tile; with `&marker=1`
 //          the group's marker stands in the room; with `&level=file` or `&level=feet` the page is the cellar's own
 import type { CurrentUser } from '../core/commands.ts';
@@ -70,12 +73,15 @@ function levelOf(state: string): { written: Written; names: readonly string[]; l
   }
 }
 
-/** Seeds a level that the app draws and opens the GM's map on it. */
-export async function openDrawnMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
-  const { createElement } = await import('react');
-  const { DungeonMap } = await import('../app/DungeonMap.tsx');
-  const { ToastHost } = await import('../ui/ToastHost.tsx');
-  const { BookFaces } = await import('../ui/BookFaces.tsx');
+/** The squares of the room that a square lies in. */
+function roomRound(written: Written, [x, y]: readonly [number, number]): [number, number][] {
+  const rooms = written.vtt.rooms as readonly { squares: [number, number, number, number][] }[];
+  const room = rooms.find(({ squares }) => squares.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1));
+  return (room?.squares ?? []).flatMap(([x0, y0, x1, y1]) => Array.from({ length: (x1 - x0) * (y1 - y0) }, (_, i): [number, number] => [x0 + (i % (x1 - x0)), y0 + Math.floor(i / (x1 - x0))]));
+}
+
+/** Seeds a level that the app draws, with the party on it; `roomSeen`: where it has no plan, its whole room is explored. */
+async function seedDrawn(world: FakeWorld, gm: string, campaign: string, state: string, db: Db, { roomSeen = false } = {}) {
   const { registry } = await import('../app/services.ts');
   const { runCommand } = await import('../core/commands.ts');
   const { setGroupPlan } = await import('../modules/expedition/groupPlans.ts');
@@ -103,7 +109,7 @@ export async function openDrawnMap(world: FakeWorld, gm: string, campaign: strin
   world.signInAs(gm);
   const pack = { packId: PACK, entryId: 'dw-level' };
   if (state !== 'drawnNone') {
-    const seen = plan ? CELLAR_START.flatMap(([x, y, length]) => Array.from({ length }, (_, i): [number, number] => [x + i, y])) : [at];
+    const seen = plan ? CELLAR_START.flatMap(([x, y, length]) => Array.from({ length }, (_, i): [number, number] => [x + i, y])) : roomSeen ? roomRound(written, at) : [at];
     const { user, gridId } = await standAt(world, db, gm, campaign, pack, at, seen);
     const place = world.tables.places.find((p) => p.pack_entry_id === 'dw-level')!;
     world.tables.group_places.push({ id: 'drawn-visit', campaign_id: campaign, expedition_id: 'expedition-drawn', group_number: 1, place_id: place.id, shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-29T09:59:00.000Z' });
@@ -112,6 +118,17 @@ export async function openDrawnMap(world: FakeWorld, gm: string, campaign: strin
     const kept = plan && (await runCommand(registry, db, user, setGroupPlan, { campaignId: campaign, group: 1, gridId, path: plan, way: null }));
     if (kept && !kept.ok) throw new Error(kept.message);
   }
+  return { pack, key };
+}
+
+/** Seeds a level that the app draws and opens the GM's map on it. */
+export async function openDrawnMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  if (state.startsWith('drawnPlayers')) return openPlayersDrawn(world, gm, campaign, state, db);
+  const { createElement } = await import('react');
+  const { DungeonMap } = await import('../app/DungeonMap.tsx');
+  const { ToastHost } = await import('../ui/ToastHost.tsx');
+  const { BookFaces } = await import('../ui/BookFaces.tsx');
+  const { pack, key } = await seedDrawn(world, gm, campaign, state, db);
   const map = createElement(DungeonMap, {
     db,
     user: { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser,
@@ -127,6 +144,49 @@ export async function openDrawnMap(world: FakeWorld, gm: string, campaign: strin
     onClose: () => undefined,
   });
   return createElement(ToastHost, null, createElement(BookFaces, null, map));
+}
+
+/** A player's Scene on a drawn level: the GM's device has sent the level's doors and the party's drawing (#1865). */
+async function openPlayersDrawn(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  const { registry } = await import('../app/services.ts');
+  const { runCommand } = await import('../core/commands.ts');
+  const { loadBigMapLevels, loadGridMoves } = await import('../modules/expedition/bigMap.ts');
+  const { sendLevelDrawing } = await import('../modules/expedition/drawnGrid.ts');
+  const { playersDrawing } = await import('../modules/expedition/drawnViews.ts');
+  const { revealGrid } = await import('../modules/expedition/dungeonMaps.ts');
+  const { doorsToSend, sendDoorsOfLevels } = await import('../modules/expedition/levelDoors.ts');
+  const { openSquares } = await import('../modules/expedition/levelReach.ts');
+  const { loadLiveReveals, loadPlayersDungeons } = await import('../modules/expedition/playersMap.ts');
+  const { drawPlayersLine, seedCaller } = await import('./playersLineLayout.tsx');
+  const kind = state.slice('drawnPlayers'.length);
+  const { pack } = await seedDrawn(world, gm, campaign, ['Whole', 'Wait', 'Tab'].includes(kind) ? 'drawn' : `drawn${kind}`, db, { roomSeen: true });
+  const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
+  const dungeon = await loadBigMapLevels(db, campaign, { pack });
+  const moves = await loadGridMoves(db, campaign);
+  if (!dungeon || dungeon === 'none' || !moves) throw new Error('The drawn level was not read.');
+  const level = dungeon.levels[dungeon.at]!;
+  const gridId = level.grid!.id;
+  const done = async (sent: Promise<{ ok: boolean }>) => {
+    if (!(await sent).ok) throw new Error('The players’ level was not sent.');
+  };
+  if (kind === 'Whole') await done(runCommand(registry, db, user, revealGrid, { campaignId: campaign, gridId, label: 'The whole Cellar', squares: openSquares(dungeon, dungeon.at, moves), whole: true })); // words: names
+  await done(runCommand(registry, db, user, sendDoorsOfLevels, { campaignId: campaign, levels: doorsToSend(campaign, dungeon) }));
+  const drawing = playersDrawing({ ...level, squares: level.squares! }, dungeon.shownWays, moves, (await loadLiveReveals(db, campaign))!, 1);
+  if (kind !== 'Wait') await done(runCommand(registry, db, user, sendLevelDrawing, { campaignId: campaign, gridId, group: 1, drawing: drawing!, asOf: 0 }));
+  world.tables.members.push({ campaign_id: campaign, user_id: 'gull-player', base_role: 'player' });
+  world.tables.actors.push({ id: 'gull-bryn', campaign_id: campaign, name: 'Bryn', kind: 'pc', owner_type: 'user', owner_user_id: 'gull-player', approval: 'approved', status: 'active' });
+  seedCaller(world, campaign);
+  world.signInAs('gull-player');
+  const shown = (await loadPlayersDungeons(db, campaign))?.get(1);
+  if (!shown) throw new Error('The players know no drawn level.');
+  if (kind === 'Tab') {
+    const { createElement } = await import('react');
+    const { PlayerPageMap } = await import('../app/playerPage/PlayerPageMap.tsx');
+    await import('../app/playerPage/PlayerPage.css');
+    const tile = createElement(PlayerPageMap, { db, campaignId: campaign, shown: { group: 1, kind: 'dungeon', dungeon: shown }, onOpenScene: () => undefined });
+    return createElement('div', { className: 'player-page' }, createElement('div', { className: 'player-page__top player-page__top--map' }, createElement('div'), tile));
+  }
+  return drawPlayersLine(world, campaign, 'line', db, shown);
 }
 
 /**

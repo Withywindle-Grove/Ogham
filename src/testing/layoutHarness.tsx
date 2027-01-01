@@ -34,7 +34,7 @@
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly|nospeed|rate|fast|spent|unread|asleep  the GM's
 //               dungeon map (#1792; page 97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
-//               `drawn`, `drawnLong`, `drawnOne`, `drawnWays`, `drawnLarge`, `drawnStair`, `drawnNone`: levels the app draws (#1864; src/testing/drawnMapLayout.tsx)
+//               `drawn`, `drawnLong`, `drawnOne`, `drawnWays`, `drawnLarge`, `drawnStair`, `drawnNone`: levels the app draws; `drawnPlayers…`: a player's (#1864, #1865; src/testing/drawnMapLayout.tsx)
 //   ?print=app  the whole app on the Print pop-up's database, for its Print rows (#1980, #2578), as its player or `&as=gm`
 //   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
 //               player or `&as=gm` (src/testing/printLayout.tsx)

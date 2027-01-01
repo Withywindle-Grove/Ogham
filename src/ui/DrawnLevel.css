@@ -12,7 +12,8 @@
   --map-door: var(--map-drawn-door);
 }
 
-.gm-map .gm-map__frame--players {
+.gm-map .gm-map__frame.gm-map__frame--players,
+.drawn-tile--players {
   background: var(--map-players-ground);
 }
 

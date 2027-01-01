@@ -324,7 +324,7 @@ export function DungeonMap({
     : [
         ...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []),
         ...(grid && own && sightRadius(loaded.radii.get(group) ?? [], grid.feet) === null ? [BIG_MAP_WORDS.noLight] : []),
-        ...(grid && (sources.players.from === 'nothing' || sources.players.from === 'drawing' || sends.noPicture.has(grid.id)) ? [BIG_MAP_WORDS.noPlayersPicture] : []),
+        ...(grid && (sources.players.from === 'nothing' || sends.noPicture.has(grid.id)) ? [BIG_MAP_WORDS.noPlayersPicture] : []),
         ...(sends.copiesFailed ? [COPY_FAILED_WORDS] : []),
         ...(sends.doorsFailed ? [DOORS_FAILED_WORDS] : []),
       ];

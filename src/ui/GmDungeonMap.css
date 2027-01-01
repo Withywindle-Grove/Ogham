@@ -325,6 +325,11 @@
   background: var(--fog);
 }
 
+/* The wait's words stand on that dark frame, in both themes (#1865). */
+.gm-map--players .map-wait:not(:only-child) .map-wait__words {
+  color: var(--on-picture);
+}
+
 .gm-map--players .gm-map__acts {
   display: grid;
   grid-auto-flow: column;

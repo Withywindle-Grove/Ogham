@@ -1,8 +1,8 @@
 // The map tile of a level that the app draws (crosshatch-maps CM4; frame 98-4, approved 2026-12-22; #1864): the part of the
 // level round the group's marker, as the GM's map draws it, at about 24 pixels a square. In a numbered room the marker
 // holds the room's number. With no marker it is the part round the page's place, or else the whole level, with no numbers where
-// they would cover the rooms. Pure; its reads
-// are src/app/useDrawnTile.ts's.
+// they would cover the rooms. A player's tile (98-5, #1865) is the same part of what their group was sent, on the players'
+// ground. Pure; the GM's reads are src/app/useDrawnTile.ts's, a player's src/app/usePlayersDrawing.ts's.
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DrawnTileLevel } from '../modules/expedition/drawnViews.ts';
 import { inRoom } from '../modules/expedition/levelMap.ts';
@@ -18,7 +18,7 @@ import './DrawnLevel.css';
 
 const Drawn = memo(CrosshatchMap);
 
-export function DrawnTile({ level, onOpen }: { level: DrawnTileLevel; onOpen: () => void }) {
+export function DrawnTile({ level, onOpen, label: section = 'The map', opens = 'show the map whole' }: { level: DrawnTileLevel; onOpen: () => void; /** The part's name, and what a tap does, as `MapTile`'s. */ label?: string; opens?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -39,8 +39,8 @@ export function DrawnTile({ level, onOpen }: { level: DrawnTileLevel; onOpen: ()
   const ownRoom = own ? inRoom({ rooms: [...rooms] }, middleOf(own.at)) : null;
   const label = `${level.name}, the map`;
   return (
-    <section className="map-tile" aria-label="The map">
-      <button ref={ref} type="button" className="tile-surface map-tile__open drawn-tile" aria-label={`${label}: show the map whole`} onClick={onOpen}>
+    <section className="map-tile" aria-label={section}>
+      <button ref={ref} type="button" className={`tile-surface map-tile__open drawn-tile drawn-tile--${map.viewer.kind}`} aria-label={`${label}: ${opens}`} onClick={onOpen}>
         {part && box && (
           <>
             <Drawn drawing={map.drawing} viewer={map.viewer} box={box} square={part.square} label={label} />

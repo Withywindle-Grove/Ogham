@@ -2,14 +2,17 @@
 // copy back when it may show something they may not see (HO-1; M11, #1791); until a GM's device sends a new one, their
 // card says the picture is on its way. The big map makes it when it opens; here the GM only stands in the dungeon.
 // Mounted by GmPlacePage.tsx once the dungeon's doors are with the database, and not while the big map is open; for every
-// other dungeon of the campaign by CampaignDoors.tsx (#1961). Draws nothing, on no screen: words about the wait would tell
+// other dungeon of the campaign by CampaignDoors.tsx (#1961). A level that the app draws has its drawing in the picture's
+// place (#1865): one that a take-back emptied is found by its level and group, for it has no asset, and the first one goes
+// from here too, as players who know the level wait for it. Draws nothing, on no screen: words about the wait would tell
 // that something is hidden (hard rule 5).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { loadGridMoves, type BigMapLevels } from '../modules/expedition/bigMap.ts';
+import { loadGridMoves, type BigMapLevels, type GridMoveRow } from '../modules/expedition/bigMap.ts';
 import { unfoundDoors } from '../modules/expedition/doorTies.ts';
-import { copyCleared, copyWanted, loadGroupViews, loadHeldAssets, loadLiveReveals } from '../modules/expedition/playersMap.ts';
+import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
+import { copyCleared, copyGroups, copyWanted, loadGroupDrawings, loadGroupViews, loadHeldAssets, loadLiveReveals, type GroupDrawingRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadTakeBacks, tookBackBetween, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { loadRouteIds } from '../modules/expedition/renamedWays.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
@@ -26,6 +29,24 @@ interface HeldRead extends CopyRead {
 
 const NONE_HELD: HeldRead['held'] = { copies: new Set(), since: 0 };
 
+/** The dungeon's drawings as the database holds them, and the copies that players wait for (`copyFor`): a drawing that a
+ *  take-back emptied, and the first one of each group that knows the level. Null when they couldn't be read. */
+async function readDrawings(db: Db, campaignId: string, dungeon: BigMapLevels): Promise<{ drawings: GroupDrawingRow[]; waits: Set<string>; moves?: GridMoveRow[]; reveals?: RevealRow[] } | null> {
+  const drawn = new Set(dungeon.levels.flatMap((l) => (l.grid && l.squares && l.pictures.players.from === 'drawing' ? [l.grid.id] : [])));
+  if (drawn.size === 0) return { drawings: [], waits: new Set() };
+  const [all, moves, reveals]: [GroupDrawingRow[] | null, GridMoveRow[] | null, RevealRow[] | null] = await Promise.all([loadGroupDrawings(db, campaignId), loadGridMoves(db, campaignId), loadLiveReveals(db, campaignId)]);
+  // A reveal is every group's: who they are is asked only then.
+  const members = reveals?.some((r) => drawn.has(r.gridId)) ? await loadGroupMembers(db, campaignId) : new Map<string, number>();
+  if (!all || !moves || !reveals || !members) return null;
+  const drawings = all.filter((d) => drawn.has(d.gridId));
+  const waits = new Set(drawings.filter((d) => d.held).map((d) => copyFor(d.gridId, d.group)));
+  const has = new Set(drawings.map((d) => copyFor(d.gridId, d.group)));
+  for (const gridId of drawn)
+    for (const group of copyGroups(moves, reveals, gridId, [...new Set([1, ...members.values()])]))
+      if (!has.has(copyFor(gridId, group)) && copyWanted(copyCleared(moves, reveals, gridId, group))) waits.add(copyFor(gridId, group));
+  return { drawings, waits, moves, reveals };
+}
+
 /**
  * The dungeon's copies to make, with what they are made from: those the database holds back, and those this device sent
  * that came out wrong (`sendIsWrong`). 'none' when there are none; 'old' when something was taken back since `asOf`, the
@@ -37,23 +58,28 @@ async function readHeld(db: Db, campaignId: string, dungeon: BigMapLevels, asOf:
   const levelOf = (gridId: string) => dungeon.levels.find((l) => l.grid?.id === gridId);
   const inDungeon = (at: string) => dungeon.levels.some((l) => l.grid && at.startsWith(`${l.grid.id}:`));
   const sentHere = () => [...sends.keys()].some(inDungeon);
-  const assets = await loadHeldAssets(db, campaignId);
-  if (!assets) return null;
-  if (assets.size === 0 && !sentHere()) return 'none';
+  const [assets, drawn] = await Promise.all([loadHeldAssets(db, campaignId), readDrawings(db, campaignId, dungeon)]);
+  if (!assets || !drawn) return null;
+  const { drawings, waits } = drawn;
+  if (assets.size === 0 && waits.size === 0 && !sentHere()) return 'none';
   const views = await loadGroupViews(db, campaignId);
   if (!views) return null;
-  const here = views.filter((v) => v.assetId !== null && levelOf(v.gridId));
-  if (!here.some((v) => assets.has(v.assetId!)) && !sentHere()) return 'none';
+  const pictures = views.filter((v) => v.assetId !== null && levelOf(v.gridId));
+  for (const v of pictures) if (assets.has(v.assetId!)) waits.add(copyFor(v.gridId, v.group));
+  if (waits.size === 0 && !sentHere()) return 'none';
+  // Each group's copy that the database holds: a picture, or a drawing.
+  const here = [...pictures, ...drawings];
   // Without the count nothing can be sent: a failed read, tried again. The one `dungeon` came with is what the copies are
   // "as of": a newer count would let a take-back between the two through.
   const counted = asOf && (await loadTakeBacks(db, campaignId));
   if (!counted) return null;
   if (tookBackBetween(asOf, counted, dungeon.levels.flatMap((l) => (l.grid ? [l.grid.id] : [])))) return 'old';
-  // The ways found are read again too: `dungeon` may be older than a way hidden again.
-  const [moves, reveals, shown] = await Promise.all([loadGridMoves(db, campaignId), loadLiveReveals(db, campaignId), loadWayReveals(db, campaignId, dungeon.packId, loadRouteIds(db, dungeon.packId))]);
+  // The ways found are read again too: `dungeon` may be older than a way hidden again. Moves and reveals read with the
+  // drawings serve: a take-back since then is in the count above.
+  const [moves, reveals, shown] = await Promise.all([drawn.moves ?? loadGridMoves(db, campaignId), drawn.reveals ?? loadLiveReveals(db, campaignId), loadWayReveals(db, campaignId, dungeon.packId, loadRouteIds(db, dungeon.packId))]);
   if (!moves || !reveals || !shown) return null;
   const levels = dungeon.levels.map((l) => ({ ...l, unfound: unfoundDoors(l.grid?.doors ?? [], l.ties, shown) }));
-  const held = new Set<string>();
+  const held = new Set(waits);
   // A group's first copy that a closed big map could not send (`owed`) is no group's yet. Any other such send is of a
   // copy taken off since, or of a level the group no longer knows: nothing to make again.
   for (const [at, last] of sends)
@@ -66,12 +92,12 @@ async function readHeld(db: Db, campaignId: string, dungeon: BigMapLevels, asOf:
     const at = copyFor(v.gridId, v.group);
     const last = sends.get(at);
     const wrong = !!last && sendIsWrong(last, copyCleared(moves, reveals, v.gridId, v.group), levels.find((l) => l.grid?.id === v.gridId)!.unfound);
-    if (assets.has(v.assetId!) || wrong) held.add(at);
+    if (waits.has(at) || wrong) held.add(at);
     // Right, with all of it read after the send ended, the dungeon's own ways too: a take-back from then on is the
     // database's to hold back.
     else if (last && last.ended < readAt) sends.delete(at);
   }
-  return { levels, moves, reveals, views, asOf, readAt: since, groups: [...new Set([...held].map((at) => Number(at.slice(at.lastIndexOf(':') + 1))))], held: { copies: held, since } };
+  return { levels, moves, reveals, views, drawings, shownWays: shown, asOf, readAt: since, groups: [...new Set([...held].map((at) => Number(at.slice(at.lastIndexOf(':') + 1))))], held: { copies: held, since } };
 }
 
 /** Whether a copy of the dungeon that this device sent ended after `readAt`. */
