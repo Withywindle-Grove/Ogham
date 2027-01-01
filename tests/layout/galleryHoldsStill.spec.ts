@@ -21,6 +21,8 @@ async function places(page: Page): Promise<number[]> {
 // Purpose: a second picture of a tall section does not move the page.
 test('the page does not move between two pictures of one section (phone)', async ({ page, browserName }) => {
   test.skip(browserName === 'chromium', 'Chromium draws the page in another window size for a picture of a tall section');
+  // Each shot in this long page takes seconds on GitHub's machines: twelve of them ran out at the default 30 s.
+  test.setTimeout(300_000);
   await page.goto('/gallery.html?theme=dark');
   await page.evaluate(() => document.fonts.ready);
   const still = await places(page);
