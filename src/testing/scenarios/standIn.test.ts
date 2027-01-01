@@ -98,7 +98,7 @@ describe("the scenarios' builder and fixture, on the stand-in", () => {
       expect(leaksIn(read, ['d873']), read).toEqual(['d873']);
       expect(leaksIn(read, ['1d873']), read).toEqual(read.includes('"d873"') ? [] : ['1d873']);
     }
-    expect(leaksIn(`{"id":"${id}"}`, ['d873', '1d87', 'd8733'])).toEqual([]);
+    expect(leaksIn(`{"id":"${id}"}`, ['d873', '4d87', 'd8733'])).toEqual([]);
     expect(leaksIn(`{"id":"${id}"}`, [id, '4d87-8f90', 'bd873'])).toEqual([id, '4d87-8f90', 'bd873']);
   });
 
