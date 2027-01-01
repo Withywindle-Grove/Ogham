@@ -4,7 +4,7 @@
 //   * no serious accessibility problems, colour contrast included (axe, WCAG 2 AA);
 //   * nothing in the gallery moves under reduced motion (skeletons hold still; the toast bar only fades, tr-10);
 // and saves a screenshot of each in test-results/gallery for review (compared pixel by pixel once approved).
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
@@ -22,6 +22,18 @@ const INTO_HELD_STACK = !!process.env.PR_BASE && process.env.PR_BASE !== 'main';
 
 // The gallery's pictures show the default look, lit tab's moving glow included; the configs turn motion off elsewhere.
 test.use({ reducedMotion: 'no-preference' });
+
+/** Where a section stands on the whole page, for a picture cut from it. Read in one step, and nothing is scrolled: a
+ *  picture of the section itself is scrolled into view first, and Safari's engine moved the page back and forth by 55 px
+ *  between such pictures, so some showed a section too low (#2770). */
+async function cutOf(section: Locator): Promise<{ fullPage: true; clip: { x: number; y: number; width: number; height: number } }> {
+  const clip = await section.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const [x, y] = [Math.floor(box.left + window.scrollX), Math.floor(box.top + window.scrollY)];
+    return { x, y, width: Math.ceil(box.right + window.scrollX) - x, height: Math.ceil(box.bottom + window.scrollY) - y };
+  });
+  return { fullPage: true, clip };
+}
 
 for (const size of WIDTHS) {
   for (const theme of THEMES) {
@@ -48,7 +60,7 @@ for (const size of WIDTHS) {
           const id = await section.getAttribute('id');
           // Animations stopped, as toHaveScreenshot stops them, so two runs of the same code draw the same picture
           // (scripts/gallery-changed.mjs compares these; retro of the creation entry format loop, finding 4).
-          await section.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png`, animations: 'disabled' });
+          await page.screenshot({ path: `test-results/gallery/${size.name}-${theme}-${id}.png`, animations: 'disabled', ...(await cutOf(section)) });
         }
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -71,12 +83,35 @@ for (const size of WIDTHS) {
           const id = await section.getAttribute('id');
           // 15 s, not the 5 s default (PR 1439, the driver's ruling): a tall section that changed is retaken until two
           // shots match, and one shot of the tablet's long tables takes seconds in CI WebKit. Nothing compared changes.
-          await expect.soft(section).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002, timeout: 15_000 });
+          await expect.soft(page).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002, timeout: 15_000, ...(await cutOf(section)) });
         }
       });
     });
   }
 }
+
+// Purpose: a section taller than the window gives the same picture each time, and taking it does not move the page (the
+// phone's dark picture of "− and +" stood 55 px too low in some shots, #2770).
+test.describe('A tall section, pictured again and again', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  test('every picture is the same, and the page stays where it is', async ({ page }) => {
+    // Each picture of this long page takes seconds on GitHub's machines.
+    test.setTimeout(300_000);
+    await page.goto('/gallery.html?theme=dark');
+    await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const section = page.locator('#minus-plus');
+    const pictures: string[] = [];
+    const places: number[] = [];
+    for (let shot = 0; shot < 10; shot++) {
+      pictures.push((await page.screenshot({ animations: 'disabled', ...(await cutOf(section)) })).toString('base64'));
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      places.push(await page.evaluate(() => window.scrollY));
+    }
+    expect(places).toEqual(pictures.map(() => 0));
+    expect(pictures.map((picture) => pictures.indexOf(picture)), 'each picture, by the first one it equals').toEqual(pictures.map(() => 0));
+  });
+});
 
 // The gallery pictures' "1 px offsets" (fix-gallery-flake): a part added in one section moved every later section by
 // a fraction of a pixel, so their pictures changed though nothing in them did. Each section now starts on a whole
