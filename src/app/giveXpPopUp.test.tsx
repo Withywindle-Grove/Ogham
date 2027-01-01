@@ -95,6 +95,62 @@ describe('Give XP or a level (75-G1, G2)', () => {
     ]);
   });
 
+  const LIMIT = { level: 2, by: 'kindred' as const, words: 'Level 2 is the highest for a Bog folk Lantern Warden.' };
+  const LAST = { level: 9, by: 'class' as const, words: 'Level 9 is the highest for a Marsh Chaplain.' };
+  /** Give a level to the three, each at this highest level; answers the ids given and the levels. */
+  async function atTop(tops: Record<string, ShareFolk['highest']>, press: string[]) {
+    PARTY.forEach((p) => (p.highest = tops[p.id] ?? null));
+    const kit = setup();
+    await kit.user.click(screen.getByRole('button', { name: 'A level' }));
+    await screen.findByText('Wren, Odo, Sister Hale');
+    await kit.user.type(screen.getByLabelText('Why'), 'A milestone');
+    await kit.user.click(screen.getByRole('button', { name: 'Give a level to 3' }));
+    for (const name of press) await kit.user.click(screen.getByRole('button', { name }));
+    PARTY.forEach((p) => (p.highest = null));
+    return { ...kit, given: (kit.run.mock.calls as unknown as [unknown, { character: { id: string } }][]).map((c) => c[1].character.id) };
+  }
+
+  // Purpose (124-2a; clw-3): at a kindred's limit nothing is given yet; the pop-up says the limit. Leave Odo out gives
+  // the level to the others, Give it anyway to all.
+  it("asks first at the highest level of a kindred: leave out, or give it anyway", async () => {
+    expect((await atTop({ o: LIMIT }, [])).given).toEqual([]);
+    const pop = screen.getByRole('dialog', { name: 'Odo is at the highest level' });
+    expect(within(pop).getByText(LIMIT.words)).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Leave Odo out' }).className).toContain('button-primary');
+    cleanup();
+    expect((await atTop({ o: LIMIT }, ['Leave Odo out'])).given).toEqual(['w', 's']);
+    cleanup();
+    expect((await atTop({ o: LIMIT }, ['Give it anyway'])).given).toEqual(['w', 'o', 's']);
+  });
+
+  // Purpose (124-2b; clw-4): at a class's last level the GM can only leave them out.
+  it("has no Give it anyway at the class's last level", async () => {
+    await atTop({ s: LAST }, []);
+    expect(within(screen.getByRole('dialog', { name: 'Sister Hale is at the highest level' })).queryByRole('button', { name: 'Give it anyway' })).toBeNull();
+  });
+
+  // Purpose: one at each kind of limit: the class's is asked first, then the kindred's, which the GM may still go over.
+  it('asks about a last level before a limit of a kindred', async () => {
+    expect((await atTop({ o: LIMIT, s: LAST }, ['Leave Sister Hale out', 'Give it anyway'])).given).toEqual(['w', 'o']);
+  });
+
+  // Purpose (124-2a, for two): one title, a line for each by name, "Leave them out".
+  it('names two in one pop-up', async () => {
+    const { given } = await atTop({ w: { ...LIMIT, level: 3 }, o: LIMIT }, []);
+    const pop = screen.getByRole('dialog', { name: 'Wren and Odo are at the highest level' });
+    expect(within(pop).getByText(`Odo: ${LIMIT.words}`)).toBeTruthy();
+    expect(within(pop).getByRole('button', { name: 'Leave them out' })).toBeTruthy();
+    expect(given).toEqual([]);
+  });
+
+  // Purpose: when all are left out, nothing is given and the pop-up is back with nobody picked.
+  it('gives nothing when the only ones picked are left out', async () => {
+    const { given, onClose } = await atTop({ w: { ...LIMIT, level: 3 }, o: LIMIT, s: { ...LAST, by: 'kindred' } }, ['Leave them out']);
+    expect(given).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Pick who gets it')).toBeTruthy();
+  });
+
   // Purpose (lu-29): a level goes to characters; Party XP picked says so in the pop-up, and nothing runs.
   it('says a level does not go to party XP', async () => {
     const { user, run } = setup();

@@ -581,7 +581,7 @@ export function PlayerScreen({
   const alerts = [...urgentItems.map((item) => `urgent:${item.key}`), ...Array.from({ length: Math.min(noticesCount, 100) }, (_, i) => `notice:${i + 1}`)];
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
   // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
-  const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
+  const { xpTable: levelXpTable, wholeXpTable, highest } = useMemo(() => characterFigures(setting, character, fieldDefs).explaining, [setting, character, fieldDefs]);
   // Read again after a line about levels, trainings, requests or time, not every log move (review of #1049, nit 3).
   // On the Scene, where it is a tile (#1689), a move of the clock alone reads nothing.
   const levelVersion = useLevelVersion();
@@ -594,14 +594,15 @@ export function PlayerScreen({
   const hasExperience = ownXp !== null || lastShare !== null || (partyXp !== null && (partyXp.view.total > 0 || partyXp.view.notCounted.length > 0));
   const experience =
     hasExperience
-      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} partyXp={partyXp} lastShare={lastShare} earlier={<EarlierRolls db={db} user={user} setting={setting} character={character} version={`${levelVersion}:${readAgain}`} />} onClose={onClose} />
+      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} highest={highest && character.level >= highest.level ? highest.words : null} partyXp={partyXp} lastShare={lastShare} earlier={<EarlierRolls db={db} user={user} setting={setting} character={character} version={`${levelVersion}:${readAgain}`} />} onClose={onClose} />
       : undefined;
   const level = useLevelNotice({
     db,
     user,
     character,
     setting,
-    xpTable: levelXpTable,
+    xpTable: wholeXpTable,
+    highest: highest?.level ?? null,
     weekSeconds: lightView.units.week ?? null,
     active: tab === 'player' || onScene,
     readKey: onScene ? `scene:${sceneLevelVersion}:${readAgain}` : `${levelVersion}:${readAgain}`,

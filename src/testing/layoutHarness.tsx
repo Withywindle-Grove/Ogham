@@ -92,6 +92,7 @@ import { addLevelLists, addMagicLists } from './layoutSpellLists.ts';
 import { addSetting } from './layoutSetting.ts';
 import { addWhoItGoesOn } from './layoutWhoItGoesOn.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import { addPage124, twiceOn } from './layoutPage124.ts';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
@@ -1964,6 +1965,8 @@ if (new URLSearchParams(window.location.search).get('full') === '1') {
     spell_book: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick'],
   });
   world.addMember(ledger, sam, 'player', tamsin);
+  // &page124=kindred (#2635): Tamsin stands at the highest level for her kindred (layoutPage124.ts).
+  addPage124(world, ledger, [tamsin]);
   world.tables.character_play.push({ actor_id: tamsin, campaign_id: ledger, prepared: [{ spell: 'glimmer', level: 1 }, { spell: 'mire-grip', level: 1 }], uses_spent: { 'Steady flame': 1 }, ac_override: null, form_id: null, version: 1 });
   // &cards=many|none and &ownParty=one|ten|asks|others (#2518; layoutPartyPage.ts): Your characters and the Party page.
   const [cards, ownParty] = ['cards', 'ownParty'].map((name) => new URLSearchParams(window.location.search).get(name));
@@ -2308,6 +2311,8 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   if (page122.includes('ageless')) more(stone, { lifespan: 'Immortal' });
   if (page122.includes('rare')) more(stone, { byOption: undefined, classMaxLevels: { 'lantern-warden': 8, 'reed-witch': { maxLevel: 6, word: 'Rare' }, 'marsh-chaplain': { word: 'Occasional' }, 'fen-cantor': { maxLevel: 5, soft: true } } });
   if (page122.includes('two')) more(stone, { twoClasses: true });
+  // With &page124=twice (#2636): the bog folk roll each hit die twice (layoutPage124.ts).
+  twiceOn(entryOf('race', 'bog-folk'));
   if (page122.includes('several') && fullPack) {
     const rule = { id: 'fen-two-trades', name: 'Two trades', default: 'off', severalClasses: true, choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] };
     world.tables.library_entries.push({ id: 'entry-full-option-fen-two-trades', pack_id: 'pack-fen-full', kind: 'option', pack_entry_id: rule.id, name: rule.name, data: rule });
@@ -2999,6 +3004,8 @@ if (p1Page && p1Head) {
       world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
     }
   }
+  // &page124=kindred|last|twice (#2635, #2636): the character is one of the bog folk (layoutPage124.ts).
+  addPage124(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), [p1Id]);
   // &levelUp=preview|previewset|previewmessy (LU11, #833; page 75, 75-E1 to E3, P2): ready for level 4 with no gate, and
   // the Warden's level 4 brings something to show: a row with new hit dice, attack and saves, Beacon call (New), Hark's
   // chance (Changed) and a Fen knack pick (`atLevels`). `previewset`: level 4 gains a set 2 hit points, no roll, and
@@ -4820,6 +4827,8 @@ if (giveXpFlag === '1' || giveXpFlag === 'messy') {
   Object.assign(world.tables.actors.find((a) => a.id === hale)!, { classes: [{ classRef: null, level: 9, xp: 99999 }], level: 9 });
   const pip = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Pipistrelle Underbough-Fenwick, lamp-carrier' : 'Pip', { approval: 'approved' });
   Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
+  // &page124=kindred|last (#2635): Odo stands at the highest level; with &two=1 Wren too (layoutPage124.ts).
+  addPage124(world, campaign, new URLSearchParams(window.location.search).get('two') === '1' ? [odo, wren] : [odo]);
 }
 // &hireling=1 (SB25; #1797): Wren is a hireling, who has no Player tab: the GM's tap on her circle keeps the details,
 // with + Status.

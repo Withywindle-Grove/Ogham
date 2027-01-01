@@ -59,13 +59,15 @@ function Harness({
   character,
   setting,
   user,
+  highest = null,
 }: {
+  highest?: number | null;
   db: Db;
   character: { id: string; campaignId: string; name: string; level: number; xp: number; ownerUserId?: string | null };
   setting: CampaignSetting;
   user?: CurrentUser;
 }) {
-  const { notice, popUp } = useLevelNotice({ db, user, character, setting, xpTable: TABLE, weekSeconds: 7, active: true, readKey: 0 });
+  const { notice, popUp } = useLevelNotice({ db, user, character, setting, xpTable: TABLE, highest, weekSeconds: 7, active: true, readKey: 0 });
   return (
     <>
       {notice?.quick && (
@@ -169,6 +171,22 @@ describe('the level notice (75-C1 to C3, G4)', () => {
     expect(within(pop).getByText('At the keep’s door.')).toBeTruthy();
     expect(within(pop).getByText('Your XP rises to 6,400, the start of level 4. No training needed for this one.')).toBeTruthy();
     await waitFor(() => expect(within(pop).getByRole('button', { name: 'Level up' }).className).toContain('button-primary'));
+  });
+
+  // Purpose (clw-3, clw-5; #2635): at the highest level experience alone opens nothing; a level the GM gave anyway waits.
+  it('says nothing at the highest level, unless the GM gave the level', async () => {
+    const own = world({ xp: 6400 });
+    render(<Harness db={own.db} character={own.character} setting={settingWith([])} highest={3} />);
+    await waitFor(() => expect(own.from.mock.calls.map((c) => c[0])).toContain('given_levels'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('button', { name: /Level 4/ })).toBeNull();
+    cleanup();
+    const given = world({ xp: 6400, given: 'At the keep’s door' });
+    render(<Harness db={given.db} character={given.character} setting={settingWith([])} highest={3} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Level 4/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Level up' }));
+    expect(await screen.findByRole('dialog', { name: 'Wren reaches level 4' })).toBeTruthy();
   });
 
   // Purpose (review of #1049, Important 1; #833, #834): with two levels waiting, Confirm takes the first and closes back

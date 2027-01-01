@@ -15,7 +15,8 @@ import { companiesOf, companiesOn, loadCompanies, type Company } from '../core/c
 import { CampaignFields, type FieldHelp } from './CampaignFields.tsx';
 import { FreeformPage } from './FreeformPage.tsx';
 import { madeFreeform } from '../modules/characters/freeform.ts';
-import { BackstoryTile, NameTile, StartingLevel, WhoTile } from './WhoFields.tsx';
+import { HpRollRow } from './HpRollRow.tsx';
+import { BackstoryTile, NameTile, StartingLevel, WhoTile, levelHint, type Levels } from './WhoFields.tsx';
 import { alignmentAbout, conModifierDice, extraLanguagesHint, hpModifierOf, literacyAbout, startingLanguages } from '../modules/characters/guidance.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CampaignHeading } from './CampaignHeading.tsx';
@@ -40,8 +41,9 @@ import {
   type FieldInputs,
   type FieldValue,
 } from '../modules/characters/fields.ts';
+import { highestLevelOf } from '../modules/characters/highestLevel.ts';
 import { RetiredBanner } from './Retired.tsx';
-import { aClass, GuidedCreation, guidedStepCount, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
+import { aClass, GuidedCreation, guidedStepCount, kindredAsked, optionOn, type GuidedChoice, type GuidedStep } from './GuidedCreation.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { characterAcBonuses, characterClassAc, creationAcLines, creationAcParts, creationExplainer, scoresOf, settingFills, withCreationAc } from './fromSetting.ts';
@@ -75,7 +77,7 @@ import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type Rolle
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
 import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep, withToFinish } from '../modules/characters/creationGuide.ts';
-import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed, type CreationEntry } from '../modules/characters/creation.ts';
 import { classItems, kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
@@ -105,7 +107,7 @@ import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
 import { classListOf, creationShown, patronGarbFor, patronInSetting, patronWordsIn } from './patronGarb.ts';
 import { garbSwapFailed, swapPatronGarb } from './patronGarbSwap.ts';
-import { alignmentClosedReason, alignmentLine, alignmentNamed, alignmentNamesOf, alignmentOffer, alignmentOfferSet, alignmentProblem, alignmentRequirement, alignmentRows, alignmentSetBy, alignmentSetProblem, alsoFillsField, derivedRows, diceRange, filledAt, hpAskLine, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, mayAlsoFill, rerollOffered, tableAlsoFills, tableFields, tablePickToast, whoHint, type HpRoll } from '../modules/characters/whoTheyAre.ts';
+import { alignmentClosedReason, alignmentLine, alignmentNamed, alignmentNamesOf, alignmentOffer, alignmentOfferSet, alignmentProblem, alignmentRequirement, alignmentRows, alignmentSetBy, alignmentSetProblem, alsoFillsField, derivedRows, diceRange, filledAt, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, mayAlsoFill, rerollOffered, rollsTwice, tableAlsoFills, tableFields, tablePickToast, whoHint, type HpRoll } from '../modules/characters/whoTheyAre.ts';
 import { alignmentVisibility, diceAverage, languageNamer } from '../modules/characters/creationRules.ts';
 import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
 import { patronAskedIn, patronProblemIn, patronNameOf, patronAlignmentChange, patronAlignmentOffer, patronAlignmentProblem, offeredPatronApproval, patronFitTo, patronPickToast, patronsFor, type Patron } from '../modules/characters/patrons.ts';
@@ -128,7 +130,7 @@ import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
-import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
+import { entryByRef, idsOfEntry, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { packSaying, stepPage, stepWords } from '../modules/library/stepWords.ts';
 import { StepRules } from './StepRules.tsx';
@@ -139,6 +141,9 @@ import { choiceWords, sectionWords } from './sectionWords.ts';
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
 
+/** The highest level of this class and kindred, with its line (#2635). */
+const highestFor = (klass: CreationEntry, race: CreationEntry | null) =>
+  highestLevelOf({ klass: klass.data, classIds: idsOfEntry(klass), className: klass.name, race: raceAsPlayed(race, klass)?.data, raceName: race?.name ?? null });
 const HP_HINT = 'Roll for your level at the table and type it, or leave it for your GM.';
 
 /**
@@ -189,6 +194,7 @@ function CharacterFields({
   afterName,
   hpAsk,
   only,
+  levels,
 }: {
   name: string;
   level: number;
@@ -207,6 +213,7 @@ function CharacterFields({
   hpAsk: { hint: string } | undefined;
   /** The review step whose inputs it holds (a sent-back character, B18); all of them when left out. */
   only?: 'who' | 'hp' | 'details' | 'story';
+  levels?: Levels;
 }) {
   const shows = (part: 'who' | 'hp' | 'details' | 'story') => !only || only === part;
   return (
@@ -232,7 +239,7 @@ function CharacterFields({
         <span id="character-level-label" className="label">
           Starting level
         </span>
-        <StartingLevel level={level} onLevel={onLevel} />
+        <StartingLevel level={level} onLevel={onLevel} levels={levels} />
       </div>
       </>
       )}
@@ -392,7 +399,6 @@ function CreateCharacterSteps({
   const [newLevel, setNewLevel] = useState(1);
   const [draftLevel, setDraftLevel] = useState<number | null>(draft?.level ?? null);
   const [who, setWho] = useState<{ level: number } | null>(null);
-  const level = who?.level ?? draftLevel ?? newLevel;
   const [hp, setHp] = useState('');
   // Whether the hit points' average stepper was touched (final drafts A5, C): untouched, the average stands and the
   // draft says so ("the average, not rolled"). A flag, never a comparison of values.
@@ -442,6 +448,13 @@ function CreateCharacterSteps({
   // The kindred and the class picked on the Freeform page (#2403), by id; '' while not picked.
   const [typedKindred, setTypedKindred] = useState('');
   const [typedClass, setTypedClass] = useState('');
+  // No level above the class's highest (B21, #2635; the race may lower it), set by the campaign or proposed, guided or
+  // Freeform. A saved draft's level stands as saved until it is changed.
+  const klassNow = chosen?.klass ?? entryByRef(setting?.all, 'class', typedClass);
+  const raceNow = chosen ? chosen.race : entryByRef(setting?.all, 'race', typedKindred);
+  const highest = klassNow ? highestFor(klassNow, raceNow ?? null) : null;
+  const cap = highest?.level ?? null;
+  const level = who?.level ?? draftLevel ?? Math.min(newLevel, cap ?? Infinity);
   // A field whose option is off isn't asked (of-9), nor one not for the class or kindred picked (cs-3, `forClasses`,
   // `forRaces`); the values of both stay in the inputs and are sent back as they were, so they stay saved.
   const fieldsWho = chosen ? { classRef: chosen.klass.packEntryId, raceRef: chosen.race?.packEntryId ?? null } : { classRef: typedClass || null, raceRef: typedKindred || null };
@@ -653,10 +666,8 @@ function CreateCharacterSteps({
     else setNewLevel(value);
     if (chosen) refill(chosen, value, fieldInputs);
   };
-  // A set starting level is capped at the class's highest (B21; the race may lower it).
-  const cap = chosen ? classLevelCap(chosen.klass, raceAsPlayed(chosen.race ?? null, chosen.klass)) : null;
   const setLevels = rules ? levelChoice(rules.settings, rules.lowest, level) : undefined;
-  const levels = setLevels && setLevels.max !== null && cap !== null && cap < setLevels.max ? { ...setLevels, max: cap } : setLevels;
+  const levels = setLevels && { ...setLevels, max: setLevels.max !== null && cap !== null ? Math.min(cap, setLevels.max) : setLevels.max, highest };
   const atOnce = rules ? joinsAtOnce(rules.settings, level, rules.lowest) : false;
   // HP only when a sheet layout asks (ruled 2026-10-24): the dice from the class at this level, rolled at the table.
   const hitDice = chosen && setting ? hitDiceFor(setting, chosen, level, fieldDefs) : null;
@@ -690,6 +701,8 @@ function CreateCharacterSteps({
   // Who they are (cr-12): the roll typed, the class's dice and the HP modifier shown, the pack's minimum applied.
   // The modifier's ability by its full name ("for your Grit", after-test A7/A9).
   const hpModifier = hitDice ? hpScoreModifier : null;
+  // The kindred's trait that rolls each hit die twice (124-3a, 3S; clw-6).
+  const hpTwice = chosen ? rollsTwice(raceAsPlayed(chosen.race ?? null, chosen.klass)?.data, level) : null;
   const hpRule: HpRoll | null =
     chosen && setting && hpAsk
       ? {
@@ -697,6 +710,7 @@ function CreateCharacterSteps({
           modifier: hpModifier && { ...hpModifier, ability: abilityNames(setting.rulesSets, fieldDefs)(hpModifier.ability).long, ...(typeof chosen.scores[hpModifier.ability] === 'number' ? { score: chosen.scores[hpModifier.ability] } : {}) },
           minimum: hitDice ? hpMinimum(setting.rulesSets, hitDice) : null,
           ...(earlierDice && earlierDice.count > 0 ? { modifierDice: earlierDice } : {}),
+          ...(hpTwice ? { twice: hpTwice } : {}),
         }
       : null;
   // The die's average, prefilled in the stepper until touched (final drafts A5, C); null without dice.
@@ -1077,7 +1091,10 @@ function CreateCharacterSteps({
       setSavedPortrait(data.character.portraitAssetId);
       setPortraitChoice(null);
       setError(null);
-      setWho({ level: c.level });
+      // A draft saved above its class's highest level (before #2635) opens at the highest, its figures with it.
+      const atLevel = Math.min(c.level, cap ?? Infinity);
+      if (atLevel < c.level && setting && chosen) refill(chosen, atLevel, fieldInputsFrom(campaignFields, c.fields), savedFills(setting, chosen, c, fieldDefs));
+      setWho({ level: atLevel });
       return;
     }
     // Scores, race and class (cf-7): the guided steps again, from the one tapped, with every value kept; the end of
@@ -1171,7 +1188,7 @@ function CreateCharacterSteps({
           id: 'class',
           title,
           lines: [
-            { text: `${raceTitle}: ${named(chosen.race)}`, onChange: open('race'), changeLabel: `Change ${raceTitle}` },
+            { text: `${raceTitle}: ${named(chosen.race)}`, ...(setting && !kindredAsked(setting, chosen.method) ? {} : { onChange: open('race'), changeLabel: `Change ${raceTitle}` }) },
             { text: `${classTitle}: ${named(chosen.klass)}, level ${c.level}`, onChange: open('class'), changeLabel: `Change ${classTitle}` },
             ...patronLine,
           ],
@@ -2192,7 +2209,6 @@ function CreateCharacterSteps({
             }
             const highest = classLevelCap(choice.klass, raceAsPlayed(choice.race ?? null, choice.klass));
             const atLevel = highest !== null && level > highest ? highest : level;
-            setNewLevel(atLevel);
             // The patron picked on its step (pt-10) sets or narrows the alignment and fills the affiliation (pt-3, pt-7);
             // Who they are's alignment line says why.
             const base = { ...fieldInputs, ...filled };
@@ -2405,7 +2421,7 @@ function CreateCharacterSteps({
             // stepper holding the die roll (the average prefilled; no word says so, std-25); the app adds the score's bonus and shows the sum,
             // never below 1. Without dice (the GM gives them) a plain stepper.
             <WhoTile label="Hit points">
-              {hpRule.dice ? <RollRow die={dieOf(hpRule.dice)}>{hpAskLine(hpRule)}</RollRow> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
+              {hpRule.dice ? <HpRollRow rule={hpRule} /> : <p className="creation-group__line">Enter the hit points your GM gives you.</p>}
               {/* The tile's small name names it: the stepper sits under the Roll row with no second label. */}
               <div className="hp-roll">
                 <AverageStepper
@@ -3304,7 +3320,10 @@ function CharacterReview({
     };
   }, [db, character.campaignId, gearVersion]);
   const hpRequired = !!rules && hpRequiredOf(rules.settings);
-  const hitDie = character.classRef && setting ? entryByRef(setting.all, 'class', character.classRef)?.data.hitDie : undefined;
+  const klass = character.classRef ? entryByRef(setting?.all, 'class', character.classRef) : undefined;
+  const hitDie = klass?.data.hitDie;
+  // The class's highest level (#2635; the kindred may lower it): the level changed here stops there too.
+  const classTop = klass ? highestFor(klass, (character.raceRef ? entryByRef(setting?.all, 'race', character.raceRef) : null) ?? null) : null;
   const hpAsk = hpRequired ? { hint: typeof hitDie === 'string' ? `Roll for level ${level} (${hitDie} each) at the table and type the total.` : 'Roll them at the table and type the total.' } : undefined;
 
   // The shopping reopens for a guided character with starting money, with what was bought and spent.
@@ -3512,6 +3531,7 @@ function CharacterReview({
             <p className="auth__meta">{made.kinds.length > 0 ? `${made.kinds.join(', ')}. ` : ''}Ask your GM to change the {guideTitle(setting?.rulesSets ?? [], 'race', STEP_TITLES.race).toLowerCase()} or {guideTitle(setting?.rulesSets ?? [], 'class', STEP_TITLES.class).toLowerCase()}.</p>
           )}
           <CharacterFields
+            levels={{ max: null, highest: classTop, hint: levelHint(undefined) }}
             only={editing === 'who' || editing === 'hp' || editing === 'details' || editing === 'story' ? editing : undefined}
             name={name}
             level={level}

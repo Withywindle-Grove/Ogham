@@ -1,5 +1,6 @@
 // What the setting rules fill in for a character, from its scores, class and level with the setting's fill hooks; fields
 // linked by a sheet layout's `fill` show their value, and the rest are listed in "From your setting" on the full sheet.
+import { highestFigures } from '../modules/characters/highestLevel.ts';
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, skillTraits, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { situationScale, skillTargetsBySource, targetNotes, type TargetAtTimes } from '../modules/library/skillTargets.ts';
@@ -291,7 +292,8 @@ export function characterFigures(
   const classAc = setting ? characterClassAc(setting, character) : null;
   const fieldNotes = Object.fromEntries(fieldDefs.flatMap((f) => (f.fill && notes[f.fill.trim()] ? [[f.key, notes[f.fill.trim()]!] as const] : [])));
   // Explanations use the long names (N23, ruled 2026-10-28).
-  const explaining: Explaining = { level: character.level, filled, klass, klassName: className, race, raceName, xpTable: dataOf('xpTable', klass?.xpTableId), abilityLabel: (k) => abilityName(k).long };
+  const highest = highestFigures({ klass, classIds: idsOfRef(setting?.all, 'class', character.classRef), className, race, raceName }, character.level, dataOf('xpTable', klass?.xpTableId));
+  const explaining: Explaining = { level: character.level, filled, klass, klassName: className, race, raceName, ...highest, abilityLabel: (k) => abilityName(k).long };
   const figureCtx = figureContextOf(setting, { scores, classRef: character.classRef, raceRef: character.raceRef, klass }, fills);
   return {
     raceName,

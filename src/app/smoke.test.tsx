@@ -1592,6 +1592,23 @@ describe('invites', () => {
     await waitFor(() => expect(world.tables.actors.find((a) => a.id === reed)).toMatchObject({ approval: 'pending', hp_max: 14, fields: { saveR: 11 } }));
   });
 
+  // Purpose: a character sent back can't be set above its class's highest level (#2635).
+  it("a guided character sent back: More stops at the class's highest level", async () => {
+    const { me, campaign } = fillWorld();
+    world.addMember(campaign, me, 'player');
+    (world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!.data as Record<string, unknown>).maxLevel = 3;
+    const reed = world.addCharacter(campaign, 'Reed', { ownerId: me, approval: 'rejected' });
+    Object.assign(world.tables.actors.find((a) => a.id === reed)!, { level: 3, fields: { STR: 12 }, classes: [{ classRef: 'lantern-warden', level: 3, xp: 0 }], creation: { method: null, rolled: { STR: 12 }, scores: { STR: 12 } }, edited_fields: [] });
+    world.signInAs(me);
+    const user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
+    await waitFor(() => expect(screen.getByText('River: 11')).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: /^Change Who they are/ }));
+    await user.click(await screen.findByRole('button', { name: 'More starting level' }));
+    expect(await screen.findByText('Level 3 is the highest for a Lantern Warden.')).toBeTruthy();
+  });
+
   // A13 / B20 (ruled 2026-10-25): no "From your setting" heading; filled values sit under their block, one tap away.
   // The Player tab (99-P1): the level tile, the vitals with tap-to-explain, the Skills book and the saves from the
   // setting, then the full character sheet from the menu.
