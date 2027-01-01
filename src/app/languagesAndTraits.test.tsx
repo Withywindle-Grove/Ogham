@@ -132,7 +132,7 @@ describe('Languages on the shell (cr-15)', () => {
     // The pack requires the step: no Decide later. Next says what's missing.
     expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
     await next(user);
-    // Said from Next (92-8); its pop-up takes the next tap, so it is closed before the walk goes on.
+    // Said from Next (92-8); Escape closes its pop-up before the walk goes on.
     expect(await tipSays('Pick 1 more.')).toBeTruthy();
     await closeTip(user);
     // A given one is marked Given, with no Pick (final drafts D).
@@ -295,7 +295,7 @@ describe('a trait list rolled twice (pf-16)', () => {
     await next(user);
     expect(await tipSays('Pick 1 more, or Decide later.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Birth omens' })).toBeTruthy();
-    // Its pop-up takes the next tap (92-8): closed before the walk goes on.
+    // Escape closes its pop-up (92-8) before the walk goes on.
     await closeTip(user);
     await pick(user, '3–4: Frog in frost');
     expect(hint()).toBe('Heron at dawn, Frog in frost picked');

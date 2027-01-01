@@ -477,7 +477,7 @@ describe('Gear (cr-14)', () => {
     await next(user);
     expect(await tipSays('2 gp short: put something back, or Decide later.')).toBeTruthy();
     expect(heading()).toBe('Gear');
-    // Putting the kit back fixes it (the pop-up closed first: its closing tap does nothing else).
+    // Putting the kit back fixes it (Escape closes the pop-up first).
     await closeTip(user);
     await pick(user, "Warden's kit");
     await waitFor(() => expect(coin()).toBe('20 rolled'));

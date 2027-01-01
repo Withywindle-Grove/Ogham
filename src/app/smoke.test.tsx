@@ -891,7 +891,7 @@ describe('invites', () => {
     await user.click(await screen.findByRole('button', { name: /^Guided/ }));
     await user.click(await screen.findByRole('button', { name: 'Next' }));
     // Rewritten for m5b-0c: the words are "<label> is missing" / "<label> must be 3–18", in the hint and in the pop-up
-    // from Next (92-8), which takes the next tap: closed before typing.
+    // from Next (92-8), which Escape closes before typing.
     expect(await tipSays('Strength is missing')).toBeTruthy();
     await closeTip(user);
     await user.type(screen.getByRole('textbox', { name: 'Strength' }), '25');
@@ -1048,7 +1048,7 @@ describe('invites', () => {
     await user.type(screen.getByLabelText('Search items'), 'eel');
     await user.click(screen.getByRole('button', { name: 'Buy Eel spear, 7 gp 5 sp' }));
     expect(await screen.findByText('5 sp short.', { selector: '.button-tip strong' })).toBeTruthy();
-    // The next tap closes it and does nothing else.
+    // A tap on empty space closes it and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('7 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
@@ -1710,7 +1710,7 @@ describe('invites', () => {
     await user.click(level.getByRole('button', { name: 'Cast Glimmer' }));
     expect(await screen.findByText('None left today.')).toBeTruthy();
     expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:glimmer': 2 });
-    // The next tap only closes that pop-up.
+    // A tap on empty space only closes that pop-up.
     await user.click(document.body);
     // Its rules still open, and say none is left: the way out is the ✕.
     await user.click(level.getByRole('button', { name: /^Glimmer, 0 of 2 left today/ }));

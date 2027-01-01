@@ -466,7 +466,7 @@ describe('weapon skills on the sheet', () => {
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Reed spear' }));
     expect(await tipSays('Only the GM can change a weapon skill once the character is approved.')).toBeTruthy();
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 2 picked');
-    // The pop-up from the row (92-8) takes the next tap: closed first.
+    // Escape closes the pop-up from the row (92-8).
     await closeTip(user);
     await user.click(dialog.getByRole('checkbox', { name: 'Pick Eel knife' }));
     expect(dialog.getByRole('status', { name: 'Step status' }).textContent).toBe('2 of 2 picked');
