@@ -5,7 +5,7 @@
 //   1. From Divinity, which opens it at once (#2142: it is all that this Divinity has): the embers after the name, the die with "the number or higher", a line for each kind with its
 //      number at the right (one that cannot be turned too), and Turn, the one accent, at the right of the foot.
 //   2. Turn closes the pop-up with no toast; with none left, Turn says why.
-//   3. From the pinned row on the new Player tab (page 99; `?new=player`) the same pop-up writes the count in words (99-P19).
+//   3. From the pinned row on the new Player tab (page 99; `?new=player`) the same pop-up has the embers after the name too (#2689).
 //   4. A 70-letter name, a 70-letter kind, 999 uses and larger text at 375 px fit.
 //   Each pop-up: 44 px targets, nothing past the screen, and the layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2133-*), beside the approved frames.
@@ -115,12 +115,13 @@ for (const size of SIZES) {
         await shot(page, 'none-left');
       });
 
-      test(`3. from the pinned row on the Player tab, the count in words (${at})`, async ({ page }) => {
+      test(`3. from the pinned row on the Player tab, the embers after the name (${at})`, async ({ page }) => {
         await open(page, scheme, { tab: 'Player' });
         await page.getByRole('list', { name: 'Pinned abilities' }).getByRole('button', { name: 'Turn Send back the restless' }).click();
         const sheet = await settled(page);
-        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
-        await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*2 of 2 left today$/);
+        await expect(sheet).toHaveAccessibleName('Send back the restless, 2 of 2 left today');
+        await expect(sheet.locator('.dialog__title .embers')).toHaveCount(1);
+        await expect(sheet.locator('.thing-popup__left')).toHaveCount(0);
         await sound(page, sheet);
         await shot(page, 'player-tab');
       });

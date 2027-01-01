@@ -58,7 +58,7 @@ function heardAfter(person: Person, actions: (() => Promise<unknown>)[], ms: num
 }
 
 describe('reading the log', () => {
-  it('shows newest first; HP ticks only in the verbose view; older entries a page at a time', async () => {
+  it('shows newest first; HP ticks only in the verbose view; as many entries as asked for', async () => {
     const character = await wren();
     for (const hp of [10, 9, 8]) await as(world.playerA, setHp, { character, hpCurrent: hp });
 
@@ -69,9 +69,11 @@ describe('reading the log', () => {
     const ticks = verbose!.events.filter((e) => e.type === 'character.setHp').map((e) => e.after?.hp_current);
     expect(ticks).toEqual([8, 9, 10]);
 
-    const newest = verbose!.events[0]!;
-    const older = await loadLog(asDb(world.playerA), world.campaignId, { verbose: true, olderThan: newest.seq });
-    expect(older!.events.every((e) => e.seq < newest.seq)).toBe(true);
+    // As many as asked for, the newest first, and whether there are more.
+    const seqs = verbose!.events.map((e) => e.seq);
+    const two = await loadLog(asDb(world.playerA), world.campaignId, { verbose: true, count: 2 });
+    expect(two!.events.map((e) => e.seq)).toEqual(seqs.slice(0, 2));
+    expect(two!.more).toBe(true);
   });
 });
 

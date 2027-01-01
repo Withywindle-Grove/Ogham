@@ -790,6 +790,20 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     ]);
   });
 
+  // Purpose (#2674): a class's startingItems, alone and with an option's choice: ids and lines with a choice are fine; an
+  // unknown id, dice units and anything but a list are named.
+  it("reads a class's startingItems, inside byOption too", () => {
+    const items = [{ id: 'fiddle' }, { id: 'pipe' }, { id: 'candles' }];
+    const of = (startingItems, byOption) => additionNotes({ items, classes: [{ id: 'reed-singer', name: 'Reed Singer', startingItems, ...(byOption ? { byOption } : {}) }] });
+    expect(of(['candles', { itemId: 'fiddle', oneOf: ['fiddle', 'pipe'] }], { 'fen-market=on': { startingItems: ['pipe'] } })).toEqual([]);
+    expect(of('fiddle')).toEqual(['classes: "reed-singer": startingItems should be a list of item ids or { itemId, qty?, units?, ifSize?, oneOf? } lines.']);
+    expect(of([{ itemId: 'candles', units: '1d6' }], { 'fen-market=on': { startingItems: ['harp', { itemId: 'fiddle', oneOf: ['fiddle', 'lute'] }] } })).toEqual([
+      'classes: "reed-singer": startingItems, line 1: units as dice are rolled on a kit only; here the line gives one bundle.',
+      'classes: "reed-singer": byOption "fen-market=on", startingItems names "harp", which isn\'t an item in this pack.',
+      'classes: "reed-singer": byOption "fen-market=on", startingItems, line 2: oneOf names "lute", which isn\'t an item in this pack.',
+    ]);
+  });
+
   it('never throws on odd input', () => {
     for (const odd of [null, 4, 'pack', [], { meta: 3, tables: 'x', traitLists: [null], classes: [{ progression: 'x', spellcasting: 'x' }], items: [null], statBlocks: [{ variants: 'x', parts: 'x' }], locations: 'x', gmReference: 'x', rulesSets: [{ levelZero: 'x', materials: 'x', encumbrance: { mode: 'items' } }] }]) {
       expect(() => additionNotes(odd)).not.toThrow();

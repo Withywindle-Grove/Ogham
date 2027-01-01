@@ -2,7 +2,7 @@
 // be met at a place read. Invented names only.
 import { describe, expect, it } from 'vitest';
 import { composePackPlace } from './placeFromPack.ts';
-import { countInLine, idsInFacts, isNamedKind, shownLineFirst, type GmFacts } from './pieceNames.ts';
+import { countInLine, idsInFacts, isNamedKind, noteInLine, shownLineFirst, type GmFacts } from './pieceNames.ts';
 
 const facts = (value = '', statLine = '', trigger = ''): GmFacts => ({ value, trigger, statLine });
 
@@ -40,6 +40,16 @@ describe('the ids a piece names', () => {
     expect(countInLine('bog-lurker ×1d4 × 10')).toBe('1d4 × 10');
     expect(countInLine('a creature ×999')).toBe('999');
     expect(countInLine('bog-lurker')).toBeNull();
+  });
+
+  // Purpose (#2693): a creature's note is read whole, brackets of its own included, with a count, with dice and with none.
+  it('reads the note a stat line ends with', () => {
+    expect(noteInLine('bog-lurker ×6 (asleep in the reeds)')).toBe('asleep in the reeds');
+    expect(noteInLine('bog-lurker ×1d4 × 10 (at dusk (or later))')).toBe('at dusk (or later)');
+    expect(noteInLine('bog-lurker (asleep)')).toBe('asleep');
+    expect(noteInLine('a creature ×2 (in the hold)')).toBe('in the hold');
+    expect(noteInLine('bog-lurker ×6')).toBeNull();
+    expect(noteInLine('Hits hard, flees (at half)')).toBeNull();
   });
 
   // Purpose (#2468): of one person's lines a shown one is taken before a hidden one, wherever it stands; the first of two

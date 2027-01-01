@@ -5,28 +5,25 @@ import {
   groupEntries,
   loadLog,
   loadLogNames,
+  LOG_PAGE,
   loadTurnLineNames,
   turnLineIds,
   shownInLog,
   undoTarget,
-  watchLog,
   type LogEntry,
   type LogEvent,
   type LogNames,
 } from '../core/events.ts';
+import { listenToCampaign, Settle } from '../core/storeTicks.ts';
 import { addNote, editNote, loadNotes, type Note } from '../core/notes.ts';
 import { packUpdateLists } from '../modules/library/libraryLog.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
-import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
-import { takeBackAdded } from '../modules/inventory/addedNotes.ts';
+import { cameBackText, undoChange, type CameBack } from '../core/undo.ts';
 import { rollEarlier } from '../modules/characters/earlierRoll.ts';
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
-import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
+import { undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
-import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
-import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
-import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -37,6 +34,7 @@ import { patronWordsIn } from './patronGarb.ts';
 import { setPlaceMap } from '../modules/expedition/placeMap.ts';
 import { undoAddedMap } from './PlaceMap.tsx';
 import { PanelFirstRow } from './LogPanel.tsx';
+import { activityRunOf, logOffersUndo } from './logUndo.ts';
 import { registry } from './services.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
@@ -48,33 +46,11 @@ import './LogView.css';
 // dismissed encounter check; and an encounter's reaction, EN4, 65-8 A and 65-14). Other GM-alone lines stay unmarked, as built.
 const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.reaction']);
 
-/**
- * The lines only the GM undoes from here; a player's own line offers none. A level taken (LU12b, #834; lu-32): the
- * player's one undo is its toast. Every other line keeps `undoOffered`'s rule.
- */
-const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
-
-/**
- * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
- * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167). What
- * the GM took back of a player's adds (#1825): coin can't be put back by an Undo, so none of it is. The starting coin
- * (#2628): the database writes it with the approval, and only the approval's own Undo takes it back.
- */
-const NO_UNDO: ReadonlySet<string> = new Set(['character.send', 'character.startingCoin', takeBackAdded.name]);
-
-/**
- * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
- * or undid its making. The new Scene has no screen that can stop one, so the log offers no Undo here (Francis,
- * 2026-12-24, #2176).
- */
-const undoStartsReminder = (entry: LogEntry): boolean =>
-  entry.events.some((e) => e.targetTable === 'reminders' && (e.after?.active === false || e.after?.undone === true));
-
-/**
- * A player's own marks and Notes (M7, #1658; #1689, #1692) and suggestions (#1661, #1690): only who did it undoes
- * it, and the database refuses the GM, so the GM's log offers none on a player's line.
- */
-const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name, writePlayerNotes.name, sendSceneSuggestion.name, passOnSceneSuggestion.name, putAwaySceneSuggestion.name]);
+/** How long an open log waits after a read again that failed before it sends the next (ms): twice as long each time, to a most. */
+const READ_AGAIN_FIRST = 2_000;
+const READ_AGAIN_MOST = 60_000;
+/** A read out for longer than this (ms) hangs: the next change sends a new one. */
+const READ_HANGS = 5_000;
 
 /** What a level's record, or an earlier roll's, says it brought (`picks.words`). */
 function wordsOf(row: Record<string, unknown>): string[] {
@@ -105,9 +81,6 @@ export function levelLineSub(entry: LogEntry): string | null {
   return parts.length > 0 ? parts.join('; ') : null;
 }
 
-/** The run an activity's line made (M5b step 3), not yet undone: its Undo is the activity's own. */
-const activityRunOf = (entry: LogEntry): string | null =>
-  entry.main.type === 'activity.apply' ? runOfEntry(entry.events) : null;
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 // The campaign's log: newest first, simple by default, every change with Verbose. Updates live; shows only
@@ -144,7 +117,11 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
   const [verbose, setVerbose] = useState(false);
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // How many lines the reads ask for: a page, and one more for each Show older, so that a read again keeps them.
+  const wanted = useRef(LOG_PAGE);
+  // Reads the log again now, or after the read that is out, as the effect below set them up.
+  const read = useRef<() => Promise<void>>(() => Promise.resolve());
+  const readNext = useRef<() => void>(() => undefined);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -154,10 +131,31 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
 
   useEffect(() => {
     let current = true;
-    // The newest page, the notes, and fresh names (a new entry may mention a new character or company).
-    const load = () =>
-      Promise.all([
-        loadLog(db, campaignId, { verbose }),
+    // Only the answer of the last read sent counts: an older one may still hold a line taken from this reader since. A
+    // change heard while a read is out is read just after its answer.
+    let sent = 0;
+    // The first answer is in: a read again that fails then leaves the lines, and is sent again until one answers.
+    let answered = false;
+    let wait = READ_AGAIN_FIRST;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    // When the read that is out was sent (null: none is), and whether a change was heard meanwhile: one more read follows.
+    let out: number | null = null;
+    let heard = false;
+    // The newest lines, the notes, and fresh names (a new entry may mention a new character or company).
+    const load = () => {
+      const mine = ++sent;
+      const latest = () => current && mine === sent;
+      const readFailed = () => {
+        if (!latest()) return;
+        if (!answered) return setEvents('error');
+        retry = setTimeout(() => void load(), wait);
+        wait = Math.min(wait * 2, READ_AGAIN_MOST);
+      };
+      clearTimeout(retry);
+      out = Date.now();
+      heard = false;
+      return Promise.all([
+        loadLog(db, campaignId, { verbose, count: wanted.current }),
         loadLogNames(db, campaignId, user.id),
         loadNotes(db, campaignId),
         // The party, for the note form's About chips.
@@ -166,7 +164,10 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
         loadCampaignSetting(db, user.id, campaignId).catch(() => null),
       ]).then(
         ([page, found, foundNotes, foundParty, setting]) => {
-          if (!current) return;
+          if (!latest()) return;
+          if (!page) return readFailed();
+          answered = true;
+          wait = READ_AGAIN_FIRST;
           // Spells by their pack id (dec-8 B): a cast's line names the spell ("cast Mire lamp for Wren"), from the setting the reader's device has.
           // A pack's people by their pack id (dec5-gaps E, dg-16): a held send's GM line names whose it was; only the GM's read has them.
           const byKind = (kind: string) => new Map((setting?.all ?? []).filter((e) => e.kind === kind).map((e) => [e.packEntryId, e.name]));
@@ -178,33 +179,47 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
           setSetting(setting);
           setNotes(foundNotes ?? []);
           setParty(foundParty ?? []);
-          if (!page) return setEvents('error');
           setEvents(page.events);
           setMore(page.more);
         },
-        () => current && setEvents('error'),
-      );
+        readFailed,
+      ).finally(() => {
+        if (!latest()) return;
+        out = null;
+        if (heard) void load();
+      });
+    };
+    read.current = load;
+    readNext.current = () => {
+      // A read that hangs holds up no other.
+      if (out !== null && Date.now() - out < READ_HANGS) heard = true;
+      else void load();
+    };
     void load();
-    // One action can write several events at once; wait a moment and refresh once.
-    const stop = watchLog(db, campaignId, () => {
-      if (pending.current) clearTimeout(pending.current);
-      pending.current = setTimeout(() => void load(), 250);
-    });
     return () => {
       current = false;
-      stop();
-      if (pending.current) clearTimeout(pending.current);
+      clearTimeout(retry);
     };
   }, [db, campaignId, user.id, verbose, version]);
 
+  useEffect(() => {
+    // Any change of the campaign, also one with no line for this reader (#2067): a message or a call to adventure taken
+    // back takes its lines from a player, and sends them none. A burst of changes is one read; so is what changed
+    // before the page heard the changes.
+    const settle = new Settle(() => readNext.current());
+    const stop = listenToCampaign(db, campaignId, (upTo) => settle.heard(upTo), () => void read.current(), () => settle.heard(Infinity));
+    return () => {
+      stop();
+      settle.stop();
+    };
+  }, [db, campaignId]);
+
   async function older() {
-    if (!Array.isArray(events) || events.length === 0) return;
+    if (loadingOlder) return;
     setLoadingOlder(true);
-    const page = await loadLog(db, campaignId, { verbose, olderThan: events.at(-1)!.seq });
+    wanted.current += LOG_PAGE;
+    await read.current();
     setLoadingOlder(false);
-    if (!page) return;
-    setEvents([...events, ...page.events]);
-    setMore(page.more);
   }
 
   /**
@@ -277,7 +292,10 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
             Write a note
           </button>
         )}
-        <Switch label="Verbose: every change, like each HP tick" on={verbose} onChange={setVerbose} />
+        <Switch label="Verbose: every change, like each HP tick" on={verbose} onChange={(on) => {
+          wanted.current = LOG_PAGE;
+          setVerbose(on);
+        }} />
       </PanelFirstRow>
 
       {writing && (
@@ -328,14 +346,7 @@ function LogPage({ db, user, campaignId, onChanged }: LogViewProps) {
               annotations={notes.filter((n) => entry.events.some((e) => e.id === n.annotatesEventId))}
               names={names}
               undone={entry.events.some((e) => undone.has(e.id))}
-              canUndo={
-                undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
-                (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
-                (!gm || entry.main.actorUserId === user.id || !PLAYER_UNDOES_ONLY.has(entry.main.type)) &&
-                !NO_UNDO.has(entry.main.type) &&
-                !undoStartsReminder(entry) &&
-                (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
-              }
+              canUndo={logOffersUndo(entry, { gm, userId: user.id, retired: user.retired?.includes(campaignId) ?? false }, registry.undoKinds())}
               mayEdit={mayEdit}
               busy={busy}
               onUndo={() =>

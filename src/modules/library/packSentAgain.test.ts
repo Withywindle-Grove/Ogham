@@ -44,10 +44,10 @@ it('sends a save that got no answer again, the same to the letter', async () => 
   expect(sends[0]!.headers).toHaveProperty('x-grimoire-command');
 });
 
-// Purpose: a line that stays down ends after four sends, and the command's own message does not claim that nothing was saved.
-it('gives up after four sends, and says to check the connection', async () => {
+// Purpose: a line that stays down ends after four sends, and the result says that no answer came, not that nothing was saved.
+it('gives up after four sends, and says that no answer came', async () => {
   const { result, sends } = await importOver(lost);
-  expect(result).toMatchObject({ ok: false, message: "Couldn't save the setting rules. Check your connection and try again." });
+  expect(result).toMatchObject({ ok: false, noAnswer: true, message: "Couldn't save the setting rules. Check your connection and try again." });
   expect(sends).toHaveLength(4);
 });
 

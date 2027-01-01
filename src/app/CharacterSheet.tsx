@@ -1,6 +1,7 @@
 import { classAsCast } from "../modules/characters/spellListPick.ts";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTabState } from "../ui/tabShown.ts";
+import { alwaysLines } from "../modules/characters/attackBonuses.ts";
 import {
   loadCharacterSheet,
   type SheetCharacter,
@@ -17,7 +18,7 @@ import {
   type FieldDefinition,
 } from "../modules/characters/fields.ts";
 import { ExpertisePopUp, FinishCreation, finishSteps, WeaponSkillsLine } from "./FinishCreation.tsx";
-import { baseAndBest, expertiseSetup, pointWords } from "./ExpertiseStep.tsx";
+import { expertiseSetup, pointWords, startsWords } from "./ExpertiseStep.tsx";
 import { readExpertise } from "../modules/characters/expertise.ts";
 import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
@@ -1050,7 +1051,7 @@ export function CharacterSheet({
 
   // "To finish" in the notices box while it has a step (row C1, tfn-2): the card itself, whose rows open the steps.
   const finishNotice: SheetNotice[] =
-    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields }).length > 0
+    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook }).length > 0
       ? [{ key: "to-finish", title: "To finish", body: finishCard }]
       : [];
 
@@ -1326,8 +1327,7 @@ function SheetView({
   const skillExpertise = (code: string) => {
     if (!expertise || !expertise.skills.some((s) => s.code === code)) return null;
     const on = readExpertise(character.expertise)[code] ?? 0;
-    const { base, best } = baseAndBest(expertise);
-    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. Every skill starts at ${base}; at best ${best}.` };
+    return { label: expertise.rule.name, words: `${on > 0 ? pointWords(on) : "No points"}. ${startsWords(expertise)}` };
   };
   // A skill's own Expertise line, else that of a class skill folded into its row (pfb-4: the hidden row's line).
   const expertiseOf = (skill: Skill) =>
@@ -1471,6 +1471,7 @@ function SheetView({
     klassName: className,
     level: character.level,
     styleOption: setting ? attackStyleOption(setting) : null,
+    bonuses: figures.bonuses,
   });
   const attackLabel = attack.label;
   const attackValue = attack.value ?? "—";
@@ -1482,7 +1483,9 @@ function SheetView({
     "explain:attack": {
       title: attack.value ? `${attackLabel} ${attack.value}` : attackLabel,
       lines:
-        attack.rows.length > 0 ? [] : explainAttack(explaining, attackLabel),
+        attack.rows.length > 0
+          ? []
+          : [...explainAttack(explaining, attackLabel), ...(typeof figures.filled.attack === "number" ? alwaysLines(figures.bonuses) : [])],
     },
     "explain:level": { title: "Level", lines: explainLevel(explaining) },
   };
@@ -1525,7 +1528,7 @@ function SheetView({
     figures.klass,
     figures.skillTargets,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed, traits: figures.skillTraits },
   );
   const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
   const classAt = classAtLevel(className, character.level);

@@ -9,7 +9,8 @@
 //      The toggle is right beside its words.
 //   5. To has its ⓘ right beside it; a tap opens the sentence.
 //   6. A long name over a thread wraps beside Back, and never goes under the ✕.
-//   7. Escape on a pop-up over the panel closes the pop-up alone.
+//   7. Escape on a pop-up over the panel closes the pop-up alone. In an opened picture Tab goes round the pop-up, Escape
+//      closes it alone, and the focus goes back to the picture in the thread (#2566).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
@@ -224,6 +225,26 @@ for (const size of [{ width: 1180, height: 820 }, { width: 375, height: 812 }]) 
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'To' })).toHaveCount(0);
       await expect(field).toHaveValue('Sorrel is the ferryman.');
+    });
+
+    // Purpose 7.
+    test('an opened picture keeps Tab and Escape to itself', async ({ page }) => {
+      await thread(page, '&messages=picture');
+      const opener = panel(page).getByRole('button', { name: /^Open the picture/ }).first();
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      const picture = page.getByRole('dialog').last();
+      await expect(picture).not.toHaveClass(/log-panel/);
+      const stops = await picture.locator('button:visible').count();
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let i = 0; i <= stops; i += 1) {
+          await page.keyboard.press(key);
+          await expect(picture.locator(':focus')).toHaveCount(1);
+        }
+      }
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
+      await expect(panel(page)).toBeVisible();
     });
   });
 }

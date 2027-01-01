@@ -459,7 +459,7 @@ describe('Gear (cr-14)', () => {
     expect(await screen.findByText('12 gp short.', { selector: '.button-tip strong' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: '12 gp short.' })).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
-    // The next tap closes it, and does nothing else.
+    // A tap on empty space closes it, and does nothing else.
     await user.click(document.body);
     await waitFor(() => expect(shopLeft()).toBe('3 gp to spend'));
     await user.click(screen.getByRole('button', { name: 'Done shopping' }));
@@ -1089,11 +1089,11 @@ describe('Gear (cr-14)', () => {
     expect(mineNames()).toEqual(['Eel dart']);
   });
 
-  /** The shop's count screen of a thing for the hand that the setting warns about, with In hand picked. */
-  async function toWarnedDart(user: User) {
+  /** The shop's count screen of a thing for the hand that the setting warns about (or not), with In hand picked. */
+  async function toWarnedDart(user: User, warns = true) {
     const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
     entry('item', 'eel-dart', 'Eel dart', { category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } });
-    entry('hook', 'warn-hand', 'warn-hand', { kind: 'warn', when: 'equip', test: 'item.slot == "hand"', message: '{item.name} is slippery.' });
+    if (warns) entry('hook', 'warn-hand', 'warn-hand', { kind: 'warn', when: 'equip', test: 'item.slot == "hand"', message: '{item.name} is slippery.' });
     await toGear(user);
     await typeMoney(user, '100');
     await user.click(screen.getByRole('button', { name: 'Open The shop' }));
@@ -1135,6 +1135,25 @@ describe('Gear (cr-14)', () => {
     expect(screen.queryByRole('dialog', { name: 'Put on Eel dart?' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
     await waitFor(() => expect(mineNames()).toEqual(['Dry rations']));
+  });
+
+  // Purpose (#2111): a buy In hand whose card was closed before its check answered is not made, and the app says so: with
+  // why when it needed a choice, without when it needed none.
+  it.each([
+    ['the setting warns about', true, "Eel dart wasn't bought: it needs a choice first."],
+    ['nothing stands in the way of', false, "Eel dart wasn't bought."],
+  ])('says that a thing %s was not bought when its card was closed first', async (_what, warns, said) => {
+    fenWorld();
+    // Held from the character's first save on, so the step has not read what the check needs when Buy is tapped.
+    const go = hold('any read');
+    const user = openApp();
+    await toWarnedDart(user, warns);
+    await user.click(screen.getByRole('button', { name: /^Buy 1 / }));
+    await user.click(screen.getByRole('button', { name: 'Back to the list' }));
+    go();
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(mineNames()).toEqual([]);
+    expect(shopLeft()).toBe('100 gp to spend');
   });
 
   // Purpose (#1986, its last review): the coins a trait pick adds count for a kit as they do in the sum on the step.
@@ -1533,6 +1552,83 @@ describe('Gear (cr-14)', () => {
     // Opened again, it starts from nothing tapped.
     await pick(user, "Dredger's kit");
     expect(rollStatus()).toBe('Tap what you rolled');
+  });
+
+  // Purpose (#2111): a roll of a taken kit made again when the coin no longer covers the kit: the kit is out of the pack,
+  // and the app says so, whether this device knew it before the save or another device spent the coin meanwhile.
+  it.each([
+    ['the coin was lowered here', false, '10 gp short. The kit was put back. Pick it again.'],
+    ['another device spent it', true, "Couldn't buy Dredger's kit. Your gold changed: 15 gp left. The kit was put back. Pick it again."],
+  ])('a kit rolled again after %s says that it was put back', async (_when, elsewhere, said) => {
+    fenWorld();
+    dredgerKit();
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'dredger-kit')!.data as object, { costGp: 20 });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Dredger's kit");
+    await user.click(dialog().getByRole('radio', { name: /^1–3 nothing/ }));
+    await user.click(dialog().getByRole('button', { name: 'Next' }));
+    await user.click(dialog().getByRole('radio', { name: /^1–2 Eel knife/ }));
+    await user.click(dialog().getByRole('radio', { name: /^4 Reed spear/ }));
+    await user.click(dialog().getByRole('button', { name: 'Next' }));
+    await user.click(dialog().getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mineNames()).toHaveLength(4));
+    await allDone();
+    if (elsewhere) {
+      const creation = tam().creation as { bought: unknown[]; spentBase: number };
+      Object.assign(tam(), { creation: { ...creation, spentBase: creation.spentBase + 850, bought: [...creation.bought, { label: 'Bog lamp', price: 850, lines: [{ id: 'elsewhere', qty: 1 }] }] }, updated_at: '2026-12-31T23:00:00.000001+00:00' });
+    } else await typeMoney(user, '10');
+    await user.click(screen.getByRole('button', { name: "Change Dredger's kit" }));
+    await user.click(screen.getByRole('button', { name: 'Change Armour' }));
+    await user.click(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }));
+    await user.click(dialog().getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText(said)).toBeTruthy();
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect((tam().creation as { bought: { label: string }[] }).bought.map((p) => p.label)).toEqual(elsewhere ? ['Bog lamp'] : []);
+  });
+
+  // Purpose (#2111): on a broken line, a kit rolled again whose save landed after the player was told it wasn't bought goes
+  // back out, its old one gone with that save: the app says so, and the coin and the pack are as before any kit.
+  it('a kit rolled again that shows late, after it was told as not bought, says that it was put back', async () => {
+    fenWorld();
+    dredgerKit();
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'dredger-kit')!.data as object, { costGp: 20 });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Dredger's kit");
+    await user.click(dialog().getByRole('radio', { name: /^1–3 nothing/ }));
+    await user.click(dialog().getByRole('button', { name: 'Next' }));
+    await user.click(dialog().getByRole('radio', { name: /^1–2 Eel knife/ }));
+    await user.click(dialog().getByRole('radio', { name: /^4 Reed spear/ }));
+    await user.click(dialog().getByRole('button', { name: 'Next' }));
+    await user.click(dialog().getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(mineNames()).toHaveLength(4));
+    await allDone();
+    // The next save of the record lands and its answer is lost; the read after it fails too.
+    let [saves, reads] = [1, 1];
+    type Query = { select: (columns: string) => unknown; update: (v: Record<string, unknown>) => unknown; then: (done: (end: unknown) => unknown, fail: unknown) => unknown };
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Query;
+      const { select, update, then } = { select: query.select.bind(query), update: query.update.bind(query), then: query.then.bind(query) };
+      if (table !== 'actors') return query;
+      query.update = (v) => {
+        if ('creation' in v && saves-- > 0) query.then = (done, fail) => then(() => done({ data: null, error: { message: 'The connection dropped.' } }), fail);
+        return update(v);
+      };
+      query.select = (columns) => (saves <= 0 && columns.startsWith('creation, fields') && reads-- > 0 ? (select(columns) as Failing).failing({ message: 'The connection dropped.' }) : select(columns));
+      return query;
+    }) as never);
+    await user.click(screen.getByRole('button', { name: "Change Dredger's kit" }));
+    await user.click(screen.getByRole('button', { name: 'Change Armour' }));
+    await user.click(dialog().getByRole('radio', { name: /^4–6 Waxed coat/ }));
+    await user.click(dialog().getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('The kit was put back. Pick it again.')).toBeTruthy();
+    await allDone();
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect(tam().creation).toMatchObject({ bought: [], spentBase: 0 });
   });
 
   // Purpose (Francis, retest 2): a kit's rolled picks are reviewable and changeable one at a time. The row's Change opens

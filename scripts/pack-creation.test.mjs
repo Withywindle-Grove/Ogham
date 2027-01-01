@@ -340,6 +340,11 @@ describe('races’ save bonus by CON, optional abilities, skill targets and magi
     expect(creationNotes(ofClass({ swim: 4 }))).toEqual([expect.stringMatching(/^classes: .*skillTargets "swim" is a plain number, which the app doesn't read on a class/)]);
     expect(creationNotes(ofClass({ swim: { value: 4 } }))).toEqual([expect.stringMatching(/skillTargets "swim" should be \{ value/)]);
     expect(creationNotes(ofClass([4]))).toEqual([expect.stringMatching(/skillTargets should be \{ <skill id>: \{ value, when \} \}/)]);
+    // A trait-list entry may carry either, as a race (#2662).
+    const ofTrait = (skillTargets) => withRace((r, f) => (f.traitLists = [{ id: 'gifts', entries: [{ id: 'keen-ears', name: 'Keen ears', skillTargets }] }]));
+    expect(creationNotes(ofTrait({ swim: 4, climb: { value: 4, when: 'wading' } }))).toEqual([]);
+    expect(creationCounts(ofTrait({ swim: 4 }))).toMatchObject({ 'trait-list entries with a skill target': 1 });
+    expect(creationNotes(ofTrait({ swim: { value: 4 } }))).toEqual([expect.stringMatching(/^traitLists: "gifts", "keen-ears": skillTargets "swim" should be a whole number, or \{ value/)]);
     expect(creationNotes(withRace((r) => (r.magicResistance = '2')))).toEqual([expect.stringMatching(/magicResistance should be a whole number/)]);
     expect(creationNotes(withRace((r, f) => delete f.rulesSets[0].saveModifiers))).toEqual([expect.stringMatching(/magicResistance is read through a rules set's saveModifiers/)]);
   });

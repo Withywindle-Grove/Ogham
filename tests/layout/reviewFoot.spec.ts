@@ -45,6 +45,7 @@ function threeStand(foot: Box, [startOver, saveLeave, send]: [Box, Box, Box], ph
 }
 
 test("the review's foot with a one-line hint: no band, one height, the quiet pair at one width, then Send (375 px and the iPad)", async ({ page }) => {
+  test.slow(); // the whole gallery opens twice: over 30 s on a slow GitHub machine
   for (const size of [
     { name: 'phone', width: 375, height: 812, accentOwnRow: true },
     { name: 'iPad', width: 820, height: 1180, accentOwnRow: false },
@@ -80,6 +81,7 @@ test("the review's foot with a one-line hint: no band, one height, the quiet pai
 });
 
 test("the review's foot with a two-line hint: no band, one height, the quiet pair at one width, then Send (375 px and the iPad)", async ({ page }) => {
+  test.slow(); // the whole gallery opens twice: over 30 s on a slow GitHub machine
   for (const size of [
     { name: 'phone', width: 375, height: 812, accentOwnRow: true },
     { name: 'iPad', width: 820, height: 1180, accentOwnRow: false },

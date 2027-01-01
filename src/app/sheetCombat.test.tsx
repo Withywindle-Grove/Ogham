@@ -194,8 +194,8 @@ describe("the Player tab's Attack box (test feedback of 19 Nov 2026, A3 and B3)"
     const line = attack.querySelector('.stat-tile__caption')!.textContent!;
     await user.click(attack);
     const sheet = await screen.findByRole('dialog', { name: 'Attack' });
-    const rows = [...sheet.querySelectorAll('.breakdown__row')].map((r) => [r.querySelector('dt')!.textContent!, r.querySelector('dd')!.textContent!]);
-    const kinds = rows.filter(([label]) => /^(Melee|Missile),/.test(label!)).map(([label, value]) => `${label!.split(',')[0]} ${value}`);
+    const rows = [...sheet.querySelectorAll('.breakdown-sheet__row')].map((r) => [r.querySelector('.breakdown-sheet__row-words')!.textContent!, r.querySelector('.breakdown-sheet__row-number')!.textContent!]);
+    const kinds = rows.filter(([label]) => /^(Melee|Missile):/.test(label!)).map(([label, value]) => `${label!.split(':')[0]} ${value}`);
     expect(kinds.length).toBe(2);
     expect(line).toBe(kinds.join(', '));
     expect(line).toMatch(/^Melee [+−]\d+, Missile [+−]\d+$/);
@@ -219,9 +219,9 @@ describe("the Player tab's Attack box (test feedback of 19 Nov 2026, A3 and B3)"
     expect(line).toMatch(/^Melee [+−]\d+, Missile \+4$/);
     await user.click(box);
     const sheet = await screen.findByRole('dialog', { name: 'Attack' });
-    const labels = [...sheet.querySelectorAll('.breakdown__row dt')].map((dt) => dt.textContent);
-    expect(labels.slice(0, 2)).toEqual(['Set by hand', 'Mire Stalker at level 1']);
-    expect(sheet.textContent).toContain('Missile, NIM +1+4');
+    const rows = [...sheet.querySelectorAll('.breakdown-sheet__row')].map((r) => r.textContent);
+    expect(rows.slice(0, 2)).toEqual(['Set by hand+3', 'Mire Stalker at level 1+1']);
+    expect(rows.at(-1)).toMatch(/^Missile: \+1 from .+\+4$/);
     await user.click(within(sheet).getByRole('button', { name: /close/i }));
     await openMenuItem(user, 'Full character sheet');
     await screen.findByRole('region', { name: 'Level' });

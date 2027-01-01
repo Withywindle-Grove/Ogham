@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { ExpertiseStep, baseAndBest, doneWords, expertiseHeading, expertiseHint, expertiseReviewLine, expertiseSetup, pointsLine, type ExpertiseSetup } from './ExpertiseStep.tsx';
+import { ExpertiseStep, baseAndBest, doneWords, expertiseHeading, expertiseHint, expertiseReviewLine, expertiseSetup, pointsLine, startsWords, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import type { Expertise } from '../modules/characters/expertise.ts';
 import { skillsOf, type Skill } from '../modules/characters/play.ts';
 import { SkillSheet } from './FigureSheets.tsx';
@@ -127,14 +127,39 @@ describe('a skill with its own die (#344; `skills.dice`, 07 classes)', () => {
     }
   });
 
-  // Purpose: one d6 skill in a percentage class reads "2-in-6" beside "2%", while the line on every skill stays in the
-  // class's die, though the d6 skill is listed first.
-  it('keeps the class’s line in the class’s die with the own-die skill listed first', () => {
+  // Purpose: one d6 skill in a percentage class reads "2-in-6" beside "2%"; the line over the cards leads with the
+  // class's die, though the d6 skill is listed first, and names the one skill it isn't true of (#543).
+  it('leads the line with the class’s die and names the own-die skill, listed first', () => {
     step({ setup: setupOf(diver) });
     expect(within(card('Slip')).getByText('2-in-6')).toBeTruthy();
     expect(within(card('Climb')).getByText('2%')).toBeTruthy();
-    expect(screen.getByText('Every skill starts at 2%; at best 5%.')).toBeTruthy();
+    expect(screen.getByText('Skills start at 2%; at best 5%. Slip starts at 2-in-6; at best 5-in-6.')).toBeTruthy();
     expect(baseAndBest(setupOf(diver))).toEqual({ base: '2%', best: '5%' });
+  });
+
+  // Purpose (#543): a class that names a die is written on its whole scale: a skill listed first that is rolled its target
+  // or higher doesn't turn the class's line into "1+" over cards that read "1-in-6".
+  it('writes the class’s line by the class’s own roll, not the first skill’s', () => {
+    const rules = [{ skills: [{ id: 'TW', name: 'Trim wicks', rollMode: 'equal-or-over' }] }];
+    const plain = { ...warden, skills: { ...warden.skills, dice: {} } };
+    const setup = expertiseSetup(plain, rules)!;
+    expect(baseAndBest(setup)).toEqual({ base: '1-in-6', best: '4-in-6' });
+    expect(startsWords(setup)).toBe('Skills start at 1-in-6; at best 4-in-6. Trim wicks starts at 1+; at best 1+.');
+  });
+
+  // Purpose (#543): with no skill on the class's die, the line is about the skills there are; two alike are named together.
+  it('says what the skills say when none is on the class’s die, and names two alike together', () => {
+    const all = { ...warden, skills: { ...warden.skills, dice: { TW: 'd8', FL: 'd8', HL: 'd8' } } };
+    expect(startsWords(setupOf(all))).toBe('Every skill starts at 1-in-8; at best 4-in-8.');
+    expect(setupOf(all).die).toBeNull();
+    const two = { ...warden, skills: { ...warden.skills, dice: { FL: 'd8', HL: 'd8' } } };
+    expect(startsWords(setupOf(two))).toBe('Skills start at 1-in-6; at best 4-in-6. Fenlore and Hold the line start at 1-in-8; at best 4-in-8.');
+  });
+
+  // Purpose (#543): on the review, "the rest" and "every skill" are true too: a skill that starts elsewhere is named.
+  it('names the own-die skill on the review’s card', () => {
+    expect(expertiseReviewLine(setupOf(warden), { TW: 1 }, 1, false)).toBe('Trim wicks 2-in-6, Fenlore 1-in-8. The rest 1-in-6.');
+    expect(expertiseReviewLine(setupOf(warden), {}, 1, false)).toBe('No points spent: Fenlore 1-in-8, every other skill 1-in-6');
   });
 
   // Purpose: a rules set's skill on its own die, listed first, doesn't put that die in the class's line either; a class

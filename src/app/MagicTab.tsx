@@ -21,7 +21,7 @@ import { powerIconOf } from '../modules/library/magicTabFields.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
-import { PreparedSpells, type PreparedSpell } from '../ui/PreparedSpells.tsx';
+import { PreparedSpells, type OwedRow, type PreparedSpell } from '../ui/PreparedSpells.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
@@ -36,6 +36,7 @@ import type { ServedPatron } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { SpellPicker } from './levelUpPickers.tsx';
+import { spellListOwed, useSpellListPick } from './SpellListPick.tsx';
 import { spellsDone } from './spellsLeft.ts';
 import { loadRolledSpells } from '../modules/characters/rolledSpells.ts';
 import { saveToFinish } from './toFinish.ts';
@@ -194,8 +195,6 @@ export function MagicTab({
   const risk = useCastRisk(db, setting, character.id);
   const blocked = useBlockedSheet();
   const castSpellNow = useCast({ db, user, character, play, onChanged, facts, lightUnits, explain: blocked.explain });
-  // Use of a power asks nobody and puts on no status: the spec does not rule it (#1998).
-  const powerNow = useCast({ db, user, character, play, onChanged, facts: { lightOf: facts.lightOf, effectOf: () => null }, lightUnits, explain: blocked.explain });
   const patron = tiles.find((t) => t.kind === 'patron')?.patron ?? null;
   /** A blocked Cast answers from the tapped button (hard rule 10); in the spell's pop-up it names the spell first. */
   function sayWhy(row: MagicTabViewRow, named: boolean) {
@@ -207,7 +206,7 @@ export function MagicTab({
   function cast(row: MagicTabViewRow, reversed = false) {
     setOpen(null);
     // The database reads a power's limit from the pack; it takes one from the device at level 0 alone (#1002).
-    if (row.power) return void powerNow(row.spell, row.level, choiceOf(row).name, row.level === 0 ? (row.usesPerDay ?? null) : null);
+    if (row.power) return void castSpellNow(row.spell, row.level, choiceOf(row).name, row.level === 0 ? (row.usesPerDay ?? null) : null);
     // The reversed way is cast under its own name (RC-7); the casting spent is the spell's own. A spell memorised its
     // reversed way (MP-3, story 11) is cast that way, never asked again.
     const way = reversed || row.reversed ? facts.reversedOf(choiceOf(row)) : null;
@@ -243,6 +242,13 @@ export function MagicTab({
     // The book is on the character, not on its play row.
     onCopied();
   }
+  // The class's lists while none is picked (#2575). Before approval creation's First spells asks for it.
+  const lists = character.approval === 'approved' ? spellListOwed(setting, character) : null;
+  const listPick = useSpellListPick({ db, user, character, onSet: onCopied }, lists, blocked.explain);
+  const toPick: OwedRow[] = [
+    ...(owed ? [{ key: 'kindred', title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }] : []),
+    ...(lists ? [{ key: 'list', title: 'No spell list yet', line: lists.lists.map((l) => l.name).join(' or '), label: 'Pick a spell list', quiet: !listPick.gm || character.archived, onPick: listPick.tap }] : []),
+  ];
   const listed = (row: MagicTabViewRow): PreparedSpell => {
     const choice = choiceOf(row);
     if (row.power) {
@@ -283,17 +289,17 @@ export function MagicTab({
             <h2 id="magic-spells" className="visually-hidden">
               Spells
             </h2>
-            {rows.length === 0 && (caster || !owed) && (
+            {rows.length === 0 && !lists && (caster || !owed) && (
               <RowList>
                 {/* Frame 04's sentence, only while nothing is chosen, so its first half holds (a choice waiting for
                     the rest says "Nothing ready" alone). */}
                 <ListRow title="Nothing ready" {...(caster && atOnce ? { sub: chooseAtOnce(kind) } : caster && !(play.chosen?.length) ? { sub: nothingChosen(kind) } : {})} />
               </RowList>
             )}
-            {(rows.length > 0 || owed) && (
+            {(rows.length > 0 || toPick.length > 0) && (
               <PreparedSpells
                 spells={rows.map(listed)}
-                owed={owed && { title: `No ${owed.one} yet`, line: 'From your kindred', label: `Pick ${owed.one}`, quiet: !mayPick, onPick: pickKindred }}
+                owed={toPick}
                 kind={kind}
                 star={starOf}
                 onOpen={setOpen}
@@ -340,6 +346,7 @@ export function MagicTab({
           />
         )}
         {picking && owed && <SpellPicker title={startCapital(owed.one)} plan={owed.plan} start={NO_PICKS} level={character.level} tables={setting.all} onDone={(book) => void savePick(book)} onClose={() => setPicking(false)} />}
+        {listPick.popUp}
       </BookType>
       {/* Memorise (MP-3, 84-C1) for an arcane caster (`castingType: "arcane"`, mt-2), Pray (MP-4, 84-D1) for a divine
           one; a caster whose class names no casting kind keeps Prepare. Before the sheets it opens (Magic rules, Spell

@@ -166,7 +166,7 @@ describe('taking a trait’s temporary hit points (pp-33)', () => {
     for (let i = 0; i < 4; i += 1) await user.click(ask.getByRole('button', { name: 'Less Roll 2d4' }));
     expect(ask.getByRole('button', { name: 'Take 2 temporary hit points' })).toBeTruthy();
     expect(await tipSays('2d4 rolls 2 to 8.')).toBeTruthy();
-    // The next tap closes the pop-up and does nothing else.
+    // Escape closes the pop-up and changes nothing.
     await closeTip(user);
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));
     await user.click(ask.getByRole('button', { name: 'More Roll 2d4' }));

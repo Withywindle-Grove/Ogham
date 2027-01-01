@@ -22,7 +22,7 @@ import {
 import { EDITABLE } from '../modules/library/editor.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
-import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
+import { importOnce, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
 import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
 import { inOptionOrder, storedOptionOrder } from '../modules/library/storedLists.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
@@ -328,7 +328,7 @@ export function SettingRules({
     if (!preview) return;
     setBusy(true);
     if (preview.mode === 'import') {
-      const made = await runCommand(registry, db, user, importPack, { pack: preview.pack });
+      const made = await importOnce(registry, db, user, preview.pack);
       setBusy(false);
       if (!made.ok) return setProblem(made.message);
       return add(made.value, preview.pack.meta.name, preview.pack.meta.kind, true, preview.pack.entries);

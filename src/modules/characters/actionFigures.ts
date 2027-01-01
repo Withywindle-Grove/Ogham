@@ -5,7 +5,7 @@
 //   - One with a chance of its own is read as a rules set's skill is (`skillFigure`), then with its score's column: a
 //     modifier column is added; a value column or a chance in words ("2-in-6") counts where it is the better.
 //   - With the score's row not known there is no figure, rather than a guess.
-import { isUnreadChance, skillFigure, type BestFill, type Filled } from '../library/fills.ts';
+import { isUnreadChance, skillFigure, type BestFill, type Filled, type SkillFrom } from '../library/fills.ts';
 import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
 import { isOtherFaces, lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import { signed } from './explain.ts';
@@ -25,6 +25,8 @@ export interface ActionCharacter {
   /** What is typed over them in Edit (#1846). */
   typed?: TypedFigures;
   bests: Readonly<Record<string, BestFill>>;
+  /** The picked trait whose chance a skill has, by the skill's id (`skillTraits`, #2662). */
+  skillTraits?: Readonly<Record<string, string>>;
 }
 
 export interface ActionFigure {
@@ -54,7 +56,7 @@ function figureOf(chance: SkillChance | null, packed: string): ActionFigure | nu
 
 /** What a figure comes from, beyond the chance everyone has: the score it reads and what that adds (null: it is the figure). */
 interface Origin {
-  from: 'race' | 'class' | null;
+  from: SkillFrom | null;
   /** The class's own skill that counted, by its name. */
   classSkill: string | null;
   score: { key: string; adds: number | null } | null;
@@ -103,7 +105,7 @@ function readFigure(action: RuleAction, character: ActionCharacter, rulesSets: r
     const figure = kept === null ? null : figureOf(chance, skillOdds(kept, scale.die, scale.rollMode).shown);
     return { figure, cannot: !unread && (value === null || chance?.hits === 0) ? 'nought' : null, origin };
   }
-  const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests, ...(character.typed ? { typed: character.typed } : {}) });
+  const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests, ...(character.skillTraits ? { traits: character.skillTraits } : {}), ...(character.typed ? { typed: character.typed } : {}) });
   const skill = everySkill(skills).find((s) => s.code === action.skill);
   if (!skill) return { figure: null, cannot: 'skill', origin: EVERYONES };
   const figure = figureOf(skill.chance, skill.shown);
@@ -112,7 +114,9 @@ function readFigure(action: RuleAction, character: ActionCharacter, rulesSets: r
   // A figure typed in Edit comes from nobody's rules.
   if (skill.given !== undefined) return { figure, cannot: !figure && skill.chance?.hits === 0 ? 'nought' : null, origin: EVERYONES };
   const classSkill = skill.fromClass?.name ?? null;
-  const from = classSkill ? null : def ? skillFigure(def, character, character.filled).from : 'class';
+  // The picked trait first: the figures read below already have its number, so it would be said to be the class's.
+  const trait = skill.fromTraits?.find((t) => t.when === undefined)?.name;
+  const from = classSkill ? null : trait !== undefined ? { trait } : def ? skillFigure(def, character, character.filled).from : 'class';
   return { figure, cannot: !figure && skill.chance?.hits === 0 ? 'nought' : null, origin: { from, classSkill, score: null } };
 }
 
@@ -140,7 +144,8 @@ export function ownChances(actions: readonly RuleAction[], character: ActionChar
     const { figure, cannot, origin } = readFigure(action, character, rulesSets);
     if (cannot === 'skill') return { action, figure, cannot: true, why: ['Needs the skill'] };
     const { from, classSkill, score } = origin;
-    const why = [classSkill ?? (from === 'race' ? nameOf(character.race) : from === 'class' ? nameOf(character.klass) : ''), score ? `${abilityName(score.key)}${score.adds === null ? '' : ` ${signed(score.adds)}`}` : ''];
+    const giver = from === 'race' ? nameOf(character.race) : from === 'class' ? nameOf(character.klass) : (from?.trait ?? '');
+    const why = [classSkill ?? giver, score ? `${abilityName(score.key)}${score.adds === null ? '' : ` ${signed(score.adds)}`}` : ''];
     return { action, figure, cannot: cannot !== null, why: figure || cannot ? why.filter(Boolean) : [] };
   });
   return rows.some((r) => r.figure || r.cannot) ? rows : [];

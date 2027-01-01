@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, t
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
-import { deletePack, editPackEntry, importPack, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
+import { deletePack, editPackEntry, importOnce, loadLibrary, loadPackEntries, loadPackUses, updateWithUndo, type LibraryPack, type UpdateUndo } from '../modules/library/library.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { EntryEditor } from './EntryEditor.tsx';
 import { aboutFile } from '../modules/library/aboutFile.ts';
@@ -14,7 +14,6 @@ import { leftPages, oneAtATimeWords, picturesLeftBehind, readChosenPack, readPac
 import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
 import { ImportedPictures } from './ImportedPictures.tsx';
 import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
-import { NO_ANSWER } from '../modules/library/saveFailed.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
@@ -65,7 +64,7 @@ interface Imported extends ImportedPack {
  */
 type Card =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean; preview: Preview; requestId?: string }
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer?: boolean; preview: Preview }
   | ({ state: 'done' } & Imported);
 
 // "Rules library": the packs in your library, grouped by kind with filter chips, sorted by name or last updated, and
@@ -113,10 +112,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
   const landed = useRef<{ id: string } | null>(null);
   const screenRef = useRef<HTMLElement>(null);
   const [packs, setPacks] = useState<LibraryPack[] | null | 'error'>(null);
-  // A new object reads the list again. With `keepList`, a read that fails leaves the list that is there: after a save
-  // with no answer the connection is likely gone, and the import card sends its owner to the list.
-  const [reading, setReading] = useState({ keepList: false });
-  const readAgain = ({ keepList } = { keepList: false }) => setReading({ keepList });
+  const [version, setVersion] = useState(0);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, showBusy] = useState(false);
   // Busy as a ref too: an Undo tapped from the toast, even after leaving this screen, reads it as it is now.
@@ -163,15 +159,33 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
 
   useEffect(() => {
     let current = true;
-    const failed = () => setPacks((listed) => (reading.keepList && Array.isArray(listed) ? listed : 'error'));
     loadLibrary(db, user.id).then(
-      (found) => current && (found ? setPacks(found) : failed()),
-      () => current && failed(),
+      (found) => current && setPacks(found ?? 'error'),
+      () => current && setPacks('error'),
     );
     return () => {
       current = false;
     };
-  }, [db, user.id, reading]);
+  }, [db, user.id, version]);
+
+  // A save that got no answer may have been saved, and its card says to look in the library: the list is read again then,
+  // and once more when the device is back online. A read that fails too leaves the list as it stands.
+  const unsure = card?.state === 'failed' && card.noAnswer === true;
+  useEffect(() => {
+    if (!unsure) return;
+    let current = true;
+    const readAgain = () =>
+      void loadLibrary(db, user.id).then(
+        (found) => current && found && setPacks(found),
+        () => undefined,
+      );
+    readAgain();
+    window.addEventListener('online', readAgain);
+    return () => {
+      current = false;
+      window.removeEventListener('online', readAgain);
+    };
+  }, [db, user.id, unsure]);
 
   /** Reads the chosen file; a problem with the file itself shows in plain words. */
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
@@ -341,7 +355,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     const entries = await loadPackEntries(db, pack.id);
     setBrowsing({ ...browsing, entries: entries ?? browsing.entries, editing: undefined, shown: `${entry.kind}/${entry.packEntryId}` });
     setNotice(`Saved. ${usedBy(browsing.uses ?? [], true)}`);
-    readAgain();
+    setVersion((v) => v + 1);
     return null;
   }
 
@@ -354,14 +368,14 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     if (!result.ok) return setProblem(result.message);
     setDeleting(null);
     setNotice(`${pack.name} was deleted.`);
-    readAgain();
+    setVersion((v) => v + 1);
   }
 
   /** After an Update's Undo: the list reads again, and an open preview closes (it compared with the undone version). */
   function undone(result: CommandResult<string>) {
     if (result.ok) setPreview(null);
     else toast({ text: result.message, error: true }); // not `problem`: seen after leaving this screen too
-    if (result.ok || result.reason === 'stale') readAgain();
+    if (result.ok || result.reason === 'stale') setVersion((v) => v + 1);
   }
 
   /** An Update's Undo as a toast's (#317): tapped, even after leaving this screen, it waits for a save under way. */
@@ -377,10 +391,10 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
    * Save to your library (or the Update's button): the screen goes to its top, where the import's card stands in place
    * of the preview (FX2-15, 72-H1). The pack's own save is one step with no count; a bundle's maps are then counted
    * picture by picture (B11). Done: the card says what came in (72-H2), in place of the built toast. Refused: the card
-   * says so, and Try again saves the same preview again. With no answer the pack may be saved: the card
-   * says to look, the list reads again, and Try again is the same request (`requestId`), so it makes no second pack (#2031).
+   * says so, and Try again saves the same preview again; nothing was saved, so nothing is listed. No answer
+   * at all: the pack may be saved, so the card says to look and the list is read again (`unsure`).
    */
-  async function save(saving: Preview, requestId?: string) {
+  async function save(saving: Preview) {
     const { name } = saving.pack.meta;
     const updated = saving.mode === 'update';
     setPreview(null);
@@ -394,13 +408,13 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     let undo: UpdateUndo | null = null;
     if (saving.mode === 'update') {
       const result = await updateWithUndo(registry, db, user, saving.target, saving.pack);
-      if (!result.ok) return refused(result.message);
+      if (!result.ok) return refused(result);
       saved = saving.target;
       // An Update's Undo (#317, ⚑ B-2 A), on the card in place of the toast (fxl-12, B3).
       undo = result.value;
     } else {
-      const result = await runCommand(registry, db, user, importPack, { pack: saving.pack }, requestId ? { requestId } : {});
-      if (!result.ok) return refused(result.message, result.requestId);
+      const result = await importOnce(registry, db, user, saving.pack);
+      if (!result.ok) return refused(result);
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
@@ -427,13 +441,11 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
     setBusy(false);
     setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
-    readAgain();
+    setVersion((v) => v + 1);
 
-    function refused(message: string, sent?: string) {
+    function refused({ message, noAnswer }: { message: string; noAnswer?: boolean }) {
       setBusy(false);
-      const noAnswer = message === NO_ANSWER;
-      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving, ...(sent ? { requestId: sent } : {}) });
-      if (noAnswer) readAgain({ keepList: true });
+      setCard({ state: 'failed', name, updated, message, noAnswer, preview: saving });
     }
   }
 
@@ -582,7 +594,7 @@ function LibraryPages({ db, user, onBack }: { db: Db; user: CurrentUser; onBack:
               void startBrowse(pack);
             });
           }}
-          onRetry={() => card.state === 'failed' && void save(card.preview, card.requestId)}
+          onRetry={() => card.state === 'failed' && void save(card.preview)}
           onUndo={() => done && undoFromCard(done)}
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
           stillShown={done?.updated && <StillShownRow db={db} user={user} packId={done.saved.id} version={`${done.found.length}|${done.out.length}|${done.leftBehind.length}`} />}

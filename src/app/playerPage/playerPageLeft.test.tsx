@@ -224,7 +224,7 @@ describe('what a row does', () => {
     await user.click(within(row(ITEM_POWER)).getByRole('button', { name: `Use ${ITEM_POWER}` }));
     await waitFor(() => expect(play().uses_spent).toMatchObject({ [ITEM_POWER]: 1 }));
     await user.click(screen.getByRole('button', { name: `Turn ${TURNING}` }));
-    expect(await screen.findByRole('dialog', { name: TURNING })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: new RegExp(`^${TURNING}, \\d of \\d left`) })).toBeTruthy();
   });
 
   // Purpose: a tap on the words opens each kind's own pop-up; the weapon's tile and the light's name too.

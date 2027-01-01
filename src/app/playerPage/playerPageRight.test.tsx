@@ -346,7 +346,7 @@ describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {
     const row = document.querySelector<HTMLElement>('.hand-row__line')!;
     expect(row.textContent).toBe('35% when underground, Back each day');
     await user.click(row);
-    expect((await screen.findByRole('dialog', { name: 'Soft step' })).querySelector('.ability-roll')!.textContent).toBe('35% when undergroundRoll d100: 35 or lower succeeds.');
+    expect((await screen.findByRole('dialog', { name: 'Soft step, 2 of 2 left' })).querySelector('.ability-roll')!.textContent).toBe('35% when undergroundRoll d100: 35 or lower succeeds.');
     await user.keyboard('{Escape}');
     const book = await openBook(user, 'Abilities');
     await user.click(book.getByRole('button', { name: 'Still as stone' }));

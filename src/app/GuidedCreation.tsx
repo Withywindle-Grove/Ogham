@@ -40,6 +40,7 @@ import {
   raceHeadings,
   requirementFit,
   scoresProblem,
+  secondClassLine,
   specialApprovalOf,
   SPECIAL_NOTE,
   STEP_TITLES,
@@ -177,6 +178,10 @@ const optionChoice = (setting: CampaignSetting, optionId: string): string | unde
 export function optionOn(setting: CampaignSetting, optionId: string): boolean {
   return !['off', 'no', 'false'].includes(String(optionChoice(setting, optionId) ?? 'on').toLowerCase());
 }
+
+/** Whether an optional rule the pack marks `severalClasses` is on in this campaign (lrs-7). */
+const severalClassesOn = (setting: CampaignSetting): boolean =>
+  setting.all.some((e) => e.kind === 'option' && e.data.severalClasses === true && optionChoice(setting, e.packEntryId) !== undefined && optionOn(setting, e.packEntryId));
 
 export function GuidedCreation({
   setting,
@@ -846,6 +851,7 @@ export function GuidedCreation({
   // Class (cr-10, cr-7): open classes first, the rest in a folded "Not open to …" group, never hidden.
   if (step === 'class') {
     const guide = guideOf('class');
+    const secondClass = secondClassLine(race, raceTitle, severalClassesOn(setting));
     // A kindred-class is listed under its own kindred only (cs-4), neither open nor "Not open to …" for another. A class
     // the method hides is not listed at all, open or folded, but for the one this draft holds (fxb-1 to fxb-4).
     const listed = classes.filter((c) => offeredToKindred(c, race) && !hiddenHere(c));
@@ -981,6 +987,7 @@ export function GuidedCreation({
           else finish([]);
         }}
       >
+        {secondClass && <p className="second-class-line">{secondClass}</p>}
         {notice?.step === 'class' && !klass && <Note tone="info">{notice.text}</Note>}
         {classes.length === 0 && <p className="auth__meta">Your setting has no classes to pick from.</p>}
         {open.length === 0 && classes.length > 0 && <p className="auth__meta">{NO_CLASS_OPEN}</p>}

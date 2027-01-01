@@ -212,7 +212,7 @@ describe('character lines in plain words', () => {
   it('approving, sending back and editing a character', () => {
     expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'approved' } }))).toBe('Priya approved Wren.');
     // Purpose (final drafts D): an approval that allowed exceptions says which, in its log line.
-    expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'approved', review_note: 'Allowed: Croak and Starting coin 190' } }))).toBe('Priya approved Wren, allowing Croak and Starting coin 190.');
+    expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'approved', review_note: 'Allowed: Croak and Starting coin' } }))).toBe('Priya approved Wren, allowing Croak and Starting coin.');
     expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'rejected', review_note: 'More backstory' } }))).toBe(
       'Priya sent Wren back.',
     );

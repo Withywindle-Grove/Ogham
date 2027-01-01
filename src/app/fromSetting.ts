@@ -1,20 +1,20 @@
 // What the setting rules fill in for a character, from its scores, class and level with the setting's fill hooks; fields
 // linked by a sheet layout's `fill` show their value, and the rest are listed in "From your setting" on the full sheet.
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
-import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
+import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, skillTraits, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { situationScale, skillTargetsBySource, targetNotes, type TargetAtTimes } from '../modules/library/skillTargets.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
 import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
 import { storedScore } from '../modules/characters/scores.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
 import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
+import { bonusListOf, type Bonus } from '../modules/characters/bonusList.ts';
 import { literacyFills, literacyFollowsRules } from '../modules/characters/literacy.ts';
-import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
-import { campaignChoices } from './weaponSetup.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { readExpertise, type Expertise } from '../modules/characters/expertise.ts';
 import { type CampaignSetting, groupChoice } from '../modules/library/settingInPlay.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import { pickedBonuses } from './pickedBonuses.ts';
 import { typedFigures, type TypedFigures } from '../modules/characters/typedFigures.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,6 +29,8 @@ export interface FillFor {
    * skills' figures, fills.ts). Left out, every class skill reads its base (ex-8).
    */
   expertise?: Expertise;
+  /** The trait-list entries picked (`pickedBonuses`), whose better chances at skills count (#2662); at creation those so far. */
+  picked?: readonly PickedBonuses[];
 }
 
 /** What the setting fills in for a character, and what's said beside its figures. */
@@ -46,6 +48,8 @@ export interface SettingFilled {
   skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best`, by its id (ga-4; the Skills list's one row, plf-1). */
   bests: Record<string, BestFill>;
+  /** The picked trait whose chance is the one a skill of everyone's has, by the skill's id (#2662). */
+  skillTraits: Record<string, string>;
 }
 
 /**
@@ -63,14 +67,14 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
   const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
   // Movement, skills and save modifiers from the race and rules set (ct3-10, ct3-12a); the level for a chance by level (A-D3).
-  const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level };
+  const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level, picked: character.picked ?? [] };
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked), ...literacyFills(fieldDefs, hooked, klass, character.level) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const scaleOf = situationScale(setting.rulesSets, klass);
-  const targets = skillTargetsBySource(scaleOf, race, klass, filled);
+  const targets = skillTargetsBySource(scaleOf, race, klass, filled, character.picked);
   const ofRace = joinNotes(raceNotes(race, character.scores, targets.ofRace, scaleOf), saveBonusNotes(race, saveKeys));
   const ofClass = joinNotes(saveBonusNotes(klass, saveKeys), targetNotes(targets.ofClass, scaleOf));
-  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass), raceNotes: ofRace, classNotes: ofClass, skillTargets: targets.all, bests: skillBests(setting.rulesSets, skillsFor, hooked) };
+  return { filled, links: new Map(fieldDefs.flatMap((f) => (f.fill ? [[f.key, f.fill] as const] : []))), notes: joinNotes(ofRace, ofClass, targetNotes(targets.ofTraits, scaleOf)), raceNotes: ofRace, classNotes: ofClass, skillTargets: targets.all, bests: skillBests(setting.rulesSets, skillsFor, hooked), skillTraits: skillTraits(setting.rulesSets, skillsFor, hooked) };
 }
 
 /**
@@ -81,20 +85,6 @@ export function characterAcBonuses(setting: CampaignSetting, character: Pick<Fil
   const entry = (kind: string, id: string | null) => (id ? (entryByRef(setting.all, kind, id)?.data ?? null) : null);
   const klass = entry('class', character.classRef);
   return acBonusesOf(raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass), klass, character.level, picked);
-}
-
-/**
- * What the character's picked trait-list entries count into the figures (ZS-T8, pp-14, pp-23): each entry once, named
- * by the entry, with its `acBonus`, `saveBonus` and `xpBonus`; the same steps the sheet's trait powers read.
- */
-export function pickedBonuses(setting: CampaignSetting, character: { fields: unknown; raceRef: string | null }, fieldDefs: readonly FieldDefinition[]): PickedBonuses[] {
-  const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
-  return pickedTraitEntries(steps, isRecord(character.fields) ? character.fields : {}).map(({ entry }) => ({
-    name: entry.name,
-    ...(entry.acBonus !== undefined ? { acBonus: entry.acBonus } : {}),
-    ...(entry.saveBonus !== undefined ? { saveBonus: entry.saveBonus } : {}),
-    ...(entry.xpBonus !== undefined ? { xpBonus: entry.xpBonus } : {}),
-  }));
 }
 
 /** The class's armour class by level for a character (pp-8): the base AC works from with no armour worn; null without one. */
@@ -158,8 +148,12 @@ export interface CharacterFigures {
   skillTargets: Record<string, TargetAtTimes[]>;
   /** Which class skill stands in for each everyone's skill with `fill.best` (settingFills); the Skills list reads it (plf-1). */
   bests: Record<string, BestFill>;
+  /** The picked trait whose chance is the one a skill of everyone's has (settingFills; #2662). */
+  skillTraits: Record<string, string>;
   /** The same, by the campaign field that shows the figure (its `fill`). */
   fieldNotes: Record<string, string>;
+  /** Every bonus of the kindred, the class and the picked traits, one entry a situation (#2597; bonusList.ts). */
+  bonuses: Bonus[];
   /** The kindred's and class's own AC bonuses (cs-7), counted in `ac` when their condition holds. */
   acBonuses: AcBonus[];
   /** The class's armour class by level (pp-8): `ac`'s base with no armour worn; null when the class gives none. */
@@ -273,9 +267,12 @@ export function characterFigures(
   const race = raceDataAsPlayed(dataOf('race', character.raceRef), raceIds, klass);
   const raceName = nameOf(race);
   const className = nameOf(klass);
+  // The picked trait-list entries' bonuses (pp-14) and better chances (#2662), counted beside the kindred's.
+  const pickedTraits = setting ? pickedBonuses(setting, character, fieldDefs) : [];
+  const scores = setting ? scoresOf(setting, character.fields, character.creation) : {};
   const fills =
     setting && character.classRef
-      ? settingFills(setting, { level: character.level, scores: scoresOf(setting, character.fields, character.creation), classRef: character.classRef, raceRef: character.raceRef, expertise: readExpertise(character.expertise) }, fieldDefs)
+      ? settingFills(setting, { level: character.level, scores, classRef: character.classRef, raceRef: character.raceRef, expertise: readExpertise(character.expertise), picked: pickedTraits }, fieldDefs)
       : null;
   const empty = (v: unknown) => v === undefined || v === null || v === '';
   const values: Record<string, unknown> = { ...(isRecord(character.fields) ? character.fields : {}) };
@@ -290,14 +287,12 @@ export function characterFigures(
   }
   const filled = fills?.filled ?? {};
   const notes = fills?.notes ?? {};
-  // The picked trait-list entries' bonuses (pp-14), counted beside the kindred's.
-  const pickedTraits = setting ? pickedBonuses(setting, character, fieldDefs) : [];
   const acBonuses = setting && character.classRef ? characterAcBonuses(setting, character, pickedTraits) : [];
   const classAc = setting ? characterClassAc(setting, character) : null;
   const fieldNotes = Object.fromEntries(fieldDefs.flatMap((f) => (f.fill && notes[f.fill.trim()] ? [[f.key, notes[f.fill.trim()]!] as const] : [])));
   // Explanations use the long names (N23, ruled 2026-10-28).
   const explaining: Explaining = { level: character.level, filled, klass, klassName: className, race, raceName, xpTable: dataOf('xpTable', klass?.xpTableId), abilityLabel: (k) => abilityName(k).long };
-  const figureCtx = figureContextOf(setting, { scores: setting ? scoresOf(setting, character.fields, character.creation) : {}, classRef: character.classRef, raceRef: character.raceRef, klass }, fills);
+  const figureCtx = figureContextOf(setting, { scores, classRef: character.classRef, raceRef: character.raceRef, klass }, fills);
   return {
     raceName,
     shownRace,
@@ -313,7 +308,10 @@ export function characterFigures(
     classNotes: fills?.classNotes ?? {},
     skillTargets: fills?.skillTargets ?? {},
     bests: fills?.bests ?? {},
+    skillTraits: fills?.skillTraits ?? {},
     fieldNotes,
+    // As the armour class bonuses: a character with no class has none.
+    bonuses: setting && character.classRef ? bonusListOf({ race, klass, level: character.level, scores, picked: pickedTraits }) : [],
     acBonuses,
     classAc,
     pickedTraits,

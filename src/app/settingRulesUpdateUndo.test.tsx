@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { loseImports } from '../testing/loseImports.ts';
 import { watchImports } from '../testing/watchImports.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -80,6 +81,22 @@ it("an Update that can't read the version it replaces changes nothing and says s
   await tap.click(screen.getByRole('button', { name: UPDATE }));
   expect(await screen.findByText("Couldn't update the setting rules. Nothing was changed; try again.")).toBeTruthy();
   expect(world.tables.packs[0]?.version).toBe('1');
+});
+
+// Purpose: the same Update tapped again after a save that got no answer is the same request (#2758), so the database
+// saves it once.
+it('an Update tapped again after no answer is the same request', async () => {
+  const { world } = await opened();
+  const tap = userEvent.setup();
+  const line = loseImports(world.db);
+  const saves = watchImports(world.db);
+  await update(tap, 'Mire Rules', mireRules('2', NEWER));
+  expect(await screen.findByText("Couldn't save the setting rules. Check your connection and try again.")).toBeTruthy();
+  line.back();
+  await tap.click(screen.getByRole('button', { name: UPDATE }));
+  await screen.findByText('Mire Rules was updated.');
+  expect(saves).toHaveLength(2);
+  expect(saves[1]!.requestId).toBe(saves[0]!.requestId);
 });
 
 // Purpose: an Undo that fails is seen even after the GM left Setting rules: an error toast says nothing was changed.

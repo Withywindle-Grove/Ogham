@@ -34,6 +34,18 @@ describe('the one reference walk', () => {
     ]);
   });
 
+  // Purpose (#2674): the walk finds what a class gives, a choice's things and an option's too, with the path to each.
+  it("finds a class's startingItems, inside byOption too", () => {
+    const file = { classes: [{ id: 'reed-singer', startingItems: ['peat-brick'], byOption: { 'market=on': { startingItems: ['heron-quill', { itemId: 'fiddle', oneOf: ['pipe'] }] } } }] };
+    expect(short(file)).toEqual([
+      'item peat-brick @ classes: "reed-singer": startingItems',
+      'item heron-quill @ classes: "reed-singer": byOption "market=on", startingItems',
+      'item fiddle @ classes: "reed-singer": byOption "market=on", startingItems, line 2',
+      'item pipe @ classes: "reed-singer": byOption "market=on", startingItems, line 2, oneOf',
+    ]);
+    for (const { path, id } of packReferences(file)) expect(path.reduce<unknown>((at, key) => (at as Record<string | number, unknown>)[key], file)).toBe(id);
+  });
+
   // Purpose: the walk, widened, also finds a patch's match.ids (of the kind the patch matches), a holds line's itemId and
   // itemRef (with its pack), and a spell list's spells.
   it('finds a patch, a held thing and a spell list', () => {

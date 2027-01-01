@@ -58,8 +58,8 @@ describe('useRefusal', () => {
     expect(screen.getAllByText('Pick one first.')).toHaveLength(1);
   });
 
-  // Purpose: the next tap closes the pop-up and does nothing else (Hide Next does not run).
-  it('closes at the next tap, which does nothing else', async () => {
+  // Purpose (#2755): a tap on another button closes the pop-up and acts too (Hide Next runs).
+  it('closes at a tap on another button, which also acts', async () => {
     render(
       <ToastHost>
         <Screen />
@@ -68,7 +68,32 @@ describe('useRefusal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Hide Next' }));
     expect(screen.queryByText('Pick one first.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Next' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  });
+
+  // Purpose (#2547, #2755): a pop-up with a second line does not open again in the tap on its own button that closed it.
+  it('with a second line, does not open again in the tap that closed it', async () => {
+    function Open() {
+      const { tip, refuse } = useRefusal();
+      return (
+        <>
+          <Step onNext={() => refuse('Pick these first.', undefined, 'Bells and lanterns')} />
+          {tip}
+        </>
+      );
+    }
+    render(
+      <ToastHost>
+        <Open />
+      </ToastHost>,
+    );
+    const next = screen.getByRole('button', { name: 'Next' });
+    await userEvent.click(next);
+    expect(screen.getByText('Bells and lanterns')).toBeTruthy();
+    await userEvent.click(next);
+    expect(screen.queryByText('Pick these first.')).toBeNull();
+    await userEvent.click(next);
+    expect(screen.getByText('Bells and lanterns')).toBeTruthy();
   });
 
   // Purpose: a failure back while the tapped button is still on the page is the pop-up from that button.

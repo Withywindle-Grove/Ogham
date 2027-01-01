@@ -66,7 +66,7 @@ export function TraitListStep({
    * Decide later, with the picks made so far (pf-16: kept) and the spell rolled under one, as Next would save it (the
    * look-back review of #663: a roll handed back as none took the saved one off); left out when the step is required.
    */
-  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
+  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void | Promise<void>;
   onBack: () => void;
   /**
    * The setting's entries, so a table a spell's notes name by id (`tableRef`) draws in the spell's entry (a power's

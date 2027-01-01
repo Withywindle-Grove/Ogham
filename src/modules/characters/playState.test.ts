@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itemPowersOf, itemPowerUsesWords, usesLabel } from './itemPowers.ts';
-import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
+import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
 describe('what a character has prepared and spent (Player screen redesign, ruled 2026-10-26)', () => {
@@ -28,17 +28,9 @@ describe('what a character has prepared and spent (Player screen redesign, ruled
     expect(readPlay({}).restedOnce).toBe(true);
   });
 
-  it('slots come from the class progression; the class list by spell level', () => {
+  it('slots come from the class progression', () => {
     expect(slotsOf({ spellSlots: [2, 1, 0] })).toEqual([2, 1, 0]);
     expect(slotsOf({})).toEqual([]);
-    const lists = [{ packEntryId: 'warden-list', data: { levels: [{ level: 1, spells: ['glimmer', 'mist'] }, { level: 2, spells: ['beacon'] }] } }];
-    expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists)).toEqual(
-      new Map([
-        [1, ['glimmer', 'mist']],
-        [2, ['beacon']],
-      ]),
-    );
-    expect(spellListOf({}, lists).size).toBe(0);
   });
 
   it('prepared spells must fit the slots, a spell prepared twice taking two', () => {
@@ -104,21 +96,6 @@ describe('the Traits rows with uses (dec-13 C12; the automatic review of #1021)'
       ['Steady flame', 'class'],
       ['Reed whistle', 'trait'],
     ]);
-  });
-});
-
-// Spec setting-format A-D12, ticket #365: a spell list naming a spell's old id (the spell's `replaces`) lists the
-// renamed spell, resolved through `resolveReplaced` after the list's own lookup fails. Invented: "old-hush" is now "song-04".
-describe('a spell list naming an old id', () => {
-  // Purpose: Prepare's class list gives the renamed spell's id, so the spell is found and chosen by it.
-  it('lists the renamed spell', () => {
-    const lists = [{ packEntryId: 'warden-list', data: { levels: [{ level: 1, spells: ['glimmer', 'old-hush'] }] } }];
-    const spells = [
-      { kind: 'spell', packEntryId: 'glimmer', name: 'Glimmer', data: {} },
-      { kind: 'spell', packEntryId: 'song-04', name: 'Hush', data: { replaces: ['old-hush'] } },
-    ];
-    expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists, spells).get(1)).toEqual(['glimmer', 'song-04']);
-    expect(spellListOf({ spellcasting: { listId: 'warden-list' } }, lists).get(1)).toEqual(['glimmer', 'old-hush']);
   });
 });
 

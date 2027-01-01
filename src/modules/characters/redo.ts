@@ -73,8 +73,8 @@ const lineIds = (value: unknown): string[] =>
 
 /**
  * Pure: the creation record after the choice, and the inventory lines that go with a race or class change — the kit
- * and shop purchases' lines (`bought[].lines`) and what the trait lists granted (`traitGear.<list>`), never the Given
- * gear (`givenGear`, cf-4). The money is refunded on the record (`spentBase` 0, `bought` empty); the money roll, its
+ * and shop purchases' lines (`bought[].lines`), what the trait lists granted (`traitGear.<list>`) and what the class
+ * gave (`classGear`), never the Given gear (`givenGear`, cf-4). The money is refunded on the record (`spentBase` 0, `bought` empty); the money roll, its
  * coin and that it was recorded stay. The To finish list and the gear's "done" mark go too: those steps are walked again.
  */
 export function redoRecord(creation: unknown, choice: RedoChoice, changed: boolean, raceChanged = false, classChanged = false): { creation: Record<string, unknown>; lines: string[] } {
@@ -99,6 +99,8 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
   // The kindred's trinket (cs-1) goes with its kindred: a new kindred rolls on its own table at Gear.
   const trinket = raceChanged && isRecord(was.trinket) && typeof was.trinket.lineId === 'string' ? [was.trinket.lineId] : [];
   const lines = [
+    // The class's own things (#2674): the new class gives its own at Gear.
+    ...lineIds(was.classGear),
     ...bought.flatMap((p) => (isRecord(p) ? lineIds(p.lines) : [])),
     ...(isRecord(was.traitGear) ? Object.values(was.traitGear).flatMap(lineIds) : []),
     ...trinket,
@@ -113,6 +115,7 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
   next.bought = [];
   next.spentBase = 0;
   delete next.traitGear;
+  delete next.classGear;
   // The trait fields are cleared with a race or class change, and the coins their picks granted (#2102) and the spells
   // rolled under them (bq3-18) go too.
   delete next.traitMoney;

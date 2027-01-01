@@ -286,8 +286,8 @@ function useFit(card: RefObject<HTMLElement | null>): boolean {
   return long;
 }
 
-/** Whether this pop-up is the newest one open (each opens into the body, so the last in the page is on top). */
-function onTop(card: HTMLElement | null): boolean {
+/** Whether this pop-up, or full-screen panel (LogPanel), is the newest one open (each pop-up opens into the body, so the last in the page is on top). */
+export function onTop(card: HTMLElement | null): boolean {
   const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
   return card !== null && open[open.length - 1] === card;
 }

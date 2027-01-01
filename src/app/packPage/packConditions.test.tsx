@@ -213,10 +213,12 @@ describe('the list (100-P10)', () => {
     await user.click(await screen.findByRole('button', { name: 'Add: Bent' }));
     expect(await screen.findByText('A thing has 20 conditions at most.')).toBeTruthy();
     expect(marksOf('knife')).toHaveLength(20);
-    // The next tap closes the reason and does nothing else.
+    // A tap on another plus closes the reason and acts at once (#2755): Damp says why too, and Rusted marks.
     await user.click(button('Add: Damp'));
-    expect(screen.queryByText('A thing has 20 conditions at most.')).toBeNull();
+    expect(screen.getAllByText('A thing has 20 conditions at most.')).toHaveLength(1);
+    expect(marksOf('knife')).toHaveLength(20);
     await user.click(button('Add: Rusted again'));
+    expect(screen.queryByText('A thing has 20 conditions at most.')).toBeNull();
     await waitFor(() => expect(names('knife')[0]).toBe('Broken'));
   });
 

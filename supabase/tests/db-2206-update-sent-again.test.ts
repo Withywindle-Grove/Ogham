@@ -12,6 +12,9 @@
 //      and are saved once.
 //   7. An Update refused under a request id leaves no trace: the next one under that id is saved in full; and a save over another pack under the id of a done
 //      request is refused, never answered as saved.
+//   8. An import and an Update whose answers were all lost, tried again by the person, are saved once (#2758), and the
+//      Update's Undo goes back to the version before it, and never over a save made between the two tries; the file picked
+//      again is a new import.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -21,7 +24,7 @@ import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { loadReadablePlaceEntry } from '../../src/modules/expedition/placePlay.ts';
 import { refreshesOf } from '../../src/modules/expedition/refreshPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
-import { copyHomebrewToLibrary, editPackEntry, importPack, updatePack } from '../../src/modules/library/library.ts';
+import { copyHomebrewToLibrary, editPackEntry, importOnce, importPack, updatePack, updateWithUndo } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { sendTwiceAtOnce, tagged } from './sendTwice.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -171,15 +174,15 @@ describe('other saves over a pack', () => {
   }, 60_000);
 });
 
-/** Loses the answer of the next save of a pack: the app hears nothing of it. Tells each send's outcome in the database. */
-function loseTheNextAnswer(): () => string[] {
+/** Loses the answers of the next sends of a pack: the app hears nothing of them. Tells each send's outcome in the database. */
+function loseTheNextAnswer(howMany = 1): () => string[] {
   const real = globalThis.fetch;
   const sent: string[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const answer = await real(input, init);
     if (!String(input).includes('/rpc/import_pack')) return answer;
     sent.push(answer.ok ? 'saved' : 'refused');
-    if (sent.length > 1) return answer;
+    if (sent.length > howMany) return answer;
     throw new TypeError('Failed to fetch');
   });
   return () => sent;
@@ -221,4 +224,118 @@ describe("the app's own saves, when the first answer is lost", () => {
     expect(sent()).toEqual(TWICE);
     expect(await packsNamed('Weir notes (copy)')).toEqual([copy]);
   }, 40_000);
+
+  // Purpose 8. Each first save takes 13 seconds: the app's own four sends.
+  it('an import tried again after four lost answers makes one pack; the file picked again makes another', async () => {
+    const named = () => {
+      const pack = weir('1', true);
+      return { ...pack, meta: { ...pack.meta, name: 'The Sunk Weir' } };
+    };
+    const pack = named();
+    const sent = loseTheNextAnswer(4);
+    expect(await importOnce(registry, app, gm, pack)).toMatchObject({ ok: false, noAnswer: true });
+    const [saved, ...more] = await packsNamed('The Sunk Weir');
+    expect(more).toEqual([]);
+    expect(await importOnce(registry, app, gm, pack)).toEqual({ ok: true, value: saved });
+    expect(sent()).toEqual(Array(5).fill('saved'));
+    expect(await packsNamed('The Sunk Weir')).toEqual([saved]);
+    expect(await importOnce(registry, app, gm, named())).toMatchObject({ ok: true });
+    expect(await packsNamed('The Sunk Weir')).toHaveLength(2);
+  }, 60_000);
+
+  it('an Update tried again after four lost answers is saved once, and its Undo goes back to the version before it', async () => {
+    const { packId, stored } = await setUp(false);
+    // An entry that the Update drops, and its Undo puts back.
+    must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'item', pack_entry_id: 'hook', name: 'Reed hook', data: { id: 'hook', name: 'Reed hook' } }).select('id'));
+    const names = async () => must(await world.admin.from('library_entries').select('name').eq('pack_id', packId).eq('removed', false).order('name')).map((e) => e.name as string);
+    const two = weir('2', false);
+    const sent = loseTheNextAnswer(4);
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    const savedAt = async () => must(await world.admin.from('packs').select('updated_at').eq('id', packId).single()).updated_at as string;
+    const first = await savedAt();
+    const again = await updateWithUndo(registry, app, gm, target, two);
+    if (!again.ok) throw new Error(again.message);
+    expect(sent()).toEqual(Array(5).fill('saved'));
+    expect(await savedAt()).toBe(first);
+    expect(await stored()).toEqual({ version: '2', pieces: ['Water.', 'A boot 2.'] });
+    expect(await names()).toEqual(['The Weir']);
+
+    let undone: unknown;
+    await again.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => (undone = result) });
+    expect(undone).toEqual({ ok: true, value: packId });
+    expect(await stored()).toEqual({ version: '1', pieces: ['Water.'] });
+    expect(await names()).toEqual(['Reed hook', 'The Weir']);
+  }, 60_000);
+
+  // The first was saved, then an entry was edited: the second try writes nothing, and its Undo leaves the edit alone.
+  it("an Update tried again after a later save doesn't let its Undo write over that save", async () => {
+    const packId = await run(importPack, { pack: weir('1', true) });
+    const two = weir('2', true);
+    loseTheNextAnswer(4);
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    await run(editPackEntry, { packId, ownerUserId: world.gm.id, kind: 'location', packEntryId: 'weir', data: { name: 'The Mended Weir', type: 'site' } });
+    const again = await updateWithUndo(registry, app, gm, target, two);
+    if (!again.ok) throw new Error(again.message);
+    let undone: unknown;
+    await again.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => (undone = result) });
+    expect(undone).toMatchObject({ ok: false, reason: 'stale' });
+    expect(must(await world.admin.from('library_entries').select('name').eq('pack_id', packId))).toEqual([{ name: 'The Mended Weir' }]);
+  }, 60_000);
+
+  // The first never arrived, and the pack was edited: the second try saves, and its Undo goes back to the edited version.
+  it('an Update whose first try never arrived is saved by the second, and its Undo goes back to what stood just before', async () => {
+    const packId = await run(importPack, { pack: weir('1', true) });
+    const two = weir('2', true);
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/rpc/import_pack') ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init)));
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    await run(editPackEntry, { packId, ownerUserId: world.gm.id, kind: 'location', packEntryId: 'weir', data: { name: 'The Mended Weir', type: 'site' } });
+    const again = await updateWithUndo(registry, app, gm, target, two);
+    if (!again.ok) throw new Error(again.message);
+    const name = async () => must(await world.admin.from('library_entries').select('name').eq('pack_id', packId));
+    expect(await name()).toEqual([{ name: 'The Weir' }]);
+    await again.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => expect(result).toMatchObject({ ok: true }) });
+    expect(await name()).toEqual([{ name: 'The Mended Weir' }]);
+  }, 60_000);
+
+  // The first never arrived, the pack was edited, and the second was saved with its answers lost: the third writes nothing,
+  // and its Undo goes back to the edited version, which the second replaced, not to what stood before the first.
+  it('the Undo of a third try goes back to the version that the second one replaced', async () => {
+    const packId = await run(importPack, { pack: weir('1', true) });
+    const two = weir('2', true);
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/rpc/import_pack') ? Promise.reject(new TypeError('Failed to fetch')) : real(input, init)));
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    await run(editPackEntry, { packId, ownerUserId: world.gm.id, kind: 'location', packEntryId: 'weir', data: { name: 'The Mended Weir', type: 'site' } });
+    loseTheNextAnswer(4);
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    vi.unstubAllGlobals();
+    const name = async () => must(await world.admin.from('library_entries').select('name').eq('pack_id', packId));
+    expect(await name()).toEqual([{ name: 'The Weir' }]);
+    const again = await updateWithUndo(registry, app, gm, target, two);
+    if (!again.ok) throw new Error(again.message);
+    await again.value({ isBusy: () => false, setBusy: () => undefined, onDone: (result) => expect(result).toMatchObject({ ok: true }) });
+    expect(await name()).toEqual([{ name: 'The Mended Weir' }]);
+  }, 90_000);
+
+  // The pack attached between the two tries: many more reads go before the second save, which is the same request all the same.
+  it('an Update tried again is the same request when more is read before it', async () => {
+    const packId = await run(importPack, { pack: weir('1', true) });
+    const savedAt = async () => must(await world.admin.from('packs').select('updated_at').eq('id', packId).single()).updated_at as string;
+    const two = weir('2', true);
+    loseTheNextAnswer(4);
+    const target = { id: packId, ownerUserId: world.gm.id };
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: false, noAnswer: true });
+    await run(attachPack, { campaignId: world.campaignId, packId });
+    const first = await savedAt();
+    expect(await updateWithUndo(registry, app, gm, target, two)).toMatchObject({ ok: true });
+    expect(await savedAt()).toBe(first);
+  }, 60_000);
 });

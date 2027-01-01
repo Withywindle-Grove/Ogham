@@ -1,11 +1,12 @@
 // The level-up preview's smaller parts (split from LevelUpPreview.tsx for cs-10): a made choice's words and its
 // description line (75-E2), what changes at the level, and Read on an ability (75-E1).
 import { levelRolled } from '../modules/characters/levelRoll.ts';
-import type { PreviewAbility, PreviewChange, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+import type { LevelUpPreview, PreviewAbility, PreviewChange, PreviewChoice } from '../modules/characters/levelUpPreview.ts';
 import { traitPickWords } from '../modules/characters/traitLists.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { ListRow, RowList } from '../ui/parts.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { WithInfo } from '../ui/WithInfo.tsx';
 import type { LevelUpPickers, LevelUpPicks } from './levelUpPickers.tsx';
@@ -59,6 +60,22 @@ export function madeSub(choice: PreviewChoice, picks: LevelUpPicks, pickers: Lev
   if (choice.kind === 'language' || choice.kind === 'growth') return undefined;
   if (choice.kind === 'roll') return (pickers.roll && levelRolled(pickers.roll, picks.roll ?? []).before) || undefined;
   return choice.sub || undefined;
+}
+
+/** Whether a choice can't be made before the GM picks the character's spell list (#2575). */
+export const waitsForList = (choice: PreviewChoice, pickers: LevelUpPickers): boolean => !!pickers.listFirst?.choices.includes(choice);
+
+/** The level's choices, a row each: its words, or what was picked, and the act at its right. `gm`: who reads may pick a missing spell list. */
+export function ChoiceRows({ preview, made, picks, pickers, gm, onOpen }: { preview: LevelUpPreview; made: readonly (string | null)[]; picks: LevelUpPicks; pickers: LevelUpPickers; gm: boolean; onOpen: (choice: PreviewChoice) => void }) {
+  if (preview.choices.length === 0) return <p className="reading level-up__quiet">{`Nothing to choose at level ${preview.to}.`}</p>;
+  const sub = (c: PreviewChoice, done: boolean) => (waitsForList(c, pickers) ? `No spell list yet.${gm ? '' : ' Ask your GM.'}` : done ? madeSub(c, picks, pickers) : c.sub);
+  return (
+    <RowList tile>
+      {preview.choices.map((c, i) => (
+        <ListRow key={c.key} title={made[i] ?? c.name} sub={sub(c, !!made[i])} value={choiceAct(c, !!made[i])} onOpen={() => onOpen(c)} openLabel={`${made[i] ?? c.name}, ${choiceAct(c, !!made[i]).toLowerCase()}`} />
+      ))}
+    </RowList>
+  );
 }
 
 /** The figures that change, and where they come from behind the ⓘ after the table's heading, or after the one line that says none do. */

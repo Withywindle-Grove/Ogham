@@ -307,12 +307,14 @@ describe('an item in the one pop-up (99-P21, 100-P26)', () => {
 });
 
 describe('an ability in the one pop-up (99-P20)', () => {
-  // Purpose: an ability says when its uses come back, beside what is left.
-  it('says how many are left and when they come back', async () => {
+  // Purpose: an ability's marks stand beside its name, and the line under it says only when the uses come back (#2689).
+  it('has its marks beside the name and says when they come back', async () => {
     const user = await open({ left: 'ten' });
     await user.click(within([...document.querySelectorAll<HTMLElement>('.player-page .hand-row')].find((r) => r.textContent?.includes('Heron thoughts'))!).getAllByRole('button')[0]!);
     const dialog = await screen.findByRole('dialog', { name: /^Heron thoughts/ });
-    expect(left(dialog)).toMatch(/ 6 of 8 left, back each day$/);
+    // Six left of eight: past five the marks are counts.
+    expect(dialog.querySelector('.dialog__title .embers')?.textContent).toBe('×6×2');
+    expect(left(dialog)).toBe('Back each day');
     expect(foot(dialog)).toContain('Use');
   });
 });

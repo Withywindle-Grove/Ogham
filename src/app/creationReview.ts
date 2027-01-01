@@ -179,7 +179,7 @@ export interface GearRow {
 /** The Gear card as lines (cw-11, mockup creation/12): a row per kit and per pick, the given gear folded, the count. */
 export interface GearGroups {
   rows: GearRow[];
-  /** The given gear (the setting's and the kindred's, and given picks), one name each; empty without. */
+  /** The given gear (the setting's, the kindred's and the class's, and given picks), one name each; empty without. */
   given: string[];
   /** "6 items": how many things are given, each counted. */
   givenCount: string;
@@ -195,7 +195,7 @@ const heldOf = (value: unknown): Held[] =>
  * The review's Gear card as lines (cw-11): each kit taken with what it gave ("Warden's kit · Ring coat, Reed spear"),
  * what was bought, each name once with its count ("Bought"), what a pick put in the pack under the list's name ("Keepsake · A bag of
  * sticky sweets"), the given gear apart (folded on the card), and "12 items · Unencumbered". It reads the creation
- * record's `bought`, `traitGear`, `givenGear` and `givenPicks` against what the pack holds: a line no longer there is
+ * record's `bought`, `traitGear`, `givenGear`, `classGear` and `givenPicks` against what the pack holds: a line no longer there is
  * left out, and what the pack holds that none of them put in shows as "Also in the pack".
  */
 export function gearGroups(
@@ -226,7 +226,7 @@ export function gearGroups(
     });
   const worded = (list: readonly { name: string; qty: number }[]) => list.map(({ name, qty }) => (qty > 1 ? `${name} ×${qty}` : name));
   const names = (held: readonly Held[], counted = false): string[] => worded(counts(held, counted));
-  const given = names(heldOf(record.givenGear), true);
+  const given = names([...heldOf(record.givenGear), ...heldOf(record.classGear)], true);
   const rows: GearRow[] = [];
   const bought = Array.isArray(record.bought) ? record.bought.filter(isRecord) : [];
   for (const kit of bought.filter((p) => typeof p.kitId === 'string')) {

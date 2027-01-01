@@ -8,7 +8,7 @@ import { castOn } from '../expedition/castLog.ts';
 import { readSource, sameSource } from './hpParts.ts';
 import type { PinKind } from './playState.ts';
 
-/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
+/** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin". */
 export const ALLOWED_PREFIX = 'Allowed: ';
 
 // Finds seen: the character's own line, by name (never the player's).
@@ -238,6 +238,9 @@ export const assignCompanySentence: LogSentence = ({ main }, { by, character, co
 
 // M5b step 0c (creation rebuilt): the spell book, and Ask the GM to allow a race or class.
 export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(`set ${possessive(character())} spell book`);
+
+// The list of an approved character whose class got its choice of lists later (#2575). The line holds the list's id alone, so it names no list.
+export const spellListSentence: LogSentence = (_entry, { by, character }) => by(`picked ${possessive(character())} spell list`);
 
 // The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
 // character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell

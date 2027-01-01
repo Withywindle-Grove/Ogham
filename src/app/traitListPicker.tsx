@@ -62,7 +62,7 @@ export type TraitListPickerProps = {
    * Decide later, with the picks made so far (pf-16: kept) and the spell rolled under one, as done would hand them out
    * (the look-back review of #663: a roll handed back as none took the saved one off); left out when the list is required.
    */
-  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void;
+  onLater?: (picks: TraitPick[], rolled: RolledSpell | null) => void | Promise<void>;
   /**
    * The setting's entries, so a table a spell's notes name by id (`tableRef`) draws in the spell's entry (a power's
    * spell, a rolled spell), from the spell's own pack first (ruling C on ⚑ #623, #706; pp-9). Left out, nothing.
@@ -146,8 +146,16 @@ export function useTraitListPicker({
     const choice = traitChoicesProblem(list, picks, { held });
     if (choice) return refuse(choice);
     setBusy(true);
-    await onDone(picksToKeep(given, picks), rollToSave);
-    setBusy(false);
+    await Promise.resolve(onDone(picksToKeep(given, picks), rollToSave)).finally(() => setBusy(false));
+  }
+
+  async function putOff() {
+    if (busy || !onLater) return;
+    // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
+    const choice = traitChoicesProblem(list, picks, { later: true, held });
+    if (choice) return refuse(choice);
+    setBusy(true);
+    await Promise.resolve(onLater(picksToKeep(given, picks), rollToSave)).finally(() => setBusy(false));
   }
 
   // The open entry: one of the list's, or a spell of the roll ("spell:<id>").
@@ -379,15 +387,6 @@ export function useTraitListPicker({
     hint,
     busy,
     done: () => void done(),
-    ...(onLater
-      ? {
-          later: () => {
-            // A second choice may wait, but one typed is kept with the pick, so it must be one the field can hold (#2107).
-            const choice = traitChoicesProblem(list, picks, { later: true, held });
-            if (choice) return refuse(choice);
-            onLater(picksToKeep(given, picks), rollToSave);
-          },
-        }
-      : {}),
+    ...(onLater ? { later: () => void putOff() } : {}),
   };
 }

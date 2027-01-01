@@ -10,8 +10,7 @@ import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
 export type ImportCardState =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
   | { state: 'done'; name: string; updated: boolean; pack: ReadPack; leftBehind: readonly LeftPicture[]; zip: boolean; canUndo: boolean }
-  /** `noAnswer`: no answer came, so the pack may be saved all the same (#2206). */
-  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer: boolean };
+  | { state: 'failed'; name: string; updated: boolean; message: string; noAnswer?: boolean };
 
 /**
  * The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1, H2, H3 and P7, approved
@@ -20,8 +19,9 @@ export type ImportCardState =
  * Running (72-H1): "Importing The Sunken Mill…", the step's line and a bar; the pack's own save is one step with no count,
  * its maps are counted picture by picture (B11). Done (72-H2): the tick and "The Sunken Mill is in your library.", one
  * line of what came in by kind, the fold of what the pack didn't say clearly (closed at first, only when there is one;
- * 72-H3), then Browse it, the one accent. Failed: says so, with the reason and what to do; Try again is the accent. With no
- * answer the pack may be saved, so no line says that it isn't, and the owner looks first (#2206; Francis, 30 Dec 2026).
+ * 72-H3), then Browse it, the one accent. Failed: says so, with the reason and what to do; Try again is the accent.
+ * With no answer from the server the pack may be saved all the same, so the title says only that it may have failed, and
+ * the card says to look in the library first (#2206).
  * Done or failed, the card closes by the ✕ at its top right (tf-8; ⚑ 3 ruled A, 7 Dec 2026).
  *
  * At its top, as built (B3; the part of 72-H2 added at sitting B): fxl-9's Pictures left behind row with "Import the
@@ -65,10 +65,14 @@ export function ImportCard({
       {card.state === 'running' && <Running step={card.step} />}
       {card.state === 'failed' && (
         <>
-          <p className="import-card__line">{card.noAnswer ? "Couldn't save the setting rules." : card.message}</p>
-          <p className="import-card__line auth__meta">
-            {card.noAnswer ? 'Check your connection. Look in your library before you try again.' : 'Nothing was saved. Check your connection, then try again.'}
-          </p>
+          {card.noAnswer ? (
+            <p className="import-card__line">Check your connection. Look in your library before you try again.</p>
+          ) : (
+            <>
+              <p className="import-card__line">{card.message}</p>
+              <p className="import-card__line auth__meta">Nothing was saved. Check your connection, then try again.</p>
+            </>
+          )}
           <div className="import-card__foot">
             <button type="button" className="button-primary" onClick={onRetry}>
               Try again
@@ -108,7 +112,8 @@ export function ImportCard({
 
 function headWords(card: ImportCardState): string {
   if (card.state === 'running') return `${card.updated ? 'Updating' : 'Importing'} ${card.name}…`;
-  if (card.state === 'failed') return `${card.name} ${card.noAnswer ? 'may not be' : "wasn't"} ${card.updated ? 'updated' : 'imported'}.`;
+  if (card.state === 'failed' && card.noAnswer) return `${card.name} may not have been ${card.updated ? 'updated' : 'imported'}.`;
+  if (card.state === 'failed') return `${card.name} wasn't ${card.updated ? 'updated' : 'imported'}.`;
   return card.updated ? `${card.name} was updated.` : `${card.name} is in your library.`;
 }
 

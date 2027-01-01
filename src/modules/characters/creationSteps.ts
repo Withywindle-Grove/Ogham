@@ -141,7 +141,7 @@ export function scoresProblem(
 
 /** A fit line: its words, the unmet number set apart (bold), and the problem Next names when it's unmet. */
 export interface Fit {
-  parts: { text: string; strong?: boolean; warn?: boolean }[];
+  parts: { text: string; strong?: boolean; warn?: boolean; /** The book's word on the pair ("Rare"; lrs-4), on a line of its own, first. */ word?: boolean }[];
   /** "Stone kin needs DEX 9 · you have 8"; null when the entry fits. */
   problem: string | null;
   /** A hard limit (cs-3): why it can't be picked at all ("Reed Witch isn't open to stone kin"); absent when it can. */
@@ -168,6 +168,9 @@ export function requirementFit(entry: CreationEntry, scores: Record<string, numb
   if (problem) lists.push([{ text: SPECIAL_NOTE, warn: true }]);
   return { parts: joinParts(lists), problem };
 }
+
+/** A fit's parts as one line of words, for an entry's Requirement: a warning is a sentence of its own (#2664). */
+const requirementWords = (fit: Fit): string => fit.parts.map((p, i) => (p.warn && i > 0 ? `. ${p.text}` : p.text)).join('');
 
 /** The newest-wins value of a rules-set key (the last rules set that has it). */
 const fromRules = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => [...rulesSets].reverse().map((r) => r[key]).find((v) => v !== undefined);
@@ -237,7 +240,8 @@ export function methodLeavesOut(method: CreationMethod, classes: readonly Creati
  * A class row's fit line (cr-10): the prime requisite and the XP bonus it earns, the hit die, the level cap for the
  * chosen race, "casts" for a caster; an unmet requirement first, in bold; "Not open to <race>" when the race's hard
  * limit rules it out (then it can't be picked: `blocked`), and the special-approval note when a soft limit allows it
- * (cs-3) or the method leaves it out (ruled 2026-11-02).
+ * (cs-3) or the method leaves it out (ruled 2026-11-02). The book's word on the pair ("Rare") stands first, on its own
+ * line, and asks no approval (lrs-4, lrs-5).
  */
 export function classFit(klass: CreationEntry, picked: CreationEntry | null, method: CreationMethod | null, scores: Record<string, number>, rulesSets: readonly Record<string, unknown>[], label: Label): Fit {
   // A kindred-class on its own kindred (cs-4): the kindred's class limits don't apply to it, and the row says it replaces the traits.
@@ -271,7 +275,17 @@ export function classFit(klass: CreationEntry, picked: CreationEntry | null, met
   // the review and the GM's card already name the class above it, so the reason stands alone ("Not with Point buy").
   const problem = closed ? closed : soft ? `${klass.name} as ${raceWord} needs the GM's leave` : requirement.problem;
   if ((closed || soft) && !requirement.problem) lists.push([{ text: SPECIAL_NOTE, warn: true }]);
-  return { parts: joinParts(lists), problem };
+  return { parts: [...(limit.word ? [{ text: limit.word, word: true }] : []), ...joinParts(lists)], problem };
+}
+
+/**
+ * The Class step's line on a second class, kept by hand until the app holds two (lrs-7, #2679; it goes with #2570): for a
+ * kindred the pack marks `twoClasses`, else for everybody while an optional rule marked `severalClasses` is on. Null for
+ * no line. `raceWord` is the pack's word for a kindred.
+ */
+export function secondClassLine(race: CreationEntry | null, raceWord: string, severalClasses: boolean): string | null {
+  if (race?.data.twoClasses === true) return `This ${raceWord.toLowerCase()} has two classes. Pick one here. Keep the second by hand, in Notes.`;
+  return severalClasses ? 'You may have more than one class. Pick one here. Keep the others by hand, in Notes.' : null;
 }
 
 /** What Ask the GM to allow it does, in words (final drafts C, ⚑3): the pick is taken and flagged for the GM. */
@@ -333,8 +347,7 @@ export function raceHeadings(
   const d = race.data;
   const out: EntryHeading[] = [];
   const add = (heading: string, value: string) => value && out.push({ label: heading, text: value });
-  const fit = requirementFit(race, scores, label);
-  add('Requirement', fit.parts.map((p) => p.text).join(''));
+  add('Requirement', requirementWords(requirementFit(race, scores, label)));
   if (isRecord(d.abilityModifiers)) add('Score changes', Object.entries(d.abilityModifiers).map(([k, v]) => `${label(k)} ${signed(Number(v))}`).join(', '));
   const kinds = abilitiesByKind(d);
   if (kinds.advantage.length > 0) out.push({ label: 'Advantages', bullets: bulletsOf(kinds.advantage) });
@@ -346,8 +359,8 @@ export function raceHeadings(
     const chips = Object.keys(d.classMaxLevels)
       .filter((id) => offered(id) && raceClassLimit(d, id).open)
       .map((id) => {
-        const { maxLevel, soft } = raceClassLimit(d, id);
-        const notes = [maxLevel !== null ? `to ${maxLevel}` : '', soft ? 'with the GM’s leave' : ''].filter(Boolean).join(', ');
+        const { maxLevel, soft, word } = raceClassLimit(d, id);
+        const notes = [maxLevel !== null ? `to ${maxLevel}` : '', soft ? 'with the GM’s leave' : (word?.toLowerCase() ?? '')].filter(Boolean).join(', ');
         return { id, name: `${classNameOf(id) ?? id}${notes ? ` (${notes})` : ''}` };
       });
     if (chips.length > 0) out.push({ label: 'Open classes', chips });
@@ -375,7 +388,7 @@ export function classHeadings(
   const d = klass.data;
   const out: EntryHeading[] = [];
   const add = (heading: string, value: string) => value && out.push({ label: heading, text: value });
-  add('Requirement', requirementFit(klass, scores, label).parts.map((p) => p.text).join(''));
+  add('Requirement', requirementWords(requirementFit(klass, scores, label)));
   const primes = keysOf(d.primeRequisites);
   if (primes.length > 0) {
     const bonus = primeXpBonus(klass, rulesSets, scores);
@@ -398,7 +411,8 @@ export function classHeadings(
     .sort((a, b) => (a.packEntryId === race?.packEntryId ? -1 : b.packEntryId === race?.packEntryId ? 1 : 0))
     .flatMap((r) => {
       const cap = raceClassLimit(r.data, klass.packEntryId);
-      return cap.open && cap.maxLevel !== null ? [`${r.name.toLowerCase()} ${cap.maxLevel}${cap.soft ? ' (with the GM’s leave)' : ''}`] : [];
+      const note = cap.soft ? 'with the GM’s leave' : cap.word?.toLowerCase();
+      return cap.open && cap.maxLevel !== null ? [`${r.name.toLowerCase()} ${cap.maxLevel}${note ? ` (${note})` : ''}`] : [];
     });
   if (byRace.length > 0) add(`Level cap by ${raceWord.toLowerCase()}`, byRace.join(', '));
   else {

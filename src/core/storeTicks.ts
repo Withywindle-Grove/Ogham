@@ -29,10 +29,16 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number, committed
 /**
  * Hears the campaign's ticks (`ticked`, up to a tick, Infinity: any; and when its change was committed), and the device coming back (`back`), when a paused
  * connection heard nothing meanwhile: the ticks are listened to afresh just after, once per return (comingBack.ts).
+ * `hears`: the ticks are heard from now on, at the start and after each return; a change just before it was not heard.
  * Gives back the function that stops both.
  */
-export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number, committedAt?: string) => void, back: () => void): () => void {
-  return listenAcrossReturns((joined) => watchTicks(db, campaignId, ticked, joined), back);
+export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number, committedAt?: string) => void, back: () => void, hears?: () => void): () => void {
+  const listen = (joined: () => void) =>
+    watchTicks(db, campaignId, ticked, () => {
+      joined();
+      hears?.();
+    });
+  return listenAcrossReturns(listen, back);
 }
 
 /** How long the first of a burst of ticks waits for the others before the screens read (ms): from that first tick, never pushed back. */

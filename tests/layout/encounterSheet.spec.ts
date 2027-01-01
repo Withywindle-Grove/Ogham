@@ -260,6 +260,39 @@ for (const { width, height } of SIZES) {
         await expect(page.getByRole('dialog')).toHaveCount(0);
       });
 
+      // Purpose (108-3, 108-3b; #2693): two groups of one creature have their notes after the name, in the look of "Old Harl
+      // – a ferryman"; a long note goes on to a second line on a phone, and no row is cut. A creature with words of its own
+      // keeps them, after the note.
+      for (const [notes, day, night] of [
+        ['1', 'by day', 'at night'],
+        ['long', 'by day, under the jetty', 'at night, in the flooded hold when the tide is out'],
+        ['said', 'by day – A long grey fish with teeth like needles.', 'at night – A long grey fish with teeth like needles.'],
+      ] as const) {
+        test(`Location: two groups of one creature, notes ${notes}`, async ({ page }) => {
+          await page.goto(`/layout.html?as=gm&placePage=wreck&details=1&session=running&ownHp=1&groupNotes=${notes}`);
+          await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+          await expect(page.locator('.place-page__name')).toBeVisible();
+          await expect(page.getByText('Opening…')).toHaveCount(0);
+          await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+          const sheet = page.getByRole('dialog', { name: 'Encounter' });
+          await sheet.getByRole('button', { name: 'Location' }).click();
+          const eels = sheet.getByRole('checkbox', { name: /^Eel/ });
+          await expect(eels).toHaveCount(2);
+          await expect(eels.locator('> span:first-child')).toHaveText([`Eel ×2 – ${day}`, `Eel ×2 – ${night}`]);
+          const look = (name: RegExp) => sheet.getByRole('checkbox', { name }).last().locator('em').first().evaluate((el) => (({ fontStyle, fontSize, fontFamily, color }) => [fontStyle, fontSize, fontFamily, color])(getComputedStyle(el)));
+          expect(await look(/^Eel/)).toEqual(await look(/^Old Harl/));
+          await eels.nth(1).click();
+          await page.evaluate(() => document.fonts.ready);
+          expect(await sheet.getByRole('checkbox').evaluateAll((all) => all.every((el) => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+          if (notes === 'long' && width === 375) {
+            const [name, short] = await Promise.all([eels.nth(1), eels.nth(0)].map((row) => row.locator('> span:first-child').evaluate((el) => el.getBoundingClientRect().height)));
+            expect(name!).toBeGreaterThan(short! * 1.5);
+          }
+          await page.screenshot({ path: `test-results/layout-screens/${notes === 'long' ? '108-3b' : '108-3'}-two-groups-${notes}-${width}-${scheme}.png` });
+          await clean(page);
+        });
+      }
+
       // Purposes 2 and 5 (97-G14 to 97-G18): the run on the app's own screen, each sheet pictured from the pack's words, to
       // the modifiers' pop-up over the last one, which closes alone.
       test('the run, sheet by sheet', async ({ page }) => {

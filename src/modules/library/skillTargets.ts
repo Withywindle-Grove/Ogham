@@ -9,7 +9,15 @@ const whole = (value: unknown): number | null => (typeof value === 'number' && N
 export interface TargetAtTimes {
   value: number;
   when: string;
+  /** The picked trait that gives it, by its name (#2662); absent for a kindred's or a class's. */
+  trait?: string;
 }
+
+/** Who may give a skill a better chance; a picked trait-list entry with its name in `trait`. */
+type TargetsFrom = { skillTargets?: unknown; trait?: string } | null;
+/** A picked trait-list entry, as the targets read it. */
+type PickedTrait = { name: string; skillTargets?: Record<string, unknown> };
+const asGiver = (t: PickedTrait): TargetsFrom => ({ trait: t.name, skillTargets: t.skillTargets });
 
 export type Targets = Readonly<Record<string, readonly TargetAtTimes[]>>;
 
@@ -31,13 +39,22 @@ export function situationScale(rules: readonly Record<string, unknown>[], klass:
   };
 }
 
+/** Whether a number is the better chance of two on one skill's die: the lower where it is rolled `equal-or-over`, else the higher. */
+const isBetter = (value: number, than: number, scale: SkillScale): boolean => (scale.rollMode === 'equal-or-over' ? value < than : value > than);
+
+/**
+ * Whether a target for a situation says more than the skill's own figure: only a better chance does, for the better of
+ * all numbers counts (#2662). A figure that is no number ("1-2") can't be compared, so the target is said.
+ */
+export const targetAdds = (target: TargetAtTimes, figure: unknown, scale: SkillScale): boolean => typeof figure !== 'number' || isBetter(target.value, figure, scale);
+
 /**
  * The skill targets that hold only in a situation, by the skill's id, from each `skillTargets` in order: a kindred's,
- * and a class's (#2532; 07). A plain number is no such target. For one skill in one situation (the same `when`, capitals
+ * a class's (#2532; 07) and a picked trait's (#2662). A plain number is no such target. For one skill in one situation (the same `when`, capitals
  * aside) only the number with the better chance counts (Francis, 29 Dec 2026): both are on the skill's one die, so the
  * lower number where it is rolled `equal-or-over`, else the higher. On a tie, the first.
  */
-export function skillTargetsAtTimes(scaleOf: SituationScale, ...from: readonly (Record<string, unknown> | null)[]): Record<string, TargetAtTimes[]> {
+export function skillTargetsAtTimes(scaleOf: SituationScale, ...from: readonly TargetsFrom[]): Record<string, TargetAtTimes[]> {
   const out: Record<string, TargetAtTimes[]> = {};
   for (const entry of from) {
     for (const [id, target] of Object.entries(isRecord(entry?.skillTargets) ? entry.skillTargets : {})) {
@@ -45,10 +62,11 @@ export function skillTargetsAtTimes(scaleOf: SituationScale, ...from: readonly (
       const value = whole(target.value);
       const when = typeof target.when === 'string' ? target.when.trim() : '';
       if (value === null || !when) continue;
+      const given = { value, when, ...(entry?.trait !== undefined ? { trait: entry.trait } : {}) };
       const list = Object.hasOwn(out, id) ? out[id]! : (out[id] = []);
       const at = list.findIndex((t) => t.when.toLowerCase() === when.toLowerCase());
-      if (at < 0) list.push({ value, when });
-      else if (scaleOf(id).rollMode === 'equal-or-over' ? value < list[at]!.value : value > list[at]!.value) list[at] = { value, when };
+      if (at < 0) list.push(given);
+      else if (isBetter(value, list[at]!.value, scaleOf(id))) list[at] = given;
     }
   }
   return out;
@@ -56,15 +74,16 @@ export function skillTargetsAtTimes(scaleOf: SituationScale, ...from: readonly (
 
 /**
  * The counted targets (`skillTargetsAtTimes`), and the same split by who says each: the kindred's (a tie is its), and
- * the class's where the class's number is the one that counts. A number the figure already has (`filled`) is not
- * said beside it in the words, as the Skills list has it (play.ts skillsOf).
+ * the class's or a picked trait's (`ofTraits`) where theirs is the one that counts. A number no better than the figure
+ * (`filled`) is not said beside it, as in the Skills list (play.ts skillsOf).
  */
-export function skillTargetsBySource(scaleOf: SituationScale, race: Record<string, unknown> | null, klass: Record<string, unknown> | null, filled: Readonly<Record<string, unknown>> = {}) {
-  const all = skillTargetsAtTimes(scaleOf, race, klass);
+export function skillTargetsBySource(scaleOf: SituationScale, race: Record<string, unknown> | null, klass: Record<string, unknown> | null, filled: Readonly<Record<string, unknown>> = {}, picked: readonly PickedTrait[] = []) {
+  const all = skillTargetsAtTimes(scaleOf, race, klass, ...picked.map(asGiver));
   const own = skillTargetsAtTimes(scaleOf, race);
   const ofKindred = (id: string, t: TargetAtTimes) => Object.hasOwn(own, id) && own[id]!.some((o) => o.value === t.value && o.when.toLowerCase() === t.when.toLowerCase());
-  const pick = (kindred: boolean) => Object.fromEntries(Object.entries(all).map(([id, list]) => [id, list.filter((t) => ofKindred(id, t) === kindred && t.value !== filled[`skills.${id}`])]));
-  return { all, ofRace: pick(true), ofClass: pick(false) };
+  const giverOf = (id: string, t: TargetAtTimes) => (t.trait !== undefined ? 'trait' : ofKindred(id, t) ? 'kindred' : 'class');
+  const pick = (giver: 'kindred' | 'class' | 'trait') => Object.fromEntries(Object.entries(all).map(([id, list]) => [id, list.filter((t) => giverOf(id, t) === giver && targetAdds(t, filled[`skills.${id}`], scaleOf(id)))]));
+  return { all, ofRace: pick('kindred'), ofClass: pick('class'), ofTraits: pick('trait') };
 }
 
 /** Those targets as the words beside a figure, by its fill name, each in the skill's own style: "5+ when foraging". */

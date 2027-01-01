@@ -259,9 +259,21 @@
   font-weight: 700;
 }
 
+/* The book's word on a pair of kindred and class (page 122, 122-2): in ink, over the fit line. */
+.pick-row__word {
+  display: block;
+  margin-block-end: var(--space-1);
+  color: var(--ink);
+}
+
 /* A warning on a pick row (A4): the sign and its words on a line of their own. */
 .pick-row__warn {
   display: block;
+}
+
+/* The Class step's line on a second class (page 122, 122-3): in ink, over the classes. */
+.second-class-line {
+  margin: 0 0 var(--space-4);
 }
 
 .creation-group__line {

@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { ButtonTip } from './ButtonTip.tsx';
-import { onScreen } from './onScreen.ts';
+import { closedInThisTap, onScreen } from './onScreen.ts';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 
@@ -40,6 +40,10 @@ export function useBlockedSheet(): { sheet: ReactNode; explain: (title: string, 
     ) : (
       <BlockedSheet title={open.title} why={open.why} onClose={close} />
     ),
-    explain: (title, why, button) => setOpen({ title, why, button: button ?? null }),
+    explain: (title, why, button) => {
+      // Not again in the tap that closed it (#2755).
+      if (button && closedInThisTap(button, title, why)) return;
+      setOpen({ title, why, button: button ?? null });
+    },
   };
 }
