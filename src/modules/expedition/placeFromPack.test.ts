@@ -16,7 +16,7 @@ import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { regionPackRow, settingOfRegions, type RegionPack } from './fixtures.ts';
 import { regionalTablesOfRulesSets } from './placeFromPack.ts';
-import { chunksOf, composePackPlace, notesAcrossHeadings, placeFromPack, regionOfPlace, regionalTablesOf, valueWords, type PackPlaceEntry } from './placeFromPack.ts';
+import { alsoTablesOf, chunksOf, composePackPlace, notesAcrossHeadings, placeFromPack, regionOfPlace, regionalTablesOf, valueWords, type PackPlaceEntry } from './placeFromPack.ts';
 import { editPlace, loadGroupPlaces, loadRegionNow, setPlace } from './placePlay.ts';
 import { startExpedition } from './play.ts';
 
@@ -208,6 +208,19 @@ describe('the region (⚑ 7)', () => {
     expect(regionOfPlace({ encounterCheck: { tableRef: 'enc-low-fen' } }, tables)).toBe('low-fen');
     expect(regionOfPlace({ encounterCheck: { tableRef: 'fen:enc-elsewhere' } }, tables)).toBe('');
     expect(regionOfPlace({}, tables)).toBe('');
+  });
+
+  // Purpose (#2434): a place in two regions keeps the first as its region, and names the other regions' tables without
+  // their pack, each once; a place in one region, or with a list of another shape, names none.
+  it('is the first of two, and the others are named by their tables', () => {
+    const both = { encounterCheck: { tableRef: 'fen:enc-low-fen', alsoTableRefs: ['fen:enc-high-wold', ' fen:enc-high-wold ', 'fen:enc-tarn'] } };
+    expect(regionOfPlace(both, regionalTablesOf(rules))).toBe('low-fen');
+    expect(alsoTablesOf(both)).toEqual(['enc-high-wold', 'enc-tarn']);
+    expect(alsoTablesOf({ encounterCheck: { tableRef: 'fen:enc-low-fen' } })).toEqual([]);
+    expect(alsoTablesOf({ encounterCheck: { tableRef: 'fen:enc-low-fen', alsoTableRefs: 'fen:enc-high-wold' } })).toEqual([]);
+    expect(alsoTablesOf({ encounterCheck: { tableRef: 'fen:enc-low-fen', alsoTableRefs: [3, null, ''] } })).toEqual([]);
+    expect(alsoTablesOf({})).toEqual([]);
+    expect(alsoTablesOf(undefined)).toEqual([]);
   });
 
   it('values are words for whole coins only', () => {

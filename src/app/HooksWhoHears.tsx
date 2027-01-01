@@ -24,8 +24,9 @@ import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 
 /** What "Who hears it?" tells: its words, who has it already, and the command that tells it. */
-interface Subject {
+export interface Subject {
   icon: 'stabbed-note' | 'beer-stein';
+  /** Drawn in the pop-up's first row, beside its ✕ (`HooksAndRumours.tsx`). */
   words: ReactNode;
   told: ReadonlyArray<{ id: string; actorId: string | null; clockSeconds: number }>;
   /** "Given to", "Heard by". */
@@ -198,7 +199,6 @@ export function WhoHears({
 
   return (
     <>
-      <div className="hooks-sheet__quote">{subject.words}</div>
       {subject.told.length > 0 && (
         <ul ref={told} tabIndex={-1} className="hooks-sheet__told" aria-label="Who has it already" data-toast-above>
           {subject.told.map((t) => {

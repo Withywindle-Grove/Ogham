@@ -48,7 +48,7 @@ import { groupReplacesErrors, replacesErrors } from '../src/modules/library/repl
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
 import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
-import { treasureItemNotes } from './pack-treasure-items.mjs';
+import { treasureItemNotes } from './pack-treasure-items.mjs'; import { foundLookNotes } from './pack-found-look.mjs'; // #2285; one line, as above
 import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors, outdoorsErrors } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 import { classMarkErrors, classMarkNotes, patchedMarkNotes } from './pack-class-marks.mjs';
@@ -315,10 +315,10 @@ const libraryErrors = [];
 // Weapon modes' draws.itemId against the items of every file given (G-211): notes, the exit code stays.
 const drawNotes = accepts.fold(weaponModeDrawsNotes(packs));
 if (drawNotes.length > 0) console.log(`\nWeapon mode notes (${drawNotes.length}):\n${drawNotes.map((n) => `  - ${n}`).join('\n')}`);
-// A person's holds naming another file given here by its meta id, checked against its items (G-228, #192): warnings,
-// the exit code stays.
-const heldNotes = accepts.fold(holdsRefNotes(packs).map((n) => `Warning: ${n}`));
-if (heldNotes.length > 0) console.log(`\nWhat people carry (${heldNotes.length}):\n${heldNotes.map((n) => `  - ${n}`).join('\n')}`);
+// Warnings of all the files together, the exit code stays: a held line naming another file's item (G-228, #192), and words that tell a hidden item (#2285).
+const printWarnings = (head, notes) => notes.length > 0 && console.log(`\n${head} (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
+printWarnings('What people carry', accepts.fold(holdsRefNotes(packs).map((n) => `Warning: ${n}`)));
+printWarnings('Words that tell a hidden item', accepts.fold(foundLookNotes(packs).map((n) => `Warning: ${n}`)));
 if (packs.length > 1) {
   // Same-named options across packs without a ruleKey (07, ruleKey; ruled 2026-11-02). A warning: the exit code stays.
   // A class's raceMaxLevels against every pack's races (pg-2): notes the files alone couldn't show (a race in another

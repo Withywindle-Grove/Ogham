@@ -23,7 +23,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/GmCampaign.css', kind: 'line', selector: '.gm__row' },
   { file: '/src/app/GmPlacePage.css', kind: 'line', selector: '.place-page__rows > li + li' },
   { file: '/src/app/GmTownParts.css', kind: 'line', selector: '.gm-town__todo-row' },
-  { file: '/src/app/HiddenHere.css', kind: 'line', selector: '.hidden-here__row' },
   { file: '/src/app/PackLoad.css', kind: 'line', selector: '.pack-load__groups > .creation-fold' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__group' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__item' },

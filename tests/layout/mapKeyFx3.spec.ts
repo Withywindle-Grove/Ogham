@@ -4,7 +4,8 @@
 // 97-G38-key-*.png, to be set beside the frames. Purposes, in plain words:
 //   * on a tablet and the PC the key is a column at the right of the map, the map's frame beside it and as tall as it;
 //     on a phone it sits under the map, the whole width; the zoom lies over the map's foot;
-//   * the key is one row a place, number then name, in the order given, the party's marked; nothing in it is a button;
+//   * the key is one row a place, number then name, in the order given, the party's marked; each row is a tap 44 px high
+//     at the least, as wide as the key, and Enter works on it (#2387, mbm-1; words only until then);
 //   * a long name wraps inside the key, and twenty rows scroll inside it, the map staying in view;
 //   * without a key the pop-up is as it was: the map has the body's whole width;
 //   * nothing scrolls sideways, no text under 14 px, no tap target under 44 px, and axe finds no serious problem.
@@ -34,12 +35,16 @@ for (const size of SIZES) {
       const phone = size.name === 'ph';
 
       // Purpose: 97-G38, 97-H8. The key at the right of the map (under it on a phone), the five places in order, the
-      // party's marked, words only; the zoom over the map's foot.
+      // party's marked, each row a tap that the keyboard reaches (#2387); the zoom over the map's foot.
       test('the key beside the map, or under it on a phone', async ({ page }) => {
         const dialog = await openPopup(page, 'key');
         const key = dialog.getByRole('region', { name: 'Key' });
         expect((await key.getByRole('listitem').allTextContents()).map((words) => words.trim())).toEqual(['1 The jetty Party here', '2 The wreck', '3 The breakwater', '4 The sea cave', '5 The net lofts']);
-        await expect(key.getByRole('button')).toHaveCount(0);
+        await expect(key.getByRole('button')).toHaveCount(5);
+        const [tap, list] = await Promise.all([key.getByRole('button').nth(1).boundingBox(), key.getByRole('list').boundingBox()]);
+        if (!tap || !list) throw new Error('not drawn');
+        expect(Math.round(tap.height)).toBeGreaterThanOrEqual(44);
+        expect(Math.abs(tap.width - list.width)).toBeLessThan(2);
         const [map, k, zoom] = await Promise.all([dialog.locator('.map-picture').boundingBox(), key.boundingBox(), dialog.getByRole('group', { name: 'Zoom' }).boundingBox()]);
         if (!map || !k || !zoom) throw new Error('not drawn');
         if (phone) {
@@ -58,6 +63,8 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/97-G38-key-${size.name}-${size.width}-${scheme}.png` });
+        await key.getByRole('button', { name: '2 The wreck' }).press('Enter');
+        await expect(dialog).toHaveCount(0);
       });
 
       // Purpose: messy data. A long name wraps inside the key and twenty rows scroll inside it, the map and its zoom

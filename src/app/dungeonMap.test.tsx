@@ -7,10 +7,11 @@
 //   * the map opens on a level that keeps a grid and on its rooms, not on a level with none; the small map only opens it
 //     and moves nothing;
 //   * the sheet draws no title, Key, Reveal or legend: the levels, the level's eye, the key, the two switches, the feet;
-//   * a drag of the marker draws the group's plan: the marker stays, nothing is walked, and the foot tells the feet;
+//   * a drag of the marker draws the group's plan: the marker stays, nothing is walked, and the foot tells the feet left
+//     (mapFeet.test.tsx checks the foot in each state);
 //   * the line ends at a wall and at a door that is not open; past the turn's feet it is the grey part;
 //   * a tap draws the shortest way only when zoomed in; a square with no way there says why;
-//   * with no plan the foot says how far the group may go, and there is no Clear; Clear takes the plan and the player's
+//   * with no plan the foot says all the turn's feet are left, and there is no Clear; Clear takes the plan and the player's
 //     line away;
 //   * Next turn waits for the plan just drawn, the map closes once the clock has moved, and stays open where it has not;
 //   * a plan the database refuses goes back to the one before, with its words;
@@ -108,8 +109,9 @@ interface Opened {
   nextHeld?: string;
   onNextTurn?: () => boolean;
   onClose?: () => void;
+  onKey?: (entryId: string) => void;
 }
-const theMap = ({ distance = 100, turnAt = 0, nextHeld, onNextTurn = () => true, onClose = () => undefined }: Opened) => (
+const theMap = ({ distance = 100, turnAt = 0, nextHeld, onNextTurn = () => true, onClose = () => undefined, onKey }: Opened) => (
   <ToastHost>
     <DungeonMap
       db={db()}
@@ -120,7 +122,8 @@ const theMap = ({ distance = 100, turnAt = 0, nextHeld, onNextTurn = () => true,
       perStep={{ formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' }}
       members={[{ id: 'wenna', name: 'Wenna', speed: distance }]}
       turnAt={turnAt}
-      keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+      keyOf={(id) => (id === 'gt-ground' ? [{ entryId: 'gt-1', number: '1', name: 'Gate hall' }] : [])}
+      {...(onKey ? { onKey } : {})}
       nextHeld={nextHeld}
       onNextTurn={onNextTurn}
       onClose={onClose}
@@ -267,12 +270,25 @@ describe('the sheet (97-G60)', () => {
     expect(within(sheet).queryByText('Players don’t see')).toBeNull();
   });
 
+  // Purpose (#2387; mbm-1): a row of the key is a tap that says its place; the room's eye beside it is its own, and says no place.
+  it('a row of the key says its place, and its eye does not', async () => {
+    const onKey = vi.fn();
+    const user = userEvent.setup();
+    open({ onKey });
+    await loaded();
+    const key = within(screen.getByRole('region', { name: 'Key' }));
+    await user.click(await key.findByRole('switch', { name: 'Gate hall shown to the players' }));
+    expect(onKey).not.toHaveBeenCalled();
+    await user.click(key.getByRole('button', { name: '1 Gate hall' }));
+    expect(onKey.mock.calls).toEqual([['gt-1']]);
+  });
+
   // Purpose: Familiar ground gives the turn its other distance, and the foot follows it.
   it('gives the feet of familiar ground', async () => {
     open();
     await loaded();
     await userEvent.click(await screen.findByRole('switch', { name: 'Familiar ground' }));
-    await waitFor(() => expect(foot()).toBe('No move yet, up to 200 ft this turn'));
+    await waitFor(() => expect(foot()).toBe('200 of 200 ft left'));
     await waitFor(() => expect(world.tables.turn_states.some((s) => s.familiar === true)).toBe(true));
   });
 
@@ -363,22 +379,22 @@ describe('a drag draws the plan (pts-9 to pts-12)', () => {
     const frame = await loaded();
     await drag(frame, [7, 3], [9, 3]);
     await waitFor(async () => expect(await plan()).toEqual([[7, 2], [7, 3], [8, 3], [9, 3]]));
-    expect(foot()).toBe('20 ft this turn');
+    expect(foot()).toBe('80 of 100 ft left');
     expect(world.tables.grid_moves).toHaveLength(1);
     expect(world.tables.events.some((e) => e.type === 'place.set' || e.type === 'time.advance')).toBe(false);
     expect((screen.getByRole('img', MARKER) as HTMLElement).style.insetInlineStart).toBe('750px');
     expect(document.querySelectorAll('.gm-map__line--now')).toHaveLength(1);
     await drag(frame, [8, 1]);
     await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
-    expect(foot()).toBe('5 ft this turn');
+    expect(foot()).toBe('95 of 100 ft left');
   });
 
-  // Purpose (pts-11): the wall ends the line and the foot says so, with the feet left; no way round is looked for.
-  it('ends at a wall, and says how far it went', async () => {
+  // Purpose (pts-11): the wall ends the line and the foot says so beside the feet left; no way round is looked for.
+  it('ends at a wall, and says so beside the feet left', async () => {
     open();
     await drag(await loaded(), [2, 1]);
     await waitFor(async () => expect(await plan()).toEqual([[6, 1], [5, 1]]));
-    expect(foot()).toBe('Stops at a wall after 10 ft, 90 ft left');
+    expect(foot()).toBe('90 of 100 ft left Stops at a wall');
   });
 
   // Purpose (reading 4): a door the GM has as locked ends the line; the same door open lets it through.
@@ -389,20 +405,21 @@ describe('a drag draws the plan (pts-9 to pts-12)', () => {
     world.tables.door_states.push(state);
     open();
     await drag(await loaded(), [7, 3], [3, 3]);
-    await waitFor(() => expect(foot()).toBe('Stops at a door after 20 ft, 80 ft left'));
+    await waitFor(() => expect(foot()).toBe('80 of 100 ft left Stops at a door'));
     cleanup();
     world.tables.door_states[0]!.state = 'open';
     open();
     await drag(await loaded(), [7, 3], [3, 3]);
     await waitFor(async () => expect((await plan())?.at(-1)).toEqual([3, 3]));
-    expect(foot()).toBe('30 ft this turn');
+    expect(foot()).toBe('70 of 100 ft left');
   });
 
-  // Purpose (pts-10): the marker will stop at the turn's feet: the foot splits the plan and the part past them is grey.
+  // Purpose (pts-10): the marker will stop at the turn's feet: none are left, the foot says what the next turn takes, and
+  // the part past them is grey.
   it('greys the part past the turn’s feet', async () => {
     open({ distance: 10 });
     await drag(await loaded(), [7, 5]);
-    await waitFor(() => expect(foot()).toBe('10 ft this turn, 10 ft next turn'));
+    await waitFor(() => expect(foot()).toBe('0 of 10 ft left 10 ft next turn'));
     expect(document.querySelectorAll('.gm-map__line--rest')).toHaveLength(1);
     expect(document.querySelectorAll('.gm-map__ring--rest')).toHaveLength(1);
   });
@@ -446,29 +463,29 @@ describe('a drag draws the plan (pts-9 to pts-12)', () => {
     const frame = await loaded();
     await drag(frame, [8, 1]);
     await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
-    await waitFor(() => expect(foot()).toBe('5 ft this turn'));
+    await waitFor(() => expect(foot()).toBe('95 of 100 ft left'));
     const rpc = world.db.rpc.bind(world.db);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
       name === 'set_group_plan' ? Promise.resolve({ data: null, error: { message: 'That path isn’t on this map.', code: 'P0001' } }) : rpc(name as never, args)) as never);
     await drag(frame, [7, 4]);
     expect(await screen.findByText('That path isn’t on this map.')).toBeTruthy();
-    await waitFor(() => expect(foot()).toBe('5 ft this turn'));
+    await waitFor(() => expect(foot()).toBe('95 of 100 ft left'));
   });
 });
 
 describe('Clear and the player’s line (pts-31; reading 12)', () => {
-  // Purpose: with no plan the foot says how far, and there is no Clear, for there is nothing to clear; Clear brings that
-  // back, on the screen and in the database.
+  // Purpose: with no plan all the turn's feet are left, and there is no Clear, for there is nothing to clear; Clear brings
+  // that back, on the screen and in the database.
   it('shows Clear only with something to clear', async () => {
     open();
     const frame = await loaded();
-    await waitFor(() => expect(foot()).toBe('No move yet, up to 100 ft this turn'));
+    await waitFor(() => expect(foot()).toBe('100 of 100 ft left'));
     expect(clear()).toBeNull();
     await drag(frame, [8, 1]);
     await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
     await userEvent.click(clear()!);
     await waitFor(async () => expect(await plan()).toBeNull());
-    expect(foot()).toBe('No move yet, up to 100 ft this turn');
+    expect(foot()).toBe('100 of 100 ft left');
     expect(clear()).toBeNull();
     expect(document.querySelector('.gm-map__line')).toBeNull();
   });
@@ -481,7 +498,7 @@ describe('Clear and the player’s line (pts-31; reading 12)', () => {
     await loaded();
     await waitFor(() => expect(document.querySelector('.gm-map__caller')?.textContent).toBe('W'));
     expect(document.querySelectorAll('.gm-map__line--guide')).toHaveLength(1);
-    expect(foot()).toBe('No move yet, up to 100 ft this turn');
+    expect(foot()).toBe('100 of 100 ft left');
     expect(await plan()).toBeNull();
     expect(screen.queryByRole('button', { name: /accept|use/i })).toBeNull();
     await userEvent.click(clear()!);

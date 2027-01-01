@@ -586,6 +586,14 @@ beforeAll(async () => {
       if (shown) must(await world.admin.from('place_row_shows').insert({ campaign_id: world.campaignId, place_id: mill.id, group_number: 1, row_id: 'arrive', words, book_order: 1 }).select('id'));
       return { placeId: mill.id as string, group: 1, rowId: 'arrive' };
     },
+    async freshRowAhead(ready = false) {
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `eel-weir-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: entryId, name: 'The Eel Weir', type: 'location', gm: { text: { blocks: [{ id: 'arrive', p: 'Water combs through the stakes.' }] } } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Eel Weir', data }).select('id'));
+      if (ready) must(await world.admin.from('place_rows_ahead').insert({ campaign_id: world.campaignId, pack_id: packId, pack_entry_id: entryId, group_number: 1, row_id: 'arrive' }).select('id'));
+      return { packId, entryId, group: 1, rowId: 'arrive' };
+    },
     async freshMagicRow(shown = false) {
       // A place made from a pack whose treasure has one magic item; its property hidden or (`shown`) shown (store rows,
       // as the GM's show writes them).

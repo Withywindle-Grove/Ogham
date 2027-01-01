@@ -1,9 +1,9 @@
 // The ways on, which the GM's Move on opens (#1681; docs/specs/scene-build.md, SB10 and SB16; page 97, frames 97-G26 and 97-H4), in a real browser
 // on the layout page (`?moveOn=frame`, `gm`, `asked`, `none`, `none-way-out`, `way-out`; src/gallery/TravelSpecimens.tsx) and over the
 // GM's Scene (`?as=gm&placePage=spot&ways=1`). What it checks, in plain words:
-//   1. No title is drawn: the ✕ stands at the right of the first row, level with it, and covers none of it. The pop-up is
-//      still named "Move on" for a screen reader (#2357).
-//   2. Every row is a 44 px target as wide as the list (the first is shorter by the ✕), at least 8 px from the next, its
+//   1. The title "Move on" stands over the rows, 24 px and in the title's red, with the ✕ at its right on the same line
+//      (tsr-55, #2454; approved 2026-12-29).
+//   2. Every row is a 44 px target as wide as the list, at least 8 px from the next, its
 //      name in small capitals and its quiet words after it; a long name with 999 turns wraps inside its row.
 //   3. A locked way shows the door; a way not open yet is no tap, and has Open the way, a 44 px target.
 //   4. The way the caller asked for glows, alone, with the caller's circle at its right (SB16).
@@ -53,14 +53,24 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
       const frame = size.name === '375' ? '97-H4-travel-375' : `97-G26-travel-${size.name}`;
 
-      // Purpose 1 (97-G26, 97-H4; #1745): the frame's three rows; no title, and the ✕ beside the first row.
-      test('the frame: three rows, no title, the ✕ beside the first', async ({ page }) => {
+      // Purpose 1 (97-G26, 97-H4; tsr-55): the title and the ✕ on one line, and the frame's three rows under them.
+      test('the frame: the title Move on with the ✕, and three rows under it', async ({ page }) => {
         const sheet = await openTravel(page, 'frame');
         await expect(sheet.locator('.travel-row__name')).toHaveText(['2. The fish market', '3. Ferry steps', 'The fen road']);
-        await expect(sheet.getByText('Move on', { exact: true })).toHaveCount(0);
-        const [first, close] = await Promise.all([box(sheet.locator('.travel-row').first()), box(sheet.getByRole('button', { name: 'Close' }))]);
-        expect(close.x).toBeGreaterThanOrEqual(first.x + first.width);
-        expect(Math.abs(close.y + close.height / 2 - (first.y + first.height / 2))).toBeLessThanOrEqual(first.height / 2);
+        const title = sheet.getByRole('heading', { name: 'Move on', exact: true });
+        const drawn = await title.evaluate((el) => {
+          const red = document.createElement('span');
+          red.style.color = 'var(--book-label)';
+          el.append(red);
+          const wanted = getComputedStyle(red).color;
+          red.remove();
+          return { size: getComputedStyle(el).fontSize, isRed: getComputedStyle(el).color === wanted };
+        });
+        expect(drawn).toEqual({ size: '24px', isRed: true });
+        const [head, first, close] = await Promise.all([box(title), box(sheet.locator('.travel-row').first()), box(sheet.getByRole('button', { name: 'Close' }))]);
+        expect(close.x).toBeGreaterThanOrEqual(head.x + head.width - 1);
+        expect(Math.abs(close.y + close.height / 2 - (head.y + head.height / 2))).toBeLessThanOrEqual(8);
+        expect(first.y).toBeGreaterThanOrEqual(head.y + head.height);
         // Purpose 6: on a phone it comes from the foot, the full width, as tall as its rows; wider, it is a card.
         const card = await box(sheet);
         if (size.name === '375') {
@@ -77,7 +87,7 @@ for (const size of SIZES) {
         expect(rows).toHaveLength(8);
         const boxes = await Promise.all(rows.map(box));
         for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(44);
-        for (let i = 2; i < boxes.length; i += 1) expect(Math.abs(boxes[i]!.width - boxes[1]!.width)).toBeLessThanOrEqual(1);
+        for (let i = 1; i < boxes.length; i += 1) expect(Math.abs(boxes[i]!.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
         for (let i = 1; i < boxes.length; i += 1) expect(Math.round(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height))).toBeGreaterThanOrEqual(8);
         // The long name and its words stay inside their row.
         const stair = sheet.locator('.travel-row').filter({ hasText: '12. The Water Stair' });

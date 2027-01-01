@@ -6,16 +6,15 @@
 import { createContext, useId, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { living, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { readTake } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { tappedButton } from '../ui/onScreen.ts';
 import { aboveTheFoot, TypedStepper } from '../ui/parts.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { rememberPlace, rememberedPlace } from './lastPlace.ts';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
+import { useHowMany } from './useHowMany.ts';
 import './GiveSheet.css';
 
 const OTHER = '__other__';
@@ -46,6 +45,7 @@ export function GiveSheet({
   titleOf,
   words,
   of = 1,
+  startAt,
   remember,
   people,
   stashFirst = null,
@@ -63,6 +63,8 @@ export function GiveSheet({
   words?: string;
   /** How many there are; two or more have the count in the title, to step or type. */
   of?: number;
+  /** The count to begin with, picked on the thing's own sheet (#2384); left out: all of it. */
+  startAt?: number | undefined;
   /** The kind of thing, for who got the last one on this device: a line's is `keptKind`. */
   remember: string;
   people: readonly NamedCarrier[];
@@ -80,47 +82,34 @@ export function GiveSheet({
   onClose: () => void;
 }) {
   const id = useId();
-  // A heap may be 240 coins or 999 nails, so the count can be typed as well as stepped; null: all of it, however many that
-  // now is (the stack may shrink on another device).
-  const [typed, setTyped] = useState<string | null>(null);
-  const qty = typed === null ? of : readTake(typed, of);
   const order = [...people].sort((a, b) => rankOf(a) - rankOf(b));
   const [picked, setPicked] = useState<string | null>(() => rememberedPlace('give', remember, [...(stashFirst ? [stashFirst.locationId!] : []), ...order.map((p) => p.actorId!)]));
   const [otherName, setOtherName] = useState('');
   const blocked = useBlockedSheet();
+  const count = useHowMany(of, blocked.explain, startAt);
   const initials = circleInitials(order.map((p) => ({ id: p.actorId!, name: p.name })));
 
   /** Gives a good count, else says why not from the tapped button. */
   function withCount(button: Element | null, go: (count: number) => void) {
-    if (busy) return;
-    if (qty !== null) return go(qty);
-    if (/^\d+$/.test((typed ?? '').trim()) && Number(typed) > of) return blocked.explain(`${of} at most.`, "That's the whole stack.", button);
-    blocked.explain('Say how many: a whole number, 1 or more.', '', button);
+    if (!busy) count.withCount(button, go);
   }
 
-  function step(by: 1 | -1) {
-    const next = (qty ?? (Number(typed) > of ? of : 0)) + by;
-    if (next < 1) return blocked.explain('1 at least.', 'To keep them all, close this.', tappedButton());
-    if (next > of) return blocked.explain(`${of} at most.`, "That's the whole stack.", tappedButton());
-    setTyped(String(next));
-  }
-
-  const give = (button: Element) => withCount(button, (count) => {
+  const give = (button: Element) => withCount(button, (qty) => {
     if (picked === OTHER && onSomeoneElse) {
       const name = otherName.trim();
-      return name ? onSomeoneElse(count, name) : blocked.explain('Say who or what gets it.', '', button);
+      return name ? onSomeoneElse(qty, name) : blocked.explain('Say who or what gets it.', '', button);
     }
     const to = stashFirst && picked === stashFirst.locationId ? stashFirst : order.find((p) => p.actorId === picked);
     if (!to) return blocked.explain('Choose who gets it.', '', button);
     rememberPlace('give', remember, picked!);
-    onGive(count, to);
+    onGive(qty, to);
   });
 
-  const title = titleOf(qty ?? of);
+  const title = titleOf(count.qty ?? of);
   const counted = (
     <div className="dialog__title give-sheet__title">
       Give
-      <TypedStepper id={`${id}-count`} label="How many" value={typed ?? String(of)} onChange={setTyped} onStep={step} wide={of > 999} />
+      <TypedStepper id={`${id}-count`} label="How many" value={count.text} onChange={count.type} onStep={count.step} wide={of > 999} />
       <span className="give-sheet__thing">{besideCount(title)}</span>
     </div>
   );

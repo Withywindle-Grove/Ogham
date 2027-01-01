@@ -24,6 +24,14 @@ import type { PlaceToLeave } from './startWhere.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
 import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, moveOnStart, wayStatesOf, type KeyHeld, type MoveOnFrom } from './wayStates.ts';
 
+/** A way of the pack open in this campaign, its ends by the ids they have now: a stretch of a longer way (#2387). */
+export interface OpenWay {
+  route: Route;
+  from: string;
+  to: string;
+  barrier: Barrier | null;
+}
+
 /** A link leaving the place the party is in, read from here: the far end is the other end of the route. */
 export interface WayFromHere {
   route: Route;
@@ -177,6 +185,12 @@ export interface MoveOnRead {
   here: { placeId: string; packId: string; entryId: string; name: string };
   ways: WayFromHere[];
   farEnds: Map<string, FarEnd>;
+  /**
+   * Every way of the pack that is open, for the time to a place further off (`turnsBetween`): a shut lock's and a hidden
+   * one too, and one back to a landing place left (fx3-1); none that waits to be opened, and none from here to a place
+   * that is switched off.
+   */
+  openWays: OpenWay[];
   /** How many groups the party is in now, each with someone in it (more than one: the move is refused, `moveBlocked`). */
   groups: number;
   /** The chain of each place an obstacle's crossing passes (`barrier.through`), by its id, for its name and check. */
@@ -360,8 +374,12 @@ async function readWaysOn(db: Db, campaignId: string, { visits, herePlace }: Non
   const chainOfId = (ids: readonly string[], from: number) => new Map(ids.map((id, i) => [id, chains[from + i] as ChainEntry[]]));
   const throughs = chainOfId(throughIds, 0);
   const farChains = chainOfId(farIds, throughIds.length);
+  // The ways of the pack for a longer way (#2387); one from here that is switched off is no stretch of it.
+  const off = new Set(ways.filter((w) => !offered.includes(w)).map((w) => w.route.id));
+  const endNow = (id: string) => (id === madeAs ? hereEntry : (renames.get(id) ?? id));
+  const openWays = open.flatMap(({ route, barrier }) => (off.has(route.id) ? [] : [{ route, from: endNow(route.from), to: endNow(route.to), barrier }]));
   // No way back to a landing place (fx3-1): a far end that is its Area's arrival place, left, is not offered at all.
   for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains].forEach((m) => m.delete(id));
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: offered.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: groups.size, throughs, farChains, hereChain, switches, wayOut, hereArea, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: offered.filter((w) => farEnds.has(w.farEnd)), farEnds, openWays, groups: groups.size, throughs, farChains, hereChain, switches, wayOut, hereArea, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
 }
 

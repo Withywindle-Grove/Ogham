@@ -48,7 +48,7 @@ export function tipPlace({
 }
 
 /** Read a length token (a `px` custom property) from the page, or the fallback where nothing is laid out. */
-function tokenPx(name: string, fallback: number): number {
+export function tokenPx(name: string, fallback: number): number {
   const read = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
   return Number.isFinite(read) ? read : fallback;
 }

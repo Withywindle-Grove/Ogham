@@ -1,5 +1,6 @@
 // The words of the GM's dungeon map (spec scene-build, SB20 and SB22; 97-G60 to G64, G100; #1792).
 import { pathFeet } from './gridFeet.ts';
+import { distanceWords, type TurnDistance } from './turnDistance.ts';
 
 export const BIG_MAP_WORDS = {
   /** The sheet's spoken name: it draws no title. */
@@ -29,6 +30,10 @@ export const BIG_MAP_WORDS = {
   byLevel: (room: string) => ({ title: `${room} is shown with the level`, why: 'Tap the eye at the top to hide the level.' }),
   /** The Players’ view: nothing moves there. */
   playersView: 'Players’ view: switch it off to move the party.',
+  familiar: 'Familiar ground',
+  familiarNotRead: "The familiar mark didn't load.",
+  /** The ⓘ's words (#1133 B, G10): the pack has no rule text for it, so the app says what the switch does ("pack" never on screen, voice rule 3). */
+  aboutFamiliar: (figure: string | null) => `When the party knows the way, it moves at the faster pace this turn${figure ? `: ${figure}` : ''}. Next turn clears it.`,
   clear: 'Clear',
   nextTurn: 'Next turn',
 } as const;
@@ -54,7 +59,7 @@ export interface FootPlan {
 /** How many squares of a plan the feet left this turn take. */
 export const squaresWithin = (left: number | null, squareFeet: number): number => (left === null ? Infinity : squareFeet > 0 ? Math.max(0, Math.floor(left / squareFeet)) : 0);
 
-/** The foot of the map (pts-11, pts-31): what the plan takes this turn and the next, or how far the group may go. */
+/** The foot of a player's map (pts-11, pts-31; `lineWords`): what the line takes this turn and the next. The GM's is `feetLeft`. */
 export function footWords({ squares, squareFeet, left, unit, stop = null }: FootPlan): string {
   if (squares === 0) return left === null ? 'No move yet' : `No move yet, up to ${left} ${unit} this turn`;
   const now = pathFeet(Math.min(squares, squaresWithin(left, squareFeet)), squareFeet);
@@ -64,7 +69,23 @@ export function footWords({ squares, squareFeet, left, unit, stop = null }: Foot
   return `${now} ${unit} this turn`;
 }
 
-/** The turn tile's figure in a dungeon (DT1 as the dungeon-maps spec changes it): "<left> of <distance> ft left". */
-export function leftFigure(spent: number, distance: number, unit: string): string {
-  return `${Math.max(0, distance - spent)} of ${distance} ${unit} left`;
+/** The foot of the GM's map: the figure in bold, and what is said small beside it. */
+export interface MapFoot {
+  figure: string | null;
+  beside: string | null;
+}
+
+/**
+ * The foot of the GM's map (tsr-55, #2454): the feet left this turn once the plan is walked, "20 of 60 ft left"; beside
+ * it what the next turn takes, else what the line stops at. A turn with no figure says why (`distanceWords`).
+ * `spent`: the feet the group has walked this turn.
+ */
+export function feetLeft({ squares, squareFeet, spent, distance, stop = null }: { squares: number; squareFeet: number; spent: number; distance: TurnDistance | null; stop?: PlanStop | null }): MapFoot {
+  const total = distance?.kind === 'figure' ? distance.distance : null;
+  const now = pathFeet(Math.min(squares, squaresWithin(total === null ? null : Math.max(0, total - spent), squareFeet)), squareFeet);
+  const next = pathFeet(squares, squareFeet) - now;
+  return {
+    figure: distance?.kind === 'figure' ? `${Math.max(0, distance.distance - spent - now)} of ${distance.distance} ${distance.unit} left` : distanceWords(distance),
+    beside: distance?.kind === 'figure' && next > 0 ? `${next} ${distance.unit} next turn` : squares > 0 && stop ? `Stops at a ${stop}` : null,
+  };
 }
