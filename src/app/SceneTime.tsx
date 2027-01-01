@@ -2354,7 +2354,7 @@ function SceneTimeNow({
   // Camp (M5b step 4, D13): the GM makes camp for the evening, for every group in play but those asleep (SB26: a
   // group's own night gives its morning, so a camp beside it would give a second); Quick camp is one tap when the pack's
   // quick camping rule is on. The groups' camp cards show the steps.
-  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
+  const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm, season: date?.season ?? null }) : null;
   async function makeCamp(quick: boolean) {
     if (!expedition || !perStep || !campRule || heldBySave(true)) return;
     const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;

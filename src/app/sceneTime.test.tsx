@@ -583,17 +583,19 @@ describe('the time strip (M5 step 5)', () => {
     vi.restoreAllMocks();
   });
 
-  // Purpose (#2793; csw-1): in the whole app, the GM's Hit on the night's check brings Slept well and Slept badly to the
-  // camp card at once for one whose sleep needs no roll, with no reload.
-  it('a Hit in the night brings Slept well to the camp card of one who needs no roll', async () => {
-    const { gm, campaign } = table();
+  /** The Fen trek with a camp made on its first day, its Sleep step a roll read from these rows; spring, by the calendar. */
+  async function campedInTheFen(rows: unknown[]) {
+    const { gm, campaign, wren } = table();
     const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
     for (const rules of pack.rulesSets ?? []) {
-      for (const mode of (rules.exploration as { modes?: { camp?: { procedure: { id: string; kind: string }[]; sleep?: { rows: unknown[] } } }[] } | undefined)?.modes ?? []) {
+      rules.seasons = [{ id: 'spring', name: 'Spring' }];
+      for (const mode of (rules.exploration as { modes?: { camp?: { procedure: { id: string; kind: string }[]; sleep?: { rows: unknown[]; difficulties: unknown[] } } }[] } | undefined)?.modes ?? []) {
         for (const step of mode.camp?.procedure ?? []) if (step.id === 'sleep') step.kind = 'roll';
-        if (mode.camp?.sleep) mode.camp.sleep.rows = [{ difficulty: 'easy' }];
+        if (mode.camp?.sleep) Object.assign(mode.camp.sleep, { rows, difficulties: [...mode.camp.sleep.difficulties, { id: 'awful', name: 'Awful', result: 'bad' }] });
       }
     }
+    world.tables.library_entries.push({ id: 'entry-calendar', pack_id: 'pack-fen', kind: 'calendar', pack_entry_id: 'reckoning', name: 'Reckoning', data: { id: 'reckoning', name: 'Reckoning', months: [{ name: 'Thawmonth', days: 28, season: 'spring' }] } });
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { calendarStart: { month: 1, day: 10 } } });
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
     for (const [list, kind] of [['rulesSets', 'rulesSet'], ['items', 'item'], ['lightTypes', 'lightType'], ['tables', 'table']] as const) {
       for (const data of pack[list] ?? []) world.tables.library_entries.push({ id: `entry-${kind}-${String(data.id)}`, pack_id: 'pack-fen', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
@@ -602,8 +604,29 @@ describe('the time strip (M5 step 5)', () => {
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
-    await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
+    await waitFor(() => expect(world.tables.travel_groups.length).toBeGreaterThan(0));
     await timeOption(user, 'Camp');
+    return { user, wren };
+  }
+
+  // Purpose (#2793): Next day reads the season as the camp card does: a row of this season that gives a bad rest gives a
+  // bad night, not the night's gains.
+  it('Next day counts a bad rest of this season, as the camp card says it', async () => {
+    const { user, wren } = await campedInTheFen([{ season: ['spring'], difficulty: 'awful' }, { difficulty: 'easy' }]);
+    expect((await screen.findAllByText('A bad rest, no roll')).length).toBeGreaterThan(0);
+    await user.click(await nextStep('Next day'));
+    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: /^Miss, Prowlers/ }));
+    const sent = vi.spyOn(world.db, 'rpc');
+    await user.click(await nextStep('Next day'));
+    await waitFor(() => expect(JSON.stringify(sent.mock.calls)).toContain(`"actor":"${wren}","well":`));
+    expect(JSON.stringify(sent.mock.calls)).toContain(`"actor":"${wren}","well":false`);
+    vi.restoreAllMocks();
+  });
+
+  // Purpose (#2793; csw-1): in the whole app, the GM's Hit on the night's check brings Slept well and Slept badly to the
+  // camp card at once for one whose sleep needs no roll, with no reload.
+  it('a Hit in the night brings Slept well to the camp card of one who needs no roll', async () => {
+    const { user } = await campedInTheFen([{ difficulty: 'easy' }]);
     expect((await screen.findAllByText('A good rest, no roll')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Slept well' })).toBeNull();
     await user.click(await nextStep('Next day'));

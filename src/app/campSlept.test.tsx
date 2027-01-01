@@ -46,7 +46,7 @@ const rules = {
         camp: {
           procedure: [
             { id: 'night', name: 'Night prowlers', icon: 'monster', kind: 'check', checkId: 'bog-prowl' },
-            { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'roll', onGoodRest: [{ heal: 1 }] },
+            { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'roll', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] },
           ],
           sleep: {
             difficulties: [
@@ -62,7 +62,7 @@ const rules = {
   },
 };
 const exploration = readExploration([rules]);
-const setting = settingOfEntries([entryOf('rulesSet', rules)]);
+const setting = settingOfEntries([entryOf('rulesSet', rules), entryOf('condition', { id: 'weary', name: 'Weary' })]);
 const camp: CampRow = { id: 'camp-1', campaignId: 'camp', expeditionId: 'exp', group: 2, day: 0, quick: false, fireTypeId: null, fireName: null, fuelItem: null, appliedAt: null, createdBy: 'gm', createdAt: '2027-01-01T19:00:00Z' };
 const gmUser: CurrentUser = { id: 'gm', roles: { camp: 'gm' } };
 const player: CurrentUser = { id: 'sam', roles: { camp: 'player' } };
@@ -145,11 +145,13 @@ describe('the GM after an encounter in the night (#2793)', () => {
     expect(within(heal).queryByText(/Reed/)).toBeNull();
   });
 
-  // Purpose (csw-5): a bad rest stays bad after an encounter, so its line stays, above the two buttons.
-  it('"A bad rest, no roll" stays above the buttons', async () => {
+  // Purpose (csw-5): a bad rest stays bad after an encounter, so its line stays, above the two buttons, and its condition is
+  // offered as on any night.
+  it('"A bad rest, no roll" stays above the buttons, with its condition offered', async () => {
     show({ entries: [slept('reed', null, 'awful')] });
     const buttons = await asked('Reed the Ferrywarden');
     expect(screen.getByText('A bad rest, no roll').compareDocumentPosition(buttons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark Weary' })).toBeTruthy();
   });
 
   // Purpose (csw-1): the GM may move the clock for the encounter itself; the night stays broken.
