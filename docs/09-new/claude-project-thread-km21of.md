@@ -3,4 +3,4 @@
 - 2027-01-01 — [sheet] Not asked again: a list asked once at creation, and what a class gives once at creation (nca-6; #2803) — an empty list may be empty on purpose, and a line that nobody can clear is worse than none.
 - 2027-01-01 — [data] A player's Undo of such a pick is not itself undone from the log (`src/app/logUndo.ts`; #2803) — whether the pick is still owed is checked only when it is made again.
 - 2027-01-01 — [data] A player undoes the pick of a spell list only while no spell was added since (nca-7; #2803) — otherwise each list in turn would give its first spells.
-- 2027-01-01 — [sheet] What the GM takes out of a spell book is owed again, and the player may pick again (nca-8; #2803) — the app keeps no record of why a pick is missing; Francis may change it.
+- 2027-01-01 — [sheet] What the GM takes out of a spell book is owed again, and the player may pick again (nca-8; #2803) — the app keeps no record of why a pick is missing; Francis: "Yes".

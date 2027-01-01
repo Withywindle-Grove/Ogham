@@ -20,7 +20,7 @@ Francis, card, 1 January 2027, 17:51 UTC, on "Let the player pick a new spell, p
 | nca-5 | A line that nobody can clear is not shown: no line where a table can't be read, or where the sheet has no field to keep the pick. | Claude |
 | nca-6 | A list that is asked once, at creation, is not asked again. Its player may have left it empty on purpose. What a class gives once at creation (gear, coin) is not given later. A freeform character gets no line for creation's steps or for its class's languages, and its player asks the GM for a power or a spell list. A language that a score gave is creation's: where the sheet can't tell it from one that the class teaches, it is not asked. | Claude |
 | nca-7 | The log says the pick, and one Undo takes it back. A spell list is undone by its player only while no spell was added since; else the GM undoes it. The GM sees what is still owed on To finish, on the character's sheet. | Claude |
-| nca-8 | What the GM takes out of a spell book counts as owed again: the app works out what is missing and keeps no record of why. So the line comes back, and the player may pick again. | Claude; Francis may change it |
+| nca-8 | What the GM takes out of a spell book counts as owed again: the app works out what is missing and keeps no record of why. So the line comes back, and the player may pick again. | Francis, 2027-01-01, 20:10 UTC: "Yes", to "If you as the GM take a power out of a spell book, should the player get the notice again and pick a new one?" |
 
 ## Every kind of choice
 
