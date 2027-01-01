@@ -73,6 +73,8 @@ export async function drawFilledPage(page: FilledPage, sheet: CanvasImageSource 
     pen.fillStyle = PAPER;
     pen.fillRect(0, 0, width, height);
     if (sheet) pen.drawImage(sheet, 0, 0, width, height);
+    // A portrait is often made smaller here (its larger copy, #2736): the browser's quick way would leave it rough.
+    pen.imageSmoothingQuality = 'high';
     for (const place of portrait ? page.portraits : []) {
       // Cut to the frame from its middle, never stretched.
       const [w, h] = 'naturalWidth' in portrait! ? [portrait.naturalWidth, portrait.naturalHeight] : [portrait!.width, portrait!.height];

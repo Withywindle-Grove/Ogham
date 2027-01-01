@@ -130,6 +130,56 @@ describe('the entries as players read them', () => {
     expect(ids([table('open', { gmOnly: false }), table('said-nothing'), table('closed', { gmOnly: true }), table('wrong-word', { gmOnly: 'false' }), table('heard', { gmOnly: false, uses: ['world.rumours'] })])).toEqual(['open']);
   });
 
+  // Purpose: every name, text and key is its plain words, so no id of a link is on the paper, and a name that two
+  // entries share is still the same in both (#2718).
+  it('gives every name, text and key in plain words', () => {
+    const linked = '[[npc:heron-king|Heron]] sense';
+    const [race, list] = read([
+      entry('race', { id: 'stone-kin', name: linked, abilities: [{ name: linked, note: { blocks: [{ lead: linked, text: '[[mark:b|Hears]] the [[npc:heron-king|king]].' }] } }], notes: { [linked]: 'x' } }),
+      entry('traitList', { id: 'senses', name: 'Senses', options: [linked] }),
+    ]);
+    const said = 'Heron sense';
+    expect(race).toMatchObject({ name: said, data: { name: said, abilities: [{ name: said, note: { blocks: [{ lead: said, text: 'Hears the king.' }] } }], notes: { [said]: 'x' } } });
+    expect(list!.data.options).toEqual([said]);
+  });
+
+  // Purpose: a link that its pack wrote wrong loses its id in a name and in a key too, as the database cuts it.
+  it('cuts a broken link from a name and from a key', () => {
+    const broken = '[[npc:heron-king|Old Heron] sense';
+    const [race] = read([entry('race', { id: 'stone-kin', name: broken, notes: { [broken]: 'x' } })]);
+    expect(race).toMatchObject({ name: ' Heron] sense', data: { name: ' Heron] sense', notes: { ' Heron] sense': 'x' } } });
+  });
+
+  // Purpose: a bold mark that nobody closed loses its first word in a title, a lead and a column's head, and keeps it in
+  // a text, as the database gives each to a player.
+  it('reads a bold mark that nobody closed as the database does', () => {
+    const open = '[[mark:b|Low hall';
+    const [race] = read([entry('race', { id: 'stone-kin', notes: { blocks: [{ lead: open, text: open }, { table: { title: open, columns: [open], rows: [[open]] } }] } })]);
+    expect(race!.data.notes).toEqual({ blocks: [{ lead: ' hall', text: 'Low hall' }, { table: { title: ' hall', columns: [' hall'], rows: [['Low hall']] } }] });
+  });
+
+  // Purpose: inside a broken link, the words of a link that players may open stay, and the first word of any other goes:
+  // an item that the party knows, by its true name, a spell, and a rule's panel that is sent to players.
+  it('keeps the words of an open link inside a broken one', () => {
+    const inside = (link: string) => `[[npc:[[${link}|Deep bell]] opens] it`;
+    const links = ['item:known', 'item:not-held', 'item:coat-07', 'item:nowhere', 'spell:lull', 'spell:nowhere', 'rule:tides', 'rule:omens', 'rule:own-panel', 'npc:mog'];
+    const [race] = read(
+      [
+        entry('race', { id: 'stone-kin', notes: links.map(inside) }),
+        entry('rulesSet', { ...RULES, gmReference: [{ id: ' tides ' }, { id: 'omens', gmOnly: true }] }),
+        entry('gmReferencePanel', { id: 'own-panel' }),
+        entry('item', { id: 'known', category: 'magic-misc' }),
+        entry('item', { id: 'not-held', category: 'magic-misc' }),
+        entry('item', COAT),
+        entry('spell', { id: 'lull' }),
+      ],
+      ['known', 'coat-07'],
+    );
+    const notes = race!.data.notes as string[];
+    expect(links.filter((_, i) => notes[i] === 'Deep bell opens] it')).toEqual(['item:known', 'spell:lull', 'rule:tides', 'rule:own-panel']);
+    expect(new Set(notes)).toEqual(new Set(['Deep bell opens] it', ' bell opens] it']));
+  });
+
   // Purpose: a kind that no printed sheet is worked out from is left out, whoever may read it.
   it('leaves out the kinds that the paper does not use', () => {
     expect(ids([entry('startingKit', { id: 'warden-kit' }), entry('condition', { id: 'heron-fever' })])).toEqual([]);
