@@ -451,35 +451,35 @@ The town loop (#2238), live 2027-01-01 (PR 2354). The whole design: `specs/town.
 
 **The page and moving**
 - **A town is played on the Scene**, on an expedition and between them. Each character has a place of its own in the town, or stands on the town's own page. There is no caller between expeditions, no marching order, no Light tile and no turn in a town (twn-1, twn-2, twn-5).
-- **The card** holds the whole entry in the book's words. Everything starts hidden from players; the GM opens it by paragraph, by place and by the key of the map. An opened paragraph is read by the characters at that place, now or later (twn-3, twn-55). Common shops, lodgings and food are open from the start.
-- **The tiles:** Weather, Encounter (the GM's alone) and the map; then the action tiles: Shops and Services on the town's page, a trade at a merchant, Lodgings and food at an inn, Start expedition on a road out. Under them people, groups and boxed rules as full tiles.
+- **The card** holds the whole entry in the book's words. Everything starts hidden from players; the GM opens it by paragraph, by place and by the key of the map. An opened paragraph is read by the characters at that place, now or later (twn-3, twn-55). Common shops and services, lodgings and food are open from the start; a special drink or dish is not.
+- **The tiles:** Weather (where the setting has weather rules), Encounter (the GM's alone) and the map; then the action tiles: Shops and Services on the town's page, a trade at a merchant, Services at a place that offers one, Lodgings and food at an inn, and on a road out the GM's Start expedition or a player's Suggest a place. Under them people, groups and boxed rules as full tiles.
 - **Moving** takes no time and has Undo. A player picks a place on the map, in Places (where there is no map) or in a list, then Move on, and moves only their own characters. The GM's tap on a place opens its page and moves nobody; "Move all here", or the circles picked, brings characters there (twn-57, twn-65). During an expedition the group has one place, so it moves as one.
 - **A player's map** names only what the GM has opened. A tap on any other spot says "You don't know this place yet."
 
 **Arriving and leaving**
 - **Arrival** fills the screens of the GM and of the players whose characters arrive with the town's picture and name; a town with no picture gets a drawn skyline. The GM taps End expedition or Not now (twn-15). With a split party, End expedition asks first when it brings another group there (twn-87).
 - **End expedition** from ⋯ ends at once in a town. Anywhere else one pop-up asks where the party ends up and how many days the way took (#2496).
-- **Start expedition** picks the place in the place tree, who goes, and the way of exploring. **Fast travel** moves the clock by a time the GM gives and puts the party at the place. A player can only suggest a place the group has been at (twn-17, twn-39).
+- **Start expedition** picks the place in the place tree and who goes; it asks the way of exploring only where the pack marks none. **Fast travel** moves the clock by a time the GM gives and puts the party at the place. A player can only suggest a place the group has been at (twn-17, twn-39).
 - **Those who stay** keep the town's page, and the one clock counts for them too. What they may read of the trip: twn-84, twn-89, twn-90.
 
 **Shops and services**
 - **Buy** takes the coins and gives the thing at one tap, with Undo while nobody has touched the thing. The button shows the price of the whole count (twn-44, twn-64). Any coins of that worth pay, and the app gives change (twn-34).
 - **Stock** is in or out, set by the GM; a thing with a chance in the book starts out (twn-45). The GM can change a price. A dear or cheap town changes only the goods that the pack names (twn-46).
 - **Ask** goes to the GM for a thing that is out of stock, and for anything written in words. The GM offers a price, ready now or in some days, or says Not available. An order is paid when it is collected, and waits until then (twn-22, twn-23, twn-61).
-- **Sell** pays at once, at the shop's share. A thing that is damaged, has no price or has hidden facts goes to the GM as an Ask, and no row says why (twn-24).
+- **Sell** pays at once, at the shop's share. A thing that is damaged, has no price, is not of the shop's trade or has hidden facts goes to the GM as an Ask, and no row says why (twn-24).
 - **A service** is paid at once; one with no fixed price is an Ask, which the GM answers with a price and no days (twn-28, twn-85). A service on an item keeps the item at the place. The GM writes the answer and the days, and the player reads it from the ready day on (twn-40).
-- **The money changer** changes coins for a fee and stores coins. Each deposit keeps its own day, and the oldest coins leave first. Where a fee is due, the GM confirms it and the coins move at that tap; with none, they move at the player's (twn-42, twn-49, twn-50, twn-77).
+- **The money changer** changes coins for a fee and stores coins. Each deposit keeps its own day, and the oldest coins leave first. Coins are changed at the player's tap, the fee taken off. When stored coins are taken out and a fee is due, the GM confirms it and the coins move at the GM's tap; with no fee they move at the player's (twn-42, twn-49, twn-50, twn-77).
 
 **Nights**
 - **A room** is paid by the day, in advance or afterwards, as the setting allows; it can be shared. At each dawn the app takes what is due. With too little coin a notice comes at dawn, and a room still not paid is lost at dusk.
-- **Leaving with a room** asks its player: keep it or give it up. Until someone answers, no coins are taken and the room is kept; the GM can answer too (twn-48, twn-76).
+- **Leaving with a room** paid by the day asks its player: keep it or give it up. One paid afterwards asks to be paid; one paid in advance asks nothing. Until someone answers, no coins are taken and the room is kept; the GM can answer too (twn-48, twn-76).
 - **Lifestyle** is a row in Services when the GM switches it on: a cost a day in place of rooms of that quality or poorer (twn-32, twn-35).
-- **Rest here** is Sleep or, where the pack has it, A full day. Only the GM ends a full day early (twn-37). **What heals** (sf-2): the way of living's `onGoodRest`, else the settlement's, else the sleep step's (07), the first that is given; `[]` means no healing. A full day adds its own, and both count (twn-38). The player taps to heal, after the table's roll where there is one. A night in a town gives no spells back by itself: the player gets Prepare spells (twn-51).
+- **Rest here**, in Lodgings and food, needs a room there, one's own or shared; taking a room starts no rest (twn-31). It is Sleep or, where the pack has it, A full day. Only the GM ends a full day early (twn-37). **What heals** (sf-2): the way of living's `onGoodRest`, else the settlement's, else the sleep step's (07), the first that is given; `[]` means no healing. A full day adds its own, and both count (twn-38). The player taps to heal, after the table's roll where there is one. A night in a town gives no spells back by itself: the player gets Prepare spells (twn-51).
 - **A dawn in a town** also opens the results of secret checks, once all who went on that trip are in a town, and allows a new level where levels wait for downtime (twn-83, twn-90).
 
 **Time and encounters**
 - **Advance time** has Midday, Dusk, Midnight and Dawn in its top row (twn-13). Dawn and dusk are the GM's hours, else the pack's, else 06:00 and 18:00 (twn-53). A day of weather starts at dawn (twn-73).
-- **The Encounter tile** glows as often as the pack's own checks say. One switch, Encounter checks, turns that off (twn-54). In an encounter the GM first picks who is in it, and only their players get its screens.
+- **The Encounter tile** glows as often as the pack's own checks say. One switch, Encounter checks, turns that off (twn-54). Between expeditions the GM first picks who is in an encounter, and only their players get its screens; on an expedition it is the group's.
 
 **Around a town**
 - **Safe or not** (ST2, m8b-0): safety is one question on the GM's **Expedition ended** card, not a setting on a place: **In a safe place?** Yes · No, and after Yes, away from a town (#2276), **Staying a while?** with **Start downtime** · **Not yet** (`src/app/EndSafety.tsx`). The answer is kept with the expedition's end; Undo of End forgets it. Players see nothing. Nothing in the app writes a place's Safe or Hostile any more; `place.setSafety` stays registered so older log lines still read and undo.
