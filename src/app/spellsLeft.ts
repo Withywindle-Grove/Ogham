@@ -3,6 +3,8 @@
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { stepTitle, toFinishName } from '../modules/characters/creationGuide.ts';
 import { firstSpellsPlan, firstSpellsProblem, knownOnTable, picksFromBook, spellIdNow, spellsStepTitle, withoutRolled, type FirstSpellsPlan, type PickPlan } from '../modules/characters/firstSpells.ts';
+import type { KindredMagic } from '../modules/characters/kindredPowers.ts';
+import { classSpellsUnmade } from '../modules/characters/newChoices.ts';
 import { spellBookRuleOf, withFirstSpells } from '../modules/characters/spellBookRule.ts';
 import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf } from '../modules/characters/spellListPick.ts';
@@ -10,6 +12,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { scoresOf } from './fromSetting.ts';
+import { kindredMagic } from './listLevelGroup.ts';
 import { classListOf, patronInSetting } from './patronGarb.ts';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -52,18 +55,38 @@ export function spellsLeftPlan(setting: CampaignSetting, of: SpellsLeft): FirstS
 
 /**
  * The level-0 spells that the class gives at this level and the book lacks, as a step with that one group; null for none.
- * Worked out, never stored: a campaign may switch the rule for them on after the character was made. A group at a higher
- * list level, or one rolled on a table, is not asked here. What the class itself gives is no pick, as at creation.
+ * Worked out, never stored: a campaign may switch the rule for them on after the character was made. So are a class's
+ * powers at a higher list level, where nothing else of the class is picked from that list (2027-01-01); one rolled on a
+ * table is not asked here. What the class itself gives is no pick, as at creation.
  */
 export function cantripsOwedPlan(setting: CampaignSetting, of: SpellsLeft): (FirstSpellsPlan & { cantrips: PickPlan }) | null {
   const plan = spellsLeftPlan(setting, of);
-  if (!plan?.cantrips || plan.knownLevel !== 0 || knownOnTable(plan)) return null;
+  if (!plan?.cantrips || knownOnTable(plan) || (plan.knownLevel !== 0 && (plan.choose || plan.learned.length > 0))) return null;
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const book = spellsKnown(of.spellBook).map((id) => spellIdNow(spells, id));
   const options = plan.cantrips.options.filter((o) => !book.includes(o.id));
   const count = Math.min(plan.cantrips.count - picksFromBook(plan, book).cantrips.length, options.length);
   const alone = { note: '', kindredNote: '', rules: [], kindredRules: [], fromKindred: false, given: [], kindredGiven: [], choose: null, rolls: [], learned: [] };
   return count > 0 ? { ...plan, ...alone, cantrips: { count, options } } : null;
+}
+
+/**
+ * First spells as a whole, for a class that gives them since the character was made: null unless the class asks for a pick
+ * and the book holds nothing of it (`classSpellsUnmade`). The kindred's part stands in it only while that is owed too.
+ */
+export function firstSpellsOwedPlan(setting: CampaignSetting, of: SpellsLeft): FirstSpellsPlan | null {
+  const plan = spellsLeftPlan(setting, of);
+  const spells = setting.all.filter((e) => e.kind === 'spell');
+  if (!plan || !classSpellsUnmade(plan, spellsKnown(of.spellBook), (id) => spellIdNow(spells, id))) return null;
+  if (!plan.fromKindred || kindredOwed(setting, of)) return plan;
+  return { ...plan, fromKindred: false, kindredNote: '', kindredRules: [], kindredGiven: [], rolls: plan.rolls.filter((g) => g.from === 'class') };
+}
+
+/** The power that the kindred still owes (`kindredMagicOf`), as on the Magic tab; null for none. */
+export function kindredOwed(setting: CampaignSetting, of: SpellsLeft): KindredMagic['owed'] {
+  const klass = entryByRef(setting.all, 'class', of.classRef) ?? null;
+  const race = raceAsPlayed(entryByRef(setting.all, 'race', of.raceRef) ?? null, klass);
+  return race ? kindredMagic(setting, { klass: klass?.data ?? null, race: race.data }, of).owed : null;
 }
 
 /** The name of this character's creation step: its line on To finish and its pop-up have the one name (Francis, 2026-12-30). */

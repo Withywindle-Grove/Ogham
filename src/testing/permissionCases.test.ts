@@ -269,6 +269,7 @@ const world: CaseWorld = {
   freshTablePin: async (id) => ({ id: 'pin-fresh', campaignId: id, tableId: 'bog-things', pinnedAt: '2026-11-01T19:00:00Z', version: 1 }),
   freshWaitingEncounter: async (id) => ({ id: 'waiting-fresh', campaignId: id, expeditionId: null, checkResultId: 'check-fresh', watch: null, state: 'waiting', createdAt: '2026-11-03T19:00:00Z', version: 1 }),
   freshClassedCharacter: async (owner) => character('actor-classed', owner, 'approved'),
+  freshOwedPick: async () => ({ character: character('actor-owed', 'playerA', 'approved'), pick: { spellIds: ['calm-water'] } }),
   freshTraining: async () => ({ id: 'training-fresh', campaignId, actorId: 'actor-classed', level: 2, mentorId: null, mentorName: null, weeks: 2, cost: {}, startedClock: null, state: 'asked', requestId: 'request-training', undone: false, version: 1 }),
   freshMentor: async (shown) => ({ id: 'mentor-fresh', campaignId, person: { actorId: 'actor-fresh' }, fromPack: false, marked: true, shown, name: 'Dame Orrin', classes: ['lantern-warden'], level: 7, trainsTo: 6, place: 'The Fenwatch keep', undone: false, version: 1 }),
   freshPartyXpLine: async (id) => ({ id: 'party-xp-fresh', campaignId: id, source: 'foes', amount: 12, what: 'Bog lurker', from: null, sharedIn: null, removed: false, undone: false, version: 1, createdAt: '2026-12-10T19:00:00Z' }),

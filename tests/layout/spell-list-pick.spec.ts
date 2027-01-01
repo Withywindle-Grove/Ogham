@@ -5,9 +5,9 @@
 //   1. The GM's row is the last one, its words at the start of the row, and its Pick is as large as Cast and in its column.
 //   2. Pick opens "Spell list" with one tile a list, Pick in the middle of each; a tap picks, the row goes, and the toast
 //      has Undo, which brings the row back.
-//   3. A player's Pick is no main button, and says who can pick.
+//   3. A player's row and pop-up are the GM's (Francis, 2027-01-01: "The player picks"; #2803).
 //   4. A list with a long name stays inside the row and inside its tile.
-//   5. The level page keeps the choice and says what it waits for: a player reads "Ask your GM", the GM opens the pop-up.
+//   5. The level page keeps the choice and says what it waits for; the player and the GM open the pop-up from it.
 //   6. With a kindred's power to pick too there are two rows, their Picks one size and in one column, and one main button.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks find nothing.
 // Named pictures go to test-results/layout-screens (2575-*), beside the approved drawing.
@@ -109,13 +109,20 @@ for (const size of SIZES) {
         await expect(owed(page)).toBeVisible();
       });
 
-      test('3. a player’s row says who can pick', async ({ page }) => {
+      test('3. a player’s row, the pop-up, and a pick with its Undo', async ({ page }) => {
         await openMagic(page, scheme, 'player');
-        await expect(pickOf(page)).toHaveClass(/button-secondary/);
+        await expect(pickOf(page)).toHaveClass(/button-primary/);
+        await sound(page);
+        await save(page, '5-player-row', scheme);
         await pickOf(page).click();
-        await expect(page.getByText('Only your GM can pick the spell list.')).toBeInViewport({ ratio: 1 });
-        await expect(popUp(page)).toHaveCount(0);
-        await save(page, '5-player-asks-gm', scheme);
+        await tilesStand(page);
+        await sound(page, '.dialog');
+        await popUp(page).getByRole('checkbox', { name: 'Pick Marsh rites' }).click();
+        await expect(owed(page)).toHaveCount(0);
+        await expect(page.getByText('Marsh rites picked')).toBeVisible();
+        await save(page, '5-player-set', scheme);
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(owed(page)).toBeVisible();
       });
 
       test('4. a long list name', async ({ page }) => {
@@ -142,12 +149,13 @@ for (const size of SIZES) {
         const sheet = await openLevel(page, scheme, 'player');
         const row = sheet.getByRole('button', { name: 'Learn a spell, choose' });
         await row.scrollIntoViewIfNeeded();
-        await expect(sheet.getByText('No spell list yet. Ask your GM.')).toBeVisible();
+        await expect(sheet.getByText('No spell list yet.', { exact: true })).toBeVisible();
         await sound(page, '.dialog');
         await save(page, '6-level-page', scheme);
         await row.click();
-        await expect(page.getByText('Only your GM can pick the spell list.')).toBeInViewport({ ratio: 1 });
-        await save(page, '6-level-page-ask', scheme);
+        await tilesStand(page);
+        await popUp(page).getByRole('checkbox', { name: 'Pick Marsh rites' }).click();
+        await expect(sheet.getByText('No spell list yet.')).toHaveCount(0);
       });
 
       test('5. the level page, for the GM', async ({ page }) => {

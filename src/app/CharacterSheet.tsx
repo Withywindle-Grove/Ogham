@@ -62,7 +62,8 @@ import { Portrait } from "./Portrait.tsx";
 import { registry } from "./services.ts";
 import { TopRow } from "./TopRow.tsx";
 import "./CharacterSheet.css";
-import { useLogVersion } from "./campaignLog.tsx";
+import { useLevelVersion, useLogVersion } from "./campaignLog.tsx";
+import { useEarlierRolls } from "./playerPage/EarlierRolls.tsx";
 import type { CharacterPlay, LimitedAbility } from "../modules/characters/playState.ts";
 import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
@@ -778,6 +779,11 @@ export function CharacterSheet({
     character !== "error" &&
     !character.archived &&
     (gm || character.ownerUserId === user.id);
+  // The rolls still to make for levels already passed: To finish lists them (2027-01-01).
+  const levelVersion = useLevelVersion();
+  // The sheet's own row may lack the book; the rolls' reader names it.
+  const rolling = useMemo(() => (canEdit && sheetOf ? { ...sheetOf, spellBook: sheetOf.spellBook } : null), [canEdit, sheetOf]);
+  const earlierRolls = useEarlierRolls({ db, user, setting, character: rolling, version: `${levelVersion}:${version}` });
 
   // Clear in AC's pop-up (ruled 2026-10-29): the worked-out AC comes back, with Undo.
   // Table 92-T: AC shows the worked-out figure again, so no toast (a result the screen shows; Undo in the log,
@@ -1047,6 +1053,7 @@ export function CharacterSheet({
       expertise={sheetOf.expertise}
       campaignFields={campaignFields}
       spellBook={sheetOf.spellBook}
+      earlier={earlierRolls}
       onSaved={(saved) => {
         // What was saved shows at once: a read of the whole sheet takes seconds on a slow line (#2778).
         if (!saved) setVersion((v) => v + 1);
@@ -1062,7 +1069,7 @@ export function CharacterSheet({
 
   // "To finish" in the notices box while it has a step (row C1, tfn-2): the card itself, whose rows open the steps.
   const finishNotice: SheetNotice[] =
-    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook }).length > 0
+    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields, campaignFields, spellBook: sheetOf.spellBook, approved: sheetOf.approval === "approved", earlier: earlierRolls.rows }).length > 0
       ? [{ key: "to-finish", title: "To finish", body: finishCard }]
       : [];
 
