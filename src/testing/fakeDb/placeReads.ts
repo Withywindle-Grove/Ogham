@@ -4,14 +4,17 @@
 // Which rules carry the mark is the app's own reader's (`encounterRuleIds`), so only the database holds a second copy of
 // it, under the case table src/testing/encounterRuleCases.ts. Held to the database by
 // src/testing/scenarios/placeReads.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.place_shown from 20270102000005_speed_2310_players_scene_plans.sql
+// mirrors: private.place_shown from 20270102001730_town_2244_eyes.sql
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
-// mirrors: public.visited_place_names from 20261226021642_scene_2045_no_room_numbers.sql
+// mirrors: public.visited_place_names from 20270102001750_town_2247_players_read.sql
+// mirrors: public.places_to_suggest from 20270102002050_town_2683_dawn_and_stayed.sql
 // mirrors: private.told_piece_kind from 20261226021616_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
 import { recordVisits } from './bookRowShows.ts';
+import { madeAt, namedSince, placeCalled, shownIn } from './townReturn.ts';
+import type { KnownInTown } from './townWhere.ts';
 
 type Row = Record<string, unknown>;
 
@@ -26,6 +29,7 @@ export interface PlaceReadTables {
   group_places: Row[];
   expeditions: Row[];
   place_row_shows: Row[];
+  events: Row[];
 }
 
 /** What the stand-in gives the functions below: the pack's places, and what a player may know of them. */
@@ -42,19 +46,25 @@ export interface PlaceReadParts {
   knownName(campaign: unknown, group: number, pack: unknown, entry: Row): string | null;
   /** private.group_read_as. */
   readsGroup(campaign: unknown, group: number, asPlayer: unknown): boolean;
+  /** private.trail_until: up to which line of the log one who stays knows the group's places (#2683). */
+  trailUntil(campaign: unknown, group: number, asPlayer: unknown): number | null;
+  /** private.town_places_known: the places in towns that the reader's own characters are or were at (#2247). */
+  inTowns(campaign: unknown, asPlayer: unknown): KnownInTown[];
   plain(words: string): string;
 }
 
 export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
   const secretsOf = (entry: Row | undefined): Row => (entry && (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined)) ?? {};
   /** private.place_shown: an old piece shown on a visit of its own, or a row of the book's text shown to it now, there by a visit that counts for it. */
-  const placeShown = (campaign: unknown, group: number, placeId: unknown): boolean => {
+  const placeShown = (campaign: unknown, group: number, placeId: unknown, until = Infinity): boolean => {
+    // private.place_shown_before, when `until` is given: as it was at that line of the log.
+    const before = (v: Row) => until === Infinity || madeAt(tables, v.id) < until;
     const place = tables.places.find((p) => p.id === placeId && p.campaign_id === campaign);
     return (
-      parts.visits(campaign, group, placeId).some((v) => parts.visitShown(v.id)) ||
+      parts.visits(campaign, group, placeId).some((v) => before(v) && parts.visitShown(v.id)) ||
       (!!place &&
-        recordVisits(tables, place, group).some((v) => v.place_id === placeId) &&
-        tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
+        recordVisits(tables, place, group).some((v) => v.place_id === placeId && before(v)) &&
+        tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && [0, group].includes(Number(s.group_number)) && s.shown === true && !s.undone && !s.replaced && !String(s.row_id).startsWith('service:') && (until === Infinity || shownIn(tables, s.id) < until)))
     );
   };
 
@@ -75,25 +85,35 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
     return (depth, rule) => winner >= 0 && depth > winner && (rule.encounter === true || levels[depth]!.marks.has(String(rule.id).trim()));
   };
 
-  /** public.visited_place_names. */
-  const visitedPlaceNames = (campaign: unknown, asPlayer: unknown): Row[] => {
-    return [...new Set(tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)))]
-      .filter((group) => parts.readsGroup(campaign, group, asPlayer))
+  /** public.visited_place_names; without `alone`, public.places_to_suggest: not the places one character found alone in a town.
+   *  One who stays reads the group's places as they were known when it left (#2683), and has none to suggest. */
+  // mirrors: private.visited_places from 20270102002110_town_last_repairs.sql
+  // mirrors: private.place_shown_before from 20270102002050_town_2683_dawn_and_stayed.sql
+  const visitedPlaceNames = (campaign: unknown, asPlayer: unknown, alone = true): Row[] => {
+    const known = alone ? parts.inTowns(campaign, asPlayer) : [];
+    const until = (group: number) => (parts.readsGroup(campaign, group, asPlayer) ? Infinity : alone ? parts.trailUntil(campaign, group, asPlayer) : null);
+    return [...new Set([...tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)).filter((g) => until(g) !== null), ...known.map((k) => k.group)])]
       .sort((a, b) => a - b)
       .flatMap((group) => {
-        const came = parts.visits(campaign, group).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-        const ids = [...new Set(came.map((v) => v.place_id))];
+        const alone = known.filter((k) => k.group === group);
+        const last = until(group);
+        // One who came to a town with the party has no moment of its own: last, as in the database.
+        const came = [
+          ...(last !== null ? parts.visits(campaign, group).filter((v) => last === Infinity || madeAt(tables, v.id) < last).map((v) => ({ id: v.place_id, at: String(v.created_at) })) : []),
+          ...alone.map((k) => ({ id: k.place.id, at: k.came ?? '9999' })),
+        ].sort((a, b) => a.at.localeCompare(b.at));
+        const ids = [...new Set(came.map((v) => v.id))];
         const places = ids.flatMap((id) => tables.places.filter((p) => p.id === id && !p.undone));
         const attached = (p: Row) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id);
         const chains = places.map((p) => (attached(p) ? parts.chain(p.pack_id, p.pack_entry_id) : []));
         // Named above a place: only what holds a place shown to the group.
-        const open = new Set(places.flatMap((p, i) => (placeShown(campaign, group, p.id) ? chains[i]! : [])));
+        const open = new Set(places.flatMap((p, i) => (last !== null && placeShown(campaign, group, p.id, last) ? chains[i]! : [])));
         // The answer's own numbers: the places visited, then those that only hold others, as they are met.
         const numbers = new Map<Row, number>();
         chains.forEach(([own], i) => own && !numbers.has(own) && numbers.set(own, i + 1));
-        let last = places.length;
+        let taken = places.length;
         const numberOf = (entry: Row) => {
-          if (!numbers.has(entry)) numbers.set(entry, ++last);
+          if (!numbers.has(entry)) numbers.set(entry, ++taken);
           return numbers.get(entry)!;
         };
         return places.map((place, i) => {
@@ -107,11 +127,11 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
             group_number: group,
             at: i + 1,
             place_id: place.id,
-            place_name: parts.plain(String(place.players_name || place.name)),
+            place_name: alone.find((k) => k.place === place)?.name ?? (last === null ? null : parts.plain(placeCalled(tables, place, last))),
             place_number: null,
             kind: kindOf(own),
             above: [...above].reverse().flatMap((entry) => {
-              const name = open.has(entry) && parts.knownName(campaign, group, place.pack_id, entry);
+              const name = open.has(entry) && !namedSince(tables, parts.entryNow, campaign, place.pack_id, entry, last ?? Infinity) && parts.knownName(campaign, group, place.pack_id, entry);
               return name ? [{ at: numberOf(entry), name, kind: kindOf(entry) }] : [];
             }),
           };

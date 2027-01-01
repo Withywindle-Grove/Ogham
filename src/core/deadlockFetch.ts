@@ -26,6 +26,7 @@ const TRIES = 4;
  * A request that its caller may cancel is sent again only this soon after its first send (ms). A tap is "not saved" at
  * TAP_LIMIT (commandQueue.ts, pst-9; choiceSaves.ts), and a cancel does not stop a request that the database has: it
  * ends by itself within the 8 seconds of a signed-in person's request. Sent later than this, it could land after that.
+ * (A move of the clock and an Undo have 30 seconds, for a step of many days; the ones shown at once take far less.)
  */
 export const RESEND_WITHIN = 2_000;
 /** The wait before the next try (ms), longer each time, and up to as much again, so two losers don't meet again. */

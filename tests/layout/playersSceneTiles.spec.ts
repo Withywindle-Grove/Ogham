@@ -183,20 +183,3 @@ for (const width of [1180, 375] as const) {
     });
   }
 }
-
-// Purpose (K1, K2): a town keeps its built cards, "Places you know" in the place's card and "In town" under it.
-for (const width of [1180, 375] as const) {
-  test.describe(`the players' town (${width} px)`, () => {
-    test.use({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
-    test('a town', async ({ page }) => {
-      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto('/layout.html?as=player&playersTown=12');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Scene');
-      await expect(area(page, 'card').locator('.players-place__tile').getByRole('group', { name: 'Places you know' })).toBeVisible();
-      await expect(area(page, 'card').getByRole('heading', { name: 'In town' })).toBeVisible();
-      await shot(page, `town-${width}`);
-      expect(await layoutProblems(page)).toEqual([]);
-    });
-  });
-}

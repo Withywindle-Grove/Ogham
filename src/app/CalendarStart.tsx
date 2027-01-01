@@ -116,13 +116,13 @@ export function CalendarStartForm({
 }
 
 /** A number a person sets (std-20): its word in bold, then − and + with the number between them, typed too. */
-function SteppedNumber({ id, name, value, onChange, onStep }: { id: string; name: string; value: string; onChange: (text: string) => void; onStep: (by: 1 | -1) => void }) {
+export function SteppedNumber({ id, name, label = name, value, onChange, onStep }: { id: string; name: string; /** The box's own name for a screen reader, where two have one word ("Dawn: hour"). */ label?: string; value: string; onChange: (text: string) => void; onStep: (by: 1 | -1) => void }) {
   return (
     <div className="start-line__number">
       <label className="start-line__name" htmlFor={id}>
         {name}
       </label>
-      <TypedStepper id={id} label={name} value={value} onChange={onChange} onStep={onStep} />
+      <TypedStepper id={id} label={label} value={value} onChange={onChange} onStep={onStep} />
     </div>
   );
 }

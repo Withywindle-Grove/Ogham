@@ -5,7 +5,7 @@
 //     its pop-up;
 //   * Give to a player with no player: Invite a player; Split the party: Done;
 //   * a player who asks to change character: Yes and No plain, and Move on in the main color;
-//   * the player's cards: Got it on the GM's answer, Got it on the morning in a town, Buy it on an offer.
+//   * the player's cards: Got it on the GM's answer, Prepare spells on the morning in a town, Buy it on an offer.
 // Each is the only main-color button in its card, at least 44 px high. Nothing overlaps or runs off the page.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -89,11 +89,12 @@ for (const size of SIZES) {
         await only(page, page.getByRole('article', { name: "The GM's answer" }), 'Got it', 'answer');
       });
 
-      // Purpose: the morning after a night in a town has Got it as its main button.
+      // Purpose: the morning after a night in a town has Prepare spells as its main button, for a caster at full hit points
+      // (twn-72; the town's waking tile took the place of the Overnight card and its Got it).
       test('the morning in a town', async ({ page }) => {
-        await open(page, 'as=player&townSections=1&askShops=1&oneButton=night', /The Drowned Marches/);
-        await openTab(page, 'Scene');
-        await only(page, page.getByRole('article', { name: 'Overnight' }), 'Got it', 'overnight');
+        await page.goto('/layout.html?as=player&townRest=waking&spells&new=player&magic=1&embers=arcane&heals=none');
+        await page.evaluate(() => document.fonts.ready);
+        await only(page, page.getByRole('region', { name: 'You wake rested' }), 'Prepare spells', 'waking');
       });
 
       // Purpose: an offer from a town's shop has Buy it as its main button.

@@ -1,6 +1,7 @@
 // Every error of one pack's format, in the order the checker prints them. Used by scripts/check-pack.mjs.
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { explorationErrors, outdoorsErrors } from './pack-areas.mjs';
+import { betweenAdventuresFindings } from './pack-between-adventures.mjs';
 import { bonusErrors } from './pack-bonuses.mjs';
 import { classMarkErrors } from './pack-class-marks.mjs';
 import { entrySizeErrors } from './pack-entry-size.mjs';
@@ -35,6 +36,7 @@ export const packFormatErrors = (name, file, entries) => [
   ...abilityRollErrors(file),
   ...bonusErrors(file),
   ...shopPlaceErrors(file),
+  ...betweenAdventuresFindings(file).errors,
   ...classMarkErrors(entries, file),
   ...replacesErrors(entries),
   ...groupReplacesErrors(file?.groups),

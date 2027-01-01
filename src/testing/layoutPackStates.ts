@@ -8,12 +8,23 @@
 //   &packState=noCoin     the setting names no coin; with &packPage=bare, whose purse is empty
 //   &packState=notAllowed the class may use neither the spear in hand nor the coat worn
 //   &packState=manyModifiers  the setting has 21 more modifiers for a thing; a thing may have 20
+//   &packState=answered|answeredLong|answeredTwo  with &packPage=worth: a service in a town answered on the ring that nobody
+//                         knows, in two lines, at length, or twice (#2682)
 // The app's other reads of the same table answer. Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
 const FAILED = 'Failed to fetch';
 export const SCORES_RULE = 'Each score runs from 3 to 18. A high Muscle lifts the limit of what a walker can carry, a low one lowers it.';
 export const NO_FIGURE = 'At a crawl, with a rest at every milestone of the causeway';
+
+const HUMS = 'The ring hums when the weir is high, and it goes quiet when the lamps are lit. The scribe has seen its twin once, on the hand of a keeper who would not say where it came from.';
+const LOOKED_OVER = { service: 'Item, looked over', answer: 'It is a ferry pass from the old crossing.\nThe name on it has been scratched out.' };
+/** What a service answered on the ring that nobody knows (#2682). */
+const ANSWERS: Record<string, { service: string; answer: string }[]> = {
+  answered: [LOOKED_OVER],
+  answeredLong: [{ service: 'Item, looked over by the light of three lamps and written down in the great book of the house', answer: Array(5).fill(HUMS).join('\n') }],
+  answeredTwo: [LOOKED_OVER, { service: 'Bone reading', answer: 'She heard water.' }],
+};
 
 /** The one read that fails, and what is on the screen when it is asked. */
 const READS: Record<string, { table: keyof FakeWorld['tables']; when: () => boolean }> = {
@@ -35,6 +46,22 @@ export function addPackState(world: FakeWorld, flag: string): void {
       world.failTable(read.table, null);
       return failing;
     };
+    return;
+  }
+  const answers = ANSWERS[flag];
+  if (answers) {
+    // The setting speaks of towns, or no answer is asked for (KeptAnswers.tsx).
+    const rulesSet = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-rules')!;
+    rulesSet.data = { ...(rulesSet.data as object), settlement: { services: [{ id: 'bones', name: 'Bone reading', kind: 'other' }] } };
+    const ring = world.tables.inventory_lines.find((l) => l.id === 'line-pack-still-pool')!;
+    for (const [n, { service, answer }] of answers.entries()) {
+      const id = `left-ring-${n}`;
+      world.tables.town_left_items.push({
+        id, campaign_id: ring.campaign_id, actor_id: ring.actor_id, town_id: 'place-eel-market', place_key: 'place:ink-house', service_ref: 'service:old-ink:look', service, price: {}, left_seconds: 0, ready_days: 0,
+        ended_by: 'collected', ended_seconds: 0, line_id: ring.id, undone: false, created_at: `2026-12-30T10:00:0${n}Z`,
+      });
+      world.tables.town_left_answers.push({ id, campaign_id: ring.campaign_id, answer });
+    }
     return;
   }
   const entry = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.pack_entry_id === 'fen-rules')!;

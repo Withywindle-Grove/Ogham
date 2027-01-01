@@ -56,7 +56,10 @@ export interface StoreMapping {
   row?(change: StoreChange): { table: string; id: string } | null;
 }
 
-/** How long a tap waits for its answer from its send, before it is cancelled (pst-9; the database stops at 8 s). */
+/**
+ * How long a tap waits for its answer from its send, before it is cancelled (pst-9; the database stops at 8 s, but at
+ * 30 s for a move of the clock and an Undo, 20270102002110: no step or Undo that is shown at once takes near 10 s).
+ */
 export const TAP_LIMIT = 10_000;
 
 /** The no-answer toast's words (pst-9). */

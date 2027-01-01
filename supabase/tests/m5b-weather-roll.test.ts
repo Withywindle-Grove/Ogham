@@ -12,7 +12,8 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { correctWeather, enterWeather, loadWeather, loadWeatherDie, type WeatherRolledBy } from '../../src/modules/expedition/weatherPlay.ts';
+import { correctWeather, enterWeather, loadWeatherDie, type WeatherRolledBy } from '../../src/modules/expedition/weatherPlay.ts';
+import { weatherOfTrip } from '../../src/testing/weatherOfTrip.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -97,7 +98,7 @@ describe("the players' weather roll (M5b)", () => {
     const done = await as(world.playerA, enterWeather, entry(x, '3'));
     expect(done.ok && done.value).toMatchObject({ result: 'Sucking mud', tags: ['wet', 'mired'], enteredBy: world.playerA.id, roll: '3' });
     for (const person of [world.gm, world.playerA, world.playerB]) {
-      expect(await loadWeather(asDb(person), x.expeditionId, 0)).toMatchObject({ result: 'Sucking mud', tags: ['wet', 'mired'] });
+      expect(await weatherOfTrip(asDb(person), x.expeditionId, 0)).toMatchObject({ result: 'Sucking mud', tags: ['wet', 'mired'] });
     }
     // A range written as text ("5-6") reads the same way.
     const other = await freshExpedition();
@@ -128,7 +129,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(!second.ok && second.message).toBe("Someone entered the weather first. It's on the card now.");
     const gmToo = await as(world.gm, enterWeather, entry(x, '6'));
     expect(gmToo.ok).toBe(false);
-    expect((await loadWeather(asDb(world.gm), x.expeditionId, 0))?.result).toBe('Drizzle');
+    expect((await weatherOfTrip(asDb(world.gm), x.expeditionId, 0))?.result).toBe('Drizzle');
     // The next step's weather is its own, once the clock reaches it (a player enters only the step under way).
     expect((await world.gm.db.rpc('set_clock', { campaign: x.campaignId, to_seconds: 86_400 })).error).toBeNull();
     expect((await as(world.playerB, enterWeather, entry(x, '6', 'players', 'fen-sky', 1))).ok).toBe(true);
@@ -171,7 +172,7 @@ describe("the players' weather roll (M5b)", () => {
     expect((await as(world.playerA, enterWeather, entry(x, '1'))).ok).toBe(true);
     expect((await undoNewest(world.playerB, x.campaignId, 'weather.enter')).ok).toBe(false);
     expect((await undoNewest(world.playerA, x.campaignId, 'weather.enter')).ok).toBe(true);
-    expect(await loadWeather(asDb(world.playerB), x.expeditionId, 0)).toBeNull();
+    expect(await weatherOfTrip(asDb(world.playerB), x.expeditionId, 0)).toBeNull();
     expect(must(await world.admin.from('weather_rolls').select('undone').eq('expedition_id', x.expeditionId))).toEqual([{ undone: true }]);
     // Due again: anyone may enter it now.
     expect((await as(world.playerB, enterWeather, entry(x, '6'))).ok).toBe(true);
@@ -185,7 +186,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(changed.error).not.toBeNull();
     const byFunction = await correctWeather.run(asDb(world.playerA), await userOf(world.playerA), { campaignId: x.campaignId, weather: done.value, tableId: 'fen-sky', roll: '6' });
     expect(byFunction.ok).toBe(false);
-    expect((await loadWeather(asDb(world.gm), x.expeditionId, 0))?.result).toBe('Drizzle');
+    expect((await weatherOfTrip(asDb(world.gm), x.expeditionId, 0))?.result).toBe('Drizzle');
   });
 
   it("the GM changes it any time, logged as a correction (fiat); that blocks the entrant's undo, and undoing the change puts the first result back", async () => {
@@ -198,7 +199,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(event).toMatchObject({ fiat: true, level: 'simple' });
     expect((await undoNewest(world.playerA, x.campaignId, 'weather.enter')).ok).toBe(false);
     expect((await undoNewest(world.gm, x.campaignId, 'weather.correct')).ok).toBe(true);
-    expect(await loadWeather(asDb(world.playerA), x.expeditionId, 0)).toMatchObject({ result: 'Drizzle', tags: ['wet'], correctedBy: null });
+    expect(await weatherOfTrip(asDb(world.playerA), x.expeditionId, 0)).toMatchObject({ result: 'Drizzle', tags: ['wet'], correctedBy: null });
   });
 
   it("after the toast's time, only the GM can undo or change a player's entry", async () => {
@@ -207,6 +208,6 @@ describe("the players' weather roll (M5b)", () => {
     await new Promise((resolve) => setTimeout(resolve, 31_000));
     expect((await undoNewest(world.playerA, x.campaignId, 'weather.enter')).ok).toBe(false);
     expect((await undoNewest(world.gm, x.campaignId, 'weather.enter')).ok).toBe(true);
-    expect(await loadWeather(asDb(world.gm), x.expeditionId, 0)).toBeNull();
+    expect(await weatherOfTrip(asDb(world.gm), x.expeditionId, 0)).toBeNull();
   }, 60_000);
 });

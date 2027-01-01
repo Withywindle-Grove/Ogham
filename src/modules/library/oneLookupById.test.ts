@@ -22,7 +22,6 @@ const KNOWN: Record<string, { count: number; why: string }> = {
   '/src/app/EntryEditor.tsx': { count: 4, why: 'The pack editor shows and writes one pack as written: its select lists and its typed lists of ids name that pack’s own entries.' },
   '/src/app/GuidedCreation.tsx': { count: 4, why: 'A method’s option is found by the method’s own choice id (not an entry’s id); the open kindred and class are the screen’s own open item, from its own list.' },
   '/src/app/StartingGear.tsx': { count: 1, why: 'The open kit is the screen’s own open item, from its own list.' },
-  '/src/app/TownActions.tsx': { count: 1, why: 'The item picked is the screen’s own pick, from its own list.' },
   '/src/app/WeaponSkillsStep.tsx': { count: 1, why: 'The open weapon is the screen’s own open item, from its own list.' },
   '/src/modules/characters/listEntries.ts': { count: 1, why: 'The trait list’s id is the list’s own, read from the same entries a moment before (`traitListsOf`).' },
   '/src/modules/library/editor.ts': { count: 1, why: 'The pack editor turns what the pack maker types into the ids of the pack being edited, as written.' },

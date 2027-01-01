@@ -1,0 +1,6 @@
+- 2026-12-30 — [ui] On the GM's shop an eye glows and has no toast, and a second tap turns it back; stock, a price, the share and a new item have a toast with Undo — Why: 92-6 is the rule for an eye, and the log keeps its Undo — Claude — #2260
+- 2026-12-30 — [ui] An order is a row of its own, first in the table of its make, with the agreed price as words — Why: the thing's own row keeps the shop's price, and two prices in one row could be read wrong — Claude — #2260
+- 2026-12-30 — [ui] A shop with several trades has Add an item under each table, and "Buys used items" once, last in the last table — Why: an added thing goes into one trade and one make, and buying is of the whole shop — Claude — #2260
+- 2026-12-30 — [ui] The hidden services of a place that is a shop alone stand under the shop's tables; the picture does not draw them — Why: the GM opens this shop in place of a services pop-up, and the lines would be nowhere else — Claude — #2260
+- 2026-12-30 — [items] A thing that the GM writes in a shop goes into that shop alone, not into the campaign's homebrew — Why: `shop.addItem` keeps its own copy, and a one-off of one merchant would fill the list — Claude — #2260
+- 2026-12-30 — [ui] A price of nothing is written as 0 of the setting's first coin, and reads "Free" — Why: an empty price means the book's price again — Claude (technical) — #2260

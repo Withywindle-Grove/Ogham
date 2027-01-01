@@ -55,6 +55,7 @@ import { OwnCharacterContext, type OwnCharacter } from './ownChances.ts';
 import { circleInitials } from './partyCircles.ts';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
+import { PlayersShopAnswers } from './PlayersShopAnswers.tsx';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
 import { usePlayersPictures } from './usePlayersPictures.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
@@ -519,7 +520,7 @@ export function PlayerScreen({
   // The player's "!" (92-11, 92-P4): their light going out this turn or next, No light, the roll the GM asks for now
   // (the weather due), read on every tab. The typed roll is held here, so closing the pop-up keeps it.
   const [urgentRoll, setUrgentRoll] = useState<HeldRoll | null>(null);
-  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll }, { urgent: true });
+  const weatherAsk = useWeatherNotice(db, user, campaign.id, { roll: urgentRoll, onRoll: setUrgentRoll }, { urgent: true, playsNow: character.id });
   // The checks the GM sends (review Important 2, ⚑ 2): the escape rolls asked of this player, from the store's requests.
   const asks = !view && shared
     ? rollsAskedNow(shared.requests, user.id).map((request) => ({
@@ -1105,6 +1106,7 @@ export function PlayerScreen({
                 <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
                   <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
                     <OwnCharacterContext.Provider value={ownCharacter}>
+                      <PlayersShopAnswers db={db} user={user} character={character} setting={setting} active={onScene}>
                       <SceneTime
                         db={db}
                         user={user}
@@ -1121,6 +1123,7 @@ export function PlayerScreen({
                           body: (dark) => <PartyGroups db={db} user={user} campaign={campaign} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneHeader.slots.menu} light={lightView} />,
                         }}
                       />
+                      </PlayersShopAnswers>
                     </OwnCharacterContext.Provider>
                   </PlayersNoticesContext.Provider>
                 </PlayersPicturesContext.Provider>

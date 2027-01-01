@@ -72,6 +72,8 @@ export interface WaitingEncounter {
   pieces?: MeetPiece[];
   /** The group that meets them in a split party, for a place's card; null otherwise. */
   groupNumber?: number | null;
+  /** The characters that the GM picked for it (#2278, a fight in a town): it waits until the GM ends it, whatever the expedition. Null or left out: its group is in it. */
+  who?: readonly string[] | null;
   watch: string | null;
   state: 'waiting' | 'started' | 'dismissed';
   createdAt: string;
@@ -106,6 +108,7 @@ export function toWaitingEncounter(row: Record<string, unknown>): WaitingEncount
     placeId: typeof row.place_id === 'string' ? row.place_id : null,
     pieces: Array.isArray(row.pieces) ? (row.pieces.filter(isRecord) as MeetPiece[]) : [],
     groupNumber: typeof row.group_number === 'number' ? row.group_number : null,
+    ...(Array.isArray(row.who) ? { who: row.who.map(String) } : {}),
     watch: typeof row.watch === 'string' && row.watch.trim() ? row.watch : null,
     state: row.state === 'started' ? 'started' : row.state === 'dismissed' ? 'dismissed' : 'waiting',
     createdAt: String(row.created_at ?? ''),
@@ -243,6 +246,9 @@ const cardChange = (kind: string, input: { campaignId: string; encounter: Waitin
   return { campaignId: input.campaignId, kind, values: [encounterKey(input.encounter.id)], payload };
 };
 
+/** The characters picked for an encounter (#2278); left out where nobody picks: then its group is in it. */
+const pickedFor = (who: readonly string[] | null | undefined) => (who ? { who: [...who] } : {});
+
 /** A hit of an encounter check queues its card (one per hit). Logged Verbose (the hit is the Simple line); Undo takes the card away. */
 export const queueEncounter = defineCommand({
   name: 'encounter.queue',
@@ -250,9 +256,9 @@ export const queueEncounter = defineCommand({
   // Undo marks the waiting encounter it made undone (M5b step 2); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'verbose',
-  target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; result: CheckResult; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id })),
+  run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id, ...pickedFor(input.who) })),
 });
 
 /** A table's row by what a check's result keeps of it: the table's id and the row's numbers. */
@@ -319,8 +325,8 @@ export const setEncounterWatch = defineCommand({
 
 /**
  * A waiting encounter made at a place (EN2, enc-19): for the pieces picked there (one, or all of them), with no check
- * behind it. In a split party `group` is the group that meets them. Logged Verbose, the GM's line (SB-5); Undo takes
- * the card away.
+ * behind it. In a split party `group` is the group that meets them; `who`: those the GM picked in a town (#2278). Logged
+ * Verbose, the GM's line (SB-5); Undo takes the card away.
  */
 export const meetEncounter = defineCommand({
   name: 'encounter.meet',
@@ -328,9 +334,9 @@ export const meetEncounter = defineCommand({
   // Undo marks the card made at a place undone, never removed (EN2); the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'verbose',
-  target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => rpcRow(db.rpc('meet_encounter', { place: input.placeId, pieces: input.pieces as unknown as Json, party_group: input.group ?? undefined })),
+  run: (db, _user, input) => rpcRow(db.rpc('meet_encounter', { place: input.placeId, pieces: input.pieces as unknown as Json, party_group: input.group ?? undefined, ...pickedFor(input.who) })),
 });
 
 export const ENCOUNTER_COMMANDS = [queueEncounter, startEncounter, dismissEncounter, setEncounterWatch, meetEncounter, ...ENCOUNTER_STEP_COMMANDS] as const;

@@ -44,6 +44,9 @@ export function AdvanceTimeSpecimens({ Specimen }: { Specimen: (props: { name: s
       <Specimen name="Advance time: a roll back that ends inside a move says what can go back, and nothing moves">
         <Sheet state="advance-refused" preview />
       </Specimen>
+      <Specimen name="Advance time in a town (M75): a row of four times of day over the number, the next one first; nothing is picked at the start">
+        <AdvanceTimeSheet units={UNITS} town={{ times: ['dusk', 'midnight', 'dawn', 'midday'], onTo: () => true }} onForward={() => true} onBack={() => Promise.resolve(null)} onClose={nothing} preview />
+      </Specimen>
     </>
   );
 }

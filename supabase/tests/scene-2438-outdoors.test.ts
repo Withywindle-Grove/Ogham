@@ -88,6 +88,8 @@ describe('the app and the database agree on the weather outdoors and indoors', (
       // The clock stands at the expedition's start, so the database's step is the first.
       const entry = { campaignId, expeditionId, period: 0, startsAt: 0, tableId: 'thaw-sky', roll: '2', rolledBy: 'players' as const };
       const done = await runCommand(registry, player.db, player.user, enterWeather, entry);
+      // A day has one weather, whichever expedition made it (#2421): the next case starts with none.
+      await world.admin.from('weather_rolls').delete().eq('campaign_id', campaignId);
       expect(done.ok ? 'taken' : done.message, `${what}: the database`).toBe(due ? 'taken' : "The weather isn't rolled on this expedition.");
       must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', expeditionId).select('id'));
     }

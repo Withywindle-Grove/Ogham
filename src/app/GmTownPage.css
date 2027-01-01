@@ -1,0 +1,180 @@
+/* The GM's page of a town (GmTownPage.tsx; #2246; M58, M59, M61, M62 and the phone's). Tokens only. */
+
+/* One column, a phone: notices, the top row, the action tiles, the card, the full tiles. Each area brings the space under
+   it, so an empty one leaves none. */
+.town-page {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.town-page__area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-block-end: var(--space-3);
+}
+
+.town-page__area:empty,
+.town-page__tiles:empty,
+.town-page__map:empty {
+  display: none;
+}
+
+.town-page__map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* While the party moves, the last map keeps its room, and nothing of it is seen, tapped or read out. */
+.town-page__map[data-held] {
+  visibility: hidden;
+}
+
+/* An action tile alone in its row: its icon at the left of its word, as M63 and M126 draw it. */
+.town-page__area[data-area='actions'] .raised-tile--wide:only-child {
+  flex-direction: row;
+  gap: var(--space-4);
+}
+
+.town-page__area[data-area='actions'] .raised-tile--wide:only-child .raised-tile__word {
+  align-self: auto;
+}
+
+/* A map not added yet is words and a button, not a tile: a line of its own, across the row. */
+.town-page__map:not(:has(.map-tile)) {
+  grid-column: 1 / -1;
+}
+
+/* The map is one tile of the row, on a phone too: as high as its neighbors, also beside a weather of many words. */
+.town-page__map > .map-tile {
+  display: flex;
+  flex: 1;
+}
+
+.town-page__map .map-tile__open {
+  position: relative;
+  block-size: auto;
+  min-block-size: var(--tile-height);
+}
+
+.town-page__map .map-tile__picture {
+  position: absolute;
+  inset: 0;
+}
+
+@media (max-width: 599px) {
+  .town-page__map .map-tile__open {
+    min-block-size: var(--tile-height-phone);
+  }
+}
+
+.town-page__unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--line-strong) solid var(--muted);
+  /* A grey in light and dark alike (look.md: the grey band). */
+  background: color-mix(in srgb, var(--ink) 8%, var(--tile-fill));
+}
+
+.town-page__unread > p {
+  flex: 1 1 12em;
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+}
+
+/* As the row of two tiles that comes (M115). */
+.town-page__waiting {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.town-page__waiting > .skeleton__row {
+  inline-size: 100%;
+  block-size: var(--tile-height);
+  border-radius: var(--radius-card);
+}
+
+@media (max-width: 599px) {
+  .town-page__waiting {
+    gap: var(--space-2);
+  }
+
+  .town-page__waiting > .skeleton__row {
+    block-size: var(--tile-height-phone);
+  }
+}
+
+/* The room of the trail above the name, so that the name does not move when the trail comes. */
+.town-page__trail-waiting {
+  display: flex;
+  align-items: center;
+  block-size: var(--tap);
+}
+
+.town-page__trail-waiting > .skeleton__row {
+  inline-size: calc(2 * var(--tap));
+  block-size: var(--space-4);
+}
+
+/* The eye beside a short row reaches into the gap under it, so the gaps look alike. No further: the eyes of two short
+   rows never lie over each other. */
+.town-page .place-page__card .book-rows__eye {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
+/* No line under the last row (look.md). */
+.town-page .place-page__card .book-rows__section:last-child {
+  border-block-end: 0;
+}
+
+/* The watch's own box is the tile's: no second box, and its name stands in the head. */
+.town-page__watch > .place-facts__watch {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.town-page__watch .place-facts__watch-title {
+  display: none;
+}
+
+/* Two columns, 7 to 5, as the Scene's. The card's height falls in the last row, so it never stretches the tiles. */
+@media (min-width: 1024px) {
+  .town-page {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-3);
+  }
+
+  .town-page__area {
+    grid-column: 2;
+  }
+
+  .town-page__area[data-area='card'] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .town-page__area[data-area='top'] {
+    grid-row: 1;
+  }
+
+  .town-page__area[data-area='actions'] {
+    grid-row: 2;
+  }
+
+  .town-page__area[data-area='tiles'] {
+    grid-row: 3;
+  }
+}

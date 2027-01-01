@@ -12,7 +12,7 @@
 //          day's leagues ("Entering <place> · N more tomorrow"); a player's Force march (its rest due in camp's Sleep
 //          step, SC-4-3 A); camp, then Next day's night check a hit → Which watch? → Encounter waiting (SC-5-1 B);
 //   day 3: the arrival paid first, the forced march's rest applied, the Lost card's Found the way, End expedition
-//          (the campaign stays in Adventure, dt-2), then Start downtime and End downtime (checks 45 and 51, M5b step 6a).
+//          (the campaign stays in Adventure, dt-2), and in a town no downtime is offered (checks 45 and 51; #2276).
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { encounterSheet, nextStep } from '../testing/nextStep.ts';
@@ -27,6 +27,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import { startExpedition, timeOption } from '../testing/depart.ts';
+import { endAtSettlement } from '../testing/endExpedition.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -453,19 +454,17 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
 
   // 40. End expedition: the summary; the waiting encounter no longer shows.
   await user.click((await timeMenu()).getByRole('button', { name: 'End expedition' }));
+  await endAtSettlement(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).toBe(clock());
   expect(screen.queryByRole('region', { name: /^Encounter waiting/ })).toBeNull();
   // 45 (M5b step 6a, dt-2): the campaign stays in Adventure, no expedition running.
   expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 
-  // 51. Start downtime: a full rest, then Downtime; End downtime: back to Adventure.
-  await user.click((await timeMenu()).getByRole('button', { name: /Start downtime/ }));
-  expect(await screen.findByText('Downtime began')).toBeTruthy();
-  await waitFor(() => expect(world.tables.campaigns[0]!.mode).toBe('downtime'));
-  await user.click((await timeMenu()).getByRole('button', { name: /End downtime/ }));
-  // No toast: the band is back to adventure time (92-7; #1342).
-  await waitFor(() => expect(world.tables.campaigns[0]!.mode).toBe('adventure'));
+  // 51: in a town the menu offers no downtime (#2276; r72). Start and End downtime: timeInTown.test.tsx.
+  const menu = await timeMenu();
+  expect(menu.getByRole('button', { name: 'End session' })).toBeTruthy();
+  expect(menu.queryByRole('button', { name: /downtime/ })).toBeNull();
 }, 120000);
 
 // Purpose (gate walk, the night encounter, 2026-11-10): while the party travels, an encounter check by terrain

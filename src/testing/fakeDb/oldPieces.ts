@@ -45,6 +45,8 @@ export function oldPieces(tables: OldPieceTables, parts: OldPieceParts) {
   const townVisit = (campaign: unknown, group: number): Row | undefined => {
     const newest = tables.expeditions
       .filter((x) => x.campaign_id === campaign && !x.undone)
+      // Of two made in one moment, the later one.
+      .reverse()
       .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
     return tables.group_places
       .filter((g) => g.campaign_id === campaign && g.expedition_id === newest?.id && Number(g.group_number) === group && !g.undone && !g.moved_on)

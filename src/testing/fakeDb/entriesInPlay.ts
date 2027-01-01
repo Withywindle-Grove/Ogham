@@ -7,7 +7,7 @@ import { byOptionKeyOn, specOptions } from '../../modules/library/optionGate.ts'
 import { bookView, entryByRef, settingInPlay } from '../../modules/library/settingInPlay.ts';
 
 // mirrors: private.choices_in_play from 20261226021631_ways_2086_switched_off.sql
-// mirrors: private.spec_in_play from 20261226021631_ways_2086_switched_off.sql
+// mirrors: private.spec_in_play from 20270102001760_town_2458_quick_names.sql
 // mirrors: private.entry_in_play from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.claimant_of from 20270102001390_batch3_old_ids_and_camps.sql
 
@@ -38,6 +38,12 @@ export function settledKeyOn(tables: Record<string, Row[]>, campaign: unknown, k
   const ids = all.map((o) => o.packEntryId);
   if (specOptions(key).some((id) => ids.indexOf(id) !== ids.lastIndexOf(id))) return null;
   return byOptionKeyOn(key, settingInPlay(packs, all, null).choices);
+}
+
+/** The campaign's settled choices, as the app reads them. */
+export function campaignChoices(tables: Record<string, Row[]>, campaign: unknown) {
+  const { links, packs, asEntry } = appView(tables, campaign);
+  return settingInPlay(packs, tables.library_entries!.filter((e) => e.kind === 'option' && !e.removed && links.some((cp) => cp.pack_id === e.pack_id)).map(asEntry), null).choices;
 }
 
 /** Like private.claimant_of: the id of the entry that has this id now, or that alone claims it as an old one, by the copies on top of the stack. */

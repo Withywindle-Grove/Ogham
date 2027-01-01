@@ -264,7 +264,8 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
 
 /** The leads and headings of a text, a box's own included. */
 const headsOf = (blocks: readonly RuleBlock[]): RuleBlock[] => blocks.flatMap((b) => (b.kind === 'box' ? headsOf(b.blocks) : b.kind === 'h' || (b.kind === 'p' && b.lead) ? [b] : []));
-const sameName = (a: string, b: string) => {
+/** Two names that read the same, case and the end mark aside. */
+export const sameName = (a: string, b: string): boolean => {
   const bare = (text: string) => text.trim().replace(/[.:!?]+$/, '').trim().toLowerCase();
   return bare(a) === bare(b);
 };

@@ -1,16 +1,18 @@
 // The stand-in's copy of votes and secret ballots (M8 of the Scene build, #1660; …_m8v_1660_votes.sql). Held to the
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_voters from 20261226021545_m8v_1660_votes.sql
+// mirrors: private.scene_voters from 20270102001740_town_2245_who_is_where.sql
 // mirrors: private.finish_scene_vote from 20261226021545_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20270102000900_db_2487_repeated_request_check.sql
+// mirrors: public.call_scene_vote from 20270102001870_town_2254_start_with_who_goes.sql
 // mirrors: public.cast_scene_ballot from 20261226021545_m8v_1660_votes.sql
 // mirrors: public.end_scene_vote from 20261226021600_m9_1666_timers.sql
 // mirrors: public.scene_votes_now from 20261226021600_m9_1666_timers.sql
 import { sceneVoteSeconds, secondsLeft, timeOver } from './timers.ts';
 
+import { staysBehind, type WhereTables } from './townWhere.ts';
+
 type Row = Record<string, unknown>;
 
-export interface SceneVoteTables {
+export interface SceneVoteTables extends WhereTables {
   scene_votes: Row[];
   scene_ballots: Row[];
   campaign_timers: Row[];
@@ -37,7 +39,7 @@ const plays = (a: Row) => (a.kind ?? 'pc') === 'pc' && (a.owner_type ?? 'user') 
 const votersOf = (tables: SceneVoteTables, campaign: unknown, group: number): string[] => [
   ...new Set(
     tables.actors
-      .filter((a) => a.campaign_id === campaign && plays(a) && groupOf(tables, a.id) === group && memberOf(tables, campaign, a.owner_user_id)?.base_role === 'player')
+      .filter((a) => a.campaign_id === campaign && plays(a) && groupOf(tables, a.id) === group && !staysBehind(tables, a.id) && memberOf(tables, campaign, a.owner_user_id)?.base_role === 'player')
       .map((a) => String(a.owner_user_id)),
   ),
 ];
@@ -86,7 +88,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
     call_scene_vote: ({ campaign, actor }, tag) => {
       const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
       const refusal = actor == null ? 'Only the caller can call a vote.' : undefined;
-      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === (actor ?? settings?.caller) && plays(a) && a.owner_user_id === parts.me());
+      const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === (actor ?? settings?.caller) && plays(a) && a.owner_user_id === parts.me() && !staysBehind(tables, a.id));
       if (!caller || memberOf(tables, campaign, parts.me())?.base_role !== 'player') return denied(refusal);
       const made = tables.scene_votes.find((v) => v.id === parts.madeBefore(tag));
       if (made) return made.campaign_id === campaign ? answer(made) : denied(refusal);

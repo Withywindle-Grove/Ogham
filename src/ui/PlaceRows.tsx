@@ -17,34 +17,39 @@ export function PlaceRows({ inside = false, children }: { inside?: boolean; chil
  * they show in `children`, under it; the party's row says "Party here" where the arrow would be. A place with no number
  * keeps the disc's room, so the names stand in one line. `end`: a control at the row's end (the GM's map: the room's eye);
  * with `onOpen` too, the tap is the rest of the row, beside it.
+ * `icon` stands in the disc's room, for a row that is no place on the map (a town's common shop, #2256).
+ * End expedition's rows (#2496): `picked`, given for a row whose tap picks the place, true on the picked one (the Selected
+ * wash and a tick, which `tick` false leaves out: a town's key, #2250); `into`, a row whose tap goes in to its own places, so it keeps its arrow beside "Party here".
  */
-export function PlaceRow({ number, name, here = false, open, onOpen, end, children }: { number: string | null; name: string; here?: boolean; open?: boolean; onOpen?: () => void; end?: ReactNode; children?: ReactNode }) {
+export function PlaceRow({ number, icon, name, here = false, picked, tick = true, into = false, open, onOpen, end, children }: { number: string | null; icon?: ReactNode; name: string; here?: boolean; picked?: boolean; tick?: boolean; into?: boolean; open?: boolean; onOpen?: (button: Element) => void; end?: ReactNode; children?: ReactNode }) {
   const words = (
     <>
-      <span className={`place-row__number${number ? '' : ' place-row__number--none'}`}>{number}</span>{' '}
+      {icon ? <span className="place-row__icon">{icon}</span> : <span className={`place-row__number${number ? '' : ' place-row__number--none'}`}>{number}</span>}{' '}
       <span className="place-row__name">{name}</span>
+      {picked && tick && <Icon name="tick" size={24} />}
       {here ? (
         <>
           {' '}
           <span className="place-row__here">{PARTY_HERE}</span>
+          {into && <Icon name="chevron" size={20} />}
         </>
       ) : (
-        open !== undefined && <Icon name={open ? 'chevron-down' : 'chevron'} size={20} />
+        (into || open !== undefined) && <Icon name={open ? 'chevron-down' : 'chevron'} size={20} />
       )}
     </>
   );
-  const className = `place-row${here ? ' place-row--here' : ''}`;
+  const className = `place-row${here ? ' place-row--here' : ''}${picked ? ' place-row--picked' : ''}`;
   return (
     <li>
       {onOpen && end ? (
         <div className={className}>
-          <button type="button" className="place-row__tap" aria-expanded={open} onClick={onOpen}>
+          <button type="button" className="place-row__tap" aria-expanded={open} aria-pressed={picked} onClick={(event) => onOpen(event.currentTarget)}>
             {words}
           </button>
           {end}
         </div>
       ) : onOpen ? (
-        <button type="button" className={className} aria-expanded={open} onClick={onOpen}>
+        <button type="button" className={className} aria-expanded={open} aria-pressed={picked} onClick={(event) => onOpen(event.currentTarget)}>
           {words}
         </button>
       ) : (

@@ -30,9 +30,9 @@ const TABLES = new Map([[MARSH.id, MARSH]]);
 
 const GM: CurrentUser = { id: 'gm', roles: { c: 'gm' } };
 const PLAYER: CurrentUser = { id: 'sam', roles: { c: 'player' } };
-const NOW: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: MARSH.id, tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: { wet: { name: 'Wet', note: null, budget: null, warn: null, icon: null }, mired: { name: 'Mired', note: null, budget: -2, warn: null, icon: null } } };
+const NOW: WeatherNow = { period: 0, startsAt: 0, from: 0, endsAt: 86400, tableId: MARSH.id, tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: { wet: { name: 'Wet', note: null, budget: null, warn: null, icon: null }, mired: { name: 'Mired', note: null, budget: -2, warn: null, icon: null } } };
 const ROLLED = { id: 'w', tableId: MARSH.id, roll: '5', result: LONG, tags: ['wet', 'mired'], version: 1 } as unknown as WeatherRoll;
-const base = { campaignId: 'c', expeditionId: 'x', now: NOW, rolledBy: 'players' as const, die: 'd8', enteredBy: null, enteredByGm: false, changedBy: null };
+const base = { campaignId: 'c', expeditionId: 'x', enters: true, asks: true, now: NOW, rolledBy: 'players' as const, die: 'd8', enteredBy: null, enteredByGm: false, changedBy: null };
 const IN: WeatherView = {
   kind: 'in',
   ...base,

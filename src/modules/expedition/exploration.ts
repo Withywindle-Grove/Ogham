@@ -152,3 +152,13 @@ export async function loadVisitedPlaces(db: Db, campaignId: string, asPlayer?: s
   const { data, error } = await db.rpc('visited_place_names', readsAs(campaignId, asPlayer));
   return error ? null : readVisitedPlaces((data ?? []) as Record<string, unknown>[]);
 }
+
+/**
+ * The places a player may suggest to go to (#2255; Start expedition's sheet for a player): those their groups have been
+ * at, as `loadVisitedPlaces` gives them, less the ones that only one character found on their own in a town. The database
+ * takes a suggestion of these and no other. Null when they can't be read. `asPlayer`: see `readsAs`.
+ */
+export async function loadPlacesToSuggest(db: Db, campaignId: string, asPlayer?: string): Promise<VisitedPlace[] | null> {
+  const { data, error } = await db.rpc('places_to_suggest', readsAs(campaignId, asPlayer));
+  return error ? null : readVisitedPlaces((data ?? []) as Record<string, unknown>[]);
+}

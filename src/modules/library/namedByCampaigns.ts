@@ -14,7 +14,7 @@ function newest<T>(rows: readonly T[], group: (row: T) => string, at: (row: T) =
 }
 
 /**
- * The entries these campaigns name, as "<kind>/<id>": the items they know, a shop's newest stock, a character's light
+ * The entries these campaigns name, as "<kind>/<id>": the items they know, a shop's newest stock, what the GM set at a town's shop, a character's light
  * not burnt out and a group's newest camp (each light's type and fuel, its spell), the armour a line is made on, the tables of reminders and pins, this pack's
  * mentors, and the spell list and weapon skills picked at creation. Only a mentor stores its pack: the rest are bare
  * ids and count whatever the pack. Null if any part couldn't be read.
@@ -22,9 +22,10 @@ function newest<T>(rows: readonly T[], group: (row: T) => string, at: (row: T) =
 export async function namedByCampaigns(db: Db, campaignIds: readonly string[], packId: string): Promise<ReadonlySet<string> | null> {
   if (campaignIds.length === 0) return new Set();
   const ids = [...campaignIds];
-  const [known, stock, lights, camps, bases, reminders, pins, mentors, actors] = await Promise.all([
+  const [known, stock, shops, lights, camps, bases, reminders, pins, mentors, actors] = await Promise.all([
     allRows((from, to) => db.from('known_items').select('campaign_id, item_id').in('campaign_id', ids).order('campaign_id').order('item_id').range(from, to)),
     allRows((from, to) => db.from('shop_stock').select('id, campaign_id, service_id, item_id, day').in('campaign_id', ids).eq('undone', false).order('id').range(from, to)),
+    allRows((from, to) => db.from('town_shop_marks').select('id, item, value').in('campaign_id', ids).gt('item', '').eq('undone', false).order('id').range(from, to)),
     allRows((from, to) => db.from('character_lights').select('id, type_id, fuel_item, spell_id').in('campaign_id', ids).is('out_at', null).order('id').range(from, to)),
     allRows((from, to) => db.from('camps').select('id, campaign_id, group_number, fire_type_id, fuel_item, created_at').in('campaign_id', ids).eq('undone', false).order('id').range(from, to)),
     allRows((from, to) => db.from('inventory_lines').select('id, base_armour_id').in('campaign_id', ids).gt('base_armour_id', '').order('id').range(from, to)),
@@ -33,12 +34,14 @@ export async function namedByCampaigns(db: Db, campaignIds: readonly string[], p
     allRows((from, to) => db.from('mentors').select('id, entry_id').in('campaign_id', ids).eq('pack_id', packId).eq('undone', false).order('id').range(from, to)),
     allRows((from, to) => db.from('actors').select('id, creation, weapon_skills').in('campaign_id', ids).order('id').range(from, to)),
   ]);
-  if (!known || !stock || !lights || !camps || !bases || !reminders || !pins || !mentors || !actors) return null;
+  if (!known || !stock || !shops || !lights || !camps || !bases || !reminders || !pins || !mentors || !actors) return null;
   const stocked = newest(stock, (s) => `${s.campaign_id}/${s.service_id}`, (s) => s.day);
   const fires = newest(camps, (c) => `${c.campaign_id}/${c.group_number}`, (c) => c.created_at);
   const named: [string, (string | null)[]][] = [
     ['item', [...known, ...stocked].map((row) => row.item_id)],
     ['item', [...lights, ...fires].map((row) => row.fuel_item)],
+    // A null value: the GM cleared it, so it names nothing.
+    ['item', shops.map((mark) => (mark.value === null ? null : mark.item))],
     ['item', bases.map((line) => line.base_armour_id)],
     ['item', actors.flatMap((a) => weaponSkillsOf(a.weapon_skills).flatMap((skill) => (skill.other ? [] : [skill.itemId])))],
     ['spell', lights.map((l) => l.spell_id)],

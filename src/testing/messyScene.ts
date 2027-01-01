@@ -18,7 +18,7 @@ export function messyScene(world: FakeWorld, campaign: string, expedition: strin
   if (!rules) return;
   rules.weather = { tables: { any: 'fen-sky' } };
   world.tables.weather_rolls.push({
-    id: 'weather-messy', campaign_id: campaign, expedition_id: expedition, period: 998, starts_at: 998 * DAY, table_id: 'fen-sky', roll: '6', result: 'Freezing fog', tags: ['fog'],
+    id: 'weather-messy', campaign_id: campaign, expedition_id: expedition, period: 998, starts_at: Number(clock.seconds), table_id: 'fen-sky', roll: '6', result: 'Freezing fog', tags: ['fog'],
     entered_by: null, entered_at: '2026-12-22T09:00:00Z', corrected_by: null, undone: false, version: 1,
   });
 }

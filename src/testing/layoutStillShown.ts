@@ -4,6 +4,8 @@
 //                      picture, seen by Group 2;
 //   &stillShown=many   the messy one: 24 of them, one a very long text, one a long word with no space, long names,
 //                      0 and 999, and a group of a high number;
+//   &stillShown=town  three as a town's eyes leave them (#2244): two rows open to everyone, one of them long, and an
+//                      older one that Group 2 alone was shown;
 //   &stillShown=look   the drawing's three, and the old look of a hazard of the place, which the pack still has (#2364).
 // The packs here never had them, as after an Update that dropped them.
 import type { FakeWorld } from './fakeDb.ts';
@@ -25,6 +27,12 @@ export function addStillShown(world: FakeWorld, { campaign, flag }: { campaign: 
     picture('gone-lamps', 'image', 'The Flooded Gatehouses of the Drowned Wardens of the Lower Lantern Coast', LONG);
     picture('gone-lurker', 'statBlock', 'Bartholomew Reedwater-Finch of the Lower Fens, warden of the last lantern', 'One pale eye.', 12);
     picture('gone-warden', 'npc', 'Old Mother Heronfoot', 'A tall hat.', 2);
+    return;
+  }
+  if (flag === 'town') {
+    row('gone-lamps', 'Lamps hang from every stilt.', 0);
+    row('gone-long', LONG, 0);
+    row('gone-toll', 'The toll keeper wears a green hat.', 2);
     return;
   }
   if (flag === 'look') {

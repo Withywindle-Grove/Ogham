@@ -206,7 +206,7 @@ export const scenarios: Scenario[] = [
       const started = await ctx.as('gm', startExpedition, { campaignId, mode: 'fen-walk' });
       await ctx.as('playerA', enterWeather, { campaignId, expeditionId: started.id, period: 0, startsAt: 0, tableId: 'fen-sky', roll: '1', rolledBy: 'players' });
       for (const who of EVERYONE) {
-        const weather = await ctx.read(who, (db) => loadWeather(db, started.id, 0));
+        const weather = await ctx.read(who, (db) => loadWeather(db, campaignId, { from: 0, endsAt: 6 * 3600 }));
         expect(weather?.result, `${who} reads the words (${ctx.side})`).toBe('Rain, says the ferryman');
         expect(leaksIn(readText(await logRead(ctx, who, campaignId)), [ABBOT]), `${who}'s log (${ctx.side})`).toEqual([]);
       }

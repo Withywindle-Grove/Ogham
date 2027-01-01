@@ -103,6 +103,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
       ...['visited_place_names', 'place_card_for_players'].flatMap((read) => [`function ${read}`, `function scene_for_players, part ${read}`]),
       'function scene_now_for_players, part place_card_for_players', // The players' two small reads (#2318, #2336).
       'function scene_ways_for_players, part visited_place_names',
+      'function places_to_suggest', // The same list, for a player's Suggest in a town (#2255).
     ],
     gm: 'table places, column players_name',
   },
@@ -129,7 +130,7 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     gm: 'table magic_row_shows, column words',
   },
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
-  // 41 to 84: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
+  // 41 and up: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
   ...LATER_SECRETS,
   // 180 and 181: a character's coin and shopping at creation (hiddenCanaryCreation.ts).
   ...CREATION_SECRETS,
@@ -166,6 +167,8 @@ export interface SceneRun {
   town: string;
   /** Wren's thing with a table of its own ('' until then: hiddenCanaryLater.ts). */
   deck: string;
+  /** The later secrets' town with a merchant in it (#2257; '' until then: hiddenCanaryLater.ts). */
+  shopTown: string;
 }
 
 /** A whole row id, 8-4-4-4-12. */

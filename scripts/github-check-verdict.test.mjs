@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as check from './github-check.mjs';
 
 const SHA = 'a'.repeat(40);
-const DATABASE = ['database', 'database shard 1/3', 'database shard 2/3', 'database shard 3/3'];
+const DATABASE = ['database', 'database shard 1/4', 'database shard 2/4', 'database shard 3/4', 'database shard 4/4'];
 const PICTURES = 'layout shard ${{ matrix.shard }}/12';
 const ended = (name, conclusion) => ({ name, status: 'completed', conclusion });
 const passed = (name) => ended(name, 'success');
@@ -87,7 +87,7 @@ describe('the verdict on the whole run', () => {
 
   // Purpose: a run with check_only holds no database result, so it never reads as green; its answer has a name of its own.
   it('says that a run of the check alone left the database tests out', () => {
-    const alone = [...without(...DATABASE), passed('database (left out)'), ended('database shard ${{ matrix.shard }}/3', 'skipped')];
+    const alone = [...without(...DATABASE), passed('database (left out)'), ended('database shard ${{ matrix.shard }}/4', 'skipped')];
     const unchecked = alone.filter((job) => job.name !== 'check');
     expect(whole(alone).state).toBe('check only');
     expect(whole(alone, 'in_progress').state).toBe('running');
@@ -112,7 +112,7 @@ describe('the verdict on the whole run', () => {
 
   // Purpose: the commit hook asks only whether the merged commit passed the full check, so its answer stays as it was.
   it('leaves the verdict the commit hook reads as it was', () => {
-    const jobs = [...without(...DATABASE), going('database shard 1/3')];
+    const jobs = [...without(...DATABASE), going('database shard 1/4')];
     expect(check.verdictOn(SHA, github(jobs, 'in_progress')).state).toBe('green');
   });
 });

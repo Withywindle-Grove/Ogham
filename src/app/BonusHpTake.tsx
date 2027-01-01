@@ -19,7 +19,9 @@ import type { CharacterRef } from '../modules/characters/commands.ts';
 import { durationWords, tempHpAtLevel, type TempHpAtLevel } from '../modules/characters/countsLine.ts';
 import { bonusTakeOf, bonusWords, grantBonusHp, type BonusHpEnd, type BonusTake } from '../modules/characters/hp.ts';
 import { partsOf, sameSource } from '../modules/characters/hpParts.ts';
-import { nextDawn } from '../modules/expedition/clock.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk, nextDawn } from '../modules/expedition/dawnAndDusk.ts';
+import type { Choices } from '../modules/library/options.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -59,6 +61,7 @@ export function BonusHpTake({
   sourceId,
   sourceName,
   rulesSets,
+  choices,
   asking = false,
   onAsk,
   onBack,
@@ -75,6 +78,8 @@ export function BonusHpTake({
   sourceName: string;
   /** The setting's rules sets: a length on the clock is read in the campaign's units. */
   rulesSets: readonly Record<string, unknown>[];
+  /** The campaign's choices of the setting's options: its hours of dawn can hang on one. */
+  choices: Choices;
   /** The ask, drawn in the entry's place; without, the entry's button. */
   asking?: boolean;
   /** The button tapped on a roll: the entry closes and the ask opens in its place. */
@@ -105,7 +110,7 @@ export function BonusHpTake({
     // Either read failing would keep the bonus with no end, or an end in the wrong units (#718).
     if (now === null || settings === null) return 'unread';
     const units = campaignUnits(settings, rulesSets);
-    return marks?.untilDawn ? { atClock: nextDawn(now, units) } : bonusEndOf(duration, units, now);
+    return marks?.untilDawn ? { atClock: nextDawn(now, dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), units) } : bonusEndOf(duration, units, now);
   }
 
   /** What is held, which the grant adds to: with an end on a clock not read yet, the clock first (it may have ended). */

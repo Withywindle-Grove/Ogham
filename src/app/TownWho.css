@@ -1,0 +1,15 @@
+/* "Who is in it?" in a town (#2278; mockup M130, approved 2026-12-27). Tokens only. */
+.town-who__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  /* The circles are drawn inside their buttons: this puts their edge in line with the title. The end gives a phone's row
+     the room for a fifth circle. */
+  margin-inline: calc(0px - var(--space-1)) calc(0px - var(--space-2));
+}
+
+.town-who__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}

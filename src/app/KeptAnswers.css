@@ -1,0 +1,4 @@
+/* A service's answer in a thing's pop-up (#2682): the GM's own line breaks stay. */
+.kept-answer {
+  white-space: pre-line;
+}

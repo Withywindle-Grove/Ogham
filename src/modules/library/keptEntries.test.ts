@@ -155,9 +155,9 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
     expect(await keptOf({ ...owner, roles: { [campaignId]: 'player' } })).toEqual(['condition/lamp-blind', 'condition/marsh-cough', 'condition/mud-sick', 'item/reed-lantern']);
   });
 
-  // Purpose (#2035): each entry a campaign's own rows still name stays: an item it knows, the newest stock of a shop, a light
+  // Purpose (#2035): each entry a campaign's own rows still name stays: an item it knows, the newest stock of a shop, what the GM added to a town's shop, a light
   // still burning (its spell too) and the newest camp's fire with their fuel, the armour a magic one is made on, a reminder's and a pinned table, this pack's mentor, and the
-  // spell list and weapon skills picked at creation. What is over goes: older stock, a light burnt out, an older camp,
+  // spell list and weapon skills picked at creation. What is over goes: older stock, a price the GM cleared, a light burnt out, an older camp,
   // a pin taken off, a mentor taken back, one of another pack, and a weapon typed in.
   it("keeps what the campaign's own rows still name, and lets go what is over", async () => {
     const t = db.tables;
@@ -166,6 +166,9 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
     const row = { campaign_id: campaignId, undone: false };
     t.known_items.push({ campaign_id: campaignId, item_id: 'known-ring' });
     t.shop_stock.push({ ...row, id: 'k-1', service_id: 'smith', item_id: 'old-stock', day: 3 }, { ...row, id: 'k-2', service_id: 'smith', item_id: 'new-stock', day: 4 });
+    // What the GM set at a town's shop (#2257): an item added, and a price cleared again.
+    const mark = { ...row, town_id: 'p-market', shop: 'shop:marl', trade: 'tools', make: '' };
+    t.town_shop_marks.push({ ...mark, id: 'w-1', item: 'added-hook', what: 'added', value: true }, { ...mark, id: 'w-2', item: 'cleared-hook', what: 'price', value: null });
     t.inventory_lines.push({ id: 'line-2', campaign_id: campaignId, actor_id: null, name: 'Coat of the Fen', qty: 1, source_pack_id: 'p-other', source_entry_id: 'fen-coat', base_armour_id: 'waxed-coat' });
     t.character_lights.push({ ...row, id: 'g-1', actor_id: 'a-pell', type_id: 'reed-glow', fuel_item: 'eel-oil', spell_id: 'fen-light', out_at: null }, { ...row, id: 'g-2', actor_id: 'a-tam', type_id: 'spent-glow', fuel_item: null, out_at: 600 });
     t.camps.push(
@@ -181,8 +184,8 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
       { ...row, id: 'o-3', pack_id: 'p-other', entry_id: 'other-mentor' },
     );
     t.actors.push({ id: 'a-pell', campaign_id: campaignId, name: 'Pell', classes: [], race_ref: null, spell_book: [], fields: {}, creation: { spellList: 'reed-list' }, weapon_skills: [{ itemId: 'eel-spear' }, { itemId: 'typed-club', other: true }] });
-    const stays = ['item/known-ring', 'item/new-stock', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-bells', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
-    const goes = ['item/old-stock', 'item/typed-club', 'lightType/spent-glow', 'lightType/old-fire', 'table/loose-pin', 'npc/gone-mentor', 'npc/other-mentor'];
+    const stays = ['item/known-ring', 'item/new-stock', 'item/added-hook', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-bells', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
+    const goes = ['item/old-stock', 'item/cleared-hook','item/typed-club', 'lightType/spent-glow', 'lightType/old-fire', 'table/loose-pin', 'npc/gone-mentor', 'npc/other-mentor'];
     for (const key of [...stays, ...goes]) {
       const [kind, id] = key.split('/');
       t.library_entries.push({ id: `e-${key}`, pack_id: PACK, kind, pack_entry_id: id, name: id, data: { id } });
@@ -191,7 +194,7 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
   });
 
   // Purpose: a row that can't be read may name anything, so nothing is answered and the save stops.
-  it.each(['known_items', 'shop_stock', 'character_lights', 'camps', 'reminders', 'table_pins', 'mentors'] as const)("answers nothing when %s can't be read", async (table) => {
+  it.each(['known_items', 'shop_stock', 'town_shop_marks', 'character_lights', 'camps', 'reminders', 'table_pins', 'mentors'] as const)("answers nothing when %s can't be read", async (table) => {
     db.failTable(table, 'The connection dropped.');
     expect(await keptOf()).toBeNull();
   });

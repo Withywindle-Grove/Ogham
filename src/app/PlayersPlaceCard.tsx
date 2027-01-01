@@ -10,14 +10,18 @@
 // Hidden means hidden: every word here comes from the players' reads (place_card_for_players, scene_place_rows,
 // visited_place_names, knowledge_for_players, place_rules_for_players), which send only what this group may read.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Db } from '../core/supabase.ts';
 import { loadShownBookRows, type ShownBookPlace, type ShownBookRow } from '../modules/expedition/bookRowShows.ts';
 import { loadVisitedPlaces, type VisitedPlace } from '../modules/expedition/exploration.ts';
 import { loadPlayersKnowledge, loadPlayersPlaceCards, type KnownPlace, type PlayersPlaceCard as CardRead, type SharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
-import { blocksUnderName, type PlayersRule } from '../modules/expedition/placeRules.ts';
+import { bookRowName } from '../modules/expedition/bookCard.ts';
+import { playersTilesOf } from '../modules/expedition/bookTiles.ts';
+import { blocksUnderName, sameName, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { knowledgeAt, playersBookOf, visitedTreeOf } from '../modules/expedition/playersBook.ts';
 import { PlayersBookRows } from '../ui/BookRows.tsx';
+import { BookTile, BookTileList } from '../ui/BookTile.tsx';
 import { HeadedPiece } from '../ui/HeadedPiece.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -25,6 +29,7 @@ import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { PictureFailed, PlacePicture, usePlacePicture } from './PlaceCard.tsx';
 import { SectionWords } from './PlaceFacts.tsx';
 import { PlayersTile, SomewhereNew } from './PlayersScenePage.tsx';
+import { useOpenTiles } from './openTiles.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
 import './PlayersPlaceCard.css';
@@ -44,9 +49,17 @@ export interface PlayersPlaceCardProps {
   picture?: { db: Db; campaignId: string; assetId: string } | null;
   /** What follows the words of the group's own place: a town's places. */
   children?: ReactNode;
+  /**
+   * The card of a town's page (#2248; PlayersTownPage.tsx): the boxes and the rules stand as full tiles in `slot`, open or
+   * minimized as `userId` left them in this campaign (twn-7). `mark` stands over the trail ("Offline").
+   */
+  town?: { slot: Element | null; userId: string; campaignId: string; mark?: ReactNode } | null;
 }
 
-export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, picture = null, children = null }: PlayersPlaceCardProps) {
+/** The rule's words under a head that has its name. */
+const RuleWords = ({ rule }: { rule: PlayersRule }) => (rule.blocks.length > 0 ? <RuleText blocks={blocksUnderName(rule.name, rule.blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>);
+
+export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, picture = null, children = null, town = null }: PlayersPlaceCardProps) {
   const tree = visitedTreeOf(visited);
   const current = here && tree.placeOf(here.placeId);
   // The place whose Areas or Locations are open, by its id in the tree: they stay open, and true, when the group moves.
@@ -64,12 +77,20 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
   const { here: shared, elsewhere } = knowledgeAt(reading ? [] : knowledge, [here?.name ?? '', ...up.map((p) => p.name)]);
   const rows = bookRows.find((p) => p.placeId === placeId)?.rows ?? NO_ROWS;
   const book = useMemo(() => playersBookOf(rows), [rows]);
+  const inTown = town !== null;
+  const { card, tiles } = useMemo(() => (inTown ? playersTilesOf(book.card, (at) => book.sparks.has(at)) : { card: book.card, tiles: [] }), [inTown, book]);
+  // A rule that a shown box says already stands once.
+  const ruleTiles = inTown && !reading ? rules.filter((rule) => !tiles.some(({ row }) => sameName(bookRowName(row), rule.name))) : [];
+  const count = tiles.length + ruleTiles.length;
+  const fold = useOpenTiles(town?.userId ?? '', `${town?.campaignId ?? ''}/${placeId}`, count);
+  const foldOf = (key: string) => (count === 1 ? { open: true } : { open: fold.open(key), onToggle: () => fold.toggle(key) });
   // A failed picture leaves its square out and says so under the head, with Try again (52-3, l5-5).
   const drawn = usePlacePicture(picture);
 
   // ST5 (spd-4): what is shown while the card shows arrives with the reveal glow; a move to another place is a new card.
   const ruleId = (rule: PlayersRule) => `rule:${rule.placeName}:${rule.name}`;
   const glowing = useRevealGlow([...rows.map((r) => r.showId), ...knowledge.map((k) => k.id), ...rules.map(ruleId)], placeId);
+  const glowOf = (at: number) => withRevealGlow('', !!book.showIds[at]?.some((id) => glowing.has(id)));
   const sections = (list: readonly SharedKnowledge[]) =>
     list.map(({ id, section }) => (
       <HeadedPiece key={id} heading={section.heading || 'Knowledge'} className={withRevealGlow('', glowing.has(id)).trim()}>
@@ -97,7 +118,8 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
   };
   return (
     <PlayersTile className="players-place__tile">
-      <section className="players-page__card players-place" aria-label={reading ? `Reading again: ${name}` : `Where you are: ${name}`}>
+      <section className={`players-page__card players-place${inTown ? ' tile-surface' : ''}`} aria-label={reading ? `Reading again: ${name}` : `Where you are: ${name}`}>
+        {town?.mark}
         {reading && <ReadAheadBar partyAt={here.name} onBack={() => setAgain(null)} />}
         <PlaceTrail up={[...up].reverse()} onOpen={(at) => setFinding(at.entryId)} />
         <div className="players-place__head">
@@ -109,19 +131,41 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
           )}
         </div>
         {picture && !reading && drawn.link === 'failed' && <PictureFailed onRetry={drawn.retry} />}
-        {rows.length > 0 && <PlayersBookRows card={book.card} rowClass={(at) => withRevealGlow('', !!book.showIds[at]?.some((id) => glowing.has(id)))} spark={(at) => book.sparks.has(at)} />}
+        {(card.parts.length > 0 || card.sections.length > 0) && <PlayersBookRows card={card} rowClass={glowOf} spark={(at) => book.sparks.has(at)} />}
         {!reading && (
           <>
             {sections(shared)}
-            {rules.map((rule, i) => (
-              <HeadedPiece key={i} heading={rule.name} className={withRevealGlow('', glowing.has(ruleId(rule))).trim()}>
-                {rule.blocks.length > 0 ? <RuleText blocks={blocksUnderName(rule.name, rule.blocks)} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
-              </HeadedPiece>
-            ))}
+            {!town &&
+              rules.map((rule, i) => (
+                <HeadedPiece key={i} heading={rule.name} className={withRevealGlow('', glowing.has(ruleId(rule))).trim()}>
+                  <RuleWords rule={rule} />
+                </HeadedPiece>
+              ))}
             {others}
             {children}
           </>
         )}
+        {town?.slot &&
+          createPortal(
+            <BookTileList>
+              {tiles.map((part) => {
+                const key = `show:${book.showIds[part.at]?.[0] ?? part.at}`;
+                const { block } = part.row;
+                const nameOnly = block.kind === 'box' && block.blocks.length === 0;
+                return (
+                  <BookTile key={key} title={bookRowName(part.row)} className={glowOf(part.at)} {...(nameOnly ? { open: true } : foldOf(key))}>
+                    {!nameOnly && <PlayersBookRows card={{ pictures: [], parts: [part], sections: [], sources: [] }} rowClass={() => ''} spark={() => false} inTile />}
+                  </BookTile>
+                );
+              })}
+              {ruleTiles.map((rule) => (
+                <BookTile key={ruleId(rule)} title={rule.name} className={withRevealGlow('', glowing.has(ruleId(rule)))} {...foldOf(ruleId(rule))}>
+                  <RuleWords rule={rule} />
+                </BookTile>
+              ))}
+            </BookTileList>,
+            town.slot,
+          )}
         {finding && <PlacesSheet of={finding} places={tree.places} partyAt={current} readable={(p) => tree.placeIdOf(p) !== null} onRead={read} onClose={() => setFinding(null)} />}
       </section>
     </PlayersTile>

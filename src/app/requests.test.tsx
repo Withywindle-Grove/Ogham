@@ -13,6 +13,7 @@ import { openTab } from '../testing/playerTabs.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
+import { endAtSettlement, openEndCard } from '../testing/endExpedition.ts';
 import { askEscapeRolls } from '../testing/askEscapeRolls.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -350,15 +351,16 @@ describe('Leaving a dungeon', () => {
     expect(await within(ashs).findByText('Rolled 12 −1 (1 level below the first) = 11')).toBeTruthy();
   });
 
-  // Purpose (pts-21, #1669): End expedition with the leaving rule on ends at once: no sheet asks for escape rolls first.
-  it('End expedition with the rule on ends at once', async () => {
+  // Purpose (pts-21, #1669): End expedition with the leaving rule on asks for no escape rolls first, only where the party is (#2251).
+  it('End expedition with the rule on asks for no escape rolls', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     await startExpedition(t.gm, t.campaign);
     const user = await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await menuItem(user, 'End expedition');
-    expect(await screen.findByText('Expedition ended')).toBeTruthy();
+    await endAtSettlement(user);
+    expect(await openEndCard(user)).toBeTruthy();
     expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
     expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull();
   });

@@ -129,6 +129,15 @@ export function packReferences(file: unknown): PackReference[] {
       const item = stockItemOf(line);
       if (item) push({ part: 'shops', id: label(shop) }, `shops: "${label(shop)}": stock line ${i + 1}`, 'item', item.id, ['shops', s, 'stock', i, item.field], item.pack ? { pack: item.pack } : {});
     }
+  // A merchant's trades and service lines name items as a stock line does (#2242).
+  for (const [shop, s] of objects(file.shops)) {
+    const line = (at: string, entry: Record<string, unknown>, path: Path) => {
+      const item = stockItemOf(entry);
+      if (item) push({ part: 'shops', id: label(shop) }, `shops: "${label(shop)}": ${at}`, 'item', item.id, ['shops', s, ...path, item.field], item.pack ? { pack: item.pack } : {});
+    };
+    for (const [trade, t] of objects(shop.trades)) for (const [good, g] of objects(trade.goods)) line(`trade "${label(trade)}", goods line ${g + 1}`, good, ['trades', t, 'goods', g]);
+    for (const [service, v] of objects(shop.services)) line(`service "${label(service)}"`, service, ['services', v]);
+  }
   for (const [list, l] of objects(file.spellLists))
     for (const [level, v] of objects(list.levels))
       for (const [id, j] of texts(level.spells))

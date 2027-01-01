@@ -13,7 +13,8 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart, openDepart, startSheet, timeOption } from './depart.ts';
+import { departStart, openDepart, startSheet } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -35,9 +36,8 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: 'Start session' }).click();
         await openDepart(page);
         await departStart(page);
-        await timeOption(page, 'End expedition');
-        await page.getByRole('button', { name: 'Full rest' }).click();
-        const card = page.getByRole('region', { name: 'Expedition ended' });
+        const card = await endExpeditionAway(page);
+        await card.getByRole('button', { name: 'Full rest' }).click();
         await expect(card.getByText('Rest and day abilities are back.', { exact: false })).toBeVisible();
         const rows = card.locator('.end-card__who');
         const ash = rows.filter({ hasText: /^Ash/ });

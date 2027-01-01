@@ -45,11 +45,13 @@ const untouched = new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined 
 
 const tag = (name: string) => ({ name, note: null, budget: null, warn: null, icon: null });
 const known = { wet: tag('Wet'), fog: tag('Fog'), mired: tag('Mired') };
-const now: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: known };
+const now: WeatherNow = { period: 0, startsAt: 0, from: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: known };
 const view = (kind: 'due' | 'in' | 'waiting' | 'unset',extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
   kind,
   campaignId: 'c',
   expeditionId: 'x',
+  enters: true,
+  asks: true,
   now,
   rolledBy: 'players',
   weather: null,

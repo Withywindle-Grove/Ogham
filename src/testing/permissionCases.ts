@@ -57,6 +57,22 @@ import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
+import { changeCoins, setChangeFee, type CoinsToChange } from '../modules/requests/moneyChanger.ts';
+import { askCoins, cancelCoins, giveCoins, storeCoins, takeCoins, type CoinsToAsk, type StoredRequestRef } from '../modules/requests/storedCoins.ts';
+import { buyAtInn, leaveRoom, shareRoom, takeRoom, type InnAsk } from '../modules/requests/townInn.ts';
+import { payDay, pickLifestyle } from '../modules/requests/townLifestyle.ts';
+import { healInTown, prepareInTown } from '../modules/requests/townHeal.ts';
+import { endRest, restHere, setRestEnd } from '../modules/requests/townRest.ts';
+import { answerLeaving, type LeavingAnswer } from '../modules/requests/townLeaving.ts';
+import { giveUpRoom, payNight } from '../modules/requests/townNights.ts';
+import { setDawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import { payForService } from '../modules/requests/townServices.ts';
+import { collectLeftItem, leaveItem, refuseLeftItem, setReady, type LeaveAsk, type LeftRef } from '../modules/requests/townLeftItems.ts';
+import { answerShopAsk, askInShop, dropShopAsk, orderShopAsk, type ShopAsking, type ShopAskRef } from '../modules/requests/townOrders.ts';
+import { answerSale, askSale, dropSale, sellInShop, type OfferedSale, type Sale } from '../modules/requests/townSell.ts';
+import { answerServiceAsk, askForService, dropServiceAsk, type ServiceAsking } from '../modules/requests/townServiceAsks.ts';
+import { buyInShop, type AskPurchase, type Purchase } from '../modules/requests/townShopBuy.ts';
+import { addShopItem, setShopBuying, setShopPrice, setShopStock, showShopMake, type TownShopRef } from '../modules/requests/townShops.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, takeBackItem, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
@@ -75,7 +91,9 @@ import {
   advanceTime,
   advanceTimeBy,
   endExpedition,
+  endExpeditionAt,
   endDowntime,
+  fastTravel,
   nextPartOfDay,
   startDowntime,
   endSession,
@@ -120,6 +138,8 @@ const weatherEntry = (w: { campaignId: string; expeditionId: string; tableId: st
   rolledBy,
 });
 import { chooseGroup, joinUp } from '../modules/expedition/groupPlay.ts';
+import { moveInTown } from '../modules/expedition/townWhere.ts';
+import { addArrivalPicture, arrivalNotNow, type ArrivalRef } from '../modules/expedition/townArrival.ts';
 import {
   applyMarchingPreset,
   deleteMarchingPreset,
@@ -150,6 +170,7 @@ import { disarmTrap, rearmTrap, springTrap } from '../modules/expedition/trapSta
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { sendDoors, sendDoorsOfLevels } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
+import { showTownKey } from '../modules/expedition/townNames.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
@@ -283,10 +304,54 @@ export interface CaseWorld {
   freshSceneVote(over: boolean): Promise<SceneVoteRef>;
   /** A fresh caller's campaign (its id) whose GM's timer is this: none, running or paused (M9 of the Scene build, #1666). */
   freshTimer(state: 'none' | 'running' | 'paused'): Promise<string>;
+  /** Marl's forge in a town of a fresh campaign (#2257): a knife in a plain make, in the trade "blades"; its pack has a rope too. */
+  freshTownShop(): Promise<TownShopRef>;
   /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
   /** Player A's request to play another of their characters, waiting, in a fresh campaign on an expedition (PM4 of the Player tab, #1827). */
   freshCharacterSwitch(): Promise<CharacterSwitch>;
+  /** A fresh campaign between expeditions in a town (#2245), Player A's Wren and Player B's Ash in it; players can name its place "yard". */
+  freshInTown(): Promise<{ campaignId: string; wren: CharacterRef; ash: CharacterRef }>;
+  /** The party of a fresh campaign just arrived in a town with art (#2252), and a copy of the art made for players. */
+  freshArrival(): Promise<ArrivalRef & { copyId: string }>;
+  /** A town like it with a general shop (#2259), and its feather, which costs nothing, for Wren or for Ash to buy. */
+  freshShopPurchase(buyer: 'wren' | 'ash'): Promise<Purchase>;
+  /** That feather, out of stock there, for Wren's or Ash's player to ask for (#2261). */
+  freshShopAsking(of: 'wren' | 'ash'): Promise<ShopAsking>;
+  /** It is asked for; `offered`: the GM answered that it is ready now, for nothing (#2261). */
+  freshShopAsk(of: 'wren' | 'ash', offered: boolean): Promise<ShopAskRef & { actorId: string }>;
+  /** A cup of Wren's or Ash's in that town, to sell at the general shop for 2 herons; not `priced`: the shop has no price for it (#2263). */
+  freshSale(of: 'wren' | 'ash', priced: boolean): Promise<Sale>;
+  /** That cup, offered to the shop by its player; `offered`: the GM answered with a heron (#2263). */
+  freshSaleAsk(of: 'wren' | 'ash', offered: boolean): Promise<ShopAskRef & { actorId: string }>;
+  /** A town like it with a common service of no one price, which Wren's or Ash's player can ask for (#2680). */
+  freshServiceAsking(of: 'wren' | 'ash'): Promise<ServiceAsking>;
+  /** It is asked for; `offered`: the GM answered that it is free (#2680). */
+  freshServiceAsk(of: 'wren' | 'ash', offered: boolean): Promise<ShopAskRef & { actorId: string }>;
+  /** A town like it with a money changer (#2266), and ten bits of Wren's or Ash's to change into a heron. */
+  freshCoinChange(of: 'wren' | 'ash'): Promise<{ town: TownShopRef; change: CoinsToChange }>;
+  /** That town, whose money changer stores coins too (#2268), and ten bits that Wren or Ash has there and in the purse; `fee`: one bit is due on them. */
+  freshStoredCoins(of: 'wren' | 'ash', fee: boolean): Promise<CoinsToAsk>;
+  /** The same, with a request for those ten that waits for the GM; its fee is one bit. */
+  freshStoredRequest(of: 'wren' | 'ash'): Promise<StoredRequestRef>;
+  /** A town like it after the expedition, where both stand in an inn (#2269), and a room, its stew, the town's teller (#2264), or a page mended (#2265), which cost nothing. */
+  freshAtInn(buyer: 'wren' | 'ash', row: 'bunk' | 'stew' | 'teller' | 'mend'): Promise<InnAsk>;
+  /** That bunk for two, which one of them took and pays for (#2270); the other shares it, or could. */
+  freshSharedRoom(payer: 'wren' | 'ash', shared: boolean): Promise<{ payer: InnAsk['buyer']; sharer: InnAsk['buyer']; roomId: string }>;
+  /** That bunk again, with a night of it due (#2271), which costs nothing. */
+  freshDueNight(payer: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'> & { roomId: string }>;
+  /** A character in a town whose setting has the way of living 'modest', with a day of it due (#2275). */
+  freshDueDay(who: 'wren' | 'ash'): Promise<Pick<InnAsk, 'buyer' | 'price'>>;
+  /** A character in the middle of a full day of rest in that town (#2273). */
+  freshRest(who: 'wren' | 'ash'): Promise<{ campaignId: string; restId: string }>;
+  /** A character with a wound in that town, after a night that heals 1 (#2274). */
+  freshWaking(who: 'wren' | 'ash'): Promise<{ guest: InnAsk['buyer']; gainId: string }>;
+  /** That bunk again, whose payer left the town, with its question open (#2272): given up, it costs nothing. */
+  freshRoomLeft(payer: 'wren' | 'ash'): Promise<LeavingAnswer>;
+  /** A torn map of Wren's or Ash's to leave at that inn, for a page mended (#2265). */
+  freshItemToLeave(of: 'wren' | 'ash'): Promise<LeaveAsk>;
+  /** That map, left there and ready (#2265). */
+  freshLeftItem(of: 'wren' | 'ash'): Promise<LeftRef>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -612,6 +677,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
   return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
 
+/** A move of these characters to the one place of the town that players can name (#2245). */
+const moveToYard = (town: Awaited<ReturnType<CaseWorld['freshInTown']>>, who: ('wren' | 'ash')[]) => ({ campaignId: town.campaignId, who: who.map((name) => town[name]), to: 'yard' });
+
 /** Player A's request to switch characters, waiting for the GM (#1827). */
 const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
 
@@ -629,6 +697,11 @@ const carrierOf = (character: CharacterRef): CarrierRef => ({
   ownerUserId: character.ownerUserId,
   archived: character.archived,
 });
+
+/** The sale of a cup at the heron that the GM named (#2263). */
+const soldFrom = (ask: ShopAskRef & { actorId: string }): OfferedSale => ({ ask: ask.id, seller: { id: ask.actorId, campaignId: ask.campaignId, ownerUserId: ask.ownerUserId }, price: { heron: 1 } });
+/** The purchase of what a shop offered, for nothing (#2261). */
+const boughtFrom = (ask: ShopAskRef & { actorId: string }): AskPurchase => ({ ask: ask.id, buyer: { id: ask.actorId, campaignId: ask.campaignId, ownerUserId: ask.ownerUserId }, price: { heron: 0 } });
 
 /** Marks an allowed case whose target has nothing to change, e.g. removing a portrait from a character without one. */
 function quiet(c: PermissionCase): PermissionCase {
@@ -1126,6 +1199,11 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, expedition: await w.freshExpedition(campaignId) };
   }, true),
   rule("a player can't end the expedition", 'playerB', endExpedition, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId) }), false),
+  rule('the GM can end the expedition at a place', 'gm', endExpeditionAt, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, expedition: await w.freshExpedition(campaignId), place: 'Reed Cross', transitSeconds: 86_400 };
+  }, true),
+  rule("a player can't end the expedition at a place", 'playerB', endExpeditionAt, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), place: 'Reed Cross', transitSeconds: 0 }), false),
   // Start and End downtime (M5b step 6a; ST10, ST11 as split by dt-2): the GM's.
   rule('the GM can start downtime', 'gm', startDowntime, async (w) => ({ campaignId: await w.freshTownCampaign(), refills: {} }), true),
   rule("a player can't start downtime", 'playerA', startDowntime, (w) => ({ campaignId: w.campaignId, refills: {} }), false),
@@ -1557,6 +1635,19 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't move another player's character", 'playerA', chooseGroup, async (w) => ({ character: w.ash, group: null }), false),
   rule("an outsider can't move a character", 'outsider', chooseGroup, async (w) => ({ character: w.wren, group: 1 }), false),
   rule("the GM can move anyone's character", 'gm', chooseGroup, async (w) => ({ character: w.ash, group: await w.party('split') }), true),
+  // Move on in a town (#2245, TWN2): a player moves their own characters, the GM anyone's.
+  rule('a player can move their own character in a town', 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren']), true),
+  rule("a player can't move another player's character in a town", 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['ash']), false),
+  rule("a player can't move another player's character with their own", 'playerA', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), false),
+  rule("an outsider can't move a character in a town", 'outsider', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren']), false),
+  rule("the GM can move everyone's characters in a town", 'gm', moveInTown, async (w) => moveToYard(await w.freshInTown(), ['wren', 'ash']), true),
+  // The arrival in a town (#2252, TWN6): the GM alone answers it for the table, and shows players the town's art.
+  rule('the GM can say Not now to an arrival', 'gm', arrivalNotNow, (w) => w.freshArrival(), true),
+  rule("a player can't say Not now to an arrival", 'playerA', arrivalNotNow, (w) => w.freshArrival(), false),
+  rule("an outsider can't say Not now to an arrival", 'outsider', arrivalNotNow, (w) => w.freshArrival(), false),
+  rule('the GM can give an arrival its picture', 'gm', addArrivalPicture, (w) => w.freshArrival(), true),
+  rule("a player can't give an arrival its picture", 'playerA', addArrivalPicture, (w) => w.freshArrival(), false),
+  rule("an outsider can't give an arrival its picture", 'outsider', addArrivalPicture, (w) => w.freshArrival(), false),
   rule("an outsider can't join up the groups", 'outsider', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), false),
   rule('a player can join up the groups while they are together', 'playerB', joinUp, async (w) => ({ campaignId: w.campaignId, together: true, from: await w.party('split'), into: 1 }), true),
   rule('the GM can join up the groups', 'gm', joinUp, async (w) => ({ campaignId: w.campaignId, together: false, from: await w.party('split'), into: 1 }), true),
@@ -1810,6 +1901,19 @@ export const permissionCases: PermissionCase[] = [
     const { campaignId, placeId } = await w.freshIdlePlace();
     return { campaignId, mode: 'dungeon', placeId };
   }, true),
+  // Fast travel (#2255): a start, so the GM's.
+  rule('the GM can travel fast to a place', 'gm', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 3600 };
+  }, true),
+  rule("a player can't travel fast to a place", 'playerA', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 3600 };
+  }, false),
+  rule("an outsider can't travel fast to a place", 'outsider', fastTravel, async (w) => {
+    const { campaignId, placeId } = await w.freshIdlePlace();
+    return { campaignId, mode: 'wilderness', placeId, travelSeconds: 0 };
+  }, false),
   rule('the GM can move a group to a place picked by id (Where now?)', 'gm', setPlace, async (w) => {
     const row = await w.freshPlace();
     return { campaignId: w.campaignId, group: 1, name: '', placeId: row.placeId };
@@ -1985,6 +2089,207 @@ export const permissionCases: PermissionCase[] = [
   // Nothing to put back on "?" in a fresh shop: allowed, and no line written.
   quiet(rule("the GM can reset a shop's stock", 'gm', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), true)),
   rule("a player can't reset a shop's stock", 'playerA', resetStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', day: 1, itemIds: ['perm-rope'] }), false),
+  // A purchase in a town's shop (#2259): a player for their own character, the GM for anyone's.
+  rule('a player can buy a thing in a shop for their own character', 'playerA', buyInShop, (w) => w.freshShopPurchase('wren'), true),
+  rule("a player can't buy a thing for another player's character", 'playerA', buyInShop, (w) => w.freshShopPurchase('ash'), false),
+  rule("an outsider can't buy a thing for a character", 'outsider', buyInShop, (w) => w.freshShopPurchase('wren'), false),
+  rule("the GM can buy a thing for a player's character", 'gm', buyInShop, (w) => w.freshShopPurchase('ash'), true),
+  // A thing asked for at a shop (#2261): the character's player alone asks, the GM alone answers, and both order, leave and buy.
+  rule('a player can ask a shop for a thing for their own character', 'playerA', askInShop, (w) => w.freshShopAsking('wren'), true),
+  rule("a player can't ask a shop for a thing for another player's character", 'playerA', askInShop, (w) => w.freshShopAsking('ash'), false),
+  rule("an outsider can't ask a shop for a thing", 'outsider', askInShop, (w) => w.freshShopAsking('wren'), false),
+  rule("the GM can't ask a shop for a thing for a player's character", 'gm', askInShop, (w) => w.freshShopAsking('wren'), false),
+  // In their own words (#2262).
+  ...([
+    ['a player can ask a shop in their own words for their own character', 'playerA', 'wren', true],
+    ["a player can't ask a shop in words for another player's character", 'playerA', 'ash', false],
+    ["an outsider can't ask a shop in words", 'outsider', 'wren', false],
+    ["the GM can't ask a shop in words for a player's character", 'gm', 'wren', false],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, askInShop, async (w) => {
+      const { buyer, key } = await w.freshShopAsking(of);
+      return { buyer, key, words: 'A key for an old lock' };
+    }, may),
+  ),
+  rule('the GM can answer what a player asked a shop for', 'gm', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: { price: { heron: 0 }, days: 3 } }), true),
+  rule("a player can't answer what they asked a shop for", 'playerA', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: { price: { heron: 0 }, days: 0 } }), false),
+  rule("an outsider can't answer what a player asked a shop for", 'outsider', answerShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false), answer: null }), false),
+  rule('a player can order what a shop offered their own character', 'playerA', orderShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', true) }), true),
+  rule("a player can't order what a shop offered another player's character", 'playerA', orderShopAsk, async (w) => ({ ask: await w.freshShopAsk('ash', true) }), false),
+  rule("an outsider can't order what a shop offered", 'outsider', orderShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', true) }), false),
+  rule("the GM can order what a shop offered a player's character", 'gm', orderShopAsk, async (w) => ({ ask: await w.freshShopAsk('ash', true) }), true),
+  rule('a player can leave what a shop offered their own character', 'playerA', dropShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', true) }), true),
+  rule("a player can't take back what another player asked a shop for", 'playerA', dropShopAsk, async (w) => ({ ask: await w.freshShopAsk('ash', false) }), false),
+  rule("an outsider can't take back what a player asked a shop for", 'outsider', dropShopAsk, async (w) => ({ ask: await w.freshShopAsk('wren', false) }), false),
+  rule("the GM can leave what a shop offered a player's character", 'gm', dropShopAsk, async (w) => ({ ask: await w.freshShopAsk('ash', true) }), true),
+  rule('a player can buy what a shop offered their own character', 'playerA', buyInShop, async (w) => boughtFrom(await w.freshShopAsk('wren', true)), true),
+  rule("a player can't buy what a shop offered another player's character", 'playerA', buyInShop, async (w) => boughtFrom(await w.freshShopAsk('ash', true)), false),
+  // A thing sold at a shop (#2263): the character's player and the GM sell, take the GM's price and let go; the player alone
+  // asks, and the GM alone answers.
+  ...([
+    ['a player can', 'their own character', 'playerA', 'wren', true],
+    ["a player can't", "another player's character", 'playerA', 'ash', false],
+    ["an outsider can't", "a player's character", 'outsider', 'wren', false],
+    ['the GM can', "a player's character", 'gm', 'ash', true],
+  ] as const).flatMap(([may, whose, who, of, allowed]) => [
+    rule(`${may} sell a thing of ${whose} at a shop`, who, sellInShop, (w) => w.freshSale(of, true), allowed),
+    rule(`${may} sell a thing of ${whose} at the price that the GM named`, who, sellInShop, async (w) => soldFrom(await w.freshSaleAsk(of, true)), allowed),
+    rule(`${may} keep a thing of ${whose} that a shop would buy`, who, dropSale, async (w) => ({ ask: await w.freshSaleAsk(of, true) }), allowed),
+  ]),
+  rule('a player can ask a shop to buy a thing of their own character', 'playerA', askSale, (w) => w.freshSale('wren', false), true),
+  rule("a player can't ask a shop to buy a thing of another player's character", 'playerA', askSale, (w) => w.freshSale('ash', false), false),
+  rule("an outsider can't ask a shop to buy a player's thing", 'outsider', askSale, (w) => w.freshSale('wren', false), false),
+  rule("the GM can't ask a shop to buy a thing for a player's character", 'gm', askSale, (w) => w.freshSale('wren', false), false),
+  rule('the GM can name a price for what a player offers a shop', 'gm', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: { heron: 1 } }), true),
+  rule("a player can't name a price for what they offer a shop", 'playerA', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: { heron: 9 } }), false),
+  rule("an outsider can't answer what a player offers a shop", 'outsider', answerSale, async (w) => ({ ask: await w.freshSaleAsk('wren', false), price: null }), false),
+  // A service that a player asks for (#2680): the character's player alone asks, and the GM alone answers; both pay and let go.
+  ...([
+    ['a player can', 'their own character', 'playerA', 'wren', true],
+    ["a player can't", "another player's character", 'playerA', 'ash', false],
+    ["an outsider can't", "a player's character", 'outsider', 'wren', false],
+    ['the GM can', "a player's character", 'gm', 'ash', true],
+  ] as const).flatMap(([may, whose, who, of, allowed]) => [
+    rule(`${may} pay for a service that ${whose} asked for`, who, payForService, async (w) => boughtFrom(await w.freshServiceAsk(of, true)), allowed),
+    rule(`${may} leave the answer for a service that ${whose} asked for`, who, dropServiceAsk, async (w) => ({ ask: await w.freshServiceAsk(of, true) }), allowed),
+  ]),
+  rule('a player can ask for a service for their own character', 'playerA', askForService, (w) => w.freshServiceAsking('wren'), true),
+  rule("a player can't ask for a service for another player's character", 'playerA', askForService, (w) => w.freshServiceAsking('ash'), false),
+  rule("an outsider can't ask for a service for a player's character", 'outsider', askForService, (w) => w.freshServiceAsking('wren'), false),
+  rule("the GM can't ask for a service for a player's character", 'gm', askForService, (w) => w.freshServiceAsking('ash'), false),
+  rule('the GM can name a price for a service that a player asks for', 'gm', answerServiceAsk, async (w) => ({ ask: await w.freshServiceAsk('wren', false), price: { heron: 1 } }), true),
+  rule("a player can't name a price for the service that they ask for", 'playerA', answerServiceAsk, async (w) => ({ ask: await w.freshServiceAsk('wren', false), price: { heron: 0 } }), false),
+  rule("an outsider can't answer for a service that a player asks for", 'outsider', answerServiceAsk, async (w) => ({ ask: await w.freshServiceAsk('wren', false), price: null }), false),
+  // A change of coins in a town (#2266): as a purchase; its fee is the GM's to set.
+  rule("a player can change their own character's coins", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, true),
+  rule("a player can't change the coins of another player's character", 'playerA', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, false),
+  rule("an outsider can't change a character's coins", 'outsider', changeCoins, async (w) => (await w.freshCoinChange('wren')).change, false),
+  rule("the GM can change the coins of a player's character", 'gm', changeCoins, async (w) => (await w.freshCoinChange('ash')).change, true),
+  // Coins stored in a town (#2268): a player their own character's, the GM anyone's; only the GM confirms a request.
+  ...([
+    ["a player can %s their own character's", 'playerA', 'wren', true],
+    ["a player can't %s another player's character's", 'playerA', 'ash', false],
+    ["an outsider can't %s a character's", 'outsider', 'wren', false],
+    ["the GM can %s a player's character's", 'gm', 'ash', true],
+  ] as const).flatMap(([says, who, of, may]) => [
+    rule(`${says.replace('%s', 'store')} coins`, who, storeCoins, (w) => w.freshStoredCoins(of, false), may),
+    rule(`${says.replace('%s', 'take out')} stored coins`, who, takeCoins, (w) => w.freshStoredCoins(of, false), may),
+    rule(`${says.replace('%s', 'ask for')} stored coins`, who, askCoins, (w) => w.freshStoredCoins(of, true), may),
+    rule(`${says.replace('%s', 'cancel')} request for stored coins`, who, cancelCoins, async (w) => ({ request: await w.freshStoredRequest(of) }), may),
+  ]),
+  ...([
+    ["a player can't confirm their own character's request for stored coins", 'playerA', false],
+    ["an outsider can't confirm a character's request for stored coins", 'outsider', false],
+    ["the GM can confirm a player's character's request for stored coins", 'gm', true],
+  ] as const).map(([says, who, may]) => rule(says, who, giveCoins, async (w) => ({ request: await w.freshStoredRequest('wren'), seen: { bit: 1 }, fee: { bit: 1 } }), may)),
+  rule('the GM can set the fee of a money changer', 'gm', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), true),
+  rule("a player can't set the fee of a money changer", 'playerA', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
+  rule("an outsider can't set the fee of a money changer", 'outsider', setChangeFee, async (w) => ({ ...(await w.freshCoinChange('wren')).town, fee: 5 }), false),
+  // A room and a meal at an inn of a town (#2269): a player for their own character, the GM for anyone's.
+  rule('a player can take a room for their own character', 'playerA', takeRoom, async (w) => ({ ...(await w.freshAtInn('wren', 'bunk')), pay: 'byDay' as const }), true),
+  rule("a player can't take a room for another player's character", 'playerA', takeRoom, async (w) => ({ ...(await w.freshAtInn('ash', 'bunk')), pay: 'byDay' as const }), false),
+  rule("an outsider can't take a room for a character", 'outsider', takeRoom, async (w) => ({ ...(await w.freshAtInn('wren', 'bunk')), pay: 'byDay' as const }), false),
+  rule("the GM can take a room for a player's character", 'gm', takeRoom, async (w) => ({ ...(await w.freshAtInn('ash', 'bunk')), pay: 'byDay' as const }), true),
+  // The stew costs nothing: allowed, and no line written.
+  quiet(rule('a player can buy a meal at an inn for their own character', 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), true)),
+  rule("a player can't buy a meal at an inn for another player's character", 'playerA', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), false),
+  rule("an outsider can't buy a meal at an inn for a character", 'outsider', buyAtInn, async (w) => ({ ...(await w.freshAtInn('wren', 'stew')), count: 1 }), false),
+  quiet(rule("the GM can buy a meal at an inn for a player's character", 'gm', buyAtInn, async (w) => ({ ...(await w.freshAtInn('ash', 'stew')), count: 1 }), true)),
+  // Sharing a room (#2270): the one who pays says who, the one who shares may leave, and the GM may do both.
+  ...([
+    ['a player can share the room their own character pays for', 'playerA', 'wren', true],
+    ["a player can't share a room that another player's character pays for", 'playerA', 'ash', false],
+    ["an outsider can't share a character's room", 'outsider', 'wren', false],
+    ["the GM can share the room of a player's character", 'gm', 'ash', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, shareRoom, async (w) => {
+      const { payer, sharer, roomId } = await w.freshSharedRoom(of, false);
+      return { payer, roomId, sharerIds: [sharer.id] };
+    }, may),
+  ),
+  ...([
+    ['a player can take their own character out of a room that another pays for', 'playerA', 'ash', true],
+    ["a player can't make another player's character leave a room, as only its own player or the GM may", 'playerA', 'wren', false],
+    ["an outsider can't make a character leave a shared room", 'outsider', 'ash', false],
+    ["the GM can make a player's character leave a shared room", 'gm', 'wren', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, leaveRoom, async (w) => {
+      const { sharer, roomId } = await w.freshSharedRoom(of, true);
+      return { sharer, roomId };
+    }, may),
+  ),
+  // A night that is due (#2271), as any payment; and the hours of dawn and dusk, the GM's to set.
+  rule('a player can pay the night due for their own character', 'playerA', payNight, (w) => w.freshDueNight('wren'), true),
+  rule("a player can't pay the night due for another player's character", 'playerA', payNight, (w) => w.freshDueNight('ash'), false),
+  rule("an outsider can't pay the night due for a character", 'outsider', payNight, (w) => w.freshDueNight('wren'), false),
+  rule("the GM can pay the night due for a player's character", 'gm', payNight, (w) => w.freshDueNight('ash'), true),
+  ...([
+    ["a player can give up their own character's room with a night not paid", 'playerA', 'wren', true],
+    ["a player can't give up the room of another player's character", 'playerA', 'ash', false],
+    ["an outsider can't give up a character's room", 'outsider', 'wren', false],
+    ["the GM can give up the room of a player's character", 'gm', 'ash', true],
+  ] as const).map(([says, who, of, may]) =>
+    rule(says, who, giveUpRoom, async (w) => {
+      const { buyer: guest, roomId } = await w.freshDueNight(of);
+      return { guest, roomId };
+    }, may),
+  ),
+  // How a character lives, and a day of it that is due (#2275): their player's, and the GM's.
+  ...([
+    ['a player can', 'playerA', 'wren', 'their own character', true],
+    ["a player can't", 'playerA', 'ash', "another player's character", false],
+    ["an outsider can't", 'outsider', 'wren', 'a character', false],
+    ['the GM can', 'gm', 'ash', "a player's character", true],
+  ] as const).flatMap(([may, who, of, whose, allowed]) => [
+    rule(`${may} pick a way of living for ${whose}`, who, pickLifestyle, async (w) => ({ buyer: (await w.freshDueDay(of)).buyer, ref: 'modest' }), allowed),
+    rule(`${may} pay the day of living due for ${whose}`, who, payDay, (w) => w.freshDueDay(of), allowed),
+    // A rest there (#2273) begins as they pay; its end is the GM's.
+    rule(`${may} put ${whose} to rest`, who, restHere, async (w) => ({ guest: (await w.freshSharedRoom(of, false)).payer, kind: 'sleep' as const }), allowed),
+    // What the night gave, and the spells after it (#2274).
+    rule(`${may} heal ${whose} after a night in a town`, who, healInTown, async (w) => {
+      const { guest, gainId } = await w.freshWaking(of);
+      return { guest, rolls: { [gainId]: null } };
+    }, allowed),
+    rule(`${may} prepare the spells of ${whose} after a night in a town`, who, prepareInTown, async (w) => ({ guest: (await w.freshWaking(of)).guest, chosen: [{ spell: 'mire-lamp', level: 1 }], slots: [1] }), allowed),
+    // So is the answer about a room that was left there (#2272).
+    rule(`${may} answer about the room that ${whose} left behind`, who, answerLeaving, (w) => w.freshRoomLeft(of), allowed),
+  ]),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
+    rule(`${may} change when a full day of rest ends`, who, setRestEnd, async (w) => ({ ...(await w.freshRest('wren')), ends: 9 * 24 * 3600 }), who === 'gm'),
+    rule(`${may} end a rest early`, who, endRest, (w) => w.freshRest('wren'), who === 'gm'),
+  ]),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).map(([who, may]) =>
+    rule(`${may} set the hours of dawn and dusk`, who, setDawnAndDusk, async (w) => ({ campaignId: (await w.freshCaller()).caller.campaignId, hours: { dawn: 5 * 3600, dusk: 20 * 3600 } }), who === 'gm'),
+  ),
+  // A service of the town (#2264): as a meal, and it costs nothing here either.
+  quiet(rule('a player can pay for a service for their own character', 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), true)),
+  rule("a player can't pay for a service for another player's character", 'playerA', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), false),
+  rule("an outsider can't pay for a service for a character", 'outsider', payForService, async (w) => ({ ...(await w.freshAtInn('wren', 'teller')), count: 1 }), false),
+  quiet(rule("the GM can pay for a service for a player's character", 'gm', payForService, async (w) => ({ ...(await w.freshAtInn('ash', 'teller')), count: 1 }), true)),
+  // An item left at a service (#2265): its player leaves and collects it, the GM does both for anyone; its days, its answer and Not available are the GM's.
+  rule("a player can leave their own character's item at a service", 'playerA', leaveItem, (w) => w.freshItemToLeave('wren'), true),
+  rule("a player can't leave another player's character's item at a service", 'playerA', leaveItem, (w) => w.freshItemToLeave('ash'), false),
+  rule("an outsider can't leave a character's item at a service", 'outsider', leaveItem, (w) => w.freshItemToLeave('wren'), false),
+  rule("the GM can leave a player's character's item at a service", 'gm', leaveItem, (w) => w.freshItemToLeave('ash'), true),
+  rule("a player can collect their own character's item from a service", 'playerA', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), true),
+  rule("a player can't collect another player's character's item from a service", 'playerA', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('ash') }), false),
+  rule("an outsider can't collect an item from a service", 'outsider', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), false),
+  rule("the GM can collect a player's character's item from a service", 'gm', collectLeftItem, async (w) => ({ item: await w.freshLeftItem('ash') }), true),
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => [
+    rule(`${may} set the days and the answer of an item at a service`, who, setReady, async (w) => ({ item: await w.freshLeftItem('wren'), days: 3, answer: 'It shows the drowned road.' }), who === 'gm'),
+    rule(`${may} give an item back from a service as not available`, who, refuseLeftItem, async (w) => ({ item: await w.freshLeftItem('wren') }), who === 'gm'),
+  ]),
+  // A town's shop (#2257): its stock, its prices, a make's eye, what it buys and an item more are the GM's to set.
+  ...([['gm', 'the GM can'], ['playerA', "a player can't"], ['outsider', "an outsider can't"]] as const).flatMap(([who, may]) => {
+    const knife = { trade: 'blades', make: 'plain', itemId: 'knife' };
+    return [
+      rule(`${may} put an item out of stock at a town's shop`, who, setShopStock, async (w) => ({ ...(await w.freshTownShop()), ...knife, inStock: false }), who === 'gm'),
+      rule(`${may} set a price at a town's shop`, who, setShopPrice, async (w) => ({ ...(await w.freshTownShop()), ...knife, price: { heron: 3 } }), who === 'gm'),
+      rule(`${may} show players a make at a town's shop`, who, showShopMake, async (w) => ({ ...(await w.freshTownShop()), trade: 'blades', make: 'plain', shown: true }), who === 'gm'),
+      rule(`${may} stop a town's shop buying used items`, who, setShopBuying, async (w) => ({ ...(await w.freshTownShop()), set: { buys: false } }), who === 'gm'),
+      rule(`${may} add an item to a town's shop`, who, addShopItem, async (w) => ({ ...(await w.freshTownShop()), trade: 'blades', make: 'plain', add: { itemId: 'rope' } }), who === 'gm'),
+    ];
+  }),
   rule('the GM can hide every piece at once', 'gm', hideAllPieces, async (w) => ({ campaignId: w.campaignId, row: await w.freshPlace(true) }), true),
   rule("a player can't hide every piece", 'playerA', hideAllPieces, async (w) => ({ campaignId: w.campaignId, row: await w.freshPlace(true) }), false),
   rule("the GM can write the place's description and notes", 'gm', editPlace, async (w) => {
@@ -2058,6 +2363,10 @@ export const permissionCases: PermissionCase[] = [
     const row = await w.freshPlace(true);
     return { campaignId: w.campaignId, place: row.place!, entry: { key: 'lodging:an inn', name: 'An inn', group: 'lodging' as const }, open: false };
   }, false),
+  // The key's eye of a town's map (#2243): the GM's alone.
+  rule("the GM can show players the key of a town's map", 'gm', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace()).place!, shown: true }), true),
+  rule("a player can't show the key of a town's map", 'playerA', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace(true)).place!, shown: true }), false),
+  rule("someone outside the campaign can't show the key of a town's map", 'outsider', showTownKey, async (w) => ({ campaignId: w.campaignId, place: (await w.freshPlace(true)).place!, shown: true }), false),
   // A place's picture (M5b step 1 follow-up, build order 7): the GM's alone, upload and link.
   rule("the GM can upload a place's picture", 'gm', addPlacePicture, async (w) => {
     const row = await w.freshPlace();

@@ -1,69 +1,18 @@
 // The shared scenarios on the real database (spec docs/specs/shared-scenarios.md, SC-R; ap6-9): every
-// src/testing/scenarios/*.scenario.ts, the same ones src/testing/scenarios/standIn.test.ts runs on the stand-in. One test
-// world for the file (its GM, Player A, Player B, outsider and newcomer, each with their own signed-in client); each
-// scenario makes its own campaign through the builder, whose rows the secret key writes (so the default rows are proved
-// a shape the database takes). A scenario red here and green on the stand-in means the stand-in copies a rule the real
+// src/testing/scenarios/*.scenario.ts, the same ones src/testing/scenarios/standIn.test.ts runs on the stand-in, but the
+// town's. Here is the first half; src/testing/scenarios/databaseFiles.ts names the three files with the rest. The world and
+// the runner are in scenarioRuns.ts. A scenario red here and green on the stand-in means the stand-in copies a rule the real
 // database does not have. TEST project or a local stack only.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Db } from '../../src/core/supabase.ts';
-import type { Who } from '../../src/testing/permissionCases.ts';
-import { collectScenarios, scenarioContext, type ScenarioContext, type ScenarioFile } from '../../src/testing/scenarios/scenario.ts';
-import { sceneBuilder, type Row, type SceneWriter } from '../../src/testing/scenarios/sceneBuilder.ts';
-import { BUCKET, buildWorld, must, tearDownWorld, type World } from './world.ts';
+import { describe, expect, it } from 'vitest';
+import { runScenarios } from './scenarioRuns.ts';
 
-const scenarios = collectScenarios(import.meta.glob<ScenarioFile>('../../src/testing/scenarios/*.scenario.ts', { eager: true }));
-
-let world: World;
-let ctx: ScenarioContext;
-
-const person = (who: Who) => ({ gm: world.gm, playerA: world.playerA, playerB: world.playerB, outsider: world.outsider, newcomer: world.newcomer })[who];
-
-/** The real writer: the secret key inserts the rows (past the access rules) and reads back the made rows. */
-const realWriter = (): SceneWriter => ({
-  async insert(table, rows) {
-    return must(await world.admin.from(table).insert(rows).select()) as Row[];
-  },
-  async storeFile(path, bytes) {
-    must(await world.admin.storage.from(BUCKET).upload(path, bytes));
-  },
-});
-
-beforeAll(async () => {
-  world = await buildWorld();
-  const userId = (who: Who) => person(who).id;
-  ctx = scenarioContext({
-    side: 'database',
-    userId,
-    signIn: (who) => person(who).db as unknown as Db,
-    async stored(table, match) {
-      const rows = must(await world.admin.from(table).select('*').match(match)) as Row[];
-      // A read stops at 1,000 rows without a word, so a scenario's own rows can be missing from it (#2552).
-      if (rows.length >= 1000) throw new Error(`stored('${table}') came back full: match on the scenario's own campaign or pack`);
-      return rows;
-    },
-    build: sceneBuilder(realWriter(), userId),
-  });
-}, 120_000);
-
-// Every campaign the builder made was made by the world's GM, so the world's tear-down removes it and its files.
-afterAll(async () => {
-  await tearDownWorld(world);
-}, 60_000);
-
-describe('the shared scenarios, on the real database', () => {
-  it('finds the scenario files', () => {
-    expect(scenarios.length).toBeGreaterThan(0);
-  });
-
-  it.each(scenarios)('%s', async (_says, scenario) => {
-    await scenario.run(ctx);
-  });
-});
+const context = runScenarios('scenarios.test.ts');
 
 describe("the scenarios' builder, on the real database", () => {
   // Purpose: the builder's eight kinds each make a row the database takes, with the scenario's values over the defaults;
   // two visits share the campaign's one expedition.
   it('makes a campaign with its GM and two players, and a character, an item, a place, its visits, a status, a file and a vote in it', async () => {
+    const ctx = context();
     const campaign = await ctx.build.campaign();
     const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
     const rope = await ctx.build.item(wren, { qty: 3 });

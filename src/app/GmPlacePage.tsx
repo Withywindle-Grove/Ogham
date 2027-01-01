@@ -17,31 +17,26 @@
 //   eyes, the boxes and tables, the page at the foot. No piece the app rewrote, no book mode, no Notes (they come with
 //   the Caller tile, #1677). What a box's tap opens, and the pack's reads: placeBookHere.tsx (#2303). Under the
 //   words, until their own tickets: the calls line where a call of the place's adventure comes from a person there (B19;
-//   p2p-15, ⚑ 8), Start encounter (#1678), a town's Overview and watch. No rule icon (pp93-1); Move on and Rules are the
+//   p2p-15, ⚑ 8), Start encounter (#1678). No rule icon (pp93-1); Move on and Rules are the
 //   page's tiles (#1669, #1742), and a rule's box asks who it caught (WhoSlippedSheet.tsx, #1912). No "Waiting for you"
 //   (notices-for-the-gm, 92-1): what waits is behind Notices and the "!" in the Menu bar.
 // Round the card, the Scene page (GmScenePage.tsx, #1669; page 97): the two rows of tiles, the map, the marching order;
-// under the card, until their own tickets, what no tile opens yet: the place's picture, a day's travel, a town's parts,
+// under the card, until their own tickets, what no tile opens yet: the place's picture, a day's travel,
 // "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8) and the place's Tables.
 // The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s tile, or "+ Map" where the pack names one and the campaign
 // has no copy; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot
 // (5s), the facts row (5f), the pack's facts, headed sections and town watch on the card (the sections are in Region,
 // under Rules: 97-G68, #1742).
 // Drawn in the book's faces (po-3).
-// A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
-// in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
-// "Overview" after the calls line, Safe or Hostile and the cost of living; "About the town" is in Region; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
-// every eye open their pop-up and write nothing, and Move on never holds the accent. The
-// town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
+// A town, and a place in one, has a page of its own (GmTownPage.tsx, #2246); what stood here for a town went with #2279.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { couldNotRead, isSettlement, loadPackPlaces, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
+import { couldNotRead, isSettlement, loadPackPlaces, loadPlaceLines, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { chainInSettlement } from '../modules/expedition/areas.ts';
-import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import { isComing } from '../modules/expedition/placeTaps.ts';
 import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
@@ -76,7 +71,6 @@ import { EditPiece, PictureFailed, PictureSection, type DroppedWords } from './P
 import { PlaceBook } from './PlaceBook.tsx';
 import { NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY, refusedAt, sheetHeld, STILL_SAVING, type Standing } from './bookStanding.ts';
 import { useBookTaps, usePlaceReads } from './placeBookHere.tsx';
-import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { useCardLines } from './placeLinesAtHand.ts';
 import { useTravelAhead } from './travelAhead.ts';
 import { meetablesAt } from './placeMeet.ts';
@@ -140,10 +134,6 @@ export interface GmPlacePageProps {
   marching?: ReactNode;
   /** The expedition's step on the clock, for what is written about the place's treasure. */
   turns?: TurnClock | null;
-  /** What the setting says about towns (readTown): a town's Overview reads its cost of living (piece E). */
-  townRules?: TownRules | null;
-  /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), under the card. */
-  town?: ReactNode;
   /** What else stands under the card: a day's travel and camp first, the GM's Mentors and Split party last. */
   day?: ReactNode;
   foot?: ReactNode;
@@ -185,7 +175,6 @@ const NO_PLACE_FOR_NOTES = { title: 'No place yet', why: 'Notes are kept with a 
 /** The warning lines for a read of the pack that failed (#969): said so, never shown as "nothing". */
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
-export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
 
 /** No pieces: one list, so that what is worked out from it is kept. */
 const NO_PIECES: Piece[] = [];
@@ -196,7 +185,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, mode = null, way, sky = null, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, day = null, foot = null, dungeon = null, mode = null, way, sky = null, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? NO_PIECES;
   const picture = row?.picture ?? null;
@@ -285,23 +274,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const tablesRead = reads.tables;
   const loadedTables = couldNotRead(tablesRead) ? null : tablesRead;
 
-  // The watch's stat block by name (trb-1: the box as the place facts draw it), for a town's card.
-  const watchKey = facts?.watch?.statBlockId && place?.pack ? `${place.pack.packId}:${facts.watch.statBlockId}#${packTry}` : '';
-  const [watchName, setWatchName] = useState<{ key: string; name: string | CouldNotRead } | null>(null);
-  useEffect(() => {
-    if (!watchKey || !facts?.watch || !place?.pack) return;
-    let live = true;
-    // A read that throws reads as one that failed: the box without the stat block's name and the warning line, never
-    // waiting for it.
-    void loadStatBlockName(db, place.pack.packId, facts.watch.statBlockId).then(
-      (name) => live && setWatchName({ key: watchKey, name }),
-      () => live && setWatchName({ key: watchKey, name: { kind: 'couldNotRead' } }),
-    );
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the stat block and the try
-  }, [db, watchKey]);
   // Each spot's one line ("Spots here").
   const spotKey = current && spots.length > 0 ? `${current.packId}:${spots.map((s) => s.entryId).join(',')}#${packTry}` : '';
   const [spotLines, setSpotLines] = useState<{ key: string; lines: Map<string, string> | CouldNotRead } | null>(null);
@@ -670,24 +642,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   const callsName = reading ? aheadNow?.page?.place.playersName || reading.name : place?.playersName || place?.name || '';
 
-  // A town (piece E; TW1): "Overview" where TW1 has the facts, and the watch's box last (trb-1). The party's own town
-  // only: reading ahead, the card is the read place's, as before.
-  const inTown = !reading && isSettlement(place);
-  const overview = inTown ? townOverview(place?.safety, townRules) : '';
-  const overviewPart = overview && (
-    <div className="place-facts__facts" role="group" aria-label="Overview">
-      <LeadText line={{ lead: 'Overview', text: overview }} />
-    </div>
-  );
-  const watch = inTown ? (facts?.watch ?? null) : null;
-  const watchRead = watchName?.key === watchKey ? watchName.name : '';
-  const watchPart = watch && (
-    <>
-      <PlaceWatchBox watch={watch} fightsAs={couldNotRead(watchRead) ? '' : watchRead} links={factLinks} />
-      {couldNotRead(watchRead) && <PictureFailed words={WATCH_UNREAD} onRetry={retryPack} />}
-    </>
-  );
-
   // A Dungeon (DT6; frame 82-1). In the card under the head the book's words, those read aloud
   // first (story 49; #1671); no turn tile (tsr-55) and no encounter check tile (pp93-1, gpp-2). What a character does is
   // said aloud (pts-1).
@@ -748,20 +702,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {head}
       {reading ? aheadPart : bookPart}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} calls={calls} at={callsAt} onBlocked={reading ? notHere : coming ? stillSaving : undefined} />}
-      {overviewPart}
-      {watchPart}
     </section>
   );
 
-  // Under the card, until their own tickets: a town's parts and its time, a day's travel, the place's
+  // Under the card, until their own tickets: the time, a day's travel, the place's
   // Locations and Tables.
   const under = (
     <>
-      {inTown && town && (
-        <section className="place-page__box" aria-label="In town">
-          {town}
-        </section>
-      )}
       <GmSceneTime />
       {picturePart}
       {day}

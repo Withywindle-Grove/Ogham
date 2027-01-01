@@ -11,6 +11,9 @@ export interface Standing {
   coming?: boolean;
   /** The eyes work wherever the reader stands (a town's page, #2246). Left out: only where the party is, on an expedition. */
   eyesAnywhere?: boolean;
+  /** A fight starts wherever the reader stands, with no expedition, also from a table that is open there (a town between
+   *  expeditions, #2278). */
+  fightsAnywhere?: boolean;
 }
 
 /** What a tap on the book asks for. */
@@ -47,6 +50,8 @@ export interface Refusal {
  * for Francis.
  */
 export const NOT_HERE = { title: "The party isn't here", why: 'Do this once the party arrives.' } as const;
+/** The same at a place of a town that is not in the campaign yet (#2246): its eyes work, and the first one opened makes it. */
+export const NOT_THERE = { title: "The party isn't here", why: 'You can show what is here. Give and change it once the party arrives.' } as const;
 /**
  * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
@@ -67,14 +72,15 @@ const BETWEEN: Partial<Record<BookDeed, Refusal>> = {
 };
 
 /** Why `deed` does nothing where the reader stands; null when it works. */
-export function refusedAt({ ahead, underWay, coming = false, eyesAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
+export function refusedAt({ ahead, underWay, coming = false, eyesAnywhere = false, fightsAnywhere = false }: Standing, deed: BookDeed): Refusal | null {
   if (coming) return STILL_SAVING;
-  if ((deed === 'eye' || deed === 'line') && eyesAnywhere) return null;
+  if (((deed === 'eye' || deed === 'line') && eyesAnywhere) || (deed === 'fight' && fightsAnywhere)) return null;
   if (deed === 'line' && ahead) return null;
   const between = underWay ? null : (BETWEEN[deed] ?? null);
   // The database refuses a share between expeditions wherever the section belongs, so that is what is said first.
-  if (deed === 'section') return between ?? (ahead ? NOT_HERE : null);
-  return ahead ? NOT_HERE : between;
+  const away = eyesAnywhere ? NOT_THERE : NOT_HERE;
+  if (deed === 'section') return between ?? (ahead ? away : null);
+  return ahead ? away : between;
 }
 
 /** What a sheet's buttons and its picture's eye say in place of acting. Null: they work. */

@@ -32,15 +32,6 @@ const newerRiver = JSON.stringify({
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ });
 
-/** The GM's town with eight places, one of them opened. */
-async function openTownPlace(page: Page, name: string) {
-  const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-  await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-  const all = places.getByRole('button', { name: 'Show all 8' });
-  if (await all.isVisible()) await all.click();
-  await places.getByRole('button', { name: `Open ${name}` }).click();
-}
-
 interface Screen {
   /** The picture's name: `hidden-facts-<picture>.png`. */
   picture: string;
@@ -120,33 +111,43 @@ const screens: Screen[] = [
   },
   {
     picture: 'calls-to-adventure',
-    title: "Calls to adventure: a hook's giver",
-    url: '/layout.html?as=gm&gmTown=under&calls=1&hidden=adventureHook:giver',
+    // From the Scene's Hooks and rumours: the line Calls to adventure on a place's card needs the giver to be read at all.
+    title: "Hooks and rumours: a hook's giver",
+    url: '/layout.html?as=gm&placePage=wreck&session=running&hooksRumours=1&hidden=adventureHook:giver',
     open: async (page) => {
-      await page.getByRole('button', { name: /^Calls to adventure/ }).click();
-      await page.getByRole('button', { name: /^A debt come due/ }).click();
+      await page.getByRole('button', { name: 'Time options' }).click();
+      await page.getByText('Hooks and rumours', { exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /^The Drowned Harbour$/ }).click();
+      await page.getByRole('button', { name: /The harbour office wants the cog’s manifest/ }).click();
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText(/Marda Coyle/),
-    ready: (page) => page.getByRole('dialog').getByText(/She names no sum/),
+    fact: (page) => page.getByRole('dialog').getByText(/Mother Tallow/),
+    ready: (page) => page.getByRole('dialog').getByText(/A cog lies stranded on the bar/),
   },
   {
+    // The keeper's box of the old town page, as the person's own sheet of the town's page (#2246).
     picture: 'keeper-box',
-    title: "the keeper's box: a person's GM leads",
-    url: '/layout.html?as=gm&gmTown=under&townPlaces=8&people=1&hidden=npc:gm',
-    open: (page) => openTownPlace(page, '1. The Lantern Chapel'),
+    title: 'a person of a town: what they want, for the GM alone',
+    url: '/layout.html?as=gm&session=running&townPage=inn&wants=1&hidden=npc:gm',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Open Widow Tamsel' }).click();
+    },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText('Demeanour (Lantern):'),
-    ready: (page) => page.getByRole('dialog').getByText('Sister Orla').first(),
+    fact: (page) => page.getByRole('dialog', { name: 'Widow Tamsel' }).getByText('Her brother’s boat back, and no questions about it.'),
+    ready: (page) => page.getByRole('dialog', { name: 'Widow Tamsel' }).getByText(/a ring of keys at her belt/),
   },
   {
+    // The old stock table's chance, in the details of a thing in the GM's shop (#2260, twn-45).
     picture: 'shop-stock',
-    title: "the shop's stock table: each thing's chance",
-    url: '/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3&hidden=item:availability',
-    open: (page) => openTownPlace(page, '3. The Reed Market'),
+    title: "the GM's shop: a thing's chance to be in stock",
+    url: '/layout.html?as=gm&gmShop=place&hidden=item:availability',
+    home: true,
+    open: async (page) => {
+      await page.getByRole('link', { name: 'Weir lens' }).click();
+    },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('table', { name: 'Market goods' }).getByText('3-in-6'),
-    ready: (page) => page.getByRole('table', { name: 'Market goods' }).getByText('A coil of rope'),
+    fact: (page) => page.getByRole('dialog', { name: 'Weir lens' }).getByText('2-in-6'),
+    ready: (page) => page.getByRole('dialog', { name: 'Weir lens' }).getByText('A river pebble ground flat.'),
   },
   {
     picture: 'update-places',

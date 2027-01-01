@@ -1,0 +1,220 @@
+/* A counter in a town (#2259, #2264; M77, M138, sw-2259): the icon and who is here at the left, the words, the table and
+   the purse at the right; a common shop has no left side. Tokens only. */
+@media (min-width: 700px) {
+  .dialog:has(> .town-counter) {
+    inline-size: min(var(--popup-width-list), 100%);
+    max-inline-size: 100%;
+  }
+
+  .dialog:has(> .town-counter--place) {
+    inline-size: min(var(--popup-width-shop), 100%);
+    max-inline-size: 100%;
+  }
+}
+
+.town-counter,
+.town-counter__main,
+.town-counter__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.town-counter p {
+  margin: 0;
+}
+
+.town-counter__picture {
+  display: none;
+}
+
+.town-counter__here,
+.town-counter__purse {
+  color: var(--muted);
+}
+
+/* The button at the left and the purse at the right; under it, at the left, where they have no room for both. */
+.town-counter__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.town-counter__here,
+.town-counter__keeper {
+  overflow-wrap: anywhere;
+}
+
+.town-counter__keeper {
+  font-weight: var(--weight-book-name);
+}
+
+@media (min-width: 900px) {
+  .town-counter--place {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3.6fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .town-counter__picture {
+    display: grid;
+    place-items: center;
+    padding-block: var(--space-4);
+    border-radius: var(--radius);
+    background: var(--button-fill);
+    color: var(--muted);
+  }
+}
+
+/* Its table: the name takes what is left; the counts and the buttons stand in columns, each button its column's width. */
+.counter-table td {
+  block-size: calc(var(--tap) + var(--space-2));
+  padding-block: var(--space-1);
+  vertical-align: middle;
+}
+
+/* Two tables of one counter have their columns in line: the buttons have one width, whatever their prices. */
+.counter-table th:first-child {
+  inline-size: 32%;
+}
+
+.counter-table.book-table td:last-child {
+  padding-inline-end: var(--space-2);
+}
+
+.counter-table .counter-table__name {
+  color: var(--ink);
+  font-weight: var(--weight-book-name);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.counter-table__under {
+  display: block;
+  color: var(--muted);
+}
+
+.counter-table .counter-table__count {
+  inline-size: 0;
+}
+
+.counter-table .counter-table__act {
+  inline-size: calc(var(--tap) * 3 + var(--space-4));
+}
+
+.counter-table--gm th:last-child {
+  text-align: center;
+}
+
+/* Sell's (M49): the sums stand at the right, beside the buttons. */
+.counter-table--sell .counter-table__sum {
+  text-align: end;
+}
+
+.counter-words {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.counter-words__quiet {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.counter-words__price {
+  color: var(--ink);
+  font-weight: var(--weight-book-name);
+}
+
+/* Narrow (sw-2259, 375 px): the name and the stock on one line, the count and the button on the next. */
+@container (max-width: 34em) {
+  .counter-table.book-table--stack thead {
+    position: absolute;
+    inline-size: var(--line-hair);
+    block-size: var(--line-hair);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .counter-table.book-table--stack tr {
+    grid-template-columns: minmax(0, 10fr) minmax(0, 7fr);
+    row-gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+
+  .counter-table.book-table--stack td:first-child {
+    grid-column: auto;
+  }
+
+  .counter-table td {
+    block-size: auto;
+    min-block-size: var(--tap);
+    align-content: center;
+  }
+
+  .counter-table .counter-table__count,
+  .counter-table .counter-table__act {
+    inline-size: auto;
+  }
+
+  /* A long price breaks between two coins in its button. */
+  .counter-table.book-table--stack td.counter-table__act {
+    grid-column: 2;
+    white-space: normal;
+  }
+
+  .counter-table.book-table--stack .counter-table__count {
+    padding-inline: var(--space-2) 0;
+  }
+
+  .counter-table.book-table--stack .counter-table__act {
+    padding-inline-start: 0;
+  }
+
+  .counter-table td:empty {
+    display: none;
+  }
+
+  /* The GM's (M50): the name, then the switch at the left and the price at the right. */
+  .counter-table--gm.book-table--stack td:first-child {
+    grid-column: 1 / -1;
+    min-block-size: 0;
+    padding-block-start: var(--space-2);
+  }
+
+  /* Sell's (M49): the name and the sum on one line, the count and the button on the next, as in the table that sells. */
+  .counter-table--sell.book-table--stack tr {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .counter-table--sell .counter-table__act > button {
+    padding-inline: var(--space-2);
+  }
+
+  /* Keep, in the count's place, is about as wide as Sell. */
+  .counter-table--sell .counter-table__count > button {
+    inline-size: 50%;
+    padding-inline: var(--space-2);
+  }
+
+  .counter-table--sell .counter-table__act svg {
+    flex: none;
+  }
+
+  /* No count: the button may take more than its column (Take back). */
+  .counter-table--sell.book-table--stack .counter-table__count:empty + .counter-table__sum:not(:empty) + td.counter-table__act {
+    grid-column: 1 / -1;
+    justify-self: end;
+    min-inline-size: 33.33%;
+  }
+
+  .counter-table--sell.book-table--stack .counter-table__sum {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

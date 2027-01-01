@@ -63,6 +63,8 @@ function show(over: Partial<Parameters<typeof Tile>[0]> & { week?: number } = {}
   const wren = fake.addCharacter(camp, 'Wren', { ownerId: player });
   fake.addMember(camp, player, 'player', wren);
   Object.assign(fake.tables.campaigns.find((c) => c.id === camp)!, { mode: week ? 'downtime' : 'adventure' });
+  // An adventure is an expedition open (#1462, #2251): the gate does not read the stored mode.
+  if (!week) fake.tables.expeditions.push({ id: 'trip', campaign_id: camp, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
   if (week) {
     fake.tables.trainings.push({ id: 'tr-4', campaign_id: camp, actor_id: wren, level: 4, mentor_id: null, mentor_name: null, weeks: 3, cost: {}, started_clock: 0, state: 'allowed', request_id: null, undone: false, version: 1 });
     const seconds = (week - 1) * 7;

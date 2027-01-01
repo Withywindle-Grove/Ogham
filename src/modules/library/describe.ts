@@ -71,9 +71,10 @@ const LABELS: Record<string, string> = {
  * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
  * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
  * `imageAlt` and `imageTitle` are a named picture's words, which the import keeps for `pictureOf` (PF6, packArt.ts), and
- * `bookPictures` those of a place's text (#2046). `startsUnidentified` decides how a thing arrives, and is no row (#2359).
+ * `bookPictures` those of a place's text (#2046). `innList` says which of an inn's lists an item is on (#2242).
+ * `startsUnidentified` decides how a thing arrives, and is no row (#2359).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces', 'startsUnidentified'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'bookPictures', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces', 'innList', 'startsUnidentified'];
 
 /** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
 const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };

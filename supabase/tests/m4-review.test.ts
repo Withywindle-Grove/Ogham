@@ -213,6 +213,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'guard_charges', timing: 'before' },
       // KM1 (#1869): only the two commands, a split and an Undo write a thing's conditions. It reads no other column.
       { name: 'guard_conditions', timing: 'before' },
+      // #2265: only the town's own commands touch a line that is at a service. It writes the owner of a part left there alone.
+      { name: 'guard_left_line', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).
@@ -249,6 +251,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'tick_campaign', timing: 'after' },
       // M2 of the Scene build (#1665): a part split off a magic item's line is the same item (it writes only magic_items).
       { name: 'tie_magic_split', timing: 'after' },
+      // #2280: the town's part of a hide or a tell, for asks and trades; after log_change and names_follow, whose line of the hide it reads.
+      { name: 'town_names_follow', timing: 'after' },
     ]);
     expect((await world.playerA.db.rpc('inventory_line_triggers')).error).not.toBeNull();
   });

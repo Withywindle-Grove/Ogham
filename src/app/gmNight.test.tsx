@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { dismissEncounter, loadWaitingEncounters } from '../modules/expedition/encounterPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { endAtSettlement } from '../testing/endExpedition.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -601,7 +602,7 @@ describe("the sleeping group's page", () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights: asleep, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -641,7 +642,7 @@ describe('what cannot run while the group sleeps', () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -729,7 +730,7 @@ describe('what cannot run while the group sleeps', () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, dark: [], lightsWait: [], step: 'Next turn', checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights, depart: false, town: null }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -796,6 +797,7 @@ describe('a split party', () => {
     const free = scene(t, { group: 2 });
     await screen.findByRole('button', { name: 'Next turn' });
     await menu(free, 'End expedition');
+    await endAtSettlement(free);
     await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).not.toBeNull());
   });
 

@@ -18,6 +18,8 @@ const mirrors = {
 };
 const OPEN = { id: 'reed-sky', name: 'Reed sky', die: 'd6', rows: [{ roll: '1-3', result: 'Drizzle' }, { roll: '4-6', result: 'Low mist' }] };
 const KEPT = { id: 'barrow-sky', name: 'Barrow sky', die: 'd8', rows: [{ roll: '1-4', result: 'Black rain' }, { roll: '5-8', result: 'Ash on the wind' }] };
+/** The first step of the clock: it ends at the first dawn. */
+const UNTIL_DAWN = { from: 0, endsAt: 6 * 3600 };
 const walk = { id: 'reed-walk', name: 'Reed walk', step: { value: 1, unit: 'day' }, checks: [], procedure: [] };
 
 export const scenarios: Scenario[] = [
@@ -63,7 +65,7 @@ export const scenarios: Scenario[] = [
       expect(byPlayer, ctx.side).toMatchObject({ ok: false, message: "That isn't one of the setting's weather tables." });
       const made = await ctx.as('gm', enterWeather, entry);
       expect([made.tableId, made.roll, made.result], ctx.side).toEqual(['-', '2', 'Black rain']);
-      expect((await ctx.read('playerA', (db) => loadWeather(db, trip.id, 0)))?.result, ctx.side).toBe('Black rain');
+      expect((await ctx.read('playerA', (db) => loadWeather(db, campaignId, UNTIL_DAWN)))?.result, ctx.side).toBe('Black rain');
       await told('entered');
       // The GM's sheet: the first of today's tables on which that roll has those words.
       const tables = new Map([OPEN, KEPT].map((t) => [t.id, readTable(t.id, t.name, t)!]));
@@ -73,7 +75,7 @@ export const scenarios: Scenario[] = [
       expect([open.tableId, open.result], ctx.side).toEqual(['reed-sky', 'Low mist']);
       await told('changed');
       await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'weather_rolls', id: made.id }, 'weather.correct') });
-      const back = (await ctx.read('gm', (db) => loadWeather(db, trip.id, 0)))!;
+      const back = (await ctx.read('gm', (db) => loadWeather(db, campaignId, UNTIL_DAWN)))!;
       expect([back.tableId, back.roll, back.result], ctx.side).toEqual(['-', '2', 'Black rain']);
       await told('undone');
       const again = await ctx.as('gm', correctWeather, { campaignId, weather: back, tableId: 'barrow-sky', roll: '1' });

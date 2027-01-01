@@ -321,6 +321,38 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Purpose (#2389; mbm-1): a tap on a number of the pack's own map closes it and says the place, as the key's row does. A
+  // number of a place the page can't name is no tap.
+  it('a tap on a number of the map closes it and says its place', async () => {
+    world.tables.library_entries.find((e) => e.id === 'entry-chart')!.data = { ...map, pins: [{ locationId: 'wreck', x: 50, y: 50 }, { locationId: 'gone', x: 10, y: 10 }] };
+    const onKey = vi.fn();
+    render(
+      <ToastHost>
+        <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} onKey={onKey} nameOf={(id) => (id === 'gone' ? null : id)} />
+      </ToastHost>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
+    await waitFor(() => expect(document.querySelector('img.map-picture__img')).not.toBeNull());
+    const img = document.querySelector<HTMLImageElement>('img.map-picture__img')!;
+    const frame = document.querySelector<HTMLElement>('.map-picture')!;
+    // The picture and its frame are of one size, so a point of the one is a point of the other.
+    for (const [el, width, height] of [[img, 'naturalWidth', 'naturalHeight'], [frame, 'clientWidth', 'clientHeight']] as const) {
+      Object.defineProperty(el, width, { configurable: true, value: 300 });
+      Object.defineProperty(el, height, { configurable: true, value: 200 });
+    }
+    fireEvent(window, new Event('resize'));
+    fireEvent.load(img);
+    const tap = (x: number, y: number) => {
+      fireEvent.pointerDown(frame, { pointerId: 1, clientX: x, clientY: y, button: 0 });
+      fireEvent.pointerUp(frame, { pointerId: 1, clientX: x, clientY: y });
+    };
+    tap(30, 20);
+    expect(onKey).not.toHaveBeenCalled();
+    tap(150, 100);
+    expect(onKey.mock.calls).toEqual([['wreck']]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   // Purpose (#2345): the page learns that the place's map is read once, with the map drawn, so the room the last map
   // kept goes to it; held, the part closes its pop-up, and let go again it does not open it by itself.
   it('says once that its map is read; held, its pop-up closes and stays closed', async () => {

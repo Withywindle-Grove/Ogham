@@ -67,8 +67,22 @@ describe("the GM's card from his Scene's one read (ST3b, #1202)", () => {
     expect(card.tablePins.map((p) => [p.id, p.tableId, p.version])).toEqual([['pin-1', 'harbour', 2]]);
     expect(card.checkReveals.map((r) => [r.id, r.checkResultId])).toEqual([['rev-1', 'hit-1']]);
     expect(card.undoneDismissals).toEqual(['dis-1']);
+    // What a player asks a shop for (#2261) is a notice of its own, and no request of the kinds from before.
+    const asked = { campaign_id: 'c', kind: 'shopAsk', actor_id: 'wren', prompt: { name: 'Gutting knife', count: 2, shop: 'The Reed Smithy' } };
+    // So is one in their own words (#2262).
+    const inWords = { ...asked, kind: 'shopAskWords', text: 'A key', prompt: { count: 1, shop: 'The Reed Smithy' }, id: 'ask-3', status: 'waiting' };
+    const shop = gmCardOf({ requests: [inWords, { ...asked, id: 'ask-2', status: 'answered' }, { ...asked, id: 'ask-1', status: 'waiting' }] });
+    const at = { actorId: 'wren', shop: 'The Reed Smithy', make: '' };
+    expect([shop.requests, shop.shopAsks]).toEqual([[], [{ ...at, id: 'ask-1', name: 'Gutting knife', words: null, count: 2 }, { ...at, id: 'ask-3', name: '', words: 'A key', count: 1 }]]);
+    // And so is a thing that a player offers to a shop (#2263), apart from what players want of one.
+    const selling = gmCardOf({ requests: [inWords, { ...asked, kind: 'shopSell', id: 'sale-1', status: 'waiting' }] });
+    expect([selling.requests, selling.shopAsks.map((a) => a.id), selling.saleAsks]).toEqual([[], ['ask-3'], [{ id: 'sale-1', actorId: 'wren', name: 'Gutting knife', count: 2, shop: 'The Reed Smithy' }]]);
     const empty = gmCardOf({ requests: 'not a list' });
-    expect([empty.ruleSwitches, empty.requests, empty.tablePins, empty.checkReveals, empty.undoneDismissals, empty.waiting, empty.met]).toEqual([[], [], [], [], [], [], []]);
+    // And a service that a player asks for (#2680), by its name or in their own words.
+    const serving = gmCardOf({ requests: [{ ...asked, kind: 'serviceAsk', id: 'service-2', status: 'waiting', prompt: { count: 1 }, text: 'A song' }, { ...asked, kind: 'serviceAsk', id: 'service-1', status: 'waiting', text: '' }] });
+    expect([serving.requests, serving.shopAsks, serving.saleAsks, serving.serviceAsks]).toEqual([[], [], [], [{ id: 'service-1', actorId: 'wren', name: 'Gutting knife', words: null }, { id: 'service-2', actorId: 'wren', name: '', words: 'A song' }]]);
+    expect([empty.shopAsks, empty.saleAsks, empty.serviceAsks]).toEqual([[], [], []]);
+    expect([empty.ruleSwitches, empty.requests,empty.tablePins, empty.checkReveals, empty.undoneDismissals, empty.waiting, empty.met]).toEqual([[], [], [], [], [], [], []]);
   });
 });
 

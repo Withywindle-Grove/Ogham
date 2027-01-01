@@ -3,14 +3,14 @@
 // by src/testing/scenarios/rowsAhead.scenario.ts. Its triggers on group_places are called by hand (fakeDb.ts). The copies,
 // checked by the function-lineage check:
 // mirrors: private.entry_id_now from 20270102001572_scene_2388_eyes_ahead.sql
-// mirrors: private.rows_shown_at from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.rows_shown_at from 20270102001730_town_2244_eyes.sql
 // mirrors: public.place_rows_ready from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: public.ready_place_row from 20270102001572_scene_2388_eyes_ahead.sql
 // mirrors: private.show_ways_of_row from 20270102001572_scene_2388_eyes_ahead.sql
-// mirrors: private.show_rows_ahead from 20270102001572_scene_2388_eyes_ahead.sql
+// mirrors: private.show_rows_ahead from 20270102001730_town_2244_eyes.sql
 // mirrors: private.take_rows_ahead_back from 20270102001572_scene_2388_eyes_ahead.sql
 import { keyedName } from '../../modules/expedition/placeTree.ts';
-import { liveShow, locationNow, rowMoment, rowWords, type BookRowTables } from './bookRowShows.ts';
+import { liveShows, locationNow, placeInTown, rowMoment, rowWords, type BookRowTables } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -54,7 +54,7 @@ export function rowsAhead<Tag>(tables: RowsAheadTables, parts: RowsAheadParts<Ta
   const shownAt = (campaign: unknown, pack: unknown, entry: string, group: number) =>
     tables.place_row_shows.filter((s) => {
       const place = tables.places.find((p) => p.id === s.place_id && !p.undone && p.pack_id === pack);
-      return !!place && s.campaign_id === campaign && Number(s.group_number) === group && s.shown === true && live(s) && idNow(pack, place.pack_entry_id) === entry;
+      return !!place && s.campaign_id === campaign && [0, group].includes(Number(s.group_number)) && s.shown === true && live(s) && idNow(pack, place.pack_entry_id) === entry;
     });
 
   /** The group stands at the place of this row now. */
@@ -138,16 +138,19 @@ export function rowsAhead<Tag>(tables: RowsAheadTables, parts: RowsAheadParts<Ta
     const group = Number(visit.group_number);
     for (const ahead of ofGroup(visit.campaign_id, place.pack_id, entry, group).filter((a) => a.waiting)) {
       const tapped = (ahead.table_row as number | null) ?? null;
-      const standing = liveShow(tables, place, group, String(ahead.row_id), tapped);
+      // In a town the row is open to everyone, under the number 0 (#2244).
+      const target = placeInTown(tables, place) ? 0 : group;
+      const rows = liveShows(tables, place, [0, target], String(ahead.row_id), tapped);
+      const standing = rows.find((s) => Number(s.group_number) === target);
       let made: string | null = null;
-      if (standing?.shown !== true) {
+      if (rows[0]?.shown !== true) {
         const words = rowWords(tables, place, String(ahead.row_id), tapped, parts.plain);
         // The pack no longer has the row, or it can't be shown: it goes on waiting.
         if (typeof words === 'string') continue;
         const moment = rowMoment(parts.now());
         if (standing) Object.assign(standing, { replaced: true, replaced_at: moment });
         made = parts.newId('place-row-show');
-        tables.place_row_shows.push({ id: made, campaign_id: visit.campaign_id, place_id: place.id, group_number: group, row_id: ahead.row_id, table_row: tapped, words: parts.withNames(place, words.words), book_order: words.at, shown: true, shown_at: moment, undone: false, replaced: false, replaced_at: null, carried: true, stands_on: [], created_at: moment });
+        tables.place_row_shows.push({ id: made, campaign_id: visit.campaign_id, place_id: place.id, group_number: target, row_id: ahead.row_id, table_row: tapped, words: parts.withNames(place, words.words), book_order: words.at, shown: true, shown_at: moment, undone: false, replaced: false, replaced_at: null, carried: true, stands_on: [], created_at: moment });
       }
       Object.assign(ahead, { waiting: false, arrival_id: visit.id, show_id: made });
       if (tapped === null) showWays(visit.campaign_id, place.pack_id, entry, ahead.row_id, tag);

@@ -9,8 +9,10 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { enterWeather, loadWeather } from '../../src/modules/expedition/weatherPlay.ts';
-import { HOUR, WEATHER_DAY_CASES, weatherDayDue, weatherDayRules, weatherDayTime, type WeatherDayCase } from '../../src/testing/weatherDayCases.ts';
+import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
+import { nextDawnSettings } from '../../src/testing/nextDawnCases.ts';
+import { HOUR, TOWN_WEATHER_CASES, WEATHER_DAY_CASES, weatherDayDue, weatherDayRules, type TownWeatherCase, type WeatherDayCase } from '../../src/testing/weatherDayCases.ts';
+import { weatherOfTrip } from '../../src/testing/weatherOfTrip.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 let world: World;
@@ -28,17 +30,23 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
-/** The case's campaign, with an expedition that left at the case's hour. */
-async function tripOf(c: WeatherDayCase) {
+/** The case's campaign, on no expedition. */
+async function campaignOf(c: TownWeatherCase) {
   const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'Fell rules' }).select('id').single()).id as string;
   made.push(packId);
   const row = (kind: string, id: string, data: Record<string, unknown>) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
   must(await world.admin.from('library_entries').insert([row('rulesSet', 'fell', weatherDayRules(c)), row('table', 'fell-sky', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Drizzle' }] })]).select('id'));
-  const settings = { weatherRolledBy: 'players', time: weatherDayTime(c) };
+  const settings = { weatherRolledBy: 'players', ...nextDawnSettings(c) };
   const campaignId = must(await world.admin.from('campaigns').insert({ name: 'The Fell Road', created_by: world.gm.id, settings }).select('id').single()).id as string;
   must(await world.admin.from('members').insert([{ campaign_id: campaignId, user_id: world.gm.id, base_role: 'gm' }, { campaign_id: campaignId, user_id: world.playerA.id, base_role: 'player' }]).select());
   must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, option_choices: {}, priority: 1 }).select());
   const clockTo = async (hour: number) => expect((await world.gm.db.rpc('set_clock', { campaign: campaignId, to_seconds: hour * HOUR })).error).toBeNull();
+  return { campaignId, clockTo };
+}
+
+/** The same, with an expedition that left at the case's hour. */
+async function tripOf(c: WeatherDayCase) {
+  const { campaignId, clockTo } = await campaignOf(c);
   await clockTo(c.left);
   const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'trudge' }).select('id, started_at').single());
   expect(trip.started_at, 'the expedition starts at the clock').toBe(c.left * HOUR);
@@ -49,9 +57,19 @@ async function tripOf(c: WeatherDayCase) {
   return { campaignId, expeditionId: trip.id as string, clockTo, enter, db };
 }
 
+/** The GM enters the weather in a town, with no expedition (#2421). */
+async function townOf(c: TownWeatherCase) {
+  const { campaignId, clockTo } = await campaignOf(c);
+  const db = world.gm.db as unknown as Db;
+  const gm = (await loadCurrentUser(db)) as CurrentUser;
+  const enter = (period: number) => runCommand(registry, db, gm, enterWeather, { campaignId, expeditionId: null, period, startsAt: 0, tableId: 'fell-sky', roll: '2', rolledBy: 'players' });
+  return { clockTo, enter };
+}
+
+const EVERY_CASE: (WeatherDayCase | TownWeatherCase)[] = [...WEATHER_DAY_CASES, ...TOWN_WEATHER_CASES.map((c) => ({ ...c, name: `in a town: ${c.name}` }))];
 describe('the app and the database start a day of weather at the same moment', () => {
-  it.each(WEATHER_DAY_CASES)('$name', async (c) => {
-    const { clockTo, enter } = await tripOf(c);
+  it.each(EVERY_CASE)('$name', async (c) => {
+    const { clockTo, enter } = 'left' in c ? await tripOf(c) : await townOf(c);
     const entered = new Map<number, number>();
     for (const { hour, period, began } of c.at) {
       await clockTo(hour);
@@ -80,7 +98,7 @@ describe('weather that is there already', () => {
     expect((await enter(2)).ok).toBe(true);
     const rows = must(await world.admin.from('weather_rolls').select('period, starts_at').eq('expedition_id', expeditionId).eq('undone', false).order('period'));
     expect(rows).toEqual([{ period: 0, starts_at: 14 * HOUR }, { period: 1, starts_at: 38 * HOUR }, { period: 2, starts_at: 54 * HOUR }]);
-    expect((await loadWeather(db, expeditionId, 1))?.roll).toBe('2');
+    expect((await weatherOfTrip(db, expeditionId, 1))?.roll).toBe('2');
   });
 
   // Purpose: the clock goes back over a dawn and forward again: each day's own weather is found, and neither is asked again.
@@ -93,7 +111,7 @@ describe('weather that is there already', () => {
     for (const hour of [29, 31]) {
       await clockTo(hour);
       const { period } = weatherDayDue(c, hour)!;
-      expect(await loadWeather(db, expeditionId, period), `the weather at ${hour}`).toMatchObject({ period });
+      expect(await weatherOfTrip(db, expeditionId, period), `the weather at ${hour}`).toMatchObject({ period });
       const again = await enter(period);
       expect(again.ok ? 'entered' : again.message, `asked again at ${hour}`).toBe("Someone entered the weather first. It's on the card now.");
     }

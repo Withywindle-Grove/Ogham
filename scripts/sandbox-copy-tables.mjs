@@ -42,11 +42,17 @@ export const COPY_TABLES = [
   'carrier_loads',
   'party_group_members',
   'purses',
-  'inventory_lines',
-  'inventory_line_secrets',
   'company_invitations',
   'finds_seen',
   'places',
+  // #2268: the coins stored in a town, after the places and the characters.
+  'town_deposits',
+  'town_coin_asks',
+  // #2265: the items left at a service, after the same; the line of each points at it, so the lines come next.
+  'town_left_items',
+  'town_left_answers',
+  'inventory_lines',
+  'inventory_line_secrets',
   'place_notes',
   'place_pieces',
   'place_rule_switches',
@@ -71,6 +77,20 @@ export const COPY_TABLES = [
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',
+  // #2245: where each character is in a town, after the places and the expeditions.
+  'character_settlements',
+  // #2269: the rooms a character took at an inn, after the places and the characters.
+  'town_rooms',
+  'town_room_shares',
+  'town_nights',
+  // #2275: how a character lives in a town, and what each dawn asked for it.
+  'lifestyle_picks',
+  'lifestyle_days',
+  // #2273: who rests in a town, and what each night and each full day gave.
+  'town_rests',
+  'town_rest_gains',
+  // #2272: the rooms that characters left behind, and the answers.
+  'town_leavings',
   'weather_rolls',
   'group_lost',
   'camps',
@@ -103,6 +123,8 @@ export const COPY_TABLES = [
   'reminders',
   'table_pins',
   'shop_stock',
+  // #2257: what the GM set at a town's shops, after the places they are in.
+  'town_shop_marks',
   'hook_sends',
   // M7 of the Scene build (#1658): the place each hook or rumour was given at.
   'hook_send_places',

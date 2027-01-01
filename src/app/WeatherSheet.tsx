@@ -92,6 +92,8 @@ function PlayersWeatherSheet({ db, user, view, live, onChanged, onClose, preview
     if (live.kind === 'waiting') return { first: <p className="weather__quiet">Waiting for the GM to set the season</p> };
     if (live.kind !== 'due') return { first: null };
     // A player's: the number alone; the table is never shown (wr-1).
+    // Their group only stands in the town (#2246): whoever has a character there may roll.
+    if (!live.enters) return { first: <p className="weather__quiet">Today’s weather is not rolled yet.</p> };
     if (!mayEnter(user, live)) return { first: <p className="weather__quiet">The GM rolls today's weather.</p> };
     return {
       first: (

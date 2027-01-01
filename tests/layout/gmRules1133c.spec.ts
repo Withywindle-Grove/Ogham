@@ -345,6 +345,8 @@ for (const size of [
     });
 
     test('the campaign’s homebrew: its buttons, the sheet layout offer, and its entry in the rules browser', async ({ page }) => {
+      // Over 30 s on a slow machine of GitHub's (#2280).
+      test.setTimeout(60_000);
       await page.goto('/layout.html?as=gm&la1133cA=homebrew');
       await campaignRow(page).click();
       await openTab(page, 'Rules');

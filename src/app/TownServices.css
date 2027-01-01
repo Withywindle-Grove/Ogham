@@ -1,0 +1,94 @@
+/* The services at a place of a town (#2264, M77): its few lines of its own; the frame and the table are the counter's
+   (src/ui/TownCounter.css). Tokens only. */
+.town-services__none,
+.service-details__quiet {
+  color: var(--muted);
+}
+
+/* The name has the room that a shop's stock takes. */
+.town-services .counter-table th:first-child {
+  inline-size: 52%;
+}
+
+/* The book's words of a price that is an Ask wrap in their column (the GM's). */
+.town-services__ask {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.not-read,
+.service-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.service-details > * {
+  margin: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* An item left here (M131, M132): its state, then "Left here", or Collect as wide as the buttons that pay. */
+.town-services__state {
+  font-weight: var(--weight-book-name);
+}
+
+.town-services__left {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  color: var(--muted);
+}
+
+.town-services__collect {
+  inline-size: 100%;
+}
+
+/* The GM's row: the eye after the price, at the row's end. */
+.town-services__eye {
+  display: flex;
+  inline-size: fit-content;
+  margin-inline-start: auto;
+}
+
+/* On a phone an item left here has its name over its state and its button (M131, M132). */
+@container (max-width: 34em) {
+  .town-services .counter-table.book-table--stack tr:has(.town-services__state) > td:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .town-services .counter-table.book-table--stack tr:has(.town-services__state) > td:nth-child(2) {
+    grid-column: 1;
+  }
+
+  /* With no button beside it, the state stands close under the name. */
+  .town-services .counter-table.book-table--stack tr:has(.town-services__state):has(> .counter-table__act:empty) > td {
+    min-block-size: 0;
+  }
+}
+
+/* On a phone the eye stays on its row's line, in a column of its own. */
+@container (max-width: 34em) {
+  .gm-services .counter-table.book-table--stack tr {
+    grid-template-columns: minmax(0, 10fr) minmax(0, 9fr) calc(var(--tap) + var(--space-2));
+  }
+
+  /* No eye stands beside a left item's state, so it keeps to one line. */
+  .gm-services .town-services__state {
+    white-space: nowrap;
+  }
+
+  .gm-services .counter-table.book-table--stack td.counter-table__act {
+    grid-column: 3;
+  }
+}
+
+/* "Leave it" keeps to one line in a phone's column (#2680). */
+.town-services .shop-row__act {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}

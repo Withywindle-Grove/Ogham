@@ -95,6 +95,7 @@ import { PlayerViewContext, type PlayerView, type WaitingTarget } from './player
 import { PartyGroups } from './PartyGroups.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
+import { useWayToScene } from './arrivalEnd.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
@@ -106,6 +107,10 @@ import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
 import { GmAddedNotes } from './GmAddedNotes.tsx';
+import { GmStoredCoins } from './GmStoredCoins.tsx';
+import { GmSceneInnNotices } from './InnNotices.tsx';
+import { GmServiceAskNotices } from './GmServiceAskNotices.tsx';
+import { GmShopAskNotices } from './GmShopAskNotices.tsx';
 import { GmSwitchNotes } from './GmSwitchNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
@@ -179,17 +184,31 @@ export function GmCampaign({
   // "Companies: On / Off" (ruled 2026-10-24): off hides the Companies section (nothing is deleted).
   // The setting: its classes, so a row offers Magic only to a character with a Magic tab (tfg-2, pg32-1).
   const [setting, setSetting] = useState<CampaignSetting | null>(null);
+  const [settingFailed, setSettingFailed] = useState(false);
+  const [settingTries, setSettingTries] = useState(0);
   // Bumped when the GM's flag turns a piece back on (or that is undone): the setting and the flags read again (#329).
   const [flagsVersion, setFlagsVersion] = useState(0);
   const settings = useGmSettings(db, campaign.id, true, flagsVersion)?.value ?? null;
   const withCompanies = settings === null || companiesOn(settings);
   useEffect(() => {
     let current = true;
-    void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
+    // A read that fails keeps the last good one.
+    const answer = (found: CampaignSetting | null) => {
+      if (!current) return;
+      setSettingFailed(found === null);
+      if (found) setSetting(found);
+    };
+    void loadCampaignSetting(db, user.id, campaign.id).then(answer, () => answer(null));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion, flagsVersion]);
+  }, [db, user.id, campaign.id, logVersion, flagsVersion, settingTries]);
+  const settingUnread = settingFailed
+    ? () => {
+        setSettingFailed(false);
+        setSettingTries((n) => n + 1);
+      }
+    : null;
   const [inviting, setInviting] = useState(startInviting);
   // The link shown in the open invite panel: its own row waits until the panel goes (#2378).
   const [shownInvite, setShownInvite] = useState<string | null>(null);
@@ -539,6 +558,15 @@ export function GmCampaign({
   const onScene = section === 'scene' && !stashOpen && !sheetFor && !editFor;
   // Page 71's pill and Error line on the GM's Scene, from his Scene's slice (ST3a, #1200), as on a player's.
   const sceneStates = useGmSceneStates(db, onScene && !viewing ? user.id : null, campaign.id);
+  const toScene = () => {
+    setStashOpen(false);
+    setSheetFor(null);
+    setEditFor(null);
+    setViewing(null);
+    setSection('scene');
+  };
+  // End expedition on the arrival in a town, from any tab (#2252): the end is the Scene's.
+  useWayToScene(toScene);
   // Outside the provider of what waits, as it always was: its cards stand where it draws them.
   const compactStrip = onScene ? null : (
     // A broken Scene leaves this strip out, and never takes the other sections with it (#2694); each section tries it.
@@ -549,12 +577,7 @@ export function GmCampaign({
       user={user}
       campaign={campaign}
       compact
-      onOpenScene={() => {
-        setStashOpen(false);
-        setSheetFor(null);
-        setEditFor(null);
-        setSection('scene');
-      }}
+      onOpenScene={toScene}
     />
     </WithoutWaiting>
     </QuietGuard>
@@ -749,8 +772,16 @@ export function GmCampaign({
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       {/* What a player added, whatever group the Scene shows (#1843). */}
       <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
+      {/* A player who takes out stored coins while a fee is due (#2268). */}
+      <GmStoredCoins db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} rulesSets={setting?.rulesSets ?? null} />
       {/* A player who asks to play another character, whatever group the Scene shows (#1847). */}
       <GmSwitchNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} />
+      {/* What a player asks at a town's shop, whatever group the Scene shows (#2261 to #2263). */}
+      <GmShopAskNotices db={db} user={user} campaign={campaign} active={onScene && !viewing} setting={setting} unread={settingUnread} />
+      {/* What a player asks at a town's services (#2680). */}
+      <GmServiceAskNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} unread={settingUnread} />
+      {/* A room at an inn or a day of living that waits, whatever group the Scene shows (#2271, #2272, #2275). */}
+      <GmSceneInnNotices db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={`gm${bar ? ' gm--bar' : ''}${newLook ? ' book-faces' : ''}`}>
       {top}

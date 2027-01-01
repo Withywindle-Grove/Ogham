@@ -15,6 +15,7 @@
 // its paragraph's last word (#2417, RequestNotes.tsx), before the row's own hand.
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useContext, type ReactNode } from 'react';
+import { wordsUnderHead } from '../modules/expedition/bookTiles.ts';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
 import { ownStatBlock, type BookFoe, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
@@ -73,15 +74,17 @@ export interface BookRowsProps<E extends NamedEntry> {
   rowClass?: (at: number) => string;
   /** Whether a box names an item its reader knows is magic: the Spark before its title (SB4). The players' look alone. */
   spark?: (at: number) => boolean;
+  /** The rows stand in a full tile (`BookTile`, #2246), whose head has the box's title and its eye: neither is drawn here. */
+  inTile?: boolean;
 }
 
-export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, pictures, onTap, onCreature, onTable, giving, links, traps, rowClass, spark }: BookRowsProps<E>) {
+export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, pictures, onTap, onCreature, onTable, giving, links, traps, rowClass, spark, inTile = false }: BookRowsProps<E>) {
   const box = rowClass ? ' book-rows__row--box' : ' book-rows__box';
   const own = (at: number) => rowClass?.(at) ?? '';
   const mark = (at: number) => spark?.(at) && MAGIC;
   const eyeOf = (row: BookRow<E>, tableRow: number | null = null, name = bookRowName(row)): ReactNode => {
     const { id } = row;
-    if (id === null) return null;
+    if (id === null || inTile) return null;
     return (
       <span className="book-rows__eye">
         {eyes && (
@@ -120,7 +123,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
   const signedOnce = (row: BookRow<E>, words: ReactNode) => ((givingOf(row) ?? 'none') === 'none' ? words : <BookLinksContext.Provider value={unsigned}>{words}</BookLinksContext.Provider>);
   /** A row and its eye, side by side. */
   const line = (row: BookRow<E>, key: number, words: ReactNode, className = '') => (
-    <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${className}${own(key)}`}>
+    <div key={key} className={`book-rows__row${row.id === null || inTile ? '' : ' book-rows__row--eye'}${className}${own(key)}`}>
       <div className="book-rows__words">
         {tapOf(row)}
         {signedOnce(row, words)}
@@ -145,7 +148,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
   const part = ({ at, row, under }: BookCardPart<E>) => {
     const { block } = row;
     if (block.kind === 'table' || block.kind === 'tableRef') return table(row, at);
-    if (block.kind === 'box') return line(row, at, <Box row={row} mark={mark(at)} tableEntry={tableEntry} onCreature={onCreature} nameTap={nameTapOf(row)} end={endOf(row)} />, row.aloud ? '' : `${box}${row.tap?.kind === 'fight' ? ' book-rows__box--danger' : ''}`);
+    if (block.kind === 'box') return line(row, at, <Box row={row} untitled={inTile} mark={mark(at)} tableEntry={tableEntry} onCreature={onCreature} nameTap={nameTapOf(row)} end={endOf(row)} />, row.aloud ? '' : `${box}${row.tap?.kind === 'fight' ? ' book-rows__box--danger' : ''}`);
     if (under.length === 0) return line(row, at, <Block block={block} aloud={row.aloud} mark={mark(at)} nameTap={nameTapOf(row)} end={endOf(row)} />);
     return (
       <div key={at} className="book-rows__group">
@@ -213,10 +216,10 @@ const nothing = () => undefined;
 /**
  * The rows a player was shown (#1688; 97-P2): the same card with no eye, no shaded box and nothing to tap, a name bold,
  * and no section folded: a shut one would hide what the GM just showed. `rowClass`: a class of the
- * row's own, " reveal-glow" say, by its place in the card.
+ * row's own, " reveal-glow" say, by its place in the card. `inTile`: the words of a full tile of a town's page (#2248).
  */
-export function PlayersBookRows({ card, rowClass, spark }: { card: BookCard<never>; rowClass: (at: number) => string; spark: (at: number) => boolean }) {
-  return <BookRows card={card} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} rowClass={rowClass} spark={spark} />;
+export function PlayersBookRows({ card, rowClass, spark, inTile = false }: { card: BookCard<never>; rowClass: (at: number) => string; spark: (at: number) => boolean; inTile?: boolean }) {
+  return <BookRows card={card} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} rowClass={rowClass} spark={spark} inTile={inTile} />;
 }
 
 /** Before a magic item's title: the Spark, and the word for a screen reader. */
@@ -324,11 +327,13 @@ function Block({ block, aloud, title = null, mark, nameTap, end }: { block: Rule
  * a creature's set it as the entry's name, a dash and the first words (97-H2), in italics only where the book has them (#2366). A person's own stat line in
  * their box is the box's words: a tap on it opens the person (#1673), as anywhere on the box.
  */
-function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap, end }: { row: BookRow<E>; mark?: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature?: BookRowsProps<E>['onCreature']; nameTap?: NameTap | undefined; end?: ReactNode }) {
+function Box<E extends NamedEntry>({ row, untitled = false, mark, tableEntry, onCreature, nameTap, end }: { row: BookRow<E>; untitled?: boolean; mark?: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature?: BookRowsProps<E>['onCreature']; nameTap?: NameTap | undefined; end?: ReactNode }) {
   const foes = row.tap?.kind === 'fight' ? row.tap.foes : [];
   const links = useContext(BookLinksContext);
   if (row.block.kind !== 'box') return null;
-  const { title, blocks } = row.block;
+  // Under a tile's own head, a text that begins with the same name does not say it again (F47).
+  const blocks = untitled ? wordsUnderHead(row.block.title, row.block.blocks) : row.block.blocks;
+  const title = untitled ? null : row.block.title;
   const named = !row.aloud && row.tap?.kind !== 'fight' && (row.named || row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
   const [first] = blocks;
   // Only the same id as the line's makes it their own line; trimmed, as the line's is (`ruleText.ts`).

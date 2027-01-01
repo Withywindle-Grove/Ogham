@@ -40,7 +40,7 @@ import { monsterOverlayLibrary } from './pack-monster-overlay.mjs';
 import { requiredIds, todayShapeLibraryNotes } from './pack-today-shapes.mjs';
 import { statBlockLayoutFindings } from './pack-stat-block-layout.mjs';
 import { holdsRefNotes, ruledFieldFindings } from './pack-ruled-fields.mjs'; import { magicTabNotes } from './pack-magic-tab.mjs'; import { hiddenWeaponNotes } from './pack-hidden-weapon.mjs'; // #1738, #2669; one line: the file is at its 400
-import { packFormatErrors } from './pack-format-errors.mjs';
+import { packFormatErrors } from './pack-format-errors.mjs'; import { betweenAdventuresFindings } from './pack-between-adventures.mjs'; // #2241; one line: the file is at its 400
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs'; import { foundLookNotes } from './pack-found-look.mjs'; // #2285; one line, as above
@@ -154,7 +154,7 @@ async function checkOne(path) {
   notes.push(...arrivalPlaceNotes(file), ...beingTwiceNotes(file), ...classMarkNotes(entries), ...(paths.length > 1 ? [] : patchedMarkNotes([{ name: meta.name, file, entries }])), ...placeActionNotes(file)); // fxl-4, fxl-8 (FX6); fxb-5 (FX7; #684: several files, together below); SC4 (#912)
   notes.push(...areaNotes(file), ...adventureMarkNotes(file), ...coreNamesToolkitNotes(file), ...repeatedSentenceNotes(entries));
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
-  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...hiddenWeaponNotes(file)); // and the Magic tab's fields (#1738); magic gear with attack numbers (#2669)
+  notes.push(...listFormNotes(file), ...twoGateNotes(file, entries), ...magicTabNotes(file), ...hiddenWeaponNotes(file), ...betweenAdventuresFindings(file).notes); // and the Magic tab's fields (#1738); magic gear with attack numbers (#2669); the town's (#2241)
   // A kit line's `added` that is not a plain true (cl-5, #610).
   notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture, several: paths.length > 1 })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);

@@ -10,6 +10,8 @@
 // mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
 // mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
 // mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.night_members from 20270102001990_town_middle_repairs.sql
+// mirrors: public.end_group_night from 20270102001990_town_middle_repairs.sql
 // mirrors: private.night_result_ok from 20270102000970_scene_2426_spell_risk.sql
 // mirrors: public.end_night from 20270102000970_scene_2426_spell_risk.sql
 // mirrors: private.set_spell_risk from 20270102000970_scene_2426_spell_risk.sql
@@ -47,6 +49,8 @@ export interface GroupNightParts<Tag> {
   ready(): void;
   /** Everyone in play in the group: approved, active characters and hirelings. */
   members(campaign: unknown, group: number): Row[];
+  /** private.stays_behind: in a town while the party is away. */
+  stays(actor: unknown): boolean;
   /** private.made_by_request, for a night; and private.repeated_request. */
   madeBefore(tag: Tag): unknown;
   repeated(tag: Tag, id: unknown): boolean;
@@ -75,7 +79,7 @@ const whole = (value: unknown, least: number, most: number): value is number => 
 const text = (value: unknown, least: number, most: number): value is string => typeof value === 'string' && value.length >= least && value.length <= most;
 const maybe = (value: unknown, is: (v: unknown) => boolean) => value === undefined || value === null || is(value);
 
-const spellsOk = (spells: unknown): boolean =>
+export const nightSpellsOk = (spells: unknown): boolean =>
   Array.isArray(spells) && spells.length <= 200 &&
   spells.every((s) => isRow(s) && only(s, ['spell', 'level', 'reversed']) && text(s.spell, 1, 200) && whole(s.level, 0, 99) && (!('reversed' in s) || s.reversed === true));
 
@@ -90,7 +94,7 @@ const resultOk = (part: unknown): part is Row => {
   if (!text(part.actor, 1, 200) || typeof part.well !== 'boolean') return false;
   if ('spells' in part) {
     const { spells } = part;
-    if (!isRow(spells) || !only(spells, ['ready', 'chosen']) || !spellsOk(spells.ready) || ('chosen' in spells && !spellsOk(spells.chosen))) return false;
+    if (!isRow(spells) || !only(spells, ['ready', 'chosen']) || !nightSpellsOk(spells.ready) || ('chosen' in spells && !nightSpellsOk(spells.chosen))) return false;
   }
   const list = (key: string, most: number, is: (v: unknown) => boolean) => !(key in part) || (Array.isArray(part[key]) && part[key].length >= 1 && part[key].length <= most && part[key].every(is));
   return list('uses', 200, (u) => text(u, 1, 200)) && (!('heal' in part) || (part.well && whole(part.heal, 1, 9999))) && list('conditions', 5, conditionOk) &&
@@ -159,6 +163,8 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
     const inPlay = new Set(parts.members(campaign, group).map((a) => a.id));
     return tables.party_group_members.some((m) => Number(m.group_number) === group && inPlay.has(m.actor_id) && lastSeq('party_group_members', m.id) <= made) ? night : undefined;
   };
+  /** private.night_members. */
+  const sleepers = (campaign: unknown, group: number) => parts.members(campaign, group).filter((a) => !parts.stays(a.id));
   const change = (campaign: unknown, id: unknown, breaks: boolean, closes: string | null, tag: Tag): Result => {
     if (!parts.isGm(campaign)) return denied;
     const night = tables.group_nights.find((n) => n.id === id && n.campaign_id === campaign);
@@ -230,7 +236,7 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
     return null;
   };
 
-  return {
+  const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     group_nights_now: ({ campaign }) => {
       if (!parts.isGm(campaign)) return { data: [], error: null };
       parts.ready();
@@ -246,7 +252,7 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       const group = Number(party_group);
       const trip = tripOf(campaign);
       if (!trip) return plain('Start an expedition first.');
-      if (parts.members(campaign, group).length === 0) return plain("That group isn't there any more.");
+      if (sleepers(campaign, group).length === 0) return plain("That group isn't there any more.");
       if (tables.camps.some((c) => c.expedition_id === trip.id && Number(c.group_number) === group && (c.applied_at ?? null) === null && !c.undone)) {
         return plain("The party has made camp. The camp's own night gives the morning.");
       }
@@ -274,7 +280,7 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
       const due = next_due ?? null;
       const dueOk = due === null || (isRow(due) && only(due, ['at', 'unit', 'number']) && whole(due.at, 0, 999999999999999) && whole(due.number, 0, 999999999) && typeof due.unit === 'string' && text(due.unit.trim(), 1, 40));
       if (!Array.isArray(results) || !(days === undefined || days === null || Array.isArray(days)) || !dueOk) return plain(UNREAD);
-      const members = parts.members(campaign, Number(night.group_number)).map((a) => a.id);
+      const members = sleepers(campaign, Number(night.group_number)).map((a) => a.id);
       // As it is sent: a key with no value stays behind.
       const sent = JSON.parse(JSON.stringify(results)) as unknown[];
       const seen = new Set<unknown>();
@@ -298,7 +304,11 @@ export function groupNightRpcs<Tag>(tables: GroupNightTables, parts: GroupNightP
         return closed.error ? closed : copy(clock);
       });
     },
+    // The morning as the app sends it: what it names for those who stay is left out.
+    end_group_night: ({ results, ...args }, tag) =>
+      rpcs.end_night!({ ...args, results: Array.isArray(results) ? results.filter((part) => !(isRow(part) && parts.stays(part.actor))) : results }, tag),
   };
+  return rpcs;
 }
 
 /** Like the access rule of spell_risks (#2426): while its expedition is under way. Whose row it is, `bookRowReadable` says. */

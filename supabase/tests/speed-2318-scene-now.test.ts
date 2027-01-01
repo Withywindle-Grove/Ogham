@@ -3,7 +3,7 @@
 // names only. That each part equals the whole read's is checked where each part has rows: perf-723, -726, -727, -733 and
 // -738 (sceneSmallReads.ts). Purposes, one sentence each:
 //   - For both players and the GM, each part of the small reads is the whole read's, at the same tick, and the parts left
-//     out are exactly the eight, so a part added to one function alone fails here.
+//     out are exactly the nine, so a part added to one function alone fails here.
 //   - Somebody outside, and a member who was removed, get the refusal and nothing beside it; a visitor may not ask.
 //   - Each runs with the reader's own rights, is stable, has an empty search_path, and takes the campaign alone, so
 //     nobody can name another player.
@@ -24,7 +24,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the players' small reads of the Scene", () => {
-  it('#2318:send each reader the whole read’s own parts, less exactly the eight', async () => {
+  it('#2318:send each reader the whole read’s own parts, less exactly the nine', async () => {
     for (const person of [world.playerA, world.playerB, world.gm]) await smallReadsAsTheWhole(person, world.campaignId);
   });
 

@@ -60,6 +60,8 @@ export interface PlaceRow {
   /** The setting's conditions for things, for its pop-up (#1877), with what holds their tables and links. */
   thingRules: ThingRules;
   setting: Pick<CampaignSetting, 'all'>;
+  /** This campaign can have a town (`mayHaveTowns`): its pop-up asks what a service answered on it. */
+  towns?: boolean;
   /** Keeps the pop-up on the line a command answered: a part marked off its stack, or the stack a mended thing joined. */
   follow: (lineId: string) => void;
   /**

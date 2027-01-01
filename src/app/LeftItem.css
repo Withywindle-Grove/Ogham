@@ -1,0 +1,52 @@
+/* An item left at a service: the player's pop-up (M133) and the GM's (M134) (#2265). */
+.left-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The GM's keeps one width, however long the item's true name is (#2682). */
+@media (min-width: 700px) {
+  .dialog:has(> .left-item--gm) {
+    inline-size: min(var(--popup-width-answer), 100%);
+  }
+}
+
+.left-item p {
+  margin: 0;
+}
+
+.left-item .field__textarea {
+  padding-block: var(--space-2);
+}
+
+.left-item__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.left-item__who p {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.left-item__answer,
+.left-item__note {
+  /* The GM's own line breaks stay. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.left-item__days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-weight: var(--weight-book-name);
+}
+
+.left-item__paid {
+  color: var(--muted);
+}

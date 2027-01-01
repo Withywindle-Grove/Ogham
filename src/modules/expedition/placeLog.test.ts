@@ -163,6 +163,13 @@ describe('places in plain words (M5 step 11)', () => {
     expect(sayP(changed('town.openPlace', stall(false, false), stall(false, true)))).toBe('Priya opened The Tinker’s Stall in The Moth Gallery.');
   });
 
+  // Purpose (#2243): the key's eye says which town, and whether it was shown or hidden.
+  it("the key's eye of a town's map says the town and how it was changed", () => {
+    const key = (shown: boolean) => event('town.showKey', { targetTable: 'places', targetId: 'place-gallery', before: { key_shown: !shown }, after: { key_shown: shown } });
+    expect(sayP(key(true))).toBe('Priya showed players the names in the key of The Moth Gallery.');
+    expect(sayP(key(false))).toBe('Priya hid the names in the key of The Moth Gallery from players.');
+  });
+
   // Purpose (piece F, hx-2): Hide all on the town's places is one line that says how many places it hid, and where.
   it("Hide all on a town's places is one line with the count", () => {
     const two = (shown: boolean) => ({ 'service:stall': { name: 'The Tinker’s Stall', kind: 'shop', shown, open: true }, 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown, open: true } });
@@ -214,6 +221,8 @@ describe('places in plain words (M5 step 11)', () => {
     const made = (group: number, block: object) => event('place.showRow', { targetTable: 'place_row_shows', targetId: 'row-show-1', before: null, after: { group_number: group, row_id: 'arrive', words: { blocks: [block] }, shown: true } });
     expect(sayP(made(1, { p: 'Rain drums on a slate roof.' }))).toBe('Priya showed the party “Rain drums on a slate roof.”.');
     expect(sayP(made(2, { table: { title: 'Mire hazards', columns: [], rows: [['Sinkhole']] } }))).toBe('Priya showed Group 2 “Mire hazards”.');
+    // A town's row is open to everyone (#2244): no group has the number 0.
+    expect(sayP(made(0, { p: 'Lamps hang from every stilt.' }))).toBe('Priya showed players “Lamps hang from every stilt.”.');
     expect(sayP(made(1, { p: 'w'.repeat(200) }))).toBe(`Priya showed the party “${'w'.repeat(79)}…”.`);
     const changed = (type: string, shown: boolean) => event(type, { targetTable: 'place_row_shows', targetId: 'row-show-1', before: { shown: !shown }, after: { shown } });
     expect(sayP(changed('place.showRow', true))).toBe('Priya showed players a row of a place’s book text.');

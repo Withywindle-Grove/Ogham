@@ -21,6 +21,7 @@ import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.
 import { readyBookRow, unreadyBookRow } from '../../modules/expedition/rowsAhead.ts';
 import { hideMagicRow, showMagicRow } from '../../modules/expedition/magicItemRows.ts';
 import { hideTownPiece, showTownPiece } from '../../modules/expedition/townParts.ts';
+import { showTownKey } from '../../modules/expedition/townNames.ts';
 import { openTownPlace, showTownPlace } from '../../modules/expedition/townPlaces.ts';
 import { resetTownSwitches, setActiveNight, setOutDay } from '../../modules/expedition/townPlay.ts';
 import type { TownPlaceRef } from '../../modules/expedition/town.ts';
@@ -213,6 +214,7 @@ export const PLACE_ROW_CASES: RowCase[] = [
     const { town, entry } = inTown(w);
     return { campaignId: w.campaignId, place: town, entry, shown: true };
   }, { table: 'places' }),
+  rowCase("the GM shows the key of a town's map", showTownKey, 'gm', (w) => ({ campaignId: w.campaignId, place: inTown(w).town, shown: true }), { table: 'places' }),
   rowCase('the GM closes a place in town', openTownPlace, 'gm', (w) => {
     const { town, entry } = inTown(w);
     return { campaignId: w.campaignId, place: town, entry, open: false };

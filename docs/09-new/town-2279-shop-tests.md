@@ -1,0 +1,1 @@
+- 2026-12-31 — [process] The commands of the old town pop-ups (`town.askFor`, `request.send` for a sale or a town activity, `town.stay`) stay in the app with no button that sends them, and their tests send them by the command — Why: an ask that a player sent before the new town pages can still be answered, bought and undone, and an old line in the Log still reads — Claude — #2279

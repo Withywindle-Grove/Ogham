@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The Advance time sheet (#1682; docs/specs/scene-build.md, SB10; page 97, 97-G3, 97-G4): the number through zero, the
 // button's words, and what a refusal does. What moves is the Scene's (src/app/sceneRollBack.test.tsx).
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TimeOfDay } from '../modules/expedition/dawnAndDusk.ts';
 import { ADVANCE_TIME_WORDS, AdvanceTimeSheet, type AdvanceUnit } from './AdvanceTimeSheet.tsx';
 import { TIME_ROW_MAX, type TimeUnit } from './TimeRow.tsx';
 
@@ -93,5 +94,55 @@ describe('Advance time', () => {
     for (let i = 0; i < 2; i += 1) await user.click(screen.getByRole('button', { name: 'Less hours' }));
     await user.click(go());
     expect(onBack).toHaveBeenCalledWith(1, 'hour');
+  });
+});
+
+describe('Advance time in a town (#2276; M75)', () => {
+  function inTown(onTo = vi.fn<(what: TimeOfDay) => boolean>(() => true)) {
+    const onForward = vi.fn(() => true);
+    render(<AdvanceTimeSheet units={UNITS} town={{ times: ['dusk', 'midnight', 'dawn', 'midday'], onTo }} onForward={onForward} onBack={() => Promise.resolve(null)} onClose={vi.fn()} />);
+    return { onTo, onForward, user: userEvent.setup() };
+  }
+  const pressed = () => screen.queryAllByRole('button', { pressed: true }).map((b) => b.textContent);
+  const tap = (name: string) => screen.getByRole('button', { name });
+
+  // Purpose: the row keeps the caller's order (the next one first), and at the start nothing is picked: the tap says what to do.
+  it('has the four times in the order given, none picked, and the button then says what is missing', async () => {
+    const { user, onTo, onForward } = inTown();
+    expect(within(screen.getByRole('group', { name: 'Time of day' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dusk', 'Midnight', 'Dawn', 'Midday']);
+    expect(pressed()).toEqual([]);
+    expect([number(), go().textContent]).toEqual(['0', 'Advance time']);
+    await user.click(go());
+    expect(screen.getByRole('alert').textContent).toBe('Pick a time of day, or tap + or −.');
+    expect([onTo.mock.calls, onForward.mock.calls]).toEqual([[], []]);
+  });
+
+  // Purpose: the time of day and the number never stand together, whichever comes last; the button names the one that stands.
+  it('a time of day clears the number, and the number clears the time of day', async () => {
+    const { user, onTo, onForward } = inTown();
+    await user.click(tap('Hours'));
+    await user.click(tap('More hours'));
+    expect([number(), go().textContent, pressed()]).toEqual(['2', 'Advance 2 hours', ['Hours']]);
+    await user.click(tap('Dusk'));
+    expect([number(), go().textContent, pressed()]).toEqual(['0', 'Advance to dusk', ['Dusk']]);
+    await user.click(tap('Less time'));
+    expect([number(), go().textContent, pressed()]).toEqual(['−1', 'Roll back 1 turn', ['Turns']]);
+    await user.click(tap('Midnight'));
+    await user.click(go());
+    expect([onTo.mock.calls, onForward.mock.calls]).toEqual([[['midnight']], []]);
+  });
+
+  // Purpose: two quick taps move the clock once; one that was held (a night) leaves the button working.
+  it('goes once for two quick taps, and again after one that did not go', async () => {
+    const once = inTown();
+    await once.user.click(tap('Dawn'));
+    await once.user.dblClick(go());
+    expect(once.onTo).toHaveBeenCalledTimes(1);
+    cleanup();
+    const held = inTown(vi.fn(() => false));
+    await held.user.click(tap('Dawn'));
+    await held.user.click(go());
+    await held.user.click(go());
+    expect(held.onTo).toHaveBeenCalledTimes(2);
   });
 });

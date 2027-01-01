@@ -8,8 +8,8 @@ import { loadMyProfile, type MyProfile } from '../core/profile.ts';
 import type { Db } from '../core/supabase.ts';
 import { CampaignPicker, JoinCampaign, type OpenCampaign } from './Campaigns.tsx';
 import type { NewCampaign as NewCampaignScreen } from './NewCampaign.tsx';
-import type { CreateCharacter as CreateCharacterScreen, PlayerCampaign as PlayerCampaignScreen } from './Characters.tsx';
-import type { GmCampaign as GmCampaignScreen } from './GmCampaign.tsx';
+import { GmCampaign, PlayerCampaign } from './campaignScreens.tsx';
+import type { CreateCharacter as CreateCharacterScreen } from './Characters.tsx';
 import type { LibraryScreen as LibraryScreenType } from './LibraryScreen.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { clearPendingInvite, pendingInvite } from './pendingInvite.ts';
@@ -37,26 +37,7 @@ const NewCampaign = lazyScreen<ComponentProps<typeof NewCampaignScreen>>(() => i
 const CreateCharacter = lazyScreen<ComponentProps<typeof CreateCharacterScreen>>(() =>
   import('./Characters.tsx').then((m) => m.CreateCharacter),
 );
-const PlayerCampaign = lazyScreen<ComponentProps<typeof PlayerCampaignScreen>>(() =>
-  import('./Characters.tsx').then((m) => m.PlayerCampaign),
-);
 const LibraryScreen = lazyScreen<ComponentProps<typeof LibraryScreenType>>(() => import('./LibraryScreen.tsx').then((m) => m.LibraryScreen));
-/** The GM's campaign inside its reference provider; the pieces load side by side. */
-const GmCampaign = lazyScreen<ComponentProps<typeof GmCampaignScreen>>(async () => {
-  const [{ GmReferenceProvider }, { GmCampaign: Screen }, { CampaignDoors }] = await Promise.all([
-    import('./GmReference.tsx'),
-    import('./GmCampaign.tsx'),
-    import('./CampaignDoors.tsx'),
-  ]);
-  return function GmCampaignWithReference(props: ComponentProps<typeof GmCampaignScreen>) {
-    return (
-      <GmReferenceProvider db={props.db} campaign={props.campaign}>
-        <CampaignDoors db={props.db} user={props.user} campaignId={props.campaign.id} />
-        <Screen {...props} />
-      </GmReferenceProvider>
-    );
-  };
-});
 
 type Loaded = { user: CurrentUser; profile: MyProfile };
 

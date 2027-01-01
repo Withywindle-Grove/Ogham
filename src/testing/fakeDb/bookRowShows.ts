@@ -5,12 +5,17 @@
 // mirrors: private.book_block from 20270102001571_scene_2415_small_arrow_rows.sql
 // mirrors: private.place_row_words from 20270102001390_batch3_old_ids_and_camps.sql
 // mirrors: private.put_place_rows_aside from 20270102001572_scene_2388_eyes_ahead.sql
-// mirrors: private.carry_place_rows from 20261226021613_fix_1956_split_shows.sql
-// mirrors: public.show_place_row from 20261226021613_fix_1956_split_shows.sql
-// mirrors: public.scene_place_rows from 20261226021613_fix_1956_split_shows.sql
+// The town's rows, open to everyone (#2244), are held to it by townEyes.scenario.ts.
+// mirrors: private.carry_place_rows from 20270102001730_town_2244_eyes.sql
+// mirrors: public.show_place_row from 20270102001730_town_2244_eyes.sql
+// mirrors: public.scene_place_rows from 20270102002050_town_2683_dawn_and_stayed.sql
+// mirrors: private.place_in_town from 20270102001730_town_2244_eyes.sql
+// mirrors: private.special_line from 20270102001820_town_2264_services.sql
+import { stockItemOf } from '../../modules/library/packShops.ts';
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 import { oldIdsIn } from './library.ts';
 import { markedText } from './playerLinks.ts';
+import { madeAt, placeCalled, shownIn } from './townReturn.ts';
 import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
 type Row = Record<string, unknown>;
@@ -204,12 +209,52 @@ export function recordVisits(tables: VisitTables, place: Row, group: number): Ro
   );
 }
 
+/** Whether a visit that counts for the group is to the place itself, not to the town around it: it reads a row open to everyone there. */
+export const wasRightThere = (tables: VisitTables, place: Row, group: number): boolean => recordVisits(tables, place, group).some((v) => v.place_id === place.id);
+
 /** Whether the group has been to the place, or to the town it is in. */
 export const beenThere = (tables: BookRowTables, place: Row, group: number): boolean => !place.undone && recordVisits(tables, place, group).length > 0;
 
-/** The one live record of a row for a group. */
-export const liveShow = (tables: BookRowTables, place: Row, group: number, rowId: string, tapped: number | null): Row | undefined =>
-  tables.place_row_shows.find((s) => s.place_id === place.id && Number(s.group_number) === group && s.row_id === rowId && (s.table_row ?? null) === tapped && live(s));
+/** private.place_in_town: a town, or a place one level under one. */
+export function placeInTown(tables: BookRowTables, place: Row): boolean {
+  const isTown = (p: Row) => p.safety != null || p.settlement != null;
+  const now = (pack: unknown, id: unknown) => locationNow(tables, pack, id)?.pack_entry_id;
+  return (
+    isTown(place) ||
+    (place.pack_parent_id != null &&
+      tables.places.some(
+        (t) =>
+          t.campaign_id === place.campaign_id && t.pack_id === place.pack_id && t.id !== place.id && !t.undone && isTown(t) &&
+          (t.pack_entry_id === place.pack_parent_id || (now(t.pack_id, t.pack_entry_id) ?? null) === (now(place.pack_id, place.pack_parent_id) ?? '')),
+      ))
+  );
+}
+
+/** private.special_line: the words of a special line of a merchant at this place that names an item (`service:<shop>:<line>`), or null. */
+export function specialLine(tables: BookRowTables, place: Row, asked: string, plain: (words: string) => string): Row | null {
+  const [, shopId = '', ...rest] = asked.split(':');
+  const shop = tables.library_entries.find((e) => e.pack_id === place.pack_id && e.kind === 'shop' && e.pack_entry_id === shopId);
+  if (!shop) return null;
+  const whole = { ...(shop.data as Row), ...((tables.library_entry_secrets.find((s) => s.id === shop.id)?.data as Row | undefined) ?? {}) };
+  const at = locationNow(tables, place.pack_id, String(whole.locationId ?? '').trim());
+  if (!at || at !== locationNow(tables, place.pack_id, place.pack_entry_id)) return null;
+  const line = list(whole.services).find((l): l is Row => isObject(l) && l.special === true && isWords(l.name) && stockItemOf(l) !== null && ((isWords(l.id) && l.id.trim()) || l.name.trim().toLowerCase()) === rest.join(':'));
+  return line ? { blocks: [{ p: [line.name, line.note].filter(isWords).map((words) => plain(words).trim()).join('. ') }] } : null;
+}
+
+/** The live records of a row at a place, the shown ones first, then by group; none that only keeps visits. */
+export const liveShows = (tables: BookRowTables, place: Row, groups: readonly number[] | null, rowId: string, tapped: number | null): Row[] =>
+  tables.place_row_shows
+    .filter((s) => s.place_id === place.id && (!groups || groups.includes(Number(s.group_number))) && s.row_id === rowId && (s.table_row ?? null) === tapped && live(s) && !s.stands_only)
+    .sort((a, b) => Number(b.shown === true) - Number(a.shown === true) || Number(a.group_number) - Number(b.group_number));
+
+/** The eyes of a row at a place that the GM opened from the road, for any group, and that still wait (#2388). */
+export const waitingAhead = (tables: BookRowTables, place: Row, rowId: string, tapped: number | null): Row[] => {
+  const now = (pack: unknown, id: unknown) => locationNow(tables, pack, id)?.pack_entry_id ?? id;
+  return tables.place_rows_ahead.filter(
+    (a) => a.campaign_id === place.campaign_id && a.pack_id === place.pack_id && a.row_id === rowId && (a.table_row ?? null) === tapped && a.waiting && live(a) && now(a.pack_id, a.pack_entry_id) === now(place.pack_id, place.pack_entry_id),
+  );
+};
 
 /** A moment as the stand-in tells it for these rows: the log's newest line number, so a row and a line can be set side by side. */
 export const rowMoment = (seq: number): string => new Date(seq).toISOString();
@@ -223,7 +268,8 @@ export function putBookRowsAside(tables: BookRowTables, campaign: unknown, group
 /**
  * private.carry_place_rows: the first character into an empty group brings their old group's record along; on an Undo
  * of a move (`backTo`, the line's number) the group gets its own record as it stood then. A row brought along keeps
- * the visits that count for the old group at its place now (`stands_on`).
+ * the visits that count for the old group at its place now (`stands_on`). Where the old group reads rows open to everyone
+ * and brought no record of the place, the new one gets a record that shows nothing and keeps those visits.
  */
 export function carryBookRows(tables: BookRowTables, campaign: unknown, from: number, to: number, now: number, backTo: number | null, newId: () => string): void {
   putBookRowsAside(tables, campaign, to, now);
@@ -237,31 +283,79 @@ export function carryBookRows(tables: BookRowTables, campaign: unknown, from: nu
     return place ? recordVisits(tables, place, from).map((v) => v.id) : [];
   };
   tables.place_row_shows.push(...start.map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, stands_on: backTo === null ? standing(s) : list(s.stands_on), carried: true, created_at: rowMoment(now), replaced: false, replaced_at: null })));
+  if (backTo !== null) return;
+  const everyones = new Set(tables.place_row_shows.filter((s) => s.campaign_id === campaign && Number(s.group_number) === 0 && !s.undone).map((s) => s.place_id));
+  for (const placeId of everyones) {
+    const visits = standing({ place_id: placeId }).filter((id) => tables.group_places.some((v) => v.id === id && v.place_id === placeId));
+    if (visits.length === 0 || tables.place_row_shows.some((s) => s.place_id === placeId && Number(s.group_number) === to && live(s))) continue;
+    tables.place_row_shows.push({
+      id: newId(), campaign_id: campaign, place_id: placeId, group_number: to, row_id: 'visits', table_row: null, words: { blocks: [] }, book_order: 0, shown: false, shown_at: rowMoment(now),
+      undone: false, replaced: false, replaced_at: null, carried: true, stands_on: visits, stands_only: true, created_by: null, created_at: rowMoment(now),
+    });
+  }
 }
 
-/** public.scene_place_rows, for the groups the reader is in. */
-export function shownBookRows(tables: BookRowTables, campaign: unknown, groups: readonly number[], plain: (words: string) => string): Row[] {
-  return tables.place_row_shows
-    .filter((s) => s.campaign_id === campaign && groups.includes(Number(s.group_number)) && s.shown === true && live(s))
-    .flatMap((s) => {
+/**
+ * public.scene_place_rows, for the groups the reader is in; for one who stays (#2683), `until` is the line of the log up to
+ * which they know the group's places, and `inTown` the places whose open rows come by private.town_rows.
+ */
+export function shownBookRows(
+  tables: BookRowTables & { events: Row[] },
+  campaign: unknown,
+  groups: readonly { group: number; until: number }[],
+  inTown: (group: number, place: Row) => boolean,
+  plain: (words: string) => string,
+): Row[] {
+  const shown = tables.place_row_shows.filter((s) => s.campaign_id === campaign && s.shown === true && live(s) && !String(s.row_id).startsWith('service:'));
+  const toEveryone = (s: Row) => shown.some((z) => Number(z.group_number) === 0 && z.place_id === s.place_id && z.row_id === s.row_id && (z.table_row ?? null) === (s.table_row ?? null));
+  return groups
+    .flatMap(({ group, until }) => shown.filter((s) => [0, group].includes(Number(s.group_number))).map((s) => ({ group, until, s })))
+    .flatMap(({ group, until, s }) => {
       const place = tables.places.find((p) => p.id === s.place_id && !p.undone);
-      const known = place && recordVisits(tables, place, Number(s.group_number)).some((v) => v.place_id === place.id || townPartOf(tables, place, v)?.shown === true);
-      if (!place || !known) return [];
+      if (!place) return [];
+      const visits = recordVisits(tables, place, group).filter((v) => until === Infinity || madeAt(tables, v.id) < until);
+      const here = visits.some((v) => v.place_id === place.id);
+      const ownToo = () => shown.some((z) => Number(z.group_number) === group && z.place_id === s.place_id && z.row_id === s.row_id && (z.table_row ?? null) === (s.table_row ?? null));
+      if (until !== Infinity && !(Number(s.group_number) === 0 && inTown(group, place) ? ownToo() : shownIn(tables, s.id) < until)) return [];
+      const told = Number(s.group_number) === 0 ? here : here ? !toEveryone(s) : visits.some((v) => townPartOf(tables, place, v)?.shown === true);
+      if (!told) return [];
       const now = bookBlocks(tables, place).findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === s.row_id);
-      return [{ show: s, place, order: now === -1 ? Number(s.book_order) : now + 1 }];
+      return [{ group, until, show: s, place, order: now === -1 ? Number(s.book_order) : now + 1 }];
     })
     .sort(
       (a, b) =>
-        Number(a.show.group_number) - Number(b.show.group_number) ||
+        a.group - b.group ||
         String(a.place.id).localeCompare(String(b.place.id)) ||
         a.order - b.order ||
         Number(a.show.table_row ?? -1) - Number(b.show.table_row ?? -1),
     )
-    .map(({ show, place }) => ({
-      group_number: Number(show.group_number),
+    .map(({ group, until, show, place }) => ({
+      group_number: group,
       place_id: place.id,
-      place_name: plain(String(place.players_name || place.name)),
+      place_name: plain(placeCalled(tables, place, until)),
       show_id: show.id,
       words: structuredClone(show.words),
     }));
+}
+
+/**
+ * The open rows of places in a town where the reader's own characters are or were (#2247), beside what
+ * public.scene_place_rows gives: not of a place that the group itself visited, nor a row that the group has as its own.
+ */
+// mirrors: private.town_rows from 20270102001750_town_2247_players_read.sql
+export function townRows(tables: BookRowTables, campaign: unknown, groups: readonly number[], places: readonly { group: number; place: Row; name: string }[], plain: (words: string) => string): Row[] {
+  const shown = tables.place_row_shows.filter((s) => s.campaign_id === campaign && s.shown === true && live(s) && !String(s.row_id).startsWith('service:'));
+  const own = (group: number, s: Row) => shown.some((z) => Number(z.group_number) === group && z.place_id === s.place_id && z.row_id === s.row_id && (z.table_row ?? null) === (s.table_row ?? null));
+  return places
+    .filter((k, at) => places.findIndex((z) => z.group === k.group && z.place === k.place) === at && !(groups.includes(k.group) && wasRightThere(tables, k.place, k.group)))
+    .flatMap(({ group, place, name }) =>
+      shown
+        .filter((s) => s.place_id === place.id && Number(s.group_number) === 0 && !own(group, s))
+        .map((s) => {
+          const now = bookBlocks(tables, place).findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === s.row_id);
+          return { group, place, name, show: s, order: now === -1 ? Number(s.book_order) : now + 1 };
+        }),
+    )
+    .sort((a, b) => a.group - b.group || String(a.place.id).localeCompare(String(b.place.id)) || a.order - b.order || Number(a.show.table_row ?? -1) - Number(b.show.table_row ?? -1))
+    .map(({ group, place, name, show }) => ({ group_number: group, place_id: place.id, place_name: plain(name), show_id: show.id, words: structuredClone(show.words) }));
 }

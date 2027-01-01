@@ -14,11 +14,13 @@
 import { withoutComments } from './migration-btrim.mjs';
 
 /** Functions that refuse whoever may not have what they answer. */
-export const ASKS = ['private.camp_entry_again', 'private.gm_timer', 'private.hold_spell_book', 'private.scene_suggestion_for_me'];
+export const ASKS = ['private.camp_entry_again', 'private.gm_timer', 'private.hold_spell_book', 'private.left_item_for', 'private.scene_suggestion_for_me', 'private.service_ask_for', 'private.service_ask_to_pay', 'private.shop_ask_for', 'private.shop_sale_for'];
 
 const GM_ONLY = 'only the GM calls it, and it asks for the GM first';
 const OWN_CAMPAIGN = 'asks first, and looks for the row in the campaign asked about';
 const ID_ONLY = 'gives back only an id, no row';
+const OWN_CHARACTER = 'private.inn_guest asks for the character first, and the repeat gives back only an id';
+const OWN_REQUEST = 'private.stored_ask_for asks for the request first, and the repeat gives back only the id that the caller named';
 const NO_ROW = 'asks first, and the repeat gives back no row the request made';
 
 /** Functions whose repeat is safe another way: why. */
@@ -26,12 +28,48 @@ export const ANSWERS = {
   'public.destroy_treasure': GM_ONLY,
   'public.end_hook': GM_ONLY,
   'public.give_treasure_outside': GM_ONLY,
+  'public.end_town_rest': GM_ONLY,
+  'public.set_town_rest_end': GM_ONLY,
   'public.ready_place_row': GM_ONLY,
   'public.show_magic_row': GM_ONLY,
   'public.show_picture': GM_ONLY,
   'public.show_place_row': GM_ONLY,
   'public.take_back_added': GM_ONLY,
   'public.add_spell_book': 'private.hold_spell_books_of asks first, and the row is looked for among that character\'s books',
+  'private.pay_price': 'only the database\'s own functions call it, after they ask, and the repeat gives back no row',
+  'public.add_to_town_shop': OWN_CAMPAIGN,
+  'public.answer_town_leaving': 'private.inn_guest asks for the character first, and the repeat gives back only the id of an answer to the same question',
+  'public.ask_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
+  'public.ask_stored_coins': OWN_CHARACTER,
+  'public.ask_town_service': OWN_CHARACTER,
+  'public.ask_town_shop_in_words': OWN_CHARACTER,
+  'public.ask_town_shop_to_buy': OWN_CHARACTER,
+  'public.buy_at_town_inn': OWN_CHARACTER,
+  'public.buy_in_town_shop': 'asks for the character first, and the repeat gives back only an id',
+  'public.buy_service_ask': 'private.service_ask_to_pay asks for the ask first, and the repeat gives back only an id',
+  'public.buy_service_thing': OWN_CHARACTER,
+  'public.buy_shop_ask': 'private.shop_ask_for asks for the ask first, and the repeat gives back only an id',
+  'public.cancel_stored_coins': OWN_REQUEST,
+  'public.give_up_town_room': OWN_CHARACTER,
+  'public.give_stored_coins': OWN_REQUEST,
+  'public.leave_at_town_service': OWN_CHARACTER,
+  'public.leave_for_service_ask': 'private.service_ask_to_pay asks for the ask first, and the repeat gives back only an id',
+  'public.leave_town_room': OWN_CHARACTER,
+  'public.move_in_town': 'asks for each character first, and gives back only their rows in the campaign asked about',
+  'public.pay_lifestyle_day': OWN_CHARACTER,
+  'public.pay_town_night': OWN_CHARACTER,
+  'public.pay_town_service': OWN_CHARACTER,
+  'public.pick_lifestyle': OWN_CHARACTER,
+  'public.heal_in_town': OWN_CHARACTER,
+  'public.prepare_in_town': OWN_CHARACTER,
+  'public.rest_in_town': OWN_CHARACTER,
+  'public.sell_in_town_shop': OWN_CHARACTER,
+  'public.sell_shop_offer': 'private.shop_sale_for asks for the ask first, and the repeat gives back only an id',
+  'public.set_in_town_shop': OWN_CAMPAIGN,
+  'public.share_town_room': OWN_CHARACTER,
+  'public.store_coins_in_town': OWN_CHARACTER,
+  'public.take_stored_coins': OWN_CHARACTER,
+  'public.take_town_room': OWN_CHARACTER,
   'public.clear_group_plan': OWN_CAMPAIGN,
   'public.put_added_away': OWN_CAMPAIGN,
   'public.set_group_plan': OWN_CAMPAIGN,

@@ -153,9 +153,30 @@ export function readBookPictures(file: unknown): BookPicturesRead {
   return { art: [...images.values()].filter((image) => kept.has(words(image.id))).map(asArt), byPlace, missing, notes };
 }
 
-/** Every picture beside the maps that the import keeps with the pack, each once: named art, then a place's text's. */
+/**
+ * The arrival pictures the pack's settlements name (`settlement.arrival`, #2242): art the players may see, with a file and
+ * an alt; and what was off, one line each. A map is never one: it would show the town's places.
+ */
+export function readArrivalArt(file: unknown): { art: PackArt[]; problems: string[] } {
+  const problems: string[] = [];
+  if (!isObject(file)) return { art: [], problems };
+  const images = imagesOf(file);
+  const art = listOf(file.locations).flatMap((place) => {
+    if (!isObject(place) || !isObject(place.settlement) || place.settlement.arrival === undefined) return [];
+    const where = `locations: "${words(place.id) || words(place.name) || '(no id)'}": settlement.arrival`;
+    const id = words(place.settlement.arrival);
+    const image = images.get(id);
+    const problem = !id ? "should be the id of one of the pack's images" : image ? whyNotKept(image, ['art']) : "which isn't one of this pack's images";
+    if (!problem) return [asArt(image!)];
+    problems.push(`${where} ${id ? `names "${id}", ` : ''}${problem}; no picture is kept.`);
+    return [];
+  });
+  return { art, problems };
+}
+
+/** Every picture beside the maps that the import keeps with the pack, each once: named art, a place's text's, an arrival's. */
 export function keptPictures(file: unknown): PackArt[] {
-  return [...new Map([...readNamedArt(file).art, ...readBookPictures(file).art].map((a) => [a.id, a])).values()];
+  return [...new Map([...readNamedArt(file).art, ...readBookPictures(file).art, ...readArrivalArt(file).art].map((a) => [a.id, a])).values()];
 }
 
 /** The keys the import adds to an entry for its pictures, by kind: never the file's own, and never written back. */

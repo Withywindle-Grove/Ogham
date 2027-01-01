@@ -208,16 +208,16 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
     await clean(page);
   });
 
-  // Purpose (SB2; scn-5): in a settlement, during an expedition and between them, today's town parts and what moves the
-  // town's time on stand under the card, in its column.
+  // Purpose (#2246): in a settlement, during an expedition and between them, the town's own page stands in place of the
+  // Scene's, its tiles to the right of the card (its own checks: townPageGm.spec.ts).
   for (const when of ['under', 'between'] as const)
     test(`a settlement, ${when === 'under' ? 'during an expedition' : 'in downtime'}`, async ({ page }) => {
-      await openScene(page, `&gmTown=${when}`);
-      const town = page.getByRole('region', { name: 'In town' });
-      await expect(town).toBeVisible();
-      const [card, parts, top] = [(await page.locator('.place-page__card').boundingBox())!, (await town.boundingBox())!, (await areas(page)).top];
-      expect(parts.y).toBeGreaterThanOrEqual(card.y + card.height);
-      expect(parts.x + parts.width).toBeLessThan(top.x);
+      await page.goto(`/layout.html?as=gm&session=running&gmTown=${when}`);
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      await expect(page.locator('.town-page')).toBeVisible();
+      await expect(page.locator('.scene-page')).toHaveCount(0);
+      const [card, shops] = [(await page.locator('.place-page__card').boundingBox())!, (await page.getByRole('button', { name: 'Shops' }).boundingBox())!];
+      expect(shops.x).toBeGreaterThanOrEqual(card.x + card.width);
       await shot(page, `town-${when}-1180`);
       await clean(page);
     });

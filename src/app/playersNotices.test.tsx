@@ -102,6 +102,8 @@ function levelWaits(gated = false) {
   const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
   rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: gated ? [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }] : [] } };
   Object.assign(world.tables.campaigns[0]!, { mode: 'adventure' });
+  // Downtime is owed only while an expedition is open (#1462, #2251): the gate does not read the stored mode.
+  if (gated) world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
 }
 
 /** Sam's own Scene, or the GM's view of it. */

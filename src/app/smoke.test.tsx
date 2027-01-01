@@ -171,9 +171,11 @@ describe('signing in', () => {
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(await screen.findByText(/No campaigns yet/)).toBeTruthy();
 
-    // Sign out from the ⋯ menu, then back in: the name isn't asked again.
+    // Sign out from the ⋯ menu, then back in: the name isn't asked again. What the device kept for a town's page is gone.
+    localStorage.setItem('grimoire.openTiles.2', '[]');
     await openMenu(user);
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(localStorage.getItem('grimoire.openTiles.2')).toBeNull());
     await signIn(user, 'wren@lantern.example');
     expect(await screen.findByRole('heading', { name: 'Your campaigns' })).toBeTruthy();
     expect(screen.queryByLabelText('Your name')).toBeNull();

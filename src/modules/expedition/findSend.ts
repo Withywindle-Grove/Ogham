@@ -122,6 +122,8 @@ export interface GiveFindInput {
    * takes everything back. Every such thing in the send, not only the first (the local review of #1101).
    */
   named?: readonly { piece: string; thing: number }[] | null;
+  /** The encounter it is given from, where the GM picked who is in it (#2278): the send's line is then the receiver's own. */
+  encounterId?: string | null;
 }
 
 /**
@@ -155,14 +157,15 @@ export const giveFind = defineCommand({
   run: async (db, _user, input, meta): Promise<CommandResult<GiveFindResult>> => {
     // Over the database's cap, said plainly and never asked for; any other refusal keeps the database's own words.
     if (input.things.some((thing) => thing.qty > MAX_SEND_PIECES)) return failed(TOO_MANY_WORDS);
-    const { data, error } = await db.rpc('give_find', {
+    const send = {
       campaign: input.campaignId,
       to_actor: input.to as string,
       place: input.placeId,
       things: input.things.map((thing) => (thing.name !== undefined ? { ...thing, name: storedName(thing.name) } : thing)) as unknown as Json,
       coins: input.coins as unknown as Json,
       rows: input.rows as unknown as Json,
-    });
+    };
+    const { data, error } = await (input.encounterId ? db.rpc('give_find_in_encounter', { ...send, encounter: input.encounterId }) : db.rpc('give_find', send));
     if (error) return fromError(error);
     if (typeof data !== 'string') return failed("Couldn't send it. Try again.");
     const toName = input.named ?? [];

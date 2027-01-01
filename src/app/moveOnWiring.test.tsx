@@ -34,6 +34,7 @@ import { STALE, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { SPLIT_PARTY_WORDS } from '../modules/expedition/moveOnWays.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { endAtSettlement, endButton, endSheet, typeEndPlace } from '../testing/endExpedition.ts';
 import { travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -348,8 +349,8 @@ describe('Move on, wired to the time strip', () => {
   }, 30000);
 
   // Purpose (B10; p2p-22, page 24 WY1d): at a Location the pack marks a way out, Move on's list ends with End
-  // expedition; a tap ends the expedition through the strip, End expedition's own command, with its toast and Undo,
-  // and the sheet closes. Elsewhere there is no such row.
+  // expedition; away from a town a tap closes Travel and asks where the party is, as the menu's does (#2251), and the
+  // end has its toast with Undo. Elsewhere there is no such row.
   it('at a way out, End expedition ends the expedition through the strip, with Undo', async () => {
     const t = await table();
     const jetty = world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty')!;
@@ -358,9 +359,10 @@ describe('Move on, wired to the time strip', () => {
     const user = userEvent.setup();
     const list = within(await sheet());
     await user.click(await list.findByRole('button', { name: 'End expedition' }));
-    await waitFor(() => expect(world.tables.expeditions.find((x) => x.id === t.expedition)!.ended_at).not.toBeNull());
-    expect(world.tables.events.some((e) => e.type === 'expedition.end')).toBe(true);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull());
+    await endAtSettlement(user);
+    await waitFor(() => expect(world.tables.expeditions.find((x) => x.id === t.expedition)!.ended_at).not.toBeNull());
+    expect(world.tables.events.some((e) => e.type === 'expedition.endAt')).toBe(true);
     expect(await screen.findByText(/^Expedition ended\./)).toBeTruthy();
     expect(moves(t)).toHaveLength(0);
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
@@ -374,12 +376,15 @@ describe('Move on, wired to the time strip', () => {
     const jetty = world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty')!;
     jetty.data = { ...(jetty.data as Record<string, unknown>), wayOut: true };
     render(<Page t={t} />);
-    const end = await within(await sheet()).findByRole('button', { name: 'End expedition' });
+    const user = userEvent.setup();
+    await user.click(await within(await sheet()).findByRole('button', { name: 'End expedition' }));
+    await typeEndPlace(user, 'Reed Cross');
+    const end = endButton(await endSheet());
     fireEvent.click(end);
     fireEvent.click(end);
     expect(await screen.findByText('Still saving…')).toBeTruthy();
     await waitFor(() => expect(world.tables.expeditions.find((x) => x.id === t.expedition)!.ended_at).not.toBeNull());
-    expect(world.tables.events.filter((e) => e.type === 'expedition.end')).toHaveLength(1);
+    expect(world.tables.events.filter((e) => e.type === 'expedition.endAt' && e.target_table === 'expeditions')).toHaveLength(1);
   }, 30000);
 
   // Purpose (B10): with no way-out mark the list has no End expedition row (End expedition stays in the GM's menu).

@@ -13,7 +13,7 @@ function inputs(source: string): { tag: string; before: string }[] {
   return [...source.matchAll(/<input\b[\s\S]*?\/>/g)].map((m) => ({ tag: m[0], before: source.slice(Math.max(0, m.index - 200), m.index) }));
 }
 
-/** A search field: `type="search"`, or a text field labelled "Find …" or "Search …" (the place picker's, Town's Ask for). */
+/** A search field: `type="search"`, or a text field labelled "Find …" or "Search …" (the place picker's). */
 function isSearch({ tag, before }: { tag: string; before: string }): boolean {
   if (tag.includes('type="search"')) return true;
   if (/type="(?!text")/.test(tag)) return false;
@@ -31,9 +31,8 @@ describe('every search field', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('Purpose: finds the search fields by their label as well as by type="search" (the three the first sweep missed)', () => {
+  it('Purpose: finds the search fields by their label as well as by type="search" (the place picker\'s two, which the first sweep missed)', () => {
     const found = (path: string) => inputs(sources[path] ?? '').filter(isSearch).length;
     expect(found('/src/app/PlacePicker.tsx')).toBe(2);
-    expect(found('/src/app/TownActions.tsx')).toBe(1);
   });
 });

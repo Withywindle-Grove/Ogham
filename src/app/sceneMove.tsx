@@ -113,6 +113,8 @@ export interface SceneMover {
   rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
   /** The Move on tile while no session runs (97-G40): Start or Resume session, one tap. */
   beginSession: () => void;
+  /** Start expedition from a town's page (#2254): the sheet that the ⋯ menu's row opens, by its rule (`GmSceneNow.depart`). */
+  depart: () => void;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
   /** The GM takes a player's suggestion of a rest (SB26, #1805): a sleep starts the group's night, the shorter one opens the Rest sheet. */

@@ -169,7 +169,7 @@ import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepCreationSecrets } from './hiddenCanaryCreation.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepUsedPower } from './hiddenCanaryLater.ts';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepUsedPower, LOFT_KEY } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { tagged } from './sendTwice.ts';
@@ -408,7 +408,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '', shopTown: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -430,6 +430,7 @@ function itemPack(count: number) {
         {
           id: 'canary-rules',
           name: 'Canary rules',
+          currency: [{ key: 'heron', name: 'Heron', valueInBase: 1 }],
           // "trinket" is a plain category: an item in it is masked only by what the item itself says.
           itemCategories: [
             ...indexes.map((i) => ({ id: itemWords(i).category, name: 'Grey rods', singular: 'Grey rod', unidentified: true })),
@@ -964,6 +965,12 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
   // The read behind Draw (#1871), asked of Wren's thing with a table (PR 2193); of no line until it is given out.
   the_line: () => sceneRun.deck || '00000000-0000-0000-0000-000000000000',
+  // The merchant of the later secrets' town (#2257); of no town until it is made.
+  town: () => sceneRun.shopTown || '00000000-0000-0000-0000-000000000000',
+  shop: () => 'shop:cn-forge',
+  // That merchant's stall, as the reader's own character reads it (#2259).
+  who: (reader) => (reader.id === world.playerB.id ? world.ashId : world.wrenId),
+  entry_key: () => 'place:cn-stall',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId, sceneRun.deepGridId].filter(Boolean).map((grid) => ({ grid }));
@@ -976,6 +983,14 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   place_rows_ready: () => [sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
   // What a pack said of its ways and places, for each pack with a level (#1955).
   door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
+  // The money changer of that town, and the one that the pack keeps for the GM (#2266).
+  money_changer_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  money_changer_for_gm: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The store of each of the two there (#2268).
+  stored_coins_for_players: () => ['service:cn-scales', KEPT_CHANGER].map((entry_key) => ({ entry_key })),
+  // The merchants' lines where Wren is, and where Ash alone is (#2264).
+  town_services_for_players: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
+  town_services_for_gm: () => ['place:cn-stall', LOFT_KEY].map((entry_key) => ({ entry_key })),
 };
 
 /**
@@ -1531,7 +1546,9 @@ describe('the hidden-values canary (#1496)', () => {
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
     expect(must(await world.playerA.db.rpc('scene_town', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Stall', map_number: null }]);
-    expect(must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Ledge', kind: 'map' }]);
+    // Beside it the market's map, by its own title (#2250).
+    const images = must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId })) as { name: string; kind: string }[];
+    expect(images.map(({ name, kind }) => `${kind}: ${name}`).sort()).toEqual(['map: The Fen Ledge', 'map: The market, drawn']);
     // Each word of the pictures is there for the GM, the shown one's title in its record too, and the party reads the shown
     // one's own words (#2043).
     for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'J' && h.index === index), `the GM reads Q7J000${index}`).toBe(true);

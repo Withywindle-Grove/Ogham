@@ -128,6 +128,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('town.showPlace', 'places', 'place-fenwick', { town: { yard: { name: 'Tinker’s yard', shown: false } } }, { town: { yard: { name: 'Tinker’s yard', shown: true } } })),
   row('town.openPlace', gmReads, 'You closed Tinker’s yard in Fenwick.',
     event('town.openPlace', 'places', 'place-fenwick', { town: { yard: { name: 'Tinker’s yard', open: true } } }, { town: { yard: { name: 'Tinker’s yard', open: false } } })),
+  row('town.showKey', gmReads, 'You showed players the names in the key of Fenwick.',
+    event('town.showKey', 'places', 'place-fenwick', { key_shown: false }, { key_shown: true })),
   row('town.showPiece', gmReads, 'You showed the party “A dry well”.',
     event('town.showPiece', 'town_piece_shows', 'town-show-1', null, { piece_id: 'piece-well', group_number: 1 })),
   row('town.hidePiece', gmReads, 'You hid a piece of a place in town from the party.',

@@ -1,0 +1,188 @@
+/* The arrival in a town (#2252; M103, M104 and M105, approved 2026-12-27): a picture over the whole screen, the same in
+   light and dark, with the town's name near the foot. Over the pop-ups (30) and the toasts (40), under what a refused
+   button says (50). */
+.arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--arrival-ground);
+  color: var(--arrival-ink);
+  outline: none;
+}
+
+/* What it asks stands over it (twn-87): no other pop-up does. */
+.dialog__backdrop:has(.arrival-ask) {
+  z-index: 46;
+}
+
+.arrival__art {
+  position: fixed;
+  inset: 0;
+  animation: arrival-closer var(--arrival-closer) ease-out both;
+}
+
+.arrival__picture {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--arrival-fade);
+}
+
+.arrival__picture--shown {
+  opacity: 1;
+}
+
+.arrival__art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--arrival-shade-top), transparent 30%);
+}
+
+/* The words and the buttons, on a shade that begins over them, so a long name has it too. */
+.arrival__foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-block-start: auto;
+  padding: var(--arrival-shade-over) var(--space-6) calc(var(--space-5) + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, var(--arrival-shade-words) var(--arrival-shade-over), var(--arrival-shade-foot) 80%);
+}
+
+/* A player has no buttons: the words stand where the GM's do. */
+.arrival__words:last-child {
+  margin-block-end: calc(var(--tap-hp) + var(--space-5));
+}
+
+.arrival__words {
+  text-align: center;
+  container-type: inline-size;
+  animation: arrival-in var(--arrival-fade) ease-out both;
+}
+
+/* The date not read: under the name, in the middle as it is. */
+.arrival .not-read > * {
+  align-self: center;
+}
+
+/* The date comes a moment after the name: its line is kept for it, so nothing moves. */
+.arrival__line {
+  min-block-size: 1lh;
+  margin: 0;
+  color: var(--arrival-gold);
+  font-size: var(--text-arrival-line);
+  letter-spacing: 0.14em;
+  line-height: var(--line-heading);
+  text-shadow: var(--arrival-glow);
+}
+
+.arrival__name + .arrival__line {
+  font-size: var(--text-arrival-date);
+}
+
+.arrival__line > .small-name {
+  color: inherit;
+  font-size: inherit;
+}
+
+/* As large as its longest line allows (`lettersOnLine`): a letter of Bitter is 0.6 em wide at most, on the average. */
+.arrival__name {
+  margin: var(--space-3) 0 var(--space-2);
+  font-family: var(--font-book-text);
+  font-size: clamp(var(--text-24), calc(100cqi / (var(--arrival-letters) * 0.6)), var(--text-arrival-name));
+  font-weight: var(--weight-book-text);
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-shadow: var(--arrival-glow);
+  text-wrap: balance;
+}
+
+/* Round the shared pop-up's foot: as wide as its words, at the right. */
+.arrival__buttons {
+  align-self: flex-end;
+  max-inline-size: 100%;
+}
+
+.arrival .button-primary {
+  background: var(--arrival-main);
+  color: var(--on-picture);
+}
+
+.arrival .button-secondary {
+  border-color: var(--arrival-line);
+  background: none;
+  color: var(--arrival-ink);
+}
+
+/* A tap anywhere closes a player's: this button is for the keyboard and a screen reader, and is seen while it has the focus. */
+.arrival__close {
+  position: absolute;
+  inset-block-start: calc(var(--space-4) + env(safe-area-inset-top));
+  inset-inline-end: var(--space-4);
+  color: var(--arrival-ink);
+}
+
+.arrival__close:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.arrival :focus-visible {
+  outline-color: var(--arrival-ink);
+}
+
+@media (max-width: 699px) {
+  .arrival__foot {
+    padding-inline: var(--gutter);
+  }
+
+  .arrival__line,
+  .arrival__name + .arrival__line {
+    font-size: var(--text-arrival-line-phone);
+  }
+
+  /* Both answers on one row at 375 px (M103). */
+  .arrival__buttons {
+    align-self: stretch;
+  }
+
+  .arrival__buttons :is(.button-primary, .button-secondary) {
+    padding-inline: var(--space-2);
+  }
+}
+
+@keyframes arrival-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes arrival-closer {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* Reduced motion: all of it stands at once, and nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .arrival__art,
+  .arrival__words,
+  .arrival__picture {
+    animation: none;
+    transition: none;
+  }
+}
+
+:root[data-motion='reduced'] :is(.arrival__art, .arrival__words, .arrival__picture) {
+  animation: none;
+  transition: none;
+}

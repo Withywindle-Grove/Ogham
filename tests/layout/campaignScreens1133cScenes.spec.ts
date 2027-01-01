@@ -15,8 +15,7 @@
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
 //   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
 //     opens what picking does (R4-6);
-//   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
-//     sheet's head (a town place's part) (R3-52, both forms).
+//   * the step back: the back icon in a full pop-up's bar (a table from the Table library) (R3-52, the bar form).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
 // `test-results/layout-screens/1133c-c-<screen>-<width>-light.png`.
 import { expect, type Page } from '@playwright/test';
@@ -261,23 +260,6 @@ for (const size of [
       await expect(table.getByText('‹')).toHaveCount(0);
       await clean(page);
       await shot(page, 'back-bar', size.width);
-    });
-
-    // Purpose: a sheet's step back in its head is the back icon, not "‹" (R3-52, the head form): a town place's part
-    // opened from its place.
-    test("the step back in a sheet's head: the back icon", async ({ page }) => {
-      await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
-      await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
-      await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Open 1a. The crypt' }).click();
-      const back = page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true });
-      await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
-      await expect(back).not.toContainText('‹');
-      await clean(page);
-      await shot(page, 'back-head', size.width);
     });
   });
 }

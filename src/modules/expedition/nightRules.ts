@@ -131,24 +131,37 @@ export function conditionNamed(id: string, conditions: readonly Condition[]): Co
   return conditions.find((c) => c.id === id) ?? { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '), icon: null, stacks: false, levels: null, defaultRounds: null, note: null };
 }
 
-const sleepStepOf = (mode: Mode, modes: readonly Mode[], choices: Choices): Step | null =>
+/** The sleep step of this way of exploring's camp, its option on; null for none. */
+export const sleepStepOf = (mode: Mode, modes: readonly Mode[], choices: Choices): Step | null =>
   campOf(mode, modes)?.procedure.find((step) => optionOn(step.onlyWithOption ?? null, choices) && partOf(step) === 'sleep') ?? null;
 
 /** The most hit points and conditions one night gives (the database's own limits). */
 const HEAL_MOST = 9999;
 const CONDITIONS_MOST = 5;
 
+/** Hit points a pack gives for a rest: a whole number above 0, or dice as written ("1d4"); null for anything else. */
+export function healAmount(heal: unknown): number | string | null {
+  if (typeof heal === 'number') return Number.isInteger(heal) && heal > 0 ? Math.min(heal, HEAL_MOST) : null;
+  if (typeof heal !== 'string' || !/\d/.test(heal)) return null;
+  return /^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim();
+}
+
+/** What a list of a good night's effects heals: its first `heal` that is a whole number above 0, or words with a digit. */
+export function goodRestHeal(effects: readonly unknown[]): number | string | null {
+  const heals = effects.map((effect) => (typeof effect === 'object' && effect !== null ? (effect as Record<string, unknown>).heal : undefined));
+  return healAmount(heals.find((h) => (typeof h === 'number' && Number.isInteger(h) && h > 0) || (typeof h === 'string' && /\d/.test(h))));
+}
+
 /** The sleep step of this way of exploring, else of the setting's first way that has one; null where none has. */
 export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mode: Mode | null; modes: readonly Mode[]; choices: Choices; conditions: readonly Condition[]; /** The setting's conditions nobody can get now: one switched off, one for things. */ withheld?: ReadonlySet<string> }): NightRule | null {
   for (const way of mode ? [mode, ...modes] : modes) {
     const step = sleepStepOf(way, modes, choices);
     if (!step) continue;
-    const heal = step.onGoodRest.map((effect) => effect.heal).find((h) => (typeof h === 'number' && Number.isInteger(h) && h > 0) || (typeof h === 'string' && /\d/.test(h)));
     return {
       modeId: way.id,
       text: plainTrimmed(step.note) || null,
       source: step.source ?? null,
-      heal: typeof heal === 'number' ? Math.min(heal, HEAL_MOST) : typeof heal === 'string' ? (/^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim()) : null,
+      heal: goodRestHeal(step.onGoodRest),
       conditions: [...new Set(step.onBadRest.map((r) => r.condition))].filter((id) => !withheld?.has(id)).slice(0, CONDITIONS_MOST).map((id) => conditionNamed(id, conditions)),
       spellsAfterBad: step.newSpellsOnBadRest === true,
       spellRisk: step.spellRisk ?? null,

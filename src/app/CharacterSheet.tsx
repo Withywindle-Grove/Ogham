@@ -67,7 +67,7 @@ import type { InventoryLine } from "../modules/inventory/inventory.ts";
 import type { TreasureSwitch } from "../modules/inventory/treasureSwitch.ts";
 import type { Coins } from "../modules/inventory/purse.ts";
 import { loadCampaignSetting } from "./campaignSetting.ts";
-import type { CampaignSetting } from "../modules/library/settingInPlay.ts";
+import { settledChoices, type CampaignSetting } from "../modules/library/settingInPlay.ts";
 import {
   fieldsListLeavesOut,
   layoutHints,
@@ -1014,6 +1014,7 @@ export function CharacterSheet({
               sourceId={entry.grantsTempHp.sourceId}
               sourceName={entry.name}
               rulesSets={setting?.rulesSets ?? []}
+              choices={setting ? settledChoices(setting) : {}}
               {...parts}
               onTaken={() => {
                 setVersion((v) => v + 1);

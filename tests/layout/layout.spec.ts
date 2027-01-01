@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart, openDepart, timeOption } from './depart.ts';
+import { endExpeditionAway } from './endExpedition.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -405,16 +406,15 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      await page.getByRole('button', { name: 'Full rest' }).click();
+      await (await endExpeditionAway(page)).getByRole('button', { name: 'Full rest' }).click();
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
     },
   },
   {
     // The end card just after End expedition, answered Yes (S19; page 16, T11b, T11d): the two-sided switch at the
-    // row's right, Staying a while? with Start downtime and Not yet, Full rest the accent, Done; Undo in the card's head.
-    name: 'gm-scene-end-card-staying',
+    // row's right, Full rest the accent, Done; Undo in the card's head. The party stands at a place now, and a town's page
+    // offers no downtime (#2276); `src/app/endInSafety.test.tsx` holds the card that asks Staying a while?.
+    name: 'gm-scene-end-card-in-town',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
@@ -422,11 +422,11 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click();
       await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'End expedition' }).click();
-      const card = page.getByRole('region', { name: 'Expedition ended' });
-      await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
-      await expect(card.getByRole('button', { name: 'Not yet' })).toBeVisible();
+      const card = await endExpeditionAway(page);
+      const yes = card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' });
+      await yes.click();
+      await expect(yes).toHaveAttribute('aria-pressed', 'true');
+      await expect(card.getByText('Staying a while?')).toHaveCount(0);
       await expect(card.getByRole('button', { name: 'Undo ending the expedition' })).toBeVisible();
     },
   },

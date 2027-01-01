@@ -39,6 +39,7 @@
 //               player or `&as=gm` (src/testing/printLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
+//   ?skyline=<a town's name>&size=<a pack's word>  the skyline of a town with no picture, alone (#2253; src/gallery/SkylineSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map tile and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `&open=1` opens the pop-up at once
@@ -1887,6 +1888,49 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     ];
     for (const data of mill) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-mill', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   }
+  // End expedition away from a town (#2496; the drawing `near-and-tree`), only with ?places=end|end-long|end-hex: the
+  // party is ten minutes into an expedition at a dungeon. `end`: an Area of three settlements and the dungeon, a Region
+  // beside it, and two places visited before. `end-long`: more rows, one with a long name. `end-hex`: the dungeon is in
+  // a hex of a Region of 59, no settlement near, and nothing visited before. Names are invented.
+  if (placesFlag?.startsWith('end')) {
+    const hexes = placesFlag === 'end-hex';
+    const long = placesFlag === 'end-long';
+    const settlement = (size: string) => ({ settlement: { size } });
+    const banks = [
+      { id: 'e01-fen', name: 'Saltmere Fen', type: 'region', parentId: null },
+      { id: 'e02-shore', name: 'The Long Shore', type: 'region', parentId: null },
+      { id: 'e03-banks', name: 'The Sallow Banks', type: 'area', parentId: 'e01-fen', key: 'A' },
+      { id: 'e04-eelgate', name: 'Eelgate Marsh', type: 'area', parentId: 'e01-fen', key: 'B' },
+      { id: 'e05-peat', name: 'The Peat Cuttings', type: 'area', parentId: 'e01-fen', key: 'C' },
+      { id: 'e06-mossford', name: 'Mossford', type: 'location', parentId: 'e03-banks', key: '1', ...settlement('Small town') },
+      { id: 'e07-inn', name: 'Thornwick Ferry Inn', type: 'location', parentId: 'e03-banks', key: '2', ...(long ? {} : settlement('Wayside inn')) },
+      { id: 'e08-low', name: long ? 'The Customs Shed of the Old Lantern Wardens, Long Since Flooded' : 'Low Sallow', type: 'location', parentId: 'e03-banks', key: '3', ...(long ? settlement('Hamlet') : {}) },
+      { id: 'e09-chapel', name: 'The Drowned Chapel', type: 'location', parentId: 'e03-banks', key: '4', exploration: 'dungeon' },
+      { id: 'e10-keep', name: 'Greywater Keep', type: 'location', parentId: 'e02-shore', ...settlement('Keep') },
+      { id: 'e11-stakes', name: 'The Eel Stakes', type: 'location', parentId: 'e04-eelgate' },
+      { id: 'e12-cut', name: 'The Old Cut', type: 'location', parentId: 'e05-peat' },
+      ...(long ? ['Heron Stake', 'The Tollkeeper’s Hut', 'Withy Landing', 'Old Sluice', 'The Eel Traps', 'Blackreed Farm', 'The Leaning Stones'] : []).map((name, n) => ({ id: `e2${n}-more`, name, type: 'location', parentId: 'e03-banks', key: String(n + 5) })),
+    ];
+    const wild = [
+      { id: 'e01-fen', name: 'Saltmere Fen', type: 'region', parentId: null, hexGrid: { size: 6, orientation: 'flat', coords: 'offset-even-columns', keyFormat: 'CCRR' } },
+      ...[['0412', 'Reedwater'], ['0413', 'The Black Mere'], ['0312', 'Gallows Rise'], ['0610', 'The Far Holm']].map(([hex, name]) => ({ id: `e-${hex}`, name, type: 'location', parentId: 'e01-fen', key: hex, hex })),
+      ...Array.from({ length: 55 }, (_, n) => ({ id: `e-far-${n}`, name: `Fen Reach ${n + 1}`, type: 'location', parentId: 'e01-fen', key: String(2001 + n), hex: String(2001 + n) })),
+      { id: 'e09-chapel', name: 'The Drowned Chapel', type: 'location', parentId: 'e-0412', exploration: 'dungeon' },
+    ];
+    world.tables.packs.push({ id: 'pack-end', owner_user_id: gm, campaign_id: null, name: 'The Sallow Fen', version: '1', kind: 'setting', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-29T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'link-end', campaign_id: quay, pack_id: 'pack-end', pack_name: 'The Sallow Fen', option_choices: {}, overrides: {}, priority: 2 });
+    for (const data of hexes ? wild : banks) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-end', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const visited = (id: string, name: string, entryId: string | null, at: string) =>
+      world.tables.places.push({ id, campaign_id: quay, name, description: '', pack_id: entryId && 'pack-end', pack_entry_id: entryId, pack_type: entryId && 'location', pack_parent_id: null, pack_key: null, version: 1, undone: false, created_by: gm, created_at: at, updated_at: at });
+    if (!hexes) {
+      visited('place-end-weir', 'Camp by the Weir', null, '2026-11-24T12:00:00Z');
+      visited('place-end-keep', 'Greywater Keep', 'e10-keep', '2026-11-25T12:00:00Z');
+    }
+    visited('place-end-chapel', 'The Drowned Chapel', 'e09-chapel', '2026-11-26T12:00:00Z');
+    const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === quay)!.seconds);
+    world.tables.expeditions.push({ id: 'expedition-end', campaign_id: quay, session_id: null, mode: 'cellars', started_at: now - 600, ended_at: null, who_went: [nell], summary: null, started_by: gm, undone: false, version: 1 });
+    world.tables.group_places.push({ id: 'group-place-end', campaign_id: quay, expedition_id: 'expedition-end', group_number: 1, place_id: 'place-end-chapel', shown: true, moved_on: false, undone: false, created_at: '2026-11-26T12:00:00Z' });
+  }
 }
 
 // Set the date (the whole Scene's S10; page 16, T6), only with ?date=1: a new campaign whose calendar start isn't set
@@ -2438,7 +2482,8 @@ if (townSectionsFlag === '1') {
     name: 'Reedmouth',
     type: 'area',
     identity: 'A river town of reed-cutters and ferrymen, held by the Heron Wardens.',
-    settlement: { size: 'town' },
+    // With no size it is a place like any other: a town's own page (#2246) has no Region tile.
+    ...(new URLSearchParams(window.location.search).get('askShops') === '1' ? { settlement: { size: 'town' } } : {}),
     playerView: { text: 'Tarred roofs on stilts over the river mouth.' },
     gm: {
       sections: [
@@ -2677,30 +2722,6 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     if (placePicture === '1') await world.db.storage.from('campaign-files').upload(`${campaign}/asset-chapel-picture`, new Blob(['a picture'], { type: 'image/png' }));
     if (made.ok) await runCommand(createAppRegistry(), world.db, asGm, setPlacePicture, { campaignId: campaign, place: made.value, assetId: 'asset-chapel-picture' });
   }
-  // The sheet's eyes (piece I, TC5), only with &eyes=some: the chapel's description and its lantern shown, as the GM's
-  // eyes would (the row and the town with the first, the chapel made from its pack); the rest stay hidden.
-  if (query.get('eyes') === 'some' && placed && (placesCount ?? 0) > 0) {
-    const { showTownPart } = await import('../modules/expedition/townPartShow.ts');
-    const { loadGroupPlaces } = await import('../modules/expedition/placePlay.ts');
-    const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone)!;
-    const visit = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
-    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
-    for (const index of [0, 1]) {
-      const fresh = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
-      const entry = { key: 'place:town-place-1', name: townPlaceNames[0]!, group: 'other' as const, words: townPlaceLines[0]!, note: '', mapNumber: '1' };
-      const made = world.tables.places.find((p) => p.pack_entry_id === 'town-place-1' && !p.undone);
-      const pieces = made ? world.tables.place_pieces.filter((pc) => pc.place_id === made.id && pc.kind !== 'picture' && !pc.undone).sort((a, b) => Number(a.position) - Number(b.position)) : [];
-      await showTownPart(createAppRegistry(), world.db, asGm, {
-        campaignId: campaign,
-        town: fresh.place!,
-        visitId: visit.id,
-        entry,
-        packId: 'pack-river',
-        pieceId: pieces[index] ? String(pieces[index].id) : `ahead:${index}`,
-        index,
-      });
-    }
-  }
   if (gmTownFlag === 'between') {
     const trip = world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at && !e.undone);
     if (trip) await world.db.rpc('end_expedition' as never, { expedition: String(trip.id), seen_version: Number(trip.version) } as never);
@@ -2778,10 +2799,17 @@ if (callsFlag === '1' || callsFlag === 'many' || callsFlag === 'long') {
   const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
   world.signInAs(gm);
   // With ?gmTown=under the party is already in the town (a settlement, so its place card has the calls' line: loop 6,
-  // the hook's edit box); otherwise at Saltreach.
+  // the hook's edit box); with &callsAt=giver at the market where Marda Coyle, the giver of "A debt come due", is: that
+  // place's card has the line, and it is no town; otherwise at Saltreach.
   if (gmTownFlag !== 'under') {
     await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
-    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
+    if (new URLSearchParams(window.location.search).get('callsAt') === 'giver') {
+      const debt = world.tables.library_entries.find((e) => e.id === 'entry-pack-eel-weirs-debt')!;
+      debt.data = { ...(debt.data as Record<string, unknown>), giverNpcId: 'marda-coyle' };
+      const market = { id: 'weir-market', key: '3', name: 'The Weir Market', type: 'location', playerView: { text: 'Six stalls on a plank floor.' } };
+      world.tables.library_entries.push({ id: 'entry-weir-market', pack_id: 'pack-eel-weirs', kind: 'location', pack_entry_id: market.id, name: market.name, data: market });
+      await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-eel-weirs', packEntryId: market.id, name: market.name, data: market } });
+    } else await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Saltreach', placeId: null, packEntry: null });
   }
   await runCommand(registry, world.db, asGm, sendHook, { campaignId: campaign, packId: 'pack-eel-weirs', hookId: 'quay-notice', actorId: null, body: 'Nailed to the quay post: the reeve wants the drowned ferry’s ledger back before the spring tide.', pays: '40 crowns for the ledger' });
   await runCommand(registry, world.db, asGm, giveRumour, { campaignId: campaign, packId: 'pack-eel-weirs', tableId: 'weirs-rumours', min: 1, max: 1, actorId: null });
@@ -2995,6 +3023,8 @@ if (p1Page && p1Head) {
     };
     rules.data = { ...(rules.data as Record<string, unknown>), levelUp: { gates: levelUpFlag === 'ready' ? [] : [{ kind: 'time', note: 'Wardens rise only between journeys, in downtime.', source: 'p. 40' }, training] } };
     Object.assign(world.tables.campaigns.find((c) => c.id === actor.campaign_id)!, { mode: levelUpFlag === 'downtime' ? 'downtime' : 'adventure' });
+    // Downtime is owed only while an expedition is open (#1462, #2251): the gate does not read the stored mode.
+    if (levelUpFlag === 'gated' || messy) world.tables.expeditions.push({ id: 'expedition-level', campaign_id: actor.campaign_id, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
     if (levelUpFlag === 'given') {
       world.tables.given_levels.push({ id: 'p1-given-4', campaign_id: actor.campaign_id, actor_id: p1Id, class_index: 0, level: 4, reason: 'At the keep’s door', undone: false, version: 1, created_by: gm, created_at: '2026-12-11T07:00:00Z' });
     }
@@ -3144,8 +3174,8 @@ if (p1Page && p1Head) {
   // train for level 4, waiting in Waiting for you on the Players tab and behind the GM's Notices (75-D4, redrawn 17 Dec).
   // `gm-nomentors` and `gm-failed` (#2514): as `gm`, with no mentor yet, and the mentors' read failing.
   // `nomentors`: as `plan`, with no mentor shown.
-  // `gm-town`: the same, the party back from its last expedition at a wayside inn marked Safe, so the GM's place page
-  // shows, the Mentors list under its party tile (review of #1049, Important 7; 92-1). Invented names only.
+  // `gm-town`: the same, the party back from its last expedition at a wayside inn (no town: a town has its own page,
+  // #2246), so the GM's Scene has the Mentors list (review of #1049, Important 7; 92-1). Invented names only.
   const trainingFlag = new URLSearchParams(window.location.search).get('training');
   if (trainingFlag) {
     const actor = world.tables.actors.find((a) => a.id === p1Id)!;
@@ -3180,7 +3210,7 @@ if (p1Page && p1Head) {
     }
     if (trainingFlag === 'gm-town') {
       world.tables.expeditions.push({ id: 'expedition-p1-done', campaign_id: campaignId, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [p1Id], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-10T09:00:00Z' });
-      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: 'safe', settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
+      world.tables.places.push({ id: 'place-p1-inn', campaign_id: campaignId, name: 'The Heron Inn', description: '', terrain_id: null, image_asset_id: null, safety: null, settlement: null, version: 1, undone: false, created_by: gm, created_at: '2026-12-10T12:00:00Z', updated_at: '2026-12-10T12:00:00Z' });
       world.tables.group_places.push({ id: 'group-place-p1-inn', campaign_id: campaignId, expedition_id: 'expedition-p1-done', group_number: 1, place_id: 'place-p1-inn', shown: true, moved_on: false, undone: false, created_at: '2026-12-10T12:00:00Z' });
     }
     // `gm-short` (review of PR 1441, Important 1): as `gm`, with 210 herons in the purse, so the GM's Allow is refused
@@ -4683,6 +4713,8 @@ if (new URLSearchParams(window.location.search).get('check') === 'regions-unread
 // &unread=party|lines|linesSlow|standing (review of PR 2182; layoutUnread.ts).
 const unreadFlag = new URLSearchParams(window.location.search).get('unread');
 if (unreadFlag) (await import('./layoutUnread.ts')).addUnread(world, unreadFlag);
+// &refusable=1 (#2280; layoutUnread.ts): `window.__refused` names the reads that fail from then on.
+if (new URLSearchParams(window.location.search).has('refusable')) (await import('./layoutUnread.ts')).refuseNamed(world, new URLSearchParams(window.location.search));
 
 // &log=blank|one|unread|many (#2506; layoutLog.ts).
 const logFlag = new URLSearchParams(window.location.search).get('log');
@@ -4783,6 +4815,20 @@ if (shareFlag === '1') {
     return 'ok';
   };
 }
+// ?townPage=town|inn|trade: the GM's page of a town (#2246; layoutTownPage.ts).
+// &townStart=gm|player: Start expedition from that town (#2254, #2255; townStartScenes.tsx).
+if (new URLSearchParams(window.location.search).has('townStart')) (await import('./townStartScenes.tsx')).addTownStart(world, { campaign, gm }, new URLSearchParams(window.location.search));
+if (new URLSearchParams(window.location.search).has('townPage')) await (await import('./layoutTownPage.ts')).addTownPage(world, { campaign, gm }, new URLSearchParams(window.location.search));
+// &sky=…, &wait=…, &living=…: that town's weather, what waits at its inn, its ways of living (#2246; layoutTownDays.tsx).
+if (new URLSearchParams(window.location.search).has('townPage')) (await import('./layoutTownDays.tsx')).addTownDays(world, { campaign, sam, wren }, new URLSearchParams(window.location.search));
+// ?changer=player|gm: a town with a money changer, and its pop-up over the page (#2266, #2268; layoutMoneyChanger.tsx).
+const changerScene = new URLSearchParams(window.location.search).has('changer') ? await import('./layoutMoneyChanger.tsx') : null;
+await changerScene?.addMoneyChanger(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
+if (new URLSearchParams(window.location.search).get('townStart') === 'gm') (await import('./townStartScenes.tsx')).holdPlaces(world, new URLSearchParams(window.location.search).get('places'));
+if (new URLSearchParams(window.location.search).get('townStart') === 'gm' && new URLSearchParams(window.location.search).has('visited')) await (await import('./townStartScenes.tsx')).addVisited(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search).get('visited') === 'asked');
+// ?arrival=art|skyline|…: the arrival in a town (#2252; layoutTownArrival.ts); &arrival=1 is another flag (the harbour's arrival place, above).
+const townArrival = new URLSearchParams(window.location.search).get('arrival');
+if (townArrival !== null && townArrival !== '1') await (await import('./layoutTownArrival.ts')).addTownArrival(world, { campaign, gm }, new URLSearchParams(window.location.search));
 // #1133 group d's pictures (reviews of PR 1436): their scenes are in layoutGroupD.ts.
 if ((await import('./layoutGroupD.ts')).wantsGroupD(new URLSearchParams(window.location.search))) {
   (await import('./layoutGroupD.ts')).addGroupDScenes(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
@@ -5187,9 +5233,9 @@ if (lr9 === '1' || lr9 === 'messy' || lr9 === 'types') {
 const madeFlag = new URLSearchParams(window.location.search).get('made');
 if (madeFlag) (await import('./layoutMadeThings.ts')).addMadeThings(world, madeFlag);
 
-// &oneButton=camp|give|answer|night (#2457; layoutOneButton.ts): the states where one end button has the main color.
+// &oneButton=camp|give|answer (#2457; layoutOneButton.ts): the states where one end button has the main color.
 const oneButtonFlag = new URLSearchParams(window.location.search).get('oneButton');
-if (oneButtonFlag) await (await import('./layoutOneButton.ts')).addOneButton(world, oneButtonFlag, { gm, player: sam, campaign, character: wren, camp: reedCamp });
+if (oneButtonFlag) (await import('./layoutOneButton.ts')).addOneButton(world, oneButtonFlag, { gm, player: sam, campaign, character: wren, camp: reedCamp });
 
 // The Scene in the GM's view as the player (page 32, M3i; C15f), only with ?viewScene=1: Sam's request waiting on the
 // GM ("Search the hold"), so the view's prompt slot shows it with its Cancel. Use with &placePage=spot&ways=1 for M3i's
@@ -5499,10 +5545,11 @@ if (new URLSearchParams(window.location.search).get('titled') === '1') {
 // part with the fields it names, and the readable part keeps neither.
 // &unread=1 with it: the hidden part is not kept at all, as a read that never lays it over would see the entry, so a
 // layout spec can tell a fact the screen reads from the hidden part from one it holds elsewhere.
-const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
-const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
-if (hiddenFlag) {
-  for (const [kind, field] of hiddenFlag.split(',').map((pair) => pair.split(':'))) {
+// A scene that adds its own pack below (`gmShop`) calls it once more.
+function splitHiddenParts(): void {
+  const hiddenFlag = new URLSearchParams(window.location.search).get('hidden');
+  const hiddenUnread = new URLSearchParams(window.location.search).get('unread') === '1';
+  for (const [kind, field] of (hiddenFlag ?? '').split(',').map((pair) => pair.split(':'))) {
     for (const entry of world.tables.library_entries) {
       const data = (entry.data ?? {}) as Record<string, unknown>;
       if (entry.kind !== kind || !field || !(field in data)) continue;
@@ -5518,6 +5565,7 @@ if (hiddenFlag) {
     }
   }
 }
+splitHiddenParts();
 
 // #1133 C, group a: `?la1133cA=empty|homebrew|options|rival|edit` sets the data for its pictures, in its own
 // file (src/testing/la1133cAScenes.ts), so nothing else on this page changes.
@@ -5554,6 +5602,7 @@ const playerTurn = new URLSearchParams(window.location.search).get('playerTurn')
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
 const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
+const skyline = new URLSearchParams(window.location.search).get('skyline');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
 const print = new URLSearchParams(window.location.search).get('print');
 if (print) {
@@ -5652,12 +5701,12 @@ if (print) {
     </StrictMode>,
   );
 } else if (viewPopUps) {
-  // The GM's view's player-only pop-ups opened from inside a sheet (C15d, C15f): a travel day's activity, a town's stay.
+  // The GM's view's player-only pop-ups opened from inside a sheet (C15d, C15f): a travel day's activity.
   const { GmViewPopUpsLayoutPage } = await import('../gallery/GmViewPopUpSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(
     <StrictMode>
-      <GmViewPopUpsLayoutPage state={viewPopUps} db={world.db} gm={gm} />
+      <GmViewPopUpsLayoutPage db={world.db} gm={gm} />
     </StrictMode>,
   );
 } else if (placeCard) {
@@ -5716,6 +5765,15 @@ if (print) {
       <CrosshatchLayoutPage scene={crosshatch} phone={new URLSearchParams(window.location.search).get('phone') === '1'} />
     </StrictMode>,
   );
+} else if (skyline !== null) {
+  // The skyline of a town with no picture, alone (#2253): no screen draws one until the arrival (#2252).
+  const { SkylineLayoutPage } = await import('../gallery/SkylineSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <SkylineLayoutPage name={skyline} word={new URLSearchParams(window.location.search).get('size') ?? ''} />
+    </StrictMode>,
+  );
 } else if (knowledge) {
   // The Region sheet's Knowledge tab alone (#1742), as the gallery draws it.
   const { KnowledgeLayoutPage } = await import('../gallery/KnowledgeSpecimens.tsx');
@@ -5742,6 +5800,61 @@ if (print) {
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).has('townAsk')) {
+  // Asking, ordering and selling at that shop, and the GM's answers (#2261 to #2263; townAskScenes.tsx), alone.
+  const { TownAskScene, townAskScene } = await import('./townAskScenes.tsx');
+  const asked = await townAskScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownAskScene db={harnessDb(world.db)} {...asked} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).has('gmShop')) {
+  // The same shop as its GM keeps it (#2260; gmTownShopScenes.tsx), alone: the GM's town page opens it from #2256 on.
+  const { GmTownShopScene, gmTownShopScene } = await import('./gmTownShopScenes.tsx');
+  const shop = await gmTownShopScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  splitHiddenParts();
+  createRoot(root).render(
+    <StrictMode>
+      <GmTownShopScene db={harnessDb(world.db)} {...shop} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).has('townShop')) {
+  // A town's shop as a player's pop-up (#2259; townShopScenes.tsx), alone: the player's town page opens it from #2256 on.
+  const { TownShopScene, townShopScene } = await import('./townShopScenes.tsx');
+  const shop = await townShopScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownShopScene db={harnessDb(world.db)} {...shop} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('townStart') === 'player') {
+  // A player's suggestion of a place from a town (#2255; townStartScenes.tsx), alone until the map opens it (#2250).
+  const { TownSuggestScene, townSuggestScene } = await import('./townStartScenes.tsx');
+  const suggest = townSuggestScene(world, { campaign, sam, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownSuggestScene db={harnessDb(world.db)} {...suggest} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).has('townServices')) {
+  // The services in a town, the player's and the GM's pop-up (#2264; townServicesScenes.tsx), alone until the town's pages open them.
+  const { TownServicesScene, townServicesScene } = await import('./townServicesScenes.tsx');
+  const services = await townServicesScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownServicesScene db={harnessDb(world.db)} {...services} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).has('townRest')) {
+  // A rest in a town: Rest here, the two tiles and the GM's rows (#2273, #2274; townRestScenes.tsx), alone until the town's pages mount them.
+  const { TownRestScene, townRestScene } = await import('./townRestScenes.tsx');
+  const rest = townRestScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <TownRestScene db={harnessDb(world.db)} {...rest} />
+    </StrictMode>,
+  );
 } else if (new URLSearchParams(window.location.search).get('powerSheet')) {
   // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
   const { PowerSheetScene } = await import('./powerSheetScenes.tsx');
@@ -5750,13 +5863,51 @@ if (print) {
       <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
+} else if (new URLSearchParams(window.location.search).get('lifestyle')) {
+  // The ways of living in a town, the player's and the GM's pop-up (#2275; lifestyleScenes.tsx), alone until the town's pages open them.
+  const { LifestyleScene, lifestyleScene } = await import('./lifestyleScenes.tsx');
+  const living = await lifestyleScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <LifestyleScene db={harnessDb(world.db)} {...living} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('innWait')) {
+  // What waits about a room or a day of living (#2271, #2272, #2275; innWaitScenes.tsx), alone until the town's pages mount it.
+  const { InnWaitScene, innWaitScene } = await import('./innWaitScenes.tsx');
+  const waits = await innWaitScene(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(
+    <StrictMode>
+      <InnWaitScene db={harnessDb(world.db)} {...waits} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('inn')) {
+  // The two pop-ups of an inn (#2269; innPopUp.spec.ts): no page of the app opens them until #2256, so each is drawn alone.
+  const { innScene } = await import('./innScenes.tsx');
+  const drawn = await innScene(world, { campaign, gm, sam, jo, wren }, new URLSearchParams(window.location.search));
+  createRoot(root).render(<StrictMode>{drawn}</StrictMode>);
 } else
 
+{
+// A town the party already stands in was arrived at before the page opened: its arrival (#2252) is answered, or it would
+// lie over the scene that a check opens. The stand-in notes an arrival as the GM's Scene is read.
+if ((townArrival === null || townArrival === '1') && world.tables.expeditions.length > 0) {
+  const reader = (await world.db.auth.getUser()).data.user?.id;
+  for (const { campaign_id, user_id } of world.tables.members.filter((m) => m.base_role === 'gm')) {
+    world.signInAs(String(user_id));
+    await world.db.rpc('scene_for_gm' as never, { campaign: campaign_id } as never);
+  }
+  for (const row of world.tables.town_arrivals!) row.answered_at ??= new Date().toISOString();
+  if (reader) world.signInAs(reader);
+  else await world.db.auth.signOut();
+}
 // A fixed stand-in for the version at the ⋯ menu's foot (F55), so nothing here changes with each build.
 createRoot(root).render(
   <StrictMode>
     <BuildContext.Provider value={STAND_IN_BUILD}>
       <Root db={harnessDb(world.db)} />
+      {changerScene && <changerScene.MoneyChangerScene db={world.db} world={world} people={{ campaign, gm, sam, wren }} query={new URLSearchParams(window.location.search)} />}
     </BuildContext.Provider>
   </StrictMode>,
 );
+}

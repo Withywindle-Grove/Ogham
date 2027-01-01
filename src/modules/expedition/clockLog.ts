@@ -211,7 +211,14 @@ export const startExpeditionSentence: LogSentence = (entry, { by }) => {
   const place = entry.events.find((e) => e.targetTable === 'expedition_places' && e.before === null)?.after?.name;
   return by(`started an expedition${typeof place === 'string' && place ? ` at ${place}` : ''}${went > 0 ? ` (${went === 1 ? '1 character' : `${went} characters`} went)` : ''}`);
 };
-export const endExpeditionSentence: LogSentence = (entry, { by, names }) => {
+// Fast travel (#2255): Start's own line, then the time on the road, from the clock's change in the same request.
+export const fastTravelSentence: LogSentence = (entry, told) => {
+  const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks');
+  const seconds = Number(clock?.after?.seconds ?? 0) - Number(clock?.before?.seconds ?? 0);
+  const started = startExpeditionSentence(entry, told);
+  return started && seconds > 0 ? started.replace(/\.$/, `, after ${timeWords(seconds)} on the road.`) : started;
+};
+const endedSentence = (entry: LogEntry, { by, names }: Parameters<LogSentence>[1], at = '') => {
   const change = entry.events.find((e) => e.targetTable === 'expeditions');
   const ended = change?.after ?? changeOf(entry).after;
   const summary = ended.summary && typeof ended.summary === 'object' ? (ended.summary as Record<string, unknown>) : {};
@@ -220,7 +227,14 @@ export const endExpeditionSentence: LogSentence = (entry, { by, names }) => {
   // only into an End that wasn't undone: after End, Undo, End again and Yes, the first End says nothing of safety.
   const undone = change ? names.undoneExpeditionChanges?.has(change.id) : false;
   const safe = change?.targetId && !undone && names.safeEnds?.has(change.targetId) ? ' in a safe place' : '';
-  return typeof summary.seconds === 'number' ? by(`ended the expedition${safe} after ${timeWords(summary.seconds)}`) : by(`ended the expedition${safe}`);
+  return typeof summary.seconds === 'number' ? by(`ended the expedition${at}${safe} after ${timeWords(summary.seconds)}`) : by(`ended the expedition${at}${safe}`);
+};
+export const endExpeditionSentence: LogSentence = (entry, told) => endedSentence(entry, told);
+// End expedition at a place (#2251): End's own line, then the place, for a reader who may read it (names.placeNames; hidden means hidden).
+export const endExpeditionAtSentence: LogSentence = (entry, told) => {
+  const visit = entry.events.find((e) => e.targetTable === 'group_places' && e.before === null)?.after?.place_id;
+  const place = typeof visit === 'string' ? told.names.placeNames?.get(visit) : undefined;
+  return endedSentence(entry, told, place ? ` at ${place}` : '');
 };
 export const fullRestSentence: LogSentence = (_entry, { by }) => by('gave the party a full rest');
 // Leave the dungeon's Use safe paths (of-5, sq-2).

@@ -1,6 +1,6 @@
 // Today's weather (M5b; ruled 2026-10-30: D1, S2-1, A8–A12; docs/05 "Seasons, weather and the calendar", 06 Weather
 // card). One weather per `rollEvery` step of the expedition under way; the first entry counts.
-//   * useWeather: what the weather is now for this person: nothing (no expedition, no weather in this mode, or its
+//   * useWeather: what the weather is now for this person: nothing (no expedition and no town, no weather in this mode, or its
 //     optional rule off), waiting for the season, due (with the die to roll), or in (the result and each tag in
 //     plain words). It reads the clock, the expedition and the setting rules' weather block (player-readable) and
 //     the stored weather; the weather table never reaches a player's device (the database reads the row).
@@ -21,8 +21,10 @@ import { TurnButton } from './accentTurn.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { calendarStartOf, dateOnClock, monthsOf, startIndex } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode, type SpecialSeason } from '../modules/expedition/modes.ts';
-import { campaignUnits, loadScene, type SceneState } from '../modules/expedition/play.ts';
-import { weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
+import { campaignUnits, loadScene, type Expedition, type SceneState } from '../modules/expedition/play.ts';
+import { readBetweenAdventures } from '../modules/expedition/betweenAdventures.ts';
+import { dawnAndDusk } from '../modules/expedition/dawnAndDusk.ts';
+import { townWeatherNow, weatherNow, type WeatherNow } from '../modules/expedition/procedure.ts';
 import {
   budgetNameOf,
   correctWeather,
@@ -32,6 +34,7 @@ import {
   loadWeatherPeople,
   specialSeasonOf,
   weatherIconOf,
+  weatherOfStep,
   weatherRolledByOf,
   weatherTagLines,
   weatherTagParts,
@@ -68,7 +71,12 @@ export type WeatherView =
   | {
       kind: 'waiting' | 'unset' | 'due' | 'in';
       campaignId: string;
-      expeditionId: string;
+      /** Null: in a town, with no expedition's weather due. */
+      expeditionId: string | null;
+      /** The database takes this person's roll: false for a player whose own character is in no town (`reads`). */
+      enters: boolean;
+      /** A roll that is due is asked for now. In a town only while a session runs (#2416): its Weather says none till then. */
+      asks: boolean;
       now: WeatherNow;
       rolledBy: WeatherRolledBy;
       /** The live weather (when it's in). */
@@ -93,10 +101,13 @@ export type WeatherView =
  * campaign store (perf P3a, SceneTime's call) gives the scene and the expedition's weather read there (null: its first
  * read is still out, so nothing is read yet), and it reads again with each answer, not with the log; the settings and
  * setting rules (outside the store, pa-9), the die and the names of who entered it are still read here. On the GM's
- * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304).
+ * Scene's slice the settings are read again only when they change (`useGmSettings`, #2304). `inTown`: a town's weather is
+ * wanted (#2421): with no expedition's weather due, the day's weather there. `reads`: they stand there with their group on
+ * an expedition, so they read it and the database takes no roll of theirs.
  */
-export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null): { view: WeatherView; reload: () => void } {
+export function useWeather(db: Db, user: CurrentUser, campaignId: string, version = 0, stored?: WeatherStored | null, inTown: WeatherInTown = false): { view: WeatherView; reload: () => void } {
   const logVersion = useLogVersion();
+  const kept = useRef<Kept>(new Map());
   const [view, setView] = useState<WeatherView>({ kind: 'loading' });
   const [own, setOwn] = useState(0);
   // The GM's view as the player reads the weather as the player does: the die to roll (pg32-3).
@@ -108,11 +119,11 @@ export function useWeather(db: Db, user: CurrentUser, campaignId: string, versio
   useEffect(() => {
     if (stored === null || (gmOnStore && !gmSettings)) return;
     let current = true;
-    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }).then((found) => current && setView(found));
+    void readWeatherView(db, user, campaignId, gm, stored, gmSettings && { read: gmSettings.value }, inTown, kept.current).then((found) => current && setView(found));
     return () => {
       current = false;
     };
-  }, [db, user, campaignId, gm, logKey, version, own, stored, gmOnStore, gmSettings]);
+  }, [db, user, campaignId, gm, logKey, version, own, stored, gmOnStore, gmSettings, inTown]);
   return { view, reload: () => setOwn((n) => n + 1) };
 }
 
@@ -128,43 +139,58 @@ export interface WeatherStored {
   skies?: GroupWays;
 }
 
+/** Whether the page is a town's, and for a player, whether they enter its weather or only read it. */
+export type WeatherInTown = boolean | 'reads';
+
+/** What an answer of this page's told already: a table's dice, and who entered or changed a weather. Read once each. */
+type Kept = Map<string, unknown>;
+async function once<T>(kept: Kept, key: string, read: () => Promise<T>, answered: (value: T) => boolean): Promise<T> {
+  if (kept.has(key)) return kept.get(key) as T;
+  const value = await read();
+  if (answered(value)) kept.set(key, value);
+  return value;
+}
+
 type CampaignSettings = Awaited<ReturnType<typeof loadCampaignSettings>>;
 
 /** `known`: the settings the GM's Scene read; null: read here. */
-async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null): Promise<WeatherView> {
+async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored, known: { read: CampaignSettings } | null = null, inTown: WeatherInTown = false, kept: Kept = new Map()): Promise<WeatherView> {
   try {
     const [scene, settings, setting] = await Promise.all([stored ? stored.scene : loadScene(db, campaignId), known ? known.read : loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]);
     if (!scene || settings === null || setting === null) return { kind: 'error' };
     const { clock, expedition } = scene;
-    if (!expedition || !clock) return { kind: 'none' };
+    if (!clock || (!expedition && !inTown)) return { kind: 'none' };
     const rulesSets = setting.rulesSets;
     const units = campaignUnits(settings, rulesSets);
     const exploration = readExploration(rulesSets);
-    const mode: Mode = modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!;
+    const mode: Mode | null = expedition && (modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!);
     const choices = settledChoices(setting);
     const months = monthsOf(setting.calendar);
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-    // The weather is one for the whole party: the first group's way.
-    const ways = stored ? stored.skies : await loadGroupSkies(db, campaignId);
-    const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
     // The special season that is on (#2432). One the pack no longer has (after an Update) is none: the calendar's season.
     const seasons = exploration.specialSeasons;
     const said = specialSeasonOf(settings);
     const on = seasons.some((s) => s.id === said) ? said : null;
-    const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null, specialSeasons: on ? [on] : [] } });
+    const here = { rules: exploration, units, hours: dawnAndDusk(settings, readBetweenAdventures(rulesSets, choices).time, units), now: clock.seconds, situation: { choices, season: date?.season ?? null, specialSeasons: on ? [on] : [] } };
+    // The weather is one for the whole party: the first group's way.
+    const onTheRoad = async (trip: Expedition, method: Mode) =>
+      weatherNow({ ...here, mode: method, way: wayOfExploring({ chain: [], known: firstWay(stored ? stored.skies : await loadGroupSkies(db, campaignId)), method }), startedAt: trip.startedAt });
+    const trips = expedition && mode ? await onTheRoad(expedition, mode) : null;
+    // While an expedition with weather is out, the town has the same.
+    const now = trips ?? (inTown ? townWeatherNow(here) : null);
     if (!now) return { kind: 'none' };
     const rolledBy = weatherRolledByOf(settings);
-    const weather = stored ? (stored.weather.find((w) => w.period === now.period) ?? null) : await loadWeather(db, expedition.id, now.period);
+    const weather = stored ? weatherOfStep(stored.weather, now) : await loadWeather(db, campaignId, now);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
+    const base = { campaignId, expeditionId: trips && expedition ? expedition.id : null, enters: !!trips || inTown !== 'reads', asks: !!trips || (inTown !== 'reads' && scene.session !== null), now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, ...(gm && seasons.length > 0 ? { special: { seasons, on } } : {}) };
     if (weather) {
-      const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
+      const people = stored?.people ?? (await once(kept, `who:${weather.id}:${weather.version}`, () => loadWeatherPeople(db, campaignId), (found) => found.size > 0));
       return {
         ...base,
         kind: 'in',
-        lines: weatherTagLines(weather.tags, now.tags, budgetNameOf(mode.movement)),
-        parts: weatherTagParts(weather.tags, now.tags, budgetNameOf(mode.movement)),
+        lines: weatherTagLines(weather.tags, now.tags, budgetNameOf(mode?.movement ?? null)),
+        parts: weatherTagParts(weather.tags, now.tags, budgetNameOf(mode?.movement ?? null)),
         enteredBy: weather.enteredBy ? (people.get(weather.enteredBy)?.name ?? 'Someone') : null,
         enteredByGm: !!weather.enteredBy && !!people.get(weather.enteredBy)?.gm,
         changedBy: weather.correctedBy ? (people.get(weather.correctedBy)?.name ?? 'The GM') : null,
@@ -174,7 +200,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     if (!gm && said && !on) return { ...base, kind: 'unset' };
     if (now.waitingForSeason) return { ...base, kind: 'waiting' };
     if (!now.tableId) return { ...base, kind: 'unset' };
-    const die = gm ? null : await loadWeatherDie(db, campaignId, now.tableId);
+    const die = gm ? null : await once(kept, `die:${campaignId}:${now.tableId}`, () => loadWeatherDie(db, campaignId, now.tableId!), (found) => found !== null);
     return { ...base, kind: 'due', die };
   } catch {
     return { kind: 'error' };
@@ -183,7 +209,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
 
 /** Whether this person may enter the roll (the app's copy of the database's rule). */
 export function mayEnter(user: CurrentUser, view: Extract<WeatherView, { now: WeatherNow }>): boolean {
-  return registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
+  return view.enters && registry.can(user, enterWeather.name, { campaignId: view.campaignId, rolledBy: view.rolledBy });
 }
 
 /**
@@ -418,8 +444,9 @@ export function WeatherCard({
     );
   }
 
-  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so).
-  if (view.kind === 'unset') return null;
+  // The mode has weather but no table for it: nothing for a player to roll (the GM's sheet says so). In a town it asks
+  // only while a session runs.
+  if (view.kind === 'unset' || !view.asks) return null;
 
   if (view.kind === 'waiting') {
     return (
@@ -484,11 +511,13 @@ export function useWeatherNotice(
   /** Held above the box (row C1), so a turned tablet keeps a half-typed roll; one typed for an earlier weather is dropped. */
   held?: { roll: HeldRoll | null; onRoll: (roll: HeldRoll) => void },
   /** For the player's Urgent pop-up (92-11): Enter roll plain and card-wide, with the dice; else the notices box's. */
-  { urgent = false }: { urgent?: boolean } = {},
+  { urgent = false, playsNow }: { urgent?: boolean; /** The character the player plays now: the weather of the town they are in is asked for while a session runs (#2246). */ playsNow?: string } = {},
 ): { key: string; title: ReactNode; said?: string; action?: ReactNode; act?: boolean } | null {
   const onStore = !isGm(user, campaignId);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaignId);
-  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (fromStore.value?.time ?? null) : undefined);
+  const scene = onStore ? fromStore.value : null;
+  const asksInTown = !!scene?.time?.scene.session && playsNow !== undefined && scene.town.here.has(playsNow);
+  const { view, reload } = useWeather(db, user, campaignId, 0, onStore ? (scene?.time ?? null) : undefined, asksInTown);
   const storeRetry = fromStore.retry;
   const { enter } = useWeatherActions(db, user, () => {
     reload();
@@ -496,6 +525,7 @@ export function useWeatherNotice(
   });
   // In the GM's view as the player, the player's notice (pg32-3); his roll entered there is logged as his.
   const gm = useSeesAsGm(user, campaignId);
+  if ('asks' in view && !view.asks) return null;
   if (view.kind === 'waiting' && !gm) return { key: 'weather', title: 'Weather: no season set yet.' };
   if (view.kind !== 'due' || gm || !mayEnter(user, view)) return null;
   const due = `${view.expeditionId}:${view.now.startsAt}`;

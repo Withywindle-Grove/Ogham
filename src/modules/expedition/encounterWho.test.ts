@@ -9,6 +9,14 @@ const SPLIT = [
 const card = (groupNumber: number | null, check: string | null = null) => ({ encounter: { groupNumber }, hit: check === null ? null : { name: check } });
 
 describe('Who is in an encounter', () => {
+  // Purpose (#2278): those the GM picked in a town, whatever the groups are now, and before the group the card or its check names.
+  it('answers those picked for it', () => {
+    const chosen = { encounter: { groupNumber: 2, who: ['ash'] }, hit: { name: 'Wandering things, Group 2' } };
+    expect(whoIsInEncounter(SPLIT, chosen)).toEqual(['ash']);
+    expect(whoIsInEncounter([], chosen)).toEqual(['ash']);
+    expect(whoIsInEncounter(SPLIT, { ...chosen, encounter: { groupNumber: 2, who: null } })).toEqual(['moss']);
+  });
+
   // Purpose: in a split party, the encounter's own group and nobody else's.
   it('answers the encounter’s group in a split party', () => {
     expect(whoIsInEncounter(SPLIT, card(2))).toEqual(['moss']);

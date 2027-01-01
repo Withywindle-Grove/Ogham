@@ -6,7 +6,7 @@
 //   unanswered and No offer nothing, Yes offers Start downtime · Not yet and is kept (read back after a reload, and
 //   folded into End's Simple line); the other button changes it; Undo puts the expedition back and forgets the answer;
 //   Not yet keeps the party in Adventure with ⋯ Start downtime still offered; the summary's Start downtime is 6a's;
-//   players see nothing new.
+//   players see nothing new. In a town no downtime is offered at all (#2276): those tests end at an ordinary place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { moveToTyped, typePlace } from '../testing/pickPlace.ts';
@@ -17,6 +17,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAway, endFromMenu, endsAtNoTown, openEndCard } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,7 +96,7 @@ const trip = () => world.tables.expeditions.at(-1)!;
 
 async function endExpedition(user: User) {
   await user.click(screen.getByRole('button', { name: 'Time options' }));
-  await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  await endFromMenu(user);
   return await screen.findByRole('region', { name: 'Expedition ended' });
 }
 
@@ -111,16 +112,19 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     expect(screen.queryByRole('group', { name: 'Safe or hostile' })).toBeNull();
+    // Away first: a town's page has no Move on (#2246).
+    await goTo(user, 'The Old Mill');
     // An old mark stays in the database, unread by the strip.
     await world.db.from('places').update({ safety: 'safe', version: Number(place('Quay Gate').version) }).eq('id', String(place('Quay Gate').id));
-    // Marked Safe, it is a town again, on the GM's place page (piece E of loop 5b): wait for its Overview.
-    await screen.findByRole('group', { name: 'Overview' }, { timeout: 3000 });
-    await goTo(user, 'The Old Mill');
-    await goTo(user, 'Quay Gate');
+    await moveToTyped(user, 'Quay Gate');
+    // Marked Safe, it is a town again: first its arrival (#2252), then the town's own page, its card named by the place.
+    await user.click(within(await screen.findByRole('dialog', { name: 'Quay Gate' })).getByRole('button', { name: 'Not now' }));
+    await screen.findByRole('heading', { name: 'Quay Gate' });
+    await screen.findByRole('region', { name: 'Quay Gate' }, { timeout: 3000 });
     expect(screen.queryByRole('status', { name: 'Back in a safe place' })).toBeNull();
     expect(screen.queryByText(/back in a safe place/i)).toBeNull();
-    // Purpose (st-2, superseding "the main advance stays the accent"): the band's advance is never the accent.
-    expect(screen.getByRole('button', { name: 'Next part of day' }).className).not.toContain('button-primary');
+    // No button steps the clock on a town's page (#2246): ⋯ Advance time does.
+    expect(screen.queryByRole('button', { name: 'Next part of day' })).toBeNull();
   });
 
   // Purpose: End still ends at once; the summary's first line asks In a safe place?, unanswered, with no downtime offer yet.
@@ -129,7 +133,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const user = await openAs(gm);
     await setOut(user, 'The Old Mill');
     const summary = await endExpedition(user);
-    expect(world.tables.events.filter((e) => e.type === 'expedition.end' && e.target_table === 'expeditions')).toHaveLength(1);
+    expect(world.tables.events.filter((e) => e.type === 'expedition.endAt' && e.target_table === 'expeditions')).toHaveLength(1);
     expect(row().mode).toBe('adventure');
     // The first line after the time it took (S19, T11); the row of choices (#2322) with neither side lit, neither the accent.
     const line = question(summary).parentElement!;
@@ -146,7 +150,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
 
   // Purpose: Yes offers Start downtime · Not yet and is kept with the expedition's end (one Verbose line); No offers nothing; the other button changes it.
   it('Yes offers Start downtime, Not yet; No offers nothing; the answer can be changed', async () => {
-    const { gm } = table();
+    const { gm, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'The Old Mill');
     const summary = await endExpedition(user);
@@ -173,7 +178,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     cleanup();
     const again = await openAs(gm);
     await openTab(again, 'Log');
-    expect((await within(await screen.findByRole('dialog', { name: 'Log' })).findAllByText(/ended the expedition in a safe place/)).length).toBeGreaterThan(0);
+    expect((await within(await screen.findByRole('dialog', { name: 'Log' })).findAllByText(/ended the expedition at Fenwick in a safe place/)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/said the party ended in a safe place/)).toBeNull();
     expect(trip().ended_safe).toBe(true);
   });
@@ -196,9 +201,25 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(offer()).toBeNull();
   });
 
-  // Purpose: Not yet keeps the party in town, in Adventure, and the strip's ⋯ still offers Start downtime (also after No).
+  // Purpose (#2276; r72): a party that stops in a town gets no offer of downtime, on the card or in ⋯.
+  it('in a town, Yes offers no downtime, and ⋯ has none', async () => {
+    const { gm } = table();
+    const user = await openAs(gm);
+    await setOut(user, 'The Old Mill');
+    const summary = await endExpedition(user);
+    await answer(user, summary, 'Yes');
+    expect(trip().ended_safe).toBe(true);
+    expect(offer()).toBeNull();
+    await user.click(within(summary).getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    expect(screen.getByRole('button', { name: 'Start expedition' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start downtime' })).toBeNull();
+  });
+
+  // Purpose: Not yet keeps the party where it is, in Adventure, and the strip's ⋯ still offers Start downtime (also after No).
   it('Not yet keeps the party in Adventure; ⋯ still offers Start downtime', async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     const summary = await endExpedition(user);
@@ -215,7 +236,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
 
   // Purpose: the summary's Start downtime is 6a's own (a full rest, then Downtime).
   it("Start downtime on the summary is 6a's: Downtime begins with its full rest", async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     const summary = await endExpedition(user);
@@ -229,11 +251,13 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
   // Purpose (S19 follow-up): End's toast (6 s, with Undo) is taken down when downtime starts, so its Undo can't un-end
   // the expedition during downtime.
   it("Start downtime takes down End's toast", async () => {
-    const { gm, row } = table();
+    const { gm, row, campaign } = table();
+    endsAtNoTown(world, campaign);
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
-    const summary = await endExpedition(user);
+    await endExpeditionAway(user);
     await screen.findByText(/^Expedition ended\. /, { selector: '.toast__text' });
+    const summary = await openEndCard(user);
     await answer(user, summary, 'Yes');
     await user.click(within(summary).getByRole('button', { name: 'Start downtime' }));
     expect(await screen.findByText('Downtime began')).toBeTruthy();
@@ -242,23 +266,21 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose (S19, T11): End expedition shows its toast with Undo as well as the card; the card's Full rest is the
-  // page's accent until the rest is taken, then Done is; after the rest the hurt character has a row with their hit
-  // points and Heal; Done puts the card away.
-  it('S19: the toast, the accent from Full rest to Done, the rows after the rest, and Done', async () => {
+  // Purpose (S19, T11): End expedition shows its toast with Undo as well as the card, whose buttons are plain in Notices;
+  // after the rest the hurt character has a row with their hit points and Heal; Done puts the card away.
+  it('S19: the toast, the plain card in Notices, the rows after the rest, and Done', async () => {
     const { gm } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
-    const summary = await endExpedition(user);
+    await endExpeditionAway(user);
     const toast = (await screen.findByText(/^Expedition ended\. /, { selector: '.toast__text' })).closest('.toast') as HTMLElement;
     expect(within(toast).getByRole('button', { name: 'Undo' })).toBeTruthy();
-    expect(within(summary).getByRole('button', { name: 'Full rest' }).className).toContain('button-primary');
+    const summary = await openEndCard(user);
+    // At a place the card is in Notices, where every item is plain (#1334); its own accent is endCard.test.tsx's.
+    expect(within(summary).getByRole('button', { name: 'Full rest' }).className).not.toContain('button-primary');
     expect(within(summary).getByRole('button', { name: 'Done' }).className).not.toContain('button-primary');
-    // One accent on the page: Depart is hidden while the card is up, the band's step is plain.
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
     await user.click(within(summary).getByRole('button', { name: 'Full rest' }));
     await within(summary).findByText('Rest and day abilities are back.');
-    expect(within(summary).getByRole('button', { name: 'Done' }).className).toContain('button-primary');
     const wren = (await within(summary).findByRole('button', { name: 'Heal Wren' })).closest('li') as HTMLElement;
     expect(wren.querySelector('.end-card__hp-words')?.textContent).toBe('4 of 6');
     await user.click(within(summary).getByRole('button', { name: 'Done' }));

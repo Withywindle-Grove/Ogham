@@ -204,7 +204,7 @@ jobs:
   # and the CI files other than this one). The tests import src/core/, src/modules/, src/testing/ and three
   # src/app/ .ts files, none of which import screen code.
   # database_all is the old rule; database is it plus screen-only src/ui/ and src/app/*.tsx changes, which still run
-  # database shard 1 (the request counter, ticket #722) while shards 2 and 3 skip them.
+  # database shard 1 (the request counter, ticket #722) while shards 2 to 4 skip them.
   # Then (step plan) scripts/ci-jobs.mjs turns that into check_plan, database_plan and layout_plan (run, skip,
   # reuse, deferred for check and layout when DEFER_BY_DAY is on (cq-3, off since rvw-6), or for layout wait: no
   # "ready" label yet, and night: a push to main, whose pictures the night run checks).
@@ -338,9 +338,9 @@ jobs:
             echo "No screen files changed: layout is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "screens=false" >> "$GITHUB_OUTPUT"
           fi
-          # database_all: the database tests (shards 2 and 3 too) can be reached. database: shard 1 must run, which is
+          # database_all: the database tests (shards 2 to 4 too) can be reached. database: shard 1 must run, which is
           # also so when only screen files (src/ui/, src/app/*.tsx) changed, because shard 1 runs the request counter
-          # (perf:count, ticket #722, Francis 2026-12-06). Shards 2 and 3 keep the skip for screen-only changes.
+          # (perf:count, ticket #722, Francis 2026-12-06). Shards 2 to 4 keep the skip for screen-only changes.
           if [ -z "$files" ] || echo "$files" | grep -qvE '^(docs/|design/|packs/|[^/]+\.md$|src/ui/|src/gallery/|src/app/[^/]+\.(tsx|css)$|.+\.css$|tests/layout/|public/|index\.html$|gallery\.html$|playwright\.config\.|scripts/pack-|\.github/workflows/(preview|review|changelog-draft)\.yml$)'; then
             echo "database_all=true" >> "$GITHUB_OUTPUT"
           else
@@ -482,26 +482,27 @@ jobs:
   # Access-rule tests against a fresh, throwaway Supabase started inside each runner (Docker), with every
   # migration in supabase/migrations applied. Nothing is shared between runs, so no queueing and no leftovers.
   # The shared test project (grimoire-test) stays for previews and manual checks. See docs/testing.md, CI.
-  # Three shards in parallel (ruled 2026-11-05): Vitest splits the test files three ways and each shard starts its
+  # Four shards in parallel (three from 2026-11-05; four since 2026-12-30, when one of three passed its 30 minutes
+  # twice on a town branch): Vitest splits the test files four ways and each shard starts its
   # own local Supabase, so they share nothing (every test file builds its own invented world). The shards are
   # skipped outright when the changes job says the database tests can't be reached, or when a label was just added
   # and database already passed for this commit (database_plan is run, skip or reuse).
   database-shard:
     needs: [pick, changes]
-    # Shard 1 also runs for screen-only changes (it holds the request counter); shards 2 and 3 skip them. The matrix
+    # Shard 1 also runs for screen-only changes (it holds the request counter); shards 2 to 4 skip them. The matrix
     # can't be read in a job-level if (GitHub then rejects the whole file and starts no job), so the shard list itself
-    # is chosen from the changes job's answer: [1] for screen-only changes, [1, 2, 3] otherwise.
+    # is chosen from the changes job's answer: [1] for screen-only changes, [1, 2, 3, 4] otherwise.
     if: needs.changes.outputs.database_plan == 'run'
-    name: database shard ${{ matrix.shard }}/3
+    name: database shard ${{ matrix.shard }}/4
     # On GitHub's own machines (cq-4, Francis 2026-11-13: "built, with a [amount removed] limit to start"): each shard gets a fresh
-    # machine, so the three run side by side.
+    # machine, so the four run side by side.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      # All three finish even when one fails, so one run shows every failing file.
+      # All four finish even when one fails, so one run shows every failing file.
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}
+        shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3, 4]') }}
     steps:
       # retro-3 (2026-11-27): on GitHub's fresh machines 6 of 196 shards failed to bind 54322 ("address already in
       # use") seconds after `supabase start` had pulled its images, though nothing listened there a moment before.
@@ -588,7 +589,7 @@ jobs:
       - name: Run this shard's database tests
         env:
           HIDDEN_CANARY_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
-        run: npm run test:db -- --shard=${{ matrix.shard }}/3
+        run: npm run test:db -- --shard=${{ matrix.shard }}/4
       # The request counter gate (ticket #722, Francis 2026-12-06): shard 1 only. It reads the three Supabase settings
       # the step above exported; the browser is Playwright's own Chromium. Its first real run is on the spec's pull request.
       - name: Install Chromium for the request counter
@@ -614,7 +615,7 @@ jobs:
 
   # The required "database" check (the main branch's rules name it): green when the shards were skipped because
   # nothing they test changed, when database already passed for this commit (a label was just added), or when all
-  # three passed; red if the changes job failed or any shard failed, timed out or was cancelled. A cancelled run
+  # four passed; red if the changes job failed or any shard failed, timed out or was cancelled. A cancelled run
   # turns it red too: skipped, it would count as a pass.
   # A run by hand with check_only (#1899) has no database result, so its job has another name: under "database" a green
   # one would count as passed tests, and a red one would stop the next merge into that branch (scripts/tip-green.mjs).
@@ -648,7 +649,7 @@ jobs:
             exit 0
           fi
           if [ "$SHARDS" != "success" ]; then
-            echo "::error::A database shard didn't pass ($SHARDS). Open the red 'database shard N/3' job for the failing test."
+            echo "::error::A database shard didn't pass ($SHARDS). Open the red 'database shard N/4' job for the failing test."
             exit 1
           fi
           echo "Every database shard that was due passed." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -673,7 +674,8 @@ jobs:
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-    timeout-minutes: 90
+    timeout-minutes: 120
+    # 120, not 90: on 1 Jan 2027 three shards of the town's run were cut off at 90, and main's longest took 84 (#2280).
     # 90, not 75: GitHub's machines differ by about half, and on 30 Dec 2026 a slow one cut a shard off in each of three
     # runs (#2725); a cut shard costs a whole new run of twelve. 75, not 40, since the move to them (B11 trial, 21 Nov).
     # Each shard has a group of its own and runs at once (cq-1b, Francis 2026-11-18).

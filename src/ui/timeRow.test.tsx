@@ -17,7 +17,7 @@ const UNITS: readonly TimeUnit<Unit>[] = [
 afterEach(cleanup);
 
 /** The row as a screen holds it: each change comes back in. */
-function show(start: TimeChosen<Unit>, units = UNITS, min?: number) {
+function show(start: TimeChosen<Unit> | { unit: null; amount: 0 }, units = UNITS, min?: number) {
   const seen = vi.fn();
   const onLimit = vi.fn();
   function Held() {
@@ -95,6 +95,19 @@ describe('the time row', () => {
     expect(document.querySelector('.stepper__value')?.textContent).toBe('−2');
     await user.click(unit('Hours'));
     expect(seen).toHaveBeenLastCalledWith({ unit: 'hour', amount: -2 });
+  });
+
+  // Purpose (#2276, M75): with no unit picked the row reads 0; + and − take the first unit, and a unit starts at 1.
+  it.each([
+    [() => screen.getByRole('button', { name: 'More time' }), { unit: 'turn', amount: 1 }],
+    [() => screen.getByRole('button', { name: 'Less time' }), { unit: 'turn', amount: -1 }],
+    [() => unit('Hours'), { unit: 'hour', amount: 1 }],
+  ])('with no unit it reads 0, and a tap starts it (%#)', async (tapped, next) => {
+    const { seen, user } = show({ unit: null, amount: 0 }, UNITS, -9);
+    expect(document.querySelector('.stepper__value')?.textContent).toBe('0');
+    expect(pressed()).toEqual([]);
+    await user.click(tapped());
+    expect(seen.mock.calls).toEqual([[next]]);
   });
 
   // Purpose: a clock with no turns, hours or days leaves nothing to count, so + says so instead of doing nothing.

@@ -116,12 +116,12 @@ const FOCUS_CALLS: Record<string, number> = {
   // After a pick is added or removed, or Add one opens the list (#2571), where the tapped button goes: Add one, a
   // button, or the list to choose from; never a text field, and only after a tap.
   '/src/app/CampaignFields.tsx': 1,
-  // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
-  // the tap (the row tapped has gone).
-  '/src/app/TownPlaceSheet.tsx': 1,
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,
+  // An inn's rooms (#2269): the row's Taken, a button, as the button that took the room has gone; only after the tap,
+  // never on open and never a field (the pop-up holds none).
+  '/src/app/InnPopUp.tsx': 1,
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
@@ -154,6 +154,16 @@ const FOCUS_CALLS: Record<string, number> = {
   // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
   // tap, never on open and never the search.
   '/src/app/SpellLevelsSheet.tsx': 1,
+  // The arrival in a town (#2252): itself (a dialog, tabindex -1) as it comes, and again when something under it takes the
+  // focus; Tab's step between its buttons; and its End button, as the pop-up that asks (twn-87) closes. It holds no field.
+  '/src/app/TownArrival.tsx': 4,
+  // The tree of places (#2496): the level that a tapped name or row opened (a section, tabindex -1), as what was tapped
+  // has gone; never on open.
+  '/src/app/PlaceTree.tsx': 1,
+  // The one field here: End expedition's New place (#2496), only as the GM's own tap turns that button into the field
+  // (06, "a field takes focus on a tap"); never on open, also where the pop-up opens with the field
+  // (`endExpeditionPlaces.test.tsx` checks both).
+  '/src/app/EndExpedition.tsx': 1,
   // A request's note tapped (#2417): its link, so that the pop-up gives the focus back there; only after the tap, never on
   // open and never a field.
   '/src/ui/RequestNotes.tsx': 1,

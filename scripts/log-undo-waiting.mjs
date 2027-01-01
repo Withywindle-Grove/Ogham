@@ -7,6 +7,7 @@
 // log-Undo test; an entry whose test now exists is stale, and both checks fail on it: take it off the list.
 const WAITING = 'no log-Undo test yet (found 6 Dec)';
 export const NO_LOG_UNDO_TEST_YET = {
+  'arrival.notNow': 'the log offers no Undo on it (#2252): its line has no `before`; townArrival.scenario.ts checks that',
   'calendar.seasonNotNow': WAITING,
   'camp.apply': WAITING,
   'campaign.clearSigil': WAITING,
@@ -46,6 +47,8 @@ export const NO_LOG_UNDO_TEST_YET = {
 
 // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as
 // the clock moves (M5 step 7), a status timer ending and a rest taken with the clock's move (M5 step 9), and in a night's
-// end (#1804) everyone's rest and what one character got, what a rule's hit did to people (#1911), and the
-// starting coin at a character's approval (#2628).
-export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'character.startingCoin'];
+// end (#1804) everyone's rest and what one character got, what a rule's hit did to people (#1911), a night of a room in a town
+// (#2271), a day of living there (#2275), a night or a full day of a character's rest there
+// (#2273), a character who leaves a town with a room, a share or a rest (#2272), and the starting coin at a
+// character's approval (#2628).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed', 'lodging.night', 'lifestyle.day', 'town.restNight', 'town.leave', 'character.startingCoin'];

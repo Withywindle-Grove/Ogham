@@ -7,6 +7,7 @@
 // Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { endButton, typeEndPlace } from './endExpedition.ts';
 import { openTab } from './playerTabs.ts';
 
 type Step = (page: Page) => Promise<unknown>;
@@ -51,7 +52,7 @@ const VIEWS: View[] = [
   gm('Hooks and rumours', MENU, row('Hooks and rumours')),
   gm('Exploration', MENU, row('Exploration')),
   gm('Grant XP', MENU, row('Grant XP')),
-  gm('the toast of End expedition', MENU, row('End expedition'), (page) => page.locator('.toast').waitFor()),
+  gm('the toast of End expedition', MENU, row('End expedition'), (page) => typeEndPlace(page), (page) => endButton(page).click(), (page) => page.locator('.toast').waitFor()),
   gm('the drawer', drawer),
   { ...gm('a split party'), at: `${GM}&split=1` },
   { ...gm('Move on', tap('Move on')), at: `${GM}&ways=1` },

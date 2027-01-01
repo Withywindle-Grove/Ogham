@@ -341,4 +341,56 @@ export const scenarios: Scenario[] = [
       expect(await eyes(ctx, h, two), `the number is empty (${ctx.side})`).toEqual([]);
     },
   },
+  {
+    // Purpose: a town read ahead (#2244). An eye in a town is for everyone, so the arrival opens the row under the number
+    // 0: a group that comes later reads it with no tap, its eye stands open for that group too, and the Undo of the first
+    // arrival takes it back.
+    says: 'what waits at a town opens for everyone when the group arrives: the next group to come reads it too, and the Undo of the arrival takes it back',
+    mirrors: { rule: 'private.show_rows_ahead and private.rows_shown_at in supabase/migrations/20270102001730_town_2244_eyes.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const h = await atTheHut(ctx);
+      const [town, gate] = [await h.place('cellar', { safety: 'safe' }), await h.place('gate')];
+      const two = await apart(ctx, h);
+      await moveOn(ctx, h, gate, two);
+      await ready(ctx, h, 'rim', 1);
+
+      const { id } = await moveOn(ctx, h, town, 1);
+      expect((await ctx.stored('place_row_shows', { campaign_id: h.campaign.id })).map((s) => [s.group_number, s.row_id, s.shown]), ctx.side).toEqual([[0, 'rim', true]]);
+      expect([await wordsRead(ctx, 'playerA', h), await wordsRead(ctx, 'playerB', h)], `the party is there alone (${ctx.side})`).toEqual([[RIM], []]);
+      expect(await eyes(ctx, h, two), `its eye for the second group (${ctx.side})`).toEqual(['rim (read already)']);
+
+      await moveOn(ctx, h, town, two);
+      expect(await wordsRead(ctx, 'playerB', h), `the second group comes (${ctx.side})`).toEqual([RIM]);
+      await undoArrival(ctx, h, id);
+      expect([await wordsRead(ctx, 'playerA', h), await wordsRead(ctx, 'playerB', h)], `the arrival undone (${ctx.side})`).toEqual([[], []]);
+      expect(await eyes(ctx, h), `it waits again (${ctx.side})`).toEqual(['rim']);
+    },
+  },
+  {
+    // Purpose: the GM's last word holds. An eye in a town is for everyone, and so is its hide: an eye that the GM opened
+    // from the road for another group waits no more, and that group's arrival opens nothing. An Undo of the hide puts back
+    // both, the open row and the eye that waited.
+    says: 'a row hidden in a town stays hidden when another group arrives whose eye had waited; the Undo of the hide brings back the row and that eye',
+    mirrors: { rule: 'public.show_place_row in supabase/migrations/20270102001730_town_2244_eyes.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      for (const undone of [false, true]) {
+        const h = await atTheHut(ctx);
+        const [town, gate] = [await h.place('cellar', { safety: 'safe' }), await h.place('gate')];
+        const two = await apart(ctx, h);
+        await moveOn(ctx, h, gate, two);
+        await ready(ctx, h, 'rim', two);
+        await ready(ctx, h, 'bell', two);
+        await moveOn(ctx, h, town, 1);
+        const shown = await show(ctx, h, town, 'rim');
+        await hide(ctx, h, town, 'rim');
+        expect(await eyes(ctx, h, two), `hidden in the town (${ctx.side})`).toEqual(['bell']);
+        if (undone) {
+          await ctx.undo('gm', { campaignId: h.campaign.id, eventId: await newestLine(ctx, { campaignId: h.campaign.id, table: 'place_row_shows', id: String(shown) }, 'place.hideRow') });
+          expect(await eyes(ctx, h, two), `the hide undone (${ctx.side})`).toEqual(['bell', 'rim', 'rim (read already)']);
+        }
+        await moveOn(ctx, h, town, two);
+        expect(await wordsRead(ctx, 'playerB', h), `the second group comes (${ctx.side})`).toEqual(undone ? [RIM, BELL] : [BELL]);
+      }
+    },
+  },
 ];

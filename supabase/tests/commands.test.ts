@@ -48,8 +48,8 @@ async function characterRef(id: string): Promise<CharacterRef> {
 
 /**
  * Taps the Undo that the Log offers this person on each line of a request, then the one on the line of that Undo, and
- * answers what the database refused (#2152). The End of an expedition is left out: its Undo works
- * (m5-clock.test.ts), but this table's bare expedition has no start that it could go back to.
+ * answers what the database refused (#2152). The End of an expedition is left out, also the one at a place: its Undo works
+ * (m5-clock.test.ts, endExpeditionAt.scenario.ts), but this table's bare expedition has no start that it could go back to.
  */
 async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
   const db = person(who).db as unknown as Db;
@@ -63,7 +63,7 @@ async function refusedUndos(who: Who, requestId: string): Promise<string[]> {
       const { main } = entry;
       const campaignId = rows.find((r) => r.id === main.id)!.campaign_id;
       const offered = shownInLog(entry, new Map()) && logOffersUndo(entry, { gm: user.roles[campaignId] === 'gm', userId: user.id, retired: user.retired?.includes(campaignId) ?? false }, registry.undoKinds());
-      if (!offered || main.type === 'expedition.end') continue;
+      if (!offered || main.type === 'expedition.end' || main.type === 'expedition.endAt') continue;
       const runId = activityRunOf(entry);
       const input = { campaignId, authorUserId: main.actorUserId };
       const undone = runId
@@ -191,6 +191,18 @@ beforeAll(async () => {
       const table = { id: 'bog-things', name: 'Bog things', die: 'd6', rows: [{ min: 1, max: 6, result: 'Bog lurkers' }] };
       must(await world.admin.from('library_entries').insert({ pack_id: pack.id, kind: 'table', pack_entry_id: 'bog-things', name: 'Bog things', data: table }).select());
       return campaignId;
+    },
+    async freshTownShop() {
+      // #2257: a pack with the coins, a town, two items and the forge, and the town's place in a fresh campaign.
+      const campaignId = await this.freshCampaign(false);
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The forge', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const forge = { locationId: 'market', trades: [{ id: 'blades', name: 'Blades', goods: [{ itemId: 'knife' }], makes: [{ id: 'plain', name: 'Plain' }] }] };
+      const entries = [entry('rulesSet', 'rules', { currency: [{ key: 'heron', valueInBase: 1 }] }), entry('item', 'knife', { category: 'gear' }), entry('item', 'rope', { category: 'gear' }), entry('location', 'market', {}), entry('shop', 'marl', forge)];
+      must(await world.admin.from('library_entries').insert(entries).select('id'));
+      const townId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      return { campaignId, townId, shop: 'shop:marl' };
     },
     async freshTablePin(campaignId) {
       return toTablePin(must(await world.admin.from('table_pins').insert({ campaign_id: campaignId, table_id: 'bog-things' }).select().single()));
@@ -955,6 +967,226 @@ beforeAll(async () => {
       const [caller, other] = must(await world.admin.from('actors').insert([pc('Wenna Rook', 'playerA'), pc('Tam of the Reeds', 'playerB')]).select());
       must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
       return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
+    },
+    async freshInTown() {
+      // #2245: an expedition that ended in a town, whose yard the GM opened the eye of.
+      const { caller, other } = await this.freshCaller();
+      const { campaignId } = caller;
+      const yard = { name: 'The Tar Yard', kind: 'other', shown: true, open: true };
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', safety: 'safe', town: { yard } }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
+      return { campaignId, wren: caller, ash: other };
+    },
+    async freshArrival() {
+      // #2252: the party just came to a town of a pack that has its art, and the players' copy of it is uploaded.
+      const { campaignId } = (await this.freshCaller()).caller;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The lamp quay', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const data = { id: 'quay', name: 'Lamp Quay', settlement: { size: 'Village', arrival: 'quay-art' } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: 'quay', name: 'Lamp Quay', data }).select('id'));
+      const png = () => new Blob(['invented picture'], { type: 'image/png' });
+      must(await world.admin.storage.from(PACK_BUCKET).upload(`${packId}/quay-art`, png()));
+      const copyId = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'mapView', visibility: 'gm' }).select('id').single()).id as string;
+      must(await world.admin.storage.from(BUCKET).upload(`${campaignId}/${copyId}`, png()));
+      const quay = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Lamp Quay', pack_id: packId, pack_entry_id: 'quay', settlement: { size: 'Village' } }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: quay }).select('id'));
+      const scene = (await world.gm.db.rpc('scene_for_gm' as never, { campaign: campaignId } as never)).data as { parts: { town: { arrival: { id: string } } } } | null;
+      return { campaignId, arrivalId: scene!.parts.town.arrival.id, copyId };
+    },
+    async freshShopPurchase(buyer) {
+      // #2259: the party in a town of a pack whose setting has one general shop with a feather in it.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather stall', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const rules = { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'general', name: 'General goods', kind: 'buy' }] } };
+      must(await world.admin.from('library_entries').insert([entry('rulesSet', 'rules', rules), entry('item', 'feather', { category: 'gear', value: { heron: 0 }, availability: { chance: 'always' } }), entry('location', 'market', {})]).select('id'));
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      return { buyer: { wren, ash }[buyer], key: 'service:general', trade: 'goods', make: '', ref: 'feather', count: 1, price: { heron: 0 } };
+    },
+    async freshShopAsking(of) {
+      // #2261: that feather, which the GM took out of stock.
+      const { buyer, key, trade, make, ref, count } = await this.freshShopPurchase(of);
+      const { campaignId } = buyer;
+      const town = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'market').single()).id as string;
+      const gm = taggedDb(world.gm.db as unknown as Db, { type: 'shop.setStock', level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      must(await gm.rpc('set_in_town_shop', { campaign: campaignId, town, shop: 'service:general', what: 'stock', value: false, trade: 'goods', make: '', item: 'feather' }));
+      return { buyer, key, trade, make, ref, count };
+    },
+    async freshShopAsk(of, offered) {
+      // #2261: asked for by its character's player, and answered by the GM.
+      const { buyer, key, trade, make, ref, count } = await this.freshShopAsking(of);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'shop.ask').rpc('ask_in_town_shop', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, trade, make, ref, how_many: count }));
+      if (offered) must(await as(world.gm, 'shop.answer').rpc('answer_shop_ask', { ask: id, price: { heron: 0 }, days: 0 }));
+      return { id, campaignId: buyer.campaignId, actorId: buyer.id, ownerUserId: buyer.ownerUserId, version: offered ? 2 : 1 };
+    },
+    async freshSale(of, priced) {
+      // #2263: a cup in that town, whose general shop pays half of a thing's price.
+      const { buyer: seller, key } = await this.freshShopPurchase(of);
+      const { campaignId } = seller;
+      const town = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'market').single()).id as string;
+      const gm = taggedDb(world.gm.db as unknown as Db, { type: 'shop.setBuying', level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      must(await gm.rpc('set_in_town_shop', { campaign: campaignId, town, shop: 'service:general', what: 'share', value: 50 }));
+      const cup = { campaign_id: campaignId, actor_id: seller.id, name: 'Tin cup', category: 'gear', qty: 1, how_got: 'found', item_data: priced ? { madeValue: { heron: 4 } } : {} };
+      const lineId = must(await world.admin.from('inventory_lines').insert(cup).select('id').single()).id as string;
+      return { seller, key, lineId, count: 1, price: { heron: 2 } };
+    },
+    async freshSaleAsk(of, offered) {
+      // #2263: offered by its character's player, and answered by the GM.
+      const { seller, key, lineId } = await this.freshSale(of, false);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'shop.askSale').rpc('ask_town_shop_to_buy', { campaign: seller.campaignId, actor: seller.id, entry_key: key, line: lineId, how_many: 1 }));
+      if (offered) must(await as(world.gm, 'shop.answerSale').rpc('answer_shop_sale', { ask: id, price: { heron: 1 } }));
+      return { id, campaignId: seller.campaignId, actorId: seller.id, ownerUserId: seller.ownerUserId, version: offered ? 2 : 1 };
+    },
+    async freshServiceAsking(of) {
+      // #2680: the party in a town of a pack whose setting has one common service, with no one price.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The bone teller', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const rules = { currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify' }] } };
+      must(await world.admin.from('library_entries').insert([entry('rulesSet', 'rules', rules), entry('location', 'market', {})]).select('id'));
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      return { buyer: { wren, ash }[of], key: 'service:teller', ref: 'service:teller' };
+    },
+    async freshServiceAsk(of, offered) {
+      // #2680: asked for by its character's player, and answered by the GM.
+      const { buyer, key } = await this.freshServiceAsking(of);
+      const as = (person: typeof world.gm, type: string) => taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const id = must(await as(of === 'wren' ? world.playerA : world.playerB, 'service.ask').rpc('ask_town_service', { campaign: buyer.campaignId, actor: buyer.id, entry_key: key, ref: key }));
+      if (offered) must(await as(world.gm, 'service.answer').rpc('answer_service_ask', { ask: id, price: { heron: 0 } }));
+      return { id, campaignId: buyer.campaignId, actorId: buyer.id, ownerUserId: buyer.ownerUserId, version: offered ? 2 : 1 };
+    },
+    async freshCoinChange(of) {
+      // #2266: the party in a town of a pack whose setting has a money changer, each of the two with ten bits.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The scales', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const rules = { currency: [{ key: 'heron', valueInBase: 10 }, { key: 'bit', valueInBase: 1 }], betweenAdventures: { coinChanging: true }, settlement: { services: [{ id: 'scales', name: 'The scales', kind: 'change' }] } };
+      must(await world.admin.from('library_entries').insert([entry('rulesSet', 'rules', rules), entry('location', 'market', {})]).select('id'));
+      const townId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe' }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: townId }).select('id'));
+      must(await world.admin.from('purses').update({ coins: { bit: 10 } }).in('actor_id', [wren.id, ash.id]).select('id'));
+      return { town: { campaignId, townId, shop: 'service:scales' }, change: { who: { wren, ash }[of], key: 'service:scales', from: 'bit', count: 10, into: 'heron', seen: { fee: {}, get: { heron: 1 } } } };
+    },
+    async freshStoredCoins(of, fee) {
+      // #2268: that town with a place to store coins, and ten bits of theirs in it.
+      const { town, change } = await this.freshCoinChange(of);
+      const { campaignId, townId } = town;
+      const { pack_id: packId } = must(await world.admin.from('places').select('pack_id').eq('id', townId).single());
+      const rules = must(await world.admin.from('library_entries').select('id, data').eq('pack_id', packId!).eq('kind', 'rulesSet').single());
+      const storedPlaces = [{ name: 'The strongbox', kind: 'bank', ...(fee ? { fee: { share: 10, unit: 'percent' } } : {}) }];
+      must(await world.admin.from('library_entries').update({ data: { ...(rules.data as object), downtime: { storedPlaces } } }).eq('id', rules.id).select('id'));
+      must(await world.admin.from('town_deposits').insert({ campaign_id: campaignId, actor_id: change.who.id, town_id: townId, coin: 'bit', count: 10, count_left: 10, stored_seconds: 0 }).select('id'));
+      return { who: change.who, key: change.key, coin: 'bit', count: 10, seen: { bit: 1 } };
+    },
+    async freshStoredRequest(of) {
+      const { who, coin, count } = await this.freshStoredCoins(of, true);
+      const { town_id } = must(await world.admin.from('town_deposits').select('town_id').eq('actor_id', who.id).single());
+      const id = must(await world.admin.from('town_coin_asks').insert({ campaign_id: who.campaignId, actor_id: who.id, town_id, coin, count, asked_seconds: 0 }).select('id').single()).id as string;
+      return { id, campaignId: who.campaignId, ownerUserId: who.ownerUserId };
+    },
+    async freshAtInn(buyer, row) {
+      // #2269: an expedition that ended in a town, and both in its inn, where a bunk and a stew cost nothing.
+      const { caller: wren, other: ash } = await this.freshCaller();
+      const { campaignId } = wren;
+      const packId = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: campaignId, name: 'The feather inn', kind: 'homebrew' }).select('id').single()).id as string;
+      must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, priority: 100 }).select('id'));
+      const entry = (kind: string, id: string, data: object) => ({ pack_id: packId, kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+      const services = [{ id: 'bunk', name: 'A bunk', price: { heron: 0 }, innList: 'lodging', sleeps: 2 }, { id: 'stew', name: 'Eel stew', price: { heron: 0 } }, { id: 'mend', name: 'A page mended', price: { heron: 0 }, onItem: true }];
+      must(await world.admin.from('library_entries').insert([
+        // And a common service of the setting, for #2264.
+        // And a way of living, for #2275.
+        entry('rulesSet', 'rules', {
+          currency: [{ key: 'heron', valueInBase: 1 }], settlement: { services: [{ id: 'teller', name: 'Bone teller', kind: 'identify', price: { heron: 0 } }] },
+          downtime: { lifestyles: [{ name: 'Modest', rate: { heron: 0 } }] },
+        }),
+        entry('location', 'market', {}), entry('location', 'rest', { parentId: 'market', offers: 'lodging' }), entry('shop', 'host', { locationId: 'rest', services }),
+      ]).select('id'));
+      const town = { 'place:rest': { name: 'rest', kind: 'other', shown: true, open: true } };
+      const market = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'Moth Market', pack_id: packId, pack_entry_id: 'market', safety: 'safe', town }).select('id').single()).id as string;
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+      must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: trip, group_number: 1, place_id: market }).select('id'));
+      must(await world.admin.from('expeditions').update({ ended_at: 0 }).eq('id', trip).select('id'));
+      for (const who of [wren, ash]) must(await world.admin.from('character_settlements').insert({ campaign_id: campaignId, actor_id: who.id, place_id: market, expedition_id: trip, spot: 'place:rest', arrived_seconds: 0 }).select('id'));
+      const at = row === 'teller' ? { key: 'service:teller', ref: 'service:teller' } : { key: 'place:rest', ref: `service:host:${row}` };
+      return { buyer: { wren, ash }[buyer], ...at, price: { heron: 0 } };
+    },
+    async freshSharedRoom(who, shared) {
+      // #2270: that bunk, taken by one of the two; the other shares it, or could.
+      const { buyer: payer, key: inn, ref: room } = await this.freshAtInn(who, 'bunk');
+      const { campaignId } = payer;
+      const stands = must(await world.admin.from('character_settlements').select('actor_id, place_id').eq('campaign_id', campaignId)) as { actor_id: string; place_id: string }[];
+      const taken = { campaign_id: campaignId, actor_id: payer.id, town_id: stands[0]!.place_id, inn, room, name: 'A bunk', price: { heron: 0 }, pay: 'byDay', taken_seconds: 0 };
+      const roomId = must(await world.admin.from('town_rooms').insert(taken).select('id').single()).id as string;
+      const sharer = { id: stands.find((s) => s.actor_id !== payer.id)!.actor_id, campaignId, ownerUserId: who === 'wren' ? world.playerB.id : world.playerA.id };
+      if (shared) must(await world.admin.from('town_room_shares').insert({ campaign_id: campaignId, room_id: roomId, actor_id: sharer.id, began_seconds: 0 }).select('id'));
+      return { payer, sharer, roomId };
+    },
+    async freshDueNight(who) {
+      // #2271: a night of that bunk, not paid at dawn.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      must(await world.admin.from('town_nights').insert({ campaign_id: payer.campaignId, room_id: roomId, actor_id: payer.id, at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
+      return { buyer: payer, price: { heron: 0 }, roomId };
+    },
+    async freshDueDay(who) {
+      // #2275: a day of living in that town, not paid at dawn.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      must(await world.admin.from('lifestyle_days').insert({ campaign_id: payer.campaignId, actor_id: payer.id, town_id, way: 'modest', name: 'Modest', at_seconds: 0, what: 'due', price: { heron: 0 } }).select('id'));
+      return { buyer: payer, price: { heron: 0 } };
+    },
+    async freshRest(who) {
+      // #2273: a full day of rest in that town, under way.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      const rest = { campaign_id: payer.campaignId, actor_id: payer.id, town_id, kind: 'day', began_seconds: 0, ends_seconds: 5 * 24 * 3600 };
+      return { campaignId: payer.campaignId, restId: must(await world.admin.from('town_rests').insert(rest).select('id').single()).id as string };
+    },
+    async freshWaking(who) {
+      // #2274: a night in that town is over, and the character has a wound.
+      const { campaignId: campaign_id, restId } = await this.freshRest(who);
+      const { actor_id, town_id } = must(await world.admin.from('town_rests').select('actor_id, town_id').eq('id', restId).single());
+      const { owner_user_id } = must(await world.admin.from('actors').update({ hp_current: 1, hp_max: 6 }).eq('id', actor_id).select('owner_user_id').single());
+      const gain = { campaign_id, rest_id: restId, actor_id, town_id, at_seconds: 0, what: 'night', heal: 1 };
+      return { guest: { id: actor_id, campaignId: campaign_id, ownerUserId: owner_user_id }, gainId: must(await world.admin.from('town_rest_gains').insert(gain).select('id').single()).id as string };
+    },
+    async freshRoomLeft(who) {
+      // #2272: that bunk's payer left with an expedition, and its question is open.
+      const { payer, roomId } = await this.freshSharedRoom(who, false);
+      const { town_id } = must(await world.admin.from('town_rooms').select('town_id').eq('id', roomId).single());
+      const trip = must(await world.admin.from('expeditions').insert({ campaign_id: payer.campaignId, mode: 'wilderness' }).select('id').single()).id as string;
+      const question = { campaign_id: payer.campaignId, expedition_id: trip, actor_id: payer.id, town_id, room_id: roomId, left_seconds: 0 };
+      return { guest: payer, questionId: must(await world.admin.from('town_leavings').insert(question).select('id').single()).id as string, nights: 0, price: { heron: 0 } };
+    },
+    async freshItemToLeave(of) {
+      // #2265: a torn map in that person's pack, at the inn where a page is mended for nothing.
+      const at = await this.freshAtInn(of, 'mend');
+      const map = { campaign_id: at.buyer.campaignId, actor_id: at.buyer.id, name: 'Torn map', category: 'gear', stack: 1, qty: 1, how_got: 'found' };
+      return { ...at, line: { id: must(await world.admin.from('inventory_lines').insert(map).select('id').single()).id as string } };
+    },
+    async freshLeftItem(of) {
+      // #2265: left there by the GM, who says that it is ready.
+      const ask = await this.freshItemToLeave(of);
+      const gm = (type: string) => taggedDb(world.gm.db as unknown as Db, { type, level: 'simple', requestId: crypto.randomUUID() }) as unknown as typeof world.gm.db;
+      const { campaignId, ownerUserId } = ask.buyer;
+      const id = must(await gm('service.leaveItem').rpc('leave_at_town_service', { campaign: campaignId, actor: ask.buyer.id, entry_key: ask.key, ref: ask.ref, line: ask.line.id, seen_price: ask.price }));
+      must(await gm('service.setReady').rpc('set_left_item', { item: id, days: 0, answer: '' }));
+      return { id, campaignId, ownerUserId };
     },
     async freshSceneVote(over) {
       // #1660: written as a call would leave it, with its time already over when asked, so no case waits.

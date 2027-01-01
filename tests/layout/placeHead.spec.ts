@@ -132,7 +132,8 @@ for (const size of [
       await expect(card.getByText('Checks here')).toHaveCount(0);
       // No "+ Piece" row (gpp-1), neither Knowledge nor Rules (#1669), and no Notes (#1671).
       for (const name of ['+ Piece', '+ Picture', 'Knowledge', 'Rules', 'Notes']) await expect(card.getByRole('button', { name })).toHaveCount(0);
-      await expect(card.locator('.place-page__foot')).toHaveCount(0);
+      // No row of buttons under the book's words: they are the last part of the card.
+      await expect(card.locator('xpath=./*[last()]/descendant-or-self::*[contains(concat(" ", @class, " "), " book-rows ")]')).toHaveCount(1);
       // Move on, the page's one, carries the footprints.
       const moveOn = page.getByRole('button', { name: 'Move on' });
       await expect(moveOn).toHaveCount(1);

@@ -202,6 +202,7 @@ export function useBookTaps({
   calls,
   explain,
   onChanged,
+  titled,
 }: {
   db: Db;
   user: CurrentUser;
@@ -230,6 +231,8 @@ export function useBookTaps({
   calls: SharedCalls;
   explain: (title: string, why: string, button?: Element | null) => void;
   onChanged: () => void;
+  /** A town's page: a person's sheet has their name as its title, and room for their row's eye (`EntrySheetAt`). */
+  titled?: EntrySheetAt['titled'];
 }): BookTaps {
   const [creature, setCreature] = useState<{ words: EntryWords; who: Meetable[] } | null>(null);
   const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
@@ -264,11 +267,11 @@ export function useBookTaps({
     if (!words) return explain(NOT_IN_PACKS, '', button);
     if (kind === 'statBlock') return setCreature({ words, who });
     const piece = standing.ahead ? null : shownLineFirst(pieces.filter((p) => personIdOf(p) === id));
-    person.open({ words, piece, at: sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
+    person.open({ words, piece, at: titled ? { ...sheetAt, titled } : sheetAt, onFight: (from) => fight(who, from, person.close) }, held);
   };
   /** A sheet's Fight: the panel opens with them and the sheet closes, unless it says why not. */
   const fight = (who: Meetable[], from: Element, close: () => void) => {
-    if (sheetAt.held) sheetAt.held(from);
+    if (sheetAt.held && !standing.fightsAnywhere) sheetAt.held(from);
     else if (meetWho(who, from)) close();
   };
 
@@ -298,7 +301,7 @@ export function useBookTaps({
   const openRows: BookTaps['openRows'] = (tableId, from, button, home = packs[from]) => {
     if (!read) return explain(STILL_READING, '', button);
     const opened = openedTable(read, home, tableId);
-    if (opened) setOpenTable({ ...opened, ahead: from === 'card' && standing.ahead });
+    if (opened) setOpenTable({ ...opened, ahead: from === 'card' && standing.ahead && !standing.fightsAnywhere });
     else explain(NOT_IN_PACKS, '', button);
   };
 

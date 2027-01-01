@@ -49,13 +49,21 @@ const UNDONE_FOR_GOOD: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether the line is an Undo that the database never undoes: of such a making, of coin moved (the coin is moved again)
- * or of a death (the GM marks it again).
+ * The tables of a town's nights, days of living, rests, rooms left behind and items left at a service: an Undo of a
+ * change there is never undone itself (#2280). The night is paid, or the item left, again instead.
+ */
+const TOWN_UNDO_STAYS: ReadonlySet<string> = new Set([
+  'town_nights', 'lifestyle_days', 'town_rest_gains', 'town_leavings', 'town_left_items', 'town_left_answers',
+]);
+
+/**
+ * Whether the line is an Undo that the database never undoes: of such a making, in such a table of a town, of coin moved
+ * (the coin is moved again) or of a death (the GM marks it again).
  */
 const undoStays = (entry: LogEntry): boolean =>
   entry.main.type === 'event.undo' &&
   entry.events.some(
-    (e) => e.targetTable === 'purses' || (UNDONE_FOR_GOOD.has(e.targetTable) && e.after?.undone === true) || (e.targetTable === 'actors' && e.before?.status === 'dead'),
+    (e) => e.targetTable === 'purses' || TOWN_UNDO_STAYS.has(e.targetTable) || (UNDONE_FOR_GOOD.has(e.targetTable) && e.after?.undone === true) || (e.targetTable === 'actors' && e.before?.status === 'dead'),
   );
 
 /**

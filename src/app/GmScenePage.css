@@ -112,6 +112,7 @@
 
 /* The card, what stands under it and the marching order lift off the page as its tiles do (RaisedTile). */
 .scene-page .place-page__card,
+.town-page .place-page__card,
 .scene-page .place-page__box,
 .scene-page .gm-mentors,
 .scene-page .marching {

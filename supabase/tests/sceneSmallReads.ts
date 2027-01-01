@@ -3,8 +3,8 @@
 import { expect } from 'vitest';
 import { must, type Person } from './world.ts';
 
-/** The parts that public.scene_now_for_players leaves out; public.scene_ways_for_players sends the first two. */
-export const WAYS_PARTS = ['campaign_ways_on', 'visited_place_names'] as const;
+/** The parts that public.scene_now_for_players leaves out; public.scene_ways_for_players sends the first three. */
+export const WAYS_PARTS = ['campaign_ways_on', 'visited_place_names', 'town_known'] as const;
 export const LEFT_OUT = [...WAYS_PARTS, 'inventory_lines', 'stashes', 'item_truths', 'magic_rows_shown', 'field_definitions', 'companies'] as const;
 
 export interface SceneAnswer {
@@ -18,7 +18,7 @@ export interface SceneAnswer {
 type SceneRead = 'scene_for_players' | 'scene_now_for_players' | 'scene_ways_for_players';
 export const readScene = async (person: Person, name: SceneRead, campaign: string) => must(await person.db.rpc(name, { campaign })) as unknown as SceneAnswer;
 
-/** Each small read's parts equal the whole read's for this person, at the same tick, and leave out exactly the eight. */
+/** Each small read's parts equal the whole read's for this person, at the same tick, and leave out exactly the nine. */
 export async function smallReadsAsTheWhole(person: Person, campaign: string): Promise<void> {
   const whole = await readScene(person, 'scene_for_players', campaign);
   const now = await readScene(person, 'scene_now_for_players', campaign);

@@ -23,6 +23,7 @@ import { Spark, StackedButton, WarningLine } from '../../ui/parts.tsx';
 import { ThingRow } from '../../ui/ThingRow.tsx';
 import type { OpenCampaign } from '../Campaigns.tsx';
 import { CarrierItems } from '../CarrierItems.tsx';
+import { mayHaveTowns } from '../innWaits.ts';
 import { itemKindIcon } from '../itemKindIcon.ts';
 import type { Run } from '../packHelpers.ts';
 import type { StoredPack } from '../storedPack.ts';
@@ -209,6 +210,7 @@ export function PartyStash({
               // Its conditions are read here, never changed: no Alter condition and no way back in the stash.
               thingRules: thingRulesOf(setting),
               setting,
+              towns: mayHaveTowns(setting),
               follow: () => undefined,
               stash: {
                 onTake: taker

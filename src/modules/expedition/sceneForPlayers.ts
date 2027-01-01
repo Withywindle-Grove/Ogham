@@ -41,7 +41,7 @@ import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
-import { readLastShownPlaces, readMeeting, readScenePlaces, type ScenePlace } from './placePlay.ts';
+import { readLastShownPlaces, readMeeting, readsAs, readScenePlaces, type ScenePlace } from './placePlay.ts';
 import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
 import { readGroupSkies, readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
@@ -51,6 +51,7 @@ import { toReminder, type Reminder, type RevealedWords } from './reminderPlay.ts
 import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterStatus } from './statusPlay.ts';
 import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
+import { playersTownOf, townRowsOf, townUnder, type PlayersTown } from './townForPlayers.ts';
 import type { TownSwitches } from './townSwitches.ts';
 import { trapAlertsOf, type TrapAlert } from './trapState.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
@@ -70,9 +71,11 @@ export interface PlayersScene {
   townsHere: Set<number>;
   /** scene_town_pieces: the pieces shown of the places in town (perf P3c; their pictures are read outside, ⚑ 14). */
   townPieces: SceneTownPiece[];
+  /** The town as the reader's own characters know it (#2247): who is where, the names, and the place each of theirs is at. */
+  town: PlayersTown;
   /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
   visited: VisitedPlace[];
-  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
+  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3), and those of a town (#2247). */
   bookRows: ShownBookPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
@@ -269,9 +272,11 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     towns: readSceneTowns(rows('scene_town')),
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
+    town: playersTownOf(parts.town, parts.town_known),
     visited: readVisitedPlaces(rows('visited_place_names')),
-    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
-    bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves. The
+    // town's own parts hold the rows of the places where the reader's characters are or were on their own (#2247).
+    bookRows: readShownBookRows([...rows('scene_place_rows'), ...townRowsOf(parts.town, parts.town_known)] as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),
@@ -293,6 +298,12 @@ export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{
   // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
   return { value: playersSceneOf(answer, campaignId, sent), tick: Number(answer.tick ?? 0), kept: answer };
 }
+/** The same answer for the GM, as this player reads it (none named: his own characters'); null when it can't be read (#2248). */
+export async function loadSceneAsPlayer(db: Db, campaignId: string, asPlayer?: string): Promise<PlayersScene | null> {
+  const { data, error } = await db.rpc('scene_for_players', readsAs(campaignId, asPlayer));
+  return error || !isObject(data) || data.refused === true ? null : playersSceneOf(data, campaignId);
+}
+
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>
   kept && typeof kept === 'object' && !Array.isArray(kept) ? playersSceneOf(kept as Record<string, unknown>, campaignId) : null;
@@ -320,15 +331,17 @@ const partsOf = (answer: unknown): Record<string, unknown> => (isObject(answer) 
 /**
  * The whole answer with a newer small one over it, and `moved`'s parts where they were read (#2318, #2336). Without them
  * the ways on are not read yet (null) when the place changed or what is shown there did: the ways of the old place never
- * stand under the new one, and a way taken back is gone. Pure.
+ * stand under the new one, and a way taken back is gone. What is kept of the town stands only while it is still the reader's
+ * to read (`townUnder`, #2247). Pure.
  */
 function sceneOver(whole: unknown, now: unknown, moved: { sent: unknown } | null, placeChanged: boolean, campaignId: string) {
   const { answer, at } = now as SmallScene['sent'];
   const [before, small] = [partsOf(whole), partsOf(answer)];
   const elsewhere = placeChanged || WHERE.some((part) => JSON.stringify(before[part]) !== JSON.stringify(small[part]));
-  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : elsewhere ? { campaign_ways_on: null } : {};
+  const town = townUnder(before, small, placeChanged);
+  const ways = moved ? partsOf((moved.sent as SmallScene['sent']).answer) : { ...(elsewhere ? { campaign_ways_on: null } : {}), ...town };
   const kept = { ...(isObject(whole) ? whole : {}), tick: answer.tick, role: answer.role, campaign: answer.campaign, parts: { ...before, ...small, ...ways } };
-  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: elsewhere && !moved };
+  return { value: playersSceneOf(kept, campaignId, at), kept, lacks: (elsewhere || town !== null) && !moved };
 }
 /**
  * The pieces made of the small read's parts alone that a screen reads something beside: the time (the campaign's settings

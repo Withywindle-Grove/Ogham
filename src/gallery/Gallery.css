@@ -330,6 +330,23 @@
   border-radius: var(--radius);
 }
 
+/* The skyline of a town with no picture (#2253), in the drawing's own shape; alone, as large as the screen. */
+.gallery__skyline {
+  inline-size: 100%;
+  aspect-ratio: 1180 / 820;
+}
+
+.gallery__skyline-page {
+  block-size: 100dvh;
+}
+
+/* A shop's column of buttons that pay (#2259): one width, the widest one's, within the screen. */
+.gallery__price-buttons {
+  display: inline-grid;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+}
+
 /* The layout page's stand-in for the place's page under Moving on's parts (layout.html?moveOn=…; dec-7 piece 4a). */
 .gallery__move-page {
   display: flex;

@@ -271,7 +271,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       updated_at: at,
     }),
   },
-  places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, undone: false, version: 1, created_at: at, updated_at: at }) },
+  places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, key_shown: false, common_shut: false, undone: false, version: 1, created_at: at, updated_at: at }) },
   expeditions: { prefix: 'expedition', fill: (at) => ({ session_id: null, started_at: 0, ended_at: null, who_went: [], summary: null, started_by: null, undone: false, version: 1, created_at: at, updated_at: at }) },
   group_places: { prefix: 'visit', fill: (at) => ({ shown: false, moved_on: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   character_statuses: {

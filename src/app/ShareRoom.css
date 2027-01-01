@@ -1,0 +1,14 @@
+/* Share the room (#2270; ShareRoom.tsx; picture M93). Tokens only. */
+.share-room {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  /* The circles are drawn inside their buttons: this puts their edge in line with the title. */
+  margin-inline: calc(0px - var(--space-1));
+}
+
+.share-room__quiet {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}

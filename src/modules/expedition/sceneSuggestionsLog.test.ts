@@ -22,6 +22,7 @@ describe("the log's words for a suggestion", () => {
       [{ kind: 'wait', wait_for: 'dusk' }, 'waiting until dusk'],
       [{ kind: 'wait', wait_for: 'dawn' }, 'waiting until dawn'],
       [{ kind: 'travel', route_id: 'route-mill', way_by: 'foot', path: [[1, 1]], feet: 5 }, 'a way on'],
+      [{ kind: 'travel', place_id: 'place-mill' }, 'where to go next'],
     ];
     for (const [what, words] of cases) expect(says(read(sent(what)))).toEqual([`Sam suggested ${words}.`, `You suggested ${words}.`]);
   });

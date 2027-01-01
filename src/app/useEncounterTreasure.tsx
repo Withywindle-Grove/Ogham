@@ -153,7 +153,7 @@ export function useEncounterTreasure({
     // A coin row that the setting can't hand out goes with nothing; `sendOf` names it by its key alone.
     const rows = what.rows.filter((row) => typeof row !== 'string');
     setBusy(true);
-    const result = await runCommand(registry, db, user, giveFind, { campaignId, to, placeId, things: what.things, coins: what.coins, rows });
+    const result = await runCommand(registry, db, user, giveFind, { campaignId, to, placeId, things: what.things, coins: what.coins, rows, ...(card.encounter.who ? { encounterId: card.encounter.id } : {}) });
     setBusy(false);
     if (!result.ok) {
       show({ text: result.message, error: true });

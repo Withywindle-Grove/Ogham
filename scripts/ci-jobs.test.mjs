@@ -479,8 +479,8 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toContain('        if: matrix.shard == 12\n        run: node scripts/layout-parts.mjs --check\n');
     expect(workflow).toContain("grep -qE '^(src/|tests/layout/|scripts/layout-part|");
     expect(workflow).toContain('All twelve layout shards passed.');
-    // The database shards stay at three.
-    expect(workflow).toContain('npm run test:db -- --shard=${{ matrix.shard }}/3');
+    // The database tests run in four parts (three until 2026-12-30, when one part passed its 30 minutes).
+    expect(workflow).toContain('npm run test:db -- --shard=${{ matrix.shard }}/4');
     expect(workflow).toContain('SHARDS: ${{ needs.layout-shard.result }}');
     expect(workflow).toContain("A layout shard didn't pass");
   });
@@ -682,7 +682,7 @@ describe('the workflow uses the plan', () => {
   });
 
   // The request counter's gate (ticket #722, Francis 6 Dec): it runs in database shard 1 only, after that shard's
-  // database tests, and shards 2 and 3 skip a pull request that changes only screen files.
+  // database tests, and shards 2 to 4 skip a pull request that changes only screen files.
   it('runs the request counter in database shard 1 only, after its database tests', () => {
     const shard = workflow.slice(workflow.indexOf('\n  database-shard:'), workflow.indexOf('\n  database:'));
     const tests = shard.indexOf('npm run test:db -- --shard=');
@@ -694,7 +694,7 @@ describe('the workflow uses the plan', () => {
     expect(shard.match(/npm run perf:count/g)).toHaveLength(1);
     expect(shard.match(/if: matrix\.shard == 1/g)).toHaveLength(2);
     expect(shard).toContain("\n    if: needs.changes.outputs.database_plan == 'run'\n");
-    expect(shard).toContain("shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3]') }}");
+    expect(shard).toContain("shard: ${{ fromJSON(needs.changes.outputs.database_all == 'false' && '[1]' || '[1, 2, 3, 4]') }}");
   });
 });
 

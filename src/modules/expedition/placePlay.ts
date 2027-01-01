@@ -22,6 +22,7 @@ import { taggedDb } from '../../core/eventTags.ts';
 import { fileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readArea } from './areas.ts';
+import { readHexGrid } from './hexGrid.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
@@ -73,9 +74,13 @@ export interface Place {
   terrainId?: string;
   /** The pack marks it a settlement (07 G-157; M8b slice 0, pull request 2): the town screen shows here. Null: not one. */
   settlement?: Settlement | null;
+  /** The key of the town's map is shown to players (#2243). Left out: it is not. */
+  keyShown?: true;
+  /** A town from before the eyes: a common shop or service that nobody touched is shut (#2243). Left out: it is open. */
+  commonShut?: true;
 }
 
-/** A settlement as the pack marks it: its size (one of the rules set's sizes) and, for the GM's card, its population. */
+/** A settlement as the pack marks it: its size (one of the rules set's sizes; '' when nobody said) and, for the GM's card, its population. */
 export interface Settlement {
   size: string;
   population: number | null;
@@ -91,12 +96,13 @@ export interface PackLink {
 }
 
 /** The columns of a place the GM's screens read. */
-export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement';
+export const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town, pack_id, pack_entry_id, pack_type, pack_parent_id, pack_key, players_name, region_id, terrain_id, settlement, key_shown, common_shut';
 
+/** A settlement with no size (a name typed at End expedition, #2251) reads as one too, as `private.town_of_group` has it. */
 const asSettlement = (value: unknown): Settlement | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const v = value as Record<string, unknown>;
-  return typeof v.size === 'string' && v.size ? { size: v.size, population: typeof v.population === 'number' ? v.population : null } : null;
+  return { size: typeof v.size === 'string' ? v.size : '', population: typeof v.population === 'number' ? v.population : null };
 };
 
 /** The place is a settlement: marked so by its pack, or (older places, M5b 6b) marked Safe or Hostile by the GM. */
@@ -195,6 +201,8 @@ export function toPlace(row: Record<string, unknown>, notes: Record<string, unkn
     regionId: text(row.region_id),
     terrainId: text(row.terrain_id),
     settlement: asSettlement(row.settlement),
+    ...(row.key_shown === true ? { keyShown: true as const } : {}),
+    ...(row.common_shut === true ? { commonShut: true as const } : {}),
   };
 }
 
@@ -236,7 +244,7 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
   const [versions, gate, read] = await Promise.all([
     loadFormatVersions(db, packIds),
     loadPlayGate(db, campaignId, packIds),
-    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', 'hexGrid', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
   ]);
   const rows = rowsOf(read);
   if (!versions || !gate || !rows) return null;
@@ -246,6 +254,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
     if (!pack) continue;
     // An Area's own fields (lb-19; EB2: Arrive and the method from the Area), read by the pack's format version.
     const area = readArea({ type: rawType(r.type), mode: r.mode, arrivalId: r.arrivalId }, versions.get(pack.id) ?? 1);
+    const size = asSettlement(r.settlement)?.size.trim();
+    const grid = readHexGrid(r.hexGrid);
     out.push({
       packId: pack.id,
       packName: pack.name,
@@ -257,6 +267,8 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
       key: text(r.key) || null,
       hex: text(r.hex) || null,
       settlement: !!r.settlement && typeof r.settlement === 'object',
+      ...(size ? { size } : {}),
+      ...(grid ? { grid } : {}),
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),

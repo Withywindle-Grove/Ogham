@@ -12,9 +12,12 @@ import { noticeKey } from '../modules/expedition/playerMarks.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
+import { PlayersInnContext } from './InnNotices.tsx';
 import { TurnButton } from './accentTurn.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
+import { PlayersAnswersContext } from './playersAnswers.ts';
+import { AnswerTiles } from './PlayersAnswerTiles.tsx';
 import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
@@ -169,7 +172,7 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 
 /**
  * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then the GM's
- * timer (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
+ * timer (97-P26), then what the players suggest to the caller (97-P17), then a town's shop's answers (#2261), then a room or a day of living that waits (#2271), then `group`'s pictures, then the notices;
  * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
  * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices.
  */
@@ -181,7 +184,9 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const left = useRef(false);
   const answers = view?.open.filter((n) => n.kind === 'hook' || n.kind === 'rumour').length ?? 0;
   const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
-  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
+  const shopAnswers = useContext(PlayersAnswersContext)?.length;
+  const inn = useContext(PlayersInnContext);
+  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0) + (shopAnswers ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   const rest = useContext(PlayersRestContext)?.asks.join();
   const timerClosed = useContext(PlayersTimerContext)?.closed;
@@ -196,13 +201,15 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
   }, [count, vote, rest, timerClosed]);
-  if (!view && !shown && suggested === undefined) return null;
+  if (!view && !shown && suggested === undefined && shopAnswers === undefined && !inn) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile onGone={leaves} />
       <PlayersRestTile onGone={leaves} />
       <PlayersTimerTile onClose={leaves} />
       <SuggestionTiles onGone={leaves} />
+      <AnswerTiles onGone={leaves} />
+      {inn}
       {shown &&
         pictures.map((picture) => (
           <PictureTile

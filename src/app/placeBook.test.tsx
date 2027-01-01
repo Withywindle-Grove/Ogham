@@ -447,7 +447,7 @@ describe('the eye on each row', () => {
     vi.spyOn(world.db, 'from').mockImplementation(((table: never) => {
       const read = from(table);
       if (table !== 'place_row_shows' || !down) return read;
-      const failing = { eq: () => failing, then: (go: (value: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'down' } }).then(go) };
+      const failing = { eq: () => failing, in: () => failing, order: () => failing, then: (go: (value: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'down' } }).then(go) };
       return { select: () => failing };
     }) as never);
     const user = page(there);

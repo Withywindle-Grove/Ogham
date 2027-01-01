@@ -113,7 +113,7 @@ export function useStartWhere({ db, campaignId, modes, place, tapped, onReadRule
     setRead(null);
     void load().then(setRead);
   };
-  return { from, shown, way, marked: !!start?.marked, failed, again, pick };
+  return { places: known && known.places, from, shown, way, marked: !!start?.marked, failed, again, pick };
 }
 
 /** A question's raised tile: its mark, the answer over a quiet line, and the chevron; a tap opens what changes it. */

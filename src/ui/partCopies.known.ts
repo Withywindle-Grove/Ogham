@@ -4,7 +4,7 @@
 import type { AllowedCopy, ListedCopy } from './partCopies.ts';
 
 export const KNOWN_COPIES: ListedCopy[] = [
-  { file: '/src/app/GmScenePage.css', kind: 'tile', selector: '.scene-page .place-page__card, .scene-page .place-page__box, .scene-page .gm-mentors, .scene-page .marching' },
+  { file: '/src/app/GmScenePage.css', kind: 'tile', selector: '.scene-page .place-page__card, .town-page .place-page__card, .scene-page .place-page__box, .scene-page .gm-mentors, .scene-page .marching' },
   { file: '/src/app/PlayersScenePage.css', kind: 'tile', selector: '.players-page__area > .tile, .players-facts > .tile, .players-page .marching' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'tile', selector: '.player-page .vitals__tiles > .tile' },
   { file: '/src/app/playerPage/PlayerPageVitals.css', kind: 'tile', selector: '.page-figures :is(.score-row, .save-tiles) > .stat-tile' },
@@ -22,7 +22,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/GmCampaign.css', kind: 'line', selector: '.gm__section-head' },
   { file: '/src/app/GmCampaign.css', kind: 'line', selector: '.gm__row' },
   { file: '/src/app/GmPlacePage.css', kind: 'line', selector: '.place-page__rows > li + li' },
-  { file: '/src/app/GmTownParts.css', kind: 'line', selector: '.gm-town__todo-row' },
   { file: '/src/app/PackLoad.css', kind: 'line', selector: '.pack-load__groups > .creation-fold' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__group' },
   { file: '/src/app/PackScreen.css', kind: 'line', selector: '.pack__item' },
@@ -35,9 +34,6 @@ export const KNOWN_COPIES: ListedCopy[] = [
   { file: '/src/app/StatBlock.css', kind: 'line', selector: '.stat-block__rule' },
   { file: '/src/app/SwitchedOffFlag.css', kind: 'line', selector: '.switched-off__row' },
   { file: '/src/app/SwitchedOffFlag.css', kind: 'line', selector: '.switched-off--top .switched-off__row' },
-  { file: '/src/app/TownPlaceSheet.css', kind: 'line', selector: '.town-sheet__part' },
-  { file: '/src/app/TownPlaceSheet.css', kind: 'line', selector: '.town-sheet__part--eye::after' },
-  { file: '/src/app/TownScreen.css', kind: 'line', selector: '.town-place' },
   { file: '/src/gallery/Gallery.css', kind: 'line', selector: '.gallery__section' },
   { file: '/src/ui/BookRows.css', kind: 'line', selector: '.book-rows__table td' },
   { file: '/src/ui/MagicBlock.css', kind: 'line', selector: '.magic__per-day' },

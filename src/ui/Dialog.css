@@ -168,9 +168,9 @@
   padding-block: calc((var(--tap) - 1lh) / 2);
 }
 
-/* A row of choices, a way of Travel's (#1681), Rest's button (#1690), the timer's length (#1687) or Camp's two buttons (#1745), a field or a line of controls in it are taller than the ✕:
+/* A row of choices, a way of Travel's (#1681), Rest's button (#1690), a town's Rest here (#2273), the timer's length (#1687) or Camp's two buttons (#1745), a field or a line of controls in it are taller than the ✕:
    they keep the card's own edge above them, and the ✕ stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .button-row, .travel-row, .rest-lengths, .timers-sheet__start-row, > .dialog__first-row > :is(.stacked-group, .field__input, .dialog__line)) {
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .button-row, .travel-row, .rest-lengths, .rest-here__choices, .timers-sheet__start-row, > .dialog__first-row > :is(.stacked-group, .field__input, .dialog__line)) {
   align-items: center;
   padding-block-start: var(--dialog-pad);
 }
@@ -295,6 +295,12 @@
 .dialog__actions > :not(button) {
   align-self: center;
   min-inline-size: 0;
+}
+
+/* Variant "Switch": a switch and the button in one row; the switch takes what it needs, the button the rest (#2254). */
+.dialog__actions--switch {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
 /* The words do not fit at 20 px: the whole foot takes 16 px. */

@@ -59,7 +59,8 @@ button.place-row:active,
   background: var(--tint);
 }
 
-.place-row > .icon {
+.place-row > .icon,
+.place-row__tap > .icon {
   flex: none;
   color: var(--muted);
 }
@@ -88,6 +89,15 @@ button.place-row:active,
   background: none;
 }
 
+/* A row with an icon in the disc's room. */
+.place-row__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--space-6);
+}
+
 .place-row__name {
   flex: 1;
   min-inline-size: 0;
@@ -112,4 +122,20 @@ button.place-row:active,
   font-family: var(--font-body);
   font-size: var(--text-14);
   font-weight: var(--weight-bold);
+}
+
+/* The picked row (End expedition, #2496): the Selected look of a row, with a tick. */
+.place-row--picked {
+  border-block-end-color: transparent;
+  border-radius: var(--radius);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.place-row--picked .place-row__name {
+  font-weight: var(--weight-bold);
+}
+
+.place-row--picked .icon {
+  color: var(--ink);
 }

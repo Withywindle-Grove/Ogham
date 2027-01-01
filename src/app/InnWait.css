@@ -1,0 +1,41 @@
+/* A room or a day of living that waits (#2271, #2272, #2275; InnWaitPopUp.tsx; pictures M94 to M96). Tokens only. */
+.inn-wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-20);
+}
+
+.inn-wait:empty {
+  display: none;
+}
+
+.inn-wait p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inn-wait__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.inn-wait__row--set {
+  font-size: var(--text-20);
+}
+
+.inn-wait__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-end: var(--space-3);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.inn-wait .inn-wait__quiet {
+  color: var(--muted);
+  font-size: var(--text-16);
+}

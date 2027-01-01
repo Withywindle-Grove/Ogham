@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// M5b step 6e: buying, selling, lodging, town activities and the overnight card (docs/plans/m5b-6-settlements.md
+// M5b step 6e: buying, selling, lodging and town activities (docs/plans/m5b-6-settlements.md
 // "Step 6e"; ST5–ST9; dt-11, st-3), on the stand-in database. Invented names and rules only.
 //   An Ask for the GM flips In stock reaches the player with the pack's price, and Buy it brings the item
 //   into the pack as bought. A Sell offer the player declines changes nothing. A lodging pick logs its cost. A town
-//   activity reaches the GM with its rule. The overnight card arrives once per morning with last night's lodging.
+//   activity reaches the GM with its rule. The old pop-ups that sent these left the app (#2279), so the player's own
+//   commands send them; the cards that answer them stand as before.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { barMenu, findTab, openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -18,9 +19,11 @@ import { PlayerViewContext } from './playerView.ts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Icon } from '../ui/icons.tsx';
 import { runCommand } from '../core/commands.ts';
+import { sendRequest } from '../modules/requests/requests.ts';
 import { askFor as askForCommand, chooseStay } from '../modules/requests/townRequests.ts';
 import { registry } from './services.ts';
 import { closeTip } from '../testing/buttonTip.ts';
+import { showInTown } from '../testing/showInTown.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -122,46 +125,56 @@ async function townReady(gm: string) {
   world.tables.place_pieces.push({ id: `piece-${place.id}`, campaign_id: place.campaign_id, place_id: place.id, kind: 'description', body: 'Mud streets and a lantern-lit quay.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
   // Marked Safe in the stand-in (the place card's row went, m8b-0 delivery 5; the town still reads it).
   await world.db.from('places').update({ safety: 'safe', version: Number(place.version) }).eq('id', String(place.id));
-  await screen.findByRole('heading', { name: 'Places in town' });
-  for (const name of ['The Tinker’s Stall', 'The Pelt Buyer', 'The Lantern Rest']) {
-    // Piece F: the eye is a switch on the GM's place card (TW1b).
-    // The eye opens in place, with no toast (page 92 part 2, 92-6); the first one shows the town too, with its toast.
-    await user.click(screen.getByRole('switch', { name: `Shown to players: ${name}` }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: `Shown to players: ${name}` }).getAttribute('aria-checked')).toBe('true'));
-    if (name === 'The Tinker’s Stall') await screen.findByText(`Shown: Quay Gate and ${name}`);
-  }
   cleanup();
+  await showInTown(world, gm, String(place.campaign_id), [
+    { key: 'service:buy-gear', name: 'The Tinker’s Stall', group: 'shop' },
+    { key: 'service:sell-pelts', name: 'The Pelt Buyer', group: 'shop' },
+    { key: 'lodging:the lantern rest', name: 'The Lantern Rest', group: 'lodging' },
+  ]);
 }
 
 async function playerTown(person: string) {
   cleanup();
   const user = await openAs(person);
   await openTab(user, 'Scene');
-  await screen.findByRole('region', { name: 'In Quay Gate: Wren' });
+  await screen.findByRole('heading', { name: 'Quay Gate' });
   return user;
 }
 
-const actions = () => within(screen.getByRole('region', { name: 'In Quay Gate: Wren' }));
+/** Wren and Wren's player, as the player's own commands take them, with the player signed in. */
+function asWrensPlayer() {
+  const wren = world.tables.actors.find((a) => a.name === 'Wren')!;
+  const [campaign, player] = [String(wren.campaign_id), String(wren.owner_user_id)];
+  world.signInAs(player);
+  return { user: { id: player, roles: { [campaign]: 'player' as const } }, character: { id: String(wren.id), campaignId: campaign, ownerUserId: player }, campaign };
+}
+
+const STALL = { serviceId: 'buy-gear', shop: 'The Tinker’s Stall' };
+
+/** Wren's player asks a shop for a thing, by the command itself: the old pop-up that sent it left the app (#2279). */
+async function ask(item: string, itemId: string | null, price: string, at = STALL) {
+  const { user, character, campaign } = asWrensPlayer();
+  const day = Math.floor(Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds) / 86_400) + 1;
+  expect(await runCommand(registry, world.db, user, askForCommand, { character, text: `${item}, ${at.shop}`, day, prompt: { ...at, itemId, item, price } })).toMatchObject({ ok: true });
+}
+const askLantern = (at = STALL) => ask('Hooded lantern', 'hooded-lantern', '4 gp', at);
+
+/** Wren's player offers the otter pelt to the pelt buyer, by the command itself, as `ask`. */
+async function offerPelt() {
+  const { user, character } = asWrensPlayer();
+  const prompt = { lineId: 'line-pelt', item: 'Otter pelt', itemId: 'otter-pelt', qty: 1, of: 1, serviceId: 'sell-pelts', buyer: 'The Pelt Buyer' };
+  expect(await runCommand(registry, world.db, user, sendRequest, { character, kind: 'sell', text: 'Otter pelt to The Pelt Buyer', prompt })).toMatchObject({ ok: true });
+}
+
 const waiting = async () => within(await screen.findByRole('region', { name: 'Waiting for you' }));
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
-
-async function pick(user: User, dialog: string, row: string) {
-  await user.click(within(screen.getByRole('dialog', { name: dialog })).getByRole('radio', { name: new RegExp(row) }));
-}
 
 describe('town requests (M5b step 6e)', () => {
   // Purpose: an Ask for the GM flips In stock reaches the player with the pack price, and Buy it puts it in the pack as bought.
   it('buys a lantern: the GM flips it In stock and the player buys it', async () => {
     const { gm, sam, wren } = table();
     await townReady(gm);
-    let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for…', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-
-    cleanup();
+    await askLantern();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     expect(list.getByText('Wren asks for: Hooded lantern')).toBeTruthy();
@@ -171,7 +184,7 @@ describe('town requests (M5b step 6e)', () => {
     await user.click(list.getByRole('radio', { name: 'In stock' }));
     await screen.findByText('Wren: Hooded lantern, 4 gp');
 
-    player = await playerTown(sam);
+    const player = await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('In stock: Hooded lantern')).toBeTruthy();
     expect(within(answer).getByText('4 gp. At The Tinker’s Stall.')).toBeTruthy();
@@ -186,18 +199,12 @@ describe('town requests (M5b step 6e)', () => {
   async function boughtLantern() {
     const { gm, sam, wren } = table();
     await townReady(gm);
-    let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for…', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await askLantern();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     await user.click(list.getByRole('radio', { name: 'In stock' }));
     await screen.findByText('Wren: Hooded lantern, 4 gp');
-    player = await playerTown(sam);
+    const player = await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     await player.click(within(answer).getByRole('button', { name: 'Buy it' }));
     await screen.findByText('Wren bought Hooded lantern. Its cost, 4 gp, is not spent yet.');
@@ -268,11 +275,8 @@ describe('town requests (M5b step 6e)', () => {
   it('a sent request has no toast; the "Sent to the GM" card shows it and its Cancel takes it back', async () => {
     const { gm, sam } = table();
     await townReady(gm);
+    await offerPelt();
     const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell…', 'Otter pelt');
-    await pick(player, 'Sell…', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
     const card = await screen.findByRole('article', { name: 'Sent to the GM' });
     expect(document.querySelector('.toast')).toBeNull();
     const sent = world.tables.requests.find((r) => r.kind === 'sell')!;
@@ -285,14 +289,7 @@ describe('town requests (M5b step 6e)', () => {
   it('sells a pelt: the GM offers the suggested price, the player declines, the pelt stays', async () => {
     const { gm, sam, wren } = table();
     await townReady(gm);
-    let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell…', 'Otter pelt');
-    await pick(player, 'Sell…', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-
-    cleanup();
+    await offerPelt();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     expect(list.getByText('Wren wants to sell Otter pelt to The Pelt Buyer')).toBeTruthy();
@@ -301,7 +298,7 @@ describe('town requests (M5b step 6e)', () => {
     await user.click(list.getByRole('button', { name: 'Offer' }));
     await screen.findByText('Offered Wren 2 gp');
 
-    player = await playerTown(sam);
+    const player =await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('Offers 2 gp')).toBeTruthy();
     await player.click(within(answer).getByRole('button', { name: 'Decline' }));
@@ -309,48 +306,37 @@ describe('town requests (M5b step 6e)', () => {
     expect(world.tables.inventory_lines.filter((l) => l.actor_id === wren).map((l) => l.name)).toEqual(['Otter pelt']);
   });
 
-  // Purpose: a lodging pick logs its cost, at once (no GM); the overnight card arrives once per morning with it.
-  // "Where you stay" is off the screen from town-rest K2 (l5b-4, finding 10), so the stay is chosen through its command,
-  // as the pop-up's Stay here sends it; the command and the morning card are as built.
-  it('stays at the inn; next morning the overnight card says so, once', async () => {
+  // Purpose: a lodging pick logs its cost, at once (no GM). The pop-up that sent it left the app, and the morning's card
+  // with it (the ruling of 27 December 2026: the log says what the dawn took), so the stay is chosen through its command
+  // and the next morning's page draws no card.
+  it('stays at the inn, with its cost in the log; the next morning brings no card', async () => {
     const { gm, sam, campaign, wren } = table();
     await townReady(gm);
     // Night falls (22:30).
     const night = 22 * 3600 + 1800;
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = night;
-    await playerTown(sam);
-    const stay = { listed: true, key: 'lodging:the lantern rest', name: 'The Lantern Rest', rate: '2 sp a night', at: night, town: 'Quay Gate' };
+    world.signInAs(sam);
+    const stay ={ listed: true, key: 'lodging:the lantern rest', name: 'The Lantern Rest', rate: '2 sp a night', at: night, town: 'Quay Gate' };
     const chosen = await runCommand(registry, world.db, { id: sam, roles: { [campaign]: 'player' } }, chooseStay, { character: { id: wren, campaignId: campaign, ownerUserId: sam }, stay });
     expect(chosen.ok).toBe(true);
     expect(events('town.stay')).toHaveLength(1);
     expect(events('town.stay')[0]!.after).toMatchObject({ cost_text: '2 sp a night', status: 'answered' });
     expect(world.tables.requests.filter((r) => r.status === 'waiting')).toEqual([]);
-    expect(screen.queryByRole('article', { name: 'Overnight' })).toBeNull();
 
     // The GM moves on to the morning.
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 30 * 3600;
-    const next = await playerTown(sam);
-    const card = await screen.findByRole('article', { name: 'Overnight' });
-    expect(within(card).getByText('Morning in Quay Gate')).toBeTruthy();
-    expect(within(card).getByText('Last night: The Lantern Rest, 2 sp a night')).toBeTruthy();
-    await next.click(within(card).getByRole('button', { name: 'Got it' }));
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'Overnight' })).toBeNull());
     await playerTown(sam);
     expect(screen.queryByRole('article', { name: 'Overnight' })).toBeNull();
+    expect(screen.queryByText(/^Morning in/)).toBeNull();
   });
 
   // Purpose: a town activity reaches the GM with its rule and cost; the GM's answer comes back with their words.
   it('sends a town activity to the GM, who narrates', async () => {
     const { gm, sam } = table();
     await townReady(gm);
-    let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Things to do' }));
-    await pick(player, 'Things to do', 'Hear the gossip');
-    expect(within(screen.getByRole('dialog', { name: 'Things to do' })).getByText('A rumour, at the GM’s choice')).toBeTruthy();
-    await player.click(within(screen.getByRole('dialog', { name: 'Things to do' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-
-    cleanup();
+    const asking = asWrensPlayer();
+    const prompt = { townActivity: 'hear-gossip', name: 'Hear the gossip', rule: 'A rumour, at the GM’s choice' };
+    expect(await runCommand(registry, world.db, asking.user, sendRequest, { character: asking.character, kind: 'askGm', text: 'Hear the gossip', costText: 'a part of the day', prompt })).toMatchObject({ ok: true });
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     expect(list.getByText('Wren: Hear the gossip, a part of the day')).toBeTruthy();
@@ -358,10 +344,9 @@ describe('town requests (M5b step 6e)', () => {
     await user.click(list.getByRole('button', { name: 'Yes' }));
     await screen.findByText('Yes to Wren');
 
-    player = await playerTown(sam);
+    await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('The miller owes the abbey money.')).toBeTruthy();
-    void player;
   });
 });
 
@@ -370,24 +355,16 @@ describe('town requests (M5b step 6e)', () => {
 //   * an ask for a thing the day's stock has in is answered at once: the player's answer card shows "In stock" with its
 //     price on the same screen, no toast and no Undo, the GM gets no card, and the log has the player's one line;
 //   * an ask for a thing the day's stock has out is answered at once, "Not here", likewise with no toast;
-//   * the day sent is the campaign day as the clock counts it, not day 1;
+//   * a stock set for a later day answers an ask made on that day;
 //   * an ask that waits has no toast (page 92 part 2); its "Sent to the GM" card's Cancel withdraws that ask only,
-//     never an earlier request of the player's;
-//   * Something not listed goes the same way and waits for the GM;
-//   * a failed Ask for sends nothing: no request, no log line, its words in the pop-up from its button, the dialog
-//     still open.
+//     never an earlier request of the player's.
+// No screen sends town.askFor any more: an ask at a shop's pop-up goes by its own command (townShopAsks.test.tsx). An ask
+// sent before the new town pages is still answered, bought and undone, so its command sends the asks here.
 describe('Ask for answered at once (TC13 piece A)', () => {
   /** The GM's answer for the lantern at the stall on a day (replacing the "?" the fixture puts on day 1). */
   function lanternStock(campaign: string, answer: 'in' | 'out' | 'undecided', day = 1) {
     world.tables.shop_stock = world.tables.shop_stock.filter((r) => r.id !== 'stock-lantern-day1');
     world.tables.shop_stock.push({ id: `stock-lantern-day${day}`, campaign_id: campaign, service_id: 'buy-gear', item_id: 'hooded-lantern', day, answer, undone: false, created_by: null, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' });
-  }
-
-  async function askForLantern(player: User) {
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for…', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
   }
 
   /** The GM opens Players: nothing of Wren's waits there. */
@@ -405,12 +382,10 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     const { gm, sam, campaign } = table();
     lanternStock(campaign, 'in');
     await townReady(gm);
-    const player = await playerTown(sam);
-    await askForLantern(player);
-    // The same screen, no reopening: the priced answer arrives where the player is.
+    await askLantern();
+    await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('In stock: Hooded lantern')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Ask for…' })).toBeNull();
     expect(screen.queryByText('Sent to the GM')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(events('request.send')).toHaveLength(0);
@@ -424,8 +399,8 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     const { gm, sam, campaign } = table();
     lanternStock(campaign, 'out');
     await townReady(gm);
-    const player = await playerTown(sam);
-    await askForLantern(player);
+    await askLantern();
+    await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('Not here')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -433,14 +408,14 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     await gmHasNoCard(gm);
   });
 
-  // Purpose: the day sent is the campaign day as the clock counts it (readClock's day), so a stock set for day 3 answers an ask made on day 3.
-  it('sends the campaign day: stock set for day 3 answers an ask on day 3', async () => {
+  // Purpose: a stock belongs to its day: one set for day 3 answers an ask made on day 3.
+  it('stock set for day 3 answers an ask on day 3', async () => {
     const { gm, sam, campaign } = table();
     await townReady(gm);
     lanternStock(campaign, 'in', 3);
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 2 * 24 * 3600 + 6 * 3600;
-    const player = await playerTown(sam);
-    await askForLantern(player);
+    await askLantern();
+    await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('In stock: Hooded lantern')).toBeTruthy();
   });
@@ -450,16 +425,11 @@ describe('Ask for answered at once (TC13 piece A)', () => {
   it('an ask that waits: no toast; its "Sent to the GM" card Cancel withdraws that ask only', async () => {
     const { gm, sam } = table();
     await townReady(gm);
-    const player = await playerTown(sam);
     // An earlier request: a pelt offered to the buyer.
-    await player.click(actions().getByRole('button', { name: 'Sell' }));
-    await pick(player, 'Sell…', 'Otter pelt');
-    await pick(player, 'Sell…', 'The Pelt Buyer');
-    await player.click(within(screen.getByRole('dialog', { name: 'Sell…' })).getByRole('button', { name: 'Send to the GM' }));
-    await waitFor(() => expect(world.tables.requests.filter((r) => r.kind === 'sell')).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull());
-    await askForLantern(player);
-    await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
+    await offerPelt();
+    await askLantern();
+    const player = await playerTown(sam);
+    expect(events('town.askFor')).toHaveLength(1);
     expect(events('town.askFor')[0]!.after).toMatchObject({ status: 'waiting', kind: 'buy' });
     const card = await waitFor(() => {
       const found = screen.getAllByRole('article', { name: 'Sent to the GM' }).filter((a) => a.textContent?.includes('Hooded lantern'));
@@ -470,46 +440,6 @@ describe('Ask for answered at once (TC13 piece A)', () => {
     await player.click(within(card).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(world.tables.requests.find((r) => r.kind === 'buy')!.status).toBe('withdrawn'));
     expect(world.tables.requests.find((r) => r.kind === 'sell')!.status).toBe('waiting');
-  });
-
-  // Purpose: Something not listed goes through the same command and waits for the GM, who sees it in Waiting for you.
-  it('Something not listed goes through town.askFor and waits for the GM', async () => {
-    const { gm, sam } = table();
-    await townReady(gm);
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for…', 'Something not listed');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await waitFor(() => expect(events('town.askFor')).toHaveLength(1));
-    expect(events('town.askFor')[0]!.after).toMatchObject({ status: 'waiting', prompt: { itemId: null, item: 'A brass bell' } });
-    expect(events('request.send')).toHaveLength(0);
-    cleanup();
-    await openAs(gm, 'Players');
-    expect((await waiting()).getByText('Wren asks for: A brass bell')).toBeTruthy();
-  });
-
-  // Purpose: a failed Ask for sends nothing: no request, no log line, its words in the pop-up from Send to the GM (the
-  // button still stands: page 92 part 2, 92-8), no toast, and the dialog stays open to try again.
-  it('a failed Ask for sends nothing, says why from its button and keeps the dialog', async () => {
-    const { gm, sam } = table();
-    await townReady(gm);
-    const player = await playerTown(sam);
-    const before = { events: world.tables.events.length, requests: world.tables.requests.length };
-    const real = world.db.rpc.bind(world.db);
-    const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-      name === 'ask_for_thing' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
-    await askForLantern(player);
-    const tip = await waitFor(() => {
-      const found = document.querySelector('.button-tip');
-      expect(found).not.toBeNull();
-      return found as HTMLElement;
-    });
-    expect(within(tip).getByRole('status').textContent).toBeTruthy();
-    expect(document.querySelector('.toast')).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Ask for…' })).toBeTruthy();
-    expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
-    spy.mockRestore();
   });
 });
 
@@ -534,22 +464,14 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     world.tables.library_entries.push({ id: 'entry-rope', pack_id: 'pack-quay', kind: 'item', pack_entry_id: 'coil-of-rope', name: 'Coil of rope', data: { id: 'coil-of-rope', name: 'Coil of rope', category: 'gear', value: { sp: 1 }, weightCoin: 10, availability: { chance: '4-in-6' } } });
   }
 
-  async function askFor(player: User, find: string, thing: string) {
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), find);
-    await pick(player, 'Ask for…', thing);
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-  }
+  const askRope = () => ask('Coil of rope', 'coil-of-rope', '1 sp');
 
   /** Wren's player asks for the rope (it waits), then the GM opens Players. */
   async function ropeAsked() {
     const { gm, sam, campaign, wren } = table();
     rope();
     await townReady(gm);
-    const player = await playerTown(sam);
-    await askFor(player, 'rope', 'Coil of rope');
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await askRope();
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     await list.findByText('Wren asks for: Coil of rope');
@@ -578,12 +500,9 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
 
   // Purpose: a thing with no chance shows its place only, never an empty chance.
   it('a thing with no chance shows its place only', async () => {
-    const { gm, sam } = table();
+    const { gm } = table();
     await townReady(gm);
-    const player = await playerTown(sam);
-    await askFor(player, 'lantern', 'Hooded lantern');
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await askLantern();
     await openAs(gm, 'Players');
     const card = (await waiting()).getByText('Wren asks for: Hooded lantern').closest('li')!;
     expect(within(card).getByText('At The Tinker’s Stall.').textContent).toBe('At The Tinker’s Stall.');
@@ -592,7 +511,7 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
 
   // Purpose: a flip right answers In stock at the pack's price and sets the day's stock in, stock first; a second ask that day is answered at once with no card.
   it('a flip right answers In stock and sets the stock in; the next ask is answered at once', async () => {
-    const { sam, user, list } = await ropeAsked();
+    const { user, list } = await ropeAsked();
     await user.click(list.getByRole('radio', { name: 'In stock' }));
     await screen.findByText('Wren: Coil of rope, 1 sp');
     expect(ropeStock()).toMatchObject([{ service_id: 'buy-gear', day: 1, answer: 'in' }]);
@@ -601,36 +520,30 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
     expect(order).toEqual(['stock.set', 'request.answer']);
     await waitFor(() => expect(screen.queryByText('Wren asks for: Coil of rope')).toBeNull());
 
-    const player = await playerTown(sam);
-    await askFor(player, 'rope', 'Coil of rope');
-    await waitFor(() => expect(ropeRequests()).toHaveLength(2));
+    cleanup();
+    await askRope();
+    expect(ropeRequests()).toHaveLength(2);
     expect(ropeRequests()[1]).toMatchObject({ status: 'answered', answer: { result: 'inStock', price: '1 sp' } });
   });
 
   // Purpose: a flip left answers Not here and sets the stock out; a second ask that day is answered Not here at once.
   it('a flip left answers Not here and sets the stock out; the next ask is Not here at once', async () => {
-    const { sam, user, list } = await ropeAsked();
+    const { user, list } = await ropeAsked();
     await user.click(list.getByRole('radio', { name: 'Not in stock' }));
     await screen.findByText('Not here: told Wren');
     expect(ropeStock()).toMatchObject([{ answer: 'out' }]);
     expect(ropeRequests()[0]).toMatchObject({ status: 'answered', answer: { result: 'notHere', price: '' } });
-    const player = await playerTown(sam);
-    await askFor(player, 'rope', 'Coil of rope');
-    await waitFor(() => expect(ropeRequests()).toHaveLength(2));
+    cleanup();
+    await askRope();
+    expect(ropeRequests()).toHaveLength(2);
     expect(ropeRequests()[1]).toMatchObject({ status: 'answered', answer: { result: 'notHere' } });
   });
 
   // Purpose: Something not listed has no price to say: a flip right opens Price (sb5-1), and Send price answers In stock with the GM's price and writes no stock line.
   it('Something not listed flipped right opens Price; Send price answers with no stock line', async () => {
-    const { gm, sam } = table();
+    const { gm } = table();
     await townReady(gm);
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for…', 'Something not listed');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: "What you're after" }), 'A brass bell');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await ask('A brass bell', null, '');
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     await user.click(await list.findByRole('radio', { name: 'In stock' }));
@@ -785,16 +698,12 @@ describe("the GM's ask card with the toggle (TC13 piece B)", () => {
 
   // Purpose: two asks for the same thing: the flip answers its own asker only; the other card stays on "?" (sb5-4).
   it('two asks for the rope: each card answers its own asker', async () => {
-    const { gm, sam } = table();
+    const { gm } = table();
     rope();
     await townReady(gm);
-    const player = await playerTown(sam);
-    await askFor(player, 'rope', 'Coil of rope');
-    await screen.findAllByText('Sent to the GM');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask for…' })).toBeNull());
-    await askFor(player, 'rope', 'Coil of rope');
-    await waitFor(() => expect(ropeRequests()).toHaveLength(2));
-    cleanup();
+    await askRope();
+    await askRope();
+    expect(ropeRequests()).toHaveLength(2);
     const user = await openAs(gm, 'Players');
     const list = await waiting();
     await user.click((await list.findAllByRole('radio', { name: 'In stock' }))[0]!);
@@ -877,19 +786,13 @@ describe("Buy it's toast (TC13 piece C)", () => {
   it('ask, the GM flips In stock, Buy it, the toast, Spend 1 heron fills the Spend sheet, Spend takes the coin', async () => {
     const { gm, sam, wren } = await heronTable();
     await townReady(gm);
-    let player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'rope');
-    await pick(player, 'Ask for…', 'Coil of rope');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await ask('Coil of rope', 'coil-of-rope', '1 heron');
     const gmUser = await openAs(gm, 'Players');
     const list = await waiting();
     await gmUser.click(await list.findByRole('radio', { name: 'In stock' }));
     await screen.findByText('Wren: Coil of rope, 1 heron');
 
-    player = await playerTown(sam);
+    const player = await playerTown(sam);
     const card = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(card).getByText('For you')).toBeTruthy();
     expect(within(card).getByText('In stock: Coil of rope')).toBeTruthy();
@@ -1165,8 +1068,8 @@ describe("Buy it's toast (TC13 piece C)", () => {
 });
 
 // The GM's view as the player (page 32, M3f2, M3i; C15d of plans/test-feedback-2026-11-19.md). Purposes, in plain words:
-//   In the view, the town's player-only buttons (Ask for, Sell, Stay here) open their "Only Sam can …" pop-up and
-//   write nothing; so do Cancel on Sam's waiting request and Accept and Decline on the GM's offer.
+//   In the view, Cancel on Sam's waiting request, Buy it and Leave it on an answer, and Accept and Decline on the GM's
+//   offer open their "Only Sam can …" pop-up and write nothing.
 // The whole app is wrapped in the view's context with Sam signed in, so his own Scene's real buttons stand for the
 // view's: the view's Scene shows them once C15f makes it the player's.
 describe("the player-only buttons in the GM's view (C15d)", () => {
@@ -1190,22 +1093,6 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await user.click(within(pop).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
   }
-
-  // "Where you stay" is off the screen from town-rest K2 (l5b-4): its Stay here in the view is the layout check's
-  // (gm-view-scene, the pop-up open from the start) and townTiles.test.tsx's.
-  it('Ask for and Sell open their pop-ups and write nothing', async () => {
-    const { gm, sam } = table();
-    await townReady(gm);
-    const user = await inView(sam);
-    await screen.findByRole('region', { name: 'In Quay Gate: Wren' });
-    const before = { events: world.tables.events.length, requests: world.tables.requests.length };
-    await user.click(actions().getByRole('button', { name: 'Ask for' }));
-    await readAndClose(user, 'Only Sam can send this request');
-    await user.click(actions().getByRole('button', { name: 'Sell' }));
-    await readAndClose(user, 'Only Sam can send this request');
-    expect(screen.queryByRole('dialog', { name: 'Sell…' })).toBeNull();
-    expect({ events: world.tables.events.length, requests: world.tables.requests.length }).toEqual(before);
-  });
 
   it("Cancel on Sam's request, and Accept and Decline on the GM's offer, open their pop-ups and write nothing", async () => {
     const { campaign, sam, wren } = table();
@@ -1252,28 +1139,24 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
 });
 
 // town-rest piece C (ticket #268; docs/specs/town-rest.md, "Piece C"; tsn-2, tsn-3, sh-1; frames TW4c, TW8g, TW4a):
-//   * Ask for lists a pack's shop the GM shows beside the setting's, by its numbered name ("3. The Reed Market"),
-//     and a pack's shop with no number by its plain name;
-//   * a shown pack place that is not a shop is not offered, and alone it brings no Ask for;
 //   * the ask goes with the shop's `place:` key and its numbered name as words: the GM's card reads "At 3. The Reed
 //     Market." and the player's answer card "4 gp. At 3. The Reed Market.";
 //   * the GM's flip on that card writes the stock record the stock table reads for that shop (sh-1: the place is the
 //     stock key), so a second ask that day is answered at once;
 //   * an ask sent before keeps its words when the number changes after.
-describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", () => {
+describe("an ask at a pack's shop, by its map number (town-rest piece C)", () => {
   /**
    * Quay Gate becomes the pack town "quay-gate" of an attached adventure pack, with places in town as the GM's list
    * stores them (`place:<entry id>`, kind `shop` for a shop): the Reed Market (number 3), the Net Loft (no number),
    * and the Lantern Chapel (not a shop), each with its own row one level under the town.
    */
-  function packTown(gm: string, campaign: string, opts: { settingShop?: boolean; shops?: boolean } = {}) {
+  function packTown(gm: string, campaign: string) {
     const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Adventure', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Adventure', option_choices: {}, overrides: {}, priority: 0 });
     const entry = (name: string, kind: string) => ({ name, kind, shown: true, open: true });
     const list = { ...(town.town as Record<string, unknown>) };
-    if (opts.settingShop === false) list['service:buy-gear'] = { ...(list['service:buy-gear'] as object), shown: false };
-    if (opts.shops !== false) Object.assign(list, { 'place:reed-market': entry('Reed market', 'shop'), 'place:net-loft': entry('The Net Loft', 'shop') });
+    Object.assign(list, { 'place:reed-market': entry('Reed market', 'shop'), 'place:net-loft': entry('The Net Loft', 'shop') });
     list['place:chapel'] = entry('The Lantern Chapel', 'other');
     Object.assign(town, { pack_id: 'pack-fen', pack_entry_id: 'quay-gate', town: list });
     const row = (id: string, name: string, playersName: string, key: string | null) => ({
@@ -1285,76 +1168,17 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
     world.tables.places.push(row('reed-market', 'Reed market', 'The Reed Market', '3'), row('net-loft', 'The Net Loft', '', null), row('chapel', 'The Lantern Chapel', '', '1'));
   }
 
-  const shopRows = () => within(screen.getByRole('radiogroup', { name: 'Which shop' })).getAllByRole('radio').map((r) => r.textContent);
   const lanternAsks = () => world.tables.requests.filter((r) => r.kind === 'buy' && (r.prompt as { itemId?: string }).itemId === 'hooded-lantern');
 
-  async function askAtReedMarket(player: User) {
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    await pick(player, 'Ask for…', '3. The Reed Market');
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for…', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-  }
-
-  // Purpose: Ask for lists "3. The Reed Market" beside the setting's shop, a pack's shop with no number by its plain name, and never a shown place that is not a shop.
-  it("lists the pack's shops by their numbered names beside the setting's shop", async () => {
-    const { gm, sam, campaign } = table();
-    await townReady(gm);
-    packTown(gm, campaign);
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    const rows = shopRows();
-    expect(rows).toHaveLength(3);
-    expect(rows.some((t) => t?.startsWith('The Tinker’s Stall'))).toBe(true);
-    expect(rows.some((t) => t?.startsWith('3. The Reed Market'))).toBe(true);
-    expect(rows.some((t) => t?.startsWith('The Net Loft'))).toBe(true);
-    expect(rows.some((t) => t?.includes('Lantern Chapel'))).toBe(false);
-  });
-
-  // Purpose: Ask for's shops are in the map number's order, those with no number after by name (l.450), even when a numbered shop's name sorts after them.
-  it("lists the numbered shop first, then the unnumbered by name", async () => {
-    const { gm, sam, campaign } = table();
-    await townReady(gm);
-    packTown(gm, campaign);
-    const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
-    const list = town.town as Record<string, { name: string }>;
-    list['place:reed-market'] = { ...list['place:reed-market']!, name: 'Weir market' };
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    expect(shopRows().map((t) => /^3\. |Net Loft|Tinker/.exec(t ?? '')?.[0])).toEqual(['3. ', 'Net Loft', 'Tinker']);
-  });
-
-  // Purpose: a pack's shop alone brings Ask for; a shown place that is not a shop alone brings none.
-  it("a pack's shop alone brings Ask for; a place that is not a shop alone brings none", async () => {
-    const { gm, sam, campaign } = table();
-    await townReady(gm);
-    packTown(gm, campaign, { settingShop: false, shops: false });
-    await playerTown(sam);
-    expect(actions().queryByRole('button', { name: 'Ask for' })).toBeNull();
-    cleanup();
-    const town = world.tables.places.find((p) => p.name === 'Quay Gate')!;
-    town.town = { ...(town.town as Record<string, unknown>), 'place:reed-market': { name: 'Reed market', kind: 'shop', shown: true, open: true } };
-    const player = await playerTown(sam);
-    await player.click(actions().getByRole('button', { name: 'Ask for' }));
-    // One shop: it is picked already, so no list to pick from (as built for the setting's).
-    expect(screen.queryByRole('radiogroup', { name: 'Which shop' })).toBeNull();
-    await player.type(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('textbox', { name: 'Find an item' }), 'lantern');
-    await pick(player, 'Ask for…', 'Hooded lantern');
-    await player.click(within(screen.getByRole('dialog', { name: 'Ask for…' })).getByRole('button', { name: 'Send to the GM' }));
-    await screen.findAllByText('Sent to the GM');
-    expect(lanternAsks()[0]!.prompt).toMatchObject({ serviceId: 'place:reed-market', shop: '3. The Reed Market' });
-  });
+  const askAtReedMarket = () => askLantern({ serviceId: 'place:reed-market', shop: '3. The Reed Market' });
 
   // Purpose: the ask goes with the shop's place key and its numbered name; the GM's card reads "At 3. The Reed Market.", the flip writes the stock record the stock table reads for that shop, the player's answer card reads "4 gp. At 3. The Reed Market.", and a second ask that day is answered at once.
   it('the cards read "At 3. The Reed Market." and the flip is the shop\'s stock record', async () => {
     const { gm, sam, campaign } = table();
     await townReady(gm);
     packTown(gm, campaign);
-    let player = await playerTown(sam);
-    await askAtReedMarket(player);
-    await screen.findAllByText('Sent to the GM');
+    await askAtReedMarket();
     expect(lanternAsks()[0]).toMatchObject({ status: 'waiting', text: 'Hooded lantern, 3. The Reed Market', prompt: { serviceId: 'place:reed-market', shop: '3. The Reed Market', itemId: 'hooded-lantern' } });
-    cleanup();
 
     const user = await openAs(gm, 'Players');
     const list = await waiting();
@@ -1371,21 +1195,18 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
     await playerTown(sam);
     const answer = await screen.findByRole('article', { name: "The GM's answer" });
     expect(within(answer).getByText('4 gp. At 3. The Reed Market.')).toBeTruthy();
-    player = await playerTown(sam);
-    await askAtReedMarket(player);
-    await waitFor(() => expect(lanternAsks()).toHaveLength(2));
+    cleanup();
+    await askAtReedMarket();
+    expect(lanternAsks()).toHaveLength(2);
     expect(lanternAsks()[1]).toMatchObject({ status: 'answered', answer: { result: 'inStock', price: '4 gp' } });
   });
 
   // Purpose: an ask sent before keeps the words it was sent with, though the shop's number changes after.
   it('an ask sent before keeps its words', async () => {
-    const { gm, sam, campaign } = table();
+    const { gm, campaign } = table();
     await townReady(gm);
     packTown(gm, campaign);
-    const player = await playerTown(sam);
-    await askAtReedMarket(player);
-    await screen.findAllByText('Sent to the GM');
-    cleanup();
+    await askAtReedMarket();
     world.tables.places.find((p) => p.id === 'place-reed-market')!.pack_key = '7';
     await openAs(gm, 'Players');
     const card = (await waiting()).getByText('Wren asks for: Hooded lantern').closest('li')!;

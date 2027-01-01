@@ -206,6 +206,7 @@ export function TableRows({
   sheet = false,
   links,
   resolved = () => false,
+  onRead,
 }: {
   table: ReadTable;
   trail: string[];
@@ -233,6 +234,8 @@ export function TableRows({
   links?: LinkDetails | null;
   /** With `book`: whether a row's encounter is resolved (`useResolvedRows`). */
   resolved?: (table: ReadTable, row: TableRow) => boolean;
+  /** With `book`: what reads a row's creature (#2277), an ⓘ beside the row, whose own tap is the roll; undefined for a row with none. */
+  onRead?: (row: TableRow) => (() => void) | undefined;
 }) {
   const columns = pickColumns(table);
   const [column, setColumn] = useState<string | null>(columns.length ? (startColumn && columns.includes(startColumn) ? startColumn : columns[0]!) : (table.columns[0] ?? null));
@@ -317,6 +320,7 @@ export function TableRows({
                   picked: index === lit,
                   found: index === found?.index,
                   onPick: () => onTap(tap, column),
+                  ...(onRead?.(row) ? { onOpen: onRead(row) } : {}),
                 };
               })}
             />

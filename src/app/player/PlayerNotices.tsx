@@ -114,7 +114,7 @@ export function PlayerNotices({
   const { setOpen } = held;
   const close = useCallback(() => setOpen(false), [setOpen]);
   // The weather is read here, so only while the Player tab shows (as the urgent strip did).
-  const asked = useWeatherNotice(db, user, campaignId, { roll: held.roll, onRoll: held.setRoll });
+  const asked = useWeatherNotice(db, user, campaignId, { roll: held.roll, onRoll: held.setRoll }, { playsNow: characterId });
   // The weather due is a roll the GM asks for now: it is the player's "!"'s (notices-for-the-gm); "no season set yet" stays.
   // The GM's view of a player draws no "!", so there the list keeps it, and his roll is his (pg32-3).
   const inView = usePlayerView() !== null;
