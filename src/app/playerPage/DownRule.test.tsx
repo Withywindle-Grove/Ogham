@@ -3,7 +3,7 @@
 // the GM use them on the app's own screen. Its layout is tests/layout/playerDownRule.spec.ts's; that Dies is refused to a
 // player's direct call, and that the log's Undo leaves the same row as the toast's, is the shared scenario
 // characterDies.scenario.ts's. Invented names only (hard rule 2).
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -173,10 +173,14 @@ describe('the Down ring and its rule (#1841)', () => {
     const user = await asGm();
     await user.click(await screen.findByRole('button', RING));
     const dies = within(await rule()).getByRole('button', { name: 'Dies' });
-    // Marked dead from elsewhere, before this screen has heard of it. The tap follows with no wait between: the page still
-    // reads the character again after it opens, and such a read takes Dies away.
-    Object.assign(row(), { status: 'dead' });
-    fireEvent.click(dies);
+    // Marked dead from elsewhere, before this screen has heard of it: as the command arrives, and not before the tap.
+    // The screen reads the character again by itself, and a dead character has no Dies to tap (#2729).
+    const rpc = world.db!.rpc.bind(world.db);
+    vi.spyOn(world.db!, 'rpc').mockImplementation(((name: string, args?: Record<string, unknown>) => {
+      if (name === 'character_dies') Object.assign(row(), { status: 'dead' });
+      return rpc(name as never, args as never);
+    }) as never);
+    await user.click(dies);
     expect(await screen.findByText(`${P1_CHARACTER} is dead already.`)).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Down' })).toBeTruthy();
   });
