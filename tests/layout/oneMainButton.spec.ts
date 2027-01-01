@@ -93,6 +93,7 @@ for (const size of SIZES) {
       // (twn-72; the town's waking tile took the place of the Overnight card and its Got it).
       test('the morning in a town', async ({ page }) => {
         await page.goto('/layout.html?as=player&townRest=waking&spells&new=player&magic=1&embers=arcane&heals=none');
+        await page.evaluate(() => document.fonts.ready);
         await only(page, page.getByRole('region', { name: 'You wake rested' }), 'Prepare spells', 'waking');
       });
 

@@ -414,7 +414,7 @@ const SCENES: Scene[] = [
     // The end card just after End expedition, answered Yes (S19; page 16, T11b, T11d): the two-sided switch at the
     // row's right, Full rest the accent, Done; Undo in the card's head. The party stands at a place now, and a town's page
     // offers no downtime (#2276); `src/app/endInSafety.test.tsx` holds the card that asks Staying a while?.
-    name: 'gm-scene-end-card-staying',
+    name: 'gm-scene-end-card-in-town',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
