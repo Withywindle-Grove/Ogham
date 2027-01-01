@@ -30,7 +30,7 @@ const ITEMS: Row[] = [
   thing('feather', 'Heron feather', { heron: 0 }),
   thing('sack', 'Eelskin sack', { heron: 1 }, { capacityCoins: 100 }),
   thing('knife', 'Gutting knife', { heron: 4 }),
-  thing('far-lens', 'Lens of far fens', { heron: 90 }, { startsUnidentified: true, appearsAs: 'Cloudy lens', description: 'It sees the far fens.' }),
+  thing('far-lens', 'Lens of far fens', { heron: 90 }, { startsUnidentified: true, stack: 3, appearsAs: 'Cloudy lens', description: 'It sees the far fens.' }),
   thing('long-horn', LONG_NAME, { heron: 9 }, { startsUnidentified: true, appearsAs: 'Dented horn' }),
   thing('skiff', 'Reed skiff', { from: { heron: 2 }, to: { heron: 9 } }),
   thing('mending', 'Net mending', 'by the job'),

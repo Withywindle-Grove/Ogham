@@ -22,7 +22,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
 import { mapWays } from './fakeDb/mapWays.ts';
-import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, placeInTown, rowWords, shownBookRows, townRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
+import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShows, waitingAhead, placeInTown, rowWords, shownBookRows, townRows, specialLine, locationNow, placeClaims } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { addedNotes, markThatStands, playerAdds, putAwayUpTo, takeBackAnswer, takenBack } from './fakeDb/addedNotes.ts';
@@ -3665,6 +3665,8 @@ export function createFakeDb(): FakeWorld {
       const group = inTown ? 0 : Number(party_group);
       const tapped = typeof tapped_row === 'number' ? tapped_row : null;
       if (show_it !== true) {
+        // In a town an eye opened from the road waits no more, for whichever group (#2388).
+        for (const a of inTown ? waitingAhead(tables, place, String(book_row), tapped) : []) changeRow('place_rows_ahead', a, { waiting: false }, tag);
         const rows = liveShows(tables, place, inTown ? null : [0, group], String(book_row), tapped);
         const shut = rows[0];
         for (const one of rows) if (one.shown === true) changeRow('place_row_shows', one, { shown: false }, tag);

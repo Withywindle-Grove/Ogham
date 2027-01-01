@@ -37,7 +37,10 @@ export function tradeLineHidden(tables: { events: Row[]; requests: Row[] }, even
     if (u.campaign_id !== event.campaign_id || u.target_table !== 'inventory_lines' || Number(u.seq) < Number(event.seq) || undoneAt(events, u.id) !== null) return false;
     const told = u.reverts_event_id != null && events.find((o) => o.id === u.reverts_event_id && ['inventory.tell', 'inventory.reveal'].includes(String(o.type)));
     const name = nameIn(u.before);
-    return (u.type === 'inventory.untell' || (!!told && Number(told.seq) < Number(event.seq))) && !!name && name !== nameIn(u.after) && (text.includes(name) || (saidOf(name) !== saidOf(nameIn(u.after)) && text.includes(saidOf(name))));
+    // With a line merged into the stack before the Undo, no older line is left out (#1992).
+    const merged = () =>
+      events.some((d) => d.target_table === 'inventory_lines' && d.campaign_id === u.campaign_id && d.after === null && d.target_id !== u.target_id && Number(d.seq) < Number(u.seq) && linesAbsorbing(events, d.target_id).has(u.target_id));
+    return (u.type === 'inventory.untell' || (!!told && (Number(told.seq) < Number(event.seq) || merged()))) && !!name && name !== nameIn(u.after) && (text.includes(name) || (saidOf(name) !== saidOf(nameIn(u.after)) && text.includes(saidOf(name))));
   });
   if (hidden.length === 0) return false;
   const leftItem = (e: Row) => ((e.after as Row | null)?.left_item_id ?? (e.before as Row | null)?.left_item_id) as unknown;

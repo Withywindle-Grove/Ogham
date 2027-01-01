@@ -7,3 +7,5 @@
 - 2026-12-31 — [ui] The 15 looks changed by the repairs after the last review stay as pictured (twn-92) — Francis: yes to all 15, the looks only.
 - 2027-01-01 — [ui] Dawn and dusk (#2271) has the look of the campaign rules (#2509): steppers, a quiet button, and dusk below dawn on a wide page too, where picture M143 has them side by side — Why: with − and + the two do not fit on one line — Claude — #2280
 - 2027-01-01 — [expedition] An eye the GM opens while reading a town ahead opens for everyone at the arrival in that town; for a place inside the town it waits for the arrival at that place — Why: the same rule as for other places (#2388) — Claude — #2280
+- 2027-01-01 — [expedition] A hide in a town ends every eye of that row that still waits from the road, whichever group it was opened for — Why: else that group's arrival would open the row again for everyone — Claude — #2280
+- 2027-01-01 — [items] The Undo of a tell hides the true name in the older lines of a sale or an ask too, when a line was merged into the stack since — Why: as `private.names_follow` does for the other lines (#1992) — Claude — #2280

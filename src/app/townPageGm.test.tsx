@@ -198,6 +198,7 @@ describe('the GM’s page of a town', () => {
 
   // Purpose: out of the town the page only reads ahead: an eye there says why it waits, and Relocate moves the party.
   it('reads a place outside the town ahead, and Relocate takes the party there', async () => {
+    await world.db.rpc('start_session' as never, { campaign } as never);
     const user = await openPage();
     await user.click(button(/The Low Marsh/));
     await user.click(await screen.findByRole('button', { name: /Heron Hut/ }));
@@ -206,6 +207,9 @@ describe('the GM’s page of a town', () => {
     await user.click(await eye('The door is tied with reed.'));
     await waitFor(() => expect(world.tables.place_rows_ahead.map((row) => row.waiting)).toEqual([true]));
     expect(made('Heron Hut')).toHaveLength(0);
+    // While the page reads ahead, Relocate is its one main button (mbm-2).
+    expect(button('Relocate party').className).toContain('button-primary');
+    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
     await user.click(button('Relocate party'));
     await waitFor(() => expect(made('Heron Hut')).toHaveLength(1));
     await waitFor(() => expect(world.tables.place_row_shows.map((row) => [row.place_id, row.shown])).toEqual([[made('Heron Hut')[0]!.id, true]]));

@@ -248,6 +248,14 @@ export const liveShows = (tables: BookRowTables, place: Row, groups: readonly nu
     .filter((s) => s.place_id === place.id && (!groups || groups.includes(Number(s.group_number))) && s.row_id === rowId && (s.table_row ?? null) === tapped && live(s) && !s.stands_only)
     .sort((a, b) => Number(b.shown === true) - Number(a.shown === true) || Number(a.group_number) - Number(b.group_number));
 
+/** The eyes of a row at a place that the GM opened from the road, for any group, and that still wait (#2388). */
+export const waitingAhead = (tables: BookRowTables, place: Row, rowId: string, tapped: number | null): Row[] => {
+  const now = (pack: unknown, id: unknown) => locationNow(tables, pack, id)?.pack_entry_id ?? id;
+  return tables.place_rows_ahead.filter(
+    (a) => a.campaign_id === place.campaign_id && a.pack_id === place.pack_id && a.row_id === rowId && (a.table_row ?? null) === tapped && a.waiting && live(a) && now(a.pack_id, a.pack_entry_id) === now(place.pack_id, place.pack_entry_id),
+  );
+};
+
 /** A moment as the stand-in tells it for these rows: the log's newest line number, so a row and a line can be set side by side. */
 export const rowMoment = (seq: number): string => new Date(seq).toISOString();
 

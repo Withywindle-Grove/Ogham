@@ -103,6 +103,13 @@ begin
   target := case when in_town then 0 else party_group end;
 
   if not coalesce(show_it, false) then
+    if in_town then
+      -- An eye opened from the road, for whichever group, waits no more: else a later arrival would open the row again (#2388).
+      update public.place_rows_ahead a set waiting = false
+      where a.campaign_id = here.campaign_id and a.pack_id = here.pack_id and a.row_id = book_row and a.table_row is not distinct from tapped_row
+        and a.waiting and not a.undone and not a.replaced
+        and private.entry_id_now(a.pack_id, a.pack_entry_id) = private.entry_id_now(here.pack_id, here.pack_entry_id);
+    end if;
     for one in
       select * from public.place_row_shows s
       where s.place_id = here.id and s.row_id = book_row and s.table_row is not distinct from tapped_row
@@ -464,6 +471,10 @@ begin
   end if;
   entry_now := private.entry_id_now(here.pack_id, here.pack_entry_id);
   target := case when private.place_in_town(here.id) then 0 else new.group_number end;
+  if target = 0 then
+    -- One row for everyone: a tap of the GM and another group's arrival wait here (public.show_place_row).
+    perform 1 from public.places p where p.id = here.id for no key update;
+  end if;
   for ahead in
     select * from public.place_rows_ahead a
     where a.campaign_id = new.campaign_id and a.group_number = new.group_number and a.pack_id = here.pack_id and a.waiting and not a.undone and not a.replaced
@@ -475,7 +486,7 @@ begin
       made := null;
       select * into standing from public.place_row_shows s
       where s.place_id = here.id and s.group_number in (0, target) and s.row_id = ahead.row_id and s.table_row is not distinct from ahead.table_row
-        and not s.undone and not s.replaced
+        and not s.undone and not s.replaced and not s.stands_only
       order by s.shown desc, (s.group_number = target) desc
       limit 1
       for update;

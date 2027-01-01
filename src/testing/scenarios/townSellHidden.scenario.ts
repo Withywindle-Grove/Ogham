@@ -1,7 +1,7 @@
 // What a sale at a shop tells, and whom (#2263; docs/specs/town.md, L6 to L8): the seller's player and the GM alone, and never
 // that a thing is more than it looks. The world: selling.ts. Every name is invented.
 import { expect } from 'vitest';
-import { tellItem, untellItem } from '../../modules/inventory/inventory.ts';
+import { moveItem, tellItem, untellItem } from '../../modules/inventory/inventory.ts';
 import { sellInShop } from '../../modules/requests/townSell.ts';
 import { setShopBuying } from '../../modules/requests/townShops.ts';
 import { carrierOf, LENS_WORDS, LONG_NAME, sentences, STALL, type Buying } from './buying.ts';
@@ -115,6 +115,33 @@ export const scenarios: Scenario[] = [
       expect([await sales('playerA'), await asked()], `the hide undone (${ctx.side})`).toEqual([before, ['Lens of far fens', 'Odd stone']]);
     },
   })),
+  {
+    says: "a thing told, sold and given back, then merged into another of its kind that was told later: once the GM undoes that later tell, no player's log holds the true name in the lines of the sale, and the Undo of that Undo gives them back (L7, #1992)",
+    mirrors: { rule: 'private.town_names_follow in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await toSell(ctx);
+      const campaignId = m.h.campaign.id;
+      const [mine, theirs] = [await carries(ctx, m, 'far-lens'), await carries(ctx, m, 'far-lens', 1, m.h.ash)];
+      await ctx.as('gm', tellItem, { line: { id: mine, carrier: carrierOf(m.h.wren) }, fact: 'everything' });
+      const ask = await offered(ctx, m, mine, { heron: 7 });
+      expect(await takeOffer(ctx, 'playerA', m, ask, { heron: 7 }), ctx.side).toMatchObject({ sold: true });
+      expect(await undoSale(ctx, 'playerA', m, mine), ctx.side).toBeNull();
+      await ctx.as('gm', tellItem, { line: { id: theirs, carrier: carrierOf(m.h.ash) }, fact: 'everything' });
+      await ctx.as('playerA', moveItem, { line: { id: mine, carrier: carrierOf(m.h.wren) }, to: carrierOf(m.h.ash), qty: 1, of: 1 });
+      expect(await ctx.stored('inventory_lines', { id: mine }), `merged (${ctx.side})`).toEqual([]);
+      const sales = async (who: Who) => (await sentences(ctx, who, m)).filter((s) => s.includes('Lens of far fens') && /sold|sell/i.test(s)).length;
+      const before = await sales('playerA');
+      expect(before, `told (${ctx.side})`).toBeGreaterThan(0);
+      await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'inventory_lines', id: theirs }, 'inventory.tell') });
+      for (const who of ['playerA', 'playerB'] as Who[]) {
+        expect(leaksIn((await allOf(ctx, who, m)).join('') + (await sentences(ctx, who, m)).join(' '), ['Lens of far fens']), `${who}, the tell undone (${ctx.side})`).toEqual([]);
+      }
+      expect(await sales('gm'), `the GM (${ctx.side})`).toBeGreaterThan(0);
+      const [undo] = (await ctx.stored('events', { campaign_id: campaignId, target_id: theirs })).filter((e) => e.reverts_event_id != null);
+      await ctx.undo('gm', { campaignId, eventId: String(undo!.id) });
+      expect(await sales('playerA'), `that Undo undone (${ctx.side})`).toBe(before);
+    },
+  },
   {
     says: 'a thing whose true name is longer than a line of the log holds, told, sold, given back and hidden again: its player reads no part of the name in the log (L7)',
     mirrors: { rule: 'private.town_names_follow in supabase/migrations/20270102002110_town_last_repairs.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },

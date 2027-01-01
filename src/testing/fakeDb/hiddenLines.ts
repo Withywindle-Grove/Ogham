@@ -27,7 +27,7 @@ export function undoneAt(events: Row[], id: unknown): number | null {
   return undone ? Number(last!.seq) : null;
 }
 
-/** Like private.is_join_event (…_q2_stacks_join.sql): an add or a move that raised a line's count. */
+/** Like private.is_join_event: an add or a move that raised a line's count. Left out: `shop.buy`, which removes no line, so no stack is found by it. */
 const isJoinEvent = (e: Row) =>
   ['inventory.add', 'inventory.move'].includes(String(e.type)) &&
   e.target_table === 'inventory_lines' &&

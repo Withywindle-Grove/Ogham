@@ -544,6 +544,19 @@ begin
     where e.campaign_id = new.campaign_id and e.target_table = 'inventory_lines' and e.target_id = new.id
     order by e.seq desc limit 1;
     select e.seq into after_seq from public.events e where e.id = reverting and e.type in ('inventory.tell', 'inventory.reveal');
+    -- With a line merged into this one (#1992), no older log line is left out: it follows the stack.
+    if after_seq > 0 and exists (
+      select 1 from public.events d
+      where d.campaign_id = new.campaign_id and d.target_table = 'inventory_lines' and d.after is null and d.target_id <> new.id
+        and d.request_id is not null
+        and exists (
+          select 1 from public.events j
+          where j.request_id = d.request_id and j.target_table = 'inventory_lines' and j.target_id <> d.target_id
+            and j.before ? 'qty' and j.after ? 'qty')
+        and new.id in (select a.line_id from private.lines_absorbing(d.target_id) a)
+    ) then
+      after_seq := 0;
+    end if;
     with named as materialized (
       select e.id, e.request_id, e.target_table, e.target_id from public.events e
       where e.campaign_id = new.campaign_id and e.seq > coalesce(after_seq, 0)
