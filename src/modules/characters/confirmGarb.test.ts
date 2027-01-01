@@ -158,6 +158,14 @@ describe('level.confirm with garb (LU12a, #1329)', () => {
     expect(w.fake.tables.level_ups).toEqual([]);
   });
 
+  // Purpose (#1729): as the database does, the stand-in refuses a level whose garb names one item twice.
+  it('refuses a garb item named twice', async () => {
+    const w = setup();
+    const done = await take(w, [MANTLE, MANTLE]);
+    expect(done.ok ? 'done' : done.message).toBe("The level's picks don't fit.");
+    expect(sheet(w)).toEqual(BEFORE);
+  });
+
   // Purpose (lu-25, story 66): while a roll, a choice or a need is left, the command refuses with the foot's words and
   // sends nothing.
   it('refuses while something is left, in the foot’s words', async () => {

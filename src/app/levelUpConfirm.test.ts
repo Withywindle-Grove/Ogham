@@ -128,6 +128,13 @@ describe('the garb a level sends (lu-27; #1329)', () => {
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle', 'e-cord']);
   });
 
+  // Purpose (#1729): the database refuses a level whose garb names one item twice, so an item that two ids of the patron's
+  // lead to, or two tiers name, is sent once.
+  it('sends an item named twice once', () => {
+    const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord', 'reed-mantle'] })];
+    expect(levelGarbOf({ ...garbPreview, abilities: [...garbPreview.abilities, ...garbPreview.abilities] }, items)).toEqual(['e-cord']);
+  });
+
   // Purpose (#1646): an item an Update renamed (its new entry `replaces` the id the patron names) is sent by its own
   // library entry, since the database follows the rename (#1356); an item this device can't find is still left out.
   it('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
