@@ -37,8 +37,12 @@ export interface StepRecorder {
   quiet: () => Promise<void>;
 }
 
-/** How long nothing must happen to count as the end (ms): over the log's own wait before it reads again (400). */
-const QUIET = 500;
+/**
+ * How long nothing must happen to count as the end (ms): over the log's own wait before it reads again (400), and over
+ * the 600 after which the ways on are read ahead (`TRAVEL_QUIET`, travelAhead.ts): under it, that read fell into the next step's record
+ * on a slow machine.
+ */
+const QUIET = 700;
 
 /** A write made on a table (not through a database function): a command's own, by its header. */
 const WRITES = ['insert', 'update', 'upsert', 'delete'];

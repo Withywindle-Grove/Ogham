@@ -1377,16 +1377,18 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await user.click(await screen.findByRole('button', { name: /^Time and calendar, Starts at 06:00 \(the default\), Dawn 06:00, dusk 18:00$/ }));
     return user;
   }
+  /** The start time's own line: Dawn and dusk, under it, have an Hour and a Minute of their own (#2271). */
+  const startLine = () => within(screen.getByRole('button', { name: 'Set start time' }).closest<HTMLElement>('.start-line')!);
 
   it('without a calendar the Time and calendar group still shows, offering the default 06:00; setting it moves the unmoved clock there, in one Simple log line', async () => {
     const { gm, campaign, clock } = table();
     const user = await openTimeGroup(gm);
     expect(screen.queryByRole('heading', { name: 'Calendar start' })).toBeNull();
-    expect((screen.getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
-    await user.clear(screen.getByLabelText('Hour'));
-    await user.type(screen.getByLabelText('Hour'), '7');
-    await user.clear(screen.getByLabelText('Minute'));
-    await user.type(screen.getByLabelText('Minute'), '30');
+    expect((startLine().getByLabelText('Hour') as HTMLInputElement).value).toBe('6');
+    await user.clear(startLine().getByLabelText('Hour'));
+    await user.type(startLine().getByLabelText('Hour'), '7');
+    await user.clear(startLine().getByLabelText('Minute'));
+    await user.type(startLine().getByLabelText('Minute'), '30');
     await user.click(screen.getByRole('button', { name: 'Set start time' }));
     await waitFor(() => expect(clock().seconds).toBe(7 * 3600 + 30 * 60));
     expect(settingsOf(campaign).startTime).toEqual({ hour: 7, minute: 30 });
@@ -1485,8 +1487,8 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
   it('says what is wrong with a time that does not fit the day, and moves nothing', async () => {
     const { gm, clock } = table();
     const user = await openTimeGroup(gm);
-    await user.clear(screen.getByLabelText('Hour'));
-    await user.type(screen.getByLabelText('Hour'), '24');
+    await user.clear(startLine().getByLabelText('Hour'));
+    await user.type(startLine().getByLabelText('Hour'), '24');
     await user.click(screen.getByRole('button', { name: 'Set start time' }));
     expect(await screen.findByText('The hour is a whole number from 0 to 23.')).toBeTruthy();
     expect(clock().seconds).toBe(0);
@@ -1506,7 +1508,8 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
     expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance time on Scene\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set start time' })).toBeNull();
-    expect(screen.queryByLabelText('Hour')).toBeNull();
+    // The hours that can still be set are those of dawn and dusk (#2271).
+    expect(screen.getAllByLabelText('Hour').map((input) => input.getAttribute('aria-label'))).toEqual(['Dawn: hour', 'Dusk: hour']);
     expect(settingsOf(campaign)?.startTime).toBeUndefined();
 
   });
