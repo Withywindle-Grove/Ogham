@@ -2,11 +2,12 @@
 // word from core's describeEntry. Each command names its sentence here on its definition (`describe`); the kinds no
 // command is named for (a light burnt out, a status's timer ended, a rest applied or taken with the clock) are given
 // by registerExpedition through `registerKind`. The helpers only these lines use moved with them.
-import type { LogEntry, LogSentence, LogWords } from '../../core/events.ts';
+import type { LogEntry, LogEvent, LogSentence, LogWords, TurnLineName } from '../../core/events.ts';
 import { moveWords, readRows } from '../../core/marchingRows.ts';
 import { METHOD_WORDS } from '../../core/moveWords.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { groupWords } from '../../core/partyGroups.ts';
+import type { Db } from '../../core/supabase.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { gaveWords } from './nightLog.ts';
@@ -24,6 +25,19 @@ const moved = (entry: LogEntry) => {
   const { before, after } = changeOf(entry);
   return timeWords(Number(after.seconds ?? 0) - Number(before.seconds ?? 0));
 };
+
+/** The Player Actions lines among `ids` the reader may read (every member reads every line, sb-2); empty on a failed read. */
+export async function loadTurnLineNames(db: Db, ids: readonly string[]): Promise<Map<string, TurnLineName>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('turn_actions').select('id, actor_id, action_name, words, place_id').in('id', [...ids]);
+  if (error || !data) return new Map();
+  return new Map(data.map((r) => [r.id, { actorId: r.actor_id, actionName: r.action_name, words: r.words ?? null, placeId: r.place_id ?? null }]));
+}
+
+/** The ids of the Player Actions lines a page's clock moves closed ("turn"), for `loadTurnLineNames`. */
+export function turnLineIds(events: readonly LogEvent[]): string[] {
+  return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
+}
 
 // Next turn's Player Actions (#948, DT2): each line the clock closed, as the page read it; one the reader can't read is left out.
 function turnWords(entry: LogEntry, { names, named }: LogWords): string {
@@ -183,8 +197,9 @@ export const chooseRestSentence: LogSentence = (entry, words) => {
   return changeOf(entry).after.chosen_at == null ? words.by(`said ${list} won't rest after all`) : words.by(`chose rest for ${list}`);
 };
 export const restAppliedSentence: LogSentence = (entry, words) => restRecord(entry, words) ?? 'A rest was applied.';
+// "Moss’s group", not the "Moss’" that `possessive` gives: Francis ruled this one line (#1103, 22 Dec 2026).
 export const callRestSentence: LogSentence = (entry, { by, named, names }) =>
-  by(`called a rest for ${possessive(named(names.characters, String(entry.events.find((e) => e.targetTable === 'character_rests')?.after?.called_by ?? ''), 'the group'))} group`);
+  by(`called a rest for ${named(names.characters, String(entry.events.find((e) => e.targetTable === 'character_rests')?.after?.called_by ?? ''), 'the group')}’s group`);
 export const answerRestSentence: LogSentence = (entry, words) => {
   const { after } = changeOf(entry);
   const list = restWhose(entry, words).join(', ') || 'someone';

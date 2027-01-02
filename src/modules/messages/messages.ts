@@ -189,6 +189,9 @@ export async function sendEventId(db: Db, campaignId: string, requestId: string)
   return error || !data?.[0] ? null : (data[0] as { id: string }).id;
 }
 
+/** A line that ends with a message's own full stop takes no second one: “Meet me at the mill.” (#1103). */
+const oneFullStop = (line: string): string => line.replace(/(\.\s*”)\.$/, '$1');
+
 /**
  * Send's log line (M5b g4, B3; moved from describeEntry in LW3): one line per send, naming the characters written to
  * (the GM) or "the GM" (a player); the text stays in the line (a disappearing one's line is the GM's alone). Old Send
@@ -201,17 +204,17 @@ const sendSentence: LogSentence = (entry, { names, by, named }) => {
     const to = first.from_gm === true ? written.map((m) => named(names.characters, m.actor_id, 'a character')).join(', ') : 'the GM';
     const how = first.disappears === true ? ' (disappears once read)' : '';
     const what = [String(first.body ?? '').trim() ? `“${String(first.body)}”` : '', first.attachment_name ? `a picture (${String(first.attachment_name)})` : ''].filter(Boolean).join(' and ');
-    return by(`wrote to ${to}${how}: ${what}`);
+    return oneFullStop(by(`wrote to ${to}${how}: ${what}`));
   }
   const sent = entry.events.find((e) => e.targetTable === 'gm_messages' && e.before === null)?.after;
   if (sent) {
     const count = entry.events.filter((e) => e.targetTable === 'message_recipients' && e.before === null).length;
     const to = sent.everyone === true ? 'everyone' : count === 1 ? '1 character' : `${count} characters`;
     const how = sent.burn === true ? ' (burn after reading)' : sent.keep === true ? ' (kept in Handouts)' : '';
-    return by(`sent ${to}${how}: “${String(sent.body ?? '')}”`);
+    return oneFullStop(by(`sent ${to}${how}: “${String(sent.body ?? '')}”`));
   }
   const body = named(names.messages ?? new Map(), entry.main.after?.message_id, '');
-  return `The GM sent you a message${body ? `: “${body}”` : ''}.`;
+  return oneFullStop(`The GM sent you a message${body ? `: “${body}”` : ''}.`);
 };
 
 /** Close's log line: an older kind (M5 step 11) no command writes now, which old lines carry. */

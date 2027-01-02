@@ -174,7 +174,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('trap.disarm', 'trap_changes', 'trap-2', null, { state: 'disarmed', trap_name: 'The mud pit' })),
   row('trap.rearm', priya, 'You armed a trap again: The mud pit.',
     event('trap.rearm', 'trap_changes', 'trap-3', null, { state: 'armed', trap_name: 'The mud pit' })),
-  row('rest.call', priya, 'Sam called a rest for Moss’ group.',
+  row('rest.call', priya, 'Sam called a rest for Moss’s group.',
     event('rest.call', 'character_rests', 'rest-moss', { called_by: null }, { called_by: 'actor-moss' }, bySam)),
   row('rest.answer', priya, 'Sam answered Push on for Wren.',
     event('rest.answer', 'character_rests', 'rest-wren', { pushing_at: null }, { pushing_at: '2026-12-11T19:30:00Z' }, bySam)),
@@ -237,7 +237,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('activity.apply', 'activity_runs', 'run-1', null, { activity_name: 'Foraging', actor_ids: ['actor-wren'], outcome: 'done', spent: 2, yield_qty: 3, yield_name: 'reed roots', finder_id: 'actor-wren' }, bySam)),
 
   // Messages, calls, sheet changes and requests.
-  row('message.send', priya, 'You wrote to Wren: “Meet me at the mill.”.',
+  row('message.send', priya, 'You wrote to Wren: “Meet me at the mill.”',
     event('message.send', 'messages', 'message-1', null, { from_gm: true, actor_id: 'actor-wren', body: 'Meet me at the mill.', disappears: false })),
   row('message.close', priya, 'Sam read a message from the GM.',
     event('message.close', 'message_recipients', 'recipient-1', { closed_at: null }, { closed_at: '2026-12-11T19:30:00Z' }, bySam)),

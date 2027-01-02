@@ -118,8 +118,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('place.editPiece', 'place_pieces', 'piece-well', { body: 'A dry well' }, { body: 'A well, dry and deep' })),
   row('place.removePiece', gmReads, 'You removed a piece: “A dry well”.',
     event('place.removePiece', 'place_pieces', 'piece-well', { removed: false }, { removed: true })),
-  // As the base reads it on the GM's own log ("You is"), kept word for word: a fix of the words is its own ticket.
-  row('place.backAt', gmReads, 'You is back at Old mill with the party, 2 pieces shown again.',
+  // On the GM's own log "You are", not the "You is" the base read (#1103).
+  row('place.backAt', gmReads, 'You are back at Old mill with the party, 2 pieces shown again.',
     event('place.backAt', 'piece_shows', 'show-4', null, { piece_id: 'piece-door', group_number: 1, group_place_id: 'group-place-1' }),
     event('place.backAt', 'piece_shows', 'show-5', null, { piece_id: 'piece-well', group_number: 1, group_place_id: 'group-place-1' })),
   row('place.setSafety', gmReads, 'You marked Old mill safe.',

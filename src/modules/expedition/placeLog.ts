@@ -134,7 +134,7 @@ export const backAtSentence: LogSentence = (entry, words) => {
   const groupNo = typeof first.group_number === 'number' ? first.group_number : 1;
   const group = groupNo !== 1 ? groupName(groupNo) : 'the party';
   const place = groupPlaceName(words, first.group_place_id);
-  return words.by(`is back at ${place} with ${group}, ${shows.length === 1 ? '1 piece' : `${shows.length} pieces`} shown again`);
+  return words.by(`${words.who === 'You' ? 'are' : 'is'} back at ${place} with ${group}, ${shows.length === 1 ? '1 piece' : `${shows.length} pieces`} shown again`);
 };
 
 // Safe and Hostile (M5b step 6b, ST2): the GM's line alone; the place's new safety.

@@ -130,8 +130,9 @@ export interface LogNames {
    */
   patronWords?: Map<string, string>;
   /**
-   * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page (`loadTurnLineNames`): a
-   * close logs only `closed`, so the Next turn line names each character's action from these.
+   * Player Actions closed by a Next turn (#948, DT2), by the line's id, read for the page by the expedition
+   * module (`loadTurnLineNames`, clockLog.ts): a close logs only `closed`, so the Next turn line names each
+   * character's action from these.
    */
   turnLines?: Map<string, TurnLineName>;
 }
@@ -142,19 +143,6 @@ export interface TurnLineName {
   actionName: string;
   words: string | null;
   placeId: string | null;
-}
-
-/** The Player Actions lines among `ids` the reader may read (every member reads every line, sb-2); empty on a failed read. */
-export async function loadTurnLineNames(db: Db, ids: readonly string[]): Promise<Map<string, TurnLineName>> {
-  if (ids.length === 0) return new Map();
-  const { data, error } = await db.from('turn_actions').select('id, actor_id, action_name, words, place_id').in('id', [...ids]);
-  if (error || !data) return new Map();
-  return new Map(data.map((r) => [r.id, { actorId: r.actor_id, actionName: r.action_name, words: r.words ?? null, placeId: r.place_id ?? null }]));
-}
-
-/** The ids of the Player Actions lines a page's clock moves closed ("turn"), for `loadTurnLineNames`. */
-export function turnLineIds(events: readonly LogEvent[]): string[] {
-  return events.flatMap((e) => (e.targetTable === 'turn_actions' && e.targetId && e.after?.closed === 'turn' ? [e.targetId] : []));
 }
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.takeBack': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };

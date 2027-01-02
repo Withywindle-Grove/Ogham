@@ -83,10 +83,20 @@ describe('the messages module’s log lines', () => {
   // Purpose: the moved Send test from src/core/events.test.ts, checking the same things through the module.
   it("the GM's Send line keeps the text and says who and how; a player's line is the short one", () => {
     const sent = (burn: boolean) => event('message.send', 'gm_messages', 'msg-1', null, { body: 'Bring the lantern.', everyone: true, burn, keep: false });
-    expect(say(withMessages, sent(true))).toBe('Priya sent everyone (burn after reading): “Bring the lantern.”.');
-    expect(say(withMessages, sent(false))).toBe('Priya sent everyone: “Bring the lantern.”.');
+    expect(say(withMessages, sent(true))).toBe('Priya sent everyone (burn after reading): “Bring the lantern.”');
+    expect(say(withMessages, sent(false))).toBe('Priya sent everyone: “Bring the lantern.”');
     const mine = event('message.send', 'message_recipients', 'rec-1', null, { message_id: 'msg-1', user_id: 'user-sam' });
-    expect(say(withMessages, mine)).toBe('The GM sent you a message: “Bring the lantern.”.');
+    expect(say(withMessages, mine)).toBe('The GM sent you a message: “Bring the lantern.”');
+  });
+
+  // Purpose (#1103): a message that ends in a full stop gets no second one, also with a space after it; one that ends
+  // in anything else, or is followed by a picture, keeps the line's own.
+  it('one full stop after a message', () => {
+    const wrote = (body: string, more: Record<string, unknown> = {}) => say(gmReads, written('m-1', { from_gm: true, actor_id: 'actor-wren', body, disappears: false, ...more }));
+    expect(wrote('Meet me at the mill.')).toBe('You wrote to Wren: “Meet me at the mill.”');
+    expect(wrote('Meet me at the mill. ')).toBe('You wrote to Wren: “Meet me at the mill. ”');
+    expect(wrote('Meet me at the mill')).toBe('You wrote to Wren: “Meet me at the mill”.');
+    expect(wrote('Meet me at the mill.', { attachment_name: 'Map' })).toBe('You wrote to Wren: “Meet me at the mill.” and a picture (Map).');
   });
 
   // Purpose: a player's message names the GM as whom it went to.
@@ -105,8 +115,8 @@ describe('the messages module’s log lines', () => {
   it('the GM’s send to a count of characters, kept in Handouts', () => {
     const sent = event('message.send', 'gm_messages', 'msg-2', null, { body: 'Dawn.', everyone: false, burn: false, keep: true });
     const recipient = (id: string) => event('message.send', 'message_recipients', id, null, { message_id: 'msg-2', user_id: 'user-sam' });
-    expect(say(gmReads, sent, recipient('r-1'))).toBe('You sent 1 character (kept in Handouts): “Dawn.”.');
-    expect(say(gmReads, sent, recipient('r-1'), recipient('r-2'))).toBe('You sent 2 characters (kept in Handouts): “Dawn.”.');
+    expect(say(gmReads, sent, recipient('r-1'))).toBe('You sent 1 character (kept in Handouts): “Dawn.”');
+    expect(say(gmReads, sent, recipient('r-1'), recipient('r-2'))).toBe('You sent 2 characters (kept in Handouts): “Dawn.”');
   });
 
   // Purpose: the reader's own line leaves out a text it does not know.
