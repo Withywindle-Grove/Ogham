@@ -34,7 +34,7 @@ export interface MagicTabRow {
    * `true`); one cast of three reads filled, filled, hollow. Empty for a spell prepared once: it has no dots (mm-1).
    */
   dots: boolean[];
-  /** The row still offers Cast: a casting is left (mm-1); never a rune's (#2521). */
+  /** The row still offers Cast: a casting is left (mm-1); never a rune's (#2521), nor a power's whose limit is words alone (#2661). */
   offersCast: boolean;
   /** No casting is left: the screen crosses it out and says it is cast (mm-1). */
   spent: boolean;
@@ -117,13 +117,13 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   }
   // Always ready: each book spell once, Cast offered, never crossed out (mg-10). With uses a day (MG3, 68-A4) a dot a
   // use, counted in the casts under "<level>:<spell>" as a ready spell's are; the last use crosses the row out until
-  // the caster's rest clears the casts (SB-4). Without, a count kept for the log is never shown.
+  // the caster's rest clears the casts (SB-4). Without, a count kept for the log is never shown. Words alone: no Cast (#2661).
   const wordsOf = (spell: string) => (limitWords?.get(spell) ? { words: limitWords.get(spell)! } : {});
   const rows = [...new Set(book)].map((spell): MagicTabRow => {
     const limit = limits?.get(spell) ?? null;
     const uses = limits ? (limit?.times ?? null) : group.usesPerDay;
     const power = limits ? { power: { per: limit?.per ?? null, ...wordsOf(spell) } } : {};
-    if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: true, spent: false, ...power };
+    if (uses === null) return { spell, level: group.level, inPack: inPack(spell), times: 1, cast: 0, left: 1, dots: [], offersCast: !limitWords?.get(spell), spent: false, ...power };
     const cast = Math.min(uses, play.spellsCast[castKey(group.level, spell)] ?? 0);
     const left = uses - cast;
     return { spell, level: group.level, inPack: inPack(spell), times: uses, cast, left, dots: Array.from({ length: uses }, (_, i) => i >= left), offersCast: left > 0, spent: left === 0, usesPerDay: uses, ...power };

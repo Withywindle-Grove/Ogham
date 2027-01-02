@@ -4,8 +4,9 @@
 // a class with its own kind of magic that a pack gives one downtime activity, so it has Arcana; `rolled`, a level 1
 // character with the one power rolled at creation, before the class's first pick at level 2 (#2332); `limits`, powers
 // whose limit the pack gives in the book's words, beside a count and alone, one of them long, and one with no limit (#2520);
-// `runes`, two of the frame's powers and four runes of the class's second list, of three levels (#2521). Every word is
-// invented.
+// `runes`, two of the frame's powers and four runes of the class's second list, of three levels (#2521);
+// `always`, powers of a class that gives 2 uses a day: one with a count of its own, one with none, and two whose limit is
+// words alone, so there is nothing to use (#2661). Every word is invented.
 import type { FakeWorld } from './fakeDb.ts';
 
 type Drawn = { name: string; icon?: string; duration?: string; range?: string; times: number; spent: number; per?: string; text?: string; notes?: string; source?: string; rune?: number };
@@ -38,20 +39,26 @@ const RUNES: Drawn[] = [
   { name: 'Rune of the lamp', icon: 'lantern-flame', duration: '3 turns', times: 0, spent: 0, text: 'Once a season', rune: 2 },
   { name: 'Rune of salt', times: 0, spent: 0, rune: 1 },
 ];
+const ALWAYS: Drawn[] = [
+  { name: 'Call the eels', icon: 'eel', duration: '1 turn', range: '60 paces', times: 1, spent: 0 },
+  { name: 'Read the mud', icon: 'footprint', range: 'tracks up to a day old', times: 0, spent: 0 },
+  { name: 'Skin of the heron', icon: 'heron', range: 'yourself', times: 0, spent: 0, text: 'Permanent (always active)' },
+  { name: 'Reed breath that the oldest keepers of the drowned abbey were given', icon: 'lungs', range: 'yourself', times: 0, spent: 0, text: 'Always active while one of your feet is in running water' },
+];
 const RUNE_NAMES = { '1': { one: 'lesser rune', many: 'lesser runes' }, '2': { one: 'greater rune', many: 'greater runes' }, '3': { one: 'mighty rune', many: 'mighty runes' } };
 
 const idOf = (name: string) => `pw-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}`;
 
 export function addPowers(world: FakeWorld, flag: string, wren: Record<string, unknown>) {
   const rolled = flag === 'rolled';
-  const drawn = flag === 'messy' ? MESSY : flag === 'limits' ? LIMITS : flag === 'runes' ? RUNES : rolled ? FRAME.slice(0, 1) : FRAME;
+  const drawn = flag === 'messy' ? MESSY : flag === 'limits' ? LIMITS : flag === 'runes' ? RUNES : flag === 'always' ? ALWAYS : rolled ? FRAME.slice(0, 1) : FRAME;
   const push = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   for (const { name, icon, duration, range, times, per = 'day', text, notes = 'The marsh answers.', source } of drawn) push('spell', idOf(name), name, { notes, icon, duration, range, source, ...(times > 0 ? { usage: { times, per, text } } : text ? { usage: { text } } : {}) });
   push('spellList', 'moss-knacks', 'Moss knacks', { levels: [{ level: 1, spells: drawn.filter((d) => !d.rune).map((d) => idOf(d.name)) }], levelNames: { '1': { one: 'moss knack', many: 'moss knacks' } } });
   if (flag === 'runes') push('spellList', 'eel-runes', 'Eel runes', { levels: [1, 2, 3].map((level) => ({ level, spells: drawn.filter((d) => d.rune === level).map((d) => idOf(d.name)) })), levelNames: RUNE_NAMES });
   const warden = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: unknown; progression: Record<string, unknown>[] };
-  warden.spellcasting = { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: rolled ? 2 : 1, count: drawn.length }] }, ...(flag === 'runes' ? { runesListId: 'eel-runes' } : {}), ...(rolled ? { firstSpells: { rollTable: 'first-knack' } } : {}), ...(flag === 'lamp' ? { castingType: 'lamp' } : {}) };
+  warden.spellcasting = { listId: 'moss-knacks', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: rolled ? 2 : 1, count: drawn.length }], ...(flag === 'always' ? { usesPerDay: 2 } : {}) }, ...(flag === 'runes' ? { runesListId: 'eel-runes' } : {}), ...(rolled ? { firstSpells: { rollTable: 'first-knack' } } : {}), ...(flag === 'lamp' ? { castingType: 'lamp' } : {}) };
   warden.progression = warden.progression.map((row) => ({ ...row, spellSlots: [] }));
   if (rolled) Object.assign(wren, { level: 1, classes: (wren.classes as object[]).map((c) => ({ ...c, level: 1 })) });
   wren.spell_book = drawn.map((d) => idOf(d.name));
@@ -59,7 +66,7 @@ export function addPowers(world: FakeWorld, flag: string, wren: Record<string, u
     prepared: [],
     chosen: null,
     spells_cast: Object.fromEntries(drawn.filter((d) => d.spent > 0).map((d) => [`1:${idOf(d.name)}`, d.spent])),
-    pins: (rolled ? [] : [drawn[0]!, drawn[flag === 'runes' ? 4 : 2]!]).map((d) => ({ kind: 'spell', key: idOf(d.name) })),
+    pins: (rolled ? [] : [drawn[0]!, drawn[flag === 'runes' ? 4 : 2]!, ...(flag === 'always' ? [drawn[3]!] : [])]).map((d) => ({ kind: 'spell', key: idOf(d.name) })),
   });
   if (flag !== 'lamp') return;
   const pack = world.tables.packs.find((p) => p.id === 'pack-fen')!;

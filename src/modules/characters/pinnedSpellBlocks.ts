@@ -27,7 +27,7 @@ export type PinnedSpellBlock =
       unread?: true;
       /** The casting Cast spends is memorised the reversed way (MP-2): the cast passes it on. */
       castReversed?: true;
-      /** A power's limit in the book's words (#2520), where the pack writes them. */
+      /** A power's limit in the book's words (#2520), where the pack writes them. With `atWill`, words alone: no Cast (#2661). */
       limitWords?: string;
       /** A rune (#2521): to read, with no Cast. */
       rune?: true;

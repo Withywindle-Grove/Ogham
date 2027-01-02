@@ -199,7 +199,7 @@ for (const size of SIZES.filter((s) => s.width === 1180 || s.width === 375)) {
         await expect(page.getByRole('list', { name: 'Who it goes on' })).toHaveCount(0);
         await waitForSettled(page, 'why it can’t cast');
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/1005-pinned-unread-${size.width}-${scheme}.png`, animations: 'disabled' });
       });
 
@@ -209,9 +209,12 @@ for (const size of SIZES.filter((s) => s.width === 1180 || s.width === 375)) {
         await tile.getByRole('button', { name: 'Put out Glimmer' }).click();
         await tile.getByRole('button', { name: 'Light Rushlight' }).click();
         await page.getByRole('dialog', { name: 'Light which?' }).getByRole('button', { name: /^Cast Ward of the fen/ }).click();
-        const toast = page.locator('.toast').filter({ hasText: 'Couldn’t read your patron’s favour. Check your connection and try again.' });
-        await expect(toast).toBeInViewport({ ratio: 1 });
-        await expect(page.getByRole('dialog'), 'nothing is asked').toHaveCount(0);
+        // Said from the row, its pop-up still open (#1398).
+        const why = page.locator('.button-tip').filter({ hasText: /^Couldn’t read your patron’s favour\.\s*Check your connection and try again\.$/ });
+        await expect(why).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('.toast')).toHaveCount(0);
+        await expect(page.getByRole('dialog', { name: 'Light which?' })).toBeVisible();
+        await expect(page.getByRole('list', { name: 'Who it goes on' }), 'nothing is asked').toHaveCount(0);
         await expect(tile.getByRole('button', { name: 'Put out Ward of the fen' }), 'nothing is lit').toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

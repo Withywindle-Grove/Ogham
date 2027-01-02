@@ -1,0 +1,1 @@
+- 2027-01-02 — [packs] A power whose `usage` has words and no count has nothing to use: its words win over the class's `known.usesPerDay`, and it has no Use, no Cast when pinned, and no place in "Light which?"; the pin stays — Why: a power that is always active offered a tap that did nothing — Claude (technical, from the ticket) — #2661

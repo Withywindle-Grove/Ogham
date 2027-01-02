@@ -1,8 +1,10 @@
 // Moving a source's card container between its hosts (the panel's open card, the strip's host, a pop-up), keeping the
 // focus where it was (sceneWaiting.tsx; moved out of it for cs-10).
+import { measureGroups } from '../ui/groupMeasures.ts';
+
 /**
  * Moves a card's container into `parent`, keeping focus where it was: a browser drops the focus of a node that moves,
- * so a GM's tap inside a card (Which watch?) would lose its place (the #785 re-review).
+ * so a GM's tap inside a card (Which watch?) would lose its place (the #785 re-review). Its button groups are measured in their new place before the browser paints (#1488).
  */
 export function moveCards(container: HTMLElement, parent: HTMLElement): void {
   if (container.parentElement === parent && parent.lastElementChild === container) {
@@ -16,6 +18,7 @@ export function moveCards(container: HTMLElement, parent: HTMLElement): void {
   const inside = active instanceof HTMLElement && container.contains(active) ? active : lost ? (refocus.get(container) ?? null) : null;
   refocus.delete(container);
   parent.appendChild(container);
+  measureGroups(container);
   if (inside && container.contains(inside) && document.activeElement !== inside) inside.focus({ preventScroll: true });
 }
 

@@ -54,6 +54,17 @@ async function open(page: Page, query: string, item: 'Your characters' | 'Party'
   await expect(page.locator(item === 'Party' ? '.player' : '.characters-page')).toBeVisible();
 }
 
+/** The pop-up of Found it stands whole on the screen and covers no label and no field of its form (#2544). */
+async function clearOfTheName(page: Page) {
+  const tip = page.locator('.button-tip');
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  const at = await box(tip);
+  for (const part of await allOf(page.getByRole('form', { name: 'Found a party' }).locator('label, input, [role="switch"]'), { atLeast: 2 })) {
+    const b = await box(part);
+    expect(b.y + b.height <= at.y || b.y >= at.y + at.height).toBe(true);
+  }
+}
+
 const cardOf = (page: Page, name: string) => page.locator('.character-card').filter({ hasText: name });
 
 /** A thin, solid line over every row of a tile but the first, and none under the last. */
@@ -186,7 +197,18 @@ for (const width of [1180, 375] as const) {
         await checked(page, `party-found-${at}`);
         await page.getByRole('button', { name: 'Found it' }).click();
         await expect(page.getByText('The party needs a name. Type one above, then found it.')).toBeVisible();
+        await clearOfTheName(page);
         await checked(page, `party-needs-name-${at}`);
+      });
+
+      // Purpose 2 (#2544): with co-founders to pick too, the pop-up covers neither a label nor a field of the form.
+      test('the Party page, no name yet, with co-founders to pick', async ({ page }) => {
+        await open(page, 'ownParty=others', 'Party');
+        const found = page.getByRole('button', { name: 'Found it' });
+        await found.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await found.click();
+        await clearOfTheName(page);
+        await page.screenshot({ path: `test-results/layout-screens/2544-needs-name-cofounders-${at}.png` });
       });
 
       // Purpose 2: the approved picture: a party of one, its name black.

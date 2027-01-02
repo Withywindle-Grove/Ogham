@@ -154,10 +154,11 @@ export function powerStarted(usage: unknown, level: number): boolean {
 
 /**
  * The limit of a power picked from a list, at the caster's level: the spell's own `usage`, else the class's
- * `known.usesPerDay`; null (no limit) with neither.
+ * `known.usesPerDay`; null (no limit) with neither. A `usage` with words and no count wins over the class's count: such a
+ * power has nothing to use (#2661).
  */
 export function powerLimitOf(spell: Record<string, unknown>, known: unknown, level: number): PowerLimit | null {
-  const perDay = isRecord(known) ? known.usesPerDay : undefined;
+  const perDay = isRecord(known) && !limitWordsOf(spell.usage) ? known.usesPerDay : undefined;
   return usageAt(spell.usage, level) ?? (whole(perDay) ? { per: 'day', times: perDay } : null);
 }
 

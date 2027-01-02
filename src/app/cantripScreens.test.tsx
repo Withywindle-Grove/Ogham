@@ -477,7 +477,7 @@ describe('casting an always-ready glimmer (68-A4; MG3)', () => {
     await waitFor(() => expect(block().textContent).toContain('Ready, 0 of 2 left'));
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
     await user.click(within(block()).getByRole('button', { name: 'Cast Reed whistle' }));
-    expect(await screen.findByRole('dialog', { name: "Can't cast Reed whistle" })).toBeTruthy();
+    expect((await screen.findByText("Can't cast Reed whistle")).closest('.button-tip')).not.toBeNull();
     expect(play().spells_cast).toEqual({ '0:reed-whistle': 2 });
   });
 

@@ -382,7 +382,10 @@ describe('a pinned spell of a withheld level (#2141)', () => {
     await waitFor(() => expect(screen.queryByText(words)).toBeNull());
     await user.click(await screen.findByRole('button', { name: 'Light Ward lamp' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Light which?' })).getByRole('button', { name: /^Cast Ward lamp/ }));
-    expect(await screen.findByText(words)).toBeTruthy();
+    // Said at the row, with no toast (#1398).
+    const why = await screen.findByText('Couldn’t read your patron’s favour.');
+    expect(why.closest('.button-tip')!.textContent).toBe('Couldn’t read your patron’s favour.Check your connection and try again.');
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.queryByRole('list', { name: 'Who it goes on' })).toBeNull();
     expect([spent(), on()]).toEqual([{}, []]);
   });

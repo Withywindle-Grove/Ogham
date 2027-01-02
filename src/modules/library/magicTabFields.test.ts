@@ -91,13 +91,16 @@ describe("the Magic tab's pack fields (#1738)", () => {
   });
 
   // Purpose (#2520): a limit in the book's words is read whole, without its final full stop alone; words that are missing
-  // or no words read as none. The app counts nothing from them, so the class's own count stands beside words alone.
+  // or no words read as none. The app counts nothing from them. Words alone win over the class's count (#2661), with a `per`
+  // beside them or none; words that are no words do not, and a count of the power's own stands beside its words.
   it("reads a power's limit in the book's words, and no count from them", () => {
     expect(limitWordsOf({ text: ' Once per traveller, p. 9. Not twice. ' })).toBe('Once per traveller, p. 9. Not twice');
     expect(limitWordsOf({ per: 'day', times: 1, text: 'Once at dusk' })).toBe('Once at dusk');
     for (const none of [undefined, {}, { text: '' }, { text: 7 }, 'Once', { per: 'day', times: 1 }]) expect(limitWordsOf(none), JSON.stringify(none)).toBe('');
     expect(powerLimitOf({ usage: { text: 'Once per traveller' } }, {}, 1)).toBeNull();
-    expect(powerLimitOf({ usage: { text: 'Once per traveller' } }, { usesPerDay: 2 }, 1)).toEqual({ per: 'day', times: 2 });
+    for (const usage of [{ text: 'Always active' }, { per: 'day', text: 'Always active' }]) expect(powerLimitOf({ usage }, { usesPerDay: 2 }, 1), JSON.stringify(usage)).toBeNull();
+    for (const usage of [undefined, {}, { text: '' }, { text: ' ' }, { text: 7 }]) expect(powerLimitOf({ usage }, { usesPerDay: 2 }, 1), JSON.stringify(usage)).toEqual({ per: 'day', times: 2 });
+    expect(powerLimitOf({ usage: { per: 'week', times: 3, text: 'Thrice a week' } }, { usesPerDay: 2 }, 1)).toEqual({ per: 'week', times: 3 });
   });
 
   // Purpose: an activity is shown to the classes or the kind of caster it names, and to nobody when it names neither;

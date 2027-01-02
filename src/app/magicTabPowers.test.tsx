@@ -172,20 +172,44 @@ describe('the tab of a class with powers and no slots (104-A8, Q17)', () => {
     await waitFor(() => expect(castsStored()).toEqual({ '1:call-the-eels': 1 }));
   });
 
-  // Purpose (#2520): where the class gives a count, a power with words alone keeps that count, with its embers and Use.
-  it("a limit in the book's words, and the class's count", async () => {
-    await magicTab({ casting: { ...POWERS, known: { ...POWERS.known, usesPerDay: 3 } }, usage: { 'read-the-mud': { text: 'Once per track.' } } });
-    expect(rowNames()[1]).toBe('Read the mud, 3 of 3 left today, Moss knack, Once per track, At once');
-    expect(use('Read the mud')).toBeTruthy();
+  const DAILY = { ...POWERS, known: { ...POWERS.known, usesPerDay: 3 } };
+  const ALWAYS = { 'read-the-mud': { text: 'Permanent (always active)' } };
+
+  // Purpose (#2661): where the class gives a count, a power with words alone says its words, with no embers and no Use, in
+  // its row and in its pop-up; a power with no usage of its own keeps the class's count and its Use.
+  it("words alone win over the class's count: nothing to use", async () => {
+    const user = await magicTab({ casting: DAILY, usage: { ...ALWAYS, 'reed-breath': undefined } });
+    expect([rowNames()[1], rowNames()[3]]).toEqual(['Read the mud, Moss knack, Permanent (always active), At once', 'Reed breath, 3 of 3 left today, Moss knack, 3 times a day']);
+    expect(use('Reed breath')).toBeTruthy();
+    expect(list().queryByRole('button', { name: 'Use Read the mud' })).toBeNull();
+    await user.click(list().getByRole('button', { name: /^Read the mud/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: /^Read the mud/ }));
+    expect(sheet.queryByRole('button', { name: /^Use/ })).toBeNull();
   });
 
-  // Purpose (#2520): the pinned power on the Player tab says the same limit, and "At will" only where the pack writes none.
-  it("the pinned power says its limit in the book's words", async () => {
-    await sedge({ usage: { 'read-the-mud': { text: 'Once per track.' }, 'reed-breath': undefined }, pins: ['read-the-mud', 'reed-breath'] });
-    const row = async (name: string) => (await screen.findByRole('button', { name: `Cast ${name}` })).closest('li, .hand-row')!.textContent;
-    expect(await row('Read the mud')).toContain('Once per track');
-    expect(await row('Read the mud')).not.toContain('At will');
-    expect(await row('Reed breath')).toContain('At will');
+  // Purpose (#2520, #2661): a pinned power with its limit in words alone is a row to read: its words, and no Cast in the row
+  // or in its pop-up. One for which the pack writes no limit says "At will" and keeps its Cast.
+  it('a pinned power with words alone has no Cast', async () => {
+    const user = await sedge({ usage: { ...ALWAYS, 'reed-breath': undefined }, pins: ['read-the-mud', 'reed-breath'] });
+    const open = await screen.findByRole('button', { name: /^Read the mud/ });
+    const line = open.closest('.hand-row')!.textContent;
+    expect(line).toContain('Permanent (always active)');
+    expect(line).not.toContain('At will');
+    expect(screen.getByRole('button', { name: 'Cast Reed breath' }).closest('.hand-row')!.textContent).toContain('At will');
+    expect(screen.queryByRole('button', { name: 'Cast Read the mud' })).toBeNull();
+    await user.click(open);
+    const sheet = within(await screen.findByRole('dialog', { name: /^Read the mud/ }));
+    expect(sheet.getByText('You know who walked here.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /^Cast/ })).toBeNull();
+  });
+
+  // Purpose (#2661): the pin of a power stays where the class gives a count, without its Cast; a pinned power with words
+  // beside a count of its own keeps the count and its Cast.
+  it("pinned, where the class gives a count: words alone have no Cast, words beside a count keep it", async () => {
+    await sedge({ casting: DAILY, usage: { ...ALWAYS, 'call-the-eels': { times: 2, per: 'day', text: 'Twice between dawn and dusk' } }, pins: ['read-the-mud', 'call-the-eels'] });
+    expect((await screen.findByRole('button', { name: /^Read the mud/ })).closest('.hand-row')!.textContent).toContain('Permanent (always active)');
+    expect(screen.queryByRole('button', { name: 'Cast Read the mud' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cast Call the eels' })).toBeTruthy();
   });
 
   // Purpose: Use spends one use at once, with no question and no toast; with none left the row is grey and Use says why,

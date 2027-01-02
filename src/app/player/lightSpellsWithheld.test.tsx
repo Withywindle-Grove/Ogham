@@ -4,7 +4,8 @@
 // only (hard rule 2). Purposes, each a plain sentence:
 //   1. A spell of a withheld level is not listed; one of another level is, and one with no casting left never is.
 //   2. While the standing is not known, each spell with a casting left is listed and marked, so its Cast says why.
-//   3. A rune whose rules make light is never listed, for a rune has no Cast (#2521); a power of the class's own is.
+//   3. A rune whose rules make light is never listed, for a rune has no Cast (#2521), nor is a power whose limit is words
+//      alone, also where the class gives a count (#2661); a power of the class's own with no words is.
 import { expect, it, vi } from 'vitest';
 import type { Withheld } from '../../modules/characters/magicTabView.ts';
 import { lightSpellsOf } from './LightCasts.tsx';
@@ -30,14 +31,17 @@ it('1. lists no spell of a withheld level', () => {
   expect(listed(new Set())).toEqual({ 'mend-wounds': null, 'lamp-of-the-saint': null });
 });
 
-it('3. never lists a rune', () => {
+it('3. never lists a rune, nor a power whose limit is words alone', () => {
   const entry = (kind: string, id: string, data: Record<string, unknown>) => ({ kind, packId: 'fen', packEntryId: id, name: id, data: { id, name: id, ...data } });
-  const list = (id: string, spell: string) => entry('spellList', id, { levels: [{ level: 1, spells: [spell] }] });
-  const klass = { spellcasting: { listId: 'moss-knacks', runesListId: 'eel-runes', known: { listLevel: 1, memorise: 'all', byLevel: [{ level: 1, count: 1 }] } }, progression: [{ level: 1, spellSlots: [] }] };
-  const all = [list('moss-knacks', 'glow-moss'), list('eel-runes', 'rune-of-the-lamp'), entry('spell', 'glow-moss', {}), entry('spell', 'rune-of-the-lamp', {})];
-  const facts = { packSpells: new Set(['glow-moss', 'rune-of-the-lamp']), lightOf: () => ({ light: 'a lamp' }), choiceOf: (spell: string) => ({ name: spell }) } as never;
-  const input = { setting: { all, packs: [], choices: {} } as never, figures: { klass } as never, character: { spellBook: ['glow-moss', 'rune-of-the-lamp'], level: 1, creation: {}, classRef: 'marsh-keeper' } as never, play: { prepared: [], spellsCast: {}, chosen: null, pins: [] } as never, lightUnits: { turn: 10 } as never, served: { withheld: new Set() } as never };
-  expect(lightSpellsOf(input, facts).map((s) => s.spell)).toEqual(['glow-moss']);
+  const list = (id: string, ...spells: string[]) => entry('spellList', id, { levels: [{ level: 1, spells }] });
+  const book = ['glow-moss', 'moon-skin', 'rune-of-the-lamp'];
+  const all = [list('moss-knacks', 'glow-moss', 'moon-skin'), list('eel-runes', 'rune-of-the-lamp'), entry('spell', 'glow-moss', {}), entry('spell', 'moon-skin', { usage: { text: 'Always active' } }), entry('spell', 'rune-of-the-lamp', {})];
+  const facts = { packSpells: new Set(book), lightOf: () => ({ light: 'a lamp' }), choiceOf: (spell: string) => ({ name: spell }) } as never;
+  for (const usesPerDay of [undefined, 2]) {
+    const klass = { spellcasting: { listId: 'moss-knacks', runesListId: 'eel-runes', known: { listLevel: 1, memorise: 'all', usesPerDay, byLevel: [{ level: 1, count: 2 }] } }, progression: [{ level: 1, spellSlots: [] }] };
+    const input = { setting: { all, packs: [], choices: {} } as never, figures: { klass } as never, character: { spellBook: book, level: 1, creation: {}, classRef: 'marsh-keeper' } as never, play: { prepared: [], spellsCast: {}, chosen: null, pins: [] } as never, lightUnits: { turn: 10 } as never, served: { withheld: new Set() } as never };
+    expect(lightSpellsOf(input, facts).map((s) => s.spell), String(usesPerDay)).toEqual(['glow-moss']);
+  }
 });
 
 it('2. marks each spell while the standing is not known', () => {
