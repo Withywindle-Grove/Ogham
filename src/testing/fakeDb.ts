@@ -11096,13 +11096,14 @@ class Query implements PromiseLike<Result> {
         const dead = comes.map((row) => deadReceiver(this.tables.actors, patch.actor_id === undefined ? row.actor_id : patch.actor_id)).find((no) => no);
         if (dead) return dead;
       }
-      // Like the database (M5 small fixes): magic armour's base is one of its own choices, picked once by a player.
+      // Like the database (M5 small fixes): magic armour's base, or a magic weapon's type (#2812), is one of its own
+      // choices, picked once by a player.
       if (this.table === 'inventory_lines' && 'base_armour_id' in this.patch) {
         const picked = this.patch.base_armour_id;
         for (const row of rows) {
-          const armour = (row.item_data as { armour?: { baseArmour?: { choose?: unknown } } } | null)?.armour;
-          const choose = Array.isArray(armour?.baseArmour?.choose) ? armour.baseArmour.choose : [];
-          if (picked !== null && !choose.includes(picked)) return { data: null, error: { message: "That isn't one of this armour's bases." } };
+          const item = row.item_data as { armour?: { baseArmour?: { choose?: unknown } }; weapon?: { baseWeapon?: { choose?: unknown } } } | null;
+          const choose = [item?.armour?.baseArmour?.choose, item?.weapon?.baseWeapon?.choose].flatMap((ids) => (Array.isArray(ids) ? (ids as unknown[]) : []));
+          if (picked !== null && !choose.includes(picked)) return { data: null, error: { message: "That isn't one of this thing's bases." } };
           if (!this.isGm(row.campaign_id) && row.base_armour_id && picked !== row.base_armour_id) {
             return { data: null, error: { message: "Only the GM changes the base armour once it's chosen.", code: '42501' } };
           }
