@@ -4,7 +4,7 @@
 //   * Everybody goes at first; who is not picked stays where they are in their town, and their hirelings with them.
 //   * Out of a town the Scene's own sheet stays as it is (`StartExpedition`); what a place says about a start is one hook.
 //   * It changes nothing itself: `onStart` sends the one command.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { EXPLORING_CHOICES, type ExploringChoice } from '../modules/expedition/exploringChoice.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
@@ -23,7 +23,7 @@ import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { NewPlaceField, PlaceTile, transitWords, TRANSIT_DAYS_MAX, useLongList } from './EndExpedition.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { PartyCircle } from './PartyCircle.tsx';
-import { levelOf, usePlaceTree, WORLD_NAME } from './PlaceTree.tsx';
+import { levelOf, TreeHead, usePlaceTree } from './PlaceTree.tsx';
 import { PlacesNotRead, START_EXPEDITION, useStartWhere, type StartPick } from './StartExpedition.tsx';
 import './TownStart.css';
 import { OFFLINE_AGAIN } from './shopRows.ts';
@@ -241,9 +241,6 @@ export function TownStart({ db, campaignId, modes, recent, townId, people, first
     </>
   );
 }
-
-/** The tree's path in the pop-up's first row; while World is open, its name (`start-world`). */
-export const TreeHead = ({ path, level }: { path: ReactNode; level: ReactNode }) => path ?? (level ? <SectionHeading level={3}>{WORLD_NAME}</SectionHeading> : <span />);
 
 function WhoGoes({ db, campaignId, person, initials, goes, onChange }: { db: Db; campaignId: string; person: Goer; initials: string; goes: boolean; onChange: (person: Goer, button: Element) => void }) {
   const circle = useRef<HTMLSpanElement>(null);

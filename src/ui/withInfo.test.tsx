@@ -80,7 +80,6 @@ const DRAWN_BY_HAND: Record<string, number> = {
   'app/LibraryScreen.tsx': 1,
   'app/LogView.tsx': 1,
   'app/PackPreview.tsx': 1,
-  'app/PlacePicker.tsx': 1,
   'app/RequestCard.tsx': 3,
   'app/SettingRules.tsx': 1,
   'app/SettingRulesAdd.tsx': 1,
