@@ -1,6 +1,8 @@
 // A role's sections as the phone's bottom tabs, upright or on its side (ruled 2026-10-23, 2026-10-24): the same
 // sections, in the same order, with the same icons as a tablet and a PC, whose tabs are the ≡ drawer's Sections
 // (`DrawerSections`, app/shellMenu.tsx; mpd-1). A tab can carry a quiet count (the GM's "Waiting for you").
+import { startTransition, useOptimistic, useRef } from 'react';
+import { useGlide } from './glide.ts';
 import { Icon, type IconName } from './icons.tsx';
 import './SectionNav.css';
 
@@ -19,6 +21,8 @@ export type NavTab<T extends string> = {
    */
   badge?: number;
   badgeLabel?: string;
+  /** Opens over the page and leaves the current tab as it is (the phone's Log): the mark stays. */
+  over?: boolean;
   /**
    * Something on this tab waits for the person to act, in words ("1 to approve"; plan m5b-sheet-revised PR 2, mockup
    * gm/01-rail-attention A2). While it isn't empty the icon glows (a slow breathe; a still glow under reduced motion)
@@ -53,16 +57,27 @@ export function SectionNav<T extends string>({
   current: T;
   onSelect: (id: T) => void;
 }) {
+  // The mark moves at the tap: the page of the tab is drawn after it, and can take longer (std-42).
+  const [shown, show] = useOptimistic(current);
+  const ref = useRef<HTMLElement>(null);
+  useGlide(ref, tabs.findIndex((tab) => tab.id === shown), '::after');
+  const go = ({ id, over }: NavTab<T>) => {
+    if (over) return onSelect(id);
+    startTransition(() => {
+      show(id);
+      onSelect(id);
+    });
+  };
   return (
-    <nav className="section-nav" aria-label={label}>
+    <nav ref={ref} className="section-nav" aria-label={label}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           className={tab.waits ? 'section-nav__tab section-nav__tab--lit' : 'section-nav__tab'}
-          aria-current={current === tab.id ? 'page' : undefined}
+          aria-current={shown === tab.id ? 'page' : undefined}
           aria-label={tabLabel(tab)}
-          onClick={() => onSelect(tab.id)}
+          onClick={() => go(tab)}
         >
           <span className="section-nav__icon">
             <Icon name={tab.icon} />

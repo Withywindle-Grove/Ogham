@@ -63,6 +63,11 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       // The Selected wash (tf-4): ink and muted text on it, and its edge against it and the pop-up behind.
       for (const fg of ['ink', 'muted']) if (contrast(c[fg]!, c.selected!) < 4.5) short.push(`${fg} on selected`);
       for (const bg of ['selected', 'popup', 'sheet']) if (contrast(c['selected-edge']!, c[bg]!) < 3) short.push(`selected-edge on ${bg}`);
+      // The row of choices (std-51): its quiet words on the track, and the picked ones on the pill.
+      if (contrast(c.muted!, c['choice-track']!) < 4.5) short.push('muted on choice-track');
+      const pill = c['choice-pill'] ?? c.popup!;
+      if (contrast(c.ink!, pill) < 4.5) short.push('ink on choice-pill');
+      for (const tone of ['danger', 'safe', 'spent']) if (contrast(c.ink!, mix(c[tone]!, pill, 0.22)) < 4.5) short.push(`ink on the pill of ${tone}`);
       // Notes: the ramp's quiet fill behind the darkest step (light) or ink (dark).
       for (const tone of ['warning', 'danger', 'info']) {
         const text = theme === 'light' ? c[`${tone}-5`]! : c.ink!;

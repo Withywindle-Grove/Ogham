@@ -1,5 +1,5 @@
 ---
-status: written 2027-01-01; not built
+status: written 2027-01-01; being built, MOT1 first
 loop: motion effects, a loop of its own
 rulings: docs/design/rulings/motion-effects-2027-01-01.md (std-41 to std-50), docs/design/rulings/row-of-choices-2027-01-01.md (std-51)
 intent: docs/intents/2027-01-01-motion.md
@@ -84,7 +84,7 @@ Each is Claude's technical choice, unless a ruling stands beside it.
 - The pill stands 4 px inside its part. The part keeps its 48 px, so no row changes its height and a tap has all of it.
 - A row of more than one line, and the list, have the same pill and a track corner of 24 px.
 - A row whose parts act at once (`answers`, `reaction`) keeps today's look and has no mark. So does the button group in rows of three (Make an item's six types, pt-38): it is no joined row.
-- ⚑ **One row needs a mark of its own before the build:** in the GM's pop-up of a shop, a make that players do not see has muted words (`quiet`, #2260). In the new look every part that is not chosen has muted words. Claude's proposal: the closed eye before its word. Francis sees a picture first.
+- In the GM's pop-up of a shop, a make that players do not see (`quiet`, #2260) has a closed eye before its word, chosen or not (std-51f).
 - Forced colors (a device's high contrast): the track and the pill each have an edge.
 - The row has one mark element behind clear parts. The mark takes its place from the picked part and moves by `transform`. The app measures again when the row's size changes.
 - It holds for every shape of the row: one line, `two`, `list`, `words`, `slide`. In a shape of more than one line, the mark also moves down and changes size.
