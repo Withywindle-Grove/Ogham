@@ -5,7 +5,7 @@
 //   * a level with only a map file stays as it is today;
 //   * `draw: true` wins over every picture.
 import { describe, expect, it } from 'vitest';
-import { KEPT_SOURCES, levelGrounds, levelSources, readLevelPicture, sourceKey, type LevelGround } from './levelPictures.ts';
+import { drawsForGm, KEPT_SOURCES, levelGrounds, levelSources, readLevelPicture, sourceKey, type LevelGround } from './levelPictures.ts';
 
 const WHOLE = [0, 0, 100, 100];
 const LABELS = { image: 'cellar-labels', grid: [4, 3.5, 96, 97] };
@@ -95,6 +95,17 @@ describe('where each side’s picture comes from (#2044)', () => {
     expect(levelSources('pack-gull', { gmPicture: LABELS }, false, true).players).toEqual(drawing);
     expect(levelSources('pack-gull', { playersPicture: BLANK }, false, true)).toEqual({ gm: blank, players: blank });
     expect(levelSources('pack-gull', { file: FILE }, true, true)).toEqual({ gm: kept, players: kept });
+  });
+
+  // Purpose (#1866): the app judges a map file only where the GM would else see its drawing: a picture of the pack that the
+  // GM sees is never judged against a file, and `draw: true` asks for the drawing over every picture.
+  it.each([
+    ['only squares and a file', { file: FILE }, true],
+    ['the GM’s picture', { file: FILE, gmPicture: LABELS }, false],
+    ['the players’ picture and a file', { file: FILE, playersPicture: BLANK }, false],
+    ['draw: true over both pictures', { file: FILE, gmPicture: LABELS, playersPicture: BLANK, draw: true }, true],
+  ])('says whether the app draws the GM’s map: %s', (_, vtt, wanted) => {
+    expect(drawsForGm(vtt)).toBe(wanted);
   });
 
   // Purpose: a copy is made again when the picture, or only its rectangle, changes, and not for anything else.

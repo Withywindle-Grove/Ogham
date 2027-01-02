@@ -9,12 +9,14 @@
 //   * a picture with no grid says so and "Use it as a picture" keeps it as today's map, no grid;
 //   * a file that can't be read says why in plain words, and nothing is saved;
 //   * a level whose map players already see: the map is hidden from them first, in the same tap, and the one Undo
-//     shows it to them again (the driver's ruling on DM-C's ⚑, after the fog rule).
+//     shows it to them again (the driver's ruling on DM-C's ⚑, after the fog rule);
+//   * on a level that the app draws, a file that is blurry or doesn't fit is left out, and nothing changes (#1866).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
-import { loadLevelFile } from '../modules/expedition/levelFile.ts';
+import { FILE_BLURRY, FILE_NO_FIT } from '../modules/expedition/levelFile.ts';
+import { levelFileShows, loadLevelFile } from '../modules/expedition/levelFileRead.ts';
 import { NOT_A_MAP_FILE } from '../modules/expedition/vttReader.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -264,6 +266,86 @@ describe("adding a level's map file (82-7)", () => {
       await user.type(await box(), '20');
       page.unmount();
       await waitFor(() => expect(world.tables.level_grids).toMatchObject([{ feet: 20 }]));
+    });
+  });
+
+  describe('a level that the app draws (crosshatch-maps CM6, #1866; 146-1, 146-2)', () => {
+    const SQUARES = { file: 'maps/gull-ground.uvtt', squareFeet: 5, columns: 24, rows: 16, rooms: [{ key: '2', squares: [[0, 4, 4, 8]] }, { key: '3', squares: [[4, 4, 8, 8]] }], doors: [{ x: 4, y: 5.5 }] };
+    const sized = (pixels: number, size = { x: 24, y: 16 }, origin = { x: 0, y: 0 }) => ({ ...gullGround, resolution: { map_origin: origin, map_size: size, pixels_per_grid: pixels } });
+    const writes = (vtt: Record<string, unknown>) => void ((world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-ground')!.data as Record<string, unknown>).vtt = vtt);
+    beforeEach(() => {
+      writes({ ...SQUARES });
+      world.tables.level_grids.push({ id: 'grid-drawn', campaign_id: campaign, place_id: place.id, asset_id: null, width: 24, height: 16, feet: 5, pixels: null, walls: [], doors: [], replaced: false, undone: false, version: 1 });
+      world.tables.grid_moves.push({ id: 'move-1', campaign_id: campaign, group_number: 1, grid_id: 'grid-drawn', kind: 'place', path: [[1, 5]], at_col: 1, at_row: 5, feet: 0, clock_seconds: 0, explored: [[1, 5]], undone: false, version: 1, created_at: '2027-01-02T10:00:00.000Z' });
+    });
+    /** All that the campaign keeps of the level: its map, its squares, what is explored, and the log. */
+    const keeps = () => JSON.stringify([world.tables.places, world.tables.assets, world.tables.level_grids, world.tables.grid_moves, world.tables.events, [...world.files.keys()]]);
+
+    // Purpose: a file that would be a worse map than the app's drawing is left out: the pop-up says why over what the file
+    // holds and offers another file alone, and the drawn level, with what the party explored, stays as it was.
+    it.each([
+      ['a blurry picture', sized(29), FILE_BLURRY],
+      ['a grid of another size', sized(100, { x: 20, y: 16 }), FILE_NO_FIT],
+      ['a grid away from the picture’s corner', sized(100, { x: 24, y: 16 }, { x: 1, y: 0 }), FILE_NO_FIT],
+    ])('leaves out %s, and changes nothing', async (_, file, why) => {
+      const user = userEvent.setup();
+      const before = keeps();
+      show();
+      await screen.findByText('This level’s map file');
+      await user.upload(picker(), uvtt(file));
+      const dialog = await screen.findByRole('dialog', { name: 'gull-ground.uvtt: What the file holds' });
+      expect(within(dialog).getByText(why)).toBeTruthy();
+      expect(within(dialog).getAllByRole('listitem')).toHaveLength(4);
+      expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close', 'Pick another file']);
+      await user.click(within(dialog).getByRole('button', { name: 'Pick another file' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.getByText('This level’s map file')).toBeTruthy();
+      expect(keeps()).toBe(before);
+    });
+
+    // Purpose: 30 points a square is enough, and such a file takes the drawing's place as before.
+    it('takes a sharp file that fits', async () => {
+      const user = userEvent.setup();
+      show();
+      await screen.findByText('This level’s map file');
+      await user.upload(picker(), uvtt(sized(30)));
+      await user.click(await screen.findByRole('button', { name: 'Use this map' }));
+      await screen.findByText('Map added (hidden): Ground floor');
+      expect(world.tables.level_grids.find((g) => !g.replaced && !g.undone)).toMatchObject({ width: 24, height: 16, pixels: 30 });
+    });
+
+    // Purpose: with squares that are not complete the app has no better map, so the same blurry file is taken as before.
+    it('takes a blurry file on a level that the app can’t draw', async () => {
+      writes({ ...SQUARES, doors: undefined });
+      world.tables.level_grids.length = 0;
+      world.tables.grid_moves.length = 0;
+      const user = userEvent.setup();
+      show();
+      await screen.findByText('This level’s map file');
+      await user.upload(picker(), uvtt(sized(29)));
+      expect(await screen.findByRole('button', { name: 'Use this map' })).toBeTruthy();
+      expect(screen.queryByText(FILE_BLURRY)).toBeNull();
+    });
+
+    // Purpose: a pack that asks for the drawing (`draw: true`) asks the GM for no file, unless its squares are not complete.
+    it('asks for no file where the pack asks for the drawing', async () => {
+      writes({ ...SQUARES, draw: true });
+      const drawn = await loadLevelFile(world.db, place);
+      expect(drawn && drawn !== 'none' && levelFileShows(drawn)).toBe(false);
+      // Before the first visit the level keeps no grid yet.
+      world.tables.level_grids.length = 0;
+      expect(await loadLevelFile(world.db, place)).toBe('none');
+      writes({ ...SQUARES, draw: true, doors: undefined });
+      const undrawn = await loadLevelFile(world.db, place);
+      expect(undrawn).toMatchObject({ file: 'gull-ground.uvtt', drawnSize: null });
+      expect(undrawn && undrawn !== 'none' && levelFileShows(undrawn)).toBe(true);
+    });
+
+    // Purpose: where the pack has a picture for the GM's map the app draws nothing for the GM, so no file is judged.
+    it('judges no file on a level whose GM’s map is a picture of the pack', async () => {
+      expect(await loadLevelFile(world.db, place)).toMatchObject({ drawnSize: { columns: 24, rows: 16 } });
+      writes({ ...SQUARES, gmPicture: { image: 'gt-labels', grid: [0, 0, 100, 100] } });
+      expect(await loadLevelFile(world.db, place)).toMatchObject({ drawnSize: null });
     });
   });
 

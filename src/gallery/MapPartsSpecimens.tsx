@@ -4,6 +4,7 @@
 // gallery's own.
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { SuggestPlace } from '../app/PlayersMapRings.tsx';
+import { FILE_BLURRY, FILE_NO_FIT } from '../modules/expedition/levelFile.ts';
 import type { SuggestWayRow } from '../modules/expedition/suggestionRows.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
@@ -127,7 +128,8 @@ export function MapPartsLayoutPage({ state, open }: { state: string; open: boole
   }
   // A level's map file (DM-D #956; frame 82-7): `levelFile` the tile (`levelFileLong`: a long file name),
   // `levelFileFound` what a file with a grid holds, `levelFilePicture` a file with no grid; `levelFileNoSize` and
-  // `levelFileKept` the feet in one square (#2429), asked for and on a level that keeps its map. Invented: The Gull Tower.
+  // `levelFileKept` the feet in one square (#2429), asked for and on a level that keeps its map; `levelFileBlurry` and
+  // `levelFileNoFit` a file that is left out because the app draws the level (#1866). Invented: The Gull Tower.
   if (state.startsWith('levelFile')) {
     const file = state === 'levelFileLong' ? 'gull-tower-ground-floor-with-the-old-cistern-and-the-landing.uvtt' : 'gull-ground.uvtt';
     return (
@@ -142,6 +144,15 @@ export function MapPartsLayoutPage({ state, open }: { state: string; open: boole
               <LevelFileFound
                 fileName={file}
                 found={{ kind: 'map', rooms: true, asksFeet: state === 'levelFileNoSize', lines: [`A grid of 24 by 16 squares${state === 'levelFileNoSize' ? '' : ', 5 ft each'}`, 'Walls that block sight: 38', 'Doors: 6, of them 1 secret (the pack’s list)', 'A picture, 2400 by 1600'] }}
+                onPickAnother={() => undefined}
+                onUse={() => undefined}
+                onClose={() => undefined}
+              />
+            )}
+            {(state === 'levelFileBlurry' || state === 'levelFileNoFit') && (
+              <LevelFileFound
+                fileName={file}
+                found={{ kind: 'leftOut', why: state === 'levelFileBlurry' ? FILE_BLURRY : FILE_NO_FIT, lines: [`A grid of ${state === 'levelFileBlurry' ? 24 : 20} by 16 squares, 5 ft each`, 'Walls that block sight: 38', 'Doors: 6, of them 1 secret (the pack’s list)', `A picture, ${state === 'levelFileBlurry' ? '480 by 320' : '2000 by 1600'}`] }}
                 onPickAnother={() => undefined}
                 onUse={() => undefined}
                 onClose={() => undefined}

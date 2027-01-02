@@ -372,6 +372,31 @@ describe('the GM’s device sends each group’s drawing', () => {
     expect(sent).toEqual([]);
   }, 10_000);
 
+  // Purpose (#1866; hard rule 5): a pack that has a clean picture of a level for the GM only, because the printed map shows
+  // a secret, gives the players the drawing: no copy of the picture is made, and all that the player's Scene shows and its
+  // requests bring is, word for word, that of a level with no picture at all.
+  it('gives the players the drawing, and no trace of a picture that the pack has for the GM alone', async () => {
+    const evenings = [];
+    for (const more of [{ gmPicture: { image: 'sc-printed', grid: [0, 0, 100, 100] } }, {}]) {
+      forgetCopies();
+      forgetCampaignSetting();
+      const t = await cellar({ more });
+      world.tables.library_entries.push({ id: 'entry-printed', pack_id: 'pack-salt', kind: 'map', pack_entry_id: 'sc-printed', name: 'Cellar, as printed', removed: false, data: { id: 'sc-printed', name: 'Cellar, as printed', file: 'maps/printed.png', alt: 'The printed cellar', locationIds: [] } });
+      world.files.set('pack-files/pack-salt/sc-printed', new Blob(['the printed picture']));
+      await t.walk();
+      const { gm, players } = (await t.levels()).levels[0]!.pictures;
+      expect([gm.from, players.from]).toEqual(['gmPicture' in more ? 'pack' : 'drawing', 'drawing']);
+      await gmSends(t);
+      expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toEqual([]);
+      const evening = await playersEvening(t);
+      expect(JSON.stringify(evening)).not.toMatch(/printed/);
+      evenings.push(evening);
+      cleanup();
+    }
+    expect(evenings[0]!.drawn).toBe(evenings[1]!.drawn);
+    expect(evenings[0]!.answers).toEqual(evenings[1]!.answers);
+  }, 20_000);
+
   // Purpose: the line "Players have no picture of this level." was true of a drawn level only until now.
   it('no longer tells the GM that the players have no picture', async () => {
     const t = await cellar();

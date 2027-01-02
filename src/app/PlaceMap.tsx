@@ -14,7 +14,8 @@ import type { Db } from '../core/supabase.ts';
 import { COULD_NOT_UNDO, findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
-import { levelFileGrid, levelFileLines, levelFileShows, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
+import { fileLeftOut, levelFileGrid, levelFileLines, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
+import { levelFileShows, loadLevelFile, type LevelFile } from '../modules/expedition/levelFileRead.ts';
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { setGridFeet } from '../modules/expedition/setGridFeet.ts';
@@ -544,8 +545,10 @@ function PlayersMapPopup(props: { source: MapSource; place: string; onClose: () 
 
 // A level's map file (dungeon-maps DM1, DM3; dxa-1, P-10; frame 82-7, approved 2026-12-10; DM-D #956) --------------
 
-/** What a picked file came to: a map with its grid to keep, a picture alone, or the words why it can't be used. */
+/** What a picked file came to: a map with its grid to keep, a picture alone, a map that is left out because the app draws
+ *  the level better (#1866; `why` in words), or the words why it can't be used. */
 export type PickedLevelFile =
+  | { kind: 'leftOut'; lines: string[]; why: string }
   | { kind: 'map'; lines: string[]; picture: Blob; grid: LevelFileGrid }
   | { kind: 'picture'; picture: Blob }
   | { kind: 'error'; words: string };
@@ -557,7 +560,7 @@ const blobOf = (picture: { type: string; base64: string }) => new Blob([Uint8Arr
  * Reads a file the GM picked for a level (82-7): a picture (any image) is a picture alone; else the file is read as a
  * VTT file, its size checked against the app's picture limit before it is read. Nothing is saved here.
  */
-export async function readLevelFile(file: Blob, level: Pick<LevelFile, 'squareFeet' | 'secrets'>): Promise<PickedLevelFile> {
+export async function readLevelFile(file: Blob, level: Pick<LevelFile, 'squareFeet' | 'secrets' | 'drawnSize'>): Promise<PickedLevelFile> {
   if (file.type.startsWith('image/')) return { kind: 'picture', picture: file };
   if (file.size > MAX_INPUT_BYTES) return { kind: 'error', words: tooLargeWords(MAX_INPUT_BYTES) };
   let text: string;
@@ -569,6 +572,8 @@ export async function readLevelFile(file: Blob, level: Pick<LevelFile, 'squareFe
   const read = readVtt(text, { maxBytes: MAX_INPUT_BYTES, ...(level.squareFeet ? { squareFeet: level.squareFeet } : {}) });
   if (read.kind === 'error') return read;
   if (read.kind === 'picture') return { kind: 'picture', picture: blobOf(read.picture) };
+  const why = fileLeftOut(read, level.drawnSize);
+  if (why) return { kind: 'leftOut', lines: levelFileLines(read, level.secrets), why };
   const grid = levelFileGrid(read, level.secrets, MAP_SIZE);
   if ('words' in grid) return { kind: 'error', words: grid.words };
   return { kind: 'map', lines: levelFileLines(read, level.secrets), picture: blobOf(read.picture), grid };
@@ -768,7 +773,7 @@ export function AddLevelFile({
   const show = useToast();
   const picker = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState<string | null>(null);
-  const [found, setFound] = useState<{ fileName: string; picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }> } | null>(null);
+  const [found, setFound] = useState<{ fileName: string; picked: Exclude<PickedLevelFile, { kind: 'error' }> } | null>(null);
 
   const undo = async (done: KeptLevelFile) => {
     const failed = await undoLevelFile(db, user, campaignId, done);
@@ -786,7 +791,7 @@ export function AddLevelFile({
   }
 
   async function use(feet: number | null) {
-    if (!found) return;
+    if (!found || found.picked.kind === 'leftOut') return;
     const { picked } = found;
     setFound(null);
     setSending('Adding the map…');
@@ -821,7 +826,7 @@ export function AddLevelFile({
       {found && (
         <LevelFileFound
           fileName={found.fileName}
-          found={found.picked.kind === 'map' ? { kind: 'map', lines: found.picked.lines, rooms: level.rooms, asksFeet: found.picked.grid.feet === null } : { kind: 'picture' }}
+          found={found.picked.kind === 'map' ? { kind: 'map', lines: found.picked.lines, rooms: level.rooms, asksFeet: found.picked.grid.feet === null } : found.picked}
           onPickAnother={() => {
             setFound(null);
             picker.current?.click();

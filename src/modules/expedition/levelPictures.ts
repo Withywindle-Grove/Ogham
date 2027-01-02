@@ -48,7 +48,8 @@ export function readLevelPicture(raw: unknown): LevelPicture | null {
 /**
  * What the GM and the players see under a level's squares, from its `vtt` block. `complete`: the pack's squares are
  * enough for the app to draw the level (`lackingToDraw`, levelSquares.ts). `file` keeps its meaning of today: the GM's
- * map of it, and for the players the darkened copy; whether it is too blurry is the drawing's own rule (crosshatch CM6).
+ * map of it, and for the players the darkened copy. A file that is blurry or doesn't fit is never kept on a level that
+ * the app draws (`fileLeftOut`, levelFile.ts; crosshatch-maps CM6), so a file here is one to show.
  */
 export function levelGrounds(vtt: unknown, complete: boolean): { gm: LevelGround; players: LevelGround } {
   const nothing: LevelGround = { from: 'nothing' };
@@ -66,6 +67,10 @@ export function levelGrounds(vtt: unknown, complete: boolean): { gm: LevelGround
   // the blank one or the drawing, and never the file's.
   return { gm, players: ground(forPlayers) ?? (written(vtt.gmPicture) ? drawing : (file ?? drawing)) };
 }
+
+/** Whether the GM's map of a level with complete squares is the app's drawing until a map file is kept: the pack names no
+ *  picture that the GM would see in its place, or asks for the drawing. */
+export const drawsForGm = (vtt: unknown): boolean => levelGrounds(isObject(vtt) ? { ...vtt, file: undefined } : vtt, true).gm.from === 'drawing';
 
 /**
  * Where one side's picture of a level comes from: the pack's own picture (`path` in the pack's files, and the part of it

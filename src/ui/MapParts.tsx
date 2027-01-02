@@ -732,7 +732,8 @@ export function SquareFeet({ value, onChange, onStep, onLeave }: { value: string
  * where the pack gives no size (`asksFeet`, #2429: "Use this map" without a number says why), then the foot:
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
  * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
- * and a tap outside still close it).
+ * and a tap outside still close it). A file that is left out because the app draws the level (#1866; 146-1, 146-2): why, in
+ * bold, over its lines, then "Pick another file" alone.
  */
 export function LevelFileFound({
   fileName,
@@ -742,7 +743,7 @@ export function LevelFileFound({
   onClose,
 }: {
   fileName: string;
-  found: { kind: 'map'; lines: readonly string[]; rooms: boolean; asksFeet: boolean } | { kind: 'picture' };
+  found: { kind: 'map'; lines: readonly string[]; rooms: boolean; asksFeet: boolean } | { kind: 'leftOut'; lines: readonly string[]; why: string } | { kind: 'picture' };
   onPickAnother: () => void;
   /** `feet`: what the GM typed; null where the pack gives the size, and for a picture. */
   onUse: (feet: number | null) => void;
@@ -773,6 +774,21 @@ export function LevelFileFound({
         </div>
       </Dialog>
     );
+  const lines = (
+    <ul className="level-file__found">
+      {found.lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+  if (found.kind === 'leftOut')
+    return (
+      <Dialog label="What the file holds" over={fileName} onClose={onClose}>
+        <p className="level-file__why">{found.why}</p>
+        {lines}
+        <div className="dialog__actions">{pickAnother}</div>
+      </Dialog>
+    );
   const step = (by: 1 | -1) => {
     const next = stepFeet(feet, by);
     if ('limit' in next) blocked.explain(next.limit, '', tappedButton());
@@ -786,11 +802,7 @@ export function LevelFileFound({
   };
   return (
     <Dialog label="What the file holds" over={fileName} onClose={onClose} titleMark={<InfoButton label="what happens next" onOpen={() => setInfo(true)} />}>
-      <ul className="level-file__found">
-        {found.lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      {lines}
       {found.asksFeet && <SquareFeet value={feet} onChange={setFeet} onStep={step} />}
       <div className="dialog__actions">
         {pickAnother}
