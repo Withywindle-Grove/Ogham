@@ -67,9 +67,10 @@
 //                                  "Q7F0002"                      never
 // And the new Scene's secrets (#1959), a row each in hiddenCanaryScene.ts with who may read it:
 //   the secret's own number        "Q7Z####"                      to the players its row names, never to another
-// A value that can hold no mark is looked for by its row's id (a door's state, a region's way), and a suggested path by
-// its squares. The players' functions are also asked on the way, with the party in the place that holds the secrets: most
-// send only the place a group is at, and the sweep at the end finds the party elsewhere. A vote's ballot is not here: not even the GM reads one, and sceneVotes.scenario.ts holds that.
+// A value that can hold no mark is looked for by its row's id (a door's state, a region's way), a suggested path by its
+// squares, and "until a rest" by the status that says it (#2189). The players' functions are also asked on the way, with
+// the party in the place that holds the secrets: most send only the place a group is at, and the sweep at the end finds
+// the party elsewhere. A vote's ballot is not here: not even the GM reads one, and sceneVotes.scenario.ts holds that.
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -117,7 +118,8 @@
 // sweep at the end reads each sequence's final state (the same as a sweep after each one: no sequence touches another's
 // rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
 // since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
-// is that sequence's: the lines of one item share its canaries. The level's garb runs before the expedition starts, the
+// is that sequence's, because a split or joined stack is one item in several lines, which all hold its canaries: a hit
+// does not say on which line it was told. The level's garb runs before the expedition starts, the
 // homebrew, the update, the two patches, the clock and the link marks after the side-by-side ones, then the trap, as it
 // ends the expedition and starts Downtime. A second expedition holds the Scene's secrets, then the plan, the hooks and
 // the suggested paths.
@@ -126,11 +128,11 @@
 // CANARIES with its told test, or for the Scene one row to SCENE_SECRETS with its step (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
 // The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
-// all eleven, and every status order up to three: 296 item and 40 status orders (287 item orders took 70 s on CI's
-// machines, e2cc7efd, 21 Dec 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every
-// order up to three of all eleven steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by
-// .github/workflows/check.yml): 665 item and 40 status orders (583 item orders took 135 s, 76726f0e, 21 Dec 2026: 81 s
-// of steps, 43 s of the players' sweep, the rest the GM's).
+// all eleven, and every status order up to three: 296 item and 40 status orders. The full set, every order up to three of all
+// eleven steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): 665 item
+// and 40 status orders.
+// Its time (#1533), the whole file: 62 s in a cloud thread, 2 Jan 2027 (242 s before): 18 s of steps, 22 s of the Scene's
+// secrets with their 14 sweeps, 6 s of the last sweep, 9 s of S4.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { removePlayer } from '../../src/core/campaignCommands.ts';
@@ -170,12 +172,12 @@ import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepCreationSecrets } from './hiddenCanaryCreation.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
-import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepUsedPower, LOFT_KEY } from './hiddenCanaryLater.ts';
-import { runSql } from './sqlQuery.mjs';
+import { KEPT_CHANGER, keepLaterSecrets, keepMagicSecrets, keepPackTabSecrets, keepTablesAndRests, keepUsedPower, LOFT_KEY, restsIn } from './hiddenCanaryLater.ts';
+import { runSqlLater } from './sqlHold.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { tagged } from './sendTwice.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
-import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
+import { buildWorld, must, newMinuteOf, tearDownWorld, type Person, type World } from './world.ts';
 
 const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() === '1';
 
@@ -187,6 +189,8 @@ async function userOf(person: Person): Promise<CurrentUser> {
   if (!users.has(person.id)) users.set(person.id, (await loadCurrentUser(asDb(person))) as CurrentUser);
   return users.get(person.id)!;
 }
+/** How many commands each person ran. */
+const commandsOf = new Map<string, number>();
 /**
  * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
  * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id (the
@@ -194,6 +198,11 @@ async function userOf(person: Person): Promise<CurrentUser> {
  * #1512); the test world's clients are plain.
  */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
+  // A person may write 120 times a minute, and the GM does it in seconds: a new minute starts ahead of the limit, beside
+  // the work (#1533). Where it comes too late, the refused write starts one and is sent again (world.ts).
+  const made = (commandsOf.get(person.id) ?? 0) + 1;
+  commandsOf.set(person.id, made);
+  if (made % 40 === 0) void newMinuteOf(person.id).catch(() => undefined);
   for (let attempt = 1; ; attempt += 1) {
     const done = await runCommand(registry, asDb(person), await userOf(person), command, input, { requestId });
     if (done.ok || !/deadlock detected/i.test(done.message) || attempt >= 4) return done;
@@ -410,6 +419,8 @@ let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
 const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', deepGridId: '', town: '', deck: '', shopTown: '' };
+/** The statuses put on until a rest, each with its secret's number (#2189; `restsIn`, hiddenCanaryLater.ts). */
+let rests: ReadonlyMap<string, number> = new Map();
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -518,7 +529,27 @@ async function noteOn(requestId: string, targetId: string, table: string, text: 
 }
 const personOf = (userId: string) => [world.gm, world.playerA, world.playerB].find((p) => p.id === userId) ?? world.gm;
 
+/**
+ * The GM of the item sequences. After a tell or a hide the app asks for the true category of every line of the campaign
+ * (public.line_true_categories), to show the GM the one line; here nothing looks at it, and with hundreds of lines it took
+ * a third of the steps' time (#1533). So it answers nothing, as a failed read does; the GM's sweep asks the real one.
+ */
+function gmOfSequences(): Person {
+  const { db } = world.gm;
+  const rpc = (name: string, ...rest: unknown[]) =>
+    name === 'line_true_categories' ? Promise.resolve({ data: [], error: null }) : (db.rpc as (...args: unknown[]) => unknown).call(db, name, ...rest);
+  const quiet = new Proxy(db, {
+    get(target, property) {
+      if (property === 'rpc') return rpc;
+      const found = Reflect.get(target, property, target) as unknown;
+      return typeof found === 'function' ? (found as (...args: unknown[]) => unknown).bind(target) : found;
+    },
+  });
+  return { ...world.gm, db: quiet };
+}
+
 async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
+  const gmHere = gmOfSequences();
   const entryId = itemEntries.get(index)!;
   const outcome: Outcome = { index, kind: 'item', order: order.join(' > ') || '(added only)', told: new Set(), stoppedAt: null };
   const added = await as(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entryId, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' }, crypto.randomUUID());
@@ -528,8 +559,10 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
   const known = new Set([stackId]);
   /** Each line as last read: a removed line keeps what it held when it went. */
   const lastSeen = new Map<string, LineState>();
+  let lines = new Map<string, LineState>();
   const read = async () => {
-    for (const line of await linesOf(entryId, known)) {
+    lines = new Map((await linesOf(entryId, known)).map((line) => [line.id, line]));
+    for (const line of lines.values()) {
       lastSeen.set(line.id, line);
       if (line.identified === true && !(line.revealed_fields ?? []).includes('name')) oddLines.push(outcome.order);
     }
@@ -538,7 +571,6 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
   let noted = false;
   let last: { requestId: string; target: string } | null = null;
   for (const action of order) {
-    const lines = new Map((await linesOf(entryId, known)).map((l) => [l.id, l]));
     // A whole stack given onto its own part joins it (a same-name stack takes it): the part is the stack from then on.
     if (!lines.has(stackId) && partId && lines.has(partId)) {
       stackId = partId;
@@ -562,10 +594,10 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
     } else {
       const at = atOf(stack.actor_id);
       const line = { id: stackId, carrier: carrier(at) };
-      if (action === 'tell') done = await as(world.gm, tellItem, { line, fact: 'name' }, requestId);
-      else if (action === 'all') done = await as(world.gm, tellItem, { line, fact: 'everything' }, requestId);
-      else if (action === 'spark') done = await as(world.gm, untellItem, { line, fact: ['magic'] }, requestId);
-      else if (action === 'hide') done = await as(world.gm, untellItem, { line, fact: ['name', 'magic'] }, requestId);
+      if (action === 'tell') done = await as(gmHere, tellItem, { line, fact: 'name' }, requestId);
+      else if (action === 'all') done = await as(gmHere, tellItem, { line, fact: 'everything' }, requestId);
+      else if (action === 'spark') done = await as(gmHere, untellItem, { line, fact: ['magic'] }, requestId);
+      else if (action === 'hide') done = await as(gmHere, untellItem, { line, fact: ['name', 'magic'] }, requestId);
       else if (action === 'give') done = await as(holder(at), moveItem, { line, to: carrier(other(at)), qty: stack.qty, of: stack.qty }, requestId);
       else if (action === 'split') {
         const made = await as(holder(at), moveItem, { line, to: carrier(other(at)), qty: 2, of: stack.qty }, requestId);
@@ -954,7 +986,8 @@ async function inTurn<T>(jobs: (() => Promise<T>)[], width: number): Promise<T[]
 
 // ---- The sweep -------------------------------------------------------------------------------------------------------
 
-const query = <Row>(sql: string): Row[] => JSON.parse(runSql(sqlTarget(), sql)) as Row[];
+/** A question to the database as its owner; the test goes on meanwhile: the command line takes a second to start (#1533). */
+const queryLater = async <Row>(sql: string) => JSON.parse(await runSqlLater(sqlTarget(), sql)) as Row[];
 
 /**
  * How each players' read function's required arguments are filled, by the argument's name: the campaign, the reader's
@@ -1093,6 +1126,7 @@ async function sweepTable(person: Person, reader: string, readable: Readable, in
     if (!ordered && page.length >= PAGE) into.failed.push(`${reader}: table ${readable.table}: ${page.length} rows with no id to page them in order`);
     rowsRead += page.length;
     for (const row of page) for (const column of readable.columns) hitsIn(row[column], reader, `table ${readable.table}, column ${column}`, into.hits);
+    for (const { index, column } of restsIn(page, rests)) into.hits.push({ reader, where: `table ${readable.table}, column ${column}`, kind: 'Z', index, snippet: 'until a rest' });
   }
   if (total !== null && total !== rowsRead) into.failed.push(`${reader}: table ${readable.table}: read ${rowsRead} rows of ${total}`);
 }
@@ -1114,6 +1148,7 @@ async function sweepFunction(person: Person, reader: string, read: ReadFunction,
     const { parts, ...rest } = inParts ? (data as { parts: Record<string, unknown> }) : { parts: {} };
     hitsIn(inParts ? rest : data, reader, `function ${read.name}`, into.hits);
     for (const [part, value] of Object.entries(parts)) hitsIn(value, reader, `function ${read.name}, part ${part}`, into.hits);
+    for (const { index, column } of restsIn(data, rests)) into.hits.push({ reader, where: `function ${read.name}`, kind: 'Z', index, snippet: `until a rest, in ${column}` });
   }
 }
 const sweepable = (read: ReadFunction) => !(read.name in NOT_SWEPT) && read.args.slice(0, read.required).every((a) => a.name !== null && a.name in READ_ARGS);
@@ -1136,10 +1171,19 @@ const gm = newSweep();
  * sweep at the end finds the party somewhere else.
  */
 const onTheWay = newSweep();
+/**
+ * The two reads of all that the packs in play say, a second each. They don't ask where the party stands, so on the way they
+ * are asked only at the first place and where a step since the sweep before changed what they say: a pack, an Update, an
+ * eye of a town (#1533: both players' answers at all 14 places, compared). The sweep at the end asks them again.
+ */
+const PACK_READS = ['campaign_library', 'campaign_rules'];
+const PACKS_CHANGED_BEFORE = ['the mill', 'the market', 'the market, each on their own'];
+const sweptOnTheWay: string[] = [];
 async function sweepHere(place: string) {
-  for (const [person, reader] of [[world.playerA, 'player A'], [world.playerB, 'player B']] as const) {
-    await inTurn(reads.filter(sweepable).map((read) => () => sweepFunction(person, `${reader} at ${place}`, read, onTheWay)), 8);
-  }
+  sweptOnTheWay.push(place);
+  const asked = reads.filter((read) => sweepable(read) && (!PACK_READS.includes(read.name) || PACKS_CHANGED_BEFORE.includes(place)));
+  const readers = [[world.playerA, 'player A'], [world.playerB, 'player B']] as const;
+  await inTurn(readers.flatMap(([person, reader]) => asked.map((read) => () => sweepFunction(person, `${reader} at ${place}`, read, onTheWay))), 16);
 }
 const seconds = { actions: 0, own: 0, scene: 0, sweep: 0 };
 
@@ -1363,6 +1407,9 @@ async function meetTheVeiledOne(): Promise<string> {
 }
 
 beforeAll(async () => {
+  const catalogue = readCatalogue();
+  // A failure waits for its `await` below: with no word on it here, the run would stop at it first.
+  catalogue.catch(() => undefined);
   world = await buildWorld();
   packId = await imported(itemPack(ITEM_ORDERS.length));
   statusPackId = await imported(statusPack(STATUS_ORDERS.length));
@@ -1395,7 +1442,7 @@ beforeAll(async () => {
   if (!planned.ok) throw new Error(planned.message);
   veiledPlace = await meetTheVeiledOne();
   // The Scene's secrets (#1959): those that need the party elsewhere before the plan, the suggested paths after it.
-  readCatalogue();
+  await catalogue;
   const tools: SceneTools = { world, registry, userOf, did, as: (person, command, input) => as(person, command, input, crypto.randomUUID()), sweepHere };
   const sceneBegun = Date.now();
   await keepSceneSecrets(tools, sceneRun, statusWords(OWN.caught), statusWords(OWN.woken));
@@ -1404,6 +1451,7 @@ beforeAll(async () => {
   await keepPackTabSecrets(tools, sceneRun);
   await keepUsedPower(tools);
   await keepCreationSecrets(tools);
+  rests = await keepTablesAndRests(tools);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();
@@ -1411,14 +1459,12 @@ beforeAll(async () => {
   await suggestPaths(tools, sceneRun, gridId);
 
   const swept = Date.now();
-  await sweepAs(world.playerA, "player A (Wren's)", players);
-  await sweepAs(world.playerB, "player B (Ash's)", players);
-  seconds.sweep = (Date.now() - swept) / 1000;
   // The GM reads every canary: proof that each kind a player never reads is there to be found.
-  await sweepAs(world.gm, 'the GM', gm);
+  await Promise.all([sweepAs(world.playerA, "player A (Wren's)", players), sweepAs(world.playerB, "player B (Ash's)", players), sweepAs(world.gm, 'the GM', gm)]);
+  seconds.sweep = (Date.now() - swept) / 1000;
   console.log(
-    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 8 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with 7 sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
-      `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 8 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with ${sweptOnTheWay.length} sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
+      `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players and the GM in ${seconds.sweep.toFixed(1)} s ` +
       `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
       `Stopped early: ${outcomes.filter((o) => o.stoppedAt).map((o) => `[${o.kind} ${o.order}: ${o.stoppedAt}]`).join(' ') || 'none'}. ` +
@@ -1430,16 +1476,13 @@ beforeAll(async () => {
  * Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant narrows
  * it), and every stable or immutable function in `public` it may run that no extension owns.
  */
-function readCatalogue() {
-  const columns = query<{ table_name: string; column_name: string }>(
+async function readCatalogue() {
+  const columnsAsked = queryLater<{ table_name: string; column_name: string }>(
     `select table_name, column_name from information_schema.column_privileges
      where table_schema = 'public' and privilege_type = 'SELECT' and grantee in ('authenticated', 'PUBLIC')
      group by table_name, column_name order by table_name, column_name`,
   );
-  const byTable = new Map<string, string[]>();
-  for (const c of columns) byTable.set(c.table_name, [...(byTable.get(c.table_name) ?? []), c.column_name]);
-  readables = [...byTable].map(([table, cols]) => ({ table, columns: cols }));
-  reads = query<{ name: string; args: { name: string | null; type: string }[] | string; nargs: number; ndefaults: number }>(
+  const readsAsked = queryLater<{ name: string; args: { name: string | null; type: string }[] | string; nargs: number; ndefaults: number }>(
     `select p.proname as name, p.pronargs as nargs, p.pronargdefaults as ndefaults,
        (select coalesce(json_agg(json_build_object('name', a.name, 'type', format_type(a.type, null)) order by a.i), '[]'::json)
           from unnest(coalesce(p.proallargtypes, p.proargtypes::oid[]), coalesce(p.proargnames, array[]::text[]),
@@ -1450,7 +1493,12 @@ function readCatalogue() {
        and has_function_privilege('authenticated', p.oid, 'EXECUTE')
        and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
      order by p.proname`,
-  ).map((r) => {
+  );
+  const [columns, functions] = await Promise.all([columnsAsked, readsAsked]);
+  const byTable = new Map<string, string[]>();
+  for (const c of columns) byTable.set(c.table_name, [...(byTable.get(c.table_name) ?? []), c.column_name]);
+  readables = [...byTable].map(([table, cols]) => ({ table, columns: cols }));
+  reads = functions.map((r) => {
     const args = (typeof r.args === 'string' ? JSON.parse(r.args) : r.args) as { name: string | null; type: string }[];
     return { name: r.name, args, required: Number(r.nargs) - Number(r.ndefaults) };
   });
@@ -1503,6 +1551,9 @@ describe('the hidden-values canary (#1496)', () => {
     expect(players.failed).toEqual([]);
     expect(onTheWay.failed).toEqual([]);
     expect(gm.failed).toEqual([]);
+    // The two reads of the packs were asked on the way too, at each place named for it (#1533).
+    expect(PACKS_CHANGED_BEFORE.filter((place) => !sweptOnTheWay.includes(place))).toEqual([]);
+    for (const reader of ['player A', 'player B']) for (const place of PACKS_CHANGED_BEFORE) for (const read of PACK_READS) expect(onTheWay.answered.has(`${reader} at ${place}: function ${read}`), `${read} at ${place}`).toBe(true);
     // The players' one read and its two small ones are among those swept (#2318, #2336).
     expect(reads.filter(sweepable).map((read) => read.name)).toEqual(expect.arrayContaining(PLAYERS_SCENE_READS));
     // Each table and each swept function answered each reader (a function in READ_FAILS_OK may not).
@@ -1668,6 +1719,18 @@ describe('the hidden-values canary (#1496)', () => {
   // Last: it removes player A from the campaign that all the tests above read.
   it('S4: a player the GM has removed reads and changes nothing of this campaign, on the same sign-in', async () => {
     const campaign = world.campaignId;
+    // The tables that name a campaign, and the functions that may change one: asked now, used at the end (#1533).
+    const keptAsked = queryLater<{ table_name: string }>(
+      `select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+       where c.table_schema = 'public' and c.column_name = 'campaign_id' and t.table_type = 'BASE TABLE' and c.table_name <> 'campaign_ticks' order by 1`,
+    );
+    const callsAsked = queryLater<{ name: string; args: { name: string; type: string }[] | string }>(
+      `select p.proname as name, (select coalesce(json_agg(json_build_object('name', p.proargnames[i], 'type', format_type(p.proargtypes[i - 1], null)) order by i), '[]'::json)
+         from generate_series(1, p.pronargs) i) as args
+       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.provolatile = 'v' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+         and p.proname not in ('create_campaign', 'import_pack', 'redeem_invite', 'peek_invite') order by 1`,
+    );
+    for (const asked of [keptAsked, callsAsked]) asked.catch(() => undefined);
     const rowsRead = async (person: Person) =>
       new Map((await inTurn(readables.map(({ table, columns }) => async () => {
         const { data, error } = await person.db.from(table).select(columns.map((c) => `"${c}"`).join(',')).limit(1000);
@@ -1704,8 +1767,12 @@ describe('the hidden-values canary (#1496)', () => {
     expect(must(await ask())).toMatchObject({ id: asked.id });
 
     // An outsider is the measure: what anyone signed in may read, and no more.
-    const outside = { rows: await rowsRead(world.outsider), said: await answers(world.outsider) };
-    const before = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    const filesAsked = queryLater<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where split_part(name, '/', 1) = '${campaign}'`);
+    const readsOf = async (person: Person) => {
+      const [rows, said] = await Promise.all([rowsRead(person), answers(person)]);
+      return { rows, said };
+    };
+    const [outside, before, files] = await Promise.all([readsOf(world.outsider), readsOf(world.playerA), filesAsked]);
     const more = (said: Map<string, string>) => [...said].filter(([name, text]) => text !== outside.said.get(name)).map(([name]) => name);
     // Before, the player reads: else the reads after it would prove nothing.
     expect([...before.rows.keys()].filter((table) => !outside.rows.has(table)).length).toBeGreaterThan(30);
@@ -1713,7 +1780,6 @@ describe('the hidden-values canary (#1496)', () => {
     expect(more(before.said)).toEqual(expect.arrayContaining([...PLAYERS_SCENE_READS, 'sent_back_words']));
 
     /** The campaign's files that the player can open, in every bucket (the rules of the files are not a table's). */
-    const files = query<{ bucket_id: string; name: string }>(`select bucket_id, name from storage.objects where split_part(name, '/', 1) = '${campaign}'`);
     const opens = async () => (await inTurn(files.map(({ bucket_id, name }) => async () => ((await world.playerA.db.storage.from(bucket_id).createSignedUrl(name, 60)).error ? [] : [name])), 8)).flat();
     expect((await opens()).length).toBeGreaterThan(0);
 
@@ -1723,9 +1789,9 @@ describe('the hidden-values canary (#1496)', () => {
     expect(must(await world.admin.from('actors').select('owner_user_id, approval').eq('id', waiting).single())).toEqual({ owner_user_id: world.playerA.id, approval: 'approved' });
 
     expect((await ask()).error).toMatchObject({ code: '42501' });
-    const after = { rows: await rowsRead(world.playerA), said: await answers(world.playerA) };
+    const after = await readsOf(world.playerA);
     expect(more(after.said)).toEqual([]);
-    const [outsiders, theirs] = [await answers(world.outsider, waiting), await answers(world.playerA, waiting)];
+    const [outsiders, theirs] = await Promise.all([answers(world.outsider, waiting), answers(world.playerA, waiting)]);
     expect([...theirs].filter(([name, text]) => text !== outsiders.get(name)).map(([name]) => name)).toEqual([]);
     expect(await opens()).toEqual([]);
     // The lists of the app itself, the person's own profile and their own tick (three numbers; Francis, 6 Dec 2026).
@@ -1737,29 +1803,26 @@ describe('the hidden-values canary (#1496)', () => {
     expect(left).toEqual([]);
 
     // And they change nothing: no row of any table that names the campaign, and no function they may call.
-    const kept = query<{ table_name: string }>(
-      `select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
-       where c.table_schema = 'public' and c.column_name = 'campaign_id' and t.table_type = 'BASE TABLE' and c.table_name <> 'campaign_ticks' order by 1`,
-    ).map((r) => r.table_name);
-    const print = () => query<{ name: string; rows: string }>(kept.map((t) => `select '${t}' as name, count(*) || ' ' || coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '') as rows from public."${t}" x where campaign_id = '${campaign}'`).join(' union all '));
-    const stood = print();
+    const kept = (await keptAsked).map((r) => r.table_name);
+    const print = () => queryLater<{ name: string; rows: string }>(kept.map((t) => `select '${t}' as name, count(*) || ' ' || coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '') as rows from public."${t}" x where campaign_id = '${campaign}'`).join(' union all '));
+    // Beside it one row of each table that has any, read in one question: a question for each took two minutes (#1533).
+    const [stood, likeRows] = await Promise.all([
+      print(),
+      queryLater<{ name: string; row: Record<string, unknown> | string }>(kept.map((t) => `(select '${t}' as name, to_jsonb(x) as row from public."${t}" x where campaign_id = '${campaign}' limit 1)`).join(' union all ')),
+    ]);
     expect(stood.filter(({ rows }) => !rows.startsWith('0 ')).length).toBeGreaterThan(40);
+    const likes = new Map(likeRows.map(({ name, row }) => [name, typeof row === 'string' ? (JSON.parse(row) as Record<string, unknown>) : row]));
+    expect([...likes.keys()].sort()).toEqual(stood.filter(({ rows }) => !rows.startsWith('0 ')).map(({ name }) => name).sort());
     await inTurn(kept.map((table) => async () => {
       await world.playerA.db.from(table).update({ campaign_id: campaign }).eq('campaign_id', campaign);
       await world.playerA.db.from(table).delete().eq('campaign_id', campaign);
       await world.playerA.db.from(table).insert({ campaign_id: campaign });
       // A whole row, as the ones there: with a new id, and on the character still in their name.
-      const [like] = query<{ row: Record<string, unknown> | string }>(`select to_jsonb(x) as row from public."${table}" x where campaign_id = '${campaign}' limit 1`);
-      if (!like) return;
-      const row = typeof like.row === 'string' ? (JSON.parse(like.row) as Record<string, unknown>) : like.row;
+      const row = likes.get(table);
+      if (!row) return;
       await world.playerA.db.from(table).insert({ ...row, ...('id' in row ? { id: crypto.randomUUID() } : {}), ...('actor_id' in row ? { actor_id: waiting } : {}) });
     }), 8);
-    const calls = query<{ name: string; args: { name: string; type: string }[] | string }>(
-      `select p.proname as name, (select coalesce(json_agg(json_build_object('name', p.proargnames[i], 'type', format_type(p.proargtypes[i - 1], null)) order by i), '[]'::json)
-         from generate_series(1, p.pronargs) i) as args
-       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.provolatile = 'v' and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-         and p.proname not in ('create_campaign', 'import_pack', 'redeem_invite', 'peek_invite') order by 1`,
-    ).map((c) => ({ name: c.name, args: (typeof c.args === 'string' ? JSON.parse(c.args) : c.args) as { name: string; type: string }[] }));
+    const calls = (await callsAsked).map((c) => ({ name: c.name, args: (typeof c.args === 'string' ? JSON.parse(c.args) : c.args) as { name: string; type: string }[] }));
     expect(calls.length).toBeGreaterThan(150);
     const filled = ({ name, type }: { name: string; type: string }, character: string): unknown => {
       const known = name in READ_ARGS ? READ_ARGS[name]!(world.playerA) : undefined;
@@ -1770,7 +1833,7 @@ describe('the hidden-values canary (#1496)', () => {
     for (const character of [world.wrenId, waiting]) {
       await inTurn(calls.map(({ name, args }) => async () => void (await (taggedDb(asDb(world.playerA), { type: name, level: 'simple' }) as unknown as Person['db']).rpc(name, Object.fromEntries(args.map((a) => [a.name, filled(a, character)]))))), 8);
     }
-    const now = new Map(print().map(({ name, rows }) => [name, rows]));
+    const now = new Map((await print()).map(({ name, rows }) => [name, rows]));
     expect(stood.filter(({ name, rows }) => now.get(name) !== rows).map(({ name }) => name)).toEqual([]);
   }, 300_000);
 });

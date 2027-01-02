@@ -39,6 +39,7 @@
 // And 160 to 162 (#2680): the words in which Wren asked for a service there, the price that the GM named for it, and the price
 // that Wren paid for another one.
 // And 169 to 172 (#2278): of a fight there that Ash is not in, the words shown for it, its answer, its XP and its creature.
+// And 183 to 187 (#2189): the pack's own id of the table of an open check and of a public reminder, and a status's rest length.
 // Every name is invented.
 import { expect } from 'vitest';
 import { castSpell } from '../../src/modules/characters/magicState.ts';
@@ -63,7 +64,8 @@ import { addLevelGrid, loadLevelForPlayers, placeParty, stepParty } from '../../
 import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
 import { meetEncounter, queueEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
-import { recordCheck, revealCheck, showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
+import { addReminder, editReminder, recordCheck, revealCheck, setCheckRoll, showCheckWords } from '../../src/modules/expedition/reminderPlay.ts';
+import { addStatus, readCondition } from '../../src/modules/expedition/statusPlay.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { doorsToSend, sendDoors } from '../../src/modules/expedition/levelDoors.ts';
 import { addNote } from '../../src/core/notes.ts';
@@ -172,6 +174,13 @@ export const LATER_SECRETS: Record<number, SceneSecret> = {
   77: { what: "a row that a thing's own table keeps for the GM, asked by its holder (#1871)", told: [], gm: 'function item_table' },
   78: { what: 'the open row beside it (#1871)', told: ['A'], tells: 'function item_table', by: ['function item_table'], gm: 'function item_table' },
   ...DEEP_KEPT,
+  // The table of a check's result and of a reminder is kept by its library row's id. A status's rest length is a yes or
+  // no, so it is found by the status that says it (`restsIn`) (#2189).
+  183: { what: "the pack's own id of the table that an open check rolled on (#2189)", told: [], gm: 'table library_entries, column pack_entry_id' },
+  184: { what: "the pack's own id of the table of a public reminder, as it was made (#2189)", told: [], gm: 'table library_entries, column pack_entry_id' },
+  185: { what: "the pack's own id of the table that the GM then gave that reminder (#2189)", told: [], gm: 'table library_entries, column pack_entry_id' },
+  186: { what: 'that a status lasts until a rest, which its condition keeps for the GM (#2189)', told: [], gm: 'table library_entry_secrets, column data' },
+  187: { what: 'that the status beside it, whose length is open, lasts until a rest (#2189)', told: ['A', 'B'], tells: 'table character_statuses, column until_rest', gm: 'table character_statuses, column until_rest' },
   163: { what: "a hidden place of a town, with its number, while the key of the town's map is open (#2243)", told: [], gm: 'table library_entries, column data' },
   164: { what: 'the place beside it that the key names (#2243)', told: ['A', 'B'], tells: 'function town_names_for_players', by: ['function town_names_for_players', ...TOWN_LISTS], gm: 'table library_entries, column data' },
   165: { what: "a shut paragraph of a town, with its row's id, beside an open one (#2244)", told: [], gm: 'table library_entries, column data' },
@@ -299,6 +308,59 @@ export async function keepUsedPower({ world, did }: SceneTools): Promise<void> {
   const play = JSON.stringify(must(await world.playerA.db.from('character_play').select('uses_spent, pins').eq('actor_id', lin).single()));
   for (const n of [83, 84]) expect(play, `told: ${LATER_SECRETS[n]!.what}`).toContain(mark(n));
   await did(gm, untellItem, { line: horn, fact: 'everything' });
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Whether a value says, at any depth, that something lasts until a rest. */
+const saysRest = (value: unknown): boolean =>
+  Array.isArray(value) ? value.some(saysRest) : isObject(value) && Object.entries(value).some(([key, inner]) => (/^until_?rest$/i.test(key) && inner === true) || saysRest(inner));
+/**
+ * Each status that a row or an answer says lasts until a rest: its secret's number, and the column that says so. "Until a
+ * rest" is a yes or no and can hold no mark, so what says it must also name the status: the status's own row, or a log
+ * line about it. `rests` holds each status's id with its number.
+ */
+export function restsIn(value: unknown, rests: ReadonlyMap<string, number>): { index: number; column: string }[] {
+  if (Array.isArray(value)) return value.flatMap((one) => restsIn(one, rests));
+  if (!isObject(value)) return [];
+  const fields = Object.entries(value);
+  const named = new Set(fields.flatMap(([, inner]) => (typeof inner === 'string' && rests.has(inner) ? [rests.get(inner)!] : [])));
+  const says = fields.filter(([key, inner]) => saysRest({ [key]: inner })).map(([column]) => column);
+  return [...[...named].flatMap((index) => says.map((column) => ({ index, column }))), ...fields.flatMap(([, inner]) => restsIn(inner, rests))];
+}
+
+/**
+ * The table of an open check's result and of a public reminder, and two statuses put on with + Status until a rest, one of
+ * them from a condition that keeps its length for the GM (#2189; the Scene's final review, N3 and N5). Answers the two
+ * statuses' ids, each with its secret's number, for `restsIn`.
+ */
+export async function keepTablesAndRests({ world, did }: SceneTools): Promise<Map<string, number>> {
+  const { campaignId, gm } = world;
+  const table = (n: number) => ({ id: `ck-${idMark(n)}`, name: 'Left behind', die: 'd4', rows: [{ min: 1, max: 4, result: 'A wet boot' }] });
+  const hush = { id: 'ck-hush', name: 'Marsh hush', notes: 'Hears nothing.', duration: { value: 1, unit: 'rest', text: `Until ${mark(186)} sleeps.` }, gmOnly: ['duration'] };
+  const soaked = { id: 'ck-soaked', name: 'Soaked through', notes: 'Shivers.', duration: { value: 1, unit: 'rest' } };
+  const meta = { id: 'canary-kept', name: 'Canary Kept Tables', version: '1.0.0', kind: 'adventure' };
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta, tables: [183, 184, 185].map(table), conditions: [hush, soaked] }));
+  if (!read.ok) throw new Error(read.message);
+  const packId = String(await did(gm, importPack, { pack: read.pack }));
+  await did(gm, attachPack, { campaignId, packId });
+
+  const check = await did(gm, recordCheck, { campaignId, record: { checkKey: 'kept-check', name: 'Steps in the reeds', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
+  await did(gm, setCheckRoll, { campaignId, result: check, tableId: table(183).id, roll: '1–4', rowText: 'A wet boot' });
+  const fields = { label: 'Listen at the reeds', kind: 'check' as const, encounterCheck: false, every: { value: 2, unit: 'turn' }, isPublic: true, chance: null, tableId: table(184).id, note: null };
+  const made = await did(gm, addReminder, { campaignId, fields });
+  await did(gm, editReminder, { campaignId, reminder: made, changes: { tableId: table(185).id } });
+  // A player reads each of the two rows with a table on it, so the sweep looks at a column that holds one.
+  for (const [from, id] of [['check_results', check.id], ['reminders', made.id]] as const) {
+    expect(must(await world.playerA.db.from(from).select('table_id').eq('id', id).single()).table_id, `the table of ${from}`).not.toBeNull();
+  }
+
+  const rests = new Map<string, number>();
+  const wren = { id: world.wrenId, campaignId, ownerUserId: world.playerA.id };
+  for (const [condition, index] of [[hush, 186], [soaked, 187]] as const) {
+    const [put] = await did(gm, addStatus, { target: { campaignId, characters: [wren], secret: false }, status: { name: condition.name, condition: readCondition(condition.id, condition), timer: null, untilRest: true, secret: false } });
+    rests.set(put!.id, index);
+  }
+  return rests;
 }
 
 /**

@@ -4,7 +4,7 @@
 // so the tests see exactly what that person would see.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { patientFetch } from '../../scripts/patient-fetch.mjs';
-import { runSql } from './sqlQuery.mjs';
+import { runSqlLater } from './sqlHold.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { adminClient, readTestProject, type TestProject } from './testProject.ts';
 
@@ -38,6 +38,14 @@ const runId = Math.random().toString(36).slice(2, 8);
 // Counts people made in this module, so a second buildWorld() in one file gets new emails.
 let personCount = 0;
 const password = `T-${crypto.randomUUID()}`;
+/** Each person's new minute under way: writes refused side by side wait for one, and nobody else's stand still (#1533). */
+const newMinutes = new Map<string, Promise<unknown>>();
+/** Starts a new minute for a person's writes (#1606). A test of hundreds of writes may ask for it before the limit. */
+export function newMinuteOf(userId: string): Promise<unknown> {
+  const begun = newMinutes.get(userId) ?? runSqlLater(sqlTarget(), `delete from private.recent_writes where user_id = '${userId}'`).finally(() => newMinutes.delete(userId));
+  newMinutes.set(userId, begun);
+  return begun;
+}
 
 async function createPerson(project: TestProject, admin: SupabaseClient, label: string): Promise<Person> {
   personCount += 1;
@@ -46,7 +54,7 @@ async function createPerson(project: TestProject, admin: SupabaseClient, label: 
   if (created.error) throw created.error;
   // A test writes faster than a person may (120 a minute, #1606). At the limit it starts a new minute for this person
   // and the refused write is sent again; db-1606-write-limit.test.ts, which tests the limit, uses a plain client.
-  const newMinute = async () => runSql(sqlTarget(), `delete from private.recent_writes where user_id = '${created.data.user.id}'`);
+  const newMinute = () => newMinuteOf(created.data.user.id);
   const db = createClient(project.url, project.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: patientFetch(fetch, newMinute) },

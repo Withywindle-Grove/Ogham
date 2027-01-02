@@ -1,8 +1,8 @@
-// Cases for how the hidden-values canary finds a number mark in a text, without a database: `sceneSecretsIn`
-// (hiddenCanaryScene.ts). The sweep itself is hidden-canary.test.ts. Each id is invented, but the first, which a run
-// on GitHub drew by chance on 27 Dec 2026.
+// Cases for how the hidden-values canary finds a number mark in a text (`sceneSecretsIn`, hiddenCanaryScene.ts) and a
+// status's rest length in an answer (`restsIn`, hiddenCanaryLater.ts), without a database. The sweep itself is
+// hidden-canary.test.ts. Each id is invented, but the first, which a run on GitHub drew by chance on 27 Dec 2026.
 import { describe, expect, it } from 'vitest';
-import { numberMark } from './hiddenCanaryLater.ts';
+import { numberMark, restsIn } from './hiddenCanaryLater.ts';
 import { sceneSecretsIn } from './hiddenCanaryScene.ts';
 
 const BY_CHANCE = 'fd2966a4-4592-46b3-b058-13d990004410';
@@ -40,5 +40,28 @@ describe('the canary: a number mark in a text', () => {
   it('finds the real marks in a text that also holds such an id', () => {
     expect(indexesIn(`{"id":"${BY_CHANCE}","count":${numberMark(37)},"name":"Q7Z0012"}`)).toEqual([37, 12]);
     expect(indexesIn(`{"id":"${BY_CHANCE}"}`, new Map([[BY_CHANCE, 9]]))).toEqual([9]);
+  });
+});
+
+describe("the canary: a status's rest length (#2189)", () => {
+  const status = 'fd2966a4-4592-46b3-b058-13d9900044aa';
+  const rests = new Map([[status, 186]]);
+
+  // Purpose: "until a rest" is found wherever a read can say it of the status: in its own row, in a log line about it,
+  // and in a list inside an answer, by the database's name of the field or the app's.
+  it.each([
+    ['in its own row', [{ id: status, until_rest: true }], 'until_rest'],
+    ['in a log line about it', [{ id: BY_CHANCE, target_id: status, after: { until_rest: true } }], 'after'],
+    ['deep in an answer', { parts: { statuses: [{ id: status, untilRest: true }] } }, 'untilRest'],
+  ])('finds it %s', (_where, read, column) => {
+    expect(restsIn(read, rests)).toEqual([{ index: 186, column }]);
+  });
+
+  // Purpose: what says nothing of this status's rest is no hit: its own "no", or another status's "yes" beside it.
+  it.each([
+    ['its own "no"', [{ id: status, until_rest: false }]],
+    ['another status\'s "yes"', [{ id: BY_CHANCE, until_rest: true }, { id: status, until_rest: false }]],
+  ])('passes %s', (_what, read) => {
+    expect(restsIn(read, rests)).toEqual([]);
   });
 });
