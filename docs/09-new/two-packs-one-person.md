@@ -1,0 +1,1 @@
+- 2027-01-02 — [data] The app finds the person of a held key in the database's order: the place's own pack, then the id of now before an old one, then the packs' order; an old id that two people of one pack claim is nobody's there (#2114) — Why: with one person in two packs the two sides could choose different ones — Claude (technical)

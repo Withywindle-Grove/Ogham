@@ -5,7 +5,7 @@
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
-import { ofKindByRef } from '../library/stack.ts';
+import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 import { heldKey, type LiveSend } from './findSend.ts';
 import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
 import { leftWorth, pickedWorth, type ThingRow } from './hoard.ts';
@@ -128,10 +128,20 @@ function ranked<T extends { packId: string }>(entries: readonly T[], order: read
   return [...entries].sort((a, b) => rank(a.packId) - rank(b.packId));
 }
 
-/** The person a piece names ("NPC: <id>"), found by her pack id in the place's own pack first, then the packs' order. */
+/**
+ * The person a piece names ("NPC: <id>") or a held key says, found as the database finds them (private.magic_key, #2114): in the
+ * place's own pack first, by their id now or an old one (`replaces`); then by their id now, in the packs' order; then by
+ * an old one. An old id that two people of one pack claim is nobody's there.
+ */
 export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: string, order: readonly string[], placePack: string | null): T | null {
-  // Her own id or an old one (`replaces`, arch2-7), the place's own pack's copy first.
-  return ofKindByRef(firstOfEach(ranked(entries.filter((e) => e.kind === 'npc'), order, placePack)), 'npc', personId) ?? null;
+  const people = ranked(entries.filter((e) => e.kind === 'npc' && personId !== '' && idsOfEntry(e).includes(personId)), order, placePack);
+  const now = (e: T) => e.packEntryId === personId;
+  const inPack = (packId: string): T | undefined => {
+    const there = people.filter((e) => e.packId === packId);
+    return there.find(now) ?? (there.length === 1 ? there[0] : undefined);
+  };
+  const own = placePack === null ? undefined : inPack(placePack);
+  return own ?? people.find(now) ?? people.map((e) => inPack(e.packId)).find((e) => e !== undefined) ?? null;
 }
 
 /** A held line that says nothing of its own but a note: no words, no magic item, and no count but the 1 that a line without one has. */

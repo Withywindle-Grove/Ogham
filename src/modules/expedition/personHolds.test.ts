@@ -209,6 +209,27 @@ describe('2. finding her and her things', () => {
     expect(personHolds(found!, ENTRIES, ORDER)?.things[0]?.name).toBe('Iron key');
   });
 
+  // Purpose (#2114): the order in which a person is looked for is the database's (private.magic_key). Each line here is a
+  // case where one rule and the next one give different people.
+  it('finds a person as the database does: the place’s own pack, then the id of now, then the packs’ order', () => {
+    const named = (packId: string, id: string, ...old: string[]): HoldsEntry => ({ packId, kind: 'npc', packEntryId: id, name: `${id} of ${packId}`, data: { replaces: old } });
+    const find = (people: HoldsEntry[], place: string | null) => personOf(people, 'old-sedge', ['fen', 'moss', 'reed'], place)?.name ?? null;
+    const people = [named('fen', 'fen-sedge', 'old-sedge'), named('moss', 'old-sedge'), named('reed', 'reed-sedge', 'old-sedge')];
+    // The place's own pack has them under an old id, another pack under the id of now.
+    expect(find(people, 'reed')).toBe('reed-sedge of reed');
+    // No place, or a place whose pack does not have them: the id of now, though a pack above has the old one.
+    expect(find(people, null)).toBe('old-sedge of moss');
+    expect(find(people, 'heron')).toBe('old-sedge of moss');
+    // Two packs, two people, each by the old id: the pack on top, unless the place's own is the other.
+    const byOld = [people[2]!, people[0]!];
+    expect(find(byOld, null)).toBe('fen-sedge of fen');
+    expect(find(byOld, 'reed')).toBe('reed-sedge of reed');
+    // Two people of one pack claim the id: nobody's there, so the next pack's person is found.
+    const twice = [named('fen', 'a-sedge', 'old-sedge'), named('fen', 'b-sedge', 'old-sedge')];
+    expect(find(twice, 'fen')).toBeNull();
+    expect(find([...twice, people[2]!], null)).toBe('reed-sedge of reed');
+  });
+
   // Purpose (#197's review P5): an `itemId` names an item of her own pack only (piece F); one in another attached pack is
   // counted as not in her packs, while an `itemRef` still finds it there.
   it('finds an itemId in her own pack only, and an itemRef in the packs’ order', () => {

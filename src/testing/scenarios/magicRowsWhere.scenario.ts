@@ -10,7 +10,9 @@ import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { hideMagicRow, loadCarriedMagicEyes, showMagicRow, tableKey, type MagicItemRef } from '../../modules/expedition/magicItemRows.ts';
 import { moveItem, removeItem } from '../../modules/inventory/inventory.ts';
-import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { personOf } from '../../modules/expedition/personHolds.ts';
+import { attachPack, loadCampaignPacks } from '../../modules/library/campaignPacks.ts';
+import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
 import { ARROWS, atTheLoft, bookWords, carrier, COLD, everything, eyes, FACE, findsPack, FOG_HORN, GLOW, hand, keeperPack, KEEN, LETTERS, lineOf, linesOf, loftPack, mirrors, reads, readsOf, RING, SLIVER, type Loft } from './magicLoft.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
@@ -308,6 +310,38 @@ export const scenarios: Scenario[] = [
       const [piece] = await ctx.stored('place_pieces', { place_id: m.placeId, lead: 'Ring of the Heron Keeper' });
       await ctx.as('gm', showItemTruth, { campaignId: m.campaign.id, row: { id: m.visitId }, piece: { id: String(piece!.id) }, lines: [] });
       expect(await bookWords(ctx, 'playerA', m), `shown in full (${ctx.side})`).toContain('The Ring of the Heron Keeper hangs on a nail.');
+    },
+  },
+  {
+    // Purpose (#2114): a held key names a person that two packs have, one under an old id. The app's own look-up and the
+    // database choose the same one: the place's own pack first, then the person with that id now, then the pack on top.
+    says: 'the app and the database find the same person for a held key, where two packs have them and one under an old id',
+    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20270102001390_batch3_old_ids_and_camps.sql' },
+    async run(ctx) {
+      const loft = loftPack();
+      // The loft's Marda has another id now; the second pack has a person with the id she had.
+      const entries = loft.entries.map((e) => (e.packEntryId === 'sl-marda' ? { ...e, packEntryId: 'sl-warden', data: { ...e.data, id: 'sl-warden', replaces: ['sl-marda'] } } : e));
+      const m = await atTheLoft(ctx, { ...loft, entries });
+      const rusty: Row = { itemId: 'sl-rusty-key', magicItem: { name: 'Key of Nine Tides', properties: [{ id: 'sl-turn', text: 'It turns in any lock at high water.' }] } };
+      const packId = await ctx.as('gm', importPack, { pack: keeperPack([rusty]) });
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+      const itemKey = 'held:sl-marda:sl-rusty-key';
+
+      /** Whom each finds: the database by the item it writes down when a row is shown, the app by its look-up. */
+      const found = async (placeId?: string) => {
+        const before = new Set((await ctx.stored('magic_items', { campaign_id: m.campaign.id })).map((i) => i.id));
+        await ctx.as('gm', showMagicRow, { campaignId: m.campaign.id, itemKey, ...(placeId ? { placeId } : {}), rowId: '' });
+        const made = (await ctx.stored('magic_items', { campaign_id: m.campaign.id })).filter((i) => !before.has(i.id));
+        const order = (await ctx.read('gm', (db) => loadCampaignPacks(db, m.campaign.id)))!.map((p) => p.packId);
+        const people = rowsOf(await ctx.read('gm', (db) => readEntries(db, { packIds: order, kinds: ['npc'], fields: ['holds', 'replaces'], hidden: true })))!;
+        const person = personOf(people, 'sl-marda', order, placeId ? m.packId : null);
+        return { database: made.map((i) => `${String(i.pack_id)} ${String(i.source)}`), app: [`${person?.packId} npc:${person?.packEntryId}`] };
+      };
+      const both = (who: string) => ({ database: [who], app: [who] });
+      expect(await found(m.placeId), `at the loft: its own pack's, by the old id (${ctx.side})`).toEqual(both(`${m.packId} npc:sl-warden`));
+      expect(await found(), `at no place: the one with that id now (${ctx.side})`).toEqual(both(`${packId} npc:sl-marda`));
+      await ctx.as('gm', updatePack, { packId, ownerUserId: ctx.who('gm').userId, pack: keeperPack([rusty], { id: 'sl-reeve', replaces: ['sl-marda'] }) });
+      expect(await found(), `both by the old id: the pack on top (${ctx.side})`).toEqual(both(`${packId} npc:sl-reeve`));
     },
   },
   {
