@@ -94,6 +94,7 @@ import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { endAtDawn } from './fakeDb/untilDawn.ts';
 import { weatherStepsIn } from './fakeDb/weatherSteps.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
+import { pickOwedIn } from './fakeDb/pickOwed.ts';
 import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 import { mayReadPackFile } from './fakeDb/packFiles.ts';
 
@@ -9157,6 +9158,7 @@ export function createFakeDb(): FakeWorld {
   // With `reversed_at_cast` (#2386) the cast's own line, and no other, keeps "way:reversed" as its reason.
   // mirrors: public.cast_spell from 20270102000130_magic_2386_log_cast_way.sql
   const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow, endAtDawn: (row) => endAtDawn(tables, row), together: inTowns.together });
+  const owedPicks = pickOwedIn({ tables, me, isMember: isMemberOf, repeated, log });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   const movedPoints = movePointsIn({
     actors: () => tables.actors,
@@ -9988,6 +9990,7 @@ export function createFakeDb(): FakeWorld {
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in books.functions) return books.functions[name as keyof typeof books.functions](args, readTag(headers));
+            if (name === 'pick_owed') return owedPicks.pick_owed(args, readTag(headers));
             if (name === 'copy_spell') return copies.copy_spell(args, readTag(headers));
             if (name === 'move_skill_points') return movedPoints.move_skill_points(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));

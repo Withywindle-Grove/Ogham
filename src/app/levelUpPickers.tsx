@@ -27,7 +27,7 @@ import type { LevelUpPicks, OfferedSpells } from './levelUpConfirm.ts';
 import { classRoll, growthRoll, type GrowthRoll } from './levelRolls.ts';
 import { levelLanguages } from './moreLanguages.ts';
 import { useLevelRollPicker } from './LevelRollPicker.tsx';
-import { spellListOwed, type SpellListOwed } from './SpellListPick.tsx';
+import { spellListOwed, type SpellListOwed } from './spellListOwed.ts';
 import { useTraitListPicker } from './traitListPicker.tsx';
 import { campaignChoices } from './weaponSetup.ts';
 
@@ -120,7 +120,7 @@ export function RollPicker({ title, plan, start, level, rules, onDone, onClose }
   return <PickerPopUp title={title} body={picker.body} hint={null} rules={rules} onDone={picker.done} onClose={onClose} />;
 }
 
-function TraitPicker({ title, rules, list, chosen, held, itemName, onDone, onClose }: { title?: string; rules?: ReactNode; list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
+export function TraitPicker({ title, rules, list, chosen, held, itemName, onDone, onClose }: { title?: string; rules?: ReactNode; list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
   const picker = useTraitListPicker({
     list,
     chosen,

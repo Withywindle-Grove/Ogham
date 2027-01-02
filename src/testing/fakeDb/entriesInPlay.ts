@@ -53,6 +53,13 @@ export function entryByOldId(tables: Record<string, Row[]>, campaign: unknown, k
   return entryByRef(settingInPlay(packs, live.map(asEntry), null).all, kind, id)?.packEntryId;
 }
 
+/** The campaign's setting in play, as the app reads it from every entry of its attached packs. */
+export function settingOfCampaign(tables: Record<string, Row[]>, campaign: unknown) {
+  const { links, packs, asEntry } = appView(tables, campaign);
+  const sent = tables.library_entries!.filter((e) => !e.removed && links.some((cp) => cp.pack_id === e.pack_id)).map(asEntry);
+  return settingInPlay(packs, sent, (tables.campaigns?.find((c) => c.id === campaign)?.settings ?? null) as Record<string, unknown> | null);
+}
+
 /** `anyPart`: leave the entry's part out of it. */
 export function entryInPlay(tables: Record<string, Row[]>, campaign: unknown, entry: Row, anyPart = false): boolean {
   const { links, packs, asEntry } = appView(tables, campaign);

@@ -205,7 +205,7 @@ export function LevelUpSheet({
         <SectionHeading level={3} id={`level-up-choices-${to}`}>
           Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
         </SectionHeading>
-        <ChoiceRows {...{ preview, made, picks, pickers, gm: listPick.gm }} onOpen={(c) => (waitsForList(c, pickers) ? listPick.tap() : setPicking(c))} />
+        <ChoiceRows {...{ preview, made, picks, pickers, mayPickList: listPick.may }} onOpen={(c) => (waitsForList(c, pickers) ? listPick.tap() : setPicking(c))} />
       </section>
     </div>
   );
