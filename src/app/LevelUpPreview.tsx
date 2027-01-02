@@ -33,9 +33,7 @@ import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/tra
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AverageStepper, EntryPanel } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { DiceWords } from '../ui/dice.tsx';
-import { ListRow, RowList } from '../ui/parts.tsx';
-import { Embers } from '../ui/Embers.tsx';
+import { RowList } from '../ui/parts.tsx';
 import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { SectionHeading } from '../ui/SectionHeading.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -50,7 +48,8 @@ import { whyNotUndone } from './undoWords.ts';
 import { useWornGear } from './EquipWarning.tsx';
 import { ChoicePicker, levelUpFor, offeredSpells, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
 import { useSpellListPick, type SpellListBy } from './SpellListPick.tsx';
-import { ChoiceRows, languagePicked, madeWords, ReadAbility, waitsForList, WhatChanges } from './levelUpPreviewParts.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
+import { AbilityRow, ChoiceRows, languagePicked, madeWords, ReadAbility, waitsForList, WhatChanges, type AbilityBook } from './levelUpPreviewParts.tsx';
 import './LevelUpPreview.css';
 
 export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
@@ -67,6 +66,7 @@ export function LevelUpSheet({
   pickers,
   initial,
   sourceOf,
+  bookOf,
   onRules,
   onKindred,
   onConfirm,
@@ -81,6 +81,8 @@ export function LevelUpSheet({
   initial?: LevelUpPicks;
   /** A source ("p. 20") as its pack and page ("Fen sample, p. 20"); null when it can't say. */
   sourceOf: (source: string | null) => string | null;
+  /** What an ability's tables and links are read with, by where the ability is from (#2021); left out, each link is its label. */
+  bookOf?: (from: PreviewAbility['from']) => AbilityBook;
   /** The open book beside the ✕, your class's level rules (lu-21): the class's entry; left out, no book. */
   onRules?: () => void;
   /** The open book beside the ✕ of a growth: the kindred's entry (#2569); left out, no book. */
@@ -162,44 +164,13 @@ export function LevelUpSheet({
     </div>
   );
 
-  const abilityRow = (a: PreviewAbility) => {
-    const usesWords = a.uses ? `${a.uses.count} of ${a.uses.count}${a.uses.per ? `, back each ${a.uses.per}` : ''}` : '';
-    const sub = a.sub || [usesWords, a.note].filter(Boolean).join('. ');
-    return (
-      <ListRow
-        key={a.key}
-        title={
-          <span>
-            {a.name} <span className="level-up__tag">{a.tag}</span>
-          </span>
-        }
-        // At the row's right where it fits, else on a line of its own under the words (#2514); each roll with its die.
-        value={a.change ? <DiceWords>{a.change}</DiceWords> : undefined}
-        sub={
-          a.uses && !a.sub ? (
-            <>
-              <Embers left={a.uses.count} spent={0} kind="plain" /> {sub}
-            </>
-          ) : (
-            sub
-          )
-        }
-        onOpen={() => setReading(a)}
-        openLabel={`${a.name}, ${a.tag.toLowerCase()}${a.change ? `, ${a.change}` : ''}`}
-        action="Read"
-        actionLabel={`Read ${a.name}`}
-        onAction={() => setReading(a)}
-      />
-    );
-  };
-
   const right = (
     <div className="level-up__col">
       <section className="level-up__group" aria-labelledby={`level-up-abilities-${to}`}>
         <SectionHeading level={3} id={`level-up-abilities-${to}`}>
           Abilities and traits
         </SectionHeading>
-        {preview.abilities.length > 0 ? <RowList tile>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
+        {preview.abilities.length > 0 ? <RowList tile>{preview.abilities.map((a) => <AbilityRow key={a.key} ability={a} onRead={setReading} />)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
       </section>
       <section className="level-up__group" aria-labelledby={`level-up-choices-${to}`}>
         <SectionHeading level={3} id={`level-up-choices-${to}`}>
@@ -237,7 +208,7 @@ export function LevelUpSheet({
         {blocked.sheet}
         {tip}
         {listPick.popUp}
-        {reading && <ReadAbility ability={reading} source={reading.from === 'garb' || reading.from === 'power' ? null : source} onClose={() => setReading(null)} />}
+        {reading && <ReadAbility ability={reading} source={reading.from === 'garb' || reading.from === 'power' ? null : source} book={bookOf?.(reading.from)} onClose={() => setReading(null)} />}
         {picking && (
           <ChoicePicker
             choice={picking}
@@ -305,6 +276,7 @@ export function LevelUpPreview({
   const toast = useToast();
   const { db, fieldDefs } = taking ?? {};
   const actorId = taking?.who.id;
+  const links = useLinkDetails(taking?.db as Db, taking?.who.campaignId ?? null);
   useEffect(() => {
     if (!db || !actorId) return;
     let current = true;
@@ -364,6 +336,7 @@ export function LevelUpPreview({
   const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
   const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
   const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
+  const bookOf = (from: PreviewAbility['from']): AbilityBook => ({ setting, links, packId: (from === 'race' ? entryByRef(setting.all, 'race', character.raceRef)?.packId : from === 'class' ? klassPack : null) ?? null });
   const entry = rules === 'class' ? classEntry(built.entryCtx, character.classRef) : rules ? raceEntry(built.entryCtx, character.raceRef) : null;
   const pickers = { ...built.pickers, traitHeld: heldTraits(steps, character.fields) };
   return (
@@ -375,6 +348,7 @@ export function LevelUpPreview({
         pickers={pickers}
         {...(earlier ? { initial: picksOfRecord(earlier, built.preview, offeredSpells(pickers)) } : {})}
         sourceOf={sourceOf}
+        bookOf={bookOf}
         listBy={taking?.listBy ?? null}
         {...(character.classRef ? { onRules: () => setRules('class') } : {})}
         {...(character.raceRef ? { onKindred: () => setRules('kindred') } : {})}

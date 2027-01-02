@@ -18,6 +18,8 @@
 // exactly what the sheet will. Pure.
 import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 import { rowAtLevel } from '../library/byLevel.ts';
+import type { RuleTextBlocks } from '../library/ruleText.ts';
+import { newWords, readWords } from './abilityWords.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
 import { abilityLevelsOf, challengeAt, hpGainOf, languageLevelsOf, traitListLevelsOf } from '../library/levelUpRules.ts';
 import { diceAverage } from './creationRules.ts';
@@ -89,8 +91,10 @@ export interface PreviewAbility {
   from: 'class' | 'race' | 'power' | 'garb';
   /** The garb's line under its name ("The Heron Mother’s tier 3 garb. Given free, into your pack"); '' for an ability. */
   sub: string;
-  /** The ability's own words (Read opens them). */
+  /** The ability's own words in plain text, for its row; '' for a note in blocks, which only Read sets out. */
   note: string;
+  /** What Read sets out (#2021): the note's blocks, or its plain words with their styles and links. Left out, the `note`. */
+  words?: RuleTextBlocks | string;
   /** Its uses at the new level, for the pips; null without. */
   uses: { count: number; per: string } | null;
   /** What changes, "6+ on 1d6 → 5+ on 1d6"; null for New. */
@@ -232,12 +236,6 @@ function tableChange(rows: unknown, from: number, to: number): string | null {
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-/** The new words an ability's own table writes for a level just reached (`byLevel[].note`, #2641); '' for none. */
-const newWords = (rows: unknown, from: number, to: number): string => {
-  const row = rowAtLevel(rows, to);
-  return row && row.level > from ? text(row.note) : '';
-};
-
 function abilitiesFrom(list: unknown, from: 'class' | 'race' | 'power', input: LevelUpPreviewInput): PreviewAbility[] {
   return records(list).flatMap((a, i): PreviewAbility[] => {
     const name = text(a.name);
@@ -245,7 +243,7 @@ function abilitiesFrom(list: unknown, from: 'class' | 'race' | 'power', input: L
     const levels = abilityLevelsOf(a);
     const note = text(a.note) || text(a.notes) || text(a.blurb);
     const uses = usesAt(a, input.to);
-    const base = { key: `${from}:${i}:${name}`, name, from, sub: '', note, uses };
+    const base = { key: `${from}:${i}:${name}`, name, from, sub: '', note, words: readWords(a), uses };
     if (levels.fromLevel === input.to && input.to > 1) return [{ ...base, tag: 'New' as const, change: null }];
     if ((levels.fromLevel ?? 1) > input.from) return [];
     if (!levels.changesAt.some((l) => l > input.from && l <= input.to)) return [];
@@ -254,7 +252,7 @@ function abilitiesFrom(list: unknown, from: 'class' | 'race' | 'power', input: L
     const change = [usesChange, tableChange(a.byLevel, input.from, input.to)].filter(Boolean).join(', ');
     const words = newWords(a.byLevel, input.from, input.to);
     // A use that begins says its count in the change (124-4a): no row of uses beside it.
-    return change || words ? [{ ...base, ...(was ? {} : { uses: null }), tag: 'Changed' as const, change: change || null, ...(words ? { note: words } : {}) }] : [];
+    return change || words ? [{ ...base, ...(was ? {} : { uses: null }), tag: 'Changed' as const, change: change || null, ...(words ? { note: text(words), words } : {}) }] : [];
   });
 }
 
