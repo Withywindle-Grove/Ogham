@@ -27,6 +27,7 @@ import { useTraitListPicker } from './traitListPicker.tsx';
 export function TraitListStep({
   list,
   chosen,
+  keeps,
   why,
   roll = null,
   help,
@@ -44,6 +45,8 @@ export function TraitListStep({
   list: TraitList;
   /** The picks so far (one on a list rolled once; up to its `rolls`, pf-16). */
   chosen: readonly TraitPick[];
+  /** Approved: a pick switched off since stays (`useTraitListPicker`). */
+  keeps?: boolean;
   why: string;
   /** The step's Roll row words (traitLines; retest 4 S1), with the list's die; null for a list that is picked. */
   roll?: string | null;
@@ -74,7 +77,7 @@ export function TraitListStep({
    */
   tables?: Parameters<typeof tablesOf>[0];
 }) {
-  const picker = useTraitListPicker({ list, chosen, itemName, rollPlan, powerSpell, rolled, onPicks, onDone: onSave, onLater, tables });
+  const picker = useTraitListPicker({ list, chosen, keeps, itemName, rollPlan, powerSpell, rolled, onPicks, onDone: onSave, onLater, tables });
   return (
     <CreationStep
       title={list.name}
@@ -82,7 +85,7 @@ export function TraitListStep({
       why={why}
       roll={roll ? <RollRow die={dieOf(list.die)}>{roll}</RollRow> : undefined}
       help={help}
-      helpChoices={list.entries.map((e) => ({ name: e.name, blurb: e.blurb }))}
+      helpChoices={list.entries.filter((e) => !e.off).map((e) => ({ name: e.name, blurb: e.blurb }))}
       onBack={onBack}
       decideLater={picker.later ? { onPick: picker.later } : undefined}
       hint={picker.hint}

@@ -15,6 +15,7 @@ import { nameLevels } from '../inventory/burdenWords.ts';
 import { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPacks.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { isAllowedKey, partKey, pickKey } from './campaignAllowed.ts';
+import { withTalentsMarked } from './switchedOff.ts';
 import { fieldsFor, fieldsOff, optionGate, withAbilitiesInPlay, type FieldFor } from './optionGate.ts';
 import { rulesInPlay } from './rulesSetRead.ts';
 import { applyPatches, patchesInPlay, readPatches, type Patch } from './patches.ts';
@@ -239,7 +240,8 @@ export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], sett
     return data === entry.data ? entry : { ...entry, data };
   };
   const inFull = withClassReach(withRaceOptions(gated, choices, withOptionalAbilities));
-  const resolved = withAbilitiesInPlay(inFull, choices).map(titled);
+  // An entry of a trait list that an optional rule switches off stays, marked, so its list says why (#2817).
+  const resolved = withTalentsMarked(withAbilitiesInPlay(inFull, choices), choices, stacked).map(titled);
   // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own.
   const won = new Map(resolved.map((e) => [ownKey(e), e]));
   const ownEntries = entries.map((e) => won.get(ownKey(e)) ?? titled(inPlayOf({ ...e, alsoIn: [], preferred: false })));

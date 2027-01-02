@@ -67,6 +67,7 @@ import { useFieldsFromPacks } from './packFields.ts';
 import { settledChoices, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { printedSheetOf } from './printedCharacter.ts';
 import { PrintSheet } from './PrintSheet.tsx';
+import { switchedOffPick } from './switchedOffPick.ts';
 import { traitListsOf } from '../modules/characters/traitLists.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { pickedSpellListName, reviewDetails } from './reviewDetails.ts';
@@ -1480,6 +1481,9 @@ function ApprovalRow({
     if (!fieldsLoaded || !setting) return refuse(STILL_LOADING);
     // A character that somehow arrived without the patron its class needs is not approved (the lead's ruling, 2026-11-11).
     if (patronNeededIn(setting?.all ?? [], character.classRef, character.creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []))) return refuse(patronFirstForGm(character.name, entryByRef(setting?.all, 'class', character.classRef)?.name ?? '', patronSaidFor(setting.all, character.classRef, setting.rulesSets)));
+    // Nor one with a talent that an optional rule has switched off since it was picked (#2817; sot-6).
+    const talent = switchedOffPick(setting, fieldDefs, character);
+    if (talent) return refuse(`${talent} Send it back to change it.`);
     const button = tappedButton();
     setBusy(true);
     const result = await runCommand(registry, db, user, reviewCharacter, {

@@ -50,6 +50,14 @@ describe('option gates on several choices (of-12)', () => {
     expect(optionGateNotes([sparks, wild, lance], true)).toEqual([]);
   });
 
+  // Purpose: #2817: an entry of a trait list may carry an option of its own; an unknown choice or a wrong shape is noted.
+  it("a trait-list entry's own option is checked", () => {
+    const list = (option) => ({ kind: 'traitList', packEntryId: 'lamp-tricks', data: { entries: [{ id: 'long-wick' }, { id: 'blade-oath', option }] } });
+    expect(optionGateNotes([sparks, list('sparks=none')])).toEqual([]);
+    expect(optionGateNotes([sparks, list('sparks=lots')])).toEqual([`traitLists: "lamp-tricks": entry "blade-oath": option names choice "lots", which isn't one of option "sparks"'s choices (none, common, rare).`]);
+    expect(optionGateNotes([sparks, list(7)])).toEqual(['traitLists: "lamp-tricks": entry "blade-oath": option should be "<option>=<choice>" or a list of them (any of them, 07 of-12).']);
+  });
+
   // Purpose: a rules set's byOption keys in any section are checked; a race's are left to its own checker.
   it("rules sets' sections are checked; races are not double-noted", () => {
     const rules = { kind: 'rulesSet', packEntryId: 'fen-rules', data: { light: { byOption: { 'sparks=lots': {} } } } };

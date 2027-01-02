@@ -67,7 +67,8 @@ import { NO_PICKS, bookOf, cleanPicks, firstSpellsPlan, firstSpellsProblem, pick
 import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, picksToKeep, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, rolledAgain, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { switchedOffPick } from './switchedOffPick.ts';
+import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, offPickProblem, overPicked, picksOwed, picksToKeep, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, rolledAgain, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { gearOf } from './gearOf.ts';
 import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
@@ -1370,8 +1371,10 @@ function CreateCharacterSteps({
           lines: [{ ...(manyLine ?? (value ? listedLine('', trait.field, value, shownValue) : { text: shownValue })), why: nothingLeftToPick(trait.id, lists, traits, values) ? undefined : putOff(trait.id) }, ...(roll ? [{ text: roll.text, strong: roll.strong }] : [])],
           onChange: open(trait.id),
         });
-        const left = askedList.rolls - made.length;
-        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
+        const left = picksOwed(askedList, made);
+        // Switched off since it was picked (#2817; sot-6): held as a patron no longer open is, put off or not.
+        checks.push({ step, problem: offPickProblem(trait.list, picks) });
+        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value && left > 0 ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
       } else if (step === 'details' && kindredNow) {
         // Details (cs-1): optional, so never a check; what's filled in, or that it was left blank.
         const lines = detailLines(detailsOf(c.fields), kindredTablesNow, physicalOf(kindredNow), kindredNow.name);
@@ -1904,10 +1907,12 @@ function CreateCharacterSteps({
                   const saved = traitPicksOf(trait, fieldInputs[trait.field.key]);
                   const unchanged = traitUnchanged(trait, saved, picks, later.creation, rolled);
                   if (unchanged && toFinishOf(later.creation).includes(trait.id)) return advance(later.creation);
-                  if (laterKeepsPicks(trait.list, picks) && !unchanged && !(await savePicks(picks, rolled))) return;
+                  // One switched off since is taken off, so putting the list off never keeps it (#2817; sot-6).
+                  const keeps = laterKeepsPicks(trait.list, picks) || !!offPickProblem(trait.list, saved);
+                  if (keeps && !unchanged && !(await savePicks(picks, rolled))) return;
                   const done = await saveToFinish(db, user, later.character, trait.id, true);
                   if (!done.ok) return stepFailed(done.message);
-                  advance(done.creation, unchanged || laterKeepsPicks(trait.list, picks));
+                  advance(done.creation, unchanged || keeps);
                 }
           }
         />
@@ -3402,6 +3407,9 @@ function CharacterReview({
     if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
+    // Nor a talent an optional rule has switched off since (#2817; sot-6).
+    const talentHeld = switchedOffPick(setting, fieldDefs, { ...character, fields: fields.values });
+    if (talentHeld) return refuse(talentHeld, button);
     setBusy(true);
     // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
     const owed = setting ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;

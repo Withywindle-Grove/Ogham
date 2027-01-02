@@ -8,6 +8,7 @@
 import type { FieldDefinition, TraitLookup } from './fields.ts';
 import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import { layoutKeys, optionSpecOn as sharedSpecOn, specText } from '../library/optionGate.ts';
+import { offWhy, switchedOffOf, type SwitchedOff } from '../library/switchedOff.ts';
 import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
@@ -81,6 +82,8 @@ export interface TraitEntry {
   choose?: TraitChoose;
   /** May be taken again on a `distinct` list (07 `repeats`, #2675); absent without. */
   repeats?: true;
+  /** The optional rule that switches it off now (07 `entries[].option`, #2817): it stays in the list and says why; absent while it may be picked. */
+  off?: SwitchedOff;
 }
 
 /** A pick's second choice (07 `entries[].choose`): what it is called ("Kind of foe"), typed by the player, or picked from `options`. */
@@ -240,6 +243,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
         const xpBonus = whole(raw.xpBonus);
         const loyalty = whole(raw.retainerLoyaltyBonus);
         const choose = chooseOf(raw.choose, entries, weaponTypes);
+        const off = switchedOffOf(raw.switchedOff);
         return [
           {
             id,
@@ -252,6 +256,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
             items,
             ...(money > 0 ? { money } : {}),
             ...(raw.instruction === true ? { again: true as const } : {}),
+            ...(off ? { off } : {}),
             ...(typeof raw.money === 'string' && text(raw.money) ? { moneyDice: text(raw.money) } : {}),
             ...(spellRoll ? { spellRoll } : {}),
             ...(abilities.length > 0 ? { abilities } : {}),
@@ -633,12 +638,13 @@ export function traitPicksOf(step: TraitStep, saved: unknown): TraitPick[] {
  * rolls a spell or lacks its second choice (#2107), which the card would still ask for.
  */
 export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): boolean {
-  if (!lists.some((l) => l.id === id && l.levels)) return false;
   const step = steps.find((s) => s.id === id);
+  const picks = step ? traitPicksOf(step, values[step.field.key]) : [];
+  // A list with no set levels asks for its picks all the same, but for one whose talents are all switched off (sot-8).
+  if (!lists.some((l) => l.id === id && l.levels) && !(step && leftToTake(step.list, picks) === 0)) return false;
   if (!step) return true;
-  const picks = traitPicksOf(step, values[step.field.key]);
   const { list, made } = rolledAgain(step.list, picks);
-  return made.length >= list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+  return picksOwed(list, made) === 0 && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
 }
 
 /**
@@ -653,7 +659,7 @@ export function traitPicksDue(steps: readonly TraitStep[], values: Readonly<Reco
     const picks = traitPicksOf(step, values[field.key]);
     // A row that asks for two rolls (#2571) counts as those two while they are put off.
     const asked = rolledAgain(list, picks);
-    const count = Math.max(0, asked.list.rolls - asked.made.length);
+    const count = picksOwed(asked.list, asked.made);
     return count > 0 || picks.some((p) => choiceMissing(list, p)) ? [{ id, name: list.name, count }] : [];
   });
 }
@@ -742,14 +748,44 @@ const countWords = (picked: number, of: number) => `${picked} of ${of} picked`;
 export const onceOnly = (list: TraitList, entryId: string): boolean => list.distinct && !list.entries.find((e) => e.id === entryId)?.repeats;
 
 /**
+ * How many more results the list can still give a character who has these picks: no limit, but where an optional rule
+ * switches an entry off (#2817); then the entries still on, each once on a `distinct` list.
+ */
+export function leftToTake(list: TraitList, has: readonly TraitPick[]): number {
+  if (!list.entries.some((e) => e.off)) return Infinity;
+  const on = list.entries.filter((e) => !e.off && !e.again);
+  return on.some((e) => !onceOnly(list, e.id)) ? Infinity : on.filter((e) => takesOf(has, e.id) === 0).length;
+}
+
+/** The picks still to make: those the list asks for, never more than it can still give (sot-8). `held`: an earlier level's. */
+export const picksOwed = (list: TraitList, made: readonly TraitPick[], held: readonly TraitPick[] = []): number =>
+  Math.max(0, Math.min(list.rolls - made.length, leftToTake(list, [...held, ...made])));
+
+/** The picks less those an optional rule has switched off since (sot-6): creation asks for others in their place. */
+export const picksStillOn = (list: TraitList, picks: readonly TraitPick[]): TraitPick[] => picks.filter((p) => !('entryId' in p && list.entries.find((e) => e.id === p.entryId)?.off));
+
+/**
+ * What holds a character not yet approved whose pick was switched off since (sot-6), as a patron no longer open does:
+ * why, and what to do. Null when every pick may still be made.
+ */
+export function offPickProblem(list: TraitList, picks: readonly TraitPick[]): string | null {
+  const still = picksStillOn(list, picks);
+  const gone = picks.find((p) => !still.includes(p));
+  const entry = gone && 'entryId' in gone ? list.entries.find((e) => e.id === gone.entryId) : undefined;
+  return entry?.off ? `${offWhy(entry.off, entry.name)} ${picksOwed(list, still) > 0 ? 'Pick another.' : 'Take it off.'}` : null;
+}
+
+/**
  * A tap on an entry's ✓ (pf-16). Rolled once: picks it, or unpicks it (as before). Rolled N times: an entry not yet
  * picked is added while there's room ("2 of 2 picked: take one off to pick another." when not); one already picked is taken again
  * while there's room, unless the list is `distinct` ("Already yours: roll again." on a list with a die, "pick another."
  * without; the entry's pop-up unpicks it), and with no room left, the tap takes one take of it off. An entry `held` from
- * an earlier level counts as taken (#2675).
+ * an earlier level counts as taken (#2675). One an optional rule switches off is refused, and a tap takes one off (#2817).
  */
 export function tapTraitPick(list: TraitList, picks: readonly TraitPick[], entryId: string, held: readonly TraitPick[] = []): { picks: TraitPick[] } | { problem: string } {
   const taken = takesOf(picks, entryId);
+  const entry = list.entries.find((e) => e.id === entryId);
+  if (entry?.off) return taken > 0 ? { picks: withoutTake(picks, entryId) } : { problem: offWhy(entry.off, entry.name) };
   const again = { problem: `Already yours: ${list.die ? 'roll again' : 'pick another'}.` };
   if (taken === 0 && takesOf(held, entryId) > 0 && onceOnly(list, entryId)) return again;
   if (list.rolls <= 1) return { picks: taken > 0 ? [] : [{ entryId }] };
@@ -774,6 +810,8 @@ export function addTraitOther(list: TraitList, picks: readonly TraitPick[], othe
   const mine = list.rolls <= 1 ? held : [...held, ...picks];
   // Read as the field will read it back: an entry's id, or its name with a choice, is that entry.
   const named = entryPickOf(list, other.trim());
+  const closed = list.entries.find((e) => e.id === named?.entryId);
+  if (closed?.off) return { problem: offWhy(closed.off, closed.name) };
   const same = (p: TraitPick) =>
     'other' in p ? list.distinct && p.other.toLowerCase() === other.toLowerCase() : p.entryId === named?.entryId && (onceOnly(list, p.entryId) || (!!named.choice && isChoice(p, named.choice)));
   if (mine.some(same)) return { problem: `${other} is already yours.` };
@@ -832,11 +870,12 @@ export function traitCountLine(list: TraitList, picks: readonly TraitPick[]): st
   return list.rolls > 1 ? countWords(picks.length, list.rolls) : null;
 }
 
-/** Next's check: what's still to pick ("Pick 1 more, or Decide later."), or null when it may go on. */
-export function traitPicksProblem(list: TraitList, picks: readonly TraitPick[], later: boolean): string | null {
-  if (list.rolls <= 1) return picks.length > 0 ? null : later ? 'Pick one, or Decide later.' : 'Pick one to go on.';
-  const left = list.rolls - picks.length;
-  return left > 0 ? `Pick ${left} more${later ? ', or Decide later' : ' to go on'}.` : null;
+/** Next's check: what's still to pick ("Pick 1 more, or Decide later."), or null when it may go on. `held`: an earlier level's picks. */
+export function traitPicksProblem(list: TraitList, picks: readonly TraitPick[], later: boolean, held: readonly TraitPick[] = []): string | null {
+  const left = picksOwed(list, picks, held);
+  if (left === 0) return null;
+  if (list.rolls <= 1) return later ? 'Pick one, or Decide later.' : 'Pick one to go on.';
+  return `Pick ${left} more${later ? ', or Decide later' : ' to go on'}.`;
 }
 
 /** A pick's name as the step shows it. */

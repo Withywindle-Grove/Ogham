@@ -1,0 +1,2 @@
+- 2027-01-02 — [packs] An entry of a trait list may carry `option` (#2817, G-371); switched off, it stays in the list, marked as the setting is read, and keeps what it gives a character who has it — the book's list stays whole, and a homebrew copy of the list keeps the field and never the mark.
+- 2027-01-02 — [ui] The GM's Approve, as well as Send to the GM, holds a character with a talent switched off since it was picked (sot-6, #2817) — a patron no longer open is held in both places, and the ruling says to handle it the same way.
