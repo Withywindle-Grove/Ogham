@@ -21,6 +21,9 @@ const DEFAULT_FILES = ['05-features.md', '06-screens-and-design.md'].map((name) 
 /** Longer than any run of = or < a doc line holds, so a marker is never mistaken for text. */
 const MARKER = 17;
 
+/** How much of git's output is read. Node's default is 1 MiB, and docs/06 is longer (#2861). */
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
 /** What names a row: a table row's first cell ("| Lantern |"), any other line itself. */
 const keyOf = (line) => {
   const cell = /^\|([^|]*)\|/.exec(line);
@@ -141,8 +144,9 @@ export function resolveMerged(text) {
 
 /** Runs git in the current folder; its output, or a thrown error naming the command. */
 function git(args, encoding = 'utf8') {
-  const r = spawnSync('git', args, { encoding });
-  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${String(r.stderr).trim()}`);
+  const r = spawnSync('git', args, { encoding, maxBuffer: MAX_OUTPUT });
+  // A git that could not run, or was stopped at the limit, says nothing on stderr: Node's own error says why.
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.error?.message ?? String(r.stderr).trim()}`);
   return r.stdout;
 }
 
@@ -155,10 +159,10 @@ export function mergeFile(path) {
     writeFileSync(ours, stage(2));
     writeFileSync(base, stage(1));
     writeFileSync(theirs, stage(3));
-    const merged = spawnSync('git', ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, ours, base, theirs], { encoding: 'utf8' });
+    const merged = spawnSync('git', ['merge-file', '-p', '--diff3', `--marker-size=${MARKER}`, ours, base, theirs], { encoding: 'utf8', maxBuffer: MAX_OUTPUT });
     // Its status is the number of conflicts, capped at 127; an error is 255 (or null when killed): nothing is written.
     if (merged.status === null || merged.status > 127 || typeof merged.stdout !== 'string') {
-      throw new Error(`git merge-file failed on ${path}: ${String(merged.stderr ?? '').trim()}`);
+      throw new Error(`git merge-file failed on ${path}: ${merged.error?.message ?? String(merged.stderr ?? '').trim()}`);
     }
     const got = resolveMerged(merged.stdout);
     if (got.conflict) {
