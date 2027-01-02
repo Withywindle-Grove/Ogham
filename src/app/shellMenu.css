@@ -1,4 +1,4 @@
-/* The phone's drawer (final drafts A11, slice E; mockup creation/17): groups under small headings, 48 px rows with
+/* The phone's drawer (final drafts A11, slice E; mockup creation/17): groups under red section headings, 48 px rows with
    their symbols (the ⋯'s own items), the person at the foot. The drawer itself is the Dialog's Drawer variant. */
 
 .nav-drawer {
@@ -6,6 +6,8 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  --menu-text: var(--text-weather-line);
+  --menu-sub: var(--text-16);
 }
 
 .nav-drawer p {
@@ -16,15 +18,13 @@
   padding-block-end: var(--space-2);
 }
 
-/* The open tab's row in Sections reads bold (mpd-2; frames 89-D2, 89-D6); the other groups' current rows do not. */
-.nav-drawer__group--sections .more-menu__item--current {
-  font-weight: var(--weight-bold);
-}
-
 .nav-drawer__heading {
   padding: var(--space-3) var(--space-2) var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-14);
+}
+
+/* The shared Section heading, its space given by the line above. */
+.nav-drawer__heading > .section-heading {
+  margin: 0;
 }
 
 /* The person, at the foot: below the groups, a rule above. */
@@ -42,7 +42,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding-block: var(--space-2); /* its rows and lines start where the rows above do (#2527) */
 }
 
 .nav-drawer__settings > .more-menu__section + .more-menu__section {
