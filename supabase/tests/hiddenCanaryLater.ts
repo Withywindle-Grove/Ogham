@@ -942,5 +942,5 @@ export async function keepLaterSecrets({ world, registry, userOf, did, as, sweep
   await gm(stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight: { doors: [0, 1], rooms: [] } });
   run.deepGridId = await keepDeepSecrets(world, packId, gm);
   await sweepHere('the lower floor');
-  for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ doors: [], looks: [] });
+  for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ looks: [] });
 }

@@ -32,6 +32,7 @@ import {
   type GridWall,
 } from '../../src/modules/expedition/dungeonMaps.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
+import { sendDoors } from '../../src/modules/expedition/levelDoors.ts';
 import { shareMap } from '../../src/modules/expedition/placeMap.ts';
 import { addPiece, loadGroupPlaces, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
@@ -101,6 +102,8 @@ async function freshTable() {
 type Table = Awaited<ReturnType<typeof freshTable>>;
 
 const keepGrid = (t: Table) => ok(as(world.gm, addLevelGrid, { campaignId: t.campaignId, placeId: t.placeId, assetId: t.map, width: 10, height: 8, feet: 5, pixels: 70, walls: WALLS, doors: DOORS }));
+/** The GM's device has looked at the doors of a level of no pack: no way to tie. Players are sent its doors from then on. */
+const sendNoWays = (t: Table, gridId: string) => ok(as(world.gm, sendDoors, { campaignId: t.campaignId, gridId, ties: [], ways: {} }));
 const madeEvent = async (table: string, id: string) =>
   must(await world.admin.from('events').select('id').eq('target_table', table).eq('target_id', id).is('before', null).is('reverts_event_id', null).single()).id as string;
 const changeEvent = async (table: string, id: string) =>
@@ -237,6 +240,7 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     // more piece of wall, with a wall's own fields, not a gap (#1791, hard rule 5).
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
+    await sendNoWays(t, grid);
     await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: grid, at: [1, 1] as const }));
     await ok(as(world.gm, stepParty, { campaignId: t.campaignId, group: 1, gridId: grid, path: [[2, 1], [3, 1]] as const, explored: [[2, 0]] as const }));
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '9. The Bone Larder', squares: [[9, 7], [8, 7]] as const }));
@@ -245,7 +249,7 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
       expect(read.squares).toEqual([[2, 0], [1, 1], [2, 1], [3, 1], [8, 7], [9, 7]]);
       expect(read.walls.map((w) => w.squares)).toEqual([[[1, 0], [1, 1]], [[2, 0], [2, 1]], [[9, 7]]]);
       for (const w of read.walls) expect(Object.keys(w).sort()).toEqual(['line', 'squares']);
-      expect(read.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]]]);
+      expect(read.looks.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]]]);
       expect(JSON.stringify(read)).not.toMatch(/secret|\[6,6\]|\[5,5\]/);
       expect(read.markers).toEqual([{ group: 1, at: [3, 1] }]);
       expect(read.viewAssetId).toBeNull();
@@ -272,13 +276,14 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     // all of the level (#1791, hard rule 5): the three walls, and a fourth where the secret door is.
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
+    await sendNoWays(t, grid);
     const all = Array.from({ length: 80 }, (_, i) => [i % 10, Math.floor(i / 10)] as const);
     const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'The Reed Stair', squares: all }));
     expect((await as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'Again', squares: all })).ok).toBe(false);
     const whole = (await loadLevelForPlayers(asDb(world.playerA), grid))!;
     expect(whole.squares).toHaveLength(80);
     expect(whole.walls).toHaveLength(4);
-    expect(whole.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]], [[5, 5]]]);
+    expect(whole.looks.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]], [[5, 5]]]);
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
     expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toBeNull();
     await undo(world.gm, t.campaignId, await changeEvent('grid_reveals', shown.id));

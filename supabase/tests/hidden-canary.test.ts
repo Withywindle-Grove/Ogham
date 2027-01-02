@@ -1635,7 +1635,6 @@ describe('the hidden-values canary (#1496)', () => {
     // so shut, with no state; and no room's number, of the two entered no more than of the cistern (#2045).
     for (const person of [world.playerA, world.playerB]) {
       const seen = await loadLevelForPlayers(asDb(person), sceneRun.gridId);
-      expect(seen?.doors.map((door) => door.line)).toEqual([STORE_DOOR.line]);
       expect(seen?.looks).toEqual([{ line: STORE_DOOR.line, squares: STORE_DOOR.squares, open: false }]);
       expect((must(await person.db.rpc('level_for_players', { grid: sceneRun.gridId })) as { rooms: unknown }).rooms).toEqual([]);
     }

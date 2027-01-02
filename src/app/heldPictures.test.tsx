@@ -251,7 +251,7 @@ describe('a picture held back is made from the place page (#1910)', () => {
     const level = await playersLevel(t);
     // A copy of its own, never the old one under its old name (#1925).
     expect(copy().id).not.toBe('copy');
-    expect(level).toMatchObject({ viewAssetId: copy().id, held: false, doors: [], looks: [] });
+    expect(level).toMatchObject({ viewAssetId: copy().id, held: false, looks: [] });
     expect(sorted(level.squares)).toEqual(EXPLORED);
     // Once, and the GM reads no word of it: one of the big map's lines here would tell nobody anything to do.
     await settle();

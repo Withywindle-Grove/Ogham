@@ -135,9 +135,9 @@ export const scenarios: Scenario[] = [
       expect(walked.markers, ctx.side).toEqual([{ group: 1, at: [5, 0] }]);
       expect(walked.viewAssetId, ctx.side).toBeNull();
       // A level with a hidden way holds every door back until the GM's device has sent which door is which way.
-      expect(walked.doors, `doors not sent yet (${ctx.side})`).toEqual([]);
+      expect(walked.looks,`doors not sent yet (${ctx.side})`).toEqual([]);
       await sendTies(ctx, t);
-      expect(linesOf((await level(ctx, id)).doors), `the plain door alone (${ctx.side})`).toEqual(linesOf([STORE_DOOR]));
+      expect(linesOf((await level(ctx, id)).looks), `the plain door alone (${ctx.side})`).toEqual(linesOf([STORE_DOOR]));
       await ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: 'The cistern', shown: true });
       expect(linesOf((await level(ctx, id)).looks), `found (${ctx.side})`).toEqual(linesOf([STORE_DOOR, CISTERN_DOOR]));
       await ctx.as('gm', revealGrid, { campaignId: t.campaign.id, gridId: id, label: 'Cistern', squares: [[8, 1]] });

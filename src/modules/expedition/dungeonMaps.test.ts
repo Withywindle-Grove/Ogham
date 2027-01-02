@@ -148,14 +148,14 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
 
 describe("the players' read of a level (DM6)", () => {
   it('reads the stored answer, and nothing from a missing one', () => {
-    // Purpose: the app reads exactly what level_for_players sends: squares, walls, doors (closed unless it says
-    // open), markers, the players' view, whether it is a found map and when new ground was last seen; null when the
+    // Purpose: the app reads exactly what level_for_players sends: squares, walls, doors as last seen (shut unless it
+    // says open), markers, the players' view, whether it is a found map and when new ground was last seen; null when the
     // reader doesn't know the level.
     const read = readPlayersLevel({
       grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: 'asset-view', found: true, fresh: '2026-12-23T10:00:00+00:00',
       squares: [[1, 1], [2, 1], 'nonsense'],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
-      doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]] }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
+      looks: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]] }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], open: true }],
       markers: [{ group: 1, col: 2, row: 1 }],
     });
     expect(read).toEqual({
@@ -164,22 +164,21 @@ describe("the players' read of a level (DM6)", () => {
       fresh: '2026-12-23T10:00:00+00:00',
       squares: [[1, 1], [2, 1]],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
-      doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], closed: true }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
+      looks: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], open: false }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], open: true }],
       markers: [{ group: 1, at: [2, 1] }],
-      looks: [],
     });
     expect(readPlayersLevel(null)).toBeNull();
   });
 
   it('reads a copy held back after a take-back as no copy, held', () => {
     // Purpose: HO-1: while the database holds the copy back, the read gives no copy and says it is held.
-    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: true, squares: [], walls: [], doors: [], markers: [] });
+    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: true, squares: [], walls: [], looks: [], markers: [] });
     expect([read?.viewAssetId, read?.held]).toEqual([null, true]);
   });
 
   it('reads an answer that says nothing of a found map as not found, with no time', () => {
     // Purpose: #1816: an app newer than its database still darkens what the squares leave out.
-    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: false, squares: [], walls: [], doors: [], markers: [] });
+    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: false, squares: [], walls: [], looks: [], markers: [] });
     expect([read?.found, read?.fresh]).toEqual([false, null]);
   });
 });

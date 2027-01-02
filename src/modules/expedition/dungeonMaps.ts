@@ -348,8 +348,6 @@ export interface PlayersLevel {
   fresh: string | null;
   squares: Square[];
   walls: GridWall[];
-  /** The doors as the map file has them; none that players may not know of. */
-  doors: { line: [number, number][]; squares: Square[]; closed: boolean }[];
   /** The doors as the reader's groups last saw them, open or shut, a found secret one included (pts-24, pts-34; #1791);
    *  none until the GM's device has sent the level's doors (map.sendDoors). */
   looks: { line: [number, number][]; squares: Square[]; open: boolean }[];
@@ -380,7 +378,6 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     fresh: typeof data.fresh === 'string' ? data.fresh : null,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
-    doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),
     looks: pieces(data.looks).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), open: d.open === true })),
     markers: pieces(data.markers).map((m) => ({ group: Number(m.group), at: [Number(m.col), Number(m.row)] as const })),
   };

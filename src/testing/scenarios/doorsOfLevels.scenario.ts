@@ -52,7 +52,7 @@ export const scenarios: Scenario[] = [
       const campaignId = t.campaign.id;
       const levels = await toSend(ctx, t);
       expect(levels, ctx.side).toHaveLength(2);
-      const doors = async () => linesOf((await level(ctx, t.groundGrid)).doors);
+      const doors = async () => linesOf((await level(ctx, t.groundGrid)).looks);
       expect(await doors(), `before (${ctx.side})`).toEqual([]);
       // The cellar's names a door that its map does not have.
       const wrong = levels.map((l) => (l.gridId === t.cellarGrid ? { ...l, ties: [{ door: 7, route: 'gt-store-way', hidden: false }] } : l));

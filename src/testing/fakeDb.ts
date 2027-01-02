@@ -6714,11 +6714,11 @@ export function createFakeDb(): FakeWorld {
       error: null,
     }),
     // Like public.level_for_players (DM-C): a level as players see it, or null when the reader doesn't know it: the
-    // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
+    // explored (the reader's groups') and revealed squares, the walls and doors (`looks`) touching one,
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); one that the app draws neither, nor that it was found (#1863); `fresh`:
     // when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20270102002180_maps_1865_drawn_before_sent.sql
+    // mirrors: public.level_for_players from 20270102002400_scene_2166_no_doors_field.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
