@@ -1,0 +1,3 @@
+- 2027-01-02 — [ui] While setting rules are added mid-campaign, a rule whose pack gives no page says the setting rules' name in the page's place (#444) — without it a changed rule's line starts with a comma; the supplement rows already do so.
+- 2027-01-02 — [ui] The old list's "Locked" mark and its "Change it" and "Keep" question are gone with the list (#444) — it was drawn only while setting rules are added, where every rule is open, so no person could reach them.
+- 2027-01-02 — [ui] #445 is closed with no new code (#445) — the standard look (#2509) already sets "Run by hand" and its words as two lines up to 699 px, and the step that adds setting rules now stands on the same tile; the one line on a tablet is the newer approved picture, so it wins over frame 60-3.

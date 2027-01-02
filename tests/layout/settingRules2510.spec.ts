@@ -219,9 +219,11 @@ for (const size of SIZES) {
         await openRules(page, '&la1133cA=load');
         await page.getByRole('button', { name: 'From your library', exact: true }).click();
         await page.getByRole('button', { name: 'Add The Reed Almanac to this campaign' }).click();
-        await page.getByRole('button', { name: /^Carrying/ }).click();
-        await expect(page.getByText('How the reed folk reckon a burden.')).toBeVisible();
+        await expect(page.getByRole('group', { name: 'Choose Carrying' }).getByRole('button')).toHaveCount(2);
         await check(page, 'choose-two-ways');
+        // What the rule does waits behind its ⓘ, as in Rules for this campaign (#444).
+        await page.getByRole('button', { name: 'About Carrying' }).click();
+        await expect(page.getByRole('dialog', { name: 'Carrying' }).getByText('How the reed folk reckon a burden.')).toBeVisible();
         await openRules(page, '&la1133cA=options');
         await page.getByRole('button', { name: 'From your library', exact: true }).click();
         await page.getByRole('button', { name: 'Add The Reed Almanac to this campaign' }).click();

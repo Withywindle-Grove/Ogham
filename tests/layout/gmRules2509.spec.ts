@@ -198,6 +198,8 @@ for (const size of SIZES) {
         }
         await screenOf(page).getByRole('switch', { name: 'Parties', exact: true }).click();
         await expect(screenOf(page).locator('.quiet-saved')).toHaveText('Saved');
+        // The default as the toggle shows it, not "Yes" (#443; mockup december/60, frame 60-1).
+        await expect(page.locator('.campaign-rules__rule--toggle').filter({ hasText: 'Parties' })).toContainText('Changed. Default: on');
         await check(page, 'saved');
       });
 

@@ -26,12 +26,14 @@ const isYesNo = (r: CampaignRule) => r.choices.length === 2 && r.choices.every((
 /** A rule in the standard look (#2509): a yes or no is one line with its toggle, any other rule its name over its rows. */
 export function TileRule({ rule: r, onChange }: { rule: CampaignRule; onChange: (ruleId: string, value: string) => void }) {
   const byDefault = r.choices.find((c) => c.value === r.defaultValue);
+  // A toggle has no Yes or No on the screen, so its default reads "on" or "off" (#443; 60-1).
+  const defaultWords = isYesNo(r) ? (r.defaultValue === 'yes' ? 'on' : 'off') : (byDefault?.label ?? r.defaultValue);
   const words = (
     <div className="campaign-rules__words">
       <p className="campaign-rules__rule-name">
         <WithInfo info={r.onInfo && <InfoButton label={r.name} onOpen={r.onInfo} />}>{r.name}</WithInfo>
       </p>
-      {r.value !== r.defaultValue && <p className="campaign-rules__changed">Changed. Default: {byDefault?.label ?? r.defaultValue}</p>}
+      {r.value !== r.defaultValue && <p className="campaign-rules__changed">Changed. Default: {defaultWords}</p>}
     </div>
   );
   if (isYesNo(r))
