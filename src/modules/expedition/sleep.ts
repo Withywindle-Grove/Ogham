@@ -3,6 +3,7 @@
 // character, shown with its reasons and changeable by the GM. Bedding can be shared: an item covers its `shares`
 // characters (a tent covers two), its carrier first. A difficulty's `result` says what follows: a good or a bad rest
 // with no roll, or the sleep check, which uses the pack's ability with the difficulty's and the camp's modifiers (campfire talk…). Pure.
+import type { SleepRecord } from './camp.ts';
 import type { BeddingCondition, SleepDifficulty, SleepResult, SleepRow, SleepRules } from './wildPack.ts';
 
 export interface Sleeper {
@@ -156,4 +157,17 @@ export function campSleep(
 ): SleepFor[] {
   const covers = shareBedding(rules, sleepers);
   return sleepers.map((s) => sleepFor(rules, s, facts, { override: options.overrides?.[s.id] ?? null, names: options.names, ability: options.ability, covers: covers.get(s.id)! }));
+}
+
+/** How each one in a camp slept: what was recorded, else what the facts say with no roll; null: nobody has said. */
+export function sleptIn(rules: SleepRules | null, sleepers: readonly Sleeper[], records: ReadonlyMap<string, SleepRecord>, facts: CampFacts, ability: string | null = null): { looked: SleepFor[]; outcomeOf: (id: string) => 'good' | 'bad' | null } {
+  const overrides = Object.fromEntries([...records].flatMap(([id, r]) => (r.difficulty ? [[id, r.difficulty]] : [])));
+  const looked = rules ? campSleep(rules, sleepers, facts, { overrides, ability }) : [];
+  return {
+    looked,
+    outcomeOf: (id) => {
+      const said = records.get(id)?.outcome ?? looked.find((l) => l.characterId === id)?.outcome;
+      return said === 'good' || said === 'bad' ? said : null;
+    },
+  };
 }

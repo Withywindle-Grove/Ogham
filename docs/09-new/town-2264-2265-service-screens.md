@@ -1,7 +1,0 @@
-- 2026-12-30 — [ui] A service whose price has two ends, or is in words, shows the book's words with no button (ours) — Why: the database takes an ask of a shop alone, so an Ask button here would send nothing — Claude — #2264
-- 2026-12-30 — [ui] A service is paid one at a time: its row has no count (ours) — Why: the picture M77 draws none — Claude — #2264
-- 2026-12-30 — [ui] A place whose lines are all hidden from players says "No services today.", the same as a place with none (ours) — Why: other words would tell that more exists (L15) — Claude — #2264
-- 2026-12-30 — [ui] The GM's list of a place's services has the players' table with the price in words and an eye at the row's end (ours; no picture draws it) — Why: M102 draws the town's list of places alone — Claude — #2264
-- 2026-12-30 — [ui] An item left at a service opens nothing before its ready day; its name is plain words until then (ours; M131 underlines it) — Why: a tap that opened "no answer yet" would tell of the answer (L8) — Claude — #2265
-- 2026-12-30 — [ui] "Which item" draws person rows with no portrait, and says "One of 6" for a stack (ours; M78 draws a plain list) — Why: the look has one part for picking one of several, and a service takes one of a stack — Claude — #2265
-- 2026-12-30 — [ui] The GM's notice of a left item has no ✕; it goes when its day is set or the item is given back (ours) — Why: a player has paid and waits, so the notice must not be lost — Claude — #2265

@@ -17,3 +17,8 @@
 .experience .source-line {
   font-size: var(--text-16);
 }
+
+/* The line at the highest level (124-2c). */
+.experience .experience__highest {
+  color: var(--muted);
+}

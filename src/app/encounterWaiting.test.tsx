@@ -344,7 +344,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       for (const tapped of [eye(), card().getByRole('button', { name: 'Done' })]) {
         await user.click(tapped);
         await screen.findByText('Still saving…');
-        await user.click(tapped); // The next tap closes the pop-up and does nothing else.
+        await user.click(tapped); // A tap on the same button closes the pop-up; the same words do not open again in it (#2755).
         await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
       }
       expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
@@ -390,7 +390,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       await user.click(done);
       await screen.findByText('Still saving…');
       expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
-      await user.click(done); // The next tap closes the pop-up and does nothing else.
+      await user.click(done); // A tap on the same button closes the pop-up; the same words do not open again in it (#2755).
       await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
       reads.landAll();
       await waitFor(async () => {
@@ -418,7 +418,7 @@ describe('Encounter waiting (M5b step 2)', () => {
       const done = card().getByRole('button', { name: 'Done' });
       await user.click(done);
       await screen.findByText('Still saving…');
-      await user.click(done); // The next tap closes the pop-up and does nothing else.
+      await user.click(done); // A tap on the same button closes the pop-up; the same words do not open again in it (#2755).
       await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
       await closePopUp(user);
       await user.click(screen.getByRole('button', { name: 'Time options' }));

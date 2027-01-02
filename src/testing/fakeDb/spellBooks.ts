@@ -2,20 +2,24 @@
 // books and the old list, `actors.spell_book`, kept equal on every logged write of either, and the GM's five commands.
 // Proved the same on both databases by src/testing/scenarios/spellBooks.scenario.ts. The copies, checked by the
 // function-lineage check (#1546):
-// mirrors: private.books_follow_list from 20261228000010_mgt2_996_spell_books.sql
+// mirrors: private.books_follow_list from 20270102002170_fix_2649_first_book_title.sql
+// mirrors: private.first_book_title from 20270102002170_fix_2649_first_book_title.sql
 // mirrors: private.list_follows_books from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.hold_spell_books_of from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.hold_spell_book from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.spell_book_name from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: private.spell_book_rules from 20261228000010_mgt2_996_spell_books.sql
 // mirrors: public.take_spell_from_book from 20261230000110_mgt_2182_closed_patches_and_tables.sql
+import { replacesOf } from './library.ts';
+import { plainText } from './playerLinks.ts';
+
 type Row = Record<string, unknown>;
 type Tag = { type: string; level: string; requestId: string } | null;
 type Answer = { data: unknown; error: { message: string; code?: string } | null };
 
 /** What the books need of the stand-in around them. */
 export interface BooksHost {
-  tables: Record<'actors' | 'spell_books' | 'spell_failures' | 'events' | 'members', Row[]>;
+  tables: Record<'actors' | 'spell_books' | 'spell_failures' | 'events' | 'members' | 'campaign_packs' | 'library_entries' | 'library_entry_secrets', Row[]>;
   log: (table: 'actors' | 'spell_books', before: Row | null, after: Row | null, tag: Tag, reverting?: Row) => void;
   newId: (kind: string) => string;
   isGm: (campaign: unknown) => boolean;
@@ -31,6 +35,40 @@ const listOf = (value: unknown): string[] => (Array.isArray(value) ? value.filte
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const raised = (message: string): Answer => ({ data: null, error: { message, code: 'P0001' } });
 const refused: Answer = { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+
+// As private.is_rumours_table: such a table is the GM's, whatever its `gmOnly` says.
+// mirrors: private.is_rumours_table from 20261114220000_dec_12e_rumours.sql
+const isRumoursTable = (data: Row) => [data.uses, data.use].flat().includes('world.rumours') || data.kind === 'rumours';
+
+/**
+ * The name of a character's first book: the title of the one book whose every spell it has, from a first spells table of
+ * its class that players may read (#2649); else "Spell book".
+ */
+function firstBookName(tables: BooksHost['tables'], hero: Row): string {
+  // As private.entries_named: by its own id, or by an old id that exactly one entry's `replaces` names.
+  const named = (kind: string, ref: unknown): Row[] => {
+    const known = tables.library_entries.filter((e) => e.kind === kind && tables.campaign_packs.some((cp) => cp.campaign_id === hero.campaign_id && cp.pack_id === e.pack_id));
+    const own = known.filter((e) => e.pack_entry_id === ref);
+    if (own.length > 0) return own;
+    const older = known.filter((e) => replacesOf(tables, e).includes(String(ref)));
+    return new Set(older.map((e) => e.pack_entry_id)).size === 1 ? older : [];
+  };
+  const dataOf = (e: Row) => (e.data ?? {}) as Row;
+  const held = listOf(hero.spell_book);
+  const titles = (Array.isArray(hero.classes) ? (hero.classes as (Row | null)[]) : [])
+    .flatMap((c) => named('class', c?.classRef))
+    .flatMap((e) => {
+      const casts = dataOf(e).spellcasting as Row | undefined;
+      const ids = (casts?.firstSpells as Row | undefined)?.rollTable;
+      return casts?.type === 'book' ? (typeof ids === 'string' ? [ids] : listOf(ids)) : [];
+    })
+    .flatMap((id) => named('table', id.trim()))
+    .flatMap((e) => (dataOf(e).gmOnly === false && !isRumoursTable(dataOf(e)) && Array.isArray(dataOf(e).rows) ? (dataOf(e).rows as (Row | null)[]) : []))
+    .filter((r) => typeof r?.result === 'string' && Array.isArray(r.spells) && r.spells.length >= 2 && r.spells.every((s) => held.includes(s as string)))
+    .map((r) => plainText(r!.result as string).trim())
+    .filter((t) => t.length >= 1 && t.length <= 80);
+  return new Set(titles).size === 1 ? titles[0]! : 'Spell book';
+}
 
 export function spellBooksIn(host: BooksHost) {
   // The database's settings grimoire.books_settled and grimoire.book_in_hand.
@@ -61,7 +99,7 @@ export function spellBooksIn(host: BooksHost) {
     if (missing.length === 0) return;
     const target = books.find((b) => b.id === inHand) ?? books.find((b) => b.state === null) ?? books[0];
     if (target) change(target, { spells: [...listOf(target.spells), ...missing] });
-    else made(makeBook(actor, 'Spell book', missing));
+    else made(makeBook(actor, firstBookName(host.tables, actor), missing));
   };
 
   /** Rows a test put straight in the tables: their books made as the migration makes them, with no log line. */
@@ -86,13 +124,21 @@ export function spellBooksIn(host: BooksHost) {
         const book = host.tables.spell_books.find((b) => b.id === e.target_id);
         const after = (e.after ?? {}) as Row;
         const before = e.before as Row | null;
-        if (!book || ('spells' in after && !same(book.spells, after.spells))) continue;
+        if (!book || ('spells' in after && !same(book.spells, after.spells)) || ('name' in after && book.name !== after.name)) continue;
         if (before) {
           if ((after.undone ?? book.undone) === book.undone) change(book, before, e);
         } else if (!book.undone && book.state === null && book.name === after.name) change(book, { undone: true }, e);
       }
     }
     settle(actor, listOf(actor.spell_book), change, (book) => host.log('spell_books', null, structuredClone(book), tag));
+    // Another book rolled before the approval: the first book takes its title, unless the GM named it since ("Spell book"
+    // too: a draft's book from before the titles).
+    if (line.before && !reverting && actor.approval !== 'approved') {
+      const was = firstBookName(host.tables, { ...actor, ...(line.before as Row) });
+      const now = firstBookName(host.tables, actor);
+      const first = booksOf(actor.id)[0];
+      if (first && now !== was && [was, 'Spell book'].includes(String(first.name))) change(first, { name: now });
+    }
     settled = null;
   };
 

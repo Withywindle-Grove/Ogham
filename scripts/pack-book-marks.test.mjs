@@ -172,6 +172,39 @@ describe('groups of one creature that stand apart (#2096)', () => {
     expect(notes(two, ['sl-reed-hag'])).toEqual([]);
   });
 
+  // Purpose (#2446): a creature met only by chance that a danger box names, by its stat block or by its group's id, gets no
+  // note; one that no box names does, since the GM then finds its fight only on its own sheet.
+  it('notes a creature met only by chance that no danger box names', () => {
+    const chance = (c, more = {}) => ({ ...c, ...more, ifMet: true });
+    const alone = (lines, name) => [`${AT}: contents ${lines}: "${name}" is met only by chance (ifMet), and no danger box of the place names it; the GM starts that fight only from the creature's own sheet.`];
+    expect(notes([chance(lurker({ count: '4d6' }))], ['sl-bog-lurker'])).toEqual([]);
+    expect(notes([DAY, chance(NIGHT)], ['by-night'])).toEqual([]);
+    expect(notes([DAY, chance(NIGHT)], ['by-day'])).toEqual(alone('line 2', 'by-night'));
+    expect(notes([chance(lurker({ count: 1 })), chance(lurker({ count: 2 }))], ['sl-reed-hag'])).toEqual(alone('lines 1, 2', 'sl-bog-lurker'));
+  });
+
+  // Purpose (#2446): the box that names an id of two packs meets the adventure's own creature, or else the first line's pack's,
+  // so the other pack's marked line is still noted, as no box meets it.
+  it('notes a required pack’s creature that another pack’s hides from the box', () => {
+    const far = { statBlockRef: 'reed-folk:sl-bog-lurker', count: 2, ifMet: true };
+    expect(notes([far], ['sl-bog-lurker'])).toEqual([]);
+    expect(notes([lurker({ count: 1, hp: 3 }), far], ['sl-bog-lurker'])).toHaveLength(1);
+    expect(notes([{ statBlockRef: 'marsh-folk:sl-bog-lurker', count: 1 }, far], ['sl-bog-lurker'])).toHaveLength(1);
+  });
+
+  // Purpose (#2052): a marked line whose ref has the adventure's own prefix is the adventure's own creature, so a box that
+  // names its id beside a plain line of it meets it, and it gets no note.
+  it('reads a marked line with the adventure’s own prefix as its own', () => {
+    const own = { statBlockRef: `${pack().meta.id}:sl-bog-lurker`, count: 2, hp: 4, ifMet: true };
+    expect(notes([lurker({ count: 1, hp: 3 }), own], ['sl-bog-lurker'])).toEqual([]);
+  });
+
+  // Purpose (#2446): an `ifMet` the app reads as no mark is named; true and false are not.
+  it('notes an ifMet that is not true or false', () => {
+    expect(notes([lurker({ count: 2, ifMet: false })], ['sl-bog-lurker'])).toEqual([]);
+    expect(notes([lurker({ count: 2, ifMet: 'yes' })], ['sl-bog-lurker'])).toEqual([`${AT}: contents line 1: ifMet "yes" should be true or false; the creature counts as there now.`]);
+  });
+
   // Purpose: with --stack too, a group's id is no name another pack must hold; a name that is no group's is still noted.
   it('checks a stack’s boxes against the groups of their own place', () => {
     const place = (id, contents, fight) => ({ id, name: id, type: 'location', contents, gm: { text: { blocks: [{ box: [{ p: 'A lurker waits.' }], tap: { fight } }] } } });

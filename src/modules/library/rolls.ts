@@ -69,9 +69,10 @@ export interface RollLine {
   words: string;
 }
 
+/** What to roll, as a row at times says it beside its die (#2600; a save's "Only at times"): "11 or higher". */
+export const orBetter = (what: string | number, pass: RollPass) => `${what} ${pass === 'atOrOver' ? 'or higher' : 'or lower'}`;
 /** The ruled words (sv-1, sv-3, pf-20, tfs-2). Nowhere else. */
-const passWords = (pass: RollPass) => (pass === 'atOrOver' ? 'or higher succeeds.' : 'or lower succeeds.');
-const lineWords = (die: string, what: string, pass: RollPass) => `Roll ${die}: ${what} ${passWords(pass)}`;
+const lineWords = (die: string, what: string, pass: RollPass) => `Roll ${die}: ${orBetter(what, pass)} succeeds.`;
 
 const lineOf = (roll: Roll | null, what: string): RollLine | null => (roll ? { die: roll.die, sides: roll.sides, words: lineWords(roll.die, what, roll.pass) } : null);
 
@@ -102,14 +103,6 @@ export function abilityRollLine(roll: AbilityRoll): RollLine {
   const sides = facesOf(roll.die);
   const die = `d${sides}`;
   return { die, sides, words: lineWords(die, String(roll.target), roll.rollMode === 'equal-or-over' ? 'atOrOver' : 'atOrUnder') };
-}
-
-/**
- * A save's roll line for a bonus that holds at times (pp-30; row 7 of plans/dec-15-save-bonus.md; frame 42-26): "Vs
- * venom: 11 or higher succeeds.", the condition in the pack's whole words and the number to roll then.
- */
-export function saveAtTimesLine(roll: { die: string; sides: RollSides; pass: RollPass }, condition: string, n: number): RollLine {
-  return { die: roll.die, sides: roll.sides, words: `Vs ${condition}: ${n} ${passWords(roll.pass)}` };
 }
 
 /**

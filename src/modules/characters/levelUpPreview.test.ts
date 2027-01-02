@@ -57,6 +57,12 @@ describe('the hit points group', () => {
     expect(p.hp.before).toBe(22);
   });
 
+  // Purpose (124-3b; clw-6): a kindred's two rolls reach the level up's hit points too.
+  it("rolls twice where the kindred's ability says so", () => {
+    const p = levelUpPreviewOf(base({ race: { abilities: [{ name: 'Marsh-born', note: 'Roll each hit die twice.', hitPointsTwice: true }] } }));
+    expect(p.hp).toMatchObject({ kind: 'roll', rule: { twice: { name: 'Marsh-born' } } });
+  });
+
   // Purpose (story 58; E44, 75-E3): a row with a set gain gives no roll and says why; the modifier it stops is a row.
   it('gives a set gain with no roll, and the modifier stopping is its own row', () => {
     const p = levelUpPreviewOf(base({ from: 9, to: 10, hpMax: 41, filled: { from: { 'abilityModifiers.GRT': { hp: 1 } }, to: { 'abilityModifiers.GRT': { hp: 1 } } } }));

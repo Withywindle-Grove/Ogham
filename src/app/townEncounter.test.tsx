@@ -58,8 +58,8 @@ afterEach(cleanup);
 
 type User = ReturnType<typeof userEvent.setup>;
 /** The party in Reedmouth at an hour of the day, the setting with these checks, on an expedition or after it; the page open. */
-async function openTown({ checks = [DAY, NIGHT], own = OWN, hour = 10, between = false }: { checks?: object[]; own?: object | null; hour?: number; between?: boolean } = {}): Promise<User> {
-  const town = { ...TOWN, ...(own ? { encounterCheck: own } : {}) };
+async function openTown({ checks = [DAY, NIGHT], own = OWN, hour = 10, between = false, contents }: { checks?: object[]; own?: object | null; hour?: number; between?: boolean; contents?: object[] } = {}): Promise<User> {
+  const town = { ...TOWN, ...(own ? { encounterCheck: own } : {}), ...(contents ? { contents } : {}) };
   entry('location', town);
   entry('rulesSet', { id: 'reed-rules', name: 'Reed rules', betweenAdventures: { checks } });
   await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
@@ -97,6 +97,16 @@ describe('the Encounter tile of a town', () => {
     expect(await sheet.findByRole('button', { name: 'Encounters, day' })).toBeTruthy();
     expect(taps(sheet)).toEqual(['Close', 'Encounters, day', 'Encounters, day: rolled, no encounter', 'Encounters, night', 'Encounters, night: rolled, no encounter', 'Start an encounter']);
     expect(sheet.getByRole('switch', { name: 'Encounter checks' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  // Purpose (#2446): in a town too, Location leaves out a creature that the pack marks as met only by chance.
+  it('offers in Location only who is there, not who is met by chance', async () => {
+    entry('statBlock', { id: 'reed-eel', name: 'Reed eel', description: 'Long and quick.' });
+    const user = await openTown({ contents: [{ statBlockId: 'mud-heron', count: 4, ifMet: true }, { statBlockId: 'reed-eel', count: 2 }] });
+    await user.click((await openPopUp(user)).getByRole('button', { name: 'Start an encounter' }));
+    await user.click(await screen.findByRole('button', { name: 'Location' }));
+    const people = within(await screen.findByRole('group', { name: 'Who they meet' }));
+    expect(people.getAllByRole('checkbox').map((who) => who.textContent)).toEqual([expect.stringContaining('Reed eel')]);
   });
 
   // Purpose: a setting with one check lists its table alone, and glows in its part of the day only.

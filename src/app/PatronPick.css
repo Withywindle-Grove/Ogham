@@ -1,0 +1,90 @@
+/* The page where a character in play picks a patron (#2681; page 123, frames 123-3 and 123-4): creation's tiles, two
+   columns on a tablet, then what the pick changes; its foot stays at the screen's foot. Tokens only. */
+.patron-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-block-size: 100%;
+  padding-block-start: var(--space-5);
+}
+
+.dialog__body > .patron-pick {
+  max-width: none;
+}
+
+.patron-pick__rows {
+  flex: 1;
+}
+
+.patron-pick__what {
+  margin-block-start: var(--space-6);
+}
+
+.patron-pick__changes {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.patron-pick__changes > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.patron-pick__changes dt {
+  font-weight: var(--weight-bold);
+}
+
+.patron-pick__changes dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.patron-pick__foot {
+  position: sticky;
+  inset-block-end: calc(-1 * var(--space-6));
+  display: grid;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--gutter));
+  margin-block-end: calc(-1 * var(--space-6));
+  padding: var(--space-3) var(--gutter) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-block-start: var(--line-hair) solid var(--rule);
+  background: var(--page);
+}
+
+.patron-pick__foot > .button-primary {
+  min-block-size: var(--tap-hp);
+}
+
+.patron-pick__say {
+  color: var(--muted);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+@media (min-width: 700px) {
+  .patron-pick .pick-rows:has(> .pick-row) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The labels share one column, as wide as the longest. */
+  .patron-pick__changes {
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-5);
+  }
+
+  .patron-pick__changes > div {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: var(--space-5);
+  }
+
+  .patron-pick__changes dd {
+    grid-column: 2;
+  }
+
+  .patron-pick__foot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}

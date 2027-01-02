@@ -27,12 +27,16 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       for (const [tile, name, words, short] of [
-        ['Fever 13: where it comes from', 'Fever', 'Vs marsh-rot fever: 10 or higher succeeds.', /vs rot\b/i],
-        ['Barrow 15: where it comes from', 'Barrow', 'Vs choking marsh smoke: 13 or higher succeeds.', /vs smoke\b/i],
+        ['Fever 13: where it comes from', 'Fever', ['Vs marsh-rot fever', '10 or higher'], /vs rot\b/i],
+        ['Barrow 15: where it comes from', 'Barrow', ['Vs choking marsh smoke', '13 or higher'], /vs smoke\b/i],
       ] as const) {
         await page.getByRole('button', { name: tile }).click();
         const sheet = page.getByRole('dialog', { name });
-        await expect(sheet.locator('.roll-row').nth(1)).toHaveText(words);
+        // Since #2600 the situation stands under "Only at times", in one row with its number, not in a roll line.
+        const row = sheet.locator('.at-times__row');
+        await expect(row).toHaveCount(1);
+        await expect(row.locator('.at-times__words')).toContainText(words[0]);
+        await expect(row.locator('.at-times__then')).toHaveText(words[1]);
         await expect(sheet).not.toContainText(short);
         await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       }

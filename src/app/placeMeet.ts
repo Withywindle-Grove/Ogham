@@ -8,6 +8,8 @@
 //   * the entries that name one creature are one to meet, with their sum and each one's hit points (#2010, `creaturesOf`),
 //     but for a group the pack marks apart, which is one of its own (#2096), with its line's `note` where two rows would
 //     read the same (#2693);
+//   * a creature that a contents entry marks as met only by chance (`ifMet`, #2446) is left out, and so is a piece made from
+//     that entry; a piece of the GM's own that names the creature stays;
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
 // And the card made from them (65-7 C): each picked piece's Detail row and the other side's name. All read on the GM's
 // device from the campaign's entries (bookReader), never sent.
@@ -114,11 +116,13 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[], h
   // The surest first: a piece as it was made, then one with its stat line changed, then one with its words changed, then
   // one with both changed, where the pack marks the line a group apart (#2096): the group would be listed a second time;
   // or where the piece names nobody and only one such line still waits, so its new count is that line's (#2126).
+  // A creature met only by chance keeps only the pieces with its line's own words (#2446): a piece with other words that names
+  // it may be one the GM typed, which is there now.
   const passes: ((p: Piece, c: Line, at: number) => boolean)[] = [
     (p, c, at) => sameStatLine(p, c) && sameWords(p, at),
     (p, c, at) => sameCreature(p, c) && sameWords(p, at),
-    (p, c, at) => sameCreature(p, c) && sameStatLine(p, c) && waits(at),
-    (p, c, at) => marked.has(at) && namesIt(p, c) && waits(at),
+    (p, c, at) => c.ifMet !== true && sameCreature(p, c) && sameStatLine(p, c) && waits(at),
+    (p, c, at) => c.ifMet !== true && marked.has(at) && namesIt(p, c) && waits(at),
     (p, c, at) => unnamed(p, c) && waits(at) && contents.filter((other, i) => unnamedLine(other) && waits(i)).length === 1,
   ];
   for (const madeFrom of passes) {
@@ -161,7 +165,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     add(kind, byRef(`${kind}/${id}`), id, count, piece);
   };
   // The creatures of the place's lines: once each, and not beside a piece of the GM's own that names the creature, unless
-  // the pack marks them a group apart.
+  // the pack marks them a group apart. One met only by chance is not there now: neither its line nor its piece is listed (#2446).
   const { lineOf, lines } = linesOfPieces(pieces, list(place?.data.contents), place?.packId ?? null, byRef);
   const creatures = creaturesOf(lines, refIdOf(read, place?.packId ?? null)).map((c) => ({ ...c, ...lineCreatureOf({ kind: 'statBlock', id: c.id, pack: c.pack }, place?.packId ?? null, byRef) }));
   type Creatures = (typeof creatures)[number];
@@ -169,7 +173,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   /** The ids of the creatures the GM's own pieces name. */
   const typed: string[] = [];
   const addCreatures = (c: Creatures, piece: string | null) => {
-    if (met.has(c) || (c.group === null && typed.some((id) => names(c, id, byRef)))) return;
+    if (c.ifMet || met.has(c) || (c.group === null && typed.some((id) => names(c, id, byRef)))) return;
     met.add(c);
     add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId, c.note);
   };

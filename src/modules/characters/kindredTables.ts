@@ -366,8 +366,13 @@ export interface PhysicalField {
   usual?: Usual;
 }
 
+const DICE = /\d*d\d+/i;
+
 /** Whether the step asks for it: a lifespan without dice ("Immortal") is only a word to read, nothing to fill in (lrs-3). */
-export const asksRoll = (field: Pick<PhysicalField, 'key' | 'dice' | 'usual'>): boolean => field.key !== 'lifespan' || !!field.usual || /\d*d\d+/i.test(field.dice);
+export const asksRoll = (field: Pick<PhysicalField, 'key' | 'dice' | 'usual'>): boolean => field.key !== 'lifespan' || !!field.usual || DICE.test(field.dice);
+
+/** The line under a typed age, height or weight: the dice to roll at the table, or the book's words alone when they hold none (#564). */
+export const typedHint = (field: Pick<PhysicalField, 'dice'>): string => (DICE.test(field.dice) ? `${field.dice} at the table` : field.dice);
 
 export function physicalOf(race: { data: Record<string, unknown> } | null | undefined): PhysicalField[] {
   if (!race) return [];

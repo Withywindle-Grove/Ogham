@@ -29,6 +29,8 @@ export interface PlaceCreatures {
   ownId: string | null;
   /** The line's `id`: a group that stands apart, never joined to another line (#2096); null for a line with no mark. */
   group: string | null;
+  /** Met only by chance, at some time or when something sets it free (#2446): an encounter reads the line as any other, but the creature is not there now. */
+  ifMet: boolean;
   /** The count, or the lines' counts summed; null when the one line gives none. */
   count: string | null;
   hp?: (number | null)[];
@@ -62,6 +64,7 @@ function together(lines: readonly Line[]): PlaceCreatures {
     pack: first.pack,
     ownId: first.ownId,
     group: first.group,
+    ifMet: first.ifMet,
     count: lines.length === 1 ? first.count : String(sum),
     ...(hp.some((n) => n !== null) ? { hp } : {}),
     ...(lines.length === 1 && first.note !== null && { note: first.note }),
@@ -73,7 +76,9 @@ function together(lines: readonly Line[]): PlaceCreatures {
  * The creatures of a place's `contents`, in the pack's order: the lines that name one creature are met as one, with
  * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4), and one the pack
  * marks with an `id`, which is a group of its own (#2096). An `id` that is badly written, or an earlier line's, marks
- * nothing. `own`: the id other packs name the place's pack by; a `statBlockRef` that names it is the pack's own creature (#2052).
+ * nothing. A line marked `ifMet: true` (#2446) is met as one only with others that are marked so: a count met by chance is
+ * never summed with one that is there. `own`: the id other packs name the place's pack by; a `statBlockRef` that names it is
+ * the pack's own creature (#2052).
  */
 export function creaturesOf(contents: unknown, own: string | null = null): PlaceCreatures[] {
   const found: Line[][] = [];
@@ -85,8 +90,8 @@ export function creaturesOf(contents: unknown, own: string | null = null): Place
     const mark = typeof raw.id === 'string' ? raw.id.trim() : '';
     const group = MARK_ID.test(mark) && !groups.has(mark) ? mark : null;
     if (group !== null) groups.add(group);
-    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId) ?? (ref.pack === null ? ref.id : null), group, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
-    const key = JSON.stringify([line.pack, line.id, line.ownId]);
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId) ?? (ref.pack === null ? ref.id : null), group, ifMet: raw.ifMet === true, count: words(raw.count), hp: contentsHpOf(raw), note: words(raw.note) };
+    const key = JSON.stringify([line.pack, line.id, line.ownId, line.ifMet]);
     const joins = group === null && addsUp(line.count) !== null;
     const beside = joins ? summed.get(key) : undefined;
     if (beside) return void beside.push(line);

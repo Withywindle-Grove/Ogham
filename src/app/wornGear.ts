@@ -29,6 +29,8 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
         conditions: marked,
+        details: l.details,
+        entryId: l.sourceEntryId,
         ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
       },
     ];

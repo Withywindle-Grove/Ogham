@@ -73,6 +73,18 @@ const HOLED = { id: 'holed', name: 'Holed', appliesTo: 'item', effects: { ac: -1
 /** A choice of the fen setting that is on from the start: a change under it is in play. */
 const IN_PLAY = 'fen-second-wind=on';
 
+/**
+ * A name whose first word is a whole link (#2718): the paper has the words, never the id. Each kind of name on the paper
+ * has one, so every test here that looks for a name's words looks for it, and a name that is matched with another still is.
+ */
+const linked = (name: string) => name.replace(/^[^ ]+/, (word) => `[[npc:${BROKEN_LINK_ID}|${word}]]`);
+/**
+ * A trait whose name links a thing that every player may open, so the player's own copy has the whole link. Its words hold
+ * broken links: one round an open link (a thing, a spell, a rule that players are sent) keeps that link's words, and any
+ * other loses the first word in it. Then a bold mark that nobody closed: a lead loses its first word, and a text keeps it.
+ */
+const OPAL_EYE = { name: '[[item:bog-opal|Opal]] eye', note: { blocks: [{ p: 'Sees [[npc:[[item:bog-opal|opal light]] burn] and [[npc:[[npc:mog|Mog in]] the reeds.' }, { p: 'Hums [[npc:[[spell:glimmer|low light]] on] at [[npc:[[rule:tides|high tide]] in] and [[npc:[[rule:omens|dark omen]] out].' }, { lead: '[[mark:b|The low hall', text: '[[mark:b|Dark and wet' }] } };
+
 /** The fen setting with a sheet, a caster's slots, a treasure and a magic category, and the things that players are not sent. */
 function printedPack(): ReadPack {
   const [rules] = fen.rulesSets;
@@ -86,6 +98,9 @@ function printedPack(): ReadPack {
       rulesSets: [
         {
           ...rules!,
+          skills: rules!.skills.map((skill) => ({ ...skill, name: linked(skill.name) })),
+          languages: { ...rules!.languages, list: rules!.languages.list.map((language) => ({ ...language, name: linked(language.name) })) },
+          gmReference: [{ id: 'tides', title: 'Tides', blocks: [{ p: 'Twice a day.' }] }, { id: 'omens', title: 'Omens', gmOnly: true, blocks: [{ p: 'Once a year.' }] }],
           abilityModifierColumns: { extraLanguages: 'value' },
           attack: { style: 'descending', unarmouredAC: 10 },
           itemCategories: [...rules!.itemCategories, MAGIC_RING, { id: 'magic-coat', name: 'Coats of power', singular: 'Coat of power', unidentified: true }, { id: 'gem', name: 'Gems', order: 9 }],
@@ -94,10 +109,12 @@ function printedPack(): ReadPack {
       ],
       classes: [
         ...fen.classes.filter(({ id }) => id !== 'reed-witch'),
-        { ...witch, progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [REED_SENSE] },
+        { ...witch, name: linked(witch.name), levelTitles: witch.levelTitles!.map(linked), progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [{ ...REED_SENSE, name: linked(REED_SENSE.name) }, OPAL_EYE] },
       ],
+      spells: fen.spells.map((spell) => ({ ...spell, name: linked(spell.name) })),
+      tables: fen.tables.map((table) => (table.id === 'first-charms' ? { ...table, name: linked(table.name) } : table)),
       // A hidden trait: the GM's sheet shows it, and the player's does not.
-      races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'], byOption: { ...race.byOption, [IN_PLAY]: { category: 'stout' } } } : race)),
+      races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, name: linked(race.name), abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'], byOption: { ...race.byOption, [IN_PLAY]: { category: 'stout' } } } : race)),
       xpTables: [{ id: 'witch-xp', name: 'Witch XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1200 }, { level: 3, xp: 2400 }, { level: 4, xp: 4800 }] }],
       images: [{ id: 'fen-front', name: 'Fen sheet, front', type: 'sheet', file: 'images/fen-front.png' }],
       fieldTemplates: [{ ...layout!, printed }],
@@ -124,8 +141,8 @@ interface Printed {
   characterId: string;
 }
 
-/** A campaign that uses the pack, with Player A's stone kin witch, her things, her spells, her light and her notes. */
-async function witchWithEverything(ctx: ScenarioContext): Promise<Printed> {
+/** A campaign that uses the pack, with Player A's stone kin witch, her things, her spells, her light and her notes. `languages`: as her sheet keeps them. */
+async function witchWithEverything(ctx: ScenarioContext, languages = 'Fen common, Reedspeak'): Promise<Printed> {
   const campaign = await ctx.build.campaign({ settings: { encumbrance: { mode: 'coin' } } });
   const campaignId = campaign.id;
   const packId = await ctx.as('gm', importPack, { pack: printedPack() });
@@ -139,7 +156,7 @@ async function witchWithEverything(ctx: ScenarioContext): Promise<Printed> {
     hp_max: 9,
     classes: [{ classRef: 'reed-witch', level: 3, xp: 2650 }],
     race_ref: 'stone-kin',
-    fields: { mus: 8, nim: 12, grt: 10, wit: 13, lore: 15, charm: 9, motto: 'The reeds remember.', languages: 'Fen common, Reedspeak', debt: HIDDEN_FIELD },
+    fields: { mus: 8, nim: 12, grt: 10, wit: 13, lore: 15, charm: 9, motto: 'The reeds remember.', languages, debt: HIDDEN_FIELD },
     spell_book: ['glimmer', 'reed-whisper', 'mire-grip'],
     notes: 'Keeps a dry wick in her hat.',
   });
@@ -298,13 +315,15 @@ export const scenarios: Scenario[] = [
     says: 'each thing that a printed sheet can show has its words on the paper: the figures, the skills, traits, languages, spells and notes, and the things carried, each in its own kind',
     mirrors,
     async run(ctx) {
-      const { character, pages } = await print(ctx, 'gm', await witchWithEverything(ctx));
+      // One language is kept as the pack wrote it, as when the GM picks it: it is still that language, in plain words.
+      const { character, pages } = await print(ctx, 'gm', await witchWithEverything(ctx, `fen common, ${linked('Reedspeak')}`));
+      expect(leaksIn(readText(character) + wordsOf(pages), [BROKEN_LINK_ID]), `no id on the paper (${ctx.side})`).toEqual([]);
       expect(SHOWN.filter((show) => !character.figures[show]), `boxes with no words (${ctx.side})`).toEqual([]);
       // Armour class: the coat gives 7 and nimbleness betters it to 6; the coat is holed, one worse. Its magic is not told.
       expect(character).toMatchObject({
         figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '7', acUnarmoured: '9', motto: 'The reeds remember.' },
         // Each row of the table that players read, a line where the GM's own stands, and of the broken link no id.
-        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true })), { lead: '', text: 'Fears  man] by night.' }] }],
+        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true })), { lead: '', text: 'Fears  man] by night.' }] }, { name: 'Opal eye', text: 'Sees opal light burn] and  in the reeds.', lines: [{ lead: '', text: 'Hums low light on] at high tide in] and  omen out].' }, { lead: 'low hall', text: 'Dark and wet' }] }],
         languages: ['Fen common', 'Reedspeak'],
         spellsReady: ['Mire grip', 'Mire grip'],
         notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],
@@ -348,7 +367,7 @@ export const scenarios: Scenario[] = [
           if (!entries || !known) throw new Error(`${who} could not read the setting (${ctx.side})`);
           return { entries, asPlayers: entriesAsPlayersRead(entries, known, who !== 'gm') };
         });
-      const byId = (entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]) => Object.fromEntries(entries.map(({ kind, packEntryId, data }) => [`${kind} ${packEntryId}`, data]));
+      const byId = (entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[]) => Object.fromEntries(entries.map(({ kind, packEntryId, name, data }) => [`${kind} ${packEntryId}`, { name, data }]));
       const gm = await read('gm');
       const player = await read('playerA');
       // An item that is not identified is its face on the player's device; the GM's paper takes less of it, and nothing more.

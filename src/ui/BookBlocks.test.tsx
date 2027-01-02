@@ -9,6 +9,7 @@
 //   4. An ability in plain words stays one paragraph, its link a link too.
 //   5. A table the setting lacks draws nothing, nor does a box left with nothing in it.
 //   6. A table with no heads has no head row, and only its columns of words wrap.
+//   7. In a table by level the row of the character's level is marked, and said (#2530).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -135,5 +136,16 @@ describe('an ability in blocks, in the book format (72-B2)', () => {
     const { container } = render(<BookBlocks text={blocksOf({ blocks: [{ table: { title: 'Quelling', columns: ['', ''], rows: [['3 or less', 'The weakest falter and draw back.']] } }] })} />);
     expect(container.querySelector('thead')).toBeNull();
     expect([...container.querySelectorAll('td')].map((td) => td.classList.contains('book-table__figure'))).toEqual([true, false]);
+  });
+
+  // Purpose 7: the row of the character's level is marked and said, by one level or a span, in a box too.
+  it('marks the row of the character’s level in a table by level, and no row of a table rolled on', () => {
+    const levels = { table: { title: 'Reach', columns: ['Level', 'Reach'], rows: [['1 to 2', '10 paces'], ['3 to 5', '20 paces'], ['6+', '40 paces']] } };
+    const rolled = { table: { title: 'Sparks', die: 'd4', columns: ['Level', 'Spark'], rows: [['3', 'Out.']] } };
+    const text = blocksOf({ blocks: [levels, rolled, { box: [levels] }] });
+    const { container, rerender } = render(<BookBlocks text={text} level={4} />);
+    expect(words(container.querySelectorAll('.book-table__marked'))).toEqual(['3 to 5, your level20 paces', '3 to 5, your level20 paces']);
+    rerender(<BookBlocks text={text} />);
+    expect(container.querySelector('.book-table__marked')).toBeNull();
   });
 });

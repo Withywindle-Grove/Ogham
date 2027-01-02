@@ -1,7 +1,7 @@
 // "Who they are" (M5b step 0c, slice 3; cr-12, cr-23): the hit points from the roll typed, the alignment rows, the
 // Derived fields from `fill` only, and the foot's hint. Every name and number here is invented.
 import { describe, expect, it } from 'vitest';
-import { alignmentClosedReason, alignmentLine, alignmentOffer, alignmentOfferSet, alignmentSetBy, alignmentSetProblem, tableFields, alignmentProblem, alignmentRequirement, alignmentRows, derivedRows, diceRange, filledAt, hpAskLine, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, rerollOffered, whoHint, type HpRoll } from './whoTheyAre.ts';
+import { alignmentClosedReason, alignmentLine, alignmentOffer, alignmentOfferSet, alignmentSetBy, alignmentSetProblem, tableFields, alignmentProblem, alignmentRequirement, alignmentRows, derivedRows, diceRange, filledAt, hpAskLine, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, rerollOffered, rollsTwice, whoHint, type HpRoll } from './whoTheyAre.ts';
 
 const d8: HpRoll = { dice: 'd8', modifier: { value: 0, ability: 'GRT' }, minimum: 1 };
 
@@ -70,6 +70,25 @@ describe('the hit points (cr-12)', () => {
     expect(hpFromRoll('10', level3)).toBe(13);
     expect(hpWorkedLine('10', { ...level3, modifier: { value: 1, ability: 'Grit', score: 13 } })).toBe('10 rolled, +3 for Grit 13 (1 a die): 13 hit points');
     expect(hpAskLine({ ...level3, modifier: { value: 1, ability: 'Grit', score: 13 } })).toBe('Roll 3d8 for hit points and enter it.');
+  });
+
+  // Purpose (124-3a, 3S; clw-6, #2636): with two rolls a die the line says which counts, and how to make the sum.
+  it('says two rolls and the better one, for one die, for several, and with a set gain after them', () => {
+    const rule = (dice: string): HpRoll => ({ dice, modifier: null, minimum: null, twice: { name: 'Marsh-born', words: '' } });
+    expect(hpAskLine(rule('1d8'))).toBe('Roll 1d8 twice for hit points and enter the better roll.');
+    expect(hpAskLine(rule('d8'))).toBe('Roll d8 twice for hit points and enter the better roll.');
+    expect(hpAskLine(rule('3d8'))).toBe('Roll 1d8 twice for each of 3 levels. Add the better rolls and enter the sum.');
+    expect(hpAskLine(rule('9d6+2'))).toBe('Roll 1d6 twice for each of 9 levels. Add the better rolls and 2, and enter the sum.');
+  });
+
+  // Purpose (#2636): only an ability marked `hitPointsTwice: true`, and come by this level, gives the two rolls.
+  it("reads the two rolls from the kindred's ability", () => {
+    const race = (ability: Record<string, unknown>) => ({ abilities: [{ name: 'Reed step' }, { name: 'Marsh-born', note: 'Roll each hit die twice.', ...ability }] });
+    expect(rollsTwice(race({ hitPointsTwice: true }), 1)).toEqual({ name: 'Marsh-born', words: 'Roll each hit die twice.' });
+    expect(rollsTwice(race({ hitPointsTwice: true, fromLevel: 2 }), 1)).toBeNull();
+    expect(rollsTwice(race({ hitPointsTwice: 'yes' }), 1)).toBeNull();
+    expect(rollsTwice(race({}), 1)).toBeNull();
+    expect(rollsTwice(null, 1)).toBeNull();
   });
 
   // Final drafts C (Francis, 2026-11-07), cut by cs-8 (dec-10 D): the Roll row says only the roll; what the score adds is

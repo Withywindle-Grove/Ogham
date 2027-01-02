@@ -157,6 +157,8 @@ interface ItemSheetProps {
   categorySingular?: string;
   /** The setting's rules sets, lowest first: the item's fields read its qualities' words from them (FX2-8). */
   rulesSets?: readonly Record<string, unknown>[];
+  /** The campaign's choice of armour class style (#2036). */
+  acStyle?: string | null;
   /**
    * The GM's view as the player (pg32-4): the weapon's figures hidden from its player, in the GM's words, for the GM's
    * line ("Old bronze sword, magic −1"). From `CarrierItems`; empty outside the view.
@@ -241,6 +243,7 @@ export function ItemSheet(props: ItemSheetProps) {
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
+    acStyle = null,
   } = props;
   const id = useId();
   const dressed = useContext(PackDressScope);
@@ -324,7 +327,7 @@ export function ItemSheet(props: ItemSheetProps) {
   const weight = amount === '' ? undefined : amount === '—' ? '' : `${amount}${stackable(line) && mode !== 'armour' ? ` for ${line.qty}` : ''}`;
   const fields = itemFields(
     { name: shownName(line.name), data: detailData },
-    { rulesSets, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, timesValue: valueFactor(line.conditions), ...(weight !== undefined ? { weight } : {}) },
+    { rulesSets, acStyle, category: line.category, categoryWord: categoryOf(line.category), ammunition, told: line.revealedFields ?? [], unidentified, timesValue: valueFactor(line.conditions), ...(weight !== undefined ? { weight } : {}) },
   );
   // On the Pack tab a thing's sheet opens with one line of labelled facts, "Weight 25 coins, Cost 1 gold, Type
   // Adventuring gear", before its words (85-B1); a container's Holds line stands for them (85-B2). The facts then leave

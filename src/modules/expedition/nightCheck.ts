@@ -5,6 +5,7 @@
 // one request (one Undo, as before), without the night check again. The night counts as answered once its check is
 // recorded at this time on the clock (any GM device, after a reload too), or once this device stopped for it (the GM
 // moved on without answering). Pure: the time strip keeps what was asked and reads the results.
+import type { CampStep } from './camp.ts';
 import type { CardLine } from './card.ts';
 
 /** The night already asked on this device: the move it held back (where it starts) and the camps it would apply. */
@@ -35,6 +36,25 @@ export function nightAnswers(recorded: readonly { checkKey: string; createdAt?: 
     return Date.parse(r.createdAt ?? '') > madeAt(group ? Number(group) : null);
   };
   return new Set(recorded.filter(counts).map((r) => r.checkKey));
+}
+
+/** The checks a camp's night step names. */
+export const nightChecksOf = (steps: readonly CampStep[]): ReadonlySet<string> => new Set(steps.flatMap((s) => (s.part === 'night' && s.step?.checkId ? [s.step.checkId] : [])));
+
+/** The checks recorded on this expedition. */
+export const checksOf = <R extends { expeditionId: string | null }>(results: readonly R[], expeditionId: string): R[] => results.filter((r) => r.expeditionId === expeditionId);
+
+/**
+ * Whether this camp's own night check brought an encounter, from the expedition's checks. In a day mode the clock stands
+ * still from the day's own checks to the camp, and one check may serve both, so only one recorded after the camp was made
+ * is the night's. Where the clock stood does not matter: the GM may move it for the encounter itself (#2793). A
+ * quick camp has no Sleep step, so nobody can be marked: its night always counts as quiet (csw-7).
+ */
+export function nightBroke(recorded: readonly { checkKey: string; outcome: 'hit' | 'miss'; createdAt?: string }[], nightChecks: ReadonlySet<string>, camp: { group: number; quick?: boolean; createdAt?: string }): boolean {
+  return !camp.quick && recorded.some((r) => {
+    const [, checkId, group] = /^(?:now:)?(?:check|again):[^:]+:([^:@]+).*?(?:@group(\d+))?$/.exec(r.checkKey) ?? [];
+    return r.outcome === 'hit' && checkId !== undefined && nightChecks.has(checkId) && (group === undefined || Number(group) === camp.group) && Date.parse(r.createdAt ?? '') > Date.parse(camp.createdAt ?? '');
+  });
 }
 
 const sameCamps =(a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join('|') === [...b].sort().join('|');

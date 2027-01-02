@@ -20,12 +20,12 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Pack: the new Pack tab, one carried load, make, give and reveal | `pack-tab` (it replaces `pack-tab-encumbrance` and `pack-tab-item-condition`), `carrier-load`, `keep-pack-gaps`, `pack-tab-lists-and-rules`, `pack-tab-make-give-reveal` |
 | Scene: the new Scene and its pack format, encounters, notices, the GM's place page | `scene-build`, `pack-format-for-the-scene`, `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page`, `scene-advance` |
 | Dungeon: turns, maps, the clock, light | `dungeon-turn`, `dungeon-maps`, `clock-step-plan`, `light-speed-charge` |
-| Town: asking and buying, the town's places | `town-ask-buy`, `town-rest` |
+| Town: the new town, on the Scene (#2238, live 2027-01-01) | `town` (it replaces `town-settlement`, `town-ask-buy` and `town-rest`) |
 | Speed, look and fixes, with the shared parts in the standard look (#2306, `design/rulings/shared-parts-2026-12-27.md`) | `performance-store`, `speed-batch`, `speed-table`, `device-copy`, `look-of-the-app`, `popups-wide`, `fixes-loop*`, `undo-module`, `log-words-*`, `shared-scenarios` |
 
 | Not on `main` | Where |
 |---|---|
-| Being built: the town | `specs/town.md` (#2238; it replaces `specs/town-settlement.md`) |
+| Not built: three small gaps of the town | #2751 |
 | Paused: monsters at the table. The new Scene is live; new pictures on its encounter panel come first | `specs/monsters-at-the-table.md` (#576) |
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |

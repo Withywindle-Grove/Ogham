@@ -55,7 +55,7 @@ for (const size of SIZES) {
       await openNewP1(page, 'classfacts', size.width, size.height, scheme);
       await page.getByRole('button', { name: /^Wit 10/ }).click();
       const pop = page.getByRole('dialog', { name: 'Wit' });
-      await expect(pop.getByText('Literacy: Cannot read, Lantern Warden’s own at level 3.', { exact: true })).toBeVisible();
+      await expect(pop.locator('.breakdown-sheet__row').last()).toHaveText('Literacy: Lantern Warden’s own at level 3Cannot read');
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await pop.screenshot({ path: shot('score') });

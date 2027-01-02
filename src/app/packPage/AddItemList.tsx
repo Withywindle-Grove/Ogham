@@ -14,6 +14,7 @@ import { Icon } from '../../ui/icons.tsx';
 import { searchDone } from '../../ui/searchDone.ts';
 import { forSale } from '../../modules/library/forSale.ts';
 import { copyOf } from '../itemCopy.ts';
+import { acStyleOf } from '../fromSetting.ts';
 import { ItemEntry } from '../ItemEntry.tsx';
 import { itemKindIcon } from '../itemKindIcon.ts';
 import { TypeStrip, type TypeTile } from './TypeStrip.tsx';
@@ -97,7 +98,7 @@ export function AddItemList({ label, setting, gm, lines, rowOf, onCustom, onClos
       </div>
       {/* A pop-up over this one keeps its own form (the sheet's scope ends here). */}
       <SheetScope.Provider value={false}>
-        {reading && <ItemEntry item={reading} rulesSets={setting.rulesSets} onClose={() => setReading(null)} />}
+        {reading && <ItemEntry item={reading} rulesSets={setting.rulesSets} acStyle={acStyleOf(setting)} onClose={() => setReading(null)} />}
         {over}
       </SheetScope.Provider>
       <div className="dialog__actions" data-toast-clear="">

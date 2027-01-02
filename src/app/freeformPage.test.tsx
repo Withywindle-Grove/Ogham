@@ -102,6 +102,28 @@ describe('the Freeform page', () => {
     expect(made()!.classes).toEqual([{ classRef: 'lantern-warden', level: 2, xp: 700 }]);
   });
 
+  // Purpose: no character starts above its class's highest level (#2635): the class and the kindred picked, in any order,
+  // lower a level already raised; More then says where it stops; and the saved level and experience are of that level.
+  it('stops the level at the highest of the class and the kindred', async () => {
+    withSetting();
+    const user = await toFreeform(true);
+    await user.type(screen.getByLabelText('Name'), 'Hollis');
+    const stepper = () => within(screen.getByRole('group', { name: 'starting level' }));
+    for (let i = 0; i < 12; i++) await user.click(stepper().getByRole('button', { name: 'More starting level' }));
+    expect(stepper().getByText('13')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Class'), 'Lantern Warden');
+    expect(stepper().getByText('12')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Kindred'), 'Bog folk');
+    expect(stepper().getByText('8')).toBeTruthy();
+    await user.click(stepper().getByRole('button', { name: 'More starting level' }));
+    expect(await screen.findByText('Level 8 is the highest for a Bog folk Lantern Warden.')).toBeTruthy();
+    expect(stepper().getByText('8')).toBeTruthy();
+    const hp = screen.queryByLabelText('Hit points');
+    if (hp) await user.type(hp, '9');
+    await user.click(send());
+    await waitFor(() => expect(made()).toMatchObject({ level: 8, classes: [{ classRef: 'lantern-warden', level: 8 }] }));
+  });
+
   // Purpose: a Freeform character with a class that the GM sent back opens with the numbers its player typed, not the
   // rules' figures, and Send keeps them.
   it('keeps a typed number when the GM sent the character back', async () => {

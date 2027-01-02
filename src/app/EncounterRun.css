@@ -93,6 +93,17 @@
   margin-block-start: var(--space-1);
 }
 
+/* Words that wrap stay beside their circle; many circles wrap among themselves over them, nearer than the next line. */
+.encounter-run__who--words {
+  row-gap: var(--space-1);
+  margin-block-start: var(--space-2);
+}
+
+.encounter-run__who--words > span:last-child {
+  flex: 1 1 8em;
+  min-inline-size: 0;
+}
+
 .encounter-run__initials {
   display: inline-grid;
   flex: none;
@@ -198,6 +209,13 @@
 
 @media (max-width: 699px) and (max-height: 719px) {
   .encounter-run__foot:has(> .button-row--reaction) {
+    position: static;
+  }
+}
+
+/* A third box needs more room over the rows (#2599). */
+@media (max-width: 699px) and (max-height: 811px) {
+  .encounter-run__box:has(> .encounter-run__who--words) ~ .encounter-run__foot:has(> .button-row--reaction) {
     position: static;
   }
 }

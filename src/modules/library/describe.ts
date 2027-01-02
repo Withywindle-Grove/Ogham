@@ -90,9 +90,9 @@ export const STAT_BLOCK_BEHAVIOUR_KEYS: readonly string[] = ['profile', 'nudges'
 /** The spread fields of a class, a kindred (fx2-19, fx2-23; FX2-10, B12), a patron and a trait-list entry (#1830): the entry's pages, never a row. */
 export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
 
-/** An entry's or a row's data without its `bonuses` and those of its abilities (07 Bonuses, #2597): the ability's own words say them. */
+/** An entry's or a row's data without its `bonuses` and `attacks` and those of its abilities (07 Bonuses, #2597; attacks of the body, #2601): the ability's own words say them. */
 function withoutBonuses(row: Record<string, unknown>): Record<string, unknown> {
-  const own = (part: Record<string, unknown>) => Object.fromEntries(Object.entries(part).filter(([key]) => key !== 'bonuses'));
+  const own = (part: Record<string, unknown>) => Object.fromEntries(Object.entries(part).filter(([key]) => key !== 'bonuses' && key !== 'attacks'));
   return { ...own(row), ...(Array.isArray(row.abilities) ? { abilities: row.abilities.map((a: unknown) => (isRecord(a) ? own(a) : a)) } : {}) };
 }
 

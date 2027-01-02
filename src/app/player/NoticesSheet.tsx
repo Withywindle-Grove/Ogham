@@ -28,6 +28,9 @@ export type Notice = {
 /** The level's own notice (LU9): on the Scene it is a tile, so the count there leaves it out (#1689). */
 export const LEVEL_NOTICE_KEY = 'level-up';
 
+/** The notice of a patron still to pick (#2681): the Player screen counts it itself. */
+export const PATRON_NOTICE_KEY = 'pick-patron';
+
 /**
  * The notices' sheet (frames M1d, M1e): the book's red heading "Notices" and its ✕; one notice at a time, with "1 of 3"
  * over it and Back and Next at the foot when there are several; "Nothing new." when there is none. A

@@ -14,6 +14,17 @@ const entry = (kind: PackEntry['kind'], data: Record<string, unknown>): PackEntr
 });
 
 describe('describing an entry', () => {
+  // Purpose: the rules browser shows no raw list of a class's or a kindred's attacks of the body (#2601): the ability's own
+  // words say them.
+  it('leaves out the attacks of the body, of the entry and of its abilities', () => {
+    const attacks = [{ id: 'stone-fists', name: 'Stone fists', damage: '1d3', kind: 'melee' }];
+    for (const kind of ['class', 'race'] as const) {
+      const described = JSON.stringify(describeEntry(entry(kind, { id: 'bog-folk', name: 'Bog folk', attacks, abilities: [{ name: 'Hands of stone', note: 'Hard as river stone.', attacks }] }), nameOf));
+      expect(described).toContain('Hard as river stone.');
+      expect(described).not.toMatch(/stone-fists|Stone fists|1d3/);
+    }
+  });
+
   it('a class reads as plain labelled lines, with ids shown as names and notes kept apart', () => {
     const described = describeEntry(
       entry('class', { id: 'lantern-warden', name: 'Lantern Warden', xpTableId: 'warden-xp', hitDie: 'd8', fields: { 'Prime stat': 'WIS' }, notes: 'Keeps the lamps lit.' }),

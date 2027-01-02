@@ -517,6 +517,13 @@ describe('5. the garb', () => {
     expect(said(await odoLevels(t, ['reed-mantle']))).toBe('done');
   });
 
+  // Purpose (#1729): one item named twice refuses the whole level, for the owner and for the GM; nothing is written.
+  it('refuses a level whose garb names one item twice', async () => {
+    const t = await table();
+    for (const person of [world.playerB, world.gm]) expect(said(await odoLevels(t, ['reed-mantle', 'heron-lamp', 'reed-mantle'], person))).toBe(NO_FIT);
+    expect([await levelOf(t.odo), await packOf(t.odo)]).toEqual([3, []]);
+  });
+
   // Purpose: the GM may give any patron's garb, at any tier, with a level.
   it('does not hold the GM to the patron or the tier', async () => {
     const t = await table({ odo: { creation: {} } });
