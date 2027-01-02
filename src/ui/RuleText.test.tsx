@@ -21,6 +21,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("the character's own level's row (#2530)", () => {
+  const levels: RuleBlock = { kind: 'table', title: 'Reach', columns: ['Level', 'Reach'], rows: [['1 to 2', '10 paces'], ['3 to 5', '20 paces'], ['6+', '40 paces']] };
+  const own = (root: HTMLElement) => [...root.querySelectorAll('.rule-text__own')].map((el) => el.textContent);
+
+  // Purpose: in a table by level, in a box too, the row that holds the character's level is marked and said; a table
+  // that is rolled on marks none, whatever its head, and without a level no table does.
+  it('is marked in a table by level, and in no other', () => {
+    const blocks: RuleBlock[] = [levels, { ...levels, byRoll: true }, table('Ways'), { kind: 'box', title: '', blocks: [levels] }];
+    const { container, rerender } = render(<RuleText blocks={blocks} level={9} />);
+    expect(own(container)).toEqual(['6+, your level40 paces', '6+, your level40 paces']);
+    rerender(<RuleText blocks={blocks} />);
+    expect(own(container)).toEqual([]);
+  });
+});
+
 describe("an ability's text in its pop-up (#2536)", () => {
   const blocks: RuleBlock[] = [
     { kind: 'p', lead: 'Range:', text: 'Within sight.' },

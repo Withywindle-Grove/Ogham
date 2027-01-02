@@ -60,6 +60,7 @@ function CastSheet({
   facts,
   blocks,
   results = [],
+  level,
   source,
   children,
   foot,
@@ -85,6 +86,8 @@ function CastSheet({
   blocks: readonly RuleBlock[];
   /** What its roll gives, a line each, under its words (104-E3); no special case, so with no pointer. */
   results?: readonly RuleBlock[] | undefined;
+  /** The character's own, whose row in a level table is bold (#2530). */
+  level?: number | undefined;
   source: string;
   children?: ReactNode;
   foot?: ReactNode;
@@ -110,7 +113,7 @@ function CastSheet({
     >
       {opening.length > 0 && <RuleText marked={marked} blocks={opening} />}
       <Facts facts={facts} />
-      {blocks.length > 0 && <RuleText marked={marked} blocks={blocks} />}
+      {blocks.length > 0 && <RuleText marked={marked} blocks={blocks} level={level} />}
       {results.length > 0 && <RuleText blocks={results} />}
       {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !die && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {children}
@@ -284,6 +287,7 @@ export function PowerSheet({
   back = '',
   limit = '',
   die,
+  level,
   onUse,
   onClose,
 }: {
@@ -299,6 +303,8 @@ export function PowerSheet({
   /** With no count: its limit in words, and its dice alone (`CastSheet`; #2536). */
   limit?: string;
   die?: ReactNode;
+  /** The character's own, whose row in a level table of its words is bold (#2530). */
+  level?: number;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -319,6 +325,7 @@ export function PowerSheet({
       facts={power.facts}
       blocks={power.blocks}
       results={power.results}
+      level={level}
       source={power.source}
       onClose={onClose}
       foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}

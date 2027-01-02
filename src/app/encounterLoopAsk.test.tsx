@@ -54,7 +54,7 @@ function Ask() {
   return null;
 }
 
-function Loop({ pieces, card = CARD, gone = false, setting = null, mode = FALLBACK_MODES[0]!, refresh = 0 }: { pieces: EncounterPiece[]; card?: MetCard; gone?: boolean; setting?: CampaignSetting | null; mode?: Mode; refresh?: number }) {
+function Loop({ pieces, card = CARD, gone = false, setting = null, mode = FALLBACK_MODES[0]!, refresh = 0, party = [] }: { pieces: EncounterPiece[]; card?: MetCard; gone?: boolean; setting?: CampaignSetting | null; mode?: Mode; refresh?: number; party?: string[] }) {
   return (
     <EncounterLoop
       db={world.db}
@@ -66,7 +66,7 @@ function Loop({ pieces, card = CARD, gone = false, setting = null, mode = FALLBA
       setting={setting}
       mode={mode}
       settings={null}
-      partyOf={() => []}
+      partyOf={() => party}
       metPieces={() => pieces}
       placeOf={() => null}
       onAddXp={async () => true}
@@ -100,6 +100,68 @@ describe('A run asked for over a new card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
     expect(await screen.findByRole('dialog', { name: 'Surprise' })).toBeTruthy();
+  });
+});
+
+describe('What the kindreds and classes of the encounter change (#2599)', () => {
+  // Purpose: from the pack to the sheet: a kindred's and a class's bonuses, at the character's level, stand on the first
+  // sheet; the number on initiative shows only in a setting that rolls for each character; one not in the encounter is not read.
+  it.each([
+    ['individual', ['Surprised on a 1 only, from Bog folk'], ['+2 from Lantern Warden']],
+    ['side', ['Surprised on a 1 only, from Bog folk'], []],
+  ])('reads them from the pack, in a setting that rolls initiative by %s', async (mode, onSurprise, onInitiative) => {
+    const setting = settingOfEntries([
+      entryOf('rulesSet', { id: 'moor-rules', initiative: { mode }, encounterSequence: [{ id: 's', kind: 'surprise', name: 'Surprise' }, { id: 'i', kind: 'initiative', name: 'Initiative' }] }),
+      entryOf('race', { id: 'bog-folk', name: 'Bog folk', bonuses: [{ surprisedOn: 1 }] }),
+      entryOf('class', { id: 'lantern-warden', name: 'Lantern Warden', bonuses: [{ initiative: { byLevel: [{ level: 1, value: 1 }, { level: 3, value: 2 }] } }] }),
+    ]);
+    const [wren] = ['Wren', 'Ash'].map((name) => {
+      const id = world.addCharacter(campaign, name);
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { level: 3, race_ref: 'bog-folk', classes: [{ classRef: 'lantern-warden', level: 3 }] });
+      return id;
+    });
+    world.tables.waiting_encounters.push({
+      id: CARD.encounter.id, campaign_id: campaign, expedition_id: null, check_result_id: null, watch: null, state: 'waiting', started_at: null,
+      dismissed_at: null, created_by: user.id, undone: false, version: 1, created_at: CARD.encounter.createdAt,
+    });
+    render(
+      <ToastHost>
+        <RunAskProvider>
+          <Ask />
+          <Loop pieces={[SEDGE]} setting={setting} party={[wren!]} />
+        </RunAskProvider>
+      </ToastHost>,
+    );
+    const said = (name: string) => [...screen.getByRole('dialog', { name }).querySelectorAll('.encounter-run__who')].map((line) => line.textContent);
+    await screen.findByText('Modifier (Kindred or class)');
+    expect(said('Surprise')).toEqual(onSurprise.map((words) => `WWren: ${words}`));
+    screen.getByRole('button', { name: 'Party' }).click();
+    await screen.findByRole('dialog', { name: 'Initiative' });
+    expect(said('Initiative')).toEqual(onInitiative.map((words) => `WWren: ${words}`));
+  });
+});
+
+describe('Characters that can’t be read (#2599, cs-55)', () => {
+  // Purpose: a failed read of the characters is said on the sheet, never drawn as "no one has a bonus"; Try again reads
+  // them, and the box stands in the error's place.
+  it('says so, and Try again reads them', async () => {
+    const setting = settingOfEntries([entryOf('race', { id: 'bog-folk', name: 'Bog folk', bonuses: [{ surprisedOn: 1 }] }), entryOf('class', { id: 'lantern-warden', name: 'Lantern Warden' })]);
+    const wren = world.addCharacter(campaign, 'Wren');
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { race_ref: 'bog-folk', classes: [{ classRef: 'lantern-warden', level: 1 }] });
+    world.failTable('actors', 'Failed to fetch');
+    render(
+      <ToastHost>
+        <RunAskProvider>
+          <Ask />
+          <Loop pieces={[SEDGE]} setting={setting} party={[wren]} />
+        </RunAskProvider>
+      </ToastHost>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Couldn't read the characters/);
+    world.failTable('actors', null);
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect((await screen.findByText('Modifier (Kindred or class)')).parentElement!.textContent).toContain('Surprised on a 1 only, from Bog folk');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

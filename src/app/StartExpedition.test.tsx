@@ -67,7 +67,7 @@ function show(props: { modes?: readonly Mode[] | null; db?: Db } = {}) {
 const WHERE = /^Where: /;
 const wayRow = () => screen.queryByRole('group', { name: 'Way of exploring' });
 const chosen = () => within(screen.getByRole('group', { name: 'Way of exploring' })).getAllByRole('button', { pressed: true }).map((b) => b.textContent);
-/** The words of the pop-up a blocked Start opens, its reason and why; the pop-up is closed again (its next tap does only that). */
+/** The words of the pop-up a blocked Start opens, its reason and why; Escape closes the pop-up again. */
 async function why(user: ReturnType<typeof userEvent.setup>) {
   const words = [...(await screen.findByRole('status')).children].map((line) => line.textContent);
   await user.keyboard('{Escape}');

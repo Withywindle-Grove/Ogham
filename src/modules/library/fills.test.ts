@@ -1,6 +1,6 @@
 // Fill hooks at creation (docs/07 "Rule hooks"; ruled 2026-10-25). Invented setting throughout.
 import { describe, expect, it } from 'vitest';
-import { fillLinks, fillName, fillsAtCreation, inRange, scoreRange, showFilled } from './fills.ts';
+import { fillLinks, fillName, fillsAtCreation, inRange, rowForScore, scoreRange, showFilled } from './fills.ts';
 
 const rules = [
   {
@@ -36,6 +36,27 @@ describe('the score range an ability table covers', () => {
     expect(scoreRange([rules], 'STR')).toEqual({ min: 3, max: 18 });
     expect(scoreRange([rules], 'WIS')).toEqual({ min: 3, max: null });
     expect(scoreRange([rules], 'CHA')).toBeNull();
+  });
+});
+
+describe("a score's row with a column read higher (#2591)", () => {
+  const rows = [
+    { range: '13+', push: 3, haul: 30 },
+    { range: '9-12', push: 2 },
+    { range: '3-8', push: 1, haul: 10 },
+  ];
+  // Purpose: only the named column moves, towards the higher scores however the pack lists them, and stays in the table.
+  it('takes the named column from the next row up, and no other', () => {
+    expect(rowForScore(rows, 5, { push: 1 })).toEqual({ range: '3-8', push: 2, haul: 10 });
+    expect(rowForScore([...rows].reverse(), 5, { push: 1 })).toEqual({ range: '3-8', push: 2, haul: 10 });
+    expect(rowForScore(rows, 14, { push: 1 })).toEqual({ range: '13+', push: 3, haul: 30 });
+    expect(rowForScore(rows, 5, { push: -1 })).toEqual({ range: '3-8', push: 1, haul: 10 });
+  });
+  // Purpose: a column the score's own row lacks is not made up, one the higher row lacks stays, and no row is none.
+  it('makes up no figure', () => {
+    expect(rowForScore(rows, 10, { haul: 1 })).toEqual({ range: '9-12', push: 2 });
+    expect(rowForScore(rows, 5, { haul: 1 })).toEqual({ range: '3-8', push: 1, haul: 10 });
+    expect(rowForScore(rows, 2, { push: 1 })).toBeUndefined();
   });
 });
 

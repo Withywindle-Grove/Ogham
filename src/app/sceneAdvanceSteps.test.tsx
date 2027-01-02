@@ -41,6 +41,9 @@ afterEach(() => {
 /** What a new day's travel is worked out from, read before the step is sent. */
 const TRAVEL_READS = ['travel_groups', 'travel_group_secrets', 'group_lost', 'weather_rolls', 'carrier_loads', 'campaigns'];
 
+/** What a closing camp's night is worked out from (#2777), read before the step is sent: only when a camp closes. */
+const SLEEPER_READS = ['inventory_lines', 'actors', 'character_play', 'patron_standings', 'locations'];
+
 /** The party on the Fen trek (days), each group's first travel day started. */
 async function trekTable({ split = false }: { split?: boolean } = {}) {
   const t = stepTable(world, { split });
@@ -107,7 +110,7 @@ describe('the map of a step: the night check', () => {
       'saved time.advance',
       'waiting Notices, 4 waiting',
     ]);
-    expect(s.record.readsBefore('send time.advance')).toEqual(['check_results', ...TRAVEL_READS]);
+    expect(s.record.readsBefore('send time.advance')).toEqual(['check_results', ...SLEEPER_READS, ...TRAVEL_READS]);
     expect(t.clock()).toBe(DAY);
     expect(await cardLines(s.user)).toEqual(['Weather: to roll', 'Prowlers', 'Going astray', "Camp, didn't eat: Ash, Wren"]);
   });

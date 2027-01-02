@@ -1,7 +1,7 @@
 ---
 status: absorbed
 milestone: December first play (creation, `docs/plans/dec-1-creation.md`, piece 1a)
-absorbed-into: docs/05-features.md (Creation › Patron: pt-9 … pt-14), docs/06-screens-and-design.md (the review's patron line), docs/07-content-packs.md (patrons, `followers.classes`); docs/09-decisions-log.md (2026-11-12)
+absorbed-into: docs/05-features.md (Creation › Patron: pt-9 … pt-14), docs/06-screens-and-design.md (the review's patron line), docs/07-content-packs.md (patrons, `followers.classes`); docs/09-decisions-log.md (2026-11-12). pt-14 is superseded by `pick-a-circle-in-play-2026-12-30.md`
 supersedes: `m5b-patrons-2026-11-07.md` only where a patron was placed as the first section of Who they are (pt-10 makes it a step of its own, as that file's item 3 had it); the rest of that file stands
 ---
 

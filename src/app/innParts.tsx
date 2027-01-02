@@ -14,6 +14,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ErrorLine } from '../ui/ErrorLine.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
@@ -119,7 +120,7 @@ export function useRowWords(db: Db, campaignId: string, setting: CampaignSetting
     sheet: reading && setting && (
       <SheetScope.Provider value={false}>
         {item ? (
-          <ItemEntry item={{ ...item, name: reading.name }} rulesSets={setting.rulesSets} {...(reading.price ? { cost: innPrice(setting, reading.price) } : {})} extra={note ? <p>{note}</p> : undefined} links={links} onClose={close} />
+          <ItemEntry item={{ ...item, name: reading.name }} rulesSets={setting.rulesSets} acStyle={acStyleOf(setting)} {...(reading.price ? { cost: innPrice(setting, reading.price) } : {})} extra={note ? <p>{note}</p> : undefined} links={links} onClose={close} />
         ) : (
           <Dialog label={reading.name} onClose={close}>
             <p>{note}</p>

@@ -68,16 +68,17 @@ export function levelToastGains(preview: LevelUpPreview, made: readonly (string 
  * item an Update renamed is sent by its own entry: the database follows the rename too (#1356, #1646), but it counts
  * every attached copy, so an old id two items claim, one of them kept from this device, is refused there though found
  * here. `ownIdsOnly` leaves the renamed ones out, for the try after that refusal (`GARB_REFUSED`). An item this device
- * can't find is left out (the database takes library entry ids only).
+ * can't find is left out (the database takes library entry ids only), and one named twice goes once (#1729).
  */
 export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[], ownIdsOnly = false): string[] {
-  return preview.abilities
+  const ids = preview.abilities
     .filter((a) => a.from === 'garb')
     .flatMap((a) => a.itemIds ?? [])
     .flatMap((id) => {
       const found = entryByRef(items, 'item', id);
       return found?.entryId && (!ownIdsOnly || found.packEntryId === id) ? [found.entryId] : [];
     });
+  return [...new Set(ids)];
 }
 
 /**

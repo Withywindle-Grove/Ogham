@@ -1,5 +1,5 @@
 ---
-status: built, merged to `main` 2026-12-20 as 9c34e6cc (PR #1060; tickets #1031 to #1036, #1061, #1066). Send back's word is built in the database only: #1455, open. Departures: see "Built, with departures" at the foot. Written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
+status: built, merged to `main` 2026-12-20 as 9c34e6cc (PR #1060; tickets #1031 to #1036, #1061, #1066). Send back's word is built in the database only; in the app it is not built: made things count at once (#1455, closed). Departures: see "Built, with departures" at the foot. Written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
 loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the purse. Before it 10a the tab, lists and rules; after it 10c encumbrance in detail, 10d item condition
 parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
@@ -31,7 +31,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 - The foot: where it goes ("Put in: Belt pouch", the same place button as Add item's, spec 10a) and **Send to the GM** (the accent). The GM's own goes in at once, into the campaign's homebrew as built.
 - A Notice at the top: "Your GM sees it first. Until then it waits under "Made by you" and counts in nothing." A waiting thing counts in no load, no list and no total (⚑ 5, ruled: as built).
 
-**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit** (the same form), **Send back** (an optional word; it removes the thing, with Undo, B1), **Approve** (the accent; it goes where the player chose). Undo on each.
+**The GM's sheet for a made thing** (pt-10; 85-D2). From the GM's Waiting for you and from the player's pack: the name, "Made by Wenna Rook, today. Waiting for you.", the facts line, the words, and three buttons: **Edit** (the same form), **Send back** (an optional word, **not built: made things count at once** (#1455); it removes the thing, with Undo, B1), **Approve** (the accent; it goes where the player chose). Undo on each.
 
 **Made by you** (spec 10a's tile) lists what waits. A thing sent back is gone; its player sees the GM's word once in a toast (B1).
 
@@ -125,7 +125,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 - **Make** uses the built `inventory.add` with a one-off (approval `pending` for a player; the GM's into the homebrew, as built). The new fields (the value, the type's fields) ride the line's built item data.
 - **Approve** and **Edit** use the built `inventory.approve` (with its `edits`, widened to the form's fields).
-- **Send back** (B1, ruled) is the built `inventory.decline`, which gains an optional word (the GM's reason) in its logged change; the player's device shows it once as a toast ("Your GM sent back Bone whistle: too light for a whistle that loud."). Undo is the built one (`UNDOABLE_DELETIONS`, `src/core/undo.ts`). No new state.
+- **Send back** (B1, ruled) is the built `inventory.decline`, which gains an optional word (the GM's reason) in its logged change; the player's device shows it once as a toast ("Your GM sent back Bone whistle: too light for a whistle that loud."). The word and its toast are **not built: made things count at once** (#1455). Undo is the built one (`UNDOABLE_DELETIONS`, `src/core/undo.ts`). No new state.
 - **Show a fact** uses the built `inventory.tell`. **Hide a told fact again** (B3, ruled) needs a command and its database twin of `tell_item` (migration): it takes the fact off `revealedFields`, logged; Undo shows it again.
 - **Divide** is one command, `stash.divide`, logged as one event, its Undo one reversing event (hard rule 4). It moves each thing to its person (as `inventory.move`) and each share of coin to each purse (as `purse.give`) in one database step (a function, migration), so a half-done division never shows. Permission: any member of the party on the party's stash, as Take (pk-2); the GM. A new row in `src/testing/permissionCases.ts` and in `public.logged_commands`.
 - Offline, Send, Approve and Divide wait in the built command queue and say so, as Take does (`stashToast.ts`).
@@ -164,7 +164,7 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 
 **Sitting B** (ruled by Francis 2026-12-10, one card each):
 
-- **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast.
+- **B1, Send back.** RULED by Francis 2026-12-10, 21:34 UTC (card "Delete it, as Decline does", against the lean): Send back is the built Decline (`inventory.decline`): the made thing goes, its log keeps a full copy, Undo puts it back (a deletion exception, as built); the GM's optional word rides the change and the player sees it once in a toast. The word is **not built: made things count at once** (#1455).
 - **B2, a made thing's value.** RULED by Francis 2026-12-10, 21:35 UTC ("b2-a", his correction of the card he tapped): the form keeps **Value** (optional), as 85-D1 draws it; the item's sheet shows it ("Value 2 silver"); it counts in no total until the money loop.
 - **B3, closing an eye again.** RULED by Francis 2026-12-10, 21:35 UTC (card "Yes, shut it again"): the GM can shut a told fact again, with Undo; the player's copy loses it (a migration for the database's twin of the tell).
 - **B4, Divide's leftover things.** RULED by Francis 2026-12-10, 21:37 UTC (card "Stay in the stash", the lean): a thing nobody is given stays in the stash, as drawn; no "deal them out" button now.
@@ -181,7 +181,7 @@ PR #1060, merged to `main` 2026-12-20 as 9c34e6cc. Eleven migrations, `202612110
 
 | Spec line | Built as | Where |
 |---|---|---|
-| **Send back** "(an optional word)"; its player sees it once in a toast (B1) | **Not built in the app** (#1455). The database is ready: `decline_item` takes the word and keeps it apart, for the line's player and the GM. The sheet's Send back is the built Decline, with no word | `supabase/migrations/20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql:604`, `:648`, `src/modules/inventory/inventory.ts:811` |
+| **Send back** "(an optional word)"; its player sees it once in a toast (B1) | **Not built: made things count at once** since #1825, so only older waiting things can be sent back (#1455). The database is ready: `decline_item` takes the word and keeps it apart, for the line's player and the GM. The sheet's Send back is the built Decline, with no word | `supabase/migrations/20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql:604`, `:648`, `src/modules/inventory/inventory.ts:811` |
 | **Value** (B2) | Kept on the thing as `madeValue`, never `value`, so no price or total reads it; no Value field where the setting names no coin | `src/modules/inventory/makeItem.ts:111`, `:154` |
 | 85-D1: Type in one row | Two rows of three on a tablet | `src/app/MakeItemSheet.tsx:72` |
 | "Send to the GM (the accent)" | Only where the thing waits; the GM, and a player whose campaign asks no approval, read "Add" | `src/app/MakeItemSheet.tsx:226` |

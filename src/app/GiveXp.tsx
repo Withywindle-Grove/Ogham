@@ -9,7 +9,9 @@
 //     variant icon, the sack); picking Party XP clears the people, and a person clears Party XP. Done goes back.
 //   A level (LU9, #831; 75-G3; lu-28 to lu-30): no amount; each character picked gets their next level at once, with no
 //     gate, the XP below the level's start raised to it (`giveLevelInputs`); one level.give a character, each logged
-//     with the reason; one toast whose Undo takes each back.
+//     with the reason; one toast whose Undo takes each back. Somebody at their highest level is asked about first
+//     (124-2a, 2b, approved 2027-01-01; clw-3, clw-4; #2635): the pop-up takes this one's place, says each one's highest,
+//     and leaves them out; over a kindred's limit the GM may give it anyway.
 // The standard look (#2515, approved 2026-12-29): the labels in Bitter, To a raised tile.
 // Give to takes the pop-up's place while it is open, so a phone shows one sheet at a time (75-P5). The pop-ups opened
 // from inside keep their own form (SheetScope.Provider value={false}).
@@ -29,7 +31,7 @@ import { WithInfo } from '../ui/WithInfo.tsx';
 import { ButtonRow, SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { giveLevel } from '../modules/characters/levelUpData.ts';
-import { circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
+import { atHighest, atHighestTitle, circleWords, giveInput, giveLevelInputs, giveLevelWords, givenLevelWords, givenWords, giveWords, startChosen, toWords, type GiveTo as GiveToWho } from './giveXp.ts';
 import { PartyCircle } from './PartyCircle.tsx';
 import { circleInitials } from './partyCircles.ts';
 import { Portrait } from './Portrait.tsx';
@@ -84,6 +86,8 @@ export function GiveXp({
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
   const [missing, setMissing] = useState<string | null>(null);
+  // Those at their highest level, asked about before a level is given (124-2a, 2b).
+  const [stopped, setStopped] = useState<ReturnType<typeof atHighest>>(null);
   const show = useToast();
   const people = Array.isArray(folk) ? folk : [];
   const chosenIds = picked ?? startChosen(people);
@@ -91,16 +95,20 @@ export function GiveXp({
   const n = /^\d{1,8}$/.test(amount.trim()) ? Number(amount.trim()) : null;
   const initials = circleInitials(people);
 
-  async function giveALevel() {
-    if (to === 'party') return setMissing('A level goes to characters, not to party XP. Pick who gets it.');
-    if (to.length === 0) return setMissing('Pick who gets the level.');
+  /** `who`: those left once the ones at their highest level are left out; `anyway`: over a kindred's limit too. */
+  async function giveALevel(who: GiveToWho = to, anyway = false) {
+    if (who === 'party') return setMissing('A level goes to characters, not to party XP. Pick who gets it.');
+    if (who.length === 0) return setMissing('Pick who gets the level.');
     if (!why.trim()) return setMissing('Say why. The log keeps it.');
+    const top = atHighest(who);
+    setStopped(anyway && top?.by === 'kindred' ? null : top);
+    if (top && !(anyway && top.by === 'kindred')) return;
     // One request a character (each its own log line with the reason); a refusal stops the rest and says why.
-    const given: { who: (typeof to)[number]; on: ChangeTarget | null }[] = [];
-    for (const input of giveLevelInputs({ campaignId, why: why.trim(), to })) {
+    const given: { who: ShareFolk; on: ChangeTarget | null }[] = [];
+    for (const input of giveLevelInputs({ campaignId, why: why.trim(), to: who })) {
       const done = await run(giveLevel, input, why.trim());
       if (!done) break;
-      given.push({ who: to.find((p) => p.id === input.character.id)!, on: done.on });
+      given.push({ who: who.find((p) => p.id === input.character.id)!, on: done.on });
     }
     if (given.length === 0) return;
     onClose();
@@ -117,6 +125,41 @@ export function GiveXp({
     if (!done) return;
     onClose();
     show({ text: givenWords(n, to), onUndo: () => undo(giveXp.name, done.on) });
+  }
+
+  if (stopped && to !== 'party') {
+    const { by, people: out } = stopped;
+    const rest = to.filter((p) => !out.includes(p));
+    return (
+      <Dialog label={atHighestTitle(out)} onClose={() => setStopped(null)} preview={preview}>
+        <div className="give-xp__highest">
+          {out.map((p) => (
+            <p key={p.id} className="reading">
+              {out.length > 1 && `${p.name}: `}
+              {p.highest?.words}
+            </p>
+          ))}
+        </div>
+        <div className="dialog__actions">
+          {by === 'kindred' && (
+            <button type="button" className="button-secondary" onClick={() => void giveALevel(to, true)}>
+              Give it anyway
+            </button>
+          )}
+          <button
+            type="button"
+            className="button-primary"
+            onClick={() => {
+              setPicked(rest.map((p) => p.id));
+              setStopped(null);
+              if (rest.length > 0) void giveALevel(rest);
+            }}
+          >
+            {out.length === 1 ? `Leave ${out[0]!.name} out` : 'Leave them out'}
+          </button>
+        </div>
+      </Dialog>
+    );
   }
 
   if (picking) {

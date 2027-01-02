@@ -55,6 +55,14 @@ export interface HpRoll {
    * earned before; `before` is that level). Absent: every die.
    */
   modifierDice?: { count: number; before: number };
+  /** The kindred's trait that gives two rolls for each hit die, the better one counting (`rollsTwice`; clw-6). */
+  twice?: { name: string; words: string };
+}
+
+/** The kindred's ability (as the character plays it) that rolls each hit die twice (07 `hitPointsTwice`, #2636); null without one at this level. */
+export function rollsTwice(race: Record<string, unknown> | null | undefined, level: number): { name: string; words: string } | null {
+  const found = (Array.isArray(race?.abilities) ? race.abilities : []).filter(isRecord).find((a) => a.hitPointsTwice === true && (typeof a.fromLevel !== 'number' || a.fromLevel <= level));
+  return found ? { name: plainTrimmed(found.name) || 'Hit points', words: plainTrimmed(found.notes ?? found.note) } : null;
 }
 
 /** How many dice the modifier counts for: every die, or only the earlier ones (#562). */
@@ -119,9 +127,17 @@ const modifierSource = (modifier: NonNullable<HpRoll['modifier']>) => (modifier.
 
 /**
  * The hit points' Roll row (final drafts C, cut by cs-8 in dec-10 D; picture creation/final 19-D3): the roll alone,
- * "Roll 1d4 for hit points and enter it." What the score adds is said once, in the sum under the stepper.
+ * "Roll 1d4 for hit points and enter it." What the score adds is said once, in the sum under the stepper. With two rolls
+ * a die the line says how to make the figure (124-3a, 3S); the app rolls and adds nothing.
  */
 export function hpAskLine(rule: HpRoll): string {
+  const range = rule.twice && diceRange(rule.dice);
+  // A class gains one hit die a level, so the dice are the levels; a set gain after them is the fixed part.
+  if (range) {
+    if (range.count === 1) return `Roll ${rule.dice} twice for hit points and enter the better roll.`;
+    const fixed = range.min - range.count;
+    return `Roll 1d${(range.max - fixed) / range.count} twice for each of ${range.count} levels. Add the better rolls${fixed > 0 ? ` and ${fixed},` : ''} and enter the sum.`;
+  }
   return `Roll ${rule.dice} for hit points and enter it.`;
 }
 

@@ -347,15 +347,16 @@ const FIGURES = ['Cost', 'Value', 'Weight'];
 
 /**
  * The equipment lists (85-G2): `packs` top of the stack first (the campaign's order, as the GM reference takes them),
- * `entries` every item and rules set of theirs in play. A type with no item is left out.
+ * `entries` every item and rules set of theirs in play. A type with no item is left out. `acStyle`: the campaign's
+ * choice of armour class style.
  */
-export function equipmentLists(packs: readonly { packId: string; shortName: string; kind?: PackKind }[], entries: readonly (PackEntry & { packId: string })[]): ListType[] {
+export function equipmentLists(packs: readonly { packId: string; shortName: string; kind?: PackKind }[], entries: readonly (PackEntry & { packId: string })[], acStyle: string | null = null): ListType[] {
   const rulesSets = rulesSetsLowestFirst(packs, entries);
   const packName = new Map(packs.map((p) => [p.packId, p.shortName]));
   const items = entries.filter((e) => e.kind === 'item' && packName.has(e.packId));
   return byItemCategory(items, itemCategoriesOf(packs, entries)).map((type) => {
     const read = type.items.map((entry) => {
-      const fields = itemFields(entry, { rulesSets });
+      const fields = itemFields(entry, { rulesSets, acStyle });
       const hidden = hiddenFields(entry.data);
       const own = ownFigures(entry.data, hidden);
       const apart = new Set([...own, ...ownPowers(entry.data, hidden)].map((l) => l.label));

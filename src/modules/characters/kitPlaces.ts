@@ -13,6 +13,8 @@ export interface KitPiece<T> {
   name: string;
   qty: number;
   data: Record<string, unknown>;
+  /** The hands it takes for this character, when a rule of the kindred or class says so (07 `handsAllowed`, #2651). */
+  handsFor?: number;
 }
 
 export interface PlacedPiece<T> extends KitPiece<T> {
@@ -24,7 +26,7 @@ export interface PlacedPiece<T> extends KitPiece<T> {
 const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
 export const isKitContainer = (data: Record<string, unknown>) => isObject(data.container);
 const slotOf = (data: Record<string, unknown>) => (typeof data.slot === 'string' ? data.slot : '');
-const handsOf = (data: Record<string, unknown>) => (data.hands === 2 ? 2 : 1);
+const handsOf = (piece: KitPiece<unknown>) => piece.handsFor ?? (piece.data.hands === 2 ? 2 : 1);
 
 /**
  * Places each piece. `check` says why the character can't put one on (given what's already on), or null when it
@@ -48,7 +50,7 @@ export function placeKit<T>(
     const slot = slotOf(piece.data);
     // Armour one at a time; `worn` items (mb-5: gloves, rings) any number, taking no hand.
     const wearable = (slot === 'armour' && !armour) || slot === 'worn';
-    const holdable = (slot === 'hand' || (slot === 'shield' && !shield)) && piece.qty === 1 && hands + handsOf(piece.data) <= 2;
+    const holdable = (slot === 'hand' || (slot === 'shield' && !shield)) && piece.qty === 1 && hands + handsOf(piece) <= 2;
     if (!wearable && !holdable) {
       placed.push({ ...piece, place: stowed });
       continue;
@@ -60,7 +62,7 @@ export function placeKit<T>(
     }
     on.push(piece);
     if (slot === 'armour') armour = true;
-    else if (!wearable) hands += handsOf(piece.data);
+    else if (!wearable) hands += handsOf(piece);
     if (slot === 'shield') shield = true;
     placed.push({ ...piece, place: wearable ? 'worn' : 'hand' });
   }

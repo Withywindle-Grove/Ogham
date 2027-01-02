@@ -7,6 +7,7 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import { addItem, equipItem, loadInventory, onLine, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { withHandsKept } from '../modules/inventory/wieldHands.ts';
 import type { GearStep, ItemOf, OwedGroup } from './gearOwed.ts';
 import { registry } from './services.ts';
 
@@ -81,7 +82,7 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
       const on = step.kind === 'hold';
       if (!line || line.equipped === on) return null;
       const mine = lines.value.filter((l) => l.actorId === character.id);
-      const put = await within(runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: on, ...(on && step.kind === 'hold' ? { lines: mine, first: step.first, replace: step.replace ?? null } : {}) }, on ? same : {}));
+      const put = await within(runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: on, ...(on && step.kind === 'hold' ? { lines: withHandsKept(mine, step.hands), first: step.first, replace: step.replace ?? null } : {}) }, on ? same : {}));
       if (put.ok) return null;
       if (put.reason === 'stale') continue;
       if (!on && put.reason !== 'not-allowed') return put.message;

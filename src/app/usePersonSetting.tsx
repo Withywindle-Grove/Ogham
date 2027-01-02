@@ -9,7 +9,7 @@ import { plainLinks } from '../modules/library/linkMarks.ts';
 import { itemFields, type ItemFields } from '../modules/library/itemFields.ts';
 import { rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
-import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import { loadAcStyle, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { treasureIcon } from './HoardSheet.tsx';
 import { itemRowParts } from './placeLinesAtHand.ts';
 import type { HeldInfo } from './PersonSheetView.tsx';
@@ -29,9 +29,9 @@ export interface PersonSetting {
 
 /**
  * `here`: the ids of the people the place's pieces name, found in the place's pack first; `opened`: whose sheet is open,
- * found in the pack it was opened from. One of `here` opened from that pack is read already, so nothing is read again.
+ * found in the pack it was opened from; `readerId`: whose kept setting gives the armour class style. One of `here` opened from that pack is read already, so nothing is read again.
  */
-export function usePersonSetting({ db, userId, campaignId, here, opened, placePack, version }: { db: Db; userId: string | null; campaignId: string; here: readonly string[]; opened: { packId: string; entryId: string } | null; placePack: string | null; version: number }) {
+export function usePersonSetting({ db, userId, readerId, campaignId, here, opened, placePack, version }: { db: Db; userId: string | null; readerId: string; campaignId: string; here: readonly string[]; opened: { packId: string; entryId: string } | null; placePack: string | null; version: number }) {
   const [setting, setSetting] = useState<PersonSetting | null>(null);
   // What was asked by the last read that failed: her sheet says so, with Try again, until her things were read once.
   const [failed, setFailed] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
     let live = true;
     // A failed read of her entry keeps what was last read (no Carries line before a first good one); a failed read of
     // who can take a thing keeps the last list.
-    const settle = (rows: Awaited<ReturnType<typeof loadCampaignPacksAndEntries>>, carriers: NamedCarrier[] | null) => {
+    const settle = (rows: Awaited<ReturnType<typeof loadCampaignPacksAndEntries>>, carriers: NamedCarrier[] | null, acStyle: string | null) => {
       if (!live) return;
       setFailed(rows ? null : asked);
       if (!rows) return;
@@ -76,17 +76,17 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
       const carried = new Set([...holds.values()].flatMap(({ holds: h }) => h.things.flatMap((t) => t.libraryEntryId ?? [])));
       const info = new Map(entries.flatMap((e): [string, HeldInfo][] => (e.entryId && carried.has(e.entryId) ? [[e.entryId, { icon: treasureIcon({ kind: 'thing' }, e), about: plainLinks(itemRowParts(e.data).rule ?? '') }]] : [])));
       const magic = new Set([...holds.values()].flatMap(({ holds: h }) => h.things.flatMap((t) => (t.magic?.sheet.rows && t.libraryEntryId) || [])));
-      const items = new Map(entries.flatMap((e) => (e.entryId && magic.has(e.entryId) ? [[e.entryId, { home: e.packId, fields: itemFields(e, { rulesSets }) }] as const] : [])));
+      const items = new Map(entries.flatMap((e) => (e.entryId && magic.has(e.entryId) ? [[e.entryId, { home: e.packId, fields: itemFields(e, { rulesSets, acStyle }) }] as const] : [])));
       setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins, info, items, asked }));
     };
-    void Promise.all([loadCampaignPacksAndEntries(db, userId, campaignId), loadCarriers(db, campaignId)]).then(
-      ([rows, carriers]) => settle(rows, carriers),
-      () => settle(null, null),
+    void Promise.all([loadCampaignPacksAndEntries(db, userId, campaignId), loadCarriers(db, campaignId), loadAcStyle(db, readerId, campaignId)]).then(
+      ([rows, carriers, acStyle]) => settle(rows, carriers, acStyle),
+      () => settle(null, null, null),
     );
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, wanted, named, asked, placePack, openedId, openedPack, extraKey, version, tries]);
+  }, [db, userId, readerId, campaignId, wanted, named, asked, placePack, openedId, openedPack, extraKey, version, tries]);
 
   // With no one to read for, what an earlier sheet read is not used, so nothing goes on being read for it.
   return { setting: wanted ? setting : null, openedKey: extraKey ?? opened?.entryId ?? null, known: setting?.asked === asked, failed: failed === asked, retry: () => setTries((n) => n + 1) };

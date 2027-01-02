@@ -101,8 +101,8 @@ export function SkillPage({
   );
 }
 
-/** An ability's or a trait's page: its words set out as its pop-up sets them (#750), its check above. */
-export function EntryPage({ entry, headings, later, db, campaignId, tableOf, onChip }: { entry: ValueEntry; headings: readonly EntrySection[]; later: number | null; db: Db; campaignId: string | null; tableOf?: TableOf | undefined; onChip: (id: string) => void }) {
+/** An ability's or a trait's page: its words set out as its pop-up sets them (#750), its check above. `level`: the character's, whose row in a level table is bold (#2530). */
+export function EntryPage({ entry, headings, later, db, campaignId, tableOf, onChip, level }: { entry: ValueEntry; headings: readonly EntrySection[]; later: number | null; db: Db; campaignId: string | null; tableOf?: TableOf | undefined; onChip: (id: string) => void; level?: number }) {
   // Words with no link need nothing read for them.
   const details = useLinkDetails(db, JSON.stringify(entry.lead).includes('[[') ? campaignId : null);
   const [reading, setReading] = useState<BookDetail | null>(null);
@@ -123,6 +123,7 @@ export function EntryPage({ entry, headings, later, db, campaignId, tableOf, onC
         headings={[...(roll && roll.rollMode !== 'equal-or-over' ? [{ label: 'Roll', content: <AbilityRollWords roll={roll} />, lineClass: ABILITY_ROLL_LINE }] : []), ...headings]}
         onChip={onChip}
         tableOf={tableOf}
+        level={level}
         links={{ canOpen: (link) => open(link) !== null, onOpen: (link) => setReading(open(link)) }}
       />
       <Source words={entry.meta} />

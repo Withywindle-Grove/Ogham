@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import { equipCheckWith, equippedProblems, loadEquipContext } from './EquipWarning.tsx';
+import { characterFigures } from './fromSetting.ts';
+import { playerFigures } from './player/playerFigures.ts';
+import type { MyCharacter } from '../core/myCharacters.ts';
 import { setupApprovals, weaponSetup } from './weaponSetup.ts';
 import { weaponSkillsDetail } from './weaponSkillsDetail.ts';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
@@ -34,6 +37,7 @@ const fen = JSON.stringify({
   options: [
     { id: 'weapon-skills', name: 'Weapon skills', default: 'on', choices },
     { id: 'odd-weapons', name: 'Odd weapons', default: 'off', choices },
+    { id: 'odd-gear', name: 'Odd gear', default: 'off', choices },
   ],
   rulesSets: [
     {
@@ -44,6 +48,7 @@ const fen = JSON.stringify({
         byCategory: { martial: { start: 2, gainEvery: 3, penalty: -2 } },
         restrictedWeapons: { option: 'odd-weapons', note: 'Any other weapon is used at -2.' },
       },
+      disallowedGear: { option: 'odd-gear', attack: -3, armourClass: -1 },
       weaponRules: [
         { category: 'Thunder', classCategories: ['martial'], bars: { races: ['stone-kin'] } },
         { category: 'Tar', classCategories: ['martial'], bars: { classes: ['lantern-warden'] } },
@@ -56,7 +61,7 @@ const fen = JSON.stringify({
   ],
   classes: [
     { id: 'lantern-warden', name: 'Lantern Warden', weaponProficiencyCategory: 'martial', weaponsAllowed: { mode: 'tags', allowTags: ['Melee', 'Thunder'] }, armourAllowed: { types: ['light'], shields: false } },
-    { id: 'bog-scribe', name: 'Bog scribe', weaponsAllowed: { mode: 'tags', allowTags: ['Melee'] } },
+    { id: 'bog-scribe', name: 'Bog scribe', progression: [{ level: 1, attackBonus: 0 }], weaponsAllowed: { mode: 'tags', allowTags: ['Melee'] } },
   ],
   items: ITEMS,
 });
@@ -138,6 +143,25 @@ describe('the option for restricted weapons, in play (#2666)', () => {
     await choose({ 'odd-weapons': 'on' });
     const coat = { ...line('reed-spear'), name: 'Bog-iron coat', category: 'armour', details: { slot: 'armour', armourType: 'heavy' } } as unknown as InventoryLine;
     expect(equipCheckWith(await contextFor('lantern-warden', 'stone-kin'), coat, []).blocked).toEqual(["Lantern Warden can't use Bog-iron coat."]);
+  });
+
+  // Purpose (#2643): the option for disallowed gear opens weapons and armour for every class, one with no weapon skills
+  // too; a rule's bar still refuses; and the weapon's rolls count its own penalty, by its reason, and only for such a weapon.
+  it('the option for disallowed gear opens weapons and armour, at its own penalty to hit', async () => {
+    const coat = { ...line('reed-spear'), name: 'Bog-iron coat', category: 'armour', details: { slot: 'armour', armourType: 'heavy' } } as unknown as InventoryLine;
+    const hit = async () => {
+      const s = await setting();
+      const character = { id: 'a', name: 'Wren', level: 1, fields: {}, creation: null, classRef: 'bog-scribe', raceRef: 'fen-folk', weaponSkills: [] } as unknown as MyCharacter;
+      const { weaponRolls } = playerFigures({ setting: s, character, figures: characterFigures(s, character, []), targetLabel: 'Attack', damageReason: null, skills: [], carried: new Set() });
+      const rows = (id: string, classOk: boolean) => JSON.stringify(weaponRolls(ITEMS.find((i) => i.id === id)!, 0, { entryId: id, classOk } as never));
+      return [rows('bog-sling', false), rows('reed-spear', true)].map((r) => /Not your class’s weapon/.test(r) && /-3|−3/.test(r));
+    };
+    expect(await hit()).toEqual([false, false]);
+    await choose({ 'odd-gear': 'on' });
+    expect(await refused('bog-scribe', 'fen-folk')).toEqual([]);
+    expect(await refused('lantern-warden', 'stone-kin')).toEqual(['thunder-tube', 'tar-lance']);
+    expect(equipCheckWith(await contextFor('lantern-warden', 'stone-kin'), coat, []).blocked).toEqual([]);
+    expect(await hit()).toEqual([true, false]);
   });
 
   // Purpose: the ruling opens the class's and the race's lists, not what the class's current form can hold (eq-8): a form

@@ -22,6 +22,7 @@ import {
   patronRowLine,
   patronsFor,
   readPatron,
+  swappedOut,
   topSpellLevel,
   withPatron,
   withSwaps,
@@ -252,6 +253,24 @@ describe("the class's spell list with the patron's swaps (pt-5)", () => {
     const swapped = withSwaps(new Map([[1, ['lantern-blessing']]]), readPatron({ ...WARDEN, data: { ...WARDEN.data, spells: { extends: 'marsh-chaplain', swap: [{ level: 2, replaces: 'ex-spell-not-on-list', with: 'frog-chorus' }] } } }), 'marsh-chaplain', known(['frog-chorus']));
     expect(swapped.list.get(1)).toEqual(['lantern-blessing']);
     expect(swapped.list.get(2)).toEqual(['frog-chorus']);
+  });
+
+  // Purpose (#2681, pcp-6): what the swaps take off is exactly what leaves the class's list: nothing for a swap whose
+  // spell no pack has or for a class with a list of its own, and, with swaps in a row, what the last one left out.
+  it('names the spells the swaps take off, as the list loses them', () => {
+    const of = (spells: unknown) => readPatron({ ...WARDEN, data: { ...WARDEN.data, spells } });
+    const gone = (patron: typeof warden, have: (id: string) => boolean = () => true, classId = 'marsh-chaplain') => [...swappedOut(patron, classId, have)].sort();
+    expect(gone(warden)).toEqual(['ex-spell-calm-beasts', 'ex-spell-mend-cup']);
+    expect(gone(warden, known(['ex-spell-road-home']))).toEqual(['ex-spell-calm-beasts']);
+    expect(gone(warden, () => true, 'fen-singer')).toEqual([]);
+    expect([...swappedOut(null, 'marsh-chaplain', () => true)]).toEqual([]);
+    for (const swap of [
+      [{ level: 1, replaces: 'c', with: 'b' }, { level: 1, replaces: 'b', with: 'a' }],
+      [{ level: 1, replaces: 'b', with: 'a' }, { level: 1, replaces: 'c', with: 'b' }],
+    ]) {
+      const left = withSwaps(new Map([[1, ['a', 'b', 'c']]]), of({ swap }), 'marsh-chaplain', () => true).list.get(1)!;
+      expect(gone(of({ swap }))).toEqual(['a', 'b', 'c'].filter((id) => !left.includes(id)));
+    }
   });
 
   // Purpose (the review of #636): a swapped-in spell the class already lists at another level is cast at the swap's
